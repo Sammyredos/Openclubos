@@ -56,7 +56,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Backend Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infrastructure/docker/Dockerfile.backend
@@ -64,7 +64,7 @@ jobs:
           tags: ghcr.io/${{ github.repository }}-backend:latest
 
       - name: Build and push Web Admin Image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infrastructure/docker/Dockerfile.web
