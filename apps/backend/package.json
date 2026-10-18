@@ -1,7 +1,7 @@
 {
   "name": "@openclubos/backend",
-  "version": "0.0.1",
-  "description": "",
+  "version": "1.0.0",
+  "description": "OpenclubOS Enterprise NestJS REST API, gRPC service, and WebSocket real-time scoring engine",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

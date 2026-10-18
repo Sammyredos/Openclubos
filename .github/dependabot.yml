@@ -1,0 +1,112 @@
+version: 2
+updates:
+  # Maintain Node.js / pnpm dependencies across the monorepo
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 10
+    rebase-strategy: "auto"
+    labels:
+      - "dependencies"
+      - "javascript"
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      nestjs:
+        patterns:
+          - "@nestjs/*"
+          - "nestjs-*"
+      prisma:
+        patterns:
+          - "@prisma/*"
+          - "prisma"
+      nextjs-react:
+        patterns:
+          - "next"
+          - "react"
+          - "react-dom"
+          - "eslint-config-next"
+      aws-sdk:
+        patterns:
+          - "@aws-sdk/*"
+      bullmq:
+        patterns:
+          - "bullmq"
+          - "@bull-board/*"
+      socketio:
+        patterns:
+          - "socket.io"
+          - "socket.io-client"
+          - "@socket.io/*"
+      testing:
+        patterns:
+          - "jest"
+          - "@types/jest"
+          - "ts-jest"
+      linting:
+        patterns:
+          - "eslint"
+          - "prettier"
+          - "typescript-eslint"
+          - "@eslint/*"
+          - "eslint-*"
+
+  # Maintain Flutter & Dart dependencies for the mobile application
+  - package-ecosystem: "pub"
+    directory: "/apps/mobile-app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:30"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    rebase-strategy: "auto"
+    labels:
+      - "dependencies"
+      - "flutter"
+      - "mobile"
+    commit-message:
+      prefix: "chore(deps-mobile)"
+    groups:
+      riverpod:
+        patterns:
+          - "flutter_riverpod"
+          - "riverpod_annotation"
+          - "riverpod_generator"
+      firebase:
+        patterns:
+          - "firebase_core"
+          - "firebase_messaging"
+      hive:
+        patterns:
+          - "hive"
+          - "hive_flutter"
+          - "hive_generator"
+
+  # Maintain GitHub Actions CI/CD workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci/cd"
+    commit-message:
+      prefix: "ci(deps)"
+
+  # Maintain container base images in Dockerfile and docker-compose
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "chore(docker)"

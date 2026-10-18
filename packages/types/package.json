@@ -1,10 +1,14 @@
 {
   "name": "@openclubos/types",
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Shared TypeScript domain definitions for OpenclubOS",
   "private": true,
   "main": "./index.ts",
   "types": "./index.ts",
   "exports": {
-    ".": "./index.ts"
+    ".": {
+      "types": "./index.ts",
+      "default": "./index.ts"
+    }
   }
 }

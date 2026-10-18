@@ -1,11 +1,19 @@
 {
   "name": "openclubos",
+  "description": "OpenclubOS - Enterprise golf tournament and club management monorepo",
+  "version": "1.0.0",
   "private": true,
   "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r exec tsc --noEmit",
     "format": "pnpm -r format",
     "seed": "pnpm --filter database run seed",
     "setup": "node scripts/setup.js",

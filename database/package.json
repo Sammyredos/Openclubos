@@ -1,7 +1,8 @@
 {
   "name": "database",
   "version": "1.0.0",
-  "description": "",
+  "description": "Prisma schema, migrations, and seed scripts for OpenclubOS",
+  "private": true,
   "main": "index.js",
   "scripts": {
     "seed": "ts-node prisma/seed.ts",

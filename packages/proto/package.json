@@ -1,6 +1,10 @@
 {
   "name": "@openclubos/proto",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "gRPC Protobuf definitions for Openclubos",
-  "main": "index.js"
+  "private": true,
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  }
 }

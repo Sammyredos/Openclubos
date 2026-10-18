@@ -1,6 +1,7 @@
 {
   "name": "@openclubos/web-admin",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "OpenclubOS Web Administration Portal and Live Tournament Hub (Next.js 16)",
   "private": true,
   "scripts": {
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:NEXT_DISABLE_TURBOPACK='1'; next dev --webpack\"",
