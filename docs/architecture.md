@@ -30,10 +30,15 @@ OpenclubOS is structured as a high-throughput, multi-tenant monorepo managing co
 └──────────────────┬──────────────────┬─────────────────┬────────────────┘
                    │                  │                 │
 ┌──────────────────▼──────┐   ┌───────▼─────────┐   ┌───▼────────────────┐
-│      PostgreSQL 16      │   │    Redis 7.x    │   │  BullMQ Workers /  │
-│ (Prisma Immutable Truth)│   │(Live Leaderbd / │   │    gRPC Server     │
-│                         │   │ Cache / PubSub) │   │ (50051 Microserv)  │
-└─────────────────────────┘   └─────────────────┘   └────────────────────┘
+│   PgBouncer Pooler      │   │    Redis 7.x    │   │  BullMQ Workers /  │
+│ (:6432, Tx Pool Mode)   │   │(Live Leaderbd / │   │    gRPC Server     │
+└──────────┬──────────────┘   │ Cache / PubSub) │   │ (50051 Microserv)  │
+           │                  └─────────────────┘   └────────────────────┘
+┌──────────▼──────────────┐
+│      PostgreSQL 16      │
+│ (Prisma Immutable Truth)│
+│ [FORCE RLS Isolation]   │
+└─────────────────────────┘
 ```
 
 ---
@@ -101,9 +106,30 @@ Tournament entry fees and organizer earnings are governed by strict double-entry
 
 ---
 
-## 6. Continuous Integration & Quality Enforcement
+## 6. Database Connection Pooling & Multi-Tenant Safety (PgBouncer)
+
+During peak live tournaments, hundreds of simultaneous mobile competitors, scorers, and spectators submit hole updates and read leaderboards. Because PostgreSQL allocates a dedicated backend operating system process (~5–10 MB RAM) for each direct client connection, opening hundreds of unpooled connections risks memory exhaustion and `FATAL: remaining connection slots are reserved for non-replication superuser connections`.
+
+OpenclubOS resolves this by placing **PgBouncer** in front of PostgreSQL:
+
+- **Transaction Pooling (`POOL_MODE=transaction`)**:
+  - PgBouncer runs on port `6432` (`openclub-pgbouncer` container).
+  - Physical database connections are assigned to client queries only for the lifespan of an active SQL transaction or query, and are immediately returned to the pool once finished.
+  - This allows hundreds of concurrent application requests to be served smoothly by a fixed, compact pool of 20 physical PostgreSQL connections.
+- **Tenant Context Leak Prevention (`$tenantTransaction`)**:
+  - Because physical connections in transaction mode are rotated across different HTTP requests, session-level variables (e.g. `SET app.current_tenant = ...`) could accidentally leak club tenancy across requests.
+  - OpenclubOS prevents this in [PrismaService](file:///c:/Users/samue/Desktop/Openclubos/apps/backend/src/common/prisma.service.ts) using `$tenantTransaction`:
+    It executes `SELECT set_config('app.current_tenant', $1, true)` where `is_local = true` ensures PostgreSQL discards the tenant variable the instant the transaction completes.
+- **Connection Routing Protocol**:
+  - **Application Runtime (`DATABASE_URL`)**: Connects to `pgbouncer:6432` with `&pgbouncer=true` for pooled high-throughput mutations and queries.
+  - **Schema Migrations & CLI (`DIRECT_DATABASE_URL`)**: Connects directly to PostgreSQL primary on port `5433` (bypassing PgBouncer) for DDL migrations (`prisma migrate`), schema push, and operations requiring session-level locks.
+
+---
+
+## 7. Continuous Integration & Quality Enforcement
 
 The monorepo pipeline (`.github/workflows/ci.yml`) enforces blocking gates:
 - **Linting**: `pnpm lint`
 - **Automated Testing**: `pnpm -r test` (executes 85+ unit tests across backend security, wallet integrity, scoring, and UI formatters)
 - **Compilation**: `pnpm build` across all packages
+
