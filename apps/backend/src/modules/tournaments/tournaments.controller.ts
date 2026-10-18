@@ -18,10 +18,13 @@ import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guar
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SkipClubGuard } from '../../common/guards/club.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
 import { UpdateTournamentDto } from './dto/update-tournament.dto';
 import { TournamentsService } from './tournaments.service';
 
+@ApiTags('Tournaments')
+@ApiBearerAuth('JWT-auth')
 @Controller('tournaments')
 export class TournamentsController {
   constructor(private readonly tournamentsService: TournamentsService) {}

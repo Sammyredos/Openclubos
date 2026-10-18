@@ -13,9 +13,12 @@ import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateScoreDto } from './dto/create-score.dto';
 import { ScoresService } from './scores.service';
 
+@ApiTags('Scores & Leaderboard')
+@ApiBearerAuth('JWT-auth')
 @Controller('scores')
 export class ScoresController {
   constructor(private readonly scoresService: ScoresService) {}

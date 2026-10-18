@@ -242,3 +242,18 @@ Always ensure that every page has a distinct title shown in the browser tab.
   - **Authentication Screens (`login`, `register`, `forgot-password`, `reset-password`, `verify`)**: Circular back button (24px gutter), squircle badge (76×76 `rounded-[24px]`), title/subtitle bones, credential input fields (48px `rounded-xl bg-[#f5faf6] border-[#e1efe5]`), and primary submit button skeleton (`h-12 rounded-xl`).
 - **Synchronous Platform Enforcement**: Both the Web Admin Mobile Preview Simulator (`apps/web-admin/app/mobile-preview/page.tsx`) and the Flutter native app (`apps/mobile-app`) must implement matching skeleton loaders synchronously.
 
+## Automated Testing & Unit Test Standards Rule
+- **Mandatory Test Coverage for Critical Core Logic**:
+  - Whenever introducing or modifying security access controls, authentication/session flows, financial/wallet operations, tournament score calculations, or shared utility formatters:
+    - You must write or update accompanying unit test specs (`*.spec.ts`) in the corresponding package.
+    - Security guards (`RolesGuard`, `ClubGuard`, `JwtStrategy`), financial handlers (`WithdrawalsService`), scoring engines (`ScoresService`), and global formatters (`utils.ts`, `string.util.ts`) must maintain strict test coverage.
+- **Strict Mock Isolation (Zero Production Pollution)**:
+  - Mocks (e.g., `mockPrismaService`, `jest.fn()`, simulated API clients) must **strictly and exclusively** reside inside test files (`*.spec.ts`).
+  - Never introduce mock data, mock stubs, or test fallbacks into production application services, controllers, or database schemas. Production code must always operate against authentic database and runtime instances.
+  - In unit tests, always scope mock implementations cleanly (e.g. `mockImplementationOnce` or explicit resets) to prevent mock state from leaking across adjacent tests.
+- **Monorepo Test Suite Integrity**:
+  - All workspace packages with a test script must pass when executing `pnpm -r test`.
+  - Never insert artificial exit-1 failures or suppressing error bypasses (such as `|| echo "No tests configured yet"`) in continuous integration pipelines.
+  - After creating or modifying features with tests, verify that `pnpm -r test` executes with zero failing suites.
+
+

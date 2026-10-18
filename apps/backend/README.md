@@ -1,98 +1,90 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# OpenclubOS Backend API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS 11 enterprise backend powering tournament management, cryptographic scoring attestation, purse payouts, and real-time leaderboard calculations.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## Technical Stack
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- **Framework**: NestJS 11 (Express platform)
+- **Database ORM**: Prisma 7.x with PostgreSQL 16
+- **Caching & Real-Time**: Redis 7.x (IoRedis, `@socket.io/redis-adapter`)
+- **Microservices**: gRPC (`@grpc/grpc-js`, `@grpc/proto-loader`)
+- **Queue Worker**: BullMQ with Redis storage
+- **API Documentation**: OpenAPI / Swagger (`@nestjs/swagger`)
+- **Authentication**: Passport JWT with cryptographic key ID (`kid`) rotation
 
-## Project setup
+---
 
-```bash
-$ pnpm install
+## API Documentation (Swagger)
+
+Interactive Swagger API documentation is served automatically in development or when `ENABLE_SWAGGER=true`:
+
+- **Swagger UI**: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
+- **OpenAPI JSON Spec**: `http://localhost:3001/api/docs-json`
+
+### Authenticating in Swagger
+1. Submit credentials to `POST /api/auth/login`.
+2. Copy the returned `accessToken`.
+3. In Swagger UI, click the **Authorize 🔓** button at the top right.
+4. Paste the token into the `JWT-auth` input field and click **Authorize**.
+
+---
+
+## Architectural Modules
+
+```text
+src/
+├── common/
+│   ├── guards/
+│   │   ├── jwt.strategy.ts      # Validates JWT with 'kid' rotation, token blacklists, and uat/iat revocation
+│   │   ├── jwt-auth.guard.ts    # Enforces mandatory bearer session
+│   │   ├── club.guard.ts        # Enforces multi-tenant club resource ownership
+│   │   └── roles.guard.ts       # Enforces RBAC permissions (SUPER_ADMIN, CLUB_ADMIN, PLAYER)
+│   ├── filters/                 # Global exception formatting
+│   ├── interceptors/            # Logging, auditing, and microscopic caching
+│   └── utils/                   # String normalizers (toTitleCase, acronym preservation)
+└── modules/
+    ├── auth/                    # Registration, OTP verification, credential verification, and lockout
+    ├── tournaments/             # Tournament configuration, scheduling, flights, and handicap limits
+    ├── scores/                  # Hole scores, cryptographic hash verification, leaderboard reconciliation
+    ├── withdrawals/             # Organizer purse escrow, wallet reconciliation, and bank payouts
+    ├── clubs/                   # Golf club entity management and crests
+    ├── courses/                 # 18-hole geometries, par indices, yardages, and handicap ratings
+    ├── members/                 # Golfer profiles, handicaps, and classifications
+    ├── notifications/           # In-app notification dispatcher
+    ├── reports/                 # Moderation disputes and attestation audit logs
+    └── jobs/                    # BullMQ email and background job processors
 ```
 
-## Compile and run the project
+---
+
+## Security Architecture
+
+1. **Cryptographic Key ID (`kid`) Rotation**:
+   Tokens contain a `kid` header matching keys in `JWT_KEYS`. Rotating keys requires zero downtime—old tokens validate against previous keys while new tokens use the current key.
+2. **Multi-Tenant Club Isolation (`ClubGuard`)**:
+   Automatically intercepts routes under `/tournaments`, `/courses`, `/registrations`, and `/members`. When a `CLUB_ADMIN` executes actions, `ClubGuard` verifies the resource belongs to their club and injects their authentic `clubId` into creation payloads.
+3. **Session Revocation & Blacklisting**:
+   - Upon logout, the access token's SHA-256 hash is blacklisted in Redis for its remaining TTL.
+   - When a user changes their password or privileges, the user's `updatedAt` (`uat`) timestamp advances, instantly invalidating all existing tokens issued prior to the change.
+4. **Rate-Limited Brute Force Lockout**:
+   Five consecutive failed login attempts automatically trigger a 15-minute account lockout in Redis (`ACCOUNT_LOCKED_15_MIN`).
+
+---
+
+## Running Locally
 
 ```bash
-# development
-$ pnpm run start
+# Generate Prisma client
+pnpm run prisma:generate
 
-# watch mode
-$ pnpm run start:dev
+# Start in watch mode
+pnpm run start:dev
 
-# production mode
-$ pnpm run start:prod
+# Run unit tests
+pnpm test
+
+# Run type check
+npx tsc --noEmit
 ```
-
-## Run tests
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).

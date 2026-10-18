@@ -1,0 +1,138 @@
+// Shared types for the mobile preview simulator (extracted verbatim from page.tsx)
+
+// Real Organizer Tournament Interface
+export interface RealTournament {
+  id: string;
+  name: string;
+  status: "LIVE" | "UPCOMING" | "REGISTRATION_OPEN" | "COMPLETED";
+  organizerClub: string;
+  organizerCity: string;
+  clubLogo?: string | null;
+  courseName: string;
+  coursePar: number;
+  courseHoles: number;
+  format: string;
+  dates: string;
+  purse: string;
+  rawPurse?: number;
+  entryFee: string;
+  rawFee?: number;
+  fieldCount: number;
+  maxPlayers?: number;
+  currency?: string;
+  cutLine: string;
+  weather: string;
+  stimp: string;
+  isFeatured?: boolean;
+  bannerUrl?: string | null;
+  divisions?: string;
+  gender?: string;
+  hcpLimit?: string;
+  hasHandicapRestriction?: boolean;
+  minHandicap?: number | null;
+  maxHandicap?: number | null;
+  deadline?: string;
+  clubName?: string;
+  startDate?: string;
+  endDate?: string;
+  teeStartTime?: string;
+  description?: string;
+}
+
+export interface CourseHole {
+  number: number;
+  par: number;
+  yards: number;
+  yardage?: number;
+  hcp: number;
+}
+
+export interface LeaderboardPlayer {
+  id: string;
+  registrationId: string;
+  name: string;
+  initials: string;
+  handicap: number | string;
+  seed: number;
+  gross: string;
+  status: "ATTESTED" | "PENDING";
+  f9: string;
+  b9: string;
+  putts: number;
+  club?: string;
+  avatar?: string;
+  profilePhoto?: string;
+  email?: string;
+  thru?: number;
+  roundStarted?: boolean;
+}
+
+export interface AuthenticatedPlayer {
+  id?: string;
+  name: string;
+  firstName?: string;
+  lastName?: string;
+  email: string;
+  handicap: number | string;
+  club: string;
+  city?: string;
+  state?: string;
+  avatar: string;
+  profilePhoto?: string;
+  status: string;
+  isPro?: boolean;
+  classification?: string;
+}
+
+export type ScreenId = "splash" | "landing" | "scoring" | "attestation" | "hub" | "leaderboard" | "login" | "verify" | "register" | "forgot-password" | "check-inbox" | "reset-password" | "player-scorecard" | "add-friends" | "sync-contacts" | "notifications" | "tournaments" | "tournament-filter" | "tournament-details" | "my-friends" | "chat";
+
+export type DeviceModelId = "iphone-16-pro" | "galaxy-s24" | "pixel-9" | "iphone-notch" | "iphone-16-max" | "ipad-pro-11" | "ipad-mini" | "galaxy-tab-s9";
+export type DeviceColorId = "natural-titanium" | "midnight" | "silver" | "desert-gold" | "emerald-pine";
+export type ViewMode = "single" | "dual" | "trio";
+
+export interface DeviceModelSpec {
+  id: DeviceModelId;
+  name: string;
+  brand: "Apple" | "Samsung" | "Google";
+  os: "iOS" | "Android";
+  osVersion: string;
+  width: number;
+  height: number;
+  outerRadius: string;
+  innerRadius: string;
+  bezelPadding: string;
+  category?: "phone" | "tablet";
+  notchType: "dynamic-island" | "punch-hole" | "classic-notch" | "tablet-bezel";
+  sideButtons: {
+    left?: { top: number; height: number }[];
+    right?: { top: number; height: number }[];
+  };
+}
+
+export interface ChassisColorSpec {
+  id: DeviceColorId;
+  name: string;
+  swatch: string;
+  gradient: string;
+  borderColor: string;
+  shadow: string;
+}
+
+export interface GroupPlayer {
+  id: string;
+  name: string;
+  initials: string;
+  avatar?: string;
+}
+
+export interface DummyKeyboardConfig {
+  isOpen: boolean;
+  phoneIndex: number;
+  type: "numeric" | "text";
+  allowDecimal?: boolean;
+  allowPlus?: boolean;
+  title?: string;
+  queryValue?: string;
+  onInput: (char: string) => void;
+  onBackspace: () => void;
+}

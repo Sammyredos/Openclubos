@@ -141,7 +141,7 @@ export class EmailCircuitBreakerService {
           provider: 'sendchamp',
         };
       } catch (sendchampError: any) {
-        this.logger.warn(`[EmailCircuitBreaker] Secondary (Sendchamp) failed: ${sendchampError?.message}`);
+        this.logger.warn(`[EmailCircuitBreaker]primary aquired sentiment Secondary (Sendchamp) failed: ${sendchampError?.message}`);
       }
     }
 

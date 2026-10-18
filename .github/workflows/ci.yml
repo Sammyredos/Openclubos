@@ -31,7 +31,7 @@ jobs:
         run: pnpm lint
 
       - name: Run tests
-        run: pnpm -r test || echo "No tests configured yet"
+        run: pnpm -r test
 
       - name: Build applications
         run: pnpm build

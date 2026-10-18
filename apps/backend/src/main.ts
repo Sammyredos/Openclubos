@@ -94,16 +94,43 @@ async function bootstrap() {
   );
   app.useWebSocketAdapter(redisIoAdapter);
 
-  // Swagger — only in development
-  if (process.env.NODE_ENV !== 'production') {
+  // Swagger API Documentation (accessible in non-production, or when ENABLE_SWAGGER=true)
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     const config = new DocumentBuilder()
-      .setTitle('Openclub API')
-      .setDescription('The Openclub Golf Tournament API')
-      .setVersion('1.0')
-      .addBearerAuth()
+      .setTitle('OpenclubOS REST API')
+      .setDescription(
+        'OpenclubOS tournament management, real-time leaderboard, purse payouts, and golfer networking backend API.',
+      )
+      .setVersion('1.0.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'JWT',
+          description: 'Enter your JWT access token',
+          in: 'header',
+        },
+        'JWT-auth',
+      )
+      .addTag('Auth', 'Authentication, registration, OTP email verification, and token rotation')
+      .addTag('Tournaments', 'Tournament creation, registration, scoring flights, and event details')
+      .addTag('Scores & Leaderboard', 'Hole-by-hole scoring, cryptographic attestation, and live standings')
+      .addTag('Withdrawals & Wallets', 'Organizer purse escrow, payout requests, bank accounts, and disbursements')
+      .addTag('Clubs & Courses', 'Golf club profiles, course geometries, holes, yardages, and pars')
+      .addTag('Members & Golfers', 'User directory, handicap indexes, classification, and club affiliations')
+      .addTag('Reports', 'Moderation reports, dispute handling, and player attestation audits')
       .build();
+
     const document = SwaggerModule.createDocument(app, config);
-    SwaggerModule.setup('api/docs', app, document);
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+        docExpansion: 'none',
+        filter: true,
+        tagsSorter: 'alpha',
+      },
+    });
   }
 
 

@@ -14,6 +14,7 @@ import { UserRole, WithdrawalStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { WithdrawalsService } from './withdrawals.service';
 import { RequestWithdrawalDto } from './dto/request-withdrawal.dto';
 import { ApproveWithdrawalDto } from './dto/approve-withdrawal.dto';
@@ -21,6 +22,8 @@ import { RejectWithdrawalDto } from './dto/reject-withdrawal.dto';
 import { CreateBankAccountDto, UpdateBankAccountDto } from './dto/bank-account.dto';
 import { ResolveAccountDto } from './dto/resolve-account.dto';
 
+@ApiTags('Withdrawals & Wallets')
+@ApiBearerAuth('JWT-auth')
 @Controller('withdrawals')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class WithdrawalsController {
