@@ -47,6 +47,13 @@ export interface CourseHole {
   hcp: number;
 }
 
+export interface HoleScore {
+  strokes: number;
+  putts: number;
+  fairway: string;
+  gir: boolean;
+}
+
 export interface LeaderboardPlayer {
   id: string;
   registrationId: string;
