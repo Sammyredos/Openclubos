@@ -5,8 +5,11 @@
   "private": true,
   "main": "index.js",
   "scripts": {
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "seed": "ts-node prisma/seed.ts",
-    "test": "echo \"Database package has no tests\" && exit 0"
+    "test": "prisma validate --schema prisma/schema.prisma"
   },
   "keywords": [],
   "author": "",

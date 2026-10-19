@@ -50,18 +50,20 @@ OpenclubOS is a high-performance, multi-tenant golf tournament operating system.
 
 ## Quickstart & Setup
 
+Follow these exact steps from a fresh clone:
+
 ### Prerequisites
 - **Node.js**: `v20.x` or later
 - **pnpm**: `v9.0.0` or later (`npm install -g pnpm`)
 - **Docker & Docker Compose**: For PostgreSQL, Redis, and MinIO storage
 - **Flutter SDK**: (Optional, for mobile app development) `v3.24.x` or later
 
-### 1. Automated Monorepo Setup
-Run the automated initialization script from the root workspace:
+### 1. Install Dependencies
+Install all workspace dependencies from the root directory:
 ```bash
-node scripts/setup.js
+pnpm install
 ```
-*(On Windows PowerShell, you can also run: `powershell -ExecutionPolicy Bypass -File ./scripts/setup.ps1`)*
+*(Dependencies are locked with `pnpm-lock.yaml` and `apps/mobile-app/pubspec.lock` for 100% reproducible builds. `postinstall` automatically generates the Prisma Client).*
 
 ### 2. Environment Configuration
 Copy the environment template if not already generated:
@@ -83,15 +85,21 @@ docker compose up -d
 ```
 
 ### 4. Database Setup & Seeding
-Generate the Prisma client, apply schema migrations, and seed initial test clubs, courses, and accounts:
+Apply database migrations and seed initial test clubs, courses, and accounts:
 ```bash
-pnpm --filter database run prisma:generate
-pnpm --filter database run prisma:migrate:dev
+pnpm prisma:generate
+pnpm prisma:migrate
 pnpm seed
 ```
 
-### 5. Launch Development Servers
-Start all applications concurrently:
+### 5. Build Applications
+Compile and build production packages across the monorepo:
+```bash
+pnpm build
+```
+
+### 6. Launch Development Servers
+Start all applications concurrently in watch mode:
 ```bash
 pnpm dev
 ```
@@ -104,20 +112,40 @@ pnpm dev
 
 ## Testing & Quality Gates
 
-The monorepo enforces automated unit tests and strict TypeScript typechecking:
+OpenclubOS enforces automated unit tests and strict TypeScript typechecking across all applications and packages.
 
+### Run All Tests
+Execute the complete test suite across all monorepo packages:
 ```bash
-# Run tests across all workspace packages
-pnpm -r test
+pnpm test
+```
+*(Or `pnpm -r test` / `npm test`)*
 
-# Run typecheck across all workspace packages
-pnpm -r exec tsc --noEmit
+### Individual Workspace Test Suites
+```bash
+# Backend unit tests (Auth, Security Guards, Withdrawals, Scores & SHA-256 Chain)
+pnpm --filter @openclubos/backend test
 
-# Run ESLint across all projects
+# Web Admin unit tests (Formatters, Currency, Fees, Utilities)
+pnpm --filter @openclubos/web-admin test
+
+# Database schema validation test
+pnpm --filter database test
+
+# Flutter mobile unit tests (Formatters, Strings, Ordinals)
+cd apps/mobile-app && flutter test
+```
+
+### Additional Quality Checks
+```bash
+# Run typechecking across all packages
+pnpm typecheck
+
+# Run linter across all projects
 pnpm lint
 ```
 
-Continuous integration (`.github/workflows/ci.yml`) validates lint, unit tests, and builds as blocking checks on every pull request and push to `main`.
+Continuous integration (`.github/workflows/ci.yml`) automatically runs linting, typechecking, full test suites, and production builds on **every push** to any branch and pull request.
 
 ---
 

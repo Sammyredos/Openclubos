@@ -1073,49 +1073,12 @@ export class AuthService implements OnModuleInit {
     const normalizedEmail = email?.trim().toLowerCase();
     if (!normalizedEmail) return { success: true };
 
-    let user = await this.prisma.user.findFirst({
+    const user = await this.prisma.user.findFirst({
       where: {
         email: { equals: normalizedEmail, mode: 'insensitive' },
         deletedAt: null,
       },
     });
-
-    // In development / preview mode, auto-provision test account if requested
-    if (
-      !user &&
-      (process.env.NODE_ENV !== 'production' ||
-        normalizedEmail.includes('golf.com') ||
-        normalizedEmail.includes('example.com'))
-    ) {
-      const isSuperAdminEmail = normalizedEmail.includes('superadmin');
-      const isAdminEmail =
-        normalizedEmail.includes('admin') &&
-        !normalizedEmail.includes('player');
-      const assignedRole = isSuperAdminEmail
-        ? UserRole.SUPER_ADMIN
-        : isAdminEmail
-          ? UserRole.CLUB_ADMIN
-          : UserRole.PLAYER;
-      const defaultPasswordHash = await bcrypt.hash('GolfChampion2026!', 10);
-      user = await this.prisma.user.create({
-        data: {
-          email: normalizedEmail,
-          password: defaultPasswordHash,
-          firstName: isSuperAdminEmail
-            ? 'Super'
-            : isAdminEmail
-              ? 'Club'
-              : 'Alex',
-          lastName: isSuperAdminEmail
-            ? 'Admin'
-            : isAdminEmail
-              ? 'Admin'
-              : 'Wright',
-          role: assignedRole,
-          emailVerified: true,
-        },
-      });
-    }
 
     if (!user) return { success: true };
 

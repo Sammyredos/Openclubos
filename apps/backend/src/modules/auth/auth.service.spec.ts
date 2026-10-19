@@ -149,11 +149,15 @@ describe('AuthService', () => {
     });
 
     it('creates active user in database and logs them in upon valid OTP verification', async () => {
+      const mockHashedPassword = await bcrypt.hash(
+        'SecureTestPassword123!',
+        10,
+      );
       const pendingData = {
         email: 'verified@example.com',
         firstName: 'Jane',
         lastName: 'Doe',
-        password: '$2a$12$hashedPasswordPlaceholder',
+        password: mockHashedPassword,
         otpCode: '654321',
         expiresAt: new Date(Date.now() + 60000).toISOString(),
         role: 'PLAYER',

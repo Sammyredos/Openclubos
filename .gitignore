@@ -46,9 +46,9 @@ Thumbs.db
 .packages
 .pub-cache/
 .pub/
-mobile-app/.flutter-plugins
-mobile-app/.flutter-plugins-dependencies
-mobile-app/.metadata
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.metadata
 
 # Temporary Scripts
 /*.js

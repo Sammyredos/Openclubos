@@ -9,6 +9,9 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "postinstall": "pnpm --filter database run prisma:generate",
+    "prisma:generate": "pnpm --filter database run prisma:generate",
+    "prisma:migrate": "pnpm --filter database run prisma:migrate:dev",
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
