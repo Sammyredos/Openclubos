@@ -1,7 +1,7 @@
 import { IoAdapter } from '@nestjs/platform-socket.io';
-import { ServerOptions } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { createClient } from 'redis';
+import { ServerOptions } from 'socket.io';
 
 export class RedisIoAdapter extends IoAdapter {
   private adapterConstructor: ReturnType<typeof createAdapter> | null = null;
@@ -13,7 +13,10 @@ export class RedisIoAdapter extends IoAdapter {
       await Promise.all([pubClient.connect(), subClient.connect()]);
       this.adapterConstructor = createAdapter(pubClient, subClient);
     } catch (err) {
-      console.warn('RedisIoAdapter connection error, falling back to in-memory adapter:', err);
+      console.warn(
+        'RedisIoAdapter connection error, falling back to in-memory adapter:',
+        err,
+      );
     }
   }
 

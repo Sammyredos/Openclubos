@@ -1,13 +1,13 @@
+import { randomUUID } from 'crypto';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, Inject, forwardRef } from '@nestjs/common';
 import { Job } from 'bullmq';
-import { randomUUID } from 'crypto';
 import { PrismaService } from '../../common/prisma.service';
 import { TraceContextService } from '../../common/services/trace-context.service';
 import { EmailService } from '../email/email.service';
+import { PushNotificationService } from '../notifications/push-notification.service';
 import { ScoresService } from '../scores/scores.service';
 import { TournamentsService } from '../tournaments/tournaments.service';
-import { PushNotificationService } from '../notifications/push-notification.service';
 
 interface SendEmailJobPayload {
   template: string;
@@ -41,103 +41,99 @@ export class JobsProcessor extends WorkerHost {
 
   async process(job: Job): Promise<any> {
     const correlationId =
-      job.data?._correlationId ||
-      job.data?.eventId ||
-      job.id ||
-      randomUUID();
+      job.data?._correlationId || job.data?.eventId || job.id || randomUUID();
     const sentryTrace = job.data?._sentryTrace;
 
-    return TraceContextService.run(
-      { correlationId, sentryTrace },
-      async () => {
-        this.logger.log(
-          `Starting job ${job.name} (ID: ${job.id}, correlationId: ${correlationId})`,
-        );
-        try {
-          switch (job.name) {
-            case 'AUTO_UPDATE_TOURNAMENTS':
-              await this.tournamentsService.autoUpdateStatuses();
-              this.logger.log(
-                `Completed job AUTO_UPDATE_TOURNAMENTS (ID: ${job.id}) successfully`,
-              );
-              break;
-
-        case 'SEND_TOURNAMENT_REMINDERS':
-          await this.tournamentsService.sendTournamentReminders();
-          this.logger.log(
-            `Completed job SEND_TOURNAMENT_REMINDERS (ID: ${job.id}) successfully`,
-          );
-          break;
-
-        case 'RECONCILE_LEADERBOARDS': {
-          const ongoingTournaments = await this.prisma.tournament.findMany({
-            where: { status: 'ONGOING' },
-            select: { id: true, name: true },
-          });
-          for (const tourney of ongoingTournaments) {
-            await this.scoresService.reconcileLeaderboard(tourney.id);
-          }
-          this.logger.log(
-            `Reconciled ${ongoingTournaments.length} active tournament leaderboards from PostgreSQL (ID: ${job.id})`,
-          );
-          break;
-        }
-
-        case 'DATA_RETENTION_CLEANUP':
-          await this.runDataRetentionCleanup();
-          this.logger.log(
-            `Completed job DATA_RETENTION_CLEANUP (ID: ${job.id}) successfully`,
-          );
-          break;
-
-        case 'CLEANUP_EXPIRED_INVITATIONS':
-          await this.purgeExpiredInvitations();
-          this.logger.log(
-            `Completed job CLEANUP_EXPIRED_INVITATIONS (ID: ${job.id}) successfully`,
-          );
-          break;
-
-        case 'SEND_EMAIL': {
-          const { template, to, data } = job.data as SendEmailJobPayload;
-          this.logger.log(
-            `Processing email job "${template}" to ${to} (ID: ${job.id})`,
-          );
-          const result = await this.dispatchEmail(template, to, data);
-          this.logger.log(
-            `Completed email job "${template}" to ${to} (ID: ${job.id}) | messageId=${result.messageId}`,
-          );
-          return result;
-        }
-
-        case 'SEND_PUSH_NOTIFICATION': {
-          const { tokens, title, body, data } = job.data as SendPushJobPayload;
-          this.logger.log(
-            `Processing push notification job "${title}" to ${tokens.length} token(s) (ID: ${job.id})`,
-          );
-          const result = await this.pushNotificationService.sendPushNotification({
-            tokens,
-            title,
-            body,
-            data,
-          });
-          this.logger.log(
-            `Completed push notification job "${title}" (ID: ${job.id}) | success=${result.successCount}, failure=${result.failureCount}`,
-          );
-          return result;
-        }
-
-        default:
-          throw new Error(`Unknown job name: ${job.name}`);
-      }
-    } catch (error: any) {
-      this.logger.error(
-        `Failed executing job ${job.name} (ID: ${job.id}, correlationId: ${correlationId}): ${error.message}`,
-        error.stack,
+    return TraceContextService.run({ correlationId, sentryTrace }, async () => {
+      this.logger.log(
+        `Starting job ${job.name} (ID: ${job.id}, correlationId: ${correlationId})`,
       );
-      throw error;
-    }
-  },
-);
+      try {
+        switch (job.name) {
+          case 'AUTO_UPDATE_TOURNAMENTS':
+            await this.tournamentsService.autoUpdateStatuses();
+            this.logger.log(
+              `Completed job AUTO_UPDATE_TOURNAMENTS (ID: ${job.id}) successfully`,
+            );
+            break;
+
+          case 'SEND_TOURNAMENT_REMINDERS':
+            await this.tournamentsService.sendTournamentReminders();
+            this.logger.log(
+              `Completed job SEND_TOURNAMENT_REMINDERS (ID: ${job.id}) successfully`,
+            );
+            break;
+
+          case 'RECONCILE_LEADERBOARDS': {
+            const ongoingTournaments = await this.prisma.tournament.findMany({
+              where: { status: 'ONGOING' },
+              select: { id: true, name: true },
+            });
+            for (const tourney of ongoingTournaments) {
+              await this.scoresService.reconcileLeaderboard(tourney.id);
+            }
+            this.logger.log(
+              `Reconciled ${ongoingTournaments.length} active tournament leaderboards from PostgreSQL (ID: ${job.id})`,
+            );
+            break;
+          }
+
+          case 'DATA_RETENTION_CLEANUP':
+            await this.runDataRetentionCleanup();
+            this.logger.log(
+              `Completed job DATA_RETENTION_CLEANUP (ID: ${job.id}) successfully`,
+            );
+            break;
+
+          case 'CLEANUP_EXPIRED_INVITATIONS':
+            await this.purgeExpiredInvitations();
+            this.logger.log(
+              `Completed job CLEANUP_EXPIRED_INVITATIONS (ID: ${job.id}) successfully`,
+            );
+            break;
+
+          case 'SEND_EMAIL': {
+            const { template, to, data } = job.data as SendEmailJobPayload;
+            this.logger.log(
+              `Processing email job "${template}" to ${to} (ID: ${job.id})`,
+            );
+            const result = await this.dispatchEmail(template, to, data);
+            this.logger.log(
+              `Completed email job "${template}" to ${to} (ID: ${job.id}) | messageId=${result.messageId}`,
+            );
+            return result;
+          }
+
+          case 'SEND_PUSH_NOTIFICATION': {
+            const { tokens, title, body, data } =
+              job.data as SendPushJobPayload;
+            this.logger.log(
+              `Processing push notification job "${title}" to ${tokens.length} token(s) (ID: ${job.id})`,
+            );
+            const result =
+              await this.pushNotificationService.sendPushNotification({
+                tokens,
+                title,
+                body,
+                data,
+              });
+            this.logger.log(
+              `Completed push notification job "${title}" (ID: ${job.id}) | success=${result.successCount}, failure=${result.failureCount}`,
+            );
+            return result;
+          }
+
+          default:
+            throw new Error(`Unknown job name: ${job.name}`);
+        }
+      } catch (error: any) {
+        this.logger.error(
+          `Failed executing job ${job.name} (ID: ${job.id}, correlationId: ${correlationId}): ${error.message}`,
+          error.stack,
+        );
+        throw error;
+      }
+    });
   }
 
   private async dispatchEmail(
@@ -480,7 +476,9 @@ export class JobsProcessor extends WorkerHost {
       const expiredIds = expiredPendingUsers.map((u) => u.id);
       await this.prisma.$transaction(async (tx) => {
         await tx.score.deleteMany({ where: { userId: { in: expiredIds } } });
-        await tx.registration.deleteMany({ where: { userId: { in: expiredIds } } });
+        await tx.registration.deleteMany({
+          where: { userId: { in: expiredIds } },
+        });
         await tx.user.deleteMany({ where: { id: { in: expiredIds } } });
       });
       this.logger.log(

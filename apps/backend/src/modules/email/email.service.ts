@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { PrismaService } from '../../common/prisma.service';
-import { EmailCircuitBreakerService, EmailDispatchResult } from './email-circuit-breaker.service';
+import {
+  EmailCircuitBreakerService,
+  EmailDispatchResult,
+} from './email-circuit-breaker.service';
 
 export interface EmailResult {
   messageId: string;
@@ -19,8 +22,10 @@ export class EmailService {
     private readonly circuitBreaker: EmailCircuitBreakerService,
   ) {}
 
-  
-  private async getRecipientName(email: string, defaultName: string): Promise<string> {
+  private async getRecipientName(
+    email: string,
+    defaultName: string,
+  ): Promise<string> {
     try {
       const user = await this.prisma.user.findUnique({ where: { email } });
       if (user && user.firstName && user.lastName) {
@@ -210,7 +215,9 @@ export class EmailService {
       currency,
       minimumFractionDigits: hasFraction ? 2 : 0,
       maximumFractionDigits: hasFraction ? 2 : 0,
-    }).format(amount).replace(/\.00(?=[a-zA-Z\s]|$)/, '');
+    })
+      .format(amount)
+      .replace(/\.00(?=[a-zA-Z\s]|$)/, '');
   }
 
   private async send(
@@ -1079,8 +1086,10 @@ export class EmailService {
   ): Promise<EmailResult> {
     const isShotgun = startType === 'SHOTGUN';
     const recipientName = await this.getRecipientName(to, 'Player');
-    const title = isShotgun ? 'Hole Assignment Published' : 'Tee Time Published';
-    
+    const title = isShotgun
+      ? 'Hole Assignment Published'
+      : 'Tee Time Published';
+
     let formattedTeeTime = teeTime;
     let formattedDate = '';
     try {
@@ -1090,20 +1099,20 @@ export class EmailService {
           hour: 'numeric',
           minute: '2-digit',
           hour12: true,
-          timeZone: 'UTC'
+          timeZone: 'UTC',
         });
         formattedDate = d.toLocaleDateString('en-US', {
           weekday: 'long',
           year: 'numeric',
           month: 'long',
           day: 'numeric',
-          timeZone: 'UTC'
+          timeZone: 'UTC',
         });
       }
     } catch (e) {
       // ignore
     }
-    
+
     const html = this.wrap(
       title,
       `
@@ -1115,7 +1124,10 @@ export class EmailService {
         { label: 'Tournament', value: tournamentName },
         { label: 'Round', value: roundName },
         ...(formattedDate ? [{ label: 'Date', value: formattedDate }] : []),
-        { label: isShotgun ? 'Start Time' : 'Tee Time', value: formattedTeeTime },
+        {
+          label: isShotgun ? 'Start Time' : 'Tee Time',
+          value: formattedTeeTime,
+        },
         { label: isShotgun ? 'Starting Hole' : 'Flight', value: groupName },
       ])}
 
@@ -1216,7 +1228,7 @@ export class EmailService {
       ${this.p(`Hi <strong>${firstName}</strong>,`)}
       ${this.p(`You have been invited to join <strong>${clubName}</strong> as a Manager on OpenClubOS.`)}
       
-      ${this.infoBox('As a manager, you will have access to the club\'s admin dashboard to help manage operations. Click the button below to set up your password and activate your account.')}
+      ${this.infoBox("As a manager, you will have access to the club's admin dashboard to help manage operations. Click the button below to set up your password and activate your account.")}
       
       ${this.button('Accept Invitation & Set Password', inviteUrl)}
       
@@ -1289,7 +1301,10 @@ export class EmailService {
   ): Promise<EmailResult> {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const formattedAmount = `${currency === 'NGN' ? '₦' : currency}${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const maskedAccount = accountNumber.length >= 4 ? `•••• ${accountNumber.slice(-4)}` : accountNumber;
+    const maskedAccount =
+      accountNumber.length >= 4
+        ? `•••• ${accountNumber.slice(-4)}`
+        : accountNumber;
 
     const html = this.wrap(
       'Payout Request Received',
@@ -1359,7 +1374,10 @@ export class EmailService {
   ): Promise<EmailResult> {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const formattedAmount = `${currency === 'NGN' ? '₦' : currency}${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const maskedAccount = accountNumber.length >= 4 ? `•••• ${accountNumber.slice(-4)}` : accountNumber;
+    const maskedAccount =
+      accountNumber.length >= 4
+        ? `•••• ${accountNumber.slice(-4)}`
+        : accountNumber;
 
     const html = this.wrap(
       'Payout Disbursed Successfully',
@@ -1395,12 +1413,16 @@ export class EmailService {
             <span style="font-family: monospace, Courier, sans-serif; font-size: 12px; font-weight: 600; color: #0f172a; background-color: #e2e8f0; padding: 4px 8px; border-radius: 6px;">${reference}</span>
           </td>
         </tr>
-        ${notes ? `
+        ${
+          notes
+            ? `
         <tr>
           <td style="padding: 14px 20px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px; font-weight: 500;">Disbursement Notes</td>
           <td style="padding: 14px 20px; border-bottom: 1px solid #f1f5f9; color: #334155; font-size: 13px; text-align: right;">${notes}</td>
         </tr>
-        ` : ''}
+        `
+            : ''
+        }
         <tr>
           <td style="padding: 14px 20px; color: #64748b; font-size: 13px; font-weight: 500;">Settlement Status</td>
           <td style="padding: 14px 20px; text-align: right;">

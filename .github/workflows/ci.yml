@@ -7,8 +7,8 @@ on:
     branches: [ "main" ]
 
 jobs:
-  validate:
-    name: Lint, Test, and Build
+  web-and-backend:
+    name: Web Admin & Backend Validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,18 +27,46 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Run typecheck
+        run: pnpm typecheck
+
       - name: Run linter
         run: pnpm lint
 
       - name: Run tests
-        run: pnpm -r test
+        run: pnpm test
 
       - name: Build applications
         run: pnpm build
 
+  flutter:
+    name: Flutter Mobile Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        working-directory: apps/mobile-app
+        run: flutter pub get
+
+      - name: Analyze code
+        working-directory: apps/mobile-app
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run unit tests
+        working-directory: apps/mobile-app
+        run: flutter test
+
   docker:
     name: Build and Push Docker Images
-    needs: validate
+    needs: [web-and-backend, flutter]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:

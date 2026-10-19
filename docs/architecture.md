@@ -126,10 +126,22 @@ OpenclubOS resolves this by placing **PgBouncer** in front of PostgreSQL:
 
 ---
 
-## 7. Continuous Integration & Quality Enforcement
+## 7. Continuous Integration & Quality Enforcement (Blocking Pipeline)
 
-The monorepo pipeline (`.github/workflows/ci.yml`) enforces blocking gates:
-- **Linting**: `pnpm lint`
-- **Automated Testing**: `pnpm -r test` (executes 85+ unit tests across backend security, wallet integrity, scoring, and UI formatters)
-- **Compilation**: `pnpm build` across all packages
+The repository enforces a strict, multi-job blocking quality gate via GitHub Actions ([.github/workflows/ci.yml](file:///c:/Users/samue/Desktop/Openclubos/.github/workflows/ci.yml)) with **zero error suppression** (no `|| echo` or `continue-on-error` bypasses):
+
+### 1. Web Admin & Backend Validation (`web-and-backend`)
+- **Type Checking (`pnpm typecheck`)**: Executes `tsc --noEmit` synchronously across all TypeScript workspaces (`@openclubos/backend`, `@openclubos/web-admin`), catching interface mismatches and compile errors.
+- **Linting (`pnpm lint`)**: Enforces ESLint 9 flat configurations across backend and frontend, validating import ordering, duplicate import prevention, and React 19 / Next.js 16 conventions.
+- **Automated Testing (`pnpm test`)**: Executes 92+ unit and integration tests (80 backend tests covering cryptographic score validation, RBAC, double-entry escrow, and unauthenticated reporting; 12 frontend format utility tests).
+- **Production Compilation (`pnpm build`)**: Compiles Prisma Client, builds the NestJS API distribution (`dist/main.js`), and compiles the Next.js 16 production bundle (42 static/dynamic routes).
+
+### 2. Flutter Mobile Validation (`flutter`)
+- **Flutter SDK Setup**: Runs using `subosito/flutter-action@v2` targeting Flutter stable (3.24.x) with dependency caching.
+- **Static Analysis (`flutter analyze --no-fatal-infos`)**: Runs static analysis in `apps/mobile-app` according to `analysis_options.yaml`.
+- **Unit Test Suite (`flutter test`)**: Executes automated Dart unit tests validating mobile formatters, currency symbols, and tournament fee calculations.
+
+### 3. Containerized Release Gating (`docker`)
+- The container build and registry publication stage requires **both** `web-and-backend` and `flutter` jobs to pass successfully (`needs: [web-and-backend, flutter]`).
+- Container images (`backend` and `web-admin`) are built and pushed to GitHub Container Registry (`ghcr.io`) only when both pipeline jobs succeed on `main`.
 

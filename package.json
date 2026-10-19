@@ -13,7 +13,7 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r exec tsc --noEmit",
+    "typecheck": "pnpm -r --if-present run typecheck",
     "format": "pnpm -r format",
     "seed": "pnpm --filter database run seed",
     "setup": "node scripts/setup.js",

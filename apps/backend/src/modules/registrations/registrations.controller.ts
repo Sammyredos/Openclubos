@@ -12,12 +12,12 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PaymentStatus, RegistrationStatus, UserRole } from '@prisma/client';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { SkipClubGuard } from '../../common/guards/club.guard';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { RegisterTournamentDto } from './dto/register-tournament.dto';
 import { InvitePlayerDto } from './dto/invite-player.dto';
+import { RegisterTournamentDto } from './dto/register-tournament.dto';
 import { RegistrationsService } from './registrations.service';
 
 @Controller('registrations')
@@ -38,7 +38,12 @@ export class RegistrationsController {
   }
 
   @Post('invite')
-  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN, UserRole.STAFF, UserRole.MANAGER)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.STAFF,
+    UserRole.MANAGER,
+  )
   @SkipClubGuard()
   invitePlayer(@Request() req: any, @Body() dto: InvitePlayerDto) {
     return this.registrationsService.invitePlayer(dto, req.user);
@@ -59,10 +64,7 @@ export class RegistrationsController {
 
   @Get('stats')
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
-  getStats(
-    @Request() req: any,
-    @Query('clubId') clubId?: string,
-  ) {
+  getStats(@Request() req: any, @Query('clubId') clubId?: string) {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
     const effectiveClubId = role === UserRole.CLUB_ADMIN ? userClubId : clubId;

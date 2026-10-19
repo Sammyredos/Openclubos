@@ -1,5 +1,11 @@
-import { Controller, Get, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { CacheInterceptor, CacheTTL } from '@nestjs/cache-manager';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
@@ -85,6 +91,11 @@ export class SuperAdminDashboardController {
     @Query('format') format?: string,
     @Query('frequency') frequency?: string,
   ) {
-    return this.dashboard.analyticsOverview({ dateRange, clubId, format, frequency });
+    return this.dashboard.analyticsOverview({
+      dateRange,
+      clubId,
+      format,
+      frequency,
+    });
   }
 }

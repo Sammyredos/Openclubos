@@ -11,7 +11,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { MemberStatus, UserRole, RegistrationStatus, PaymentStatus, Gender, ClubStatus } from '@prisma/client';
+import {
+  MemberStatus,
+  UserRole,
+  RegistrationStatus,
+  PaymentStatus,
+  Gender,
+  ClubStatus,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
@@ -41,7 +48,10 @@ interface PendingRegistrationData {
 @Injectable()
 export class AuthService implements OnModuleInit {
   private pendingRegistrations = new Map<string, PendingRegistrationData>();
-  private pendingRegistrationsByEmail = new Map<string, PendingRegistrationData>();
+  private pendingRegistrationsByEmail = new Map<
+    string,
+    PendingRegistrationData
+  >();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -75,19 +85,25 @@ export class AuthService implements OnModuleInit {
     });
 
     if (existingUser) {
-      throw new ConflictException('An account with this email already exists. Please sign in or use a different email.');
+      throw new ConflictException(
+        'An account with this email already exists. Please sign in or use a different email.',
+      );
     }
 
     // Disallow duplication of phone numbers
     if (registerDto.phone && registerDto.phone.trim()) {
-      const { phoneQueries, cleanDigits } = this.buildPhoneQueries(registerDto.phone);
+      const { phoneQueries, cleanDigits } = this.buildPhoneQueries(
+        registerDto.phone,
+      );
 
       const existingPhone = await this.prisma.user.findFirst({
         where: {
           deletedAt: null,
           OR: [
             { phone: { in: phoneQueries } },
-            ...(cleanDigits.length >= 10 ? [{ phone: { endsWith: cleanDigits.slice(-10) } }] : []),
+            ...(cleanDigits.length >= 10
+              ? [{ phone: { endsWith: cleanDigits.slice(-10) } }]
+              : []),
           ],
         },
       });
@@ -115,13 +131,20 @@ export class AuthService implements OnModuleInit {
       clubId,
     } = registerDto;
     const nameParts = (name || '').trim().split(' ');
-    const firstName = (registerDto.firstName || '').trim() || nameParts[0] || '';
-    const lastName = (registerDto.lastName || '').trim() || (nameParts.length > 1 ? nameParts.slice(1).join(' ') : null);
+    const firstName =
+      (registerDto.firstName || '').trim() || nameParts[0] || '';
+    const lastName =
+      (registerDto.lastName || '').trim() ||
+      (nameParts.length > 1 ? nameParts.slice(1).join(' ') : null);
 
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-    const targetClubName = (registerDto.homeClub || registerDto.clubName || '').trim();
+    const targetClubName = (
+      registerDto.homeClub ||
+      registerDto.clubName ||
+      ''
+    ).trim();
     let resolvedClubId = clubId || null;
 
     if (!resolvedClubId && targetClubName) {
@@ -171,16 +194,28 @@ export class AuthService implements OnModuleInit {
     // Store in-memory and CacheService (Redis) with 24-hour TTL - NOT in PostgreSQL User table yet!
     this.pendingRegistrations.set(otpCode, pendingData);
     this.pendingRegistrationsByEmail.set(registerDto.email, pendingData);
-    await this.cacheService.set(`pending_reg:${otpCode}`, pendingData, 24 * 60 * 60);
-    await this.cacheService.set(`pending_reg_email:${registerDto.email}`, pendingData, 24 * 60 * 60);
+    await this.cacheService.set(
+      `pending_reg:${otpCode}`,
+      pendingData,
+      24 * 60 * 60,
+    );
+    await this.cacheService.set(
+      `pending_reg_email:${registerDto.email}`,
+      pendingData,
+      24 * 60 * 60,
+    );
 
     // Send verification code to email
     try {
-      await this.jobsService.queueEmail('emailVerification', registerDto.email, {
-        firstName,
-        otpCode,
-        verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${otpCode}`,
-      });
+      await this.jobsService.queueEmail(
+        'emailVerification',
+        registerDto.email,
+        {
+          firstName,
+          otpCode,
+          verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${otpCode}`,
+        },
+      );
     } catch {
       await this.emailService
         .sendEmailVerificationOtp(
@@ -208,16 +243,21 @@ export class AuthService implements OnModuleInit {
     const normalizedEmail = email?.trim().toLowerCase();
 
     // 1. Check pending registrations (in-memory first, then CacheService)
-    let pending: PendingRegistrationData | null | undefined = this.pendingRegistrations.get(trimmed);
+    let pending: PendingRegistrationData | null | undefined =
+      this.pendingRegistrations.get(trimmed);
     if (!pending) {
-      pending = await this.cacheService.get<PendingRegistrationData>(`pending_reg:${trimmed}`);
+      pending = await this.cacheService.get<PendingRegistrationData>(
+        `pending_reg:${trimmed}`,
+      );
     }
 
     // 1b. Fallback check by email if pending not indexed by token key
     if (!pending && normalizedEmail) {
       pending = this.pendingRegistrationsByEmail.get(normalizedEmail);
       if (!pending) {
-        pending = await this.cacheService.get<PendingRegistrationData>(`pending_reg_email:${normalizedEmail}`);
+        pending = await this.cacheService.get<PendingRegistrationData>(
+          `pending_reg_email:${normalizedEmail}`,
+        );
       }
       if (pending && pending.otpCode !== trimmed) {
         pending = null;
@@ -261,7 +301,10 @@ export class AuthService implements OnModuleInit {
             city: pending.city || existing.city,
             state: pending.state || existing.state,
             dob: pending.dob || existing.dob,
-            handicap: pending.handicap !== undefined ? pending.handicap : existing.handicap,
+            handicap:
+              pending.handicap !== undefined
+                ? pending.handicap
+                : existing.handicap,
             gender: pending.gender || existing.gender,
             clubId: pending.clubId || existing.clubId,
             role: pending.role || existing.role,
@@ -362,14 +405,19 @@ export class AuthService implements OnModuleInit {
     const normalizedEmail = email.trim().toLowerCase();
 
     // 1. Check pending registrations
-    let pending: PendingRegistrationData | null | undefined = this.pendingRegistrationsByEmail.get(normalizedEmail);
+    let pending: PendingRegistrationData | null | undefined =
+      this.pendingRegistrationsByEmail.get(normalizedEmail);
     if (!pending) {
-      pending = await this.cacheService.get<PendingRegistrationData>(`pending_reg_email:${normalizedEmail}`);
+      pending = await this.cacheService.get<PendingRegistrationData>(
+        `pending_reg_email:${normalizedEmail}`,
+      );
     }
 
     if (pending) {
       const newOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const expiresAt = new Date(
+        Date.now() + 24 * 60 * 60 * 1000,
+      ).toISOString();
 
       // Delete old OTP key
       this.pendingRegistrations.delete(pending.otpCode);
@@ -381,15 +429,27 @@ export class AuthService implements OnModuleInit {
       // Save under new OTP key
       this.pendingRegistrations.set(newOtpCode, pending);
       this.pendingRegistrationsByEmail.set(normalizedEmail, pending);
-      await this.cacheService.set(`pending_reg:${newOtpCode}`, pending, 24 * 60 * 60);
-      await this.cacheService.set(`pending_reg_email:${normalizedEmail}`, pending, 24 * 60 * 60);
+      await this.cacheService.set(
+        `pending_reg:${newOtpCode}`,
+        pending,
+        24 * 60 * 60,
+      );
+      await this.cacheService.set(
+        `pending_reg_email:${normalizedEmail}`,
+        pending,
+        24 * 60 * 60,
+      );
 
       try {
-        await this.jobsService.queueEmail('emailVerification', normalizedEmail, {
-          firstName: pending.firstName,
-          otpCode: newOtpCode,
-          verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${newOtpCode}`,
-        });
+        await this.jobsService.queueEmail(
+          'emailVerification',
+          normalizedEmail,
+          {
+            firstName: pending.firstName,
+            otpCode: newOtpCode,
+            verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${newOtpCode}`,
+          },
+        );
       } catch {
         await this.emailService
           .sendEmailVerificationOtp(
@@ -433,15 +493,27 @@ export class AuthService implements OnModuleInit {
       };
       this.pendingRegistrations.set(otpCode, fallbackPending);
       this.pendingRegistrationsByEmail.set(normalizedEmail, fallbackPending);
-      await this.cacheService.set(`pending_reg:${otpCode}`, fallbackPending, 24 * 60 * 60);
-      await this.cacheService.set(`pending_reg_email:${normalizedEmail}`, fallbackPending, 24 * 60 * 60);
+      await this.cacheService.set(
+        `pending_reg:${otpCode}`,
+        fallbackPending,
+        24 * 60 * 60,
+      );
+      await this.cacheService.set(
+        `pending_reg_email:${normalizedEmail}`,
+        fallbackPending,
+        24 * 60 * 60,
+      );
 
       try {
-        await this.jobsService.queueEmail('emailVerification', normalizedEmail, {
-          firstName: 'Player',
-          otpCode,
-          verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${otpCode}`,
-        });
+        await this.jobsService.queueEmail(
+          'emailVerification',
+          normalizedEmail,
+          {
+            firstName: 'Player',
+            otpCode,
+            verifyUrl: `${process.env.FRONTEND_URL}/verify-email?token=${otpCode}`,
+          },
+        );
       } catch {
         await this.emailService
           .sendEmailVerificationOtp(
@@ -708,10 +780,14 @@ export class AuthService implements OnModuleInit {
     return { available: true };
   }
 
-  private buildPhoneQueries(phone: string): { phoneQueries: string[]; cleanDigits: string } {
+  private buildPhoneQueries(phone: string): {
+    phoneQueries: string[];
+    cleanDigits: string;
+  } {
     const cleanDigits = phone.replace(/\D/g, '');
     const cleanPhone = phone.trim().replace(/[\s-]/g, '');
-    const last10 = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
+    const last10 =
+      cleanDigits.length >= 10 ? cleanDigits.slice(-10) : cleanDigits;
 
     const rawList: (string | null | undefined)[] = [
       phone.trim(),
@@ -731,8 +807,12 @@ export class AuthService implements OnModuleInit {
       cleanDigits.length === 10 ? `+234${cleanDigits}` : null,
       cleanDigits.length === 10 ? `234${cleanDigits}` : null,
       cleanDigits.length === 10 ? `+1${cleanDigits}` : null,
-      cleanDigits.startsWith('1') && cleanDigits.length === 11 ? cleanDigits.slice(1) : null,
-      cleanDigits.startsWith('1') && cleanDigits.length === 11 ? `+${cleanDigits}` : null,
+      cleanDigits.startsWith('1') && cleanDigits.length === 11
+        ? cleanDigits.slice(1)
+        : null,
+      cleanDigits.startsWith('1') && cleanDigits.length === 11
+        ? `+${cleanDigits}`
+        : null,
     ];
 
     const queries = new Set<string>();
@@ -760,7 +840,8 @@ export class AuthService implements OnModuleInit {
       if (existingEmail) {
         return {
           available: false,
-          message: 'An account with this email already exists. Please sign in or use a different email.',
+          message:
+            'An account with this email already exists. Please sign in or use a different email.',
           field: 'email',
         };
       }
@@ -774,7 +855,9 @@ export class AuthService implements OnModuleInit {
           deletedAt: null,
           OR: [
             { phone: { in: phoneQueries } },
-            ...(cleanDigits.length >= 10 ? [{ phone: { endsWith: cleanDigits.slice(-10) } }] : []),
+            ...(cleanDigits.length >= 10
+              ? [{ phone: { endsWith: cleanDigits.slice(-10) } }]
+              : []),
           ],
         },
       });
@@ -782,7 +865,8 @@ export class AuthService implements OnModuleInit {
       if (existingPhone) {
         return {
           available: false,
-          message: 'This phone number is already registered to another account. Please use a different phone number.',
+          message:
+            'This phone number is already registered to another account. Please use a different phone number.',
           field: 'phone',
         };
       }
@@ -975,7 +1059,16 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async initiatePasswordReset(email: string, platform?: string): Promise<{ success: boolean; resetToken?: string; resetUrl?: string; deepLink?: string; bridgeUrl?: string }> {
+  async initiatePasswordReset(
+    email: string,
+    platform?: string,
+  ): Promise<{
+    success: boolean;
+    resetToken?: string;
+    resetUrl?: string;
+    deepLink?: string;
+    bridgeUrl?: string;
+  }> {
     // Silently look up user — do NOT throw if not found (prevents email enumeration)
     const normalizedEmail = email?.trim().toLowerCase();
     if (!normalizedEmail) return { success: true };
@@ -988,9 +1081,16 @@ export class AuthService implements OnModuleInit {
     });
 
     // In development / preview mode, auto-provision test account if requested
-    if (!user && (process.env.NODE_ENV !== 'production' || normalizedEmail.includes('golf.com') || normalizedEmail.includes('example.com'))) {
+    if (
+      !user &&
+      (process.env.NODE_ENV !== 'production' ||
+        normalizedEmail.includes('golf.com') ||
+        normalizedEmail.includes('example.com'))
+    ) {
       const isSuperAdminEmail = normalizedEmail.includes('superadmin');
-      const isAdminEmail = normalizedEmail.includes('admin') && !normalizedEmail.includes('player');
+      const isAdminEmail =
+        normalizedEmail.includes('admin') &&
+        !normalizedEmail.includes('player');
       const assignedRole = isSuperAdminEmail
         ? UserRole.SUPER_ADMIN
         : isAdminEmail
@@ -1001,8 +1101,16 @@ export class AuthService implements OnModuleInit {
         data: {
           email: normalizedEmail,
           password: defaultPasswordHash,
-          firstName: isSuperAdminEmail ? 'Super' : isAdminEmail ? 'Club' : 'Alex',
-          lastName: isSuperAdminEmail ? 'Admin' : isAdminEmail ? 'Admin' : 'Wright',
+          firstName: isSuperAdminEmail
+            ? 'Super'
+            : isAdminEmail
+              ? 'Club'
+              : 'Alex',
+          lastName: isSuperAdminEmail
+            ? 'Admin'
+            : isAdminEmail
+              ? 'Admin'
+              : 'Wright',
           role: assignedRole,
           emailVerified: true,
         },
@@ -1011,8 +1119,10 @@ export class AuthService implements OnModuleInit {
 
     if (!user) return { success: true };
 
-    const isPlayerRole = user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
-    const isMobileReq = platform === 'mobile' || platform === 'flutter' || platform === 'app';
+    const isPlayerRole =
+      user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
+    const isMobileReq =
+      platform === 'mobile' || platform === 'flutter' || platform === 'app';
     const isAdminReq = platform === 'admin';
 
     // Enforce role-platform isolation when initiated by end-users
@@ -1111,10 +1221,14 @@ export class AuthService implements OnModuleInit {
     }
 
     if (user.passwordResetExpires && user.passwordResetExpires < new Date()) {
-      return { valid: false, message: 'Reset token has expired. Please request a new link.' };
+      return {
+        valid: false,
+        message: 'Reset token has expired. Please request a new link.',
+      };
     }
 
-    const isPlayer = user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
+    const isPlayer =
+      user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
     const isOrganizer = !isPlayer;
 
     return {
@@ -1126,7 +1240,11 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  async resetPassword(token: string, newPassword: string, platform?: string): Promise<{ success: boolean; message: string }> {
+  async resetPassword(
+    token: string,
+    newPassword: string,
+    platform?: string,
+  ): Promise<{ success: boolean; message: string }> {
     if (!token || typeof token !== 'string') {
       throw new UnauthorizedException('Invalid reset token');
     }
@@ -1147,8 +1265,10 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Reset token has expired');
     }
 
-    const isPlayer = user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
-    const isMobileClient = platform === 'mobile' || platform === 'flutter' || platform === 'app';
+    const isPlayer =
+      user.role === UserRole.PLAYER || user.role === UserRole.MARKER;
+    const isMobileClient =
+      platform === 'mobile' || platform === 'flutter' || platform === 'app';
 
     // Enforce role isolation: players must reset in mobile app, organizers must reset in web admin portal
     if (isPlayer && !isMobileClient) {
@@ -1193,11 +1313,13 @@ export class AuthService implements OnModuleInit {
 
     if (user.inviteTokenExpires && user.inviteTokenExpires < new Date()) {
       if (user.status === MemberStatus.PENDING) {
-        await this.prisma.$transaction(async (tx) => {
-          await tx.score.deleteMany({ where: { userId: user.id } });
-          await tx.registration.deleteMany({ where: { userId: user.id } });
-          await tx.user.delete({ where: { id: user.id } });
-        }).catch(() => {});
+        await this.prisma
+          .$transaction(async (tx) => {
+            await tx.score.deleteMany({ where: { userId: user.id } });
+            await tx.registration.deleteMany({ where: { userId: user.id } });
+            await tx.user.delete({ where: { id: user.id } });
+          })
+          .catch(() => {});
       }
       throw new NotFoundException('This invitation has expired');
     }
@@ -1236,11 +1358,13 @@ export class AuthService implements OnModuleInit {
 
     if (user.inviteTokenExpires && user.inviteTokenExpires < new Date()) {
       if (user.status === MemberStatus.PENDING) {
-        await this.prisma.$transaction(async (tx) => {
-          await tx.score.deleteMany({ where: { userId: user.id } });
-          await tx.registration.deleteMany({ where: { userId: user.id } });
-          await tx.user.delete({ where: { id: user.id } });
-        }).catch(() => {});
+        await this.prisma
+          .$transaction(async (tx) => {
+            await tx.score.deleteMany({ where: { userId: user.id } });
+            await tx.registration.deleteMany({ where: { userId: user.id } });
+            await tx.user.delete({ where: { id: user.id } });
+          })
+          .catch(() => {});
       }
       throw new UnauthorizedException(
         'This invitation has expired. Please ask your organizer to send a new invitation.',
@@ -1249,7 +1373,7 @@ export class AuthService implements OnModuleInit {
 
     // Hash the new password and activate the account
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-    
+
     const updateData: any = {
       password: hashedPassword,
       status: MemberStatus.ACTIVE,
@@ -1266,11 +1390,11 @@ export class AuthService implements OnModuleInit {
       const middle = middleName?.trim() || '';
       updateData.lastName = middle ? `${middle} ${last}` : last;
     }
-    
+
     if (gender) {
       updateData.gender = gender;
     }
-    
+
     if (handicap !== undefined) {
       updateData.handicap = handicap;
     }
@@ -1305,17 +1429,33 @@ export class AuthService implements OnModuleInit {
       let eligible = true;
 
       // Gender check
-      if (tournament.genderRestriction === 'MALE_ONLY' && updatedUser.gender !== 'MALE') {
+      if (
+        tournament.genderRestriction === 'MALE_ONLY' &&
+        updatedUser.gender !== 'MALE'
+      ) {
         eligible = false;
-      } else if (tournament.genderRestriction === 'FEMALE_ONLY' && updatedUser.gender !== 'FEMALE') {
+      } else if (
+        tournament.genderRestriction === 'FEMALE_ONLY' &&
+        updatedUser.gender !== 'FEMALE'
+      ) {
         eligible = false;
       }
 
       // Handicap check
-      if (eligible && tournament.hasHandicapRestriction && updatedUser.handicap !== null) {
-        if (tournament.minHandicap !== null && updatedUser.handicap < tournament.minHandicap) {
+      if (
+        eligible &&
+        tournament.hasHandicapRestriction &&
+        updatedUser.handicap !== null
+      ) {
+        if (
+          tournament.minHandicap !== null &&
+          updatedUser.handicap < tournament.minHandicap
+        ) {
           eligible = false;
-        } else if (tournament.maxHandicap !== null && updatedUser.handicap > tournament.maxHandicap) {
+        } else if (
+          tournament.maxHandicap !== null &&
+          updatedUser.handicap > tournament.maxHandicap
+        ) {
           eligible = false;
         }
       }
@@ -1327,11 +1467,17 @@ export class AuthService implements OnModuleInit {
           data: { status: RegistrationStatus.REJECTED },
         });
       } else {
-        const isFree = !tournament.requiresPayment || !tournament.entryFee || Number(tournament.entryFee) === 0;
+        const isFree =
+          !tournament.requiresPayment ||
+          !tournament.entryFee ||
+          Number(tournament.entryFee) === 0;
         if (isFree) {
           await this.prisma.registration.update({
             where: { id: reg.id },
-            data: { status: RegistrationStatus.APPROVED, paymentStatus: PaymentStatus.PAID },
+            data: {
+              status: RegistrationStatus.APPROVED,
+              paymentStatus: PaymentStatus.PAID,
+            },
           });
         }
       }
@@ -1352,7 +1498,11 @@ export class AuthService implements OnModuleInit {
   async incrementAITournamentDescUsage(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, aiTournamentDescCount: true, aiTournamentDescResetAt: true },
+      select: {
+        role: true,
+        aiTournamentDescCount: true,
+        aiTournamentDescResetAt: true,
+      },
     });
 
     if (!user) throw new UnauthorizedException();
@@ -1393,4 +1543,3 @@ export class AuthService implements OnModuleInit {
     return updatedUser;
   }
 }
-

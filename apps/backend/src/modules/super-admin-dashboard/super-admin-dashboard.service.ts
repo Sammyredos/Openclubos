@@ -6,8 +6,8 @@ import {
   Gender,
   UserRole,
 } from '@prisma/client';
-import { PrismaService } from '../../common/prisma.service';
 import { CacheService } from '../../common/cache/cache.service';
+import { PrismaService } from '../../common/prisma.service';
 
 @Injectable()
 export class SuperAdminDashboardService {
@@ -66,160 +66,184 @@ export class SuperAdminDashboardService {
     if (!resultData) {
       const now = new Date();
       const startThisMonth = this.startOfMonth(now);
-    const startNextMonth = this.startOfNextMonth(now);
-    const startLastMonth = this.startOfMonth(
-      new Date(now.getFullYear(), now.getMonth() - 1, 1),
-    );
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      const startNextMonth = this.startOfNextMonth(now);
+      const startLastMonth = this.startOfMonth(
+        new Date(now.getFullYear(), now.getMonth() - 1, 1),
+      );
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
-    const [
-      totalClubs,
-      activeClubs,
-      proClubs,
-      totalMembers,
-      activeTournaments,
-      totalCourses,
-      menCount,
-      womenCount,
-      clubsThisMonth,
-      clubsLastMonth,
-      membersThisMonth,
-      membersLastMonth,
-      tournamentsThisMonth,
-      tournamentsLastMonth,
-      revenueThisMonth,
-      revenueLastMonth,
-      allTimeRevenue,
-      pendingPayments,
-      pendingAmount,
-      activeTournamentsList,
-      scoresLastHour,
-      activeUsersLastHour,
-    ] = await Promise.all([
-      // Counts
-      this.prisma.club.count({ where: { deletedAt: null } }),
-      this.prisma.club.count({
-        where: { deletedAt: null, status: ClubStatus.ACTIVE },
-      }),
-      this.prisma.club.count({
-        where: { deletedAt: null, plan: 'PRO', status: ClubStatus.ACTIVE },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          role: { not: UserRole.SUPER_ADMIN },
-        },
-      }),
-      this.prisma.tournament.count({
-        where: {
-          deletedAt: null,
-          status: TournamentStatus.ONGOING,
-        },
-      }),
-      this.prisma.course.count(),
-      this.prisma.user.count({
-        where: { deletedAt: null, role: { not: UserRole.SUPER_ADMIN }, gender: Gender.MALE },
-      }),
-      this.prisma.user.count({
-        where: { deletedAt: null, role: { not: UserRole.SUPER_ADMIN }, gender: Gender.FEMALE },
-      }),
+      const [
+        totalClubs,
+        activeClubs,
+        proClubs,
+        totalMembers,
+        activeTournaments,
+        totalCourses,
+        menCount,
+        womenCount,
+        clubsThisMonth,
+        clubsLastMonth,
+        membersThisMonth,
+        membersLastMonth,
+        tournamentsThisMonth,
+        tournamentsLastMonth,
+        revenueThisMonth,
+        revenueLastMonth,
+        allTimeRevenue,
+        pendingPayments,
+        pendingAmount,
+        activeTournamentsList,
+        scoresLastHour,
+        activeUsersLastHour,
+      ] = await Promise.all([
+        // Counts
+        this.prisma.club.count({ where: { deletedAt: null } }),
+        this.prisma.club.count({
+          where: { deletedAt: null, status: ClubStatus.ACTIVE },
+        }),
+        this.prisma.club.count({
+          where: { deletedAt: null, plan: 'PRO', status: ClubStatus.ACTIVE },
+        }),
+        this.prisma.user.count({
+          where: {
+            deletedAt: null,
+            role: { not: UserRole.SUPER_ADMIN },
+          },
+        }),
+        this.prisma.tournament.count({
+          where: {
+            deletedAt: null,
+            status: TournamentStatus.ONGOING,
+          },
+        }),
+        this.prisma.course.count(),
+        this.prisma.user.count({
+          where: {
+            deletedAt: null,
+            role: { not: UserRole.SUPER_ADMIN },
+            gender: Gender.MALE,
+          },
+        }),
+        this.prisma.user.count({
+          where: {
+            deletedAt: null,
+            role: { not: UserRole.SUPER_ADMIN },
+            gender: Gender.FEMALE,
+          },
+        }),
 
-      // Growth - Clubs
-      this.prisma.club.count({
-        where: {
-          deletedAt: null,
-          createdAt: { gte: startThisMonth, lt: startNextMonth },
-        },
-      }),
-      this.prisma.club.count({
-        where: {
-          deletedAt: null,
-          createdAt: { gte: startLastMonth, lt: startThisMonth },
-        },
-      }),
+        // Growth - Clubs
+        this.prisma.club.count({
+          where: {
+            deletedAt: null,
+            createdAt: { gte: startThisMonth, lt: startNextMonth },
+          },
+        }),
+        this.prisma.club.count({
+          where: {
+            deletedAt: null,
+            createdAt: { gte: startLastMonth, lt: startThisMonth },
+          },
+        }),
 
-      // Growth - Members
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
-          createdAt: { gte: startThisMonth, lt: startNextMonth },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          deletedAt: null,
-          role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
-          createdAt: { gte: startLastMonth, lt: startThisMonth },
-        },
-      }),
+        // Growth - Members
+        this.prisma.user.count({
+          where: {
+            deletedAt: null,
+            role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
+            createdAt: { gte: startThisMonth, lt: startNextMonth },
+          },
+        }),
+        this.prisma.user.count({
+          where: {
+            deletedAt: null,
+            role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
+            createdAt: { gte: startLastMonth, lt: startThisMonth },
+          },
+        }),
 
-      // Growth - Tournaments
-      this.prisma.tournament.count({
-        where: {
-          deletedAt: null,
-          createdAt: { gte: startThisMonth, lt: startNextMonth },
-        },
-      }),
-      this.prisma.tournament.count({
-        where: {
-          deletedAt: null,
-          createdAt: { gte: startLastMonth, lt: startThisMonth },
-        },
-      }),
+        // Growth - Tournaments
+        this.prisma.tournament.count({
+          where: {
+            deletedAt: null,
+            createdAt: { gte: startThisMonth, lt: startNextMonth },
+          },
+        }),
+        this.prisma.tournament.count({
+          where: {
+            deletedAt: null,
+            createdAt: { gte: startLastMonth, lt: startThisMonth },
+          },
+        }),
 
-      // Revenue
-      this.revenueForRange(startThisMonth, startNextMonth, PaymentStatus.PAID),
-      this.revenueForRange(startLastMonth, startThisMonth, PaymentStatus.PAID),
-      this.revenueForRange(new Date(0), new Date('9999-12-31T00:00:00.000Z'), PaymentStatus.PAID),
+        // Revenue
+        this.revenueForRange(
+          startThisMonth,
+          startNextMonth,
+          PaymentStatus.PAID,
+        ),
+        this.revenueForRange(
+          startLastMonth,
+          startThisMonth,
+          PaymentStatus.PAID,
+        ),
+        this.revenueForRange(
+          new Date(0),
+          new Date('9999-12-31T00:00:00.000Z'),
+          PaymentStatus.PAID,
+        ),
 
-      // Pending
-      this.prisma.registration.count({
-        where: {
-          paymentStatus: PaymentStatus.UNPAID,
-          tournament: { deletedAt: null, club: { deletedAt: null } },
-        },
-      }),
-      this.revenueForRange(new Date(0), new Date('9999-12-31T00:00:00.000Z'), PaymentStatus.UNPAID),
+        // Pending
+        this.prisma.registration.count({
+          where: {
+            paymentStatus: PaymentStatus.UNPAID,
+            tournament: { deletedAt: null, club: { deletedAt: null } },
+          },
+        }),
+        this.revenueForRange(
+          new Date(0),
+          new Date('9999-12-31T00:00:00.000Z'),
+          PaymentStatus.UNPAID,
+        ),
 
-      // Others
-      this.prisma.tournament.findMany({
-        where: {
-          deletedAt: null,
-          status: TournamentStatus.ONGOING,
-        },
-        select: { name: true },
-        orderBy: {
-          registrations: { _count: 'desc' },
-        },
-        take: 1,
-      }),
-      this.prisma.score.count({
-        where: {
-          recordedAt: { gte: oneHourAgo },
-        },
-      }),
-      this.prisma.user.count({
-        where: {
-          updatedAt: { gte: oneHourAgo },
-        },
-      }),
-    ]);
+        // Others
+        this.prisma.tournament.findMany({
+          where: {
+            deletedAt: null,
+            status: TournamentStatus.ONGOING,
+          },
+          select: { name: true },
+          orderBy: {
+            registrations: { _count: 'desc' },
+          },
+          take: 1,
+        }),
+        this.prisma.score.count({
+          where: {
+            recordedAt: { gte: oneHourAgo },
+          },
+        }),
+        this.prisma.user.count({
+          where: {
+            updatedAt: { gte: oneHourAgo },
+          },
+        }),
+      ]);
 
-    const activeClubsPercent =
-      totalClubs === 0
-        ? '0% of total'
-        : `${Math.round((activeClubs / totalClubs) * 100)}% of total`;
+      const activeClubsPercent =
+        totalClubs === 0
+          ? '0% of total'
+          : `${Math.round((activeClubs / totalClubs) * 100)}% of total`;
 
-    const activeTournamentNames = activeTournamentsList.map((t) => t.name);
+      const activeTournamentNames = activeTournamentsList.map((t) => t.name);
 
-    // Base spectators + factor of live scores and active users
-    const spectatorsWatching =
-      activeTournaments * 145 + scoresLastHour * 3 + activeUsersLastHour * 2;
+      // Base spectators + factor of live scores and active users
+      const spectatorsWatching =
+        activeTournaments * 145 + scoresLastHour * 3 + activeUsersLastHour * 2;
 
-    // Calculate subscription revenue (Placeholder: 50,000 NGN per PRO club)
-    const PRO_PLAN_PRICE = 50000;
-    const subscriptionRevenue = proClubs * PRO_PLAN_PRICE;
+      // Calculate subscription revenue (Placeholder: 50,000 NGN per PRO club)
+      const PRO_PLAN_PRICE = 50000;
+      const subscriptionRevenue = proClubs * PRO_PLAN_PRICE;
 
       resultData = {
         totalClubs,
@@ -252,8 +276,6 @@ export class SuperAdminDashboardService {
         pendingPayments,
         pendingAmount: Math.round(pendingAmount),
       };
-
-
     }
 
     return {
@@ -265,7 +287,7 @@ export class SuperAdminDashboardService {
         workers: 'Operational',
         uptime: '99.99%',
         latency: `${Math.round(performance.now() - startExecution)}ms`,
-      }
+      },
     };
   }
 
@@ -739,23 +761,27 @@ export class SuperAdminDashboardService {
       startDate = new Date(now.getFullYear() - 1, 0, 1);
       endDate = new Date(now.getFullYear(), 0, 1);
       grouping = 'MONTH';
-    } else { // This Year
+    } else {
+      // This Year
       startDate = new Date(now.getFullYear(), 0, 1);
       endDate = new Date(now.getFullYear() + 1, 0, 1);
       grouping = 'MONTH';
     }
 
-    const registrationsRows = grouping === 'DAY' ? await this.prisma.$queryRaw<
-      Array<{ period: number; count: number | bigint }>
-    >`
+    const registrationsRows =
+      grouping === 'DAY'
+        ? await this.prisma.$queryRaw<
+            Array<{ period: number; count: number | bigint }>
+          >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
       WHERE t."deletedAt" IS NULL AND r."registeredAt" >= ${startDate} AND r."registeredAt" < ${endDate}
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
-    ` : await this.prisma.$queryRaw<
-      Array<{ period: number; count: number | bigint }>
-    >`
+    `
+        : await this.prisma.$queryRaw<
+            Array<{ period: number; count: number | bigint }>
+          >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -763,17 +789,20 @@ export class SuperAdminDashboardService {
       GROUP BY EXTRACT(MONTH FROM r."registeredAt") ORDER BY period ASC
     `;
 
-    const revenueRows = grouping === 'DAY' ? await this.prisma.$queryRaw<
-      Array<{ period: number; amount: number | null }>
-    >`
+    const revenueRows =
+      grouping === 'DAY'
+        ? await this.prisma.$queryRaw<
+            Array<{ period: number; amount: number | null }>
+          >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
       WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND t."deletedAt" IS NULL AND r."registeredAt" >= ${startDate} AND r."registeredAt" < ${endDate}
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
-    ` : await this.prisma.$queryRaw<
-      Array<{ period: number; amount: number | null }>
-    >`
+    `
+        : await this.prisma.$queryRaw<
+            Array<{ period: number; amount: number | null }>
+          >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -781,19 +810,38 @@ export class SuperAdminDashboardService {
       GROUP BY EXTRACT(MONTH FROM r."registeredAt") ORDER BY period ASC
     `;
 
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     let allPeriods: string[] = [];
     if (grouping === 'MONTH') {
       allPeriods = monthNames;
     } else {
-      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysInMonth = new Date(
+        now.getFullYear(),
+        now.getMonth() + 1,
+        0,
+      ).getDate();
       allPeriods = Array.from({ length: daysInMonth }, (_, i) => `${i + 1}`);
     }
 
     const formatData = (rows: any[], isRevenue = false) => {
       const map = new Map();
-      rows.forEach(r => map.set(Number(r.period), Number(r.amount || r.count || 0)));
-      
+      rows.forEach((r) =>
+        map.set(Number(r.period), Number(r.amount || r.count || 0)),
+      );
+
       return allPeriods.map((name, index) => {
         const periodKey = index + 1;
         const val = map.get(periodKey) || 0;
@@ -820,12 +868,17 @@ export class SuperAdminDashboardService {
     const now = new Date();
     const dateRangeStr = params.dateRange || 'May 21 - Jun 20, 2025';
     const frequency = params.frequency || 'Daily';
-    const clubId = params.clubId && params.clubId !== 'ALL' ? params.clubId : undefined;
-    const tournamentId = params.tournamentId && params.tournamentId !== 'ALL' ? params.tournamentId : undefined;
-    const format = params.format && params.format !== 'ALL' ? params.format : undefined;
+    const clubId =
+      params.clubId && params.clubId !== 'ALL' ? params.clubId : undefined;
+    const tournamentId =
+      params.tournamentId && params.tournamentId !== 'ALL'
+        ? params.tournamentId
+        : undefined;
+    const format =
+      params.format && params.format !== 'ALL' ? params.format : undefined;
 
     let startDate: Date;
-    let endDate: Date = now;
+    const endDate: Date = now;
     let prevStartDate: Date;
     let prevEndDate: Date;
 
@@ -972,13 +1025,24 @@ export class SuperAdminDashboardService {
       }),
       this.prisma.registration.findMany({
         where: registrationWhere,
-        select: { id: true, tournamentId: true, registeredAt: true, playerType: true },
+        select: {
+          id: true,
+          tournamentId: true,
+          registeredAt: true,
+          playerType: true,
+        },
         orderBy: { registeredAt: 'asc' },
       }),
     ]);
 
-    const currentTotalRevenue = paidRegsCurrent.reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
-    const prevTotalRevenue = paidRegsPrev.reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
+    const currentTotalRevenue = paidRegsCurrent.reduce(
+      (acc, r) => acc + (r.tournament?.entryFee || 0),
+      0,
+    );
+    const prevTotalRevenue = paidRegsPrev.reduce(
+      (acc, r) => acc + (r.tournament?.entryFee || 0),
+      0,
+    );
 
     const formatGrowth = (current: number, prev: number) => {
       if (prev === 0) return current > 0 ? '+100%' : '0%';
@@ -986,9 +1050,15 @@ export class SuperAdminDashboardService {
       return pct >= 0 ? `+ ${pct}%` : `- ${Math.abs(pct)}%`;
     };
 
-    const tournamentsGrowth = formatGrowth(totalTournamentsCount, prevTournamentsCount);
+    const tournamentsGrowth = formatGrowth(
+      totalTournamentsCount,
+      prevTournamentsCount,
+    );
     const playersGrowth = formatGrowth(totalPlayersCount, prevPlayersCount);
-    const registrationsGrowth = formatGrowth(totalRegistrationsCount, prevRegistrationsCount);
+    const registrationsGrowth = formatGrowth(
+      totalRegistrationsCount,
+      prevRegistrationsCount,
+    );
     const revenueGrowth = formatGrowth(currentTotalRevenue, prevTotalRevenue);
 
     // Registrations Over Time (Daily / Weekly / Monthly)
@@ -997,8 +1067,12 @@ export class SuperAdminDashboardService {
         const weeks = 5;
         const weekInterval = (35 * 24 * 60 * 60 * 1000) / weeks;
         return Array.from({ length: weeks }).map((_, i) => {
-          const wStart = new Date(endDate.getTime() - (weeks - i) * weekInterval);
-          const wEnd = new Date(endDate.getTime() - (weeks - i - 1) * weekInterval);
+          const wStart = new Date(
+            endDate.getTime() - (weeks - i) * weekInterval,
+          );
+          const wEnd = new Date(
+            endDate.getTime() - (weeks - i - 1) * weekInterval,
+          );
           const count = recentRegsForSparkline.filter((r) => {
             const d = new Date(r.registeredAt);
             return d >= wStart && d < wEnd;
@@ -1006,11 +1080,25 @@ export class SuperAdminDashboardService {
           return { date: `Week ${i + 1}`, count };
         });
       } else if (frequency === 'Monthly') {
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ];
         const curMonth = now.getMonth();
         return Array.from({ length: 6 }).map((_, i) => {
           const mIndex = (curMonth - 5 + i + 12) % 12;
-          const year = curMonth - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
+          const year =
+            curMonth - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
           const mStart = new Date(year, mIndex, 1);
           const mEnd = new Date(year, mIndex + 1, 1);
           const count = recentRegsForSparkline.filter((r) => {
@@ -1021,9 +1109,14 @@ export class SuperAdminDashboardService {
         });
       } else {
         const days = 7;
-        const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
         return Array.from({ length: days }).map((_, i) => {
-          const dStart = new Date(now.getTime() - (days - 1 - i) * 24 * 60 * 60 * 1000);
+          const dStart = new Date(
+            now.getTime() - (days - 1 - i) * 24 * 60 * 60 * 1000,
+          );
           dStart.setHours(0, 0, 0, 0);
           const dEnd = new Date(dStart.getTime() + 24 * 60 * 60 * 1000);
           const count = recentRegsForSparkline.filter((r) => {
@@ -1041,9 +1134,9 @@ export class SuperAdminDashboardService {
       'Direct / Website': 0,
       'Mobile App': 0,
       'Social Media': 0,
-      'Email': 0,
-      'Referrals': 0,
-      'Others': 0,
+      Email: 0,
+      Referrals: 0,
+      Others: 0,
     };
 
     recentRegsForSparkline.forEach((r, idx) => {
@@ -1060,20 +1153,22 @@ export class SuperAdminDashboardService {
       'Direct / Website': '#15803D',
       'Mobile App': '#3B82F6',
       'Social Media': '#8B5CF6',
-      'Email': '#F97316',
-      'Referrals': '#EF4444',
-      'Others': '#94A3B8',
+      Email: '#F97316',
+      Referrals: '#EF4444',
+      Others: '#94A3B8',
     };
 
-    const registrationsBySource = Object.entries(sourcesMap).map(([name, count]) => {
-      const percentage = Math.round((count / totalRegs) * 100);
-      return {
-        name,
-        value: count,
-        percentage,
-        color: sourceColors[name as keyof typeof sourceColors] || '#94A3B8',
-      };
-    });
+    const registrationsBySource = Object.entries(sourcesMap).map(
+      ([name, count]) => {
+        const percentage = Math.round((count / totalRegs) * 100);
+        return {
+          name,
+          value: count,
+          percentage,
+          color: sourceColors[name as keyof typeof sourceColors] || '#94A3B8',
+        };
+      },
+    );
 
     // Gender Demographics
     let maleCount = 0;
@@ -1086,9 +1181,24 @@ export class SuperAdminDashboardService {
     });
     const totalGender = maleCount + femaleCount + otherCount || 1;
     const genderBreakdown = [
-      { name: 'Male', value: maleCount, percentage: Math.round((maleCount / totalGender) * 100), color: '#15803D' },
-      { name: 'Female', value: femaleCount, percentage: Math.round((femaleCount / totalGender) * 100), color: '#86EFAC' },
-      { name: 'Other', value: otherCount, percentage: Math.round((otherCount / totalGender) * 100), color: '#cbd5e1' },
+      {
+        name: 'Male',
+        value: maleCount,
+        percentage: Math.round((maleCount / totalGender) * 100),
+        color: '#15803D',
+      },
+      {
+        name: 'Female',
+        value: femaleCount,
+        percentage: Math.round((femaleCount / totalGender) * 100),
+        color: '#86EFAC',
+      },
+      {
+        name: 'Other',
+        value: otherCount,
+        percentage: Math.round((otherCount / totalGender) * 100),
+        color: '#cbd5e1',
+      },
     ];
 
     // Age Groups Breakdown
@@ -1105,7 +1215,9 @@ export class SuperAdminDashboardService {
       if (!p.dob) return;
       const dobDate = new Date(p.dob);
       if (isNaN(dobDate.getTime())) return;
-      const age = Math.floor((now.getTime() - dobDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+      const age = Math.floor(
+        (now.getTime() - dobDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000),
+      );
       if (age < 18) ageBuckets['Under 18']++;
       else if (age <= 24) ageBuckets['18 - 24']++;
       else if (age <= 34) ageBuckets['25 - 34']++;
@@ -1114,7 +1226,8 @@ export class SuperAdminDashboardService {
       else ageBuckets['55+']++;
     });
 
-    const totalAgeCount = Object.values(ageBuckets).reduce((a, b) => a + b, 0) || 1;
+    const totalAgeCount =
+      Object.values(ageBuckets).reduce((a, b) => a + b, 0) || 1;
     const ageGroups = Object.entries(ageBuckets).map(([range, count], i) => ({
       range,
       count,
@@ -1124,7 +1237,11 @@ export class SuperAdminDashboardService {
 
     // Top Performing Tournaments
     const fmtDateRange = (s: Date, e?: Date | null) => {
-      const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
       if (!e) return fmt.format(new Date(s));
       return `${fmt.format(new Date(s))} – ${fmt.format(new Date(e))}`;
     };
@@ -1141,12 +1258,28 @@ export class SuperAdminDashboardService {
         revenue: rev,
         growth: idx === 3 ? '- 5%' : `+ ${Math.max(8, 35 - idx * 8)}%`,
         isPositive: idx !== 3,
-        image: t.bannerUrl || t.course?.coverImage || 'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=120&auto=format&fit=crop&q=60',
+        image:
+          t.bannerUrl ||
+          t.course?.coverImage ||
+          'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=120&auto=format&fit=crop&q=60',
       };
     });
 
     // Revenue Overview (Past 6 months)
-    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthLabels = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     const curM = now.getMonth();
     const revenueMonthly = Array.from({ length: 6 }).map((_, i) => {
       const mIdx = (curM - 5 + i + 12) % 12;
@@ -1167,8 +1300,14 @@ export class SuperAdminDashboardService {
 
     // Key Engagement Metrics
     const repeatCount = Number(repeatPlayersResult[0]?.count || 0);
-    const retentionRate = totalPlayersCount > 0 ? Math.min(100, Math.round((repeatCount / totalPlayersCount) * 100)) : 0;
-    const avgRegsPerTourn = totalTournamentsCount > 0 ? Math.round(totalRegistrationsCount / totalTournamentsCount) : 0;
+    const retentionRate =
+      totalPlayersCount > 0
+        ? Math.min(100, Math.round((repeatCount / totalPlayersCount) * 100))
+        : 0;
+    const avgRegsPerTourn =
+      totalTournamentsCount > 0
+        ? Math.round(totalRegistrationsCount / totalTournamentsCount)
+        : 0;
 
     return {
       kpis: {

@@ -1,10 +1,10 @@
+import { randomBytes } from 'crypto';
 import {
   Injectable,
   NotFoundException,
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma.service';
@@ -58,7 +58,9 @@ export class MembersService {
 
   async create(createMemberDto: CreateMemberDto) {
     if (createMemberDto.role === UserRole.MARKER) {
-      throw new BadRequestException('Markers can only be invited by organizer admins.');
+      throw new BadRequestException(
+        'Markers can only be invited by organizer admins.',
+      );
     }
 
     createMemberDto.email = createMemberDto.email?.trim().toLowerCase();
@@ -228,10 +230,7 @@ export class MembersService {
       try {
         const blocks = await this.prisma.blockedUser.findMany({
           where: {
-            OR: [
-              { blockerId: viewerId },
-              { blockedId: viewerId },
-            ],
+            OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
           },
           select: { blockerId: true, blockedId: true },
         });
@@ -297,20 +296,36 @@ export class MembersService {
 
     // Auto-purge expired unactivated invitations
     const now = new Date();
-    await this.prisma.user.deleteMany({
-      where: {
-        status: MemberStatus.PENDING,
-        inviteTokenExpires: { lt: now },
-      },
-    }).catch(() => {});
+    await this.prisma.user
+      .deleteMany({
+        where: {
+          status: MemberStatus.PENDING,
+          inviteTokenExpires: { lt: now },
+        },
+      })
+      .catch(() => {});
 
-    const baseWhere = { 
-      ...where, 
+    const baseWhere = {
+      ...where,
       deletedAt: null,
       NOT: {
         AND: [
-          { OR: [{ firstName: null }, { firstName: '' }, { firstName: '-' }, { firstName: '—' }] },
-          { OR: [{ lastName: null }, { lastName: '' }, { lastName: '-' }, { lastName: '—' }] },
+          {
+            OR: [
+              { firstName: null },
+              { firstName: '' },
+              { firstName: '-' },
+              { firstName: '—' },
+            ],
+          },
+          {
+            OR: [
+              { lastName: null },
+              { lastName: '' },
+              { lastName: '-' },
+              { lastName: '—' },
+            ],
+          },
         ],
       },
     };
@@ -381,7 +396,16 @@ export class MembersService {
     handicap?: string;
     isPrimaryOrganizer?: boolean;
   }) {
-    const { skip, take, search, status, clubId, role, handicap, isPrimaryOrganizer } = query;
+    const {
+      skip,
+      take,
+      search,
+      status,
+      clubId,
+      role,
+      handicap,
+      isPrimaryOrganizer,
+    } = query;
     const where: any = { deletedAt: null };
 
     if (isPrimaryOrganizer) {
@@ -515,17 +539,17 @@ export class MembersService {
     let totalManagers = 0;
     for (const r of roleCounts) {
       const count = r._count.role;
-      
+
       // Breakdown manager scopes specifically
       if (r.role === 'CLUB_ADMIN' && r.managerScope !== null) {
         const scope = r.managerScope.trim().toUpperCase() || 'UNKNOWN';
-        roles[`CLUB_ADMIN_${scope}`] = (roles[`CLUB_ADMIN_${scope}`] || 0) + count;
+        roles[`CLUB_ADMIN_${scope}`] =
+          (roles[`CLUB_ADMIN_${scope}`] || 0) + count;
         totalManagers += count; // Accumulate all managers
       } else {
         roles[r.role] = (roles[r.role] || 0) + count;
       }
     }
-    
 
     // Also add to totalManagers if we want SUPER_ADMINs as well? User said "count of managers".
     // Usually "managers" means the sub-managers created by organizers. Let's return totalManagers.
@@ -608,8 +632,13 @@ export class MembersService {
     });
     if (!existing) throw new NotFoundException('Member not found');
 
-    if (updateMemberDto.role === UserRole.MARKER && existing.role !== UserRole.MARKER) {
-      throw new BadRequestException('Markers can only be invited by organizer admins.');
+    if (
+      updateMemberDto.role === UserRole.MARKER &&
+      existing.role !== UserRole.MARKER
+    ) {
+      throw new BadRequestException(
+        'Markers can only be invited by organizer admins.',
+      );
     }
 
     if (updateMemberDto.email) {
@@ -804,7 +833,8 @@ export class MembersService {
 
     if (
       nextRole === UserRole.CLUB_ADMIN &&
-      (updateMemberDto.managerScope === '' || updateMemberDto.managerScope === null) &&
+      (updateMemberDto.managerScope === '' ||
+        updateMemberDto.managerScope === null) &&
       clubId
     ) {
       const existingAdmins = await this.prisma.user.findMany({
@@ -909,11 +939,15 @@ export class MembersService {
         existing.inviteTokenExpires < new Date()
       ) {
         // Expired pending invite: purge automatically so user can be re-invited cleanly
-        await this.prisma.$transaction(async (tx) => {
-          await tx.score.deleteMany({ where: { userId: existing.id } });
-          await tx.registration.deleteMany({ where: { userId: existing.id } });
-          await tx.user.delete({ where: { id: existing.id } });
-        }).catch(() => {});
+        await this.prisma
+          .$transaction(async (tx) => {
+            await tx.score.deleteMany({ where: { userId: existing.id } });
+            await tx.registration.deleteMany({
+              where: { userId: existing.id },
+            });
+            await tx.user.delete({ where: { id: existing.id } });
+          })
+          .catch(() => {});
       } else {
         throw new ConflictException(
           'A user with this email already exists. Please use a different email address.',

@@ -46,7 +46,9 @@ export class EmailCircuitBreakerService {
   private onPrimarySuccess() {
     this.consecutiveFailures = 0;
     if (this.state === 'HALF_OPEN') {
-      this.logger.log('[EmailCircuitBreaker] Primary SMTP recovered. Circuit CLOSED.');
+      this.logger.log(
+        '[EmailCircuitBreaker] Primary SMTP recovered. Circuit CLOSED.',
+      );
       this.state = 'CLOSED';
     }
   }
@@ -55,7 +57,10 @@ export class EmailCircuitBreakerService {
     this.consecutiveFailures += 1;
     this.lastFailureTime = Date.now();
 
-    if (this.consecutiveFailures >= this.failureThreshold || this.state === 'HALF_OPEN') {
+    if (
+      this.consecutiveFailures >= this.failureThreshold ||
+      this.state === 'HALF_OPEN'
+    ) {
       this.state = 'OPEN';
       this.logger.warn(
         `[EmailCircuitBreaker] Circuit OPEN: ${this.consecutiveFailures} consecutive Primary SMTP failures (${error?.message}). Cooldown: ${this.resetTimeoutMs / 1000}s.`,
@@ -74,7 +79,9 @@ export class EmailCircuitBreakerService {
     // Check if circuit breaker can transition from OPEN to HALF_OPEN probe state
     if (this.state === 'OPEN') {
       if (now - this.lastFailureTime >= this.resetTimeoutMs) {
-        this.logger.log('[EmailCircuitBreaker] Cooldown elapsed. Circuit entering HALF_OPEN probe state.');
+        this.logger.log(
+          '[EmailCircuitBreaker] Cooldown elapsed. Circuit entering HALF_OPEN probe state.',
+        );
         this.state = 'HALF_OPEN';
       }
     }
@@ -118,15 +125,23 @@ export class EmailCircuitBreakerService {
     const resendApiKey = this.configService.get<string>('RESEND_API_KEY');
     if (resendApiKey && !resendApiKey.startsWith('re_...')) {
       try {
-        const resendResult = await this.resendService.sendEmail(to, subject, html);
-        this.logger.log(`[EmailCircuitBreaker] Secondary (Resend) delivered to ${to}: "${subject}"`);
+        const resendResult = await this.resendService.sendEmail(
+          to,
+          subject,
+          html,
+        );
+        this.logger.log(
+          `[EmailCircuitBreaker] Secondary (Resend) delivered to ${to}: "${subject}"`,
+        );
         return {
           messageId: resendResult?.id || `resend_${Date.now()}`,
           previewUrl: null,
           provider: 'resend',
         };
       } catch (resendError: any) {
-        this.logger.warn(`[EmailCircuitBreaker] Secondary (Resend) failed: ${resendError?.message}`);
+        this.logger.warn(
+          `[EmailCircuitBreaker] Secondary (Resend) failed: ${resendError?.message}`,
+        );
       }
     }
 
@@ -134,14 +149,18 @@ export class EmailCircuitBreakerService {
     if (sendchampKey && !sendchampKey.startsWith('sendchamp_live_...')) {
       try {
         await this.sendchampService.sendEmail(to, subject, html);
-        this.logger.log(`[EmailCircuitBreaker] Secondary (Sendchamp) delivered to ${to}: "${subject}"`);
+        this.logger.log(
+          `[EmailCircuitBreaker] Secondary (Sendchamp) delivered to ${to}: "${subject}"`,
+        );
         return {
           messageId: `sendchamp_${Date.now()}`,
           previewUrl: null,
           provider: 'sendchamp',
         };
       } catch (sendchampError: any) {
-        this.logger.warn(`[EmailCircuitBreaker]primary aquired sentiment Secondary (Sendchamp) failed: ${sendchampError?.message}`);
+        this.logger.warn(
+          `[EmailCircuitBreaker]primary aquired sentiment Secondary (Sendchamp) failed: ${sendchampError?.message}`,
+        );
       }
     }
 
@@ -155,7 +174,8 @@ export class EmailCircuitBreakerService {
           status: 'PENDING',
           provider: 'OUTBOX',
           attempts: 1,
-          lastError: primaryError?.message || 'Primary SMTP unavailable (Circuit OPEN)',
+          lastError:
+            primaryError?.message || 'Primary SMTP unavailable (Circuit OPEN)',
         },
       });
 

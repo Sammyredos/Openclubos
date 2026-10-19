@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { FriendsController } from './friends.controller';
-import { FriendsService } from './friends.service';
-import { FriendsGateway } from './friends.gateway';
 import { PrismaService } from '../../common/prisma.service';
+import { FriendsController } from './friends.controller';
+import { FriendsGateway } from './friends.gateway';
+import { FriendsService } from './friends.service';
 
 @Module({
   controllers: [FriendsController],

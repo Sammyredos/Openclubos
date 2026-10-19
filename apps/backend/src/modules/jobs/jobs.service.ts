@@ -119,7 +119,13 @@ export class JobsService implements OnModuleInit {
     try {
       const job = await this.queue.add(
         'SEND_EMAIL',
-        { template, to, data, _correlationId: correlationId, _sentryTrace: sentryTrace },
+        {
+          template,
+          to,
+          data,
+          _correlationId: correlationId,
+          _sentryTrace: sentryTrace,
+        },
         {
           removeOnComplete: true,
           removeOnFail: false,
@@ -147,7 +153,9 @@ export class JobsService implements OnModuleInit {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
 
-    this.logger.log(`Enqueuing ${jobs.length} SEND_EMAIL jobs in bulk (correlationId=${correlationId})`);
+    this.logger.log(
+      `Enqueuing ${jobs.length} SEND_EMAIL jobs in bulk (correlationId=${correlationId})`,
+    );
     try {
       const bullJobs = jobs.map((j) => ({
         name: j.name,
@@ -191,7 +199,11 @@ export class JobsService implements OnModuleInit {
     try {
       const job = await this.queue.add(
         'SEND_PUSH_NOTIFICATION',
-        { ...payload, _correlationId: correlationId, _sentryTrace: sentryTrace },
+        {
+          ...payload,
+          _correlationId: correlationId,
+          _sentryTrace: sentryTrace,
+        },
         {
           removeOnComplete: true,
           removeOnFail: false,
@@ -199,7 +211,9 @@ export class JobsService implements OnModuleInit {
       );
       return job;
     } catch (err: any) {
-      this.logger.error(`Failed to enqueue SEND_PUSH_NOTIFICATION job: ${err.message}`);
+      this.logger.error(
+        `Failed to enqueue SEND_PUSH_NOTIFICATION job: ${err.message}`,
+      );
       throw err;
     }
   }

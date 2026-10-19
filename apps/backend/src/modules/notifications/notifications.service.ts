@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma.service';
 import { NotificationType, DevicePlatform } from '@prisma/client';
+import { PrismaService } from '../../common/prisma.service';
 
 @Injectable()
 export class NotificationsService {
@@ -8,7 +8,10 @@ export class NotificationsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async getUserNotifications(userId?: string, query?: { skip?: number; take?: number; unreadOnly?: boolean | string }) {
+  async getUserNotifications(
+    userId?: string,
+    query?: { skip?: number; take?: number; unreadOnly?: boolean | string },
+  ) {
     if (!userId) {
       return { items: [], notifications: [], total: 0, unreadCount: 0 };
     }
@@ -20,7 +23,10 @@ export class NotificationsService {
         select: { id: true, clubId: true, role: true },
       });
 
-      if (user?.clubId && ['CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(user.role)) {
+      if (
+        user?.clubId &&
+        ['CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(user.role)
+      ) {
         // Collect existing notification reference IDs to avoid duplicate creation
         const existingNotifs = await this.prisma.notification.findMany({
           where: {
@@ -38,10 +44,14 @@ export class NotificationsService {
         });
 
         const existingRegIds = new Set(
-          existingNotifs.map((n) => (n.data as any)?.registrationId).filter(Boolean),
+          existingNotifs
+            .map((n) => (n.data as any)?.registrationId)
+            .filter(Boolean),
         );
         const existingWithIds = new Set(
-          existingNotifs.map((n) => (n.data as any)?.withdrawalId).filter(Boolean),
+          existingNotifs
+            .map((n) => (n.data as any)?.withdrawalId)
+            .filter(Boolean),
         );
 
         // 1. Check paid registrations for tournaments organized by this club
@@ -60,13 +70,20 @@ export class NotificationsService {
 
         for (const reg of paidRegistrations) {
           if (!existingRegIds.has(reg.id)) {
-            const fee = reg.tournament?.entryFee ? Number(reg.tournament.entryFee) : 0;
+            const fee = reg.tournament?.entryFee
+              ? Number(reg.tournament.entryFee)
+              : 0;
             const formattedFee = fee > 0 ? `₦${fee.toLocaleString()}` : 'Free';
-            const playerName = `${reg.user?.firstName || ''} ${reg.user?.lastName || ''}`.trim() || 'Player';
+            const playerName =
+              `${reg.user?.firstName || ''} ${reg.user?.lastName || ''}`.trim() ||
+              'Player';
             await this.prisma.notification.create({
               data: {
                 userId,
-                title: fee > 0 ? `Payment Received: ${formattedFee}` : `New Registration: ${reg.tournament?.name || 'Tournament'}`,
+                title:
+                  fee > 0
+                    ? `Payment Received: ${formattedFee}`
+                    : `New Registration: ${reg.tournament?.name || 'Tournament'}`,
                 body: `${playerName} completed entry payment of ${formattedFee} for ${reg.tournament?.name || 'Tournament'}. Ref: ${reg.paymentReference || 'Direct'}`,
                 type: NotificationType.PAYMENT_RECEIVED,
                 data: {
@@ -156,7 +173,9 @@ export class NotificationsService {
         }
       }
     } catch (syncErr) {
-      this.logger.warn(`Failed to auto-sync payment notifications for user ${userId}: ${syncErr instanceof Error ? syncErr.message : String(syncErr)}`);
+      this.logger.warn(
+        `Failed to auto-sync payment notifications for user ${userId}: ${syncErr instanceof Error ? syncErr.message : String(syncErr)}`,
+      );
     }
 
     // Exclude FRIEND_REQUEST and FRIEND_REQUEST_SENT notifications from the general feed.
@@ -183,7 +202,9 @@ export class NotificationsService {
         take: query?.take ? Number(query.take) : 20,
       }),
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { userId, isRead: false, ...friendRequestFilter } }),
+      this.prisma.notification.count({
+        where: { userId, isRead: false, ...friendRequestFilter },
+      }),
     ]);
 
     return {
@@ -207,14 +228,18 @@ export class NotificationsService {
       return { success: false, message: 'Missing recipient user ID' };
     }
 
-    let resolvedUser = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-    }).catch(() => null);
+    let resolvedUser = await this.prisma.user
+      .findUnique({
+        where: { id: targetUserId },
+      })
+      .catch(() => null);
 
     if (!resolvedUser && targetUserId.includes('@')) {
-      resolvedUser = await this.prisma.user.findUnique({
-        where: { email: targetUserId.toLowerCase() },
-      }).catch(() => null);
+      resolvedUser = await this.prisma.user
+        .findUnique({
+          where: { email: targetUserId.toLowerCase() },
+        })
+        .catch(() => null);
     }
 
     if (!resolvedUser) {
@@ -222,7 +247,10 @@ export class NotificationsService {
     }
 
     let notifType: NotificationType = NotificationType.SYSTEM;
-    if (dto.type && Object.values(NotificationType).includes(dto.type as NotificationType)) {
+    if (
+      dto.type &&
+      Object.values(NotificationType).includes(dto.type as NotificationType)
+    ) {
       notifType = dto.type as NotificationType;
     }
 
@@ -257,7 +285,10 @@ export class NotificationsService {
     return { success: true };
   }
 
-  async saveDeviceToken(dto: { token: string; platform?: string; deviceInfo?: string }, userId?: string) {
+  async saveDeviceToken(
+    dto: { token: string; platform?: string; deviceInfo?: string },
+    userId?: string,
+  ) {
     if (!userId || !dto.token) {
       return { success: false };
     }

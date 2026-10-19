@@ -19,7 +19,14 @@ describe('JwtStrategy', () => {
     deletedAt: null,
     updatedAt,
     clubId: 'club-A',
-    club: { id: 'club-A', name: 'Ikoyi', logo: null, type: 'PRIVATE', city: 'Lagos', state: 'Lagos' },
+    club: {
+      id: 'club-A',
+      name: 'Ikoyi',
+      logo: null,
+      type: 'PRIVATE',
+      city: 'Lagos',
+      state: 'Lagos',
+    },
     firstName: 'Ada',
     lastName: 'Obi',
     gender: 'FEMALE',
@@ -48,8 +55,12 @@ describe('JwtStrategy', () => {
   describe('signing key resolution (kid rotation)', () => {
     const resolve = (token: string) =>
       new Promise<{ err: any; secret?: string }>((resolveP) => {
-        (strategy as any)._secretOrKeyProvider({}, token, (err: any, secret?: string) =>
-          resolveP({ err, secret }),
+        (strategy as any)._secretOrKeyProvider(
+          {},
+          token,
+          (err: any, secret?: string) => {
+            resolveP({ err, secret });
+          },
         );
       });
 
@@ -101,7 +112,10 @@ describe('JwtStrategy', () => {
     });
 
     it('maps STAFF role to PLAYER', async () => {
-      const result = await strategy.validate(reqWith(), { sub: 'u1', role: 'STAFF' });
+      const result = await strategy.validate(reqWith(), {
+        sub: 'u1',
+        role: 'STAFF',
+      });
       expect(result.role).toBe('PLAYER');
     });
 
@@ -111,57 +125,86 @@ describe('JwtStrategy', () => {
       cache.get.mockImplementation(async (key: string) =>
         key === `auth:blacklist:${hash}` ? '1' : null,
       );
-      await expect(strategy.validate(reqWith(token), { sub: 'u1' })).rejects.toThrow('TOKEN_REVOKED');
+      await expect(
+        strategy.validate(reqWith(token), { sub: 'u1' }),
+      ).rejects.toThrow('TOKEN_REVOKED');
       expect(prisma.user.findUnique).not.toHaveBeenCalled();
     });
 
     it('rejects users that no longer exist', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
-      await expect(strategy.validate(reqWith(), { sub: 'gone' })).rejects.toThrow(UnauthorizedException);
+      await expect(
+        strategy.validate(reqWith(), { sub: 'gone' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
 
     it('rejects soft-deleted users', async () => {
-      prisma.user.findUnique.mockResolvedValue({ ...activeUser, deletedAt: new Date() });
-      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(UnauthorizedException);
-    });
-
-    it('rejects suspended accounts with ACCOUNT_SUSPENDED', async () => {
-      prisma.user.findUnique.mockResolvedValue({ ...activeUser, status: 'SUSPENDED' });
-      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow('ACCOUNT_SUSPENDED');
-    });
-
-    it('rejects expired accounts with ACCOUNT_EXPIRED', async () => {
-      prisma.user.findUnique.mockResolvedValue({ ...activeUser, status: 'EXPIRED' });
-      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow('ACCOUNT_EXPIRED');
-    });
-
-    it('rejects any other non-active status (e.g. PENDING)', async () => {
-      prisma.user.findUnique.mockResolvedValue({ ...activeUser, status: 'PENDING' });
-      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(UnauthorizedException);
-    });
-
-    it('revokes tokens whose uat no longer matches the user (password/role change)', async () => {
-      await expect(
-        strategy.validate(reqWith(), { sub: 'u1', uat: updatedAt.getTime() - 1000 }),
-      ).rejects.toThrow('TOKEN_REVOKED');
-    });
-
-    it('rejects a non-numeric uat claim', async () => {
-      await expect(strategy.validate(reqWith(), { sub: 'u1', uat: 'abc' })).rejects.toThrow(
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        deletedAt: new Date(),
+      });
+      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(
         UnauthorizedException,
       );
     });
 
+    it('rejects suspended accounts with ACCOUNT_SUSPENDED', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        status: 'SUSPENDED',
+      });
+      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(
+        'ACCOUNT_SUSPENDED',
+      );
+    });
+
+    it('rejects expired accounts with ACCOUNT_EXPIRED', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        status: 'EXPIRED',
+      });
+      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(
+        'ACCOUNT_EXPIRED',
+      );
+    });
+
+    it('rejects any other non-active status (e.g. PENDING)', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        status: 'PENDING',
+      });
+      await expect(strategy.validate(reqWith(), { sub: 'u1' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('revokes tokens whose uat no longer matches the user (password/role change)', async () => {
+      await expect(
+        strategy.validate(reqWith(), {
+          sub: 'u1',
+          uat: updatedAt.getTime() - 1000,
+        }),
+      ).rejects.toThrow('TOKEN_REVOKED');
+    });
+
+    it('rejects a non-numeric uat claim', async () => {
+      await expect(
+        strategy.validate(reqWith(), { sub: 'u1', uat: 'abc' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
     it('revokes legacy tokens issued before the user was last updated (iat fallback)', async () => {
       const iatBefore = Math.floor(updatedAt.getTime() / 1000) - 60;
-      await expect(strategy.validate(reqWith(), { sub: 'u1', iat: iatBefore })).rejects.toThrow(
-        'TOKEN_REVOKED',
-      );
+      await expect(
+        strategy.validate(reqWith(), { sub: 'u1', iat: iatBefore }),
+      ).rejects.toThrow('TOKEN_REVOKED');
     });
 
     it('accepts legacy tokens issued after the user was last updated', async () => {
       const iatAfter = Math.floor(updatedAt.getTime() / 1000) + 60;
-      await expect(strategy.validate(reqWith(), { sub: 'u1', iat: iatAfter })).resolves.toMatchObject({
+      await expect(
+        strategy.validate(reqWith(), { sub: 'u1', iat: iatAfter }),
+      ).resolves.toMatchObject({
         id: 'u1',
       });
     });

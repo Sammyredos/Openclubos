@@ -62,14 +62,14 @@ export class ClubGuard implements CanActivate {
       token = request.cookies.accessToken;
     } else if (request.headers.cookie) {
       // In case cookie parser hasn't run or isn't available
-      const match = request.headers.cookie.match(/(?:^|;\s*)accessToken=([^;]+)/);
+      const match = request.headers.cookie.match(
+        /(?:^|;\s*)accessToken=([^;]+)/,
+      );
       if (match) token = match[1];
     }
 
     if (!token) {
-      throw new UnauthorizedException(
-        'Missing or invalid authorization token',
-      );
+      throw new UnauthorizedException('Missing or invalid authorization token');
     }
 
     let payload: any;

@@ -9,11 +9,11 @@ import {
   Request,
   Query,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateScoreDto } from './dto/create-score.dto';
 import { ScoresService } from './scores.service';
 
@@ -89,7 +89,10 @@ export class ScoresController {
     @Param('tournamentId') tournamentId: string,
     @Body('reason') reason?: string,
   ) {
-    return this.scoresService.forfeitTournamentRound(tournamentId, req.user, reason);
+    return this.scoresService.forfeitTournamentRound(
+      tournamentId,
+      req.user,
+      reason,
+    );
   }
 }
-

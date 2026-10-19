@@ -1,10 +1,10 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { PrismaModule } from '../../common/prisma.module';
 import { JobsModule } from '../jobs/jobs.module';
+import { LeaderboardGateway } from './leaderboard.gateway';
 import { LeaderboardGrpcController } from './scores-grpc.controller';
 import { ScoresController } from './scores.controller';
 import { ScoresService } from './scores.service';
-import { LeaderboardGateway } from './leaderboard.gateway';
 
 @Module({
   imports: [PrismaModule, forwardRef(() => JobsModule)],

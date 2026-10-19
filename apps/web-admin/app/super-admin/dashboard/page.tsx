@@ -33,10 +33,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { cn, formatNumber, formatWithCommas, subscribeAdminEvents } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber, formatWithCommas, subscribeAdminEvents } from "@/lib/utils";
 import { getAuthToken } from "@/lib/api/auth";
 import { SearchableSelect } from "@/components/ui/input";
 

@@ -13,13 +13,13 @@ import {
   Param,
   Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { UserRole } from '@prisma/client';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { LoginDto } from './dto/login.dto';
@@ -97,10 +97,7 @@ export class AuthController {
       phone?: string;
     },
   ) {
-    return this.authService.validatePlayerUniqueness(
-      body.email,
-      body.phone,
-    );
+    return this.authService.validatePlayerUniqueness(body.email, body.phone);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -136,9 +133,9 @@ export class AuthController {
         );
       }
     }
-    
+
     const result = await this.authService.login(user);
-    
+
     res.cookie('accessToken', result.accessToken, {
       httpOnly: true,
       secure: true,
@@ -146,7 +143,7 @@ export class AuthController {
       path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days or session default
     });
-    
+
     return result;
   }
 
@@ -157,7 +154,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.refresh(body.refreshToken);
-    
+
     res.cookie('accessToken', result.accessToken, {
       httpOnly: true,
       secure: true,
@@ -165,7 +162,7 @@ export class AuthController {
       path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
-    
+
     return result;
   }
 
@@ -181,7 +178,7 @@ export class AuthController {
     if (!accessToken && req.cookies && req.cookies.accessToken) {
       accessToken = req.cookies.accessToken;
     }
-    
+
     if (accessToken) {
       try {
         await this.authService.logout(
@@ -193,14 +190,14 @@ export class AuthController {
         // Ignore errors during blacklist if token is already invalid
       }
     }
-    
+
     res.clearCookie('accessToken', {
       httpOnly: true,
       secure: true,
       sameSite: 'none',
       path: '/',
     });
-    
+
     return { success: true, message: 'Logged out successfully' };
   }
 
@@ -213,10 +210,20 @@ export class AuthController {
       path: '/',
     });
     // Also try to clear the lax/strict ones just in case the browser distinguishes them by sameSite (some older browsers do)
-    res.clearCookie('accessToken', { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
-    res.clearCookie('accessToken', { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
-    
-    return res.redirect(process.env.FRONTEND_URL || 'http://localhost:3000/login');
+    res.clearCookie('accessToken', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      path: '/',
+    });
+    res.clearCookie('accessToken', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    res.redirect(process.env.FRONTEND_URL || 'http://localhost:3000/login');
   }
 
   @Post('verify-email')
@@ -226,7 +233,11 @@ export class AuthController {
       verifyEmailDto.token,
       verifyEmailDto.email,
     );
-    return { success: true, message: 'Email verified successfully', ...(result || {}) };
+    return {
+      success: true,
+      message: 'Email verified successfully',
+      ...(result || {}),
+    };
   }
 
   @Post('resend-verification')
@@ -234,9 +245,7 @@ export class AuthController {
   async resendVerification(
     @Body() resendVerificationDto: ResendVerificationDto,
   ) {
-    await this.authService.resendVerification(
-      resendVerificationDto.email,
-    );
+    await this.authService.resendVerification(resendVerificationDto.email);
     return {
       success: true,
       message: 'Verification code sent',
@@ -319,7 +328,11 @@ export class AuthController {
     @Headers('x-client-platform') clientPlatform?: string,
   ) {
     const platform = body.platform || headerPlatform || clientPlatform || 'web';
-    return this.authService.resetPassword(body.token, body.newPassword, platform);
+    return this.authService.resetPassword(
+      body.token,
+      body.newPassword,
+      platform,
+    );
   }
 
   /**

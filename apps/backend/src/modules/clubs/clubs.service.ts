@@ -169,8 +169,14 @@ export class ClubsService {
     const revenueLastMonth = Number(revenueLastMonthRow?.[0]?.amount ?? 0);
     const unpaidAmount = Number(unpaidAmountRow?.[0]?.amount ?? 0);
 
-    const membersGrowth = this.formatPercentChange(membersThisMonth, membersLastMonth);
-    const revenueGrowth = this.formatPercentChange(revenueThisMonth, revenueLastMonth);
+    const membersGrowth = this.formatPercentChange(
+      membersThisMonth,
+      membersLastMonth,
+    );
+    const revenueGrowth = this.formatPercentChange(
+      revenueThisMonth,
+      revenueLastMonth,
+    );
 
     return {
       totalMembers,
@@ -212,23 +218,27 @@ export class ClubsService {
       startDate = new Date(now.getFullYear() - 1, 0, 1);
       endDate = new Date(now.getFullYear(), 0, 1);
       grouping = 'MONTH';
-    } else { // This Year
+    } else {
+      // This Year
       startDate = new Date(now.getFullYear(), 0, 1);
       endDate = new Date(now.getFullYear() + 1, 0, 1);
       grouping = 'MONTH';
     }
 
-    const registrationsRows = grouping === 'DAY' ? await this.prisma.$queryRaw<
-      Array<{ period: number; count: number | bigint }>
-    >`
+    const registrationsRows =
+      grouping === 'DAY'
+        ? await this.prisma.$queryRaw<
+            Array<{ period: number; count: number | bigint }>
+          >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
       WHERE t."deletedAt" IS NULL AND t."clubId" = ${id} AND r."registeredAt" >= ${startDate} AND r."registeredAt" < ${endDate}
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
-    ` : await this.prisma.$queryRaw<
-      Array<{ period: number; count: number | bigint }>
-    >`
+    `
+        : await this.prisma.$queryRaw<
+            Array<{ period: number; count: number | bigint }>
+          >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -236,17 +246,20 @@ export class ClubsService {
       GROUP BY EXTRACT(MONTH FROM r."registeredAt") ORDER BY period ASC
     `;
 
-    const revenueRows = grouping === 'DAY' ? await this.prisma.$queryRaw<
-      Array<{ period: number; amount: number | null }>
-    >`
+    const revenueRows =
+      grouping === 'DAY'
+        ? await this.prisma.$queryRaw<
+            Array<{ period: number; amount: number | null }>
+          >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
       WHERE r."paymentStatus" = 'PAID'::"PaymentStatus" AND t."deletedAt" IS NULL AND t."clubId" = ${id} AND r."registeredAt" >= ${startDate} AND r."registeredAt" < ${endDate}
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
-    ` : await this.prisma.$queryRaw<
-      Array<{ period: number; amount: number | null }>
-    >`
+    `
+        : await this.prisma.$queryRaw<
+            Array<{ period: number; amount: number | null }>
+          >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -254,19 +267,38 @@ export class ClubsService {
       GROUP BY EXTRACT(MONTH FROM r."registeredAt") ORDER BY period ASC
     `;
 
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     let allPeriods: string[] = [];
     if (grouping === 'MONTH') {
       allPeriods = monthNames;
     } else {
-      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysInMonth = new Date(
+        now.getFullYear(),
+        now.getMonth() + 1,
+        0,
+      ).getDate();
       allPeriods = Array.from({ length: daysInMonth }, (_, i) => `${i + 1}`);
     }
 
     const formatData = (rows: any[], isRevenue = false) => {
       const map = new Map();
-      rows.forEach(r => map.set(Number(r.period), Number(r.amount || r.count || 0)));
-      
+      rows.forEach((r) =>
+        map.set(Number(r.period), Number(r.amount || r.count || 0)),
+      );
+
       return allPeriods.map((name, index) => {
         const periodKey = index + 1;
         const val = map.get(periodKey) || 0;

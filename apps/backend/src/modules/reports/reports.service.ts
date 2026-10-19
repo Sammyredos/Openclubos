@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { ReportStatus, MemberStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportActionDto } from './dto/report-action.dto';
-import { ReportStatus, MemberStatus, UserRole } from '@prisma/client';
 
 @Injectable()
 export class ReportsService {
@@ -12,68 +12,72 @@ export class ReportsService {
 
   /**
    * Creates an infraction report filed against a golfer.
+   * If the golfer or reporter is not an active registered account, the report is saved
+   * with null foreign keys and preserved metadata—NEVER auto-creating dummy user accounts.
    */
   async createReport(dto: CreateReportDto, reqUser?: any, xUserId?: string) {
-    this.logger.log(`Ingesting report: reason="${dto.reason}", reportedId="${dto.reportedId}", reporter="${dto.reporterName || dto.reporterId}"`);
+    this.logger.log(
+      `Ingesting report: reason="${dto.reason}", reportedId="${dto.reportedId}", reporter="${dto.reporterName || dto.reporterId}"`,
+    );
 
-    // 1. Resolve Reporter User
+    // 1. Resolve Reporter User (Optional)
     let reporter: any = null;
     const candidateReporterId = reqUser?.id || xUserId || dto.reporterId;
 
-    if (candidateReporterId && candidateReporterId !== 'anonymous' && candidateReporterId !== 'guest') {
-      reporter = await this.prisma.user.findUnique({
-        where: { id: candidateReporterId },
-      }).catch(() => null);
+    if (
+      candidateReporterId &&
+      candidateReporterId !== 'anonymous' &&
+      candidateReporterId !== 'guest'
+    ) {
+      reporter = await this.prisma.user
+        .findUnique({
+          where: { id: candidateReporterId },
+        })
+        .catch(() => null);
 
       if (!reporter && candidateReporterId.includes('@')) {
-        reporter = await this.prisma.user.findUnique({
-          where: { email: candidateReporterId },
-        }).catch(() => null);
+        reporter = await this.prisma.user
+          .findUnique({
+            where: { email: candidateReporterId },
+          })
+          .catch(() => null);
       }
     }
 
     if (!reporter && dto.reporterEmail) {
-      reporter = await this.prisma.user.findUnique({
-        where: { email: dto.reporterEmail },
-      }).catch(() => null);
+      reporter = await this.prisma.user
+        .findUnique({
+          where: { email: dto.reporterEmail },
+        })
+        .catch(() => null);
     }
 
-    if (!reporter) {
-      // Fallback to any existing active user or create a system reporter
-      reporter = await this.prisma.user.findFirst({
-        where: { role: { in: [UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN, UserRole.PLAYER] } },
-        orderBy: { createdAt: 'asc' },
-      }).catch(() => null);
+    const reporterId = reporter?.id || null;
+    const reporterName =
+      dto.reporterName ||
+      [reporter?.firstName, reporter?.lastName].filter(Boolean).join(' ') ||
+      (reporter?.email ? reporter.email : 'OpenClub Golfer');
+    const reporterEmail = dto.reporterEmail || reporter?.email || null;
 
-      if (!reporter) {
-        reporter = await this.prisma.user.create({
-          data: {
-            email: 'system.reporter@openclubos.com',
-            password: '$2a$10$Defau1tSystemReporterSecretOpenclubOS',
-            firstName: 'App',
-            lastName: 'Reporter',
-            role: UserRole.PLAYER,
-            status: MemberStatus.ACTIVE,
-          },
-        });
-      }
-    }
-
-    // 2. Resolve Reported Golfer
+    // 2. Resolve Reported Golfer (Optional)
     let reported: any = null;
     const candidateReportedId = dto.reportedId?.trim();
 
     if (candidateReportedId) {
-      reported = await this.prisma.user.findUnique({
-        where: { id: candidateReportedId },
-        include: { club: true },
-      }).catch(() => null);
+      reported = await this.prisma.user
+        .findUnique({
+          where: { id: candidateReportedId },
+          include: { club: true },
+        })
+        .catch(() => null);
 
       if (!reported && candidateReportedId.includes('@')) {
-        reported = await this.prisma.user.findUnique({
-          where: { email: candidateReportedId },
-          include: { club: true },
-        }).catch(() => null);
+        reported = await this.prisma.user
+          .findUnique({
+            where: { email: candidateReportedId },
+            include: { club: true },
+          })
+          .catch(() => null);
       }
     }
 
@@ -82,46 +86,41 @@ export class ReportsService {
       const first = parts[0];
       const last = parts.slice(1).join(' ');
 
-      reported = await this.prisma.user.findFirst({
-        where: {
-          firstName: { equals: first, mode: 'insensitive' },
-          ...(last ? { lastName: { equals: last, mode: 'insensitive' } } : {}),
-        },
-        include: { club: true },
-      }).catch(() => null);
+      reported = await this.prisma.user
+        .findFirst({
+          where: {
+            firstName: { equals: first, mode: 'insensitive' },
+            ...(last
+              ? { lastName: { equals: last, mode: 'insensitive' } }
+              : {}),
+          },
+          include: { club: true },
+        })
+        .catch(() => null);
     }
 
-    if (!reported) {
-      // Create user record for reported player so FK constraint is satisfied and Super Admin can take moderation actions
-      const rawName = (dto.reportedName || dto.reportedId || 'Golfer').trim();
-      const nameParts = rawName.split(/\s+/);
-      const firstName = nameParts[0] || 'Reported';
-      const lastName = nameParts.slice(1).join(' ') || 'Golfer';
-      const cleanSlug = rawName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'golfer';
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      const autoEmail = `${cleanSlug}_${randomSuffix}@player.openclubos.com`;
-      const parsedHcp = dto.reportedHcp ? parseFloat(dto.reportedHcp) : 0.0;
+    const reportedId = reported?.id || null;
+    const reportedName =
+      dto.reportedName ||
+      [reported?.firstName, reported?.lastName].filter(Boolean).join(' ') ||
+      'OpenClub Golfer';
+    const reportedClub = dto.reportedClub || reported?.club?.name || null;
+    const reportedHcp =
+      dto.reportedHcp ||
+      (reported?.handicap !== undefined && reported?.handicap !== null
+        ? String(reported.handicap)
+        : '0.0');
 
-      reported = await this.prisma.user.create({
-        data: {
-          email: autoEmail,
-          password: '$2a$10$Defau1tHashedPasswordPlaceholderOpenclubOS',
-          firstName,
-          lastName,
-          role: UserRole.PLAYER,
-          status: MemberStatus.ACTIVE,
-          handicap: isNaN(parsedHcp) ? 0.0 : parsedHcp,
-        },
-        include: { club: true },
-      });
-      this.logger.log(`Created player record for reported golfer: ${reported.id} (${firstName} ${lastName})`);
-    }
-
-    // 3. Persist Report to Database
+    // 3. Persist Report to Database without generating synthetic accounts
     const userReport = await this.prisma.userReport.create({
       data: {
-        reporterId: reporter.id,
-        reportedId: reported.id,
+        reporterId,
+        reportedId,
+        reportedName,
+        reportedClub,
+        reportedHcp,
+        reporterName,
+        reporterEmail,
         reason: dto.reason || 'Unspecified Infraction',
         details: dto.details || null,
         status: ReportStatus.PENDING,
@@ -136,7 +135,9 @@ export class ReportsService {
       },
     });
 
-    this.logger.log(`Report successfully created: id=${userReport.id}`);
+    this.logger.log(
+      `Report successfully created: id=${userReport.id}, reportedId=${reportedId || 'unlinked'}`,
+    );
     return this.formatReport(userReport, dto);
   }
 
@@ -179,14 +180,23 @@ export class ReportsService {
     }
 
     if (dto.action === 'SUSPEND') {
-      await this.prisma.user.update({
-        where: { id: report.reportedId },
-        data: { status: MemberStatus.SUSPENDED },
-      });
-      this.logger.log(`Suspended user ${report.reportedId} per report ${report.id}`);
+      if (report.reportedId) {
+        await this.prisma.user.update({
+          where: { id: report.reportedId },
+          data: { status: MemberStatus.SUSPENDED },
+        });
+        this.logger.log(
+          `Suspended user ${report.reportedId} per report ${report.id}`,
+        );
+      } else {
+        this.logger.log(
+          `Action SUSPEND recorded on report ${report.id} for unlinked golfer (${report.reportedName || 'unregistered'})`,
+        );
+      }
     }
 
-    const targetStatus = dto.action === 'DISMISS' ? ReportStatus.DISMISSED : ReportStatus.RESOLVED;
+    const targetStatus =
+      dto.action === 'DISMISS' ? ReportStatus.DISMISSED : ReportStatus.RESOLVED;
 
     const updated = await this.prisma.userReport.update({
       where: { id: reportId },
@@ -209,12 +219,11 @@ export class ReportsService {
   }
 
   /**
-   * Deletes a report and cleans up any orphan placeholder golfer record.
+   * Deletes a report cleanly from the database.
    */
   async deleteReport(id: string) {
     const report = await this.prisma.userReport.findUnique({
       where: { id },
-      include: { reported: true },
     });
 
     if (!report) {
@@ -225,17 +234,6 @@ export class ReportsService {
       where: { id },
     });
 
-    // If the reported user was an auto-created placeholder golfer, remove them too
-    if (
-      report.reported &&
-      report.reported.email?.includes('@player.openclubos.com') &&
-      report.reported.password?.includes('Defau1t')
-    ) {
-      await this.prisma.user.delete({
-        where: { id: report.reportedId },
-      }).catch(() => null);
-    }
-
     return { success: true, message: `Report ${id} deleted successfully` };
   }
 
@@ -243,30 +241,42 @@ export class ReportsService {
    * Helper to format report records to the structure expected by the frontend.
    */
   private formatReport(r: any, dto?: CreateReportDto) {
-    const reporterName = [r.reporter?.firstName, r.reporter?.lastName].filter(Boolean).join(' ') ||
+    const reporterName =
+      r.reporterName ||
+      [r.reporter?.firstName, r.reporter?.lastName].filter(Boolean).join(' ') ||
       dto?.reporterName ||
       r.reporter?.email ||
       'OpenClub Golfer';
 
-    const reportedName = [r.reported?.firstName, r.reported?.lastName].filter(Boolean).join(' ') ||
+    const reportedName =
+      r.reportedName ||
+      [r.reported?.firstName, r.reported?.lastName].filter(Boolean).join(' ') ||
       dto?.reportedName ||
       r.reported?.email ||
       'OpenClub Golfer';
 
-    const reportedClub = r.reported?.club?.name ||
+    const reportedClub =
+      r.reportedClub ||
+      r.reported?.club?.name ||
       dto?.reportedClub ||
       'OpenClub Golfer';
 
-    const reportedHcp = (r.reported?.handicap !== undefined && r.reported?.handicap !== null)
-      ? Number(r.reported.handicap).toFixed(1)
-      : dto?.reportedHcp || '0.0';
+    const reportedHcp =
+      r.reportedHcp ||
+      (r.reported?.handicap !== undefined && r.reported?.handicap !== null
+        ? Number(r.reported.handicap).toFixed(1)
+        : dto?.reportedHcp || '0.0');
 
     return {
       id: r.id,
-      reporterId: r.reporterId,
+      reporterId: r.reporterId || null,
       reporterName,
-      reporterEmail: r.reporter?.email || dto?.reporterEmail || 'player@openclubos.com',
-      reportedId: r.reportedId,
+      reporterEmail:
+        r.reporterEmail ||
+        r.reporter?.email ||
+        dto?.reporterEmail ||
+        'player@openclubos.com',
+      reportedId: r.reportedId || null,
       reportedName,
       reportedPhoto: r.reported?.profilePhoto || null,
       reportedClub,
@@ -277,8 +287,13 @@ export class ReportsService {
       status: r.status,
       actionTaken: r.actionTaken || 'NONE',
       actionNotes: r.actionNotes || null,
-      createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
-      resolvedAt: r.resolvedAt ? (r.resolvedAt instanceof Date ? r.resolvedAt.toISOString() : r.resolvedAt) : null,
+      createdAt:
+        r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+      resolvedAt: r.resolvedAt
+        ? r.resolvedAt instanceof Date
+          ? r.resolvedAt.toISOString()
+          : r.resolvedAt
+        : null,
       resolvedBy: r.resolvedBy || null,
     };
   }

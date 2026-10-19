@@ -5,6 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
@@ -17,8 +18,6 @@ import { RedisIoAdapter } from './common/redis-io.adapter';
 
 // Load .env from root
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
-
-import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -95,7 +94,10 @@ async function bootstrap() {
   app.useWebSocketAdapter(redisIoAdapter);
 
   // Swagger API Documentation (accessible in non-production, or when ENABLE_SWAGGER=true)
-  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+  if (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_SWAGGER === 'true'
+  ) {
     const config = new DocumentBuilder()
       .setTitle('OpenclubOS REST API')
       .setDescription(
@@ -113,13 +115,34 @@ async function bootstrap() {
         },
         'JWT-auth',
       )
-      .addTag('Auth', 'Authentication, registration, OTP email verification, and token rotation')
-      .addTag('Tournaments', 'Tournament creation, registration, scoring flights, and event details')
-      .addTag('Scores & Leaderboard', 'Hole-by-hole scoring, cryptographic attestation, and live standings')
-      .addTag('Withdrawals & Wallets', 'Organizer purse escrow, payout requests, bank accounts, and disbursements')
-      .addTag('Clubs & Courses', 'Golf club profiles, course geometries, holes, yardages, and pars')
-      .addTag('Members & Golfers', 'User directory, handicap indexes, classification, and club affiliations')
-      .addTag('Reports', 'Moderation reports, dispute handling, and player attestation audits')
+      .addTag(
+        'Auth',
+        'Authentication, registration, OTP email verification, and token rotation',
+      )
+      .addTag(
+        'Tournaments',
+        'Tournament creation, registration, scoring flights, and event details',
+      )
+      .addTag(
+        'Scores & Leaderboard',
+        'Hole-by-hole scoring, cryptographic attestation, and live standings',
+      )
+      .addTag(
+        'Withdrawals & Wallets',
+        'Organizer purse escrow, payout requests, bank accounts, and disbursements',
+      )
+      .addTag(
+        'Clubs & Courses',
+        'Golf club profiles, course geometries, holes, yardages, and pars',
+      )
+      .addTag(
+        'Members & Golfers',
+        'User directory, handicap indexes, classification, and club affiliations',
+      )
+      .addTag(
+        'Reports',
+        'Moderation reports, dispute handling, and player attestation audits',
+      )
       .build();
 
     const document = SwaggerModule.createDocument(app, config);
@@ -133,8 +156,6 @@ async function bootstrap() {
     });
   }
 
-
-
   // gRPC setup
   const protoCandidates = [
     path.join(__dirname, '../../../packages/proto/leaderboard.proto'),
@@ -143,7 +164,8 @@ async function bootstrap() {
     path.join(process.cwd(), 'packages/proto/leaderboard.proto'),
     path.join(process.cwd(), 'proto/leaderboard.proto'),
   ];
-  const resolvedProtoPath = protoCandidates.find((p) => fs.existsSync(p)) ?? protoCandidates[0];
+  const resolvedProtoPath =
+    protoCandidates.find((p) => fs.existsSync(p)) ?? protoCandidates[0];
 
   const grpcUrl = process.env.GRPC_URL || '127.0.0.1:50051';
   app.connectMicroservice<MicroserviceOptions>({

@@ -11,11 +11,11 @@ import {
   Request,
   ValidationPipe,
 } from '@nestjs/common';
-import { ReportsService } from './reports.service';
+import { SkipClubGuard } from '../../common/guards/club.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportActionDto } from './dto/report-action.dto';
-import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
-import { SkipClubGuard } from '../../common/guards/club.guard';
+import { ReportsService } from './reports.service';
 
 @Controller('reports')
 @SkipClubGuard()
@@ -25,18 +25,25 @@ export class ReportsController {
   @Post('user')
   @UseGuards(OptionalJwtAuthGuard)
   async createReport(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
-    const xUserId = req.headers ? (req.headers['x-user-id'] as string) : undefined;
+    const xUserId = req.headers
+      ? (req.headers['x-user-id'] as string)
+      : undefined;
     return this.reportsService.createReport(dto, req.user, xUserId);
   }
 
   @Get('user')
   @UseGuards(OptionalJwtAuthGuard)
-  async findAllReports(
-    @Query('status') status?: string,
-  ) {
+  async findAllReports(@Query('status') status?: string) {
     return this.reportsService.findAllReports(status);
   }
 
@@ -52,9 +59,7 @@ export class ReportsController {
 
   @Delete('user/:id')
   @UseGuards(OptionalJwtAuthGuard)
-  async deleteReport(
-    @Param('id') id: string,
-  ) {
+  async deleteReport(@Param('id') id: string) {
     return this.reportsService.deleteReport(id);
   }
 }

@@ -10,13 +10,15 @@ import {
   Request,
   ValidationPipe,
 } from '@nestjs/common';
-import { FriendsService } from './friends.service';
-import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { SkipClubGuard } from '../../common/guards/club.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { FriendsService } from './friends.service';
 
 function extractUserId(req: any): string | undefined {
   if (!req?.headers) return undefined;
-  return (req.headers['x-user-id'] || req.headers['x-player-id']) as string | undefined;
+  return (req.headers['x-user-id'] || req.headers['x-player-id']) as
+    | string
+    | undefined;
 }
 
 @Controller('friends')
@@ -33,7 +35,14 @@ export class FriendsController {
   @Post('request')
   @UseGuards(OptionalJwtAuthGuard)
   async sendRequest(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -43,7 +52,14 @@ export class FriendsController {
   @Post('qr-connect')
   @UseGuards(OptionalJwtAuthGuard)
   async qrConnect(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -60,7 +76,14 @@ export class FriendsController {
   @Post('respond')
   @UseGuards(OptionalJwtAuthGuard)
   async respondToRequest(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -70,7 +93,14 @@ export class FriendsController {
   @Post('cancel')
   @UseGuards(OptionalJwtAuthGuard)
   async cancelRequest(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -97,20 +127,14 @@ export class FriendsController {
 
   @Post('block/:targetId')
   @UseGuards(OptionalJwtAuthGuard)
-  async blockUser(
-    @Param('targetId') targetId: string,
-    @Request() req: any,
-  ) {
+  async blockUser(@Param('targetId') targetId: string, @Request() req: any) {
     const xUserId = extractUserId(req);
     return this.friendsService.blockUser(targetId, req.user, xUserId);
   }
 
   @Delete('block/:targetId')
   @UseGuards(OptionalJwtAuthGuard)
-  async unblockUser(
-    @Param('targetId') targetId: string,
-    @Request() req: any,
-  ) {
+  async unblockUser(@Param('targetId') targetId: string, @Request() req: any) {
     const xUserId = extractUserId(req);
     return this.friendsService.unblockUser(targetId, req.user, xUserId);
   }
@@ -118,7 +142,14 @@ export class FriendsController {
   @Post('messages')
   @UseGuards(OptionalJwtAuthGuard)
   async sendMessage(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -135,7 +166,14 @@ export class FriendsController {
   @Post('messages/mark-read')
   @UseGuards(OptionalJwtAuthGuard)
   async markMessagesRead(
-    @Body(new ValidationPipe({ whitelist: false, forbidNonWhitelisted: false, transform: false })) dto: any,
+    @Body(
+      new ValidationPipe({
+        whitelist: false,
+        forbidNonWhitelisted: false,
+        transform: false,
+      }),
+    )
+    dto: any,
     @Request() req: any,
   ) {
     const xUserId = extractUserId(req);
@@ -145,20 +183,14 @@ export class FriendsController {
 
   @Get('messages/:friendId')
   @UseGuards(OptionalJwtAuthGuard)
-  async getMessages(
-    @Param('friendId') friendId: string,
-    @Request() req: any,
-  ) {
+  async getMessages(@Param('friendId') friendId: string, @Request() req: any) {
     const xUserId = extractUserId(req);
     return this.friendsService.getMessages(friendId, req.user, xUserId);
   }
 
   @Delete(':targetId')
   @UseGuards(OptionalJwtAuthGuard)
-  async removeFriend(
-    @Param('targetId') targetId: string,
-    @Request() req: any,
-  ) {
+  async removeFriend(@Param('targetId') targetId: string, @Request() req: any) {
     const xUserId = extractUserId(req);
     return this.friendsService.removeFriend(targetId, req.user, xUserId);
   }

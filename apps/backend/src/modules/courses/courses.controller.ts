@@ -31,10 +31,7 @@ export class CoursesController {
   }
 
   @Get('public')
-  findAllPublic(
-    @Query('skip') skip?: string,
-    @Query('take') take?: string,
-  ) {
+  findAllPublic(@Query('skip') skip?: string, @Query('take') take?: string) {
     return this.coursesService.findAll({
       skip: skip ? parseInt(skip, 10) : undefined,
       take: take ? parseInt(take, 10) : 100,

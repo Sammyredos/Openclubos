@@ -24,7 +24,9 @@ export class PrismaService
 
   constructor() {
     if (!process.env.DATABASE_URL || process.env.DATABASE_URL === 'undefined') {
-      throw new Error('FATAL ERROR: DATABASE_URL environment variable is not defined.');
+      throw new Error(
+        'FATAL ERROR: DATABASE_URL environment variable is not defined.',
+      );
     }
     const connectionString = process.env.DATABASE_URL;
     const pool = new pg.Pool({
@@ -59,7 +61,9 @@ export class PrismaService
       });
       const replicaAdapter = new PrismaPg(replicaPool);
       const replicaClient = new PrismaClient({ adapter: replicaAdapter });
-      baseExtension = this.$extends(readReplicas({ replicas: [replicaClient] }));
+      baseExtension = this.$extends(
+        readReplicas({ replicas: [replicaClient] }),
+      );
     }
 
     // Build soft-delete query overrides for each model
@@ -80,16 +84,24 @@ export class PrismaService
 
     const immutableAuditLogOverride = {
       async update() {
-        throw new Error('SECURITY VIOLATION: AuditLog is append-only and immutable. Updates are forbidden.');
+        throw new Error(
+          'SECURITY VIOLATION: AuditLog is append-only and immutable. Updates are forbidden.',
+        );
       },
       async updateMany() {
-        throw new Error('SECURITY VIOLATION: AuditLog is append-only and immutable. Updates are forbidden.');
+        throw new Error(
+          'SECURITY VIOLATION: AuditLog is append-only and immutable. Updates are forbidden.',
+        );
       },
       async delete() {
-        throw new Error('SECURITY VIOLATION: AuditLog is append-only and immutable. Deletions are forbidden.');
+        throw new Error(
+          'SECURITY VIOLATION: AuditLog is append-only and immutable. Deletions are forbidden.',
+        );
       },
       async deleteMany() {
-        throw new Error('SECURITY VIOLATION: AuditLog is append-only and immutable. Deletions are forbidden.');
+        throw new Error(
+          'SECURITY VIOLATION: AuditLog is append-only and immutable. Deletions are forbidden.',
+        );
       },
     };
 
@@ -162,7 +174,10 @@ export class PrismaService
     fn: (tx: any) => Promise<T>,
   ): Promise<T> {
     return this.$transaction(async (tx: any) => {
-      await tx.$executeRawUnsafe(`SELECT set_config('app.current_tenant', $1, true)`, tenantId);
+      await tx.$executeRawUnsafe(
+        `SELECT set_config('app.current_tenant', $1, true)`,
+        tenantId,
+      );
       return fn(tx);
     });
   }
@@ -171,4 +186,3 @@ export class PrismaService
     await this.$disconnect();
   }
 }
-

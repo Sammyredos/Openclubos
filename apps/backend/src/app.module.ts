@@ -1,5 +1,8 @@
 import { randomUUID } from 'crypto';
 import * as path from 'path';
+import { ExpressAdapter } from '@bull-board/express';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { CacheModule as NestCacheModule } from '@nestjs/cache-manager';
 import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -7,7 +10,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import * as Sentry from '@sentry/nestjs';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { redisStore } from 'cache-manager-ioredis-yet';
@@ -20,31 +22,27 @@ import { BullBoardAuthMiddleware } from './common/middleware/bull-board-auth.mid
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { PrismaModule } from './common/prisma.module';
 import { SecretsService } from './common/services/secrets.service';
+import { validate } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClubsModule } from './modules/clubs/clubs.module';
-import { OrganizersModule } from './modules/organizers/organizers.module';
+import { CoursesModule } from './modules/courses/courses.module';
+import { EmailModule } from './modules/email/email.module';
+import { FriendsModule } from './modules/friends/friends.module';
+import { HealthModule } from './modules/health/health.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { MembersModule } from './modules/members/members.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OrganizersModule } from './modules/organizers/organizers.module';
 import { SuperAdminDashboardModule } from './modules/super-admin-dashboard/super-admin-dashboard.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { RegistrationsModule } from './modules/registrations/registrations.module';
 import { ScoresModule } from './modules/scores/scores.module';
-import { CoursesModule } from './modules/courses/courses.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
-import { JobsModule } from './modules/jobs/jobs.module';
-import { HealthModule } from './modules/health/health.module';
-import { EmailModule } from './modules/email/email.module';
 import { SendchampModule } from './modules/sendchamp/sendchamp.module';
 import { ResendModule } from './modules/resend/resend.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
-import { NotificationsModule } from './modules/notifications/notifications.module';
-import { FriendsModule } from './modules/friends/friends.module';
 import { ReportsModule } from './modules/reports/reports.module';
-import { BullBoardModule } from '@bull-board/nestjs';
-import { ExpressAdapter } from '@bull-board/express';
-
-
-import { validate } from './config/env.validation';
 
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 
@@ -86,7 +84,9 @@ if (process.env.SENTRY_DSN) {
           configService.get<string>('REDIS_URL') ||
           'redis://localhost:6379';
         if (!redisUrl) {
-          throw new Error('FATAL ERROR: CACHE_REDIS_URL or REDIS_URL environment variable is not defined.');
+          throw new Error(
+            'FATAL ERROR: CACHE_REDIS_URL or REDIS_URL environment variable is not defined.',
+          );
         }
         return {
           store: await redisStore({
@@ -131,16 +131,18 @@ if (process.env.SENTRY_DSN) {
         const jwtSecret = configService.get<string>('JWT_SECRET');
 
         if (!keysJson && !jwtSecret) {
-          throw new Error('FATAL ERROR: JWT_SECRET or JWT_KEYS environment variable is not defined.');
+          throw new Error(
+            'FATAL ERROR: JWT_SECRET or JWT_KEYS environment variable is not defined.',
+          );
         }
 
-        const keys = keysJson
-          ? JSON.parse(keysJson)
-          : { v1: jwtSecret };
+        const keys = keysJson ? JSON.parse(keysJson) : { v1: jwtSecret };
 
         const secret = keys[currentKeyId];
         if (!secret) {
-          throw new Error(`FATAL ERROR: JWT secret not found for key ID: ${currentKeyId}`);
+          throw new Error(
+            `FATAL ERROR: JWT secret not found for key ID: ${currentKeyId}`,
+          );
         }
 
         return {
@@ -155,13 +157,17 @@ if (process.env.SENTRY_DSN) {
     LoggerModule.forRoot({
       pinoHttp: {
         genReqId: (req, res) => {
-          const id = req.headers['x-correlation-id'] || req.headers['x-request-id'] || randomUUID();
+          const id =
+            req.headers['x-correlation-id'] ||
+            req.headers['x-request-id'] ||
+            randomUUID();
           res.setHeader('X-Correlation-Id', id);
           res.setHeader('X-Request-Id', id);
           return id;
         },
         customProps: (req) => ({
-          correlationId: req.headers['x-correlation-id'] || req.headers['x-request-id'],
+          correlationId:
+            req.headers['x-correlation-id'] || req.headers['x-request-id'],
           sentryTrace: req.headers['sentry-trace'],
         }),
         redact: [
@@ -193,6 +199,8 @@ if (process.env.SENTRY_DSN) {
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(CorrelationIdMiddleware).forRoutes('*');
-    consumer.apply(BullBoardAuthMiddleware).forRoutes('/queues', '/api/queues', 'api/queues');
+    consumer
+      .apply(BullBoardAuthMiddleware)
+      .forRoutes('/queues', '/api/queues', 'api/queues');
   }
 }

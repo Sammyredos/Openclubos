@@ -7,8 +7,7 @@ import { getPlans, createPlan, updatePlan, deletePlan } from "@/lib/api/subscrip
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn, formatThousandsInput } from "@/lib/utils";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatThousandsInput } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PlansPage() {

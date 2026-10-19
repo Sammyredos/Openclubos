@@ -4,19 +4,22 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma.service';
-import { JobsService } from '../jobs/jobs.service';
-import { EmailService } from '../email/email.service';
 import {
   WalletTransactionType,
   WithdrawalStatus,
   NotificationType,
 } from '@prisma/client';
+import { PrismaService } from '../../common/prisma.service';
+import { EmailService } from '../email/email.service';
+import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { RequestWithdrawalDto } from './dto/request-withdrawal.dto';
 import { ApproveWithdrawalDto } from './dto/approve-withdrawal.dto';
+import {
+  CreateBankAccountDto,
+  UpdateBankAccountDto,
+} from './dto/bank-account.dto';
 import { RejectWithdrawalDto } from './dto/reject-withdrawal.dto';
-import { CreateBankAccountDto, UpdateBankAccountDto } from './dto/bank-account.dto';
+import { RequestWithdrawalDto } from './dto/request-withdrawal.dto';
 import { ResolveAccountDto } from './dto/resolve-account.dto';
 
 @Injectable()
@@ -45,7 +48,8 @@ export class WithdrawalsService {
       },
     });
     const calculatedRevenue = paidRegistrations.reduce(
-      (sum: number, r: any) => sum + (r.tournament?.entryFee ? Number(r.tournament.entryFee) : 0),
+      (sum: number, r: any) =>
+        sum + (r.tournament?.entryFee ? Number(r.tournament.entryFee) : 0),
       0,
     );
 
@@ -83,7 +87,10 @@ export class WithdrawalsService {
     );
 
     const totalRevenue = calculatedRevenue + adjustmentsSum;
-    const availableBalance = Math.max(0, totalRevenue - calculatedWithdrawn - calculatedPending);
+    const availableBalance = Math.max(
+      0,
+      totalRevenue - calculatedWithdrawn - calculatedPending,
+    );
 
     // 5. Upsert and reconcile the club's wallet record in Postgres
     const wallet = await this.prisma.clubWallet.upsert({
@@ -139,14 +146,21 @@ export class WithdrawalsService {
     ]);
 
     const pendingCount = pendingReqs.length;
-    const pendingAmount = pendingReqs.reduce((sum: number, r: { amount: number }) => sum + Number(r.amount), 0);
+    const pendingAmount = pendingReqs.reduce(
+      (sum: number, r: { amount: number }) => sum + Number(r.amount),
+      0,
+    );
 
     const processedCount = completedReqs.length;
-    const totalDisbursed = completedReqs.reduce((sum: number, r: { amount: number }) => sum + Number(r.amount), 0);
+    const totalDisbursed = completedReqs.reduce(
+      (sum: number, r: { amount: number }) => sum + Number(r.amount),
+      0,
+    );
     const processedAmount = totalDisbursed;
 
     const totalRevenue = paidRegistrations.reduce(
-      (sum: number, r: any) => sum + (r.tournament?.entryFee ? Number(r.tournament.entryFee) : 0),
+      (sum: number, r: any) =>
+        sum + (r.tournament?.entryFee ? Number(r.tournament.entryFee) : 0),
       0,
     );
 
@@ -187,7 +201,12 @@ export class WithdrawalsService {
             select: { id: true, firstName: true, lastName: true, email: true },
           },
           wallet: {
-            select: { id: true, balance: true, lockedBalance: true, totalWithdrawn: true },
+            select: {
+              id: true,
+              balance: true,
+              lockedBalance: true,
+              totalWithdrawn: true,
+            },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -227,7 +246,12 @@ export class WithdrawalsService {
             select: { id: true, firstName: true, lastName: true, email: true },
           },
           wallet: {
-            select: { id: true, balance: true, lockedBalance: true, totalWithdrawn: true },
+            select: {
+              id: true,
+              balance: true,
+              lockedBalance: true,
+              totalWithdrawn: true,
+            },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -246,9 +270,15 @@ export class WithdrawalsService {
   /**
    * Request a new withdrawal from the organizer club's wallet.
    */
-  async requestWithdrawal(userId: string, clubId: string, dto: RequestWithdrawalDto) {
+  async requestWithdrawal(
+    userId: string,
+    clubId: string,
+    dto: RequestWithdrawalDto,
+  ) {
     if (dto.amount <= 0) {
-      throw new BadRequestException('Withdrawal amount must be greater than zero.');
+      throw new BadRequestException(
+        'Withdrawal amount must be greater than zero.',
+      );
     }
 
     const wallet = await this.getWallet(clubId);
@@ -281,7 +311,9 @@ export class WithdrawalsService {
         accountNumber = defaultAccount[0].accountNumber;
         accountName = defaultAccount[0].accountName;
       } else {
-        throw new BadRequestException('Please provide valid bank destination details.');
+        throw new BadRequestException(
+          'Please provide valid bank destination details.',
+        );
       }
     }
 
@@ -380,7 +412,9 @@ export class WithdrawalsService {
         });
       }
     } catch (notifErr) {
-      this.logger.warn(`Failed to dispatch in-app notifications for withdrawal request: ${notifErr}`);
+      this.logger.warn(
+        `Failed to dispatch in-app notifications for withdrawal request: ${notifErr}`,
+      );
     }
 
     return this.formatWithdrawalItem(newRequest);
@@ -389,12 +423,18 @@ export class WithdrawalsService {
   /**
    * Super Admin approves and records payout of a pending withdrawal.
    */
-  async approveWithdrawal(adminUserId: string, id: string, dto: ApproveWithdrawalDto) {
+  async approveWithdrawal(
+    adminUserId: string,
+    id: string,
+    dto: ApproveWithdrawalDto,
+  ) {
     const request = await this.prisma.withdrawalRequest.findUnique({
       where: { id },
       include: {
         club: { select: { id: true, name: true } },
-        requestedBy: { select: { email: true, firstName: true, lastName: true } },
+        requestedBy: {
+          select: { email: true, firstName: true, lastName: true },
+        },
         wallet: true,
       },
     });
@@ -404,16 +444,22 @@ export class WithdrawalsService {
     }
 
     if (request.status !== WithdrawalStatus.PENDING) {
-      throw new BadRequestException(`Cannot approve request in ${request.status} status.`);
+      throw new BadRequestException(
+        `Cannot approve request in ${request.status} status.`,
+      );
     }
 
     // Check organizer admin wallet balance before confirming withdrawal
-    const wallet = request.wallet || (await this.prisma.clubWallet.findUnique({
-      where: { id: request.walletId },
-    }));
+    const wallet =
+      request.wallet ||
+      (await this.prisma.clubWallet.findUnique({
+        where: { id: request.walletId },
+      }));
 
     if (!wallet) {
-      throw new NotFoundException('Organizer club wallet not found for this withdrawal request.');
+      throw new NotFoundException(
+        'Organizer club wallet not found for this withdrawal request.',
+      );
     }
 
     if (wallet.lockedBalance < request.amount) {
@@ -424,7 +470,9 @@ export class WithdrawalsService {
 
     const d = new Date();
     const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const generatedRef = dto.reference?.trim() || `NIP/${dateStr}/TXN-${Math.floor(100000 + Math.random() * 900000)}`;
+    const generatedRef =
+      dto.reference?.trim() ||
+      `NIP/${dateStr}/TXN-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
       this.prisma.clubWallet.update({
@@ -445,7 +493,9 @@ export class WithdrawalsService {
         },
         include: {
           club: { select: { id: true, name: true, logo: true } },
-          requestedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+          requestedBy: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
         },
       }),
     ]);
@@ -494,7 +544,9 @@ export class WithdrawalsService {
         },
       });
     } catch (notifErr) {
-      this.logger.warn(`Failed to dispatch in-app notification for withdrawal approval: ${notifErr}`);
+      this.logger.warn(
+        `Failed to dispatch in-app notification for withdrawal approval: ${notifErr}`,
+      );
     }
 
     return {
@@ -506,12 +558,18 @@ export class WithdrawalsService {
   /**
    * Super Admin rejects a pending withdrawal and returns locked funds to available balance.
    */
-  async rejectWithdrawal(adminUserId: string, id: string, dto: RejectWithdrawalDto) {
+  async rejectWithdrawal(
+    adminUserId: string,
+    id: string,
+    dto: RejectWithdrawalDto,
+  ) {
     const request = await this.prisma.withdrawalRequest.findUnique({
       where: { id },
       include: {
         club: { select: { id: true, name: true } },
-        requestedBy: { select: { email: true, firstName: true, lastName: true } },
+        requestedBy: {
+          select: { email: true, firstName: true, lastName: true },
+        },
       },
     });
 
@@ -520,7 +578,9 @@ export class WithdrawalsService {
     }
 
     if (request.status !== WithdrawalStatus.PENDING) {
-      throw new BadRequestException(`Cannot reject request in ${request.status} status.`);
+      throw new BadRequestException(
+        `Cannot reject request in ${request.status} status.`,
+      );
     }
 
     const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
@@ -541,7 +601,9 @@ export class WithdrawalsService {
         },
         include: {
           club: { select: { id: true, name: true, logo: true } },
-          requestedBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+          requestedBy: {
+            select: { id: true, firstName: true, lastName: true, email: true },
+          },
         },
       }),
     ]);
@@ -586,7 +648,9 @@ export class WithdrawalsService {
         },
       });
     } catch (notifErr) {
-      this.logger.warn(`Failed to dispatch in-app notification for withdrawal rejection: ${notifErr}`);
+      this.logger.warn(
+        `Failed to dispatch in-app notification for withdrawal rejection: ${notifErr}`,
+      );
     }
 
     return {
@@ -626,7 +690,9 @@ export class WithdrawalsService {
     });
 
     if (existing.length >= 2) {
-      throw new BadRequestException('A maximum of 2 payout bank accounts is allowed per club.');
+      throw new BadRequestException(
+        'A maximum of 2 payout bank accounts is allowed per club.',
+      );
     }
 
     if (dto.isDefault || existing.length === 0) {
@@ -660,7 +726,11 @@ export class WithdrawalsService {
   /**
    * Updates an existing bank account.
    */
-  async updateBankAccount(clubId: string, id: string, dto: UpdateBankAccountDto) {
+  async updateBankAccount(
+    clubId: string,
+    id: string,
+    dto: UpdateBankAccountDto,
+  ) {
     const account = await this.prisma.clubBankAccount.findFirst({
       where: { id, clubId },
     });
@@ -708,7 +778,9 @@ export class WithdrawalsService {
     const targetClubId = clubId || account.clubId;
     if (targetClubId) {
       // If deleted account was default, set another account as default if available
-      const remaining = await this.prisma.clubBankAccount.findMany({ where: { clubId: targetClubId } });
+      const remaining = await this.prisma.clubBankAccount.findMany({
+        where: { clubId: targetClubId },
+      });
       if (remaining.length > 0 && !remaining.some((a: any) => a.isDefault)) {
         await this.prisma.clubBankAccount.update({
           where: { id: remaining[0].id },
@@ -725,25 +797,70 @@ export class WithdrawalsService {
    */
   getNigerianBanks() {
     return [
-      { id: '1', name: 'Guaranty Trust Bank (GTBank)', code: '058', slug: 'guaranty-trust-bank' },
+      {
+        id: '1',
+        name: 'Guaranty Trust Bank (GTBank)',
+        code: '058',
+        slug: 'guaranty-trust-bank',
+      },
       { id: '2', name: 'Access Bank', code: '044', slug: 'access-bank' },
       { id: '3', name: 'Zenith Bank', code: '057', slug: 'zenith-bank' },
-      { id: '4', name: 'First Bank of Nigeria', code: '011', slug: 'first-bank-of-nigeria' },
-      { id: '5', name: 'United Bank for Africa (UBA)', code: '033', slug: 'united-bank-for-africa' },
+      {
+        id: '4',
+        name: 'First Bank of Nigeria',
+        code: '011',
+        slug: 'first-bank-of-nigeria',
+      },
+      {
+        id: '5',
+        name: 'United Bank for Africa (UBA)',
+        code: '033',
+        slug: 'united-bank-for-africa',
+      },
       { id: '6', name: 'Kuda Bank', code: '50211', slug: 'kuda-bank' },
-      { id: '7', name: 'OPay Digital Services', code: '999992', slug: 'paycom' },
+      {
+        id: '7',
+        name: 'OPay Digital Services',
+        code: '999992',
+        slug: 'paycom',
+      },
       { id: '8', name: 'PalmPay', code: '999991', slug: 'palmpay' },
-      { id: '9', name: 'Moniepoint MFB', code: '50515', slug: 'moniepoint-mfb-ng' },
-      { id: '10', name: 'Stanbic IBTC Bank', code: '221', slug: 'stanbic-ibtc-bank' },
+      {
+        id: '9',
+        name: 'Moniepoint MFB',
+        code: '50515',
+        slug: 'moniepoint-mfb-ng',
+      },
+      {
+        id: '10',
+        name: 'Stanbic IBTC Bank',
+        code: '221',
+        slug: 'stanbic-ibtc-bank',
+      },
       { id: '11', name: 'Fidelity Bank', code: '070', slug: 'fidelity-bank' },
-      { id: '12', name: 'First City Monument Bank (FCMB)', code: '214', slug: 'first-city-monument-bank' },
+      {
+        id: '12',
+        name: 'First City Monument Bank (FCMB)',
+        code: '214',
+        slug: 'first-city-monument-bank',
+      },
       { id: '13', name: 'Sterling Bank', code: '232', slug: 'sterling-bank' },
-      { id: '14', name: 'Union Bank of Nigeria', code: '032', slug: 'union-bank-of-nigeria' },
+      {
+        id: '14',
+        name: 'Union Bank of Nigeria',
+        code: '032',
+        slug: 'union-bank-of-nigeria',
+      },
       { id: '15', name: 'Wema Bank (ALAT)', code: '035', slug: 'wema-bank' },
       { id: '16', name: 'Polaris Bank', code: '076', slug: 'polaris-bank' },
       { id: '17', name: 'Providus Bank', code: '101', slug: 'providus-bank' },
       { id: '18', name: 'Keystone Bank', code: '082', slug: 'keystone-bank' },
-      { id: '19', name: 'Ecobank Nigeria', code: '050', slug: 'ecobank-nigeria' },
+      {
+        id: '19',
+        name: 'Ecobank Nigeria',
+        code: '050',
+        slug: 'ecobank-nigeria',
+      },
       { id: '20', name: 'Jaiz Bank', code: '301', slug: 'jaiz-bank' },
     ];
   }
@@ -763,7 +880,9 @@ export class WithdrawalsService {
 
     // For test account number 0123456789 or any 10-digit number, return verified test account
     return {
-      accountName: clubName ? `${clubName} Main Account` : 'OpenClub Test Account',
+      accountName: clubName
+        ? `${clubName} Main Account`
+        : 'OpenClub Test Account',
       accountNumber: dto.accountNumber,
       bankCode: dto.bankCode,
       verified: true,
@@ -788,7 +907,11 @@ export class WithdrawalsService {
   /**
    * Dispatches email notifications with non-blocking graceful fallback.
    */
-  private async safeSendEmail(template: string, to: string, data: Record<string, any>) {
+  private async safeSendEmail(
+    template: string,
+    to: string,
+    data: Record<string, any>,
+  ) {
     try {
       await this.jobsService.queueEmail(template, to, data);
     } catch (err) {
@@ -830,7 +953,9 @@ export class WithdrawalsService {
           );
         }
       } catch (directErr) {
-        this.logger.error(`Direct email fallback failed: ${directErr instanceof Error ? directErr.message : String(directErr)}`);
+        this.logger.error(
+          `Direct email fallback failed: ${directErr instanceof Error ? directErr.message : String(directErr)}`,
+        );
       }
     }
   }
@@ -841,7 +966,9 @@ export class WithdrawalsService {
       amount: i.amount,
       currency: i.currency,
       status: i.status,
-      createdAt: i.createdAt.toISOString ? i.createdAt.toISOString() : i.createdAt,
+      createdAt: i.createdAt.toISOString
+        ? i.createdAt.toISOString()
+        : i.createdAt,
       bankName: i.bankName,
       accountNumber: i.accountNumber,
       accountName: i.accountName,

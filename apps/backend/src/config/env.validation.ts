@@ -20,7 +20,8 @@ class EnvironmentVariables {
 
   @IsString()
   @Matches(/^(postgres|postgresql):\/\/.+/, {
-    message: 'DATABASE_URL must be a valid PostgreSQL connection URI (postgresql://...).',
+    message:
+      'DATABASE_URL must be a valid PostgreSQL connection URI (postgresql://...).',
   })
   DATABASE_URL: string;
 
@@ -42,20 +43,23 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   @Matches(/^(redis|rediss):\/\/.+/, {
-    message: 'QUEUE_REDIS_URL must be a valid Redis connection URI (redis://...).',
+    message:
+      'QUEUE_REDIS_URL must be a valid Redis connection URI (redis://...).',
   })
   QUEUE_REDIS_URL?: string;
 
   @IsOptional()
   @IsString()
   @Matches(/^(redis|rediss):\/\/.+/, {
-    message: 'CACHE_REDIS_URL must be a valid Redis connection URI (redis://...).',
+    message:
+      'CACHE_REDIS_URL must be a valid Redis connection URI (redis://...).',
   })
   CACHE_REDIS_URL?: string;
 
   @IsString()
   @MinLength(16, {
-    message: 'JWT_SECRET must be at least 16 characters for cryptographic safety.',
+    message:
+      'JWT_SECRET must be at least 16 characters for cryptographic safety.',
   })
   JWT_SECRET: string;
 

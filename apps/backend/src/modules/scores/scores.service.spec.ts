@@ -246,19 +246,37 @@ describe('ScoresService', () => {
           id: 'reg-1',
           status: 'APPROVED',
           madeCut: true,
-          user: { id: 'u-1', firstName: 'Tiger', lastName: 'Woods', handicap: 2, profilePhoto: null },
+          user: {
+            id: 'u-1',
+            firstName: 'Tiger',
+            lastName: 'Woods',
+            handicap: 2,
+            profilePhoto: null,
+          },
         },
         {
           id: 'reg-2',
           status: 'APPROVED',
           madeCut: true,
-          user: { id: 'u-2', firstName: 'Rory', lastName: 'McIlroy', handicap: 0, profilePhoto: null },
+          user: {
+            id: 'u-2',
+            firstName: 'Rory',
+            lastName: 'McIlroy',
+            handicap: 0,
+            profilePhoto: null,
+          },
         },
         {
           id: 'reg-3',
           status: 'DISQUALIFIED',
           madeCut: false,
-          user: { id: 'u-3', firstName: 'Disqualified', lastName: 'Golfer', handicap: 10, profilePhoto: null },
+          user: {
+            id: 'u-3',
+            firstName: 'Disqualified',
+            lastName: 'Golfer',
+            handicap: 10,
+            profilePhoto: null,
+          },
         },
       ];
 
@@ -273,7 +291,10 @@ describe('ScoresService', () => {
         { userId: 'u-3', strokes: 5, points: 1, holeId: 'h-1' },
       ];
 
-      const leaderboard = service.computeLeaderboardStandings('t-100', { registrations, scores });
+      const leaderboard = service.computeLeaderboardStandings('t-100', {
+        registrations,
+        scores,
+      });
 
       expect(leaderboard.tournamentId).toBe('t-100');
       expect(leaderboard.scores).toHaveLength(3);

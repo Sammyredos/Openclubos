@@ -10,17 +10,20 @@ import {
   Request,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole, WithdrawalStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { WithdrawalsService } from './withdrawals.service';
-import { RequestWithdrawalDto } from './dto/request-withdrawal.dto';
 import { ApproveWithdrawalDto } from './dto/approve-withdrawal.dto';
+import {
+  CreateBankAccountDto,
+  UpdateBankAccountDto,
+} from './dto/bank-account.dto';
 import { RejectWithdrawalDto } from './dto/reject-withdrawal.dto';
-import { CreateBankAccountDto, UpdateBankAccountDto } from './dto/bank-account.dto';
+import { RequestWithdrawalDto } from './dto/request-withdrawal.dto';
 import { ResolveAccountDto } from './dto/resolve-account.dto';
+import { WithdrawalsService } from './withdrawals.service';
 
 @ApiTags('Withdrawals & Wallets')
 @ApiBearerAuth('JWT-auth')
@@ -40,7 +43,8 @@ export class WithdrawalsController {
     const role = req.user?.role as UserRole;
     const userClubId = req.user?.clubId;
 
-    const targetClubId = role === UserRole.SUPER_ADMIN ? (clubId || userClubId) : userClubId;
+    const targetClubId =
+      role === UserRole.SUPER_ADMIN ? clubId || userClubId : userClubId;
     if (!targetClubId) {
       // Super admin without specific club: return aggregated stats view
       const stats = await this.withdrawalsService.getAdminStats();
@@ -50,7 +54,8 @@ export class WithdrawalsController {
         lockedBalance: stats.pendingAmount,
         pendingBalance: stats.pendingAmount,
         totalWithdrawn: stats.totalDisbursed,
-        totalRevenue: stats.totalActiveHold + stats.pendingAmount + stats.totalDisbursed,
+        totalRevenue:
+          stats.totalActiveHold + stats.pendingAmount + stats.totalDisbursed,
         currency: 'NGN',
       };
     }
@@ -153,7 +158,11 @@ export class WithdrawalsController {
 
   @Delete('bank-accounts/:id')
   @Roles(UserRole.CLUB_ADMIN, UserRole.MANAGER, UserRole.SUPER_ADMIN)
-  deleteBankAccount(@Request() req: any, @Param('id') id: string, @Query('clubId') queryClubId?: string) {
+  deleteBankAccount(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Query('clubId') queryClubId?: string,
+  ) {
     const effectiveClubId = req.user?.clubId || queryClubId;
     return this.withdrawalsService.deleteBankAccount(effectiveClubId, id);
   }

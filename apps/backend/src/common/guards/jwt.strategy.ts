@@ -3,9 +3,9 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { MemberStatus, UserRole } from '@prisma/client';
+import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { Request } from 'express';
 import { CacheService } from '../cache/cache.service';
 import { PrismaService } from '../prisma.service';
 

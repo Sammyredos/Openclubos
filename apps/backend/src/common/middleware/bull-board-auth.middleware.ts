@@ -13,11 +13,15 @@ export class BullBoardAuthMiddleware implements NestMiddleware {
       return res.status(401).send('Authentication required');
     }
 
-    const credentials = Buffer.from(authHeader.split(' ')[1], 'base64').toString('ascii');
+    const credentials = Buffer.from(
+      authHeader.split(' ')[1],
+      'base64',
+    ).toString('ascii');
     const [u, p] = credentials.split(':');
 
     if (u === user && p === pass) {
-      return next();
+      next();
+      return;
     }
 
     res.setHeader('WWW-Authenticate', 'Basic realm="Bull Board"');

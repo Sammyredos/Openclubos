@@ -179,7 +179,12 @@ describe('WithdrawalsService', () => {
         status: WithdrawalStatus.PENDING,
         createdAt: new Date(),
         club: { id: 'club-1', name: 'Ikoyi Club' },
-        requestedBy: { id: 'user-1', firstName: 'Admin', lastName: 'User', email: 'admin@club.com' },
+        requestedBy: {
+          id: 'user-1',
+          firstName: 'Admin',
+          lastName: 'User',
+          email: 'admin@club.com',
+        },
       };
 
       mockPrisma.withdrawalRequest.create.mockResolvedValue(fakeRequest);
@@ -192,7 +197,7 @@ describe('WithdrawalsService', () => {
         bankName: 'GTBank',
         accountNumber: '0123456789',
         accountName: 'Ikoyi Golf Club',
-      } as any);
+      });
 
       expect(mockPrisma.$transaction).toHaveBeenCalled();
       expect(result.amount).toBe(50000);
@@ -278,10 +283,14 @@ describe('WithdrawalsService', () => {
         createdAt: new Date(),
       });
 
-      const response = await service.approveWithdrawal('superadmin-id', 'req-12345678', {
-        reference: 'NIP/20260510/TXN-123456',
-        notes: 'Disbursed via bank transfer',
-      });
+      const response = await service.approveWithdrawal(
+        'superadmin-id',
+        'req-12345678',
+        {
+          reference: 'NIP/20260510/TXN-123456',
+          notes: 'Disbursed via bank transfer',
+        },
+      );
 
       expect(response.success).toBe(true);
       expect(response.withdrawal.status).toBe(WithdrawalStatus.COMPLETED);
@@ -326,13 +335,19 @@ describe('WithdrawalsService', () => {
         createdAt: new Date(),
       });
 
-      const response = await service.rejectWithdrawal('superadmin-id', 'req-87654321', {
-        reason: 'Invalid beneficiary account name',
-      });
+      const response = await service.rejectWithdrawal(
+        'superadmin-id',
+        'req-87654321',
+        {
+          reason: 'Invalid beneficiary account name',
+        },
+      );
 
       expect(response.success).toBe(true);
       expect(response.withdrawal.status).toBe(WithdrawalStatus.REJECTED);
-      expect(response.withdrawal.rejectionReason).toBe('Invalid beneficiary account name');
+      expect(response.withdrawal.rejectionReason).toBe(
+        'Invalid beneficiary account name',
+      );
       expect(mockPrisma.walletTransaction.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({

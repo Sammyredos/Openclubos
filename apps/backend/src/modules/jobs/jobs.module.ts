@@ -1,12 +1,12 @@
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
+import { BullBoardModule } from '@bull-board/nestjs';
 import { BullModule } from '@nestjs/bullmq';
 import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { BullBoardModule } from '@bull-board/nestjs';
-import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { EmailModule } from '../email/email.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ScoresModule } from '../scores/scores.module';
 import { TournamentsModule } from '../tournaments/tournaments.module';
-import { NotificationsModule } from '../notifications/notifications.module';
 import { JobsProcessor } from './jobs.processor.js';
 import { JobsService } from './jobs.service.js';
 
@@ -17,7 +17,9 @@ import { JobsService } from './jobs.service.js';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const sentinelsEnv = configService.get<string>('QUEUE_REDIS_SENTINELS');
-        const sentinelMaster = configService.get<string>('QUEUE_REDIS_SENTINEL_MASTER') || 'mymaster';
+        const sentinelMaster =
+          configService.get<string>('QUEUE_REDIS_SENTINEL_MASTER') ||
+          'mymaster';
 
         if (sentinelsEnv) {
           const sentinels = sentinelsEnv.split(',').map((s) => {
@@ -28,7 +30,8 @@ import { JobsService } from './jobs.service.js';
             connection: {
               name: sentinelMaster,
               sentinels,
-              password: configService.get<string>('QUEUE_REDIS_PASSWORD') || undefined,
+              password:
+                configService.get<string>('QUEUE_REDIS_PASSWORD') || undefined,
               maxRetriesPerRequest: null,
               enableReadyCheck: false,
               retryStrategy: (times: number) => Math.min(times * 100, 3000),

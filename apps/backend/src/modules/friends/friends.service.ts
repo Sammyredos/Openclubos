@@ -1,6 +1,11 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma.service';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { FriendshipStatus, NotificationType } from '@prisma/client';
+import { PrismaService } from '../../common/prisma.service';
 import { FriendsGateway } from './friends.gateway';
 
 @Injectable()
@@ -10,7 +15,7 @@ export class FriendsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly friendsGateway: FriendsGateway,
-  ) { }
+  ) {}
 
   /**
    * Helper to resolve a user by ID, email, name, or slug
@@ -20,17 +25,21 @@ export class FriendsService {
     const clean = identifier.trim();
 
     // 1. Match by primary key id
-    let user = await this.prisma.user.findUnique({
-      where: { id: clean },
-      include: { club: true },
-    }).catch(() => null);
+    let user = await this.prisma.user
+      .findUnique({
+        where: { id: clean },
+        include: { club: true },
+      })
+      .catch(() => null);
 
     // 2. Match by email
     if (!user && clean.includes('@')) {
-      user = await this.prisma.user.findUnique({
-        where: { email: clean.toLowerCase() },
-        include: { club: true },
-      }).catch(() => null);
+      user = await this.prisma.user
+        .findUnique({
+          where: { email: clean.toLowerCase() },
+          include: { club: true },
+        })
+        .catch(() => null);
     }
 
     // 3. Match by name or slug
@@ -57,11 +66,17 @@ export class FriendsService {
             lastName: { contains: parts[1], mode: 'insensitive' },
           },
           {
-            firstName: { equals: parts.slice(0, -1).join(' '), mode: 'insensitive' },
+            firstName: {
+              equals: parts.slice(0, -1).join(' '),
+              mode: 'insensitive',
+            },
             lastName: { equals: parts[parts.length - 1], mode: 'insensitive' },
           },
           {
-            firstName: { equals: parts.slice(0, -1).join('-'), mode: 'insensitive' },
+            firstName: {
+              equals: parts.slice(0, -1).join('-'),
+              mode: 'insensitive',
+            },
             lastName: { equals: parts[parts.length - 1], mode: 'insensitive' },
           },
           {
@@ -73,7 +88,9 @@ export class FriendsService {
         orConditions.push(
           { firstName: { equals: parts[0], mode: 'insensitive' } },
           { lastName: { equals: parts[0], mode: 'insensitive' } },
-          { email: { startsWith: parts[0].toLowerCase(), mode: 'insensitive' } },
+          {
+            email: { startsWith: parts[0].toLowerCase(), mode: 'insensitive' },
+          },
           { id: { equals: parts[0], mode: 'insensitive' } },
           { id: { startsWith: parts[0], mode: 'insensitive' } },
           { id: { endsWith: parts[0], mode: 'insensitive' } },
@@ -82,40 +99,43 @@ export class FriendsService {
 
       if (orConditions.length > 0) {
         // Prioritize active PLAYER with real club first
-        user = await this.prisma.user.findFirst({
-          where: {
-            OR: orConditions,
-            role: 'PLAYER',
-            clubId: { not: null },
-          },
-          include: { club: true },
-          orderBy: { createdAt: 'desc' },
-        }).catch(() => null);
-
-        // Fallback: any PLAYER
-        if (!user) {
-          user = await this.prisma.user.findFirst({
+        user = await this.prisma.user
+          .findFirst({
             where: {
               OR: orConditions,
               role: 'PLAYER',
+              clubId: { not: null },
             },
             include: { club: true },
             orderBy: { createdAt: 'desc' },
-          }).catch(() => null);
+          })
+          .catch(() => null);
+
+        // Fallback: any PLAYER
+        if (!user) {
+          user = await this.prisma.user
+            .findFirst({
+              where: {
+                OR: orConditions,
+                role: 'PLAYER',
+              },
+              include: { club: true },
+              orderBy: { createdAt: 'desc' },
+            })
+            .catch(() => null);
         }
 
         // Fallback: any user matching criteria (preferring users with clubs)
         if (!user) {
-          user = await this.prisma.user.findFirst({
-            where: {
-              OR: orConditions,
-            },
-            include: { club: true },
-            orderBy: [
-              { clubId: 'desc' },
-              { createdAt: 'desc' },
-            ],
-          }).catch(() => null);
+          user = await this.prisma.user
+            .findFirst({
+              where: {
+                OR: orConditions,
+              },
+              include: { club: true },
+              orderBy: [{ clubId: 'desc' }, { createdAt: 'desc' }],
+            })
+            .catch(() => null);
         }
       }
     }
@@ -135,7 +155,8 @@ export class FriendsService {
       id: user.id,
       firstName: user.firstName,
       lastName: user.lastName,
-      name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
+      name:
+        [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
       email: user.email,
       club: user.club?.name,
       clubId: user.clubId,
@@ -150,12 +171,24 @@ export class FriendsService {
   /**
    * Send or create a friend request
    */
-  async sendRequest(dto: { targetUserId?: string; receiverId?: string; friendId?: string; targetId?: string; senderId?: string; autoAccept?: boolean }, reqUser?: any, xUserId?: string) {
+  async sendRequest(
+    dto: {
+      targetUserId?: string;
+      receiverId?: string;
+      friendId?: string;
+      targetId?: string;
+      senderId?: string;
+      autoAccept?: boolean;
+    },
+    reqUser?: any,
+    xUserId?: string,
+  ) {
     if (dto.autoAccept) {
       return this.qrConnect(dto, reqUser, xUserId);
     }
     const rawSenderId = xUserId || reqUser?.id || dto.senderId;
-    const rawTargetId = dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
+    const rawTargetId =
+      dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
 
     if (!rawTargetId) {
       throw new BadRequestException('Target user ID is required');
@@ -168,7 +201,9 @@ export class FriendsService {
       throw new NotFoundException(`Sender user not found (${rawSenderId})`);
     }
     if (!target) {
-      throw new NotFoundException(`Golfer does not exist in the database (${rawTargetId})`);
+      throw new NotFoundException(
+        `Golfer does not exist in the database (${rawTargetId})`,
+      );
     }
 
     if (sender.id === target.id) {
@@ -185,16 +220,30 @@ export class FriendsService {
       },
     });
 
-    const senderName = [sender.firstName, sender.lastName].filter(Boolean).join(' ') || sender.email || 'A golfer';
-    const targetName = [target.firstName, target.lastName].filter(Boolean).join(' ') || target.email || 'A golfer';
+    const senderName =
+      [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+      sender.email ||
+      'A golfer';
+    const targetName =
+      [target.firstName, target.lastName].filter(Boolean).join(' ') ||
+      target.email ||
+      'A golfer';
 
     if (existing) {
       if (existing.status === FriendshipStatus.ACCEPTED) {
-        return { success: true, message: 'Already connected as friends', friendship: existing };
+        return {
+          success: true,
+          message: 'Already connected as friends',
+          friendship: existing,
+        };
       }
       if (existing.status === FriendshipStatus.PENDING) {
         if (existing.senderId === sender.id) {
-          return { success: true, message: 'Friend request already sent', friendship: existing };
+          return {
+            success: true,
+            message: 'Friend request already sent',
+            friendship: existing,
+          };
         } else {
           // Cross request: target already sent request to sender -> auto-accept
           const updated = await this.prisma.friendship.update({
@@ -235,7 +284,11 @@ export class FriendsService {
             byUserName: senderName,
           });
 
-          return { success: true, message: 'Friend request accepted', friendship: updated };
+          return {
+            success: true,
+            message: 'Friend request accepted',
+            friendship: updated,
+          };
         }
       }
       // If previously declined, reset to PENDING with new sender
@@ -262,7 +315,11 @@ export class FriendsService {
         createdAt: reset.createdAt.toISOString(),
       });
 
-      return { success: true, message: 'Friend request sent', friendship: reset };
+      return {
+        success: true,
+        message: 'Friend request sent',
+        friendship: reset,
+      };
     }
 
     // Create new Friendship record
@@ -291,16 +348,33 @@ export class FriendsService {
       createdAt: friendship.createdAt.toISOString(),
     });
 
-    this.logger.log(`Friend request sent: ${sender.email} (${sender.id}) -> ${target.email} (${target.id})`);
-    return { success: true, message: 'Friend request sent successfully', friendship };
+    this.logger.log(
+      `Friend request sent: ${sender.email} (${sender.id}) -> ${target.email} (${target.id})`,
+    );
+    return {
+      success: true,
+      message: 'Friend request sent successfully',
+      friendship,
+    };
   }
 
   /**
    * Mutual instant connection established via in-person QR Code scan
    */
-  async qrConnect(dto: { targetUserId?: string; receiverId?: string; friendId?: string; targetId?: string; senderId?: string }, reqUser?: any, xUserId?: string) {
+  async qrConnect(
+    dto: {
+      targetUserId?: string;
+      receiverId?: string;
+      friendId?: string;
+      targetId?: string;
+      senderId?: string;
+    },
+    reqUser?: any,
+    xUserId?: string,
+  ) {
     const rawSenderId = xUserId || reqUser?.id || dto.senderId;
-    const rawTargetId = dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
+    const rawTargetId =
+      dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
 
     if (!rawTargetId) {
       throw new BadRequestException('Target user ID is required');
@@ -313,15 +387,27 @@ export class FriendsService {
       throw new NotFoundException(`Sender user not found (${rawSenderId})`);
     }
     if (!target) {
-      throw new NotFoundException(`Golfer does not exist in the database (${rawTargetId})`);
+      throw new NotFoundException(
+        `Golfer does not exist in the database (${rawTargetId})`,
+      );
     }
 
     if (sender.id === target.id) {
-      return { success: true, message: 'Verified own QR code profile', isSelf: true };
+      return {
+        success: true,
+        message: 'Verified own QR code profile',
+        isSelf: true,
+      };
     }
 
-    const senderName = [sender.firstName, sender.lastName].filter(Boolean).join(' ') || sender.email || 'A golfer';
-    const targetName = [target.firstName, target.lastName].filter(Boolean).join(' ') || target.email || 'A golfer';
+    const senderName =
+      [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+      sender.email ||
+      'A golfer';
+    const targetName =
+      [target.firstName, target.lastName].filter(Boolean).join(' ') ||
+      target.email ||
+      'A golfer';
 
     // Check if friendship already exists
     const existing = await this.prisma.friendship.findFirst({
@@ -415,10 +501,14 @@ export class FriendsService {
         ],
       });
     } catch (e: any) {
-      this.logger.warn(`Failed to create mutual QR notifications: ${e.message}`);
+      this.logger.warn(
+        `Failed to create mutual QR notifications: ${e.message}`,
+      );
     }
 
-    this.logger.log(`Mutual QR friend connection established: ${sender.email} (${sender.id}) <-> ${target.email} (${target.id})`);
+    this.logger.log(
+      `Mutual QR friend connection established: ${sender.email} (${sender.id}) <-> ${target.email} (${target.id})`,
+    );
     return {
       success: true,
       message: `Connected with ${targetName} as golf friends!`,
@@ -436,7 +526,10 @@ export class FriendsService {
 
   private async createFriendRequestNotification(sender: any, target: any) {
     try {
-      const senderName = [sender.firstName, sender.lastName].filter(Boolean).join(' ') || sender.email || 'A golfer';
+      const senderName =
+        [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+        sender.email ||
+        'A golfer';
       await this.prisma.notification.create({
         data: {
           userId: target.id,
@@ -454,7 +547,9 @@ export class FriendsService {
         },
       });
     } catch (e: any) {
-      this.logger.warn(`Failed to create friend request notification: ${e.message}`);
+      this.logger.warn(
+        `Failed to create friend request notification: ${e.message}`,
+      );
     }
   }
 
@@ -486,7 +581,9 @@ export class FriendsService {
         id: f.id,
         requestId: f.id,
         senderId: f.sender.id,
-        name: [f.sender.firstName, f.sender.lastName].filter(Boolean).join(' ') || f.sender.email,
+        name:
+          [f.sender.firstName, f.sender.lastName].filter(Boolean).join(' ') ||
+          f.sender.email,
         firstName: f.sender.firstName,
         lastName: f.sender.lastName,
         email: f.sender.email,
@@ -499,7 +596,10 @@ export class FriendsService {
         id: f.id,
         requestId: f.id,
         receiverId: f.receiver.id,
-        name: [f.receiver.firstName, f.receiver.lastName].filter(Boolean).join(' ') || f.receiver.email,
+        name:
+          [f.receiver.firstName, f.receiver.lastName]
+            .filter(Boolean)
+            .join(' ') || f.receiver.email,
         firstName: f.receiver.firstName,
         lastName: f.receiver.lastName,
         email: f.receiver.email,
@@ -514,7 +614,16 @@ export class FriendsService {
   /**
    * Respond to friend request (accept or decline)
    */
-  async respondToRequest(dto: { requestId?: string; accept?: boolean; userId?: string; senderId?: string }, reqUser?: any, xUserId?: string) {
+  async respondToRequest(
+    dto: {
+      requestId?: string;
+      accept?: boolean;
+      userId?: string;
+      senderId?: string;
+    },
+    reqUser?: any,
+    xUserId?: string,
+  ) {
     const rawUserId = xUserId || reqUser?.id || dto.userId;
     const user = await this.resolveUser(rawUserId);
     if (!user) {
@@ -522,24 +631,30 @@ export class FriendsService {
     }
 
     // Resolve the actual sender if a senderId was provided alongside the requestId
-    const resolvedSender = dto.senderId ? await this.resolveUser(dto.senderId) : null;
+    const resolvedSender = dto.senderId
+      ? await this.resolveUser(dto.senderId)
+      : null;
 
     // Search by friendship DB ID first, then by senderId alias, then by the sender/receiver pair
-    let friendship = await this.prisma.friendship.findFirst({
+    const friendship = await this.prisma.friendship.findFirst({
       where: {
         OR: [
           // Direct friendship UUID match
           ...(dto.requestId ? [{ id: dto.requestId }] : []),
           // requestId is actually the senderId string (localStorage-generated IDs)
-          ...(dto.requestId ? [
-            { senderId: dto.requestId, receiverId: user.id },
-            { senderId: user.id, receiverId: dto.requestId },
-          ] : []),
+          ...(dto.requestId
+            ? [
+                { senderId: dto.requestId, receiverId: user.id },
+                { senderId: user.id, receiverId: dto.requestId },
+              ]
+            : []),
           // Resolved real sender UUID
-          ...(resolvedSender ? [
-            { senderId: resolvedSender.id, receiverId: user.id },
-            { senderId: user.id, receiverId: resolvedSender.id },
-          ] : []),
+          ...(resolvedSender
+            ? [
+                { senderId: resolvedSender.id, receiverId: user.id },
+                { senderId: user.id, receiverId: resolvedSender.id },
+              ]
+            : []),
         ],
       },
       include: { sender: true, receiver: true },
@@ -547,8 +662,14 @@ export class FriendsService {
 
     if (!friendship) {
       // Silently succeed — request may have already been handled or never reached DB
-      this.logger.warn(`respondToRequest: no friendship found for requestId=${dto.requestId}, senderId=${dto.senderId}, userId=${user.id}`);
-      return { success: true, status: dto.accept ? 'ACCEPTED' : 'DECLINED', message: 'Request already handled' };
+      this.logger.warn(
+        `respondToRequest: no friendship found for requestId=${dto.requestId}, senderId=${dto.senderId}, userId=${user.id}`,
+      );
+      return {
+        success: true,
+        status: dto.accept ? 'ACCEPTED' : 'DECLINED',
+        message: 'Request already handled',
+      };
     }
 
     if (dto.accept) {
@@ -558,24 +679,33 @@ export class FriendsService {
       });
 
       // Send acceptance notification to the original sender
-      const accepterName = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'A golfer';
-      const targetRecipientId = friendship.senderId === user.id ? friendship.receiverId : friendship.senderId;
+      const accepterName =
+        [user.firstName, user.lastName].filter(Boolean).join(' ') || 'A golfer';
+      const targetRecipientId =
+        friendship.senderId === user.id
+          ? friendship.receiverId
+          : friendship.senderId;
       const otherUser = await this.resolveUser(targetRecipientId);
-      const otherUserName = otherUser ? ([otherUser.firstName, otherUser.lastName].filter(Boolean).join(' ') || otherUser.email) : 'A golfer';
+      const otherUserName = otherUser
+        ? [otherUser.firstName, otherUser.lastName].filter(Boolean).join(' ') ||
+          otherUser.email
+        : 'A golfer';
 
-      await this.prisma.notification.create({
-        data: {
-          userId: targetRecipientId,
-          title: 'Friend Request Accepted',
-          body: `${accepterName} accepted your friend request! You are now connected.`,
-          type: NotificationType.SYSTEM,
+      await this.prisma.notification
+        .create({
           data: {
-            type: 'FRIEND_ACCEPTED',
-            userId: user.id,
-            userName: accepterName,
+            userId: targetRecipientId,
+            title: 'Friend Request Accepted',
+            body: `${accepterName} accepted your friend request! You are now connected.`,
+            type: NotificationType.SYSTEM,
+            data: {
+              type: 'FRIEND_ACCEPTED',
+              userId: user.id,
+              userName: accepterName,
+            },
           },
-        },
-      }).catch(() => null);
+        })
+        .catch(() => null);
 
       // Emit real-time friend:request_accepted to other user (targetRecipientId)
       this.friendsGateway.emitFriendRequestAccepted(targetRecipientId, {
@@ -616,26 +746,32 @@ export class FriendsService {
       return { success: true, status: 'ACCEPTED', friendship: updated };
     } else {
       // Decline: delete the friendship record permanently
-      await this.prisma.friendship.delete({
-        where: { id: friendship.id },
-      }).catch(() => null);
+      await this.prisma.friendship
+        .delete({
+          where: { id: friendship.id },
+        })
+        .catch(() => null);
 
       // Also remove the FRIEND_REQUEST notification from the receiver's inbox in DB
       const senderId = friendship.senderId;
       const receiverId = friendship.receiverId;
-      await this.prisma.notification.deleteMany({
-        where: {
-          userId: receiverId,
-          data: { path: ['type'], equals: 'FRIEND_REQUEST' },
-        },
-      }).catch(() => null);
+      await this.prisma.notification
+        .deleteMany({
+          where: {
+            userId: receiverId,
+            data: { path: ['type'], equals: 'FRIEND_REQUEST' },
+          },
+        })
+        .catch(() => null);
       // Also clean up from sender's inbox (e.g. any FRIEND_REQUEST_SENT confirmation)
-      await this.prisma.notification.deleteMany({
-        where: {
-          userId: senderId,
-          data: { path: ['type'], equals: 'FRIEND_REQUEST_SENT' },
-        },
-      }).catch(() => null);
+      await this.prisma.notification
+        .deleteMany({
+          where: {
+            userId: senderId,
+            data: { path: ['type'], equals: 'FRIEND_REQUEST_SENT' },
+          },
+        })
+        .catch(() => null);
 
       // Emit real-time friend:request_declined
       this.friendsGateway.emitFriendRequestDeclined(senderId, {
@@ -644,7 +780,9 @@ export class FriendsService {
         requestId: friendship.id,
       });
 
-      this.logger.log(`Friend request declined: friendship ${friendship.id} deleted`);
+      this.logger.log(
+        `Friend request declined: friendship ${friendship.id} deleted`,
+      );
       return { success: true, status: 'DECLINED' };
     }
   }
@@ -664,8 +802,16 @@ export class FriendsService {
     await this.prisma.friendship.deleteMany({
       where: {
         OR: [
-          { senderId: user.id, receiverId: target.id, status: FriendshipStatus.PENDING },
-          { senderId: target.id, receiverId: user.id, status: FriendshipStatus.PENDING },
+          {
+            senderId: user.id,
+            receiverId: target.id,
+            status: FriendshipStatus.PENDING,
+          },
+          {
+            senderId: target.id,
+            receiverId: user.id,
+            status: FriendshipStatus.PENDING,
+          },
         ],
       },
     });
@@ -699,8 +845,11 @@ export class FriendsService {
       },
     });
 
-    const userName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
-    const targetName = [target.firstName, target.lastName].filter(Boolean).join(' ') || target.email;
+    const userName =
+      [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
+    const targetName =
+      [target.firstName, target.lastName].filter(Boolean).join(' ') ||
+      target.email;
     this.friendsGateway.emitFriendRemoved(target.id, {
       friendId: user.id,
       friendName: userName,
@@ -737,7 +886,9 @@ export class FriendsService {
       const friend = f.senderId === user.id ? f.receiver : f.sender;
       return {
         id: friend.id,
-        name: [friend.firstName, friend.lastName].filter(Boolean).join(' ') || friend.email,
+        name:
+          [friend.firstName, friend.lastName].filter(Boolean).join(' ') ||
+          friend.email,
         firstName: friend.firstName,
         lastName: friend.lastName,
         email: friend.email,
@@ -794,7 +945,8 @@ export class FriendsService {
       update: {},
     });
 
-    const blockerName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
+    const blockerName =
+      [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
     this.friendsGateway.emitFriendBlocked(target.id, {
       blockerId: user.id,
       blockedId: target.id,
@@ -849,7 +1001,9 @@ export class FriendsService {
 
     return blocked.map((b) => ({
       id: b.blocked.id,
-      name: [b.blocked.firstName, b.blocked.lastName].filter(Boolean).join(' ') || b.blocked.email,
+      name:
+        [b.blocked.firstName, b.blocked.lastName].filter(Boolean).join(' ') ||
+        b.blocked.email,
       email: b.blocked.email,
       club: b.blocked.club?.name,
       blockedAt: b.createdAt,
@@ -860,7 +1014,14 @@ export class FriendsService {
    * Send a direct message to a friend (stored in DB)
    */
   async sendMessage(
-    dto: { receiverId?: string; targetUserId?: string; text: string; hasImage?: boolean; imageUrl?: string; clientTempId?: string },
+    dto: {
+      receiverId?: string;
+      targetUserId?: string;
+      text: string;
+      hasImage?: boolean;
+      imageUrl?: string;
+      clientTempId?: string;
+    },
     reqUser?: any,
     xUserId?: string,
   ) {
@@ -895,10 +1056,20 @@ export class FriendsService {
       },
       include: {
         sender: {
-          select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            profilePhoto: true,
+          },
         },
         receiver: {
-          select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            profilePhoto: true,
+          },
         },
       },
     });
@@ -914,9 +1085,13 @@ export class FriendsService {
       status: message.status,
       createdAt: message.createdAt.toISOString(),
       time: `${String(message.createdAt.getUTCHours()).padStart(2, '0')}:${String(message.createdAt.getUTCMinutes()).padStart(2, '0')}`,
-      senderName: [sender.firstName, sender.lastName].filter(Boolean).join(' ') || sender.email,
+      senderName:
+        [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+        sender.email,
       senderAvatar: sender.profilePhoto,
-      receiverName: [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') || receiver.email,
+      receiverName:
+        [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
+        receiver.email,
     };
 
     // Emit live to receiver and sender via WebSocket to all room aliases (UUID, email, name, raw ID)
@@ -924,17 +1099,24 @@ export class FriendsService {
       receiver.id,
       receiver.email,
       rawReceiverId,
-      receiver.firstName ? `${receiver.firstName} ${receiver.lastName || ''}`.trim() : null,
+      receiver.firstName
+        ? `${receiver.firstName} ${receiver.lastName || ''}`.trim()
+        : null,
     ].filter(Boolean) as string[];
 
     const senderTargets = [
       sender.id,
       sender.email,
       rawSenderId,
-      sender.firstName ? `${sender.firstName} ${sender.lastName || ''}`.trim() : null,
+      sender.firstName
+        ? `${sender.firstName} ${sender.lastName || ''}`.trim()
+        : null,
     ].filter(Boolean) as string[];
 
-    this.friendsGateway.emitDirectMessage([...receiverTargets, ...senderTargets], payload);
+    this.friendsGateway.emitDirectMessage(
+      [...receiverTargets, ...senderTargets],
+      payload,
+    );
 
     return payload;
   }
@@ -957,16 +1139,18 @@ export class FriendsService {
     }
 
     // Mark any incoming unread messages from this friend as read in DB
-    await this.prisma.directMessage.updateMany({
-      where: {
-        senderId: friend.id,
-        receiverId: user.id,
-        status: { not: 'read' },
-      },
-      data: {
-        status: 'read',
-      },
-    }).catch(() => null);
+    await this.prisma.directMessage
+      .updateMany({
+        where: {
+          senderId: friend.id,
+          receiverId: user.id,
+          status: { not: 'read' },
+        },
+        data: {
+          status: 'read',
+        },
+      })
+      .catch(() => null);
 
     const messages = await this.prisma.directMessage.findMany({
       where: {
@@ -979,7 +1163,12 @@ export class FriendsService {
       take: limit,
       include: {
         sender: {
-          select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            profilePhoto: true,
+          },
         },
       },
     });
@@ -1019,7 +1208,13 @@ export class FriendsService {
       orderBy: { createdAt: 'desc' },
       include: {
         sender: {
-          select: { id: true, firstName: true, lastName: true, profilePhoto: true, email: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            profilePhoto: true,
+            email: true,
+          },
         },
       },
     });
@@ -1028,7 +1223,11 @@ export class FriendsService {
     for (const m of unreadMessages) {
       const sId = m.senderId;
       const sEmail = (m.sender.email || '').toLowerCase().trim();
-      const sName = [m.sender.firstName, m.sender.lastName].filter(Boolean).join(' ').toLowerCase().trim();
+      const sName = [m.sender.firstName, m.sender.lastName]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .trim();
 
       if (sId) unreadBySender[sId] = (unreadBySender[sId] || 0) + 1;
       if (sEmail) unreadBySender[sEmail] = (unreadBySender[sEmail] || 0) + 1;
@@ -1041,7 +1240,9 @@ export class FriendsService {
       latestMessages: unreadMessages.slice(0, 10).map((m) => ({
         id: m.id,
         senderId: m.senderId,
-        senderName: [m.sender.firstName, m.sender.lastName].filter(Boolean).join(' ') || m.sender.email,
+        senderName:
+          [m.sender.firstName, m.sender.lastName].filter(Boolean).join(' ') ||
+          m.sender.email,
         senderAvatar: m.sender.profilePhoto,
         text: m.text,
         createdAt: m.createdAt.toISOString(),
@@ -1075,4 +1276,3 @@ export class FriendsService {
     return { success: true, updated: result.count };
   }
 }
-

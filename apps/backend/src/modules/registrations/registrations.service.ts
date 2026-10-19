@@ -15,8 +15,8 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { RegisterTournamentDto } from './dto/register-tournament.dto';
 import { InvitePlayerDto } from './dto/invite-player.dto';
+import { RegisterTournamentDto } from './dto/register-tournament.dto';
 
 const MAX_PAGE_SIZE = 100;
 
@@ -45,7 +45,12 @@ export class RegistrationsService {
       }),
       this.prisma.user.findUnique({ where: { id: userId } }),
       this.prisma.registration.count({
-        where: { tournamentId, status: { in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING] } },
+        where: {
+          tournamentId,
+          status: {
+            in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
+          },
+        },
       }),
     ]);
 
@@ -84,7 +89,11 @@ export class RegistrationsService {
     const existing = await this.prisma.registration.findUnique({
       where: { userId_tournamentId: { userId, tournamentId } },
     });
-    if (existing && existing.status === RegistrationStatus.APPROVED && existing.paymentStatus === PaymentStatus.PAID) {
+    if (
+      existing &&
+      existing.status === RegistrationStatus.APPROVED &&
+      existing.paymentStatus === PaymentStatus.PAID
+    ) {
       throw new ConflictException(
         'You are already registered for this tournament',
       );
@@ -105,11 +114,21 @@ export class RegistrationsService {
     }
 
     // 5.5 Validate Eligibility (Gender)
-    if (tournament.genderRestriction === 'MALE_ONLY' && user.gender !== 'MALE') {
-      throw new BadRequestException('This tournament is restricted to male players only');
+    if (
+      tournament.genderRestriction === 'MALE_ONLY' &&
+      user.gender !== 'MALE'
+    ) {
+      throw new BadRequestException(
+        'This tournament is restricted to male players only',
+      );
     }
-    if (tournament.genderRestriction === 'FEMALE_ONLY' && user.gender !== 'FEMALE') {
-      throw new BadRequestException('This tournament is restricted to female players only');
+    if (
+      tournament.genderRestriction === 'FEMALE_ONLY' &&
+      user.gender !== 'FEMALE'
+    ) {
+      throw new BadRequestException(
+        'This tournament is restricted to female players only',
+      );
     }
 
     // 6. Validate Eligibility (Handicap)
@@ -171,17 +190,25 @@ export class RegistrationsService {
         : RegistrationStatus.PENDING;
 
     // Auto-approve if paid
-    if (paymentStatusVal === PaymentStatus.PAID && status === RegistrationStatus.PENDING) {
+    if (
+      paymentStatusVal === PaymentStatus.PAID &&
+      status === RegistrationStatus.PENDING
+    ) {
       status = RegistrationStatus.APPROVED;
     }
 
     if (tournament.maxPlayers && approvedCount >= tournament.maxPlayers) {
       if (isAdmin) {
         // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
-        if (status === RegistrationStatus.APPROVED || status === RegistrationStatus.PENDING) {
+        if (
+          status === RegistrationStatus.APPROVED ||
+          status === RegistrationStatus.PENDING
+        ) {
           await this.prisma.tournament.update({
             where: { id: tournamentId },
-            data: { maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1) },
+            data: {
+              maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
+            },
           });
         }
       } else {
@@ -243,7 +270,8 @@ export class RegistrationsService {
     if (paymentStatusVal === PaymentStatus.PAID && tournament.clubId) {
       const fee = tournament.entryFee ? Number(tournament.entryFee) : 0;
       const formattedFee = fee > 0 ? `₦${fee.toLocaleString()}` : 'Free';
-      const playerName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player';
+      const playerName =
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player';
 
       // 1. Notify club organizers of the payment received
       try {
@@ -258,25 +286,36 @@ export class RegistrationsService {
         const recipientIds = new Set(organizers.map((o) => o.id));
 
         for (const recipientId of recipientIds) {
-          await this.notificationsService.createNotification({
-            recipientId,
-            title: fee > 0 ? `Payment Received: ${formattedFee}` : `New Registration: ${tournament.name}`,
-            body: `${playerName} registered and completed payment of ${formattedFee} for ${tournament.name}. Ref: ${paymentReference || 'Direct'}`,
-            type: NotificationType.PAYMENT_RECEIVED,
-            data: {
-              type: 'PAYMENT_RECEIVED',
-              tournamentId: tournament.id,
-              tournamentName: tournament.name,
-              registrationId: registration.id,
-              amount: fee,
-              paymentReference,
-            },
-          }).catch((err) => {
-            console.error(`Failed to dispatch payment notification to recipient ${recipientId}:`, err);
-          });
+          await this.notificationsService
+            .createNotification({
+              recipientId,
+              title:
+                fee > 0
+                  ? `Payment Received: ${formattedFee}`
+                  : `New Registration: ${tournament.name}`,
+              body: `${playerName} registered and completed payment of ${formattedFee} for ${tournament.name}. Ref: ${paymentReference || 'Direct'}`,
+              type: NotificationType.PAYMENT_RECEIVED,
+              data: {
+                type: 'PAYMENT_RECEIVED',
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                registrationId: registration.id,
+                amount: fee,
+                paymentReference,
+              },
+            })
+            .catch((err) => {
+              console.error(
+                `Failed to dispatch payment notification to recipient ${recipientId}:`,
+                err,
+              );
+            });
         }
       } catch (notifErr) {
-        console.error('Failed to notify organizers of registration payment:', notifErr);
+        console.error(
+          'Failed to notify organizers of registration payment:',
+          notifErr,
+        );
       }
 
       // 2. Credit club wallet for tournament entry fee
@@ -307,7 +346,10 @@ export class RegistrationsService {
             ]);
           }
         } catch (walletErr) {
-          console.error('Failed to credit club wallet for entry fee:', walletErr);
+          console.error(
+            'Failed to credit club wallet for entry fee:',
+            walletErr,
+          );
         }
       }
     }
@@ -326,7 +368,9 @@ export class RegistrationsService {
 
     if (inviter.role !== 'SUPER_ADMIN') {
       if (tournament.clubId !== inviter.clubId) {
-        throw new ForbiddenException('You do not have access to this tournament.');
+        throw new ForbiddenException(
+          'You do not have access to this tournament.',
+        );
       }
     }
 
@@ -334,8 +378,12 @@ export class RegistrationsService {
     const isNewUser = !user;
 
     if (user) {
-      if (['SUPER_ADMIN', 'CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(user.role)) {
-        throw new BadRequestException('Administrators and managers cannot be invited to tournaments as players.');
+      if (
+        ['SUPER_ADMIN', 'CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(user.role)
+      ) {
+        throw new BadRequestException(
+          'Administrators and managers cannot be invited to tournaments as players.',
+        );
       }
     }
 
@@ -373,12 +421,20 @@ export class RegistrationsService {
 
     if (existing) {
       // If the player is already an active user or already has an approved registration, block re-invitation
-      if (user.status === 'ACTIVE' || existing.status === RegistrationStatus.APPROVED) {
-        throw new ConflictException('Player is already registered for this tournament');
+      if (
+        user.status === 'ACTIVE' ||
+        existing.status === RegistrationStatus.APPROVED
+      ) {
+        throw new ConflictException(
+          'Player is already registered for this tournament',
+        );
       }
     }
 
-    const isFree = !tournament.requiresPayment || !tournament.entryFee || Number(tournament.entryFee) === 0;
+    const isFree =
+      !tournament.requiresPayment ||
+      !tournament.entryFee ||
+      Number(tournament.entryFee) === 0;
     const isCompleteProfile = !!(user.gender && user.handicap !== null);
 
     const registration = existing
@@ -388,7 +444,10 @@ export class RegistrationsService {
             userId: user.id,
             tournamentId,
             playerType: 'PLAYER',
-            status: (isFree && isCompleteProfile) ? RegistrationStatus.APPROVED : RegistrationStatus.PENDING,
+            status:
+              isFree && isCompleteProfile
+                ? RegistrationStatus.APPROVED
+                : RegistrationStatus.PENDING,
             paymentStatus: isFree ? PaymentStatus.PAID : PaymentStatus.UNPAID,
           },
         });
@@ -514,7 +573,9 @@ export class RegistrationsService {
         where,
         skip: query.skip ? +query.skip : 0,
         take: query.take ? Math.min(+query.take, MAX_PAGE_SIZE) : 10,
-        orderBy: (query.orderBy === 'updatedAt' ? { updatedAt: 'desc' } : { registeredAt: 'desc' }) as any,
+        orderBy: (query.orderBy === 'updatedAt'
+          ? { updatedAt: 'desc' }
+          : { registeredAt: 'desc' }) as any,
         include: {
           user: {
             select: {
@@ -547,7 +608,7 @@ export class RegistrationsService {
 
   async getStats(clubId?: string) {
     const where = clubId ? { tournament: { clubId } } : {};
-    
+
     // Total transactions
     const totalTransactions = await this.prisma.registration.count({ where });
 
@@ -560,9 +621,9 @@ export class RegistrationsService {
         tournament: {
           select: {
             entryFee: true,
-          }
-        }
-      }
+          },
+        },
+      },
     });
 
     let totalRevenue = 0;
@@ -571,7 +632,9 @@ export class RegistrationsService {
 
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const sixtyDaysAgo = new Date(thirtyDaysAgo.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo = new Date(
+      thirtyDaysAgo.getTime() - 30 * 24 * 60 * 60 * 1000,
+    );
 
     let currentPeriodTxns = 0;
     let previousPeriodTxns = 0;
@@ -586,7 +649,8 @@ export class RegistrationsService {
 
       // Trend calculations
       const isCurrentPeriod = reg.registeredAt >= thirtyDaysAgo;
-      const isPreviousPeriod = reg.registeredAt >= sixtyDaysAgo && reg.registeredAt < thirtyDaysAgo;
+      const isPreviousPeriod =
+        reg.registeredAt >= sixtyDaysAgo && reg.registeredAt < thirtyDaysAgo;
 
       if (isCurrentPeriod) {
         currentPeriodTxns++;
@@ -607,8 +671,12 @@ export class RegistrationsService {
       totalRevenue,
       pendingAmount,
       refundsAmount,
-      transactionsChange: parseFloat(calcChange(currentPeriodTxns, previousPeriodTxns).toFixed(1)),
-      revenueChange: parseFloat(calcChange(currentPeriodRev, previousPeriodRev).toFixed(1)),
+      transactionsChange: parseFloat(
+        calcChange(currentPeriodTxns, previousPeriodTxns).toFixed(1),
+      ),
+      revenueChange: parseFloat(
+        calcChange(currentPeriodRev, previousPeriodRev).toFixed(1),
+      ),
     };
   }
 
@@ -621,12 +689,10 @@ export class RegistrationsService {
       if (!registration) throw new NotFoundException('Registration not found');
 
       // If moving to a slot-consuming status from a non-consuming status
-      const takesSlot = (s: RegistrationStatus) => s === RegistrationStatus.APPROVED || s === RegistrationStatus.PENDING;
-      
-      if (
-        takesSlot(status) &&
-        !takesSlot(registration.status)
-      ) {
+      const takesSlot = (s: RegistrationStatus) =>
+        s === RegistrationStatus.APPROVED || s === RegistrationStatus.PENDING;
+
+      if (takesSlot(status) && !takesSlot(registration.status)) {
         const [tournament, approvedCount] = await Promise.all([
           this.prisma.tournament.findUnique({
             where: { id: registration.tournamentId },
@@ -634,7 +700,9 @@ export class RegistrationsService {
           this.prisma.registration.count({
             where: {
               tournamentId: registration.tournamentId,
-              status: { in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING] },
+              status: {
+                in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
+              },
             },
           }),
         ]);
@@ -653,7 +721,9 @@ export class RegistrationsService {
           // Auto-increment maxPlayers if at capacity to fit the new total
           await this.prisma.tournament.update({
             where: { id: tournament.id },
-            data: { maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1) },
+            data: {
+              maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
+            },
           });
         }
       }
@@ -770,14 +840,16 @@ export class RegistrationsService {
 
   async confirmPayment(registrationId: string, paymentReference: string) {
     const existingRegistration = await this.prisma.registration.findUnique({
-      where: { id: registrationId }
+      where: { id: registrationId },
     });
 
-    if (!existingRegistration) throw new NotFoundException('Registration not found');
+    if (!existingRegistration)
+      throw new NotFoundException('Registration not found');
 
-    const newStatus = existingRegistration.status === RegistrationStatus.PENDING 
-      ? RegistrationStatus.APPROVED 
-      : existingRegistration.status;
+    const newStatus =
+      existingRegistration.status === RegistrationStatus.PENDING
+        ? RegistrationStatus.APPROVED
+        : existingRegistration.status;
 
     const registration = await this.prisma.registration.update({
       where: { id: registrationId },
@@ -788,7 +860,14 @@ export class RegistrationsService {
       },
       include: {
         user: { select: { email: true } },
-        tournament: { select: { name: true, entryFee: true, currency: true, club: { select: { name: true } } } },
+        tournament: {
+          select: {
+            name: true,
+            entryFee: true,
+            currency: true,
+            club: { select: { name: true } },
+          },
+        },
       },
     });
 
@@ -804,7 +883,10 @@ export class RegistrationsService {
           console.error('Failed to queue paymentReceipt email:', err);
         });
 
-      if (existingRegistration.status === RegistrationStatus.PENDING && newStatus === RegistrationStatus.APPROVED) {
+      if (
+        existingRegistration.status === RegistrationStatus.PENDING &&
+        newStatus === RegistrationStatus.APPROVED
+      ) {
         this.jobsService
           .queueEmail('REGISTRATION_APPROVED', registration.user.email, {
             tournamentName: registration.tournament.name,

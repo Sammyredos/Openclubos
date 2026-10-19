@@ -62,9 +62,7 @@ export class CoursesService {
 
       if (tokens.length > 0) {
         where.AND = tokens.map((token) => ({
-          OR: [
-            { name: { contains: token, mode: 'insensitive' } },
-          ],
+          OR: [{ name: { contains: token, mode: 'insensitive' } }],
         }));
       }
     }
@@ -332,7 +330,6 @@ export class CoursesService {
       where: { id },
       data,
       include: {
-
         teeBoxes: true,
         holes: true,
       },

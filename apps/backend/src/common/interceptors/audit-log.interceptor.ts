@@ -41,11 +41,20 @@ export class AuditLogInterceptor implements NestInterceptor {
       if (!obj || typeof obj !== 'object') return obj;
       if (Array.isArray(obj)) return obj.map(redact);
       const redacted = { ...obj };
-      const sensitiveKeys = ['password', 'token', 'refreshtoken', 'accesstoken', 'secret'];
+      const sensitiveKeys = [
+        'password',
+        'token',
+        'refreshtoken',
+        'accesstoken',
+        'secret',
+      ];
       for (const key of Object.keys(redacted)) {
         if (sensitiveKeys.some((k) => key.toLowerCase().includes(k))) {
           redacted[key] = '[REDACTED]';
-        } else if (typeof redacted[key] === 'object' && redacted[key] !== null) {
+        } else if (
+          typeof redacted[key] === 'object' &&
+          redacted[key] !== null
+        ) {
           redacted[key] = redact(redacted[key]);
         }
       }

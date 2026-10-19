@@ -37,7 +37,9 @@ export class MembersController {
     const clubId = req.user?.clubId;
     const clubName = req.user?.clubName || 'Your Club';
     if (!clubId) {
-      throw new ForbiddenException('You must be associated with a club to invite managers.');
+      throw new ForbiddenException(
+        'You must be associated with a club to invite managers.',
+      );
     }
     return this.membersService.inviteManager({
       ...dto,

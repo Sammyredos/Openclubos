@@ -754,21 +754,26 @@ enum ReportStatus {
 }
 
 model UserReport {
-  id          String       @id @default(uuid(7))
-  reporterId  String
-  reportedId  String
-  reason      String
-  details     String?
-  status      ReportStatus @default(PENDING)
-  actionTaken String?
-  actionNotes String?
-  resolvedAt  DateTime?
-  resolvedBy  String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id            String       @id @default(uuid(7))
+  reporterId    String?
+  reportedId    String?
+  reportedName  String?
+  reportedClub  String?
+  reportedHcp   String?
+  reporterName  String?
+  reporterEmail String?
+  reason        String
+  details       String?
+  status        ReportStatus @default(PENDING)
+  actionTaken   String?
+  actionNotes   String?
+  resolvedAt    DateTime?
+  resolvedBy    String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
-  reporter    User         @relation("FiledReports", fields: [reporterId], references: [id], onDelete: Cascade)
-  reported    User         @relation("ReceivedReports", fields: [reportedId], references: [id], onDelete: Cascade)
+  reporter      User?        @relation("FiledReports", fields: [reporterId], references: [id], onDelete: SetNull)
+  reported      User?        @relation("ReceivedReports", fields: [reportedId], references: [id], onDelete: SetNull)
 
   @@index([reporterId])
   @@index([reportedId])

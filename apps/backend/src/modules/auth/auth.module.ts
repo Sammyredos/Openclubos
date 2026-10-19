@@ -4,8 +4,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { CacheModule } from '../../common/cache/cache.module';
 import { JwtStrategy } from '../../common/guards/jwt.strategy';
-import { JobsModule } from '../jobs/jobs.module';
 import { EmailModule } from '../email/email.module';
+import { JobsModule } from '../jobs/jobs.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
@@ -22,7 +22,9 @@ import { AuthService } from './auth.service';
         const jwtSecret = configService.get<string>('JWT_SECRET');
 
         if (!keysJson && !jwtSecret) {
-          throw new Error('FATAL ERROR: JWT_SECRET or JWT_KEYS environment variable is not defined.');
+          throw new Error(
+            'FATAL ERROR: JWT_SECRET or JWT_KEYS environment variable is not defined.',
+          );
         }
 
         const keys = keysJson
@@ -30,10 +32,12 @@ import { AuthService } from './auth.service';
           : {
               v1: jwtSecret,
             };
-        
+
         const secret = keys[currentKeyId];
         if (!secret) {
-          throw new Error(`FATAL ERROR: JWT secret not found for key ID: ${currentKeyId}`);
+          throw new Error(
+            `FATAL ERROR: JWT secret not found for key ID: ${currentKeyId}`,
+          );
         }
 
         return {

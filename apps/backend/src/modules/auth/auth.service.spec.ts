@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
@@ -29,7 +33,9 @@ describe('AuthService', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
       },
-      $transaction: jest.fn((callback: (tx: any) => any) => callback(mockPrismaService)),
+      $transaction: jest.fn((callback: (tx: any) => any) =>
+        callback(mockPrismaService),
+      ),
     };
 
     const mockJwtService = {
@@ -105,7 +111,9 @@ describe('AuthService', () => {
           phone: '+2348012345678',
           gender: 'MALE' as any,
         }),
-      ).rejects.toThrow('This phone number is already registered to another account');
+      ).rejects.toThrow(
+        'This phone number is already registered to another account',
+      );
     });
 
     it('should stage pending registration and send OTP without writing unverified user to DB', async () => {
@@ -115,7 +123,7 @@ describe('AuthService', () => {
         email: 'john@example.com',
         password: 'Password123!',
         name: 'John Doe',
-        gender: 'MALE' as any,
+        gender: 'MALE',
       });
 
       expect(result.email).toBe('john@example.com');
@@ -135,9 +143,9 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() - 1000).toISOString(),
       });
 
-      await expect(service.verifyEmail('123456', 'expired@example.com')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.verifyEmail('123456', 'expired@example.com'),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('creates active user in database and logs them in upon valid OTP verification', async () => {
@@ -166,7 +174,10 @@ describe('AuthService', () => {
       };
       prismaService.user.create.mockResolvedValue(createdUser);
 
-      const session = await service.verifyEmail('654321', 'verified@example.com');
+      const session = await service.verifyEmail(
+        '654321',
+        'verified@example.com',
+      );
 
       expect(prismaService.user.create).toHaveBeenCalled();
       expect(session).toHaveProperty('accessToken');
@@ -181,9 +192,9 @@ describe('AuthService', () => {
         return null;
       });
 
-      await expect(service.validateUser('test@example.com', 'somePass')).rejects.toThrow(
-        'ACCOUNT_LOCKED_15_MIN',
-      );
+      await expect(
+        service.validateUser('test@example.com', 'somePass'),
+      ).rejects.toThrow('ACCOUNT_LOCKED_15_MIN');
     });
 
     it('increments failed counter and throws INVALID_CREDENTIALS on wrong password', async () => {
@@ -203,9 +214,9 @@ describe('AuthService', () => {
         return null;
       });
 
-      await expect(service.validateUser('test@example.com', 'WrongPass')).rejects.toThrow(
-        'INVALID_CREDENTIALS',
-      );
+      await expect(
+        service.validateUser('test@example.com', 'WrongPass'),
+      ).rejects.toThrow('INVALID_CREDENTIALS');
       expect(cacheService.set).toHaveBeenCalledWith(
         expect.stringContaining('auth:failed:test@example.com'),
         '1',
@@ -229,8 +240,10 @@ describe('AuthService', () => {
 
       expect(user).toBeDefined();
       expect(user.id).toBe('u-1');
-      expect((user as any).password).toBeUndefined();
-      expect(cacheService.del).toHaveBeenCalledWith(expect.stringContaining('auth:failed:test@example.com'));
+      expect(user.password).toBeUndefined();
+      expect(cacheService.del).toHaveBeenCalledWith(
+        expect.stringContaining('auth:failed:test@example.com'),
+      );
     });
   });
 

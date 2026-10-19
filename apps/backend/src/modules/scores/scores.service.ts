@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import {
   Injectable,
   ForbiddenException,
@@ -9,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ScoreStatus, UserRole, RegistrationStatus } from '@prisma/client';
-import * as crypto from 'crypto';
 import { createClient, RedisClientType } from 'redis';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
@@ -43,13 +43,19 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           reconnectStrategy: (retries) => Math.min(retries * 100, 3000),
         },
       });
-      this.redisClient.on('error', (err) =>
-        this.logger.warn(`Redis Cache client warning in ScoresService: ${err.message}`),
-      );
+      this.redisClient.on('error', (err) => {
+        this.logger.warn(
+          `Redis Cache client warning in ScoresService: ${err.message}`,
+        );
+      });
       await this.redisClient.connect();
-      this.logger.log('ScoresService connected to Redis Cache for Leaderboard derived state.');
+      this.logger.log(
+        'ScoresService connected to Redis Cache for Leaderboard derived state.',
+      );
     } catch (err: any) {
-      this.logger.error(`ScoresService failed to connect to Redis: ${err.message}`);
+      this.logger.error(
+        `ScoresService failed to connect to Redis: ${err.message}`,
+      );
     }
   }
 
@@ -115,7 +121,10 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     const holeNumber = hole.number;
     let tournamentId = 'unassigned';
     if (groupId) {
-      const group = await this.prisma.group.findUnique({ where: { id: groupId }, select: { tournamentId: true } });
+      const group = await this.prisma.group.findUnique({
+        where: { id: groupId },
+        select: { tournamentId: true },
+      });
       if (group) tournamentId = group.tournamentId;
     }
 
@@ -222,7 +231,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     return crypto.createHash('sha256').update(payload).digest('hex');
   }
 
-  async verifyScorecard(tournamentId: string, userId: string, groupId?: string) {
+  async verifyScorecard(
+    tournamentId: string,
+    userId: string,
+    groupId?: string,
+  ) {
     const scores = await this.prisma.score.findMany({
       where: {
         userId,
@@ -263,7 +276,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       });
 
       if (score.previousHash && score.previousHash !== expectedPrevHash) {
-        this.logger.warn(`Cryptographic chain broken at hole ${holeNumber} for user ${userId}. Expected ${expectedPrevHash}, found ${score.previousHash}`);
+        this.logger.warn(
+          `Cryptographic chain broken at hole ${holeNumber} for user ${userId}. Expected ${expectedPrevHash}, found ${score.previousHash}`,
+        );
         return {
           valid: false,
           tamperedAtHole: holeNumber,
@@ -273,7 +288,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (score.integrityHash && score.integrityHash !== computedHash) {
-        this.logger.warn(`Score payload hash mismatch at hole ${holeNumber} for user ${userId}. Expected ${computedHash}, stored ${score.integrityHash}`);
+        this.logger.warn(
+          `Score payload hash mismatch at hole ${holeNumber} for user ${userId}. Expected ${computedHash}, stored ${score.integrityHash}`,
+        );
         return {
           valid: false,
           tamperedAtHole: holeNumber,
@@ -457,22 +474,22 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             lastName: true,
             handicap: true,
             profilePhoto: true,
-          }
-        }
-      }
+          },
+        },
+      },
     });
 
     const scores = await this.prisma.score.findMany({
       where: {
-        group: { tournamentId }
+        group: { tournamentId },
       },
       select: {
         strokes: true,
         points: true,
         userId: true,
         holeId: true,
-        hole: { select: { par: true, number: true, distance: true } }
-      }
+        hole: { select: { par: true, number: true, distance: true } },
+      },
     });
 
     return { registrations, scores };
@@ -530,7 +547,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
    * Updates registration status to DISQUALIFIED, records immutable audit log with completed thru holes,
    * and triggers real-time leaderboard reconciliation.
    */
-  async forfeitTournamentRound(tournamentId: string, user: any, reason?: string) {
+  async forfeitTournamentRound(
+    tournamentId: string,
+    user: any,
+    reason?: string,
+  ) {
     const userId = user.userId || user.id;
 
     // Find player registration for the tournament
@@ -547,13 +568,16 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!registration) {
-      throw new NotFoundException('Registration for this tournament was not found');
+      throw new NotFoundException(
+        'Registration for this tournament was not found',
+      );
     }
 
     if (registration.status === RegistrationStatus.DISQUALIFIED) {
       return {
         success: true,
-        message: 'Player is already withdrawn or disqualified from this tournament',
+        message:
+          'Player is already withdrawn or disqualified from this tournament',
         status: registration.status,
       };
     }
@@ -594,14 +618,18 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         },
       });
     } catch (auditErr: any) {
-      this.logger.warn(`Failed to write forfeit audit log: ${auditErr.message}`);
+      this.logger.warn(
+        `Failed to write forfeit audit log: ${auditErr.message}`,
+      );
     }
 
     // Trigger real-time leaderboard reconciliation & WebSocket broadcast
     try {
       await this.reconcileLeaderboard(tournamentId);
     } catch (reconcileErr: any) {
-      this.logger.warn(`Failed to reconcile leaderboard after forfeit: ${reconcileErr.message}`);
+      this.logger.warn(
+        `Failed to reconcile leaderboard after forfeit: ${reconcileErr.message}`,
+      );
     }
 
     return {
@@ -615,16 +643,29 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   /**
    * Computes official standings from raw PostgreSQL registration and score entities
    */
-  computeLeaderboardStandings(tournamentId: string, data: { registrations: any[]; scores: any[] }) {
+  computeLeaderboardStandings(
+    tournamentId: string,
+    data: { registrations: any[]; scores: any[] },
+  ) {
     const playerScores = data.registrations.map((reg) => {
-      const playerScoresList = data.scores.filter((s) => s.userId === reg.user.id);
-      const grossScore = playerScoresList.reduce((acc, curr) => acc + curr.strokes, 0);
-      const totalPoints = playerScoresList.reduce((acc, curr) => acc + (curr.points || 0), 0);
+      const playerScoresList = data.scores.filter(
+        (s) => s.userId === reg.user.id,
+      );
+      const grossScore = playerScoresList.reduce(
+        (acc, curr) => acc + curr.strokes,
+        0,
+      );
+      const totalPoints = playerScoresList.reduce(
+        (acc, curr) => acc + (curr.points || 0),
+        0,
+      );
       const netScore = grossScore - (reg.user.handicap || 0);
 
       return {
         playerId: reg.user.id,
-        playerName: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim() || 'Player',
+        playerName:
+          `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim() ||
+          'Player',
         grossScore,
         netScore,
         totalPoints,
@@ -637,8 +678,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     });
 
     // Separate active players from disqualified / withdrawn players
-    const activePlayers = playerScores.filter((p) => p.status !== 'DISQUALIFIED');
-    const disqualifiedPlayers = playerScores.filter((p) => p.status === 'DISQUALIFIED');
+    const activePlayers = playerScores.filter(
+      (p) => p.status !== 'DISQUALIFIED',
+    );
+    const disqualifiedPlayers = playerScores.filter(
+      (p) => p.status === 'DISQUALIFIED',
+    );
 
     // Sort active players by Net Score asc
     activePlayers.sort((a, b) => a.netScore - b.netScore);
@@ -669,13 +714,17 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const activeVerKey = `lb:${tournamentId}:active_ver`;
         const activeVer = await this.redisClient.get(activeVerKey);
         if (activeVer) {
-          const raw = await this.redisClient.get(`lb:${tournamentId}:v${activeVer}`);
+          const raw = await this.redisClient.get(
+            `lb:${tournamentId}:v${activeVer}`,
+          );
           if (raw) {
             return JSON.parse(raw);
           }
         }
       } catch (err: any) {
-        this.logger.warn(`Redis leaderboard cache read failed, falling back to PostgreSQL: ${err.message}`);
+        this.logger.warn(
+          `Redis leaderboard cache read failed, falling back to PostgreSQL: ${err.message}`,
+        );
       }
     }
 

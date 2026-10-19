@@ -23,13 +23,17 @@ import { EmailService } from './email.service';
 export class EmailController {
   constructor(private readonly emailService: EmailService) {
     if (process.env.NODE_ENV === 'production') {
-      throw new NotFoundException('Email test endpoints are disabled in production.');
+      throw new NotFoundException(
+        'Email test endpoints are disabled in production.',
+      );
     }
   }
 
   private assertNonProduction() {
     if (process.env.NODE_ENV === 'production') {
-      throw new NotFoundException('Email test endpoints are disabled in production.');
+      throw new NotFoundException(
+        'Email test endpoints are disabled in production.',
+      );
     }
   }
 

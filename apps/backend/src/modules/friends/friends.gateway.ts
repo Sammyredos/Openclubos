@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -7,7 +8,6 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
-import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 
 export interface FriendRequestReceivedPayload {
@@ -59,7 +59,8 @@ export class FriendsGateway
   private readonly socketUsers: Map<string, Set<string>> = new Map();
 
   private registerUserSocket(client: Socket, rawUserId: string) {
-    if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim()) return;
+    if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim())
+      return;
     const cleanId = rawUserId.trim().toLowerCase();
 
     if (!this.socketUsers.has(client.id)) {
@@ -78,7 +79,10 @@ export class FriendsGateway
     if (!wasOnline) {
       this.logger.log(`User online: ${cleanId}`);
       if (this.server) {
-        this.server.emit('user:online', { userId: cleanId, rawUserId: rawUserId.trim() });
+        this.server.emit('user:online', {
+          userId: cleanId,
+          rawUserId: rawUserId.trim(),
+        });
       }
     }
 
@@ -88,7 +92,8 @@ export class FriendsGateway
   }
 
   private unregisterUserSocket(client: Socket, rawUserId: string) {
-    if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim()) return;
+    if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim())
+      return;
     const cleanId = rawUserId.trim().toLowerCase();
 
     const sockets = this.userSockets.get(cleanId);
@@ -98,7 +103,10 @@ export class FriendsGateway
         this.userSockets.delete(cleanId);
         this.logger.log(`User offline: ${cleanId}`);
         if (this.server) {
-          this.server.emit('user:offline', { userId: cleanId, rawUserId: rawUserId.trim() });
+          this.server.emit('user:offline', {
+            userId: cleanId,
+            rawUserId: rawUserId.trim(),
+          });
         }
       }
     }
@@ -194,16 +202,24 @@ export class FriendsGateway
     if (!this.server || !userId) return;
     const clean = String(userId).trim();
     try {
-      this.server.to(`user:${clean}`).to(`user:${clean.toLowerCase()}`).emit(event, payload);
+      this.server
+        .to(`user:${clean}`)
+        .to(`user:${clean.toLowerCase()}`)
+        .emit(event, payload);
     } catch (e: any) {
-      this.logger.warn(`Failed to emit ${event} to user ${clean}: ${e.message}`);
+      this.logger.warn(
+        `Failed to emit ${event} to user ${clean}: ${e.message}`,
+      );
     }
   }
 
   /**
    * Real-time: New friend request received by target user
    */
-  emitFriendRequestReceived(targetUserId: string, payload: FriendRequestReceivedPayload) {
+  emitFriendRequestReceived(
+    targetUserId: string,
+    payload: FriendRequestReceivedPayload,
+  ) {
     this.emitToUser(targetUserId, 'friend:request_received', payload);
   }
 
@@ -250,7 +266,13 @@ export class FriendsGateway
    */
   emitFriendRemoved(
     targetUserId: string,
-    payload: { friendId: string; friendName?: string; removedByUserId: string; targetUserId?: string; targetName?: string },
+    payload: {
+      friendId: string;
+      friendName?: string;
+      removedByUserId: string;
+      targetUserId?: string;
+      targetName?: string;
+    },
   ) {
     this.emitToUser(targetUserId, 'friend:removed', payload);
     this.emitToUser(payload.removedByUserId, 'friend:removed', payload);
@@ -288,7 +310,8 @@ export class FriendsGateway
     recipientUserIds: string[],
     payload: FriendPlayingPayload,
   ) {
-    if (!this.server || !recipientUserIds || recipientUserIds.length === 0) return;
+    if (!this.server || !recipientUserIds || recipientUserIds.length === 0)
+      return;
     for (const id of recipientUserIds) {
       this.emitToUser(id, 'friend:playing_update', payload);
     }
@@ -297,10 +320,7 @@ export class FriendsGateway
   /**
    * Real-time: Direct message sent between friends
    */
-  emitDirectMessage(
-    targetUserId: string | string[],
-    payload: any,
-  ) {
+  emitDirectMessage(targetUserId: string | string[], payload: any) {
     const list = Array.isArray(targetUserId) ? targetUserId : [targetUserId];
     const unique = new Set<string>();
     for (const item of list) {

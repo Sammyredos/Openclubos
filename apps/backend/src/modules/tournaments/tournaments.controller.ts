@@ -11,14 +11,14 @@ import {
   Request,
   ForbiddenException,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { AuditLog } from '../../common/decorators/audit-log.decorator';
+import { SkipClubGuard } from '../../common/guards/club.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { SkipClubGuard } from '../../common/guards/club.guard';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
 import { UpdateTournamentDto } from './dto/update-tournament.dto';
 import { TournamentsService } from './tournaments.service';
@@ -44,7 +44,11 @@ export class TournamentsController {
     @Query('clubId') clubId?: string,
   ) {
     if (!name || !name.trim()) return { isUnique: false };
-    const isUnique = await this.tournamentsService.checkName(name.trim(), excludeId, clubId);
+    const isUnique = await this.tournamentsService.checkName(
+      name.trim(),
+      excludeId,
+      clubId,
+    );
     return { isUnique };
   }
 
@@ -54,8 +58,13 @@ export class TournamentsController {
     @Query('clubId') clubId?: string,
     @Query('isFeatured') isFeatured?: string,
   ) {
-    const featuredBool = isFeatured !== undefined ? isFeatured === 'true' : undefined;
-    return this.tournamentsService.findAll({ clubId, status, isFeatured: featuredBool });
+    const featuredBool =
+      isFeatured !== undefined ? isFeatured === 'true' : undefined;
+    return this.tournamentsService.findAll({
+      clubId,
+      status,
+      isFeatured: featuredBool,
+    });
   }
 
   @Get()
@@ -70,17 +79,26 @@ export class TournamentsController {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
 
-    const isOrgRole = role && ([
-      UserRole.CLUB_ADMIN,
-      UserRole.MARKER,
-      UserRole.MANAGER,
-      UserRole.STAFF,
-    ] as UserRole[]).includes(role);
+    const isOrgRole =
+      role &&
+      (
+        [
+          UserRole.CLUB_ADMIN,
+          UserRole.MARKER,
+          UserRole.MANAGER,
+          UserRole.STAFF,
+        ] as UserRole[]
+      ).includes(role);
 
     const effectiveClubId = isOrgRole ? userClubId : (clubId ?? organizerId);
-    const featuredBool = isFeatured !== undefined ? isFeatured === 'true' : undefined;
+    const featuredBool =
+      isFeatured !== undefined ? isFeatured === 'true' : undefined;
 
-    return this.tournamentsService.findAll({ clubId: effectiveClubId, status, isFeatured: featuredBool });
+    return this.tournamentsService.findAll({
+      clubId: effectiveClubId,
+      status,
+      isFeatured: featuredBool,
+    });
   }
 
   @Get('paged')
@@ -97,15 +115,20 @@ export class TournamentsController {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
 
-    const isOrgRole = role && ([
-      UserRole.CLUB_ADMIN,
-      UserRole.MARKER,
-      UserRole.MANAGER,
-      UserRole.STAFF,
-    ] as UserRole[]).includes(role);
+    const isOrgRole =
+      role &&
+      (
+        [
+          UserRole.CLUB_ADMIN,
+          UserRole.MARKER,
+          UserRole.MANAGER,
+          UserRole.STAFF,
+        ] as UserRole[]
+      ).includes(role);
 
     const effectiveClubId = isOrgRole ? userClubId : (clubId ?? organizerId);
-    const featuredBool = isFeatured !== undefined ? isFeatured === 'true' : undefined;
+    const featuredBool =
+      isFeatured !== undefined ? isFeatured === 'true' : undefined;
 
     return this.tournamentsService.findAllPaged({
       clubId: effectiveClubId,
@@ -141,7 +164,11 @@ export class TournamentsController {
     @Param('id') id: string,
     @Body() updateTournamentDto: UpdateTournamentDto,
   ) {
-    return this.tournamentsService.update(id, updateTournamentDto, req.user?.role);
+    return this.tournamentsService.update(
+      id,
+      updateTournamentDto,
+      req.user?.role,
+    );
   }
 
   @Post(':id/groupings/email')
@@ -169,11 +196,11 @@ export class TournamentsController {
   @Get(':id/groupings')
   @SkipClubGuard()
   @UseGuards(OptionalJwtAuthGuard)
-  async getGroupings(
-    @Param('id') id: string,
-    @Query('day') day?: string,
-  ) {
-    return this.tournamentsService.getGroupings(id, day ? parseInt(day, 10) : 1);
+  async getGroupings(@Param('id') id: string, @Query('day') day?: string) {
+    return this.tournamentsService.getGroupings(
+      id,
+      day ? parseInt(day, 10) : 1,
+    );
   }
 
   @Post(':id/groupings/move')
@@ -181,9 +208,15 @@ export class TournamentsController {
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   async movePlayerInGroupings(
     @Param('id') id: string,
-    @Body() dto: { registrationId: string; targetGroupId: string | null; day: number },
+    @Body()
+    dto: { registrationId: string; targetGroupId: string | null; day: number },
   ) {
-    return this.tournamentsService.movePlayerInGroupings(id, dto.registrationId, dto.targetGroupId, dto.day);
+    return this.tournamentsService.movePlayerInGroupings(
+      id,
+      dto.registrationId,
+      dto.targetGroupId,
+      dto.day,
+    );
   }
 
   @Post(':id/groupings/generate')
@@ -194,7 +227,11 @@ export class TournamentsController {
     @Query('day') day?: string,
     @Body('rule') rule?: string,
   ) {
-    return this.tournamentsService.generateGroupings(id, day ? parseInt(day, 10) : 1, rule || 'RANDOM');
+    return this.tournamentsService.generateGroupings(
+      id,
+      day ? parseInt(day, 10) : 1,
+      rule || 'RANDOM',
+    );
   }
 
   @Patch(':id/groupings/:groupId')
@@ -211,11 +248,11 @@ export class TournamentsController {
   @Delete(':id/groupings')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  async clearGroupings(
-    @Param('id') id: string,
-    @Query('day') day?: string,
-  ) {
-    return this.tournamentsService.clearGroupings(id, day ? parseInt(day, 10) : 1);
+  async clearGroupings(@Param('id') id: string, @Query('day') day?: string) {
+    return this.tournamentsService.clearGroupings(
+      id,
+      day ? parseInt(day, 10) : 1,
+    );
   }
 
   @Delete(':id')

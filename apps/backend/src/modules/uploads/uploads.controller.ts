@@ -1,9 +1,8 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { PresignedUrlDto } from './dto/presigned-url.dto';
 import { UploadsService } from './uploads.service';
-
-import { RolesGuard } from '../../common/guards/roles.guard';
 
 @Controller('uploads')
 @UseGuards(JwtAuthGuard, RolesGuard)
