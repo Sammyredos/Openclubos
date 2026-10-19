@@ -109,58 +109,15 @@ import {
 import { toast } from "sonner";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 
-type TournamentStatus = "DRAFT" | "REGISTRATION_OPEN" | "ONGOING" | "COMPLETED" | "CANCELLED";
-
-type TournamentRow = {
-  id: string;
-  name: string;
-  clubName: string;
-  clubId: string;
-  courseId: string;
-  types: string[];
-  dates: string;
-  players: string;
-  status: string;
-  badge: string;
-  entryFee: number | null;
-  currency?: string | null;
-  requiresPayment: boolean;
-  startDate: string;
-  endDate: string | null;
-  maxPlayers: number | null;
-  maxPlayersPerGroup: number | null;
-  statusKey: TournamentStatus;
-  visibility: string;
-  visibilityKey: "PUBLIC" | "PRIVATE" | "INVITE_ONLY";
-  enableWaitlist?: boolean;
-  createdAt: string;
-  registrations: number;
-  scoringType: "NET" | "GROSS" | "BOTH";
-  enableCut?: boolean;
-  cutAfterRound?: number;
-  lockedGroupingsDays: number[];
-  type?: string;
-  minHandicap?: number;
-  maxHandicap?: number;
-  startType?: string;
-  teeStartTime?: string | null;
-  teeIntervalMinutes?: number;
-  autoGrouping?: boolean;
-};
-
-const STATUS_META: Record<TournamentStatus, { label: string; color: string; badge: string }> = {
-  DRAFT: { label: "Draft", color: "#94a3b8", badge: "bg-slate-50 text-gray-600" },
-  REGISTRATION_OPEN: { label: "Upcoming", color: "#15803D", badge: "bg-emerald-50 text-openclub-800 border border-emerald-100" },
-  ONGOING: { label: "Ongoing", color: "#3b82f6", badge: "bg-blue-50 text-blue-600 border border-blue-100" },
-  COMPLETED: { label: "Completed", color: "#8b5cf6", badge: "bg-violet-50 text-violet-600 border border-violet-100" },
-  CANCELLED: { label: "Cancelled", color: "#f43f5e", badge: "bg-rose-50 text-rose-600 border border-rose-100" },
-};
-
-const VISIBILITY_META: Record<"PUBLIC" | "PRIVATE" | "INVITE_ONLY", { label: string; badge: string; icon: any }> = {
-  PUBLIC: { label: "Public", badge: "bg-emerald-50 text-openclub-800", icon: Globe },
-  PRIVATE: { label: "Private", badge: "bg-gray-100 text-gray-600", icon: Eye },
-  INVITE_ONLY: { label: "Invite Only/Closed Tournament", badge: "bg-amber-50 text-amber-600", icon: Shield },
-};
+import {
+  type TournamentStatus,
+  type TournamentRow,
+  STATUS_META,
+  VISIBILITY_META,
+  formatPlayers,
+  formatNaira,
+  fullName,
+} from "@/lib/tournament-shared";
 
 const TABS = [
   { id: "players", label: "Registered Players", icon: Users },
@@ -173,21 +130,6 @@ const TABS = [
 
 type TabId = typeof TABS[number]["id"];
 
-
-function formatPlayers(current: number, maxPlayers: number | null) {
-  if (maxPlayers == null) return formatWithCommas(current);
-  return `${formatWithCommas(current)} / ${formatWithCommas(maxPlayers)}`;
-}
-
-function formatNaira(value: number | null) {
-  if (value == null || value === 0) return "₦0";
-  return `₦${formatWithCommas(Math.round(value))}`;
-}
-
-function fullName(firstName: string | null, lastName: string | null) {
-  const name = `${firstName || ""} ${lastName || ""}`.trim();
-  return name || "—";
-}
 
 const CLIENT_REGISTRATIONS_MAX = 250;
 
