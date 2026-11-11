@@ -882,10 +882,22 @@ export class AuthService implements OnModuleInit {
     // 1. Check if Account is Locked Out
     const lockoutKey = `auth:lockout:${normalizedEmail}`;
     const failedKey = `auth:failed:${normalizedEmail}`;
+    const tierKey = `auth:lockout_tier:${normalizedEmail}`;
+    const LOCKOUT_TIERS_SECONDS = [60, 180, 300, 900]; // 1m -> 3m -> 5m -> 15m
 
     const isLocked = await this.cacheService.get<string>(lockoutKey);
     if (isLocked) {
-      throw new UnauthorizedException('ACCOUNT_LOCKED_15_MIN');
+      const parsedExpiry = Number(isLocked);
+      const remainingSeconds =
+        parsedExpiry > 1000000000000
+          ? Math.max(1, Math.ceil((parsedExpiry - Date.now()) / 1000))
+          : 60;
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'ACCOUNT_LOCKED_15_MIN',
+        retryAfterSeconds: remainingSeconds,
+        lockedEmail: normalizedEmail,
+      });
     }
 
     try {
@@ -922,8 +934,9 @@ export class AuthService implements OnModuleInit {
     }
 
     if (user && (await bcrypt.compare(pass, user.password))) {
-      // Success! Clear failed attempts.
+      // Success! Clear failed attempts and progressive lockout tier.
       await this.cacheService.del(failedKey);
+      await this.cacheService.del(tierKey);
 
       const { password, ...result } = user;
       return result;
@@ -933,12 +946,38 @@ export class AuthService implements OnModuleInit {
     const failedAttempts =
       parseInt((await this.cacheService.get<string>(failedKey)) || '0', 10) + 1;
     if (failedAttempts >= 5) {
-      await this.cacheService.set(lockoutKey, '1', 900); // Lock for 15 mins
+      const prevTier = parseInt(
+        (await this.cacheService.get<string>(tierKey)) || '0',
+        10,
+      );
+      const tierIndex = Math.min(
+        Math.max(0, prevTier),
+        LOCKOUT_TIERS_SECONDS.length - 1,
+      );
+      const lockDurationSeconds = LOCKOUT_TIERS_SECONDS[tierIndex];
+      const expiresAtMs = Date.now() + lockDurationSeconds * 1000;
+
+      await this.cacheService.set(
+        lockoutKey,
+        String(expiresAtMs),
+        lockDurationSeconds,
+      );
+      await this.cacheService.set(tierKey, String(prevTier + 1), 86400); // Remember progressive tier for 24h unless login succeeds
       await this.cacheService.del(failedKey);
-      throw new UnauthorizedException('ACCOUNT_LOCKED_15_MIN');
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'ACCOUNT_LOCKED_15_MIN',
+        retryAfterSeconds: lockDurationSeconds,
+        lockoutTier: prevTier + 1,
+        lockedEmail: normalizedEmail,
+      });
     } else {
       await this.cacheService.set(failedKey, failedAttempts.toString(), 3600); // Rolling 1 hr
-      throw new UnauthorizedException('INVALID_CREDENTIALS');
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'INVALID_CREDENTIALS',
+        remainingAttempts: Math.max(0, 5 - failedAttempts),
+      });
     }
   }
 

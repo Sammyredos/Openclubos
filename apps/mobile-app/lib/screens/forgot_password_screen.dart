@@ -61,53 +61,34 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       }
     } catch (e) {
       if (mounted) {
-        final errMsg = e.toString().replaceAll('Exception: ', '');
-        final isRoleRestricted = errMsg.toLowerCase().contains('role') ||
-            errMsg.toLowerCase().contains('access denied') ||
-            errMsg.toLowerCase().contains('reserved');
-        final isConnectionError = errMsg.toLowerCase().contains('connection') ||
-            errMsg.toLowerCase().contains('socket') ||
-            errMsg.toLowerCase().contains('timeout') ||
-            errMsg.toLowerCase().contains('failed to connect') ||
-            errMsg.toLowerCase().contains('network');
-        final errorTitle = isRoleRestricted
-            ? 'ACCESS RESTRICTED'
-            : isConnectionError
-                ? 'SERVER CONNECTION FAILURE'
-                : 'REQUEST FAILED';
+        final errMsg = AuthService.formatErrorMessage(e);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFFFF0F0),
+            elevation: 4,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFFFE0E1)),
+            ),
             content: Row(
               children: [
-                const Icon(Icons.shield_outlined, color: Colors.white, size: 20),
-                const SizedBox(width: 10),
+                const Icon(Icons.error_outline_rounded, color: Color(0xFFE60000), size: 20),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        errorTitle,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        errMsg,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
-                      ),
-                    ],
+                  child: Text(
+                    errMsg,
+                    style: const TextStyle(
+                      color: Color(0xFFE60000),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
               ],
             ),
-            duration: const Duration(seconds: 5),
+            duration: const Duration(seconds: 4),
           ),
         );
       }

@@ -17,6 +17,7 @@ import * as dotenv from 'dotenv';
 import { LoggerModule } from 'nestjs-pino';
 import { CacheModule } from './common/cache/cache.module';
 import { ClubGuard } from './common/guards/club.guard';
+import { UserAwareThrottlerGuard } from './common/guards/user-aware-throttler.guard';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 import { BullBoardAuthMiddleware } from './common/middleware/bull-board-auth.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
@@ -183,7 +184,7 @@ if (process.env.SENTRY_DSN) {
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: UserAwareThrottlerGuard,
     },
     {
       provide: APP_GUARD,

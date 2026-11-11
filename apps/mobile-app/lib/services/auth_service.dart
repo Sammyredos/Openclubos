@@ -1,8 +1,23 @@
-import 'package:dio/dio.dart';
+fiximport 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 final authServiceProvider = Provider((ref) => AuthService());
+
+class AccountLockedException implements Exception {
+  final String message;
+  final int retryAfterSeconds;
+  final String lockedEmail;
+
+  AccountLockedException({
+    required this.message,
+    required this.retryAfterSeconds,
+    required this.lockedEmail,
+  });
+
+  @override
+  String toString() => message;
+}
 
 class AuthService {
   final Dio _dio = Dio(BaseOptions(
@@ -12,6 +27,57 @@ class AuthService {
       'x-client-platform': 'mobile',
     },
   ));
+
+  static String formatErrorMessage(dynamic raw, {String fallback = 'Something went wrong. Please try again.'}) {
+    if (raw == null) return fallback;
+    final String str = raw is List ? raw.join(' ') : raw.toString().replaceAll('Exception: ', '').trim();
+    if (str.isEmpty) return fallback;
+    final lower = str.toLowerCase();
+
+    if (str == 'INVALID_CREDENTIALS' || lower == 'invalid credentials' || lower == 'invalid email or password' || lower.contains('invalid credentials')) {
+      return 'The email or password you entered is incorrect. Please try again.';
+    }
+    if (str == 'ACCOUNT_SUSPENDED' || lower.contains('account_suspended')) {
+      return 'Your account has been suspended. Please contact support.';
+    }
+    if (str == 'ACCOUNT_EXPIRED' || lower.contains('account_expired')) {
+      return 'Your account has expired. Please contact support.';
+    }
+    if (str == 'ACCOUNT_LOCKED_15_MIN' || lower.contains('account_locked_15_min')) {
+      return 'Your account is temporarily locked due to too many failed login attempts.';
+    }
+    if (str == 'DATABASE_UNAVAILABLE' || lower.contains('database_unavailable')) {
+      return 'Backend database is not running. Start Postgres (docker compose) and try again.';
+    }
+    if (str == 'EMAIL_NOT_VERIFIED' || lower == 'email not verified') {
+      return 'Please verify your email address before signing in.';
+    }
+    if (str == 'TOKEN_REVOKED' || lower.contains('token_revoked')) {
+      return 'Your session has been ended. Please login again.';
+    }
+    if (lower.contains('too many requests') || lower.contains('throttlerexception')) {
+      return 'Too many login attempts for this account. Please wait a moment and try again.';
+    }
+    if (lower.contains('email already exists') || (lower.contains('email') && lower.contains('exist'))) {
+      return 'This email is already registered. Please sign in.';
+    }
+    if (lower.contains('phone number is already registered') || (lower.contains('phone') && lower.contains('exist'))) {
+      return 'This phone number is already registered.';
+    }
+    if (lower == 'invalid verification code') {
+      return 'The verification code you entered is incorrect. Please check and try again.';
+    }
+    if (lower == 'verification code has expired') {
+      return 'Your verification code has expired. Please request a new code.';
+    }
+    if (lower == 'invalid reset token' || lower == 'invalid or expired reset token' || lower == 'reset token has expired') {
+      return 'The password reset link is invalid or has expired. Please request a new reset link.';
+    }
+    if (lower.contains('connection error') || lower.contains('socketexception') || lower.contains('failed host lookup') || lower.contains('connection refused')) {
+      return 'Unable to connect to the backend server. Please verify your connection.';
+    }
+    return str;
+  }
 
   Future<Map<String, dynamic>> login(String email, String password) async {
     try {
@@ -42,11 +108,27 @@ class AuthService {
 
         return data;
       } else {
-        throw Exception('Failed to login');
+        throw Exception('The email or password you entered is incorrect. Please try again.');
       }
     } on DioException catch (e) {
-      final message = e.response?.data['message'] ?? 'Connection error';
-      throw Exception(message);
+      final data = e.response?.data;
+      final rawMessage = data is Map ? data['message'] : null;
+      if (rawMessage == 'ACCOUNT_LOCKED_15_MIN' || (data is Map && data['retryAfterSeconds'] != null)) {
+        final int retrySecs = (data is Map && data['retryAfterSeconds'] is num)
+            ? (data['retryAfterSeconds'] as num).toInt()
+            : 60;
+        final String targetEmail = (data is Map && data['lockedEmail'] is String)
+            ? (data['lockedEmail'] as String).trim().toLowerCase()
+            : email.trim().toLowerCase();
+        final mins = retrySecs ~/ 60;
+        final secs = (retrySecs % 60).toString().padLeft(2, '0');
+        throw AccountLockedException(
+          message: 'This account ($targetEmail) is temporarily locked for $mins:$secs due to too many failed login attempts. Other accounts can still sign in.',
+          retryAfterSeconds: retrySecs,
+          lockedEmail: targetEmail,
+        );
+      }
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Unable to connect to the backend server. Please verify your connection.'));
     }
   }
 
@@ -75,7 +157,7 @@ class AuthService {
       }
       final response = await _dio.post('/auth/verify-email', data: payload);
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception(response.data?['message'] ?? 'Failed to verify email');
+        throw Exception(formatErrorMessage(response.data?['message'], fallback: 'Failed to verify email.'));
       }
       final data = response.data;
       if (data is Map<String, dynamic>) {
@@ -90,8 +172,8 @@ class AuthService {
       }
       return {};
     } on DioException catch (e) {
-      final message = e.response?.data['message'] ?? 'Verification failed';
-      throw Exception(message);
+      final rawMessage = e.response?.data is Map ? e.response?.data['message'] : null;
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Unable to verify code. Please check your connection and try again.'));
     }
   }
 
@@ -101,12 +183,12 @@ class AuthService {
         'email': email.trim(),
       });
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception(response.data?['message'] ?? 'Failed to resend code');
+        throw Exception(formatErrorMessage(response.data?['message'], fallback: 'Failed to resend verification code.'));
       }
       return response.data?['otpCode']?.toString();
     } on DioException catch (e) {
-      final message = e.response?.data['message'] ?? 'Failed to resend code';
-      throw Exception(message);
+      final rawMessage = e.response?.data is Map ? e.response?.data['message'] : null;
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Failed to resend verification code. Please try again.'));
     }
   }
 
@@ -131,11 +213,11 @@ class AuthService {
       if (response.statusCode == 200 || response.statusCode == 201) {
         return response.data;
       } else {
-        throw Exception(response.data?['message'] ?? 'Registration failed');
+        throw Exception(formatErrorMessage(response.data?['message'], fallback: 'Registration failed. Please check your details.'));
       }
     } on DioException catch (e) {
-      final message = e.response?.data['message'] ?? 'Registration failed';
-      throw Exception(message);
+      final rawMessage = e.response?.data is Map ? e.response?.data['message'] : null;
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Registration failed. Please check your details and try again.'));
     }
   }
 
@@ -157,11 +239,11 @@ class AuthService {
       if (response.statusCode == 200 || response.statusCode == 201) {
         return Map<String, dynamic>.from(response.data);
       } else {
-        throw Exception(response.data?['message'] ?? 'Failed to send reset link');
+        throw Exception(formatErrorMessage(response.data?['message'], fallback: 'Failed to send reset link. Please try again.'));
       }
     } on DioException catch (e) {
-      final message = e.response?.data?['message'] ?? 'Failed to send reset link';
-      throw Exception(message);
+      final rawMessage = e.response?.data is Map ? e.response?.data['message'] : null;
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Failed to send reset link. Please try again.'));
     }
   }
 
@@ -182,11 +264,11 @@ class AuthService {
         ),
       );
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception(response.data?['message'] ?? 'Failed to reset password');
+        throw Exception(formatErrorMessage(response.data?['message'], fallback: 'Failed to reset password. The link might be invalid or expired.'));
       }
     } on DioException catch (e) {
-      final message = e.response?.data?['message'] ?? 'Failed to reset password';
-      throw Exception(message);
+      final rawMessage = e.response?.data is Map ? e.response?.data['message'] : null;
+      throw Exception(formatErrorMessage(rawMessage, fallback: 'Failed to reset password. The link might be invalid or expired.'));
     }
   }
 }

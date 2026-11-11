@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
@@ -16,6 +17,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  final Map<String, DateTime> _lockedAccounts = {};
+  Timer? _lockoutTicker;
+
+  void _startLockoutTicker() {
+    _lockoutTicker?.cancel();
+    _lockoutTicker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final now = DateTime.now();
+      final hasActive = _lockedAccounts.values.any((exp) => exp.isAfter(now));
+      setState(() {});
+      if (!hasActive) {
+        timer.cancel();
+      }
+    });
+  }
+
+  int get _currentEmailLockSecondsLeft {
+    final email = _emailController.text.trim().toLowerCase();
+    if (email.isEmpty) return 0;
+    final exp = _lockedAccounts[email];
+    if (exp == null) return 0;
+    final diff = exp.difference(DateTime.now()).inSeconds;
+    return diff > 0 ? diff : 0;
+  }
+
+  String get _formattedLockoutTimer {
+    final secs = _currentEmailLockSecondsLeft;
+    final m = (secs ~/ 60).toString().padLeft(2, '0');
+    final s = (secs % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
 
   @override
   void didChangeDependencies() {
@@ -28,6 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
+    _lockoutTicker?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -60,56 +96,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (e) {
       if (mounted) {
-        final rawMsg = e.toString().replaceAll('Exception: ', '');
+        if (e is AccountLockedException) {
+          setState(() {
+            _lockedAccounts[e.lockedEmail] = DateTime.now().add(Duration(seconds: e.retryAfterSeconds));
+          });
+          _startLockoutTicker();
+        }
+        final rawMsg = AuthService.formatErrorMessage(e);
         final errMsg = (rawMsg.toLowerCase().contains('organizer') || rawMsg.toLowerCase().contains('web admin'))
             ? 'Access restricted: This application is designated for player accounts only. Please sign in with an authorized player account.'
             : rawMsg;
-        final isRoleRestricted = errMsg.toLowerCase().contains('role') ||
-            errMsg.toLowerCase().contains('access') ||
-            errMsg.toLowerCase().contains('restricted');
-        final isConnectionError = errMsg.toLowerCase().contains('connection') ||
-            errMsg.toLowerCase().contains('socket') ||
-            errMsg.toLowerCase().contains('timeout') ||
-            errMsg.toLowerCase().contains('failed to connect') ||
-            errMsg.toLowerCase().contains('network');
-        final errorTitle = isRoleRestricted
-            ? 'ACCESS RESTRICTED'
-            : isConnectionError
-                ? 'SERVER CONNECTION FAILURE'
-                : 'AUTHENTICATION FAILED';
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFFFF0F0),
+            elevation: 4,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFFFE0E1)),
+            ),
             content: Row(
               children: [
-                const Icon(Icons.shield_outlined, color: Colors.white, size: 20),
-                const SizedBox(width: 10),
+                const Icon(Icons.error_outline_rounded, color: Color(0xFFE60000), size: 20),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        errorTitle,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        errMsg,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
-                      ),
-                    ],
+                  child: Text(
+                    errMsg,
+                    style: const TextStyle(
+                      color: Color(0xFFE60000),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
               ],
             ),
-            duration: const Duration(seconds: 5),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
@@ -130,7 +153,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isButtonEnabled = _isLoginValid && !_isLoading;
+    final isLocked = _currentEmailLockSecondsLeft > 0;
+    final isButtonEnabled = _isLoginValid && !_isLoading && !isLocked;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -436,14 +460,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : Text(
-                              'Sign In',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: isButtonEnabled ? Colors.white : Colors.white.withOpacity(0.75),
-                              ),
-                            ),
+                          : isLocked
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.schedule_rounded, size: 16, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Account Locked • Try again in $_formattedLockoutTimer',
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  'Sign In',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: isButtonEnabled ? Colors.white : Colors.white.withOpacity(0.75),
+                                  ),
+                                ),
                     ),
                   ),
                   const SizedBox(height: 24),

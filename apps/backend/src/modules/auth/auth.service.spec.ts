@@ -228,6 +228,52 @@ describe('AuthService', () => {
       );
     });
 
+    it('starts lockout at 1 minute (60s) on 1st 5-strike failure and increments progressively on repeat lockouts', async () => {
+      const hashed = await bcrypt.hash('CorrectPass123!', 10);
+      prismaService.user.findFirst.mockResolvedValue({
+        id: 'u-1',
+        email: 'progressive@example.com',
+        password: hashed,
+        emailVerified: true,
+        status: 'ACTIVE',
+        deletedAt: null,
+      });
+
+      // 1st lockout (failedAttempts = 4 -> 5, tier = 0 -> 60s)
+      cacheService.get.mockImplementation(async (key: string) => {
+        if (key.includes(':lockout:')) return null;
+        if (key.includes(':failed:')) return '4';
+        if (key.includes(':lockout_tier:')) return '0';
+        return null;
+      });
+
+      try {
+        await service.validateUser('progressive@example.com', 'WrongPass');
+        fail('Expected lockout exception');
+      } catch (err: any) {
+        const res = err.getResponse();
+        expect(res.retryAfterSeconds).toBe(60);
+        expect(res.lockoutTier).toBe(1);
+      }
+
+      // 2nd lockout (failedAttempts = 4 -> 5, tier = 1 -> 180s)
+      cacheService.get.mockImplementation(async (key: string) => {
+        if (key.includes(':lockout:')) return null;
+        if (key.includes(':failed:')) return '4';
+        if (key.includes(':lockout_tier:')) return '1';
+        return null;
+      });
+
+      try {
+        await service.validateUser('progressive@example.com', 'WrongPass');
+        fail('Expected 2nd tier lockout exception');
+      } catch (err: any) {
+        const res = err.getResponse();
+        expect(res.retryAfterSeconds).toBe(180);
+        expect(res.lockoutTier).toBe(2);
+      }
+    });
+
     it('returns user without password on correct credentials', async () => {
       const password = 'CorrectPass123!';
       const hashed = await bcrypt.hash(password, 10);

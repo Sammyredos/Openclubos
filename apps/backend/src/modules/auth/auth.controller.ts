@@ -45,7 +45,7 @@ export class AuthController {
     return this.authService.incrementAITournamentDescUsage(req.user.id);
   }
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('register')
   async register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
@@ -100,7 +100,7 @@ export class AuthController {
     return this.authService.validatePlayerUniqueness(body.email, body.phone);
   }
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(

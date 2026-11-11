@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Icons } from "@/components/ui/icons"
-import { Eye, EyeOff, AlertCircle } from "lucide-react"
+import { Eye, EyeOff, AlertCircle, Clock } from "lucide-react"
 import { useAuth } from "@/lib/auth/AuthContext"
 import { loginRequest, resendVerificationRequest } from "@/lib/api/auth"
 import { Modal } from "@/components/ui/modal"
@@ -33,9 +33,20 @@ function LoginPageInner() {
   const [rememberMe, setRememberMe] = React.useState(true)
   const [unverifiedEmail, setUnverifiedEmail] = React.useState<string | null>(null)
   const [isResending, setIsResending] = React.useState(false)
+  const [lockedAccounts, setLockedAccounts] = React.useState<Record<string, number>>({})
+  const [nowMs, setNowMs] = React.useState(() => Date.now())
   const { login } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
+
+  React.useEffect(() => {
+    const hasActiveLocks = Object.values(lockedAccounts).some((exp) => exp > Date.now())
+    if (!hasActiveLocks) return
+    const timer = setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [lockedAccounts])
 
   React.useEffect(() => {
     const url = new URL(window.location.href)
@@ -78,6 +89,13 @@ function LoginPageInner() {
       login(response.accessToken, response.user, rememberMe);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Invalid email or password.";
+      const lockErr = err as Error & { retryAfterSeconds?: number; lockedEmail?: string };
+      if (lockErr?.retryAfterSeconds && lockErr.retryAfterSeconds > 0) {
+        const targetEmail = (lockErr.lockedEmail || data.email).trim().toLowerCase();
+        const expiresAt = Date.now() + lockErr.retryAfterSeconds * 1000;
+        setLockedAccounts((prev) => ({ ...prev, [targetEmail]: expiresAt }));
+        setNowMs(Date.now());
+      }
       if (msg === "EMAIL_NOT_VERIFIED" || msg.toLowerCase() === "email not verified") {
         setUnverifiedEmail(data.email);
       } else {
@@ -86,6 +104,12 @@ function LoginPageInner() {
       setIsLoading(false)
     }
   }
+
+  const typedEmailNormalized = (form.watch("email") || "").trim().toLowerCase();
+  const lockedUntilMs = typedEmailNormalized ? lockedAccounts[typedEmailNormalized] || 0 : 0;
+  const lockedSecondsLeft = lockedUntilMs > nowMs ? Math.ceil((lockedUntilMs - nowMs) / 1000) : 0;
+  const isCurrentEmailLocked = lockedSecondsLeft > 0;
+  const formattedLockoutTimer = `${String(Math.floor(lockedSecondsLeft / 60)).padStart(2, "0")}:${String(lockedSecondsLeft % 60).padStart(2, "0")}`;
 
   async function handleResendVerification() {
     if (!unverifiedEmail || isResending) return;
@@ -205,14 +229,20 @@ function LoginPageInner() {
                 type="submit"
                 disabled={
                   isLoading ||
+                  isCurrentEmailLocked ||
                   form.formState.isSubmitting ||
                   !form.watch("email")?.trim() ||
                   !form.watch("password")?.trim()
                 }
-                className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-4"
+                className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center gap-2 font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-4"
               >
                 {isLoading ? (
                   <Icons.spinner className="w-5 h-5 animate-spin text-white" />
+                ) : isCurrentEmailLocked ? (
+                  <>
+                    <Clock className="w-4 h-4 text-white shrink-0" />
+                    <span className="tabular-nums">Account Locked • Try again in {formattedLockoutTimer}</span>
+                  </>
                 ) : (
                   "Sign In"
                 )}

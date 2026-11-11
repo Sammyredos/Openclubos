@@ -95,7 +95,18 @@ export async function loginRequest(payload: LoginPayload): Promise<LoginResponse
       throw new Error('The email or password you entered is incorrect. Please try again.');
     }
     if (msg === 'ACCOUNT_LOCKED_15_MIN') {
-      throw new Error('Your account is temporarily locked for 15 minutes due to too many failed login attempts.');
+      const retrySecs = typeof error.retryAfterSeconds === 'number' ? error.retryAfterSeconds : 60;
+      const mins = Math.floor(retrySecs / 60);
+      const secs = String(retrySecs % 60).padStart(2, '0');
+      const lockErr = new Error(
+        `This account (${payload.email.trim().toLowerCase()}) is temporarily locked for ${mins}:${secs} due to too many failed login attempts. Other accounts can still sign in.`,
+      ) as Error & { retryAfterSeconds?: number; lockedEmail?: string };
+      lockErr.retryAfterSeconds = retrySecs;
+      lockErr.lockedEmail = (error.lockedEmail || payload.email).trim().toLowerCase();
+      throw lockErr;
+    }
+    if (typeof msg === 'string' && msg.toLowerCase().includes('too many requests')) {
+      throw new Error('Too many login attempts for this account. Please wait a moment and try again.');
     }
     throw new Error(msg);
   }
