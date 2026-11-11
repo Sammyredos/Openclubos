@@ -69,6 +69,12 @@ const BANNER_PERMUTATION = [
 
 @Injectable()
 export class TournamentsService implements OnModuleInit {
+  private readonly operationLocks = new Map<string, Promise<any>>();
+  private readonly recentActionCache = new Map<
+    string,
+    { timestamp: number; result: any }
+  >();
+
   constructor(
     private prisma: PrismaService,
     private cacheService: CacheService,
@@ -76,6 +82,26 @@ export class TournamentsService implements OnModuleInit {
     private jobsService: JobsService,
     private sendchampService: SendchampService,
   ) {}
+
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.operationLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => current);
+    this.operationLocks.set(key, tail);
+
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.operationLocks.get(key) === tail) {
+        this.operationLocks.delete(key);
+      }
+    }
+  }
 
   private dailyRemindedTournaments = new Set<string>();
   private lastRemindedDate: string | null = null;
@@ -429,60 +455,62 @@ export class TournamentsService implements OnModuleInit {
   }
 
   async autoUpdateStatuses() {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
+    return this.withLock('auto-update-statuses', async () => {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
 
-    // 1. Transition to COMPLETED
-    await this.prisma.tournament.updateMany({
-      where: {
-        status: 'ONGOING',
-        endDate: { lt: now },
-      },
-      data: { status: 'COMPLETED' },
-    });
+      // 1. Transition to COMPLETED
+      await this.prisma.tournament.updateMany({
+        where: {
+          status: 'ONGOING',
+          endDate: { lt: now },
+        },
+        data: { status: 'COMPLETED' },
+      });
 
-    // 2. Transition to ONGOING
-    await this.prisma.tournament.updateMany({
-      where: {
-        status: 'REGISTRATION_OPEN',
-        startDate: { lte: now },
-        OR: [{ endDate: { gte: now } }, { endDate: null }],
-      },
-      data: { status: 'ONGOING' },
-    });
+      // 2. Transition to ONGOING
+      await this.prisma.tournament.updateMany({
+        where: {
+          status: 'REGISTRATION_OPEN',
+          startDate: { lte: now },
+          OR: [{ endDate: { gte: now } }, { endDate: null }],
+        },
+        data: { status: 'ONGOING' },
+      });
 
-    // 3. Transition to REGISTRATION_OPEN
-    await this.prisma.tournament.updateMany({
-      where: {
-        status: 'DRAFT',
-        startDate: { gt: now },
-      },
-      data: { status: 'REGISTRATION_OPEN' },
-    });
+      // 3. Transition to REGISTRATION_OPEN
+      await this.prisma.tournament.updateMany({
+        where: {
+          status: 'DRAFT',
+          startDate: { gt: now },
+        },
+        data: { status: 'REGISTRATION_OPEN' },
+      });
 
-    // 4. Send Emails for COMPLETED tournaments
-    const completedToEmail = await this.prisma.tournament.findMany({
-      where: {
-        status: 'COMPLETED',
-        emailLogs: { none: { emailType: 'COMPLETED' } },
-      },
-      select: { id: true, name: true, club: { select: { name: true } } },
-    });
-    for (const t of completedToEmail) {
-      await this.sendTournamentCompletedEmails(t.id, t.name, t.club?.name);
-    }
+      // 4. Send Emails for COMPLETED tournaments
+      const completedToEmail = await this.prisma.tournament.findMany({
+        where: {
+          status: 'COMPLETED',
+          emailLogs: { none: { emailType: 'COMPLETED' } },
+        },
+        select: { id: true, name: true, club: { select: { name: true } } },
+      });
+      for (const t of completedToEmail) {
+        await this.sendTournamentCompletedEmails(t.id, t.name, t.club?.name);
+      }
 
-    // 5. Send Emails for ONGOING (STARTED) tournaments
-    const startedToEmail = await this.prisma.tournament.findMany({
-      where: {
-        status: 'ONGOING',
-        emailLogs: { none: { emailType: 'STARTED' } },
-      },
-      select: { id: true, name: true, club: { select: { name: true } } },
+      // 5. Send Emails for ONGOING (STARTED) tournaments
+      const startedToEmail = await this.prisma.tournament.findMany({
+        where: {
+          status: 'ONGOING',
+          emailLogs: { none: { emailType: 'STARTED' } },
+        },
+        select: { id: true, name: true, club: { select: { name: true } } },
+      });
+      for (const t of startedToEmail) {
+        await this.sendTournamentStartedEmails(t.id, t.name, t.club?.name);
+      }
     });
-    for (const t of startedToEmail) {
-      await this.sendTournamentStartedEmails(t.id, t.name, t.club?.name);
-    }
   }
 
   async findOne(id: string) {
@@ -889,66 +917,78 @@ export class TournamentsService implements OnModuleInit {
    * a TOURNAMENT_REMINDER email for each approved registration.
    */
   async sendTournamentReminders() {
-    const now = new Date();
-    const twentyFourHoursLater = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    return this.withLock('send-tournament-reminders', async () => {
+      const now = new Date();
+      const twentyFourHoursLater = new Date(
+        now.getTime() + 24 * 60 * 60 * 1000,
+      );
 
-    const upcomingTournaments = await this.prisma.tournament.findMany({
-      where: {
-        startDate: {
-          gte: now,
-          lte: twentyFourHoursLater,
-        },
-        status: {
-          in: ['REGISTRATION_OPEN', 'ONGOING'],
-        },
-        emailLogs: { none: { emailType: 'REMINDER' } },
-      },
-      select: {
-        id: true,
-        name: true,
-        startDate: true,
-        venue: true,
-        club: { select: { name: true } },
-        registrations: {
-          where: { status: 'APPROVED' },
-          select: {
-            user: { select: { email: true } },
+      const upcomingTournaments = await this.prisma.tournament.findMany({
+        where: {
+          startDate: {
+            gte: now,
+            lte: twentyFourHoursLater,
           },
+          status: {
+            in: ['REGISTRATION_OPEN', 'ONGOING'],
+          },
+          emailLogs: { none: { emailType: 'REMINDER' } },
         },
-      },
-    });
-
-    for (const tournament of upcomingTournaments) {
-      await this.prisma.tournamentEmailLog.create({
-        data: {
-          tournamentId: tournament.id,
-          emailType: 'REMINDER',
-          recipientCount: tournament.registrations.length,
+        select: {
+          id: true,
+          name: true,
+          startDate: true,
+          venue: true,
+          club: { select: { name: true } },
+          registrations: {
+            where: { status: 'APPROVED' },
+            select: {
+              user: { select: { email: true } },
+            },
+          },
         },
       });
 
-      const jobs = tournament.registrations
-        .filter((reg) => reg.user?.email)
-        .map((reg) => ({
-          name: 'SEND_EMAIL',
-          data: {
-            template: 'TOURNAMENT_REMINDER',
-            to: reg.user.email,
-            data: {
-              tournamentName: tournament.name,
-              startDate: tournament.startDate,
-              venue: tournament.venue || 'TBA',
-              organizerName: tournament.club?.name,
-            },
-          },
-        }));
-
-      if (jobs.length > 0) {
-        this.jobsService.queueEmailBulk(jobs).catch((err) => {
-          console.error('Failed to queue REMINDER emails:', err);
+      for (const tournament of upcomingTournaments) {
+        const existingLog = await this.prisma.tournamentEmailLog.findFirst({
+          where: { tournamentId: tournament.id, emailType: 'REMINDER' },
         });
+        if (existingLog) {
+          continue;
+        }
+
+        const jobs = tournament.registrations
+          .filter((reg) => reg.user?.email)
+          .map((reg) => ({
+            name: 'SEND_EMAIL',
+            data: {
+              template: 'TOURNAMENT_REMINDER',
+              to: reg.user.email,
+              data: {
+                tournamentName: tournament.name,
+                startDate: tournament.startDate,
+                venue: tournament.venue || 'TBA',
+                organizerName: tournament.club?.name,
+                idempotencyKey: `tournament-email:${tournament.id}:REMINDER`,
+              },
+            },
+          }));
+
+        await this.prisma.tournamentEmailLog.create({
+          data: {
+            tournamentId: tournament.id,
+            emailType: 'REMINDER',
+            recipientCount: jobs.length,
+          },
+        });
+
+        if (jobs.length > 0) {
+          this.jobsService.queueEmailBulk(jobs).catch((err) => {
+            console.error('Failed to queue REMINDER emails:', err);
+          });
+        }
       }
-    }
+    });
   }
 
   private async sendTournamentStartedEmails(
@@ -956,6 +996,13 @@ export class TournamentsService implements OnModuleInit {
     tournamentName: string,
     organizerName?: string,
   ) {
+    const existingLog = await this.prisma.tournamentEmailLog.findFirst({
+      where: { tournamentId, emailType: 'STARTED' },
+    });
+    if (existingLog) {
+      return;
+    }
+
     const regs = await this.prisma.registration.findMany({
       where: { tournamentId, status: 'APPROVED' },
       select: { user: { select: { email: true } } },
@@ -971,19 +1018,22 @@ export class TournamentsService implements OnModuleInit {
           data: {
             tournamentName,
             organizerName,
+            idempotencyKey: `tournament-email:${tournamentId}:STARTED`,
           },
         },
       }));
+
+    await this.prisma.tournamentEmailLog.create({
+      data: {
+        tournamentId,
+        emailType: 'STARTED',
+        recipientCount: jobs.length,
+      },
+    });
+
     if (jobs.length > 0) {
       this.jobsService.queueEmailBulk(jobs).catch((err) => {
         console.error('Failed to queue tournamentStarted emails:', err);
-      });
-      await this.prisma.tournamentEmailLog.create({
-        data: {
-          tournamentId,
-          emailType: 'STARTED',
-          recipientCount: jobs.length,
-        },
       });
     }
   }
@@ -993,6 +1043,13 @@ export class TournamentsService implements OnModuleInit {
     tournamentName: string,
     organizerName?: string,
   ) {
+    const existingLog = await this.prisma.tournamentEmailLog.findFirst({
+      where: { tournamentId, emailType: 'COMPLETED' },
+    });
+    if (existingLog) {
+      return;
+    }
+
     const regs = await this.prisma.registration.findMany({
       where: { tournamentId, status: 'APPROVED' },
       select: { user: { select: { email: true } } },
@@ -1008,19 +1065,22 @@ export class TournamentsService implements OnModuleInit {
           data: {
             tournamentName,
             organizerName,
+            idempotencyKey: `tournament-email:${tournamentId}:COMPLETED`,
           },
         },
       }));
+
+    await this.prisma.tournamentEmailLog.create({
+      data: {
+        tournamentId,
+        emailType: 'COMPLETED',
+        recipientCount: jobs.length,
+      },
+    });
+
     if (jobs.length > 0) {
       this.jobsService.queueEmailBulk(jobs).catch((err) => {
         console.error('Failed to queue tournamentCompleted emails:', err);
-      });
-      await this.prisma.tournamentEmailLog.create({
-        data: {
-          tournamentId,
-          emailType: 'COMPLETED',
-          recipientCount: jobs.length,
-        },
       });
     }
   }
@@ -1063,138 +1123,165 @@ export class TournamentsService implements OnModuleInit {
   }
 
   async publishGroupingsEmail(tournamentId: string, dto: any) {
-    const tournament = await this.prisma.tournament.findUnique({
-      where: { id: tournamentId },
-      include: { club: true },
-    });
-
-    if (!tournament) throw new NotFoundException('Tournament not found');
-
     const dayNumber = dto.day || 1;
-    const startDate = tournament.startDate
-      ? new Date(tournament.startDate)
-      : null;
-    let scheduledDateStr = '';
-    if (startDate && !isNaN(startDate.getTime())) {
-      const targetDate = new Date(startDate);
-      targetDate.setDate(targetDate.getDate() + (dayNumber - 1));
-      scheduledDateStr = targetDate.toLocaleDateString('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
+    const lockKey = `publish-groupings-email:${tournamentId}:${dayNumber}`;
+
+    return this.withLock(lockKey, async () => {
+      const now = Date.now();
+      const cached = this.recentActionCache.get(lockKey);
+      if (cached && now - cached.timestamp < 60_000) {
+        return cached.result;
+      }
+
+      const tournament = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        include: { club: true },
       });
-    }
 
-    const jobs: any[] = [];
-    for (const group of dto.groups || []) {
-      const groupName = group.name || 'TBA';
-      const teeTime = this.formatTeeTime(group.startTime);
-      const roundName = `Day ${dayNumber}${scheduledDateStr ? ` (${scheduledDateStr})` : ''}`;
+      if (!tournament) throw new NotFoundException('Tournament not found');
 
-      const members = group.registrations || [];
-
-      for (let i = 0; i < members.length; i++) {
-        const player = members[i];
-        if (!player.user?.email) continue;
-
-        // Extract the names of all OTHER players in the group
-        const groupMembers = members
-          .filter((_: any, index: number) => index !== i)
-          .map((m: any) =>
-            `${m.user?.firstName || ''} ${m.user?.lastName || ''}`.trim(),
-          )
-          .filter(Boolean);
-
-        jobs.push({
-          name: 'SEND_EMAIL',
-          data: {
-            template: 'TEE_TIME_PUBLISHED',
-            to: player.user.email,
-            data: {
-              tournamentName: tournament.name,
-              roundName,
-              date: scheduledDateStr,
-              teeTime,
-              groupName,
-              groupMembers,
-              organizerName: tournament.club?.name,
-              startType: tournament.startType,
-            },
-          },
+      const startDate = tournament.startDate
+        ? new Date(tournament.startDate)
+        : null;
+      let scheduledDateStr = '';
+      if (startDate && !isNaN(startDate.getTime())) {
+        const targetDate = new Date(startDate);
+        targetDate.setDate(targetDate.getDate() + (dayNumber - 1));
+        scheduledDateStr = targetDate.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
         });
       }
-    }
-    if (jobs.length > 0) {
-      this.jobsService.queueEmailBulk(jobs).catch((err) => {
-        console.error('Failed to queue tee time emails:', err);
-      });
-    }
 
-    return { success: true, message: 'Groupings publication emails queued' };
+      const jobs: any[] = [];
+      for (const group of dto.groups || []) {
+        const groupName = group.name || 'TBA';
+        const teeTime = this.formatTeeTime(group.startTime);
+        const roundName = `Day ${dayNumber}${scheduledDateStr ? ` (${scheduledDateStr})` : ''}`;
+
+        const members = group.registrations || [];
+
+        for (let i = 0; i < members.length; i++) {
+          const player = members[i];
+          if (!player.user?.email) continue;
+
+          // Extract the names of all OTHER players in the group
+          const groupMembers = members
+            .filter((_: any, index: number) => index !== i)
+            .map((m: any) =>
+              `${m.user?.firstName || ''} ${m.user?.lastName || ''}`.trim(),
+            )
+            .filter(Boolean);
+
+          jobs.push({
+            name: 'SEND_EMAIL',
+            data: {
+              template: 'TEE_TIME_PUBLISHED',
+              to: player.user.email,
+              data: {
+                tournamentName: tournament.name,
+                roundName,
+                date: scheduledDateStr,
+                teeTime,
+                groupName,
+                groupMembers,
+                organizerName: tournament.club?.name,
+                startType: tournament.startType,
+                idempotencyKey: `tee-time:${tournamentId}:day-${dayNumber}:${groupName}:${teeTime}`,
+              },
+            },
+          });
+        }
+      }
+      if (jobs.length > 0) {
+        this.jobsService.queueEmailBulk(jobs).catch((err) => {
+          console.error('Failed to queue tee time emails:', err);
+        });
+      }
+
+      const result = {
+        success: true,
+        message: 'Groupings publication emails queued',
+      };
+      this.recentActionCache.set(lockKey, { timestamp: now, result });
+      return result;
+    });
   }
 
   async publishGroupingsWhatsApp(tournamentId: string, dto: any) {
-    const tournament = await this.prisma.tournament.findUnique({
-      where: { id: tournamentId },
-      include: { club: true },
-    });
-
-    if (!tournament) throw new NotFoundException('Tournament not found');
-
     const dayNumber = dto.day || 1;
-    const startDate = tournament.startDate
-      ? new Date(tournament.startDate)
-      : null;
-    let scheduledDateStr = '';
-    if (startDate && !isNaN(startDate.getTime())) {
-      const targetDate = new Date(startDate);
-      targetDate.setDate(targetDate.getDate() + (dayNumber - 1));
-      scheduledDateStr = targetDate.toLocaleDateString('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
+    const lockKey = `publish-groupings-whatsapp:${tournamentId}:${dayNumber}`;
+
+    return this.withLock(lockKey, async () => {
+      const now = Date.now();
+      const cached = this.recentActionCache.get(lockKey);
+      if (cached && now - cached.timestamp < 60_000) {
+        return cached.result;
+      }
+
+      const tournament = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        include: { club: true },
       });
-    }
 
-    const groups = dto.groups || [];
-    let sentCount = 0;
-    const errors: string[] = [];
+      if (!tournament) throw new NotFoundException('Tournament not found');
 
-    for (const group of groups) {
-      const groupName = group.name || 'TBA';
-      const teeTime = this.formatTeeTime(group.startTime);
-      const roundName = `Day ${dayNumber}`;
-      const members = group.registrations || [];
+      const startDate = tournament.startDate
+        ? new Date(tournament.startDate)
+        : null;
+      let scheduledDateStr = '';
+      if (startDate && !isNaN(startDate.getTime())) {
+        const targetDate = new Date(startDate);
+        targetDate.setDate(targetDate.getDate() + (dayNumber - 1));
+        scheduledDateStr = targetDate.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      }
 
-      for (let i = 0; i < members.length; i++) {
-        const player = members[i];
-        const phone = player.user?.phone;
-        const firstName = player.user?.firstName || 'Player';
+      const groups = dto.groups || [];
+      let sentCount = 0;
+      const errors: string[] = [];
+      const notifiedPhones = new Set<string>();
 
-        if (!phone) continue;
+      for (const group of groups) {
+        const groupName = group.name || 'TBA';
+        const teeTime = this.formatTeeTime(group.startTime);
+        const roundName = `Day ${dayNumber}`;
+        const members = group.registrations || [];
 
-        const groupMembers = members
-          .filter((_: any, index: number) => index !== i)
-          .map((m: any) =>
-            `${m.user?.firstName || ''} ${m.user?.lastName || ''}`.trim(),
-          )
-          .filter(Boolean);
+        for (let i = 0; i < members.length; i++) {
+          const player = members[i];
+          const phone = player.user?.phone?.trim();
+          const firstName = player.user?.firstName || 'Player';
 
-        const partnersText =
-          groupMembers.length > 0
-            ? groupMembers.join(', ')
-            : 'No other players assigned yet';
+          if (!phone || notifiedPhones.has(phone)) continue;
+          notifiedPhones.add(phone);
 
-        const isShotgun = tournament.startType === 'SHOTGUN';
-        const flightLabel = isShotgun ? 'Starting Hole' : 'Flight / Group';
+          const groupMembers = members
+            .filter((_: any, index: number) => index !== i)
+            .map((m: any) =>
+              `${m.user?.firstName || ''} ${m.user?.lastName || ''}`.trim(),
+            )
+            .filter(Boolean);
 
-        const dateLine = scheduledDateStr
-          ? `\n• Date: *${scheduledDateStr}*`
-          : '';
+          const partnersText =
+            groupMembers.length > 0
+              ? groupMembers.join(', ')
+              : 'No other players assigned yet';
 
-        const message = `⛳ *OpenClubOS Tee-Off Assignment*
+          const isShotgun = tournament.startType === 'SHOTGUN';
+          const flightLabel = isShotgun ? 'Starting Hole' : 'Flight / Group';
+
+          const dateLine = scheduledDateStr
+            ? `\n• Date: *${scheduledDateStr}*`
+            : '';
+
+          const message = `⛳ *OpenClubOS Tee-Off Assignment*
 
 Tournament: *${tournament.name}*
 Schedule: *${roundName}${scheduledDateStr ? ` (${scheduledDateStr})` : ''}*
@@ -1206,24 +1293,27 @@ Hi *${firstName}*, your tournament grouping has been confirmed:${dateLine}
 
 Please arrive at least 30 minutes before your tee time. Best of luck on the course!`;
 
-        try {
-          await this.sendchampService.sendWhatsApp(phone, message);
-          sentCount++;
-        } catch (err: any) {
-          errors.push(`${firstName} (${phone}): ${err.message}`);
+          try {
+            await this.sendchampService.sendWhatsApp(phone, message);
+            sentCount++;
+          } catch (err: any) {
+            errors.push(`${firstName} (${phone}): ${err.message}`);
+          }
         }
       }
-    }
 
-    return {
-      success: true,
-      sentCount,
-      errors: errors.length > 0 ? errors : undefined,
-      message:
-        sentCount > 0
-          ? `WhatsApp flight notifications dispatched to ${sentCount} players via Sendchamp.`
-          : 'No players with valid phone numbers found to message.',
-    };
+      const result = {
+        success: true,
+        sentCount,
+        errors: errors.length > 0 ? errors : undefined,
+        message:
+          sentCount > 0
+            ? `WhatsApp flight notifications dispatched to ${sentCount} players via Sendchamp.`
+            : 'No players with valid phone numbers found to message.',
+      };
+      this.recentActionCache.set(lockKey, { timestamp: now, result });
+      return result;
+    });
   }
 
   /**
@@ -1232,185 +1322,211 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
    * dispatches player notification jobs, and records an immutable AuditLog entry.
    */
   async applyCut(tournamentId: string) {
-    const tournament = await this.prisma.tournament.findUnique({
-      where: { id: tournamentId },
-      include: {
-        registrations: {
-          where: { status: 'APPROVED' },
-          include: {
-            user: true,
+    return this.withLock(`apply-cut:${tournamentId}`, async () => {
+      const tournament = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        include: {
+          registrations: {
+            where: { status: 'APPROVED' },
+            include: {
+              user: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    if (!tournament) {
-      throw new NotFoundException('Tournament not found');
-    }
+      if (!tournament) {
+        throw new NotFoundException('Tournament not found');
+      }
 
-    if (!tournament.enableCut || !tournament.cutLine) {
-      throw new ConflictException(
-        'Tournament does not have a cut rule enabled or configured.',
-      );
-    }
+      if (!tournament.enableCut || !tournament.cutLine) {
+        throw new ConflictException(
+          'Tournament does not have a cut rule enabled or configured.',
+        );
+      }
 
-    const cutTarget = tournament.cutLine; // e.g. Top 50 or percentage
-    if (tournament.registrations.length === 0) {
-      return {
-        success: true,
-        message: 'No registered players found to evaluate for cut.',
-        madeCutCount: 0,
-        missedCutCount: 0,
-      };
-    }
+      const cutTarget = tournament.cutLine; // e.g. Top 50 or percentage
+      if (tournament.registrations.length === 0) {
+        return {
+          success: true,
+          message: 'No registered players found to evaluate for cut.',
+          madeCutCount: 0,
+          missedCutCount: 0,
+        };
+      }
 
-    const scores = await this.prisma.score.findMany({
-      where: { group: { tournamentId } },
-    });
+      const scores = await this.prisma.score.findMany({
+        where: { group: { tournamentId } },
+      });
 
-    // Compute player scores
-    const playerScores = tournament.registrations.map((reg) => {
-      const pScores = scores.filter((s) => s.userId === reg.userId);
-      const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
-      const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
-      const net = gross - (reg.user.handicap || 0);
+      // Compute player scores
+      const playerScores = tournament.registrations.map((reg) => {
+        const pScores = scores.filter((s) => s.userId === reg.userId);
+        const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+        const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
+        const net = gross - (reg.user.handicap || 0);
 
-      const scoreValue =
-        tournament.format === 'STABLEFORD'
-          ? points
-          : tournament.scoringType === 'NET'
-            ? net
-            : gross;
-      return {
-        registrationId: reg.id,
-        userId: reg.userId,
-        email: reg.user.email,
-        name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
-        scoreValue,
-        thru: pScores.length,
-      };
-    });
+        const scoreValue =
+          tournament.format === 'STABLEFORD'
+            ? points
+            : tournament.scoringType === 'NET'
+              ? net
+              : gross;
+        return {
+          registrationId: reg.id,
+          currentMadeCut: reg.madeCut,
+          userId: reg.userId,
+          email: reg.user.email,
+          name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
+          scoreValue,
+          thru: pScores.length,
+        };
+      });
 
-    // Sort players: Stableford is descending (highest points wins), Stroke Play is ascending (lowest score wins)
-    if (tournament.format === 'STABLEFORD') {
-      playerScores.sort((a, b) => b.scoreValue - a.scoreValue);
-    } else {
-      playerScores.sort((a, b) => a.scoreValue - b.scoreValue);
-    }
-
-    let targetCount = cutTarget;
-    if (targetCount < 0) {
-      const percentage = Math.abs(targetCount);
-      targetCount = Math.max(
-        1,
-        Math.floor((playerScores.length * percentage) / 100),
-      );
-    }
-
-    const cutLineIndex = Math.min(targetCount - 1, playerScores.length - 1);
-    const thresholdValue = playerScores[cutLineIndex]?.scoreValue ?? 0;
-
-    const passedPlayers: { email: string; name: string }[] = [];
-    const missedPlayers: { email: string; name: string }[] = [];
-    const qualifiedIds: string[] = [];
-    const missedIds: string[] = [];
-
-    for (const player of playerScores) {
-      const madeCut =
-        tournament.format === 'STABLEFORD'
-          ? player.scoreValue >= thresholdValue
-          : player.scoreValue <= thresholdValue;
-
-      if (madeCut) {
-        qualifiedIds.push(player.registrationId);
-        if (player.email)
-          passedPlayers.push({ email: player.email, name: player.name });
+      // Sort players: Stableford is descending (highest points wins), Stroke Play is ascending (lowest score wins)
+      if (tournament.format === 'STABLEFORD') {
+        playerScores.sort((a, b) => b.scoreValue - a.scoreValue);
       } else {
-        missedIds.push(player.registrationId);
-        if (player.email)
-          missedPlayers.push({ email: player.email, name: player.name });
-      }
-    }
-
-    // Atomic Database Updates
-    await this.prisma.$transaction(async (tx) => {
-      if (qualifiedIds.length > 0) {
-        await tx.registration.updateMany({
-          where: { id: { in: qualifiedIds } },
-          data: { madeCut: true },
-        });
+        playerScores.sort((a, b) => a.scoreValue - b.scoreValue);
       }
 
-      if (missedIds.length > 0) {
-        await tx.registration.updateMany({
-          where: { id: { in: missedIds } },
-          data: { madeCut: false },
-        });
+      let targetCount = cutTarget;
+      if (targetCount < 0) {
+        const percentage = Math.abs(targetCount);
+        targetCount = Math.max(
+          1,
+          Math.floor((playerScores.length * percentage) / 100),
+        );
       }
 
-      // Record Audit Log
-      await tx.auditLog.create({
-        data: {
-          action: 'APPLY_CUT',
-          resource: 'Tournament',
-          before: { tournamentId, status: 'PRE_CUT' },
-          after: {
-            tournamentId,
-            cutTarget,
-            thresholdValue,
-            madeCutCount: qualifiedIds.length,
-            missedCutCount: missedIds.length,
-            appliedAt: new Date().toISOString(),
+      const cutLineIndex = Math.min(targetCount - 1, playerScores.length - 1);
+      const thresholdValue = playerScores[cutLineIndex]?.scoreValue ?? 0;
+
+      const passedPlayers: { email: string; name: string }[] = [];
+      const missedPlayers: { email: string; name: string }[] = [];
+      const qualifiedIds: string[] = [];
+      const missedIds: string[] = [];
+      let anyCutChanged = false;
+
+      for (const player of playerScores) {
+        const madeCut =
+          tournament.format === 'STABLEFORD'
+            ? player.scoreValue >= thresholdValue
+            : player.scoreValue <= thresholdValue;
+
+        if (player.currentMadeCut !== madeCut) {
+          anyCutChanged = true;
+        }
+
+        if (madeCut) {
+          qualifiedIds.push(player.registrationId);
+          if (player.email)
+            passedPlayers.push({ email: player.email, name: player.name });
+        } else {
+          missedIds.push(player.registrationId);
+          if (player.email)
+            missedPlayers.push({ email: player.email, name: player.name });
+        }
+      }
+
+      // Idempotent short-circuit: if cut was already applied and no player's madeCut status changed,
+      // return the cut result without writing duplicate AuditLog entries or sending duplicate emails.
+      const cachedCut = this.recentActionCache.get(`apply-cut:${tournamentId}`);
+      if (
+        !anyCutChanged &&
+        cachedCut &&
+        Date.now() - cachedCut.timestamp < 5 * 60_000
+      ) {
+        return cachedCut.result;
+      }
+
+      // Atomic Database Updates
+      await this.prisma.$transaction(async (tx) => {
+        if (qualifiedIds.length > 0) {
+          await tx.registration.updateMany({
+            where: { id: { in: qualifiedIds } },
+            data: { madeCut: true },
+          });
+        }
+
+        if (missedIds.length > 0) {
+          await tx.registration.updateMany({
+            where: { id: { in: missedIds } },
+            data: { madeCut: false },
+          });
+        }
+
+        // Record Audit Log
+        await tx.auditLog.create({
+          data: {
+            action: 'APPLY_CUT',
+            resource: 'Tournament',
+            before: { tournamentId, status: 'PRE_CUT' },
+            after: {
+              tournamentId,
+              cutTarget,
+              thresholdValue,
+              madeCutCount: qualifiedIds.length,
+              missedCutCount: missedIds.length,
+              appliedAt: new Date().toISOString(),
+            },
           },
-        },
+        });
       });
+
+      // Queue cut result emails
+      const jobs: any[] = [];
+      for (const player of passedPlayers) {
+        jobs.push({
+          name: 'SEND_EMAIL',
+          data: {
+            template: 'TOURNAMENT_CUT_PASSED',
+            to: player.email,
+            data: {
+              tournamentName: tournament.name,
+              playerName: player.name,
+              idempotencyKey: `cut-result:${tournamentId}:${player.email}:PASSED`,
+            },
+          },
+        });
+      }
+
+      for (const player of missedPlayers) {
+        jobs.push({
+          name: 'SEND_EMAIL',
+          data: {
+            template: 'TOURNAMENT_CUT_MISSED',
+            to: player.email,
+            data: {
+              tournamentName: tournament.name,
+              playerName: player.name,
+              idempotencyKey: `cut-result:${tournamentId}:${player.email}:MISSED`,
+            },
+          },
+        });
+      }
+
+      if (jobs.length > 0) {
+        this.jobsService.queueEmailBulk(jobs).catch((err) => {
+          console.error('Failed to queue cut emails:', err);
+        });
+      }
+
+      const result = {
+        success: true,
+        tournamentId,
+        cutTarget,
+        thresholdValue,
+        madeCutCount: qualifiedIds.length,
+        missedCutCount: missedIds.length,
+        message: 'Cut applied successfully with official tie resolution.',
+      };
+      this.recentActionCache.set(`apply-cut:${tournamentId}`, {
+        timestamp: Date.now(),
+        result,
+      });
+      return result;
     });
-
-    // Queue cut result emails
-    const jobs: any[] = [];
-    for (const player of passedPlayers) {
-      jobs.push({
-        name: 'SEND_EMAIL',
-        data: {
-          template: 'TOURNAMENT_CUT_PASSED',
-          to: player.email,
-          data: {
-            tournamentName: tournament.name,
-            playerName: player.name,
-          },
-        },
-      });
-    }
-
-    for (const player of missedPlayers) {
-      jobs.push({
-        name: 'SEND_EMAIL',
-        data: {
-          template: 'TOURNAMENT_CUT_MISSED',
-          to: player.email,
-          data: {
-            tournamentName: tournament.name,
-            playerName: player.name,
-          },
-        },
-      });
-    }
-
-    if (jobs.length > 0) {
-      this.jobsService.queueEmailBulk(jobs).catch((err) => {
-        console.error('Failed to queue cut emails:', err);
-      });
-    }
-
-    return {
-      success: true,
-      tournamentId,
-      cutTarget,
-      thresholdValue,
-      madeCutCount: qualifiedIds.length,
-      missedCutCount: missedIds.length,
-      message: 'Cut applied successfully with official tie resolution.',
-    };
   }
 
   async getGroupings(tournamentId: string, day: number) {
@@ -1492,10 +1608,12 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
   }
 
   async clearGroupings(tournamentId: string, day: number) {
-    await this.prisma.group.deleteMany({
-      where: { tournamentId, day },
+    return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
+      await this.prisma.group.deleteMany({
+        where: { tournamentId, day },
+      });
+      return this.getGroupings(tournamentId, day);
     });
-    return this.getGroupings(tournamentId, day);
   }
 
   async updateGroupingTime(
@@ -1503,14 +1621,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     groupId: string,
     dto: { name?: string; startTime?: string; day: number },
   ) {
-    await this.prisma.group.update({
-      where: { id: groupId },
-      data: {
-        name: dto.name,
-        startTime: dto.startTime ? new Date(dto.startTime) : null,
-      },
+    return this.withLock(`groupings:${tournamentId}:${dto.day}`, async () => {
+      await this.prisma.group.update({
+        where: { id: groupId },
+        data: {
+          name: dto.name,
+          startTime: dto.startTime ? new Date(dto.startTime) : null,
+        },
+      });
+      return this.getGroupings(tournamentId, dto.day);
     });
-    return this.getGroupings(tournamentId, dto.day);
   }
 
   async movePlayerInGroupings(
@@ -1519,341 +1639,359 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     targetGroupId: string | null,
     day: number,
   ) {
-    // Delete from current groups on this day
-    await this.prisma.groupPlayer.deleteMany({
-      where: {
-        registrationId,
-        group: {
-          tournamentId,
-          day,
-        },
-      },
-    });
-
-    // Insert into target group if provided
-    if (targetGroupId) {
-      await this.prisma.groupPlayer.create({
-        data: {
-          groupId: targetGroupId,
+    return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
+      // Delete from current groups on this day
+      await this.prisma.groupPlayer.deleteMany({
+        where: {
           registrationId,
+          group: {
+            tournamentId,
+            day,
+          },
         },
       });
-    }
-    return this.getGroupings(tournamentId, day);
+
+      // Insert into target group if provided
+      if (targetGroupId) {
+        await this.prisma.groupPlayer.create({
+          data: {
+            groupId: targetGroupId,
+            registrationId,
+          },
+        });
+      }
+      return this.getGroupings(tournamentId, day);
+    });
   }
 
   async generateGroupings(tournamentId: string, day: number, rule: string) {
-    if (rule === 'MANUAL_EMPTY') {
-      await this.clearGroupings(tournamentId, day);
-    }
+    return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
+      if (rule === 'MANUAL_EMPTY') {
+        const manualKey = `manual-empty:${tournamentId}:${day}`;
+        const recentManual = this.recentActionCache.get(manualKey);
+        if (recentManual && Date.now() - recentManual.timestamp < 5_000) {
+          return this.getGroupings(tournamentId, day);
+        }
+        await this.prisma.group.deleteMany({
+          where: { tournamentId, day },
+        });
+        this.recentActionCache.set(manualKey, {
+          timestamp: Date.now(),
+          result: true,
+        });
+      }
 
-    const unassigned = await this.prisma.registration.findMany({
-      where: {
-        tournamentId,
-        status: 'APPROVED',
-        paymentStatus: 'PAID',
-        groupings: {
-          none: {
-            group: { day },
+      const unassigned = await this.prisma.registration.findMany({
+        where: {
+          tournamentId,
+          status: 'APPROVED',
+          paymentStatus: 'PAID',
+          groupings: {
+            none: {
+              group: { day },
+            },
           },
         },
-      },
-      include: { user: true },
-    });
-
-    if (unassigned.length === 0 && rule !== 'MANUAL_EMPTY') {
-      return this.getGroupings(tournamentId, day);
-    }
-
-    const tournament = await this.prisma.tournament.findUnique({
-      where: { id: tournamentId },
-    });
-    const maxPlayersPerGroup = tournament?.maxPlayersPerGroup || 4;
-    const interval = tournament?.teeIntervalMinutes || 10;
-    const startTimeStr = tournament?.teeStartTime || '08:00';
-    const startType = tournament?.startType || 'TEE_TIMES';
-
-    let existingGroups: any[] = [];
-    if (rule !== 'MANUAL_EMPTY') {
-      existingGroups = await this.prisma.group.findMany({
-        where: { tournamentId, day },
-        include: { players: true },
-        orderBy: { startTime: 'asc' },
+        include: { user: true },
       });
-    }
 
-    const playerChunks: (typeof unassigned)[] = [];
+      if (unassigned.length === 0 && rule !== 'MANUAL_EMPTY') {
+        return this.getGroupings(tournamentId, day);
+      }
 
-    if (rule === 'CATEGORY_RANDOM') {
-      const isPro = (p: any) =>
-        Boolean(
-          p.playerType?.toUpperCase()?.includes('PRO') ||
-          p.user?.playerType?.toUpperCase()?.includes('PRO') ||
-          (p.user?.handicap === 0 &&
-            (p.user?.lastName?.includes('PRO') || p.user?.role === 'STAFF')),
-        );
-      const isCat1 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) <= 9;
-      const isCat2 = (p: any) =>
-        !isPro(p) &&
-        (p.user?.handicap ?? 0) >= 10 &&
-        (p.user?.handicap ?? 0) <= 18;
-      const isCat3 = (p: any) =>
-        !isPro(p) &&
-        (p.user?.handicap ?? 0) >= 19 &&
-        (p.user?.handicap ?? 0) <= 28;
-      const isCat4 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) >= 29;
+      const tournament = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+      });
+      const maxPlayersPerGroup = tournament?.maxPlayersPerGroup || 4;
+      const interval = tournament?.teeIntervalMinutes || 10;
+      const startType = tournament?.startType || 'TEE_TIMES';
 
-      const pros = unassigned.filter(isPro);
-      const cat1 = unassigned.filter(isCat1);
-      const cat2 = unassigned.filter(isCat2);
-      const cat3 = unassigned.filter(isCat3);
-      const cat4 = unassigned.filter(isCat4);
+      let existingGroups: any[] = [];
+      if (rule !== 'MANUAL_EMPTY') {
+        existingGroups = await this.prisma.group.findMany({
+          where: { tournamentId, day },
+          include: { players: true },
+          orderBy: { startTime: 'asc' },
+        });
+      }
 
-      // Step 1: Backfill open seats in existing groups first
-      for (const group of existingGroups) {
-        const openSlots = maxPlayersPerGroup - group.players.length;
-        if (openSlots > 0) {
-          const playersToBackfill: typeof unassigned = [];
-          for (let s = 0; s < openSlots; s++) {
-            let nextPlayer: any = null;
-            if (cat1.length > 0) nextPlayer = cat1.shift();
-            else if (cat2.length > 0) nextPlayer = cat2.shift();
-            else if (cat3.length > 0) nextPlayer = cat3.shift();
-            else if (cat4.length > 0) nextPlayer = cat4.shift();
-            else if (pros.length > 0) nextPlayer = pros.shift();
+      const playerChunks: (typeof unassigned)[] = [];
 
-            if (nextPlayer) {
-              playersToBackfill.push(nextPlayer);
+      if (rule === 'CATEGORY_RANDOM') {
+        const isPro = (p: any) =>
+          Boolean(
+            p.playerType?.toUpperCase()?.includes('PRO') ||
+              p.user?.playerType?.toUpperCase()?.includes('PRO') ||
+              (p.user?.handicap === 0 &&
+                (p.user?.lastName?.includes('PRO') ||
+                  p.user?.role === 'STAFF')),
+          );
+        const isCat1 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) <= 9;
+        const isCat2 = (p: any) =>
+          !isPro(p) &&
+          (p.user?.handicap ?? 0) >= 10 &&
+          (p.user?.handicap ?? 0) <= 18;
+        const isCat3 = (p: any) =>
+          !isPro(p) &&
+          (p.user?.handicap ?? 0) >= 19 &&
+          (p.user?.handicap ?? 0) <= 28;
+        const isCat4 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) >= 29;
+
+        const pros = unassigned.filter(isPro);
+        const cat1 = unassigned.filter(isCat1);
+        const cat2 = unassigned.filter(isCat2);
+        const cat3 = unassigned.filter(isCat3);
+        const cat4 = unassigned.filter(isCat4);
+
+        // Step 1: Backfill open seats in existing groups first
+        for (const group of existingGroups) {
+          const openSlots = maxPlayersPerGroup - group.players.length;
+          if (openSlots > 0) {
+            const playersToBackfill: typeof unassigned = [];
+            for (let s = 0; s < openSlots; s++) {
+              let nextPlayer: any = null;
+              if (cat1.length > 0) nextPlayer = cat1.shift();
+              else if (cat2.length > 0) nextPlayer = cat2.shift();
+              else if (cat3.length > 0) nextPlayer = cat3.shift();
+              else if (cat4.length > 0) nextPlayer = cat4.shift();
+              else if (pros.length > 0) nextPlayer = pros.shift();
+
+              if (nextPlayer) {
+                playersToBackfill.push(nextPlayer);
+              }
+            }
+            if (playersToBackfill.length > 0) {
+              await this.prisma.groupPlayer.createMany({
+                data: playersToBackfill.map((p) => ({
+                  groupId: group.id,
+                  registrationId: p.id,
+                })),
+              });
+              group.players.push(...playersToBackfill);
             }
           }
-          if (playersToBackfill.length > 0) {
+        }
+
+        // Step 2: Chunk remaining Pro players into new groups
+        while (pros.length > 0) {
+          const proGroup = pros.splice(0, 3);
+          if (cat1.length > 0) {
+            proGroup.push(cat1.shift()!);
+          }
+          playerChunks.push(proGroup);
+        }
+
+        // Step 3: Chunk remaining Category 1, 2, 3, and 4 players across new groups
+        const totalRemainingAmateurs =
+          cat1.length + cat2.length + cat3.length + cat4.length;
+        if (totalRemainingAmateurs > 0) {
+          const numAmateurGroups = Math.max(
+            1,
+            Math.ceil(totalRemainingAmateurs / maxPlayersPerGroup),
+          );
+          const amateurGroups: (typeof unassigned)[] = Array.from(
+            { length: numAmateurGroups },
+            () => [],
+          );
+
+          // Round 1 (Seat 1): Place 1 Category 1 into each group
+          let gIdx = 0;
+          while (
+            cat1.length > 0 &&
+            amateurGroups.some((g) => g.length === 0)
+          ) {
+            amateurGroups[gIdx % numAmateurGroups].push(cat1.shift()!);
+            gIdx++;
+          }
+
+          // Round 2 (Seat 2): Place 1 Category 2 into each group
+          gIdx = 0;
+          while (cat2.length > 0 && amateurGroups.some((g) => g.length < 2)) {
+            const targetGroup = amateurGroups[gIdx % numAmateurGroups];
+            if (targetGroup.length < 2) {
+              targetGroup.push(cat2.shift()!);
+            }
+            gIdx++;
+          }
+
+          // Round 3 (Seat 3): Place 1 Category 3 into each group
+          gIdx = 0;
+          while (cat3.length > 0 && amateurGroups.some((g) => g.length < 3)) {
+            const targetGroup = amateurGroups[gIdx % numAmateurGroups];
+            if (targetGroup.length < 3) {
+              targetGroup.push(cat3.shift()!);
+            }
+            gIdx++;
+          }
+
+          // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly
+          const remainingPool = [...cat1, ...cat2, ...cat3, ...cat4];
+          for (const player of remainingPool) {
+            const targetGroup = amateurGroups.find(
+              (g) => g.length < maxPlayersPerGroup,
+            );
+            if (targetGroup) {
+              targetGroup.push(player);
+            } else {
+              amateurGroups.push([player]);
+            }
+          }
+
+          playerChunks.push(...amateurGroups.filter((g) => g.length > 0));
+        }
+      } else if (rule === 'LEADERBOARD_REVERSE_GROSS') {
+        const scores = await this.prisma.score.findMany({
+          where: { group: { tournamentId } },
+        });
+        const playerGrossMap = new Map<string, number>();
+        for (const reg of unassigned) {
+          const pScores = scores.filter((s) => s.userId === reg.userId);
+          const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+          playerGrossMap.set(reg.userId, gross);
+        }
+        // Sort descending: highest gross score (last place) tees off first, lowest gross score (leader) tees off last
+        unassigned.sort((a, b) => {
+          const scoreA = playerGrossMap.get(a.userId) ?? 999;
+          const scoreB = playerGrossMap.get(b.userId) ?? 999;
+          return scoreB - scoreA;
+        });
+
+        // Backfill existing groups first
+        for (const group of existingGroups) {
+          const openSlots = maxPlayersPerGroup - group.players.length;
+          if (openSlots > 0 && unassigned.length > 0) {
+            const toAdd = unassigned.splice(0, openSlots);
             await this.prisma.groupPlayer.createMany({
-              data: playersToBackfill.map((p) => ({
+              data: toAdd.map((p) => ({
                 groupId: group.id,
                 registrationId: p.id,
               })),
             });
-            group.players.push(...playersToBackfill);
-          }
-        }
-      }
-
-      // Step 2: Chunk remaining Pro players into new groups
-      while (pros.length > 0) {
-        const proGroup = pros.splice(0, 3);
-        if (cat1.length > 0) {
-          proGroup.push(cat1.shift()!);
-        }
-        playerChunks.push(proGroup);
-      }
-
-      // Step 3: Chunk remaining Category 1, 2, 3, and 4 players across new groups
-      const totalRemainingAmateurs =
-        cat1.length + cat2.length + cat3.length + cat4.length;
-      if (totalRemainingAmateurs > 0) {
-        const numAmateurGroups = Math.max(
-          1,
-          Math.ceil(totalRemainingAmateurs / maxPlayersPerGroup),
-        );
-        const amateurGroups: (typeof unassigned)[] = Array.from(
-          { length: numAmateurGroups },
-          () => [],
-        );
-
-        // Round 1 (Seat 1): Place 1 Category 1 into each group
-        let gIdx = 0;
-        while (cat1.length > 0 && amateurGroups.some((g) => g.length === 0)) {
-          amateurGroups[gIdx % numAmateurGroups].push(cat1.shift()!);
-          gIdx++;
-        }
-
-        // Round 2 (Seat 2): Place 1 Category 2 into each group
-        gIdx = 0;
-        while (cat2.length > 0 && amateurGroups.some((g) => g.length < 2)) {
-          const targetGroup = amateurGroups[gIdx % numAmateurGroups];
-          if (targetGroup.length < 2) {
-            targetGroup.push(cat2.shift()!);
-          }
-          gIdx++;
-        }
-
-        // Round 3 (Seat 3): Place 1 Category 3 into each group
-        gIdx = 0;
-        while (cat3.length > 0 && amateurGroups.some((g) => g.length < 3)) {
-          const targetGroup = amateurGroups[gIdx % numAmateurGroups];
-          if (targetGroup.length < 3) {
-            targetGroup.push(cat3.shift()!);
-          }
-          gIdx++;
-        }
-
-        // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly
-        const remainingPool = [...cat1, ...cat2, ...cat3, ...cat4];
-        for (const player of remainingPool) {
-          const targetGroup = amateurGroups.find(
-            (g) => g.length < maxPlayersPerGroup,
-          );
-          if (targetGroup) {
-            targetGroup.push(player);
-          } else {
-            amateurGroups.push([player]);
+            group.players.push(...toAdd);
           }
         }
 
-        playerChunks.push(...amateurGroups.filter((g) => g.length > 0));
-      }
-    } else if (rule === 'LEADERBOARD_REVERSE_GROSS') {
-      const scores = await this.prisma.score.findMany({
-        where: { group: { tournamentId } },
-      });
-      const playerGrossMap = new Map<string, number>();
-      for (const reg of unassigned) {
-        const pScores = scores.filter((s) => s.userId === reg.userId);
-        const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
-        playerGrossMap.set(reg.userId, gross);
-      }
-      // Sort descending: highest gross score (last place) tees off first, lowest gross score (leader) tees off last
-      unassigned.sort((a, b) => {
-        const scoreA = playerGrossMap.get(a.userId) ?? 999;
-        const scoreB = playerGrossMap.get(b.userId) ?? 999;
-        return scoreB - scoreA;
-      });
-
-      // Backfill existing groups first
-      for (const group of existingGroups) {
-        const openSlots = maxPlayersPerGroup - group.players.length;
-        if (openSlots > 0 && unassigned.length > 0) {
-          const toAdd = unassigned.splice(0, openSlots);
-          await this.prisma.groupPlayer.createMany({
-            data: toAdd.map((p) => ({
-              groupId: group.id,
-              registrationId: p.id,
-            })),
-          });
-          group.players.push(...toAdd);
+        while (unassigned.length > 0) {
+          playerChunks.push(unassigned.splice(0, maxPlayersPerGroup));
         }
-      }
-
-      while (unassigned.length > 0) {
-        playerChunks.push(unassigned.splice(0, maxPlayersPerGroup));
-      }
-    } else if (rule === 'MANUAL_EMPTY') {
-      // Create empty group slots for manual assignment
-      const totalPlayers = unassigned.length;
-      const count = Math.max(1, Math.ceil(totalPlayers / maxPlayersPerGroup));
-      for (let i = 0; i < count; i++) {
-        playerChunks.push([]);
-      }
-    } else {
-      // Random
-      unassigned.sort(() => Math.random() - 0.5);
-
-      // Backfill existing groups first
-      for (const group of existingGroups) {
-        const openSlots = maxPlayersPerGroup - group.players.length;
-        if (openSlots > 0 && unassigned.length > 0) {
-          const toAdd = unassigned.splice(0, openSlots);
-          await this.prisma.groupPlayer.createMany({
-            data: toAdd.map((p) => ({
-              groupId: group.id,
-              registrationId: p.id,
-            })),
-          });
-          group.players.push(...toAdd);
+      } else if (rule === 'MANUAL_EMPTY') {
+        // Create empty group slots for manual assignment
+        const totalPlayers = unassigned.length;
+        const count = Math.max(1, Math.ceil(totalPlayers / maxPlayersPerGroup));
+        for (let i = 0; i < count; i++) {
+          playerChunks.push([]);
         }
-      }
-
-      while (unassigned.length > 0) {
-        playerChunks.push(unassigned.splice(0, maxPlayersPerGroup));
-      }
-    }
-
-    const rawTime = (tournament?.teeStartTime || '08:00').trim();
-    let startHour = 8;
-    let startMin = 0;
-    const isPM = /pm/i.test(rawTime);
-    const isAM = /am/i.test(rawTime);
-    const cleanNumbers = rawTime.replace(/[^0-9:]/g, '');
-    const [rawH, rawM] = cleanNumbers.split(':').map(Number);
-    if (!isNaN(rawH)) {
-      startHour = rawH;
-      if (isPM && startHour < 12) startHour += 12;
-      if (isAM && startHour === 12) startHour = 0;
-    }
-    if (!isNaN(rawM)) {
-      startMin = rawM;
-    }
-
-    let currentHour = startHour;
-    let currentMin = startMin;
-
-    let currentGroupIndex = 0;
-    if (existingGroups.length > 0) {
-      currentGroupIndex = existingGroups.length;
-      if (startType !== 'SHOTGUN') {
-        currentMin += interval * currentGroupIndex;
-        if (currentMin >= 60) {
-          currentHour += Math.floor(currentMin / 60);
-          currentMin = currentMin % 60;
-        }
-      }
-    }
-
-    for (const playersChunk of playerChunks) {
-      let groupName = '';
-      if (startType === 'SHOTGUN') {
-        groupName = `Hole ${currentGroupIndex + 1}`;
       } else {
-        groupName = `Flight ${currentGroupIndex + 1}`;
-      }
+        // Random
+        unassigned.sort(() => Math.random() - 0.5);
 
-      const startTime = new Date();
-      if (tournament?.startDate) {
-        const tourneyStart = new Date(tournament.startDate);
-        if (!isNaN(tourneyStart.getTime())) {
-          startTime.setUTCFullYear(
-            tourneyStart.getUTCFullYear(),
-            tourneyStart.getUTCMonth(),
-            tourneyStart.getUTCDate() + (day - 1),
-          );
+        // Backfill existing groups first
+        for (const group of existingGroups) {
+          const openSlots = maxPlayersPerGroup - group.players.length;
+          if (openSlots > 0 && unassigned.length > 0) {
+            const toAdd = unassigned.splice(0, openSlots);
+            await this.prisma.groupPlayer.createMany({
+              data: toAdd.map((p) => ({
+                groupId: group.id,
+                registrationId: p.id,
+              })),
+            });
+            group.players.push(...toAdd);
+          }
+        }
+
+        while (unassigned.length > 0) {
+          playerChunks.push(unassigned.splice(0, maxPlayersPerGroup));
         }
       }
 
-      if (startType === 'SHOTGUN') {
-        startTime.setUTCHours(startHour, startMin, 0, 0);
-      } else {
-        startTime.setUTCHours(currentHour, currentMin, 0, 0);
+      const rawTime = (tournament?.teeStartTime || '08:00').trim();
+      let startHour = 8;
+      let startMin = 0;
+      const isPM = /pm/i.test(rawTime);
+      const isAM = /am/i.test(rawTime);
+      const cleanNumbers = rawTime.replace(/[^0-9:]/g, '');
+      const [rawH, rawM] = cleanNumbers.split(':').map(Number);
+      if (!isNaN(rawH)) {
+        startHour = rawH;
+        if (isPM && startHour < 12) startHour += 12;
+        if (isAM && startHour === 12) startHour = 0;
+      }
+      if (!isNaN(rawM)) {
+        startMin = rawM;
       }
 
-      const group = await this.prisma.group.create({
-        data: {
-          tournamentId,
-          day,
-          name: groupName,
-          startTime,
-        },
-      });
+      let currentHour = startHour;
+      let currentMin = startMin;
 
-      if (playersChunk.length > 0) {
-        await this.prisma.groupPlayer.createMany({
-          data: playersChunk.map((p) => ({
-            groupId: group.id,
-            registrationId: p.id,
-          })),
+      let currentGroupIndex = 0;
+      if (existingGroups.length > 0) {
+        currentGroupIndex = existingGroups.length;
+        if (startType !== 'SHOTGUN') {
+          currentMin += interval * currentGroupIndex;
+          if (currentMin >= 60) {
+            currentHour += Math.floor(currentMin / 60);
+            currentMin = currentMin % 60;
+          }
+        }
+      }
+
+      for (const playersChunk of playerChunks) {
+        let groupName = '';
+        if (startType === 'SHOTGUN') {
+          groupName = `Hole ${currentGroupIndex + 1}`;
+        } else {
+          groupName = `Flight ${currentGroupIndex + 1}`;
+        }
+
+        const startTime = new Date();
+        if (tournament?.startDate) {
+          const tourneyStart = new Date(tournament.startDate);
+          if (!isNaN(tourneyStart.getTime())) {
+            startTime.setUTCFullYear(
+              tourneyStart.getUTCFullYear(),
+              tourneyStart.getUTCMonth(),
+              tourneyStart.getUTCDate() + (day - 1),
+            );
+          }
+        }
+
+        if (startType === 'SHOTGUN') {
+          startTime.setUTCHours(startHour, startMin, 0, 0);
+        } else {
+          startTime.setUTCHours(currentHour, currentMin, 0, 0);
+        }
+
+        const group = await this.prisma.group.create({
+          data: {
+            tournamentId,
+            day,
+            name: groupName,
+            startTime,
+          },
         });
-      }
 
-      if (startType !== 'SHOTGUN') {
-        currentMin += interval;
-        if (currentMin >= 60) {
-          currentHour += Math.floor(currentMin / 60);
-          currentMin = currentMin % 60;
+        if (playersChunk.length > 0) {
+          await this.prisma.groupPlayer.createMany({
+            data: playersChunk.map((p) => ({
+              groupId: group.id,
+              registrationId: p.id,
+            })),
+          });
         }
+
+        if (startType !== 'SHOTGUN') {
+          currentMin += interval;
+          if (currentMin >= 60) {
+            currentHour += Math.floor(currentMin / 60);
+            currentMin = currentMin % 60;
+          }
+        }
+
+        currentGroupIndex++;
       }
 
-      currentGroupIndex++;
-    }
-
-    return this.getGroupings(tournamentId, day);
+      return this.getGroupings(tournamentId, day);
+    });
   }
 }

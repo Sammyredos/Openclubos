@@ -22,6 +22,7 @@ const MAX_PAGE_SIZE = 10000;
 export class ScoresService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ScoresService.name);
   private redisClient: RedisClientType;
+  private readonly scorecardLocks = new Map<string, Promise<any>>();
 
   constructor(
     private prisma: PrismaService,
@@ -29,6 +30,26 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private leaderboardGateway: LeaderboardGateway,
     private configService: ConfigService,
   ) {}
+
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.scorecardLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => current);
+    this.scorecardLocks.set(key, tail);
+
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.scorecardLocks.get(key) === tail) {
+        this.scorecardLocks.delete(key);
+      }
+    }
+  }
 
   async onModuleInit() {
     const cacheUrl =
@@ -78,107 +99,148 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException('You can only enter your own scores');
     }
 
-    if (groupId) {
-      const group = await this.prisma.group.findUnique({
-        where: { id: groupId },
-        select: { tournamentId: true },
-      });
-      if (!group) throw new NotFoundException('Group not found');
-
-      const registration = await this.prisma.registration.findUnique({
-        where: {
-          userId_tournamentId: {
-            userId: targetUserId,
-            tournamentId: group.tournamentId,
-          },
-        },
-        select: { status: true },
-      });
-
-      if (registration && String(registration.status) === 'DISQUALIFIED') {
-        throw new ForbiddenException(
-          'Player is disqualified for this tournament',
-        );
-      }
-    }
-
-    // Check if score already exists and its status
-    const existingScore = await this.prisma.score.findFirst({
-      where: {
-        userId: targetUserId,
-        holeId,
-        groupId: groupId || null,
-      },
-    });
-
-    // Fetch hole details for sequence number and tournament reference
-    const hole = await this.prisma.hole.findUnique({
-      where: { id: holeId },
-      include: { course: true },
-    });
-    if (!hole) throw new NotFoundException('Hole not found');
-
-    const holeNumber = hole.number;
-    let tournamentId = 'unassigned';
-    if (groupId) {
-      const group = await this.prisma.group.findUnique({
-        where: { id: groupId },
-        select: { tournamentId: true },
-      });
-      if (group) tournamentId = group.tournamentId;
-    }
-
-    // Determine previous hole's integrity hash
-    let previousHash = 'GENESIS';
-    if (holeNumber > 1) {
-      const prevHole = await this.prisma.hole.findFirst({
-        where: { courseId: hole.courseId, number: holeNumber - 1 },
-      });
-      if (prevHole) {
-        const prevScore = await this.prisma.score.findFirst({
-          where: {
-            userId: targetUserId,
-            holeId: prevHole.id,
-            groupId: groupId || null,
-          },
+    const lockKey = `scorecard:${targetUserId}:${groupId || 'nogroup'}`;
+    return this.withLock(lockKey, async () => {
+      let tournamentId = 'unassigned';
+      if (groupId) {
+        const group = await this.prisma.group.findUnique({
+          where: { id: groupId },
+          select: { tournamentId: true },
         });
-        if (prevScore?.integrityHash) {
-          previousHash = prevScore.integrityHash;
+        if (!group) throw new NotFoundException('Group not found');
+        tournamentId = group.tournamentId;
+
+        const registration = await this.prisma.registration.findUnique({
+          where: {
+            userId_tournamentId: {
+              userId: targetUserId,
+              tournamentId: group.tournamentId,
+            },
+          },
+          select: { status: true },
+        });
+
+        if (registration && String(registration.status) === 'DISQUALIFIED') {
+          throw new ForbiddenException(
+            'Player is disqualified for this tournament',
+          );
         }
       }
-    }
 
-    const recordedAt = new Date();
-    const integrityHash = this.calculateScoreHash({
-      tournamentId,
-      userId: targetUserId,
-      holeNumber,
-      strokes,
-      putts,
-      points,
-      markerId: null,
-      recordedAt,
-      previousHash,
-    });
+      // Check if score already exists and its status
+      const existingScore = await this.prisma.score.findFirst({
+        where: {
+          userId: targetUserId,
+          holeId,
+          groupId: groupId || null,
+        },
+      });
 
-    if (existingScore) {
-      // If confirmed or locked, only admin can edit
-      if (
-        existingScore.status !== ScoreStatus.ENTERED &&
-        currentUser.role !== UserRole.SUPER_ADMIN &&
-        currentUser.role !== UserRole.CLUB_ADMIN
-      ) {
-        throw new ForbiddenException(
-          'This score is locked and cannot be modified',
-        );
+      // Fetch hole details for sequence number and tournament reference
+      const hole = await this.prisma.hole.findUnique({
+        where: { id: holeId },
+        include: { course: true },
+      });
+      if (!hole) throw new NotFoundException('Hole not found');
+
+      // Idempotent short-circuit: if the exact same score payload is retried (e.g. spotty course network
+      // or offline queue flush), return the existing record without mutating recordedAt or integrityHash,
+      // preserving the SHA-256 cryptographic chain for any subsequent holes.
+      if (existingScore) {
+        const isIdenticalPayload =
+          existingScore.strokes === strokes &&
+          (existingScore.putts ?? null) === (putts ?? null) &&
+          (existingScore.points ?? null) === (points ?? null);
+
+        if (isIdenticalPayload) {
+          return existingScore;
+        }
+
+        // If confirmed or locked, only admin can edit to a different value
+        if (
+          existingScore.status !== ScoreStatus.ENTERED &&
+          currentUser.role !== UserRole.SUPER_ADMIN &&
+          currentUser.role !== UserRole.CLUB_ADMIN
+        ) {
+          throw new ForbiddenException(
+            'This score is locked and cannot be modified',
+          );
+        }
       }
 
-      const updatedScore = await this.prisma.score.update({
-        where: { id: existingScore.id },
+      const holeNumber = hole.number;
+
+      // Determine previous hole's integrity hash
+      let previousHash = 'GENESIS';
+      if (holeNumber > 1) {
+        const prevHole = await this.prisma.hole.findFirst({
+          where: { courseId: hole.courseId, number: holeNumber - 1 },
+        });
+        if (prevHole) {
+          const prevScore = await this.prisma.score.findFirst({
+            where: {
+              userId: targetUserId,
+              holeId: prevHole.id,
+              groupId: groupId || null,
+            },
+          });
+          if (prevScore?.integrityHash) {
+            previousHash = prevScore.integrityHash;
+          }
+        }
+      }
+
+      const recordedAt = new Date();
+      const markerId = existingScore?.markerId ?? null;
+      const integrityHash = this.calculateScoreHash({
+        tournamentId,
+        userId: targetUserId,
+        holeNumber,
+        strokes,
+        putts,
+        points,
+        markerId,
+        recordedAt,
+        previousHash,
+      });
+
+      if (existingScore) {
+        const updatedScore = await this.prisma.score.update({
+          where: { id: existingScore.id },
+          data: {
+            strokes,
+            putts,
+            points,
+            recordedAt,
+            integrityHash,
+            previousHash,
+            sequenceNumber: holeNumber,
+          },
+        });
+
+        await this.rechainSubsequentScores(
+          tournamentId,
+          targetUserId,
+          groupId || null,
+          holeNumber,
+          integrityHash,
+        );
+
+        if (groupId) {
+          await this.reconcileLeaderboard(tournamentId);
+        }
+        return updatedScore;
+      }
+
+      const newScore = await this.prisma.score.create({
         data: {
           strokes,
           putts,
           points,
+          userId: targetUserId,
+          holeId,
+          groupId,
+          status: ScoreStatus.ENTERED,
           recordedAt,
           integrityHash,
           previousHash,
@@ -186,33 +248,96 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         },
       });
 
+      await this.rechainSubsequentScores(
+        tournamentId,
+        targetUserId,
+        groupId || null,
+        holeNumber,
+        integrityHash,
+      );
+
       if (groupId) {
         await this.reconcileLeaderboard(tournamentId);
       }
-      return updatedScore;
-    }
 
-    const newScore = await this.prisma.score.create({
-      data: {
-        strokes,
-        putts,
-        points,
-        userId: targetUserId,
-        holeId,
-        groupId,
-        status: ScoreStatus.ENTERED,
-        recordedAt,
-        integrityHash,
-        previousHash,
-        sequenceNumber: holeNumber,
+      return newScore;
+    });
+  }
+
+  /**
+   * Re-chains subsequent holes on a player's scorecard when an earlier hole is legitimately
+   * corrected or arrives out-of-order from an offline sync queue, keeping the SHA-256 chain valid.
+   */
+  private async rechainSubsequentScores(
+    tournamentId: string,
+    userId: string,
+    groupId: string | null,
+    modifiedHoleNumber: number,
+    modifiedHoleIntegrityHash: string,
+  ) {
+    const allScores = await this.prisma.score.findMany({
+      where: {
+        userId,
+        groupId: groupId || undefined,
+      },
+      include: {
+        hole: true,
+      },
+      orderBy: {
+        hole: { number: 'asc' },
       },
     });
 
-    if (groupId) {
-      await this.reconcileLeaderboard(tournamentId);
+    if (!Array.isArray(allScores) || allScores.length === 0) {
+      return;
     }
 
-    return newScore;
+    const subsequentScores = allScores.filter(
+      (s) => s.hole && s.hole.number > modifiedHoleNumber,
+    );
+    if (subsequentScores.length === 0) {
+      return;
+    }
+
+    let runningPrevHash = modifiedHoleIntegrityHash;
+    let prevHoleNum = modifiedHoleNumber;
+
+    for (const subScore of subsequentScores) {
+      const holeNum = subScore.hole.number;
+      // Only link directly if consecutive or continuing the scorecard sequence
+      const expectedPrevHash =
+        holeNum === prevHoleNum + 1
+          ? runningPrevHash
+          : subScore.previousHash || runningPrevHash;
+
+      const recomputedHash = this.calculateScoreHash({
+        tournamentId,
+        userId,
+        holeNumber: holeNum,
+        strokes: subScore.strokes,
+        putts: subScore.putts,
+        points: subScore.points,
+        markerId: subScore.markerId,
+        recordedAt: subScore.recordedAt,
+        previousHash: expectedPrevHash,
+      });
+
+      if (
+        subScore.previousHash !== expectedPrevHash ||
+        subScore.integrityHash !== recomputedHash
+      ) {
+        await this.prisma.score.update({
+          where: { id: subScore.id },
+          data: {
+            previousHash: expectedPrevHash,
+            integrityHash: recomputedHash,
+          },
+        });
+      }
+
+      runningPrevHash = recomputedHash;
+      prevHoleNum = holeNum;
+    }
   }
 
   calculateScoreHash(data: {
@@ -312,62 +437,180 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   async confirmScore(id: string, markerUser: any) {
-    const score = await this.prisma.score.findUnique({
-      where: { id },
-      include: { group: true, hole: { select: { number: true } } },
-    });
+    return this.withLock(`score-confirm:${id}`, async () => {
+      const score = await this.prisma.score.findUnique({
+        where: { id },
+        include: { group: true, hole: { select: { number: true } } },
+      });
 
-    if (!score) {
-      throw new NotFoundException('Score not found');
-    }
+      if (!score) {
+        throw new NotFoundException('Score not found');
+      }
 
-    // Validation: Marker must not be the player themselves
-    if (
-      score.userId === markerUser.userId &&
-      markerUser.role !== UserRole.SUPER_ADMIN
-    ) {
-      throw new BadRequestException('You cannot confirm your own score');
-    }
+      // Validation: Marker must not be the player themselves
+      if (
+        score.userId === markerUser.userId &&
+        markerUser.role !== UserRole.SUPER_ADMIN
+      ) {
+        throw new BadRequestException('You cannot confirm your own score');
+      }
 
-    const updated = await this.prisma.score.update({
-      where: { id },
-      data: {
-        status: ScoreStatus.CONFIRMED,
-        markerId: markerUser.userId,
-        confirmedAt: new Date(),
-      },
-    });
+      // Idempotent short-circuit: if already confirmed or locked, return without sending duplicate emails
+      if (
+        score.status === ScoreStatus.CONFIRMED ||
+        score.status === ScoreStatus.LOCKED
+      ) {
+        return score;
+      }
 
-    // Queue score confirmed email to the player
-    const player = await this.prisma.user.findUnique({
-      where: { id: score.userId },
-      select: { email: true, firstName: true },
-    });
-    if (player?.email) {
-      this.jobsService
-        .queueEmail('SCORE_CONFIRMED', player.email, {
-          firstName: player.firstName,
-          holeNumber: score.hole?.number || 'N/A',
-        })
-        .catch((err) => {
-          console.error('Failed to queue scoreConfirmed email:', err);
+      const scorecardLockKey = `scorecard:${score.userId}:${score.groupId || 'nogroup'}`;
+      return this.withLock(scorecardLockKey, async () => {
+        const tournamentId = score.group?.tournamentId || 'unassigned';
+        const holeNumber = score.hole?.number || score.sequenceNumber || 1;
+        const previousHash = score.previousHash || 'GENESIS';
+        const updatedIntegrityHash = score.recordedAt
+          ? this.calculateScoreHash({
+              tournamentId,
+              userId: score.userId,
+              holeNumber,
+              strokes: score.strokes,
+              putts: score.putts,
+              points: score.points,
+              markerId: markerUser.userId,
+              recordedAt: score.recordedAt,
+              previousHash,
+            })
+          : score.integrityHash;
+
+        const updated = await this.prisma.score.update({
+          where: { id },
+          data: {
+            status: ScoreStatus.CONFIRMED,
+            markerId: markerUser.userId,
+            confirmedAt: new Date(),
+            ...(updatedIntegrityHash
+              ? { integrityHash: updatedIntegrityHash }
+              : {}),
+          },
         });
-    }
 
-    if (score.groupId && score.group?.tournamentId) {
-      await this.reconcileLeaderboard(score.group.tournamentId);
-    }
+        if (updatedIntegrityHash) {
+          await this.rechainSubsequentScores(
+            tournamentId,
+            score.userId,
+            score.groupId || null,
+            holeNumber,
+            updatedIntegrityHash,
+          );
+        }
 
-    return updated;
+        // Queue score confirmed email to the player
+        const player = await this.prisma.user.findUnique({
+          where: { id: score.userId },
+          select: { email: true, firstName: true },
+        });
+        if (player?.email) {
+          this.jobsService
+            .queueEmail('SCORE_CONFIRMED', player.email, {
+              firstName: player.firstName,
+              holeNumber: score.hole?.number || 'N/A',
+            })
+            .catch((err) => {
+              console.error('Failed to queue scoreConfirmed email:', err);
+            });
+        }
+
+        if (score.groupId && score.group?.tournamentId) {
+          await this.reconcileLeaderboard(score.group.tournamentId);
+        }
+
+        return updated;
+      });
+    });
   }
 
   async adminOverride(id: string, updateData: any) {
-    return this.prisma.score.update({
-      where: { id },
-      data: {
-        ...updateData,
-        status: ScoreStatus.LOCKED, // Optionally lock after admin override
-      },
+    return this.withLock(`score-override:${id}`, async () => {
+      const existing = await this.prisma.score.findUnique({
+        where: { id },
+        include: { group: true, hole: { select: { number: true } } },
+      });
+
+      if (!existing) {
+        return this.prisma.score.update({
+          where: { id },
+          data: {
+            ...updateData,
+            status: ScoreStatus.LOCKED,
+          },
+        });
+      }
+
+      const isIdentical =
+        existing.status === ScoreStatus.LOCKED &&
+        (updateData.strokes === undefined ||
+          updateData.strokes === existing.strokes) &&
+        (updateData.putts === undefined ||
+          updateData.putts === existing.putts) &&
+        (updateData.points === undefined ||
+          updateData.points === existing.points);
+
+      if (isIdentical) {
+        return existing;
+      }
+
+      const scorecardLockKey = `scorecard:${existing.userId}:${existing.groupId || 'nogroup'}`;
+      return this.withLock(scorecardLockKey, async () => {
+        const tournamentId = existing.group?.tournamentId || 'unassigned';
+        const holeNumber =
+          existing.hole?.number || existing.sequenceNumber || 1;
+        const previousHash = existing.previousHash || 'GENESIS';
+        const nextStrokes = updateData.strokes ?? existing.strokes;
+        const nextPutts =
+          updateData.putts !== undefined ? updateData.putts : existing.putts;
+        const nextPoints =
+          updateData.points !== undefined ? updateData.points : existing.points;
+        const nextMarkerId =
+          updateData.markerId !== undefined
+            ? updateData.markerId
+            : existing.markerId;
+        const recordedAt = existing.recordedAt || new Date();
+
+        const updatedIntegrityHash = this.calculateScoreHash({
+          tournamentId,
+          userId: existing.userId,
+          holeNumber,
+          strokes: nextStrokes,
+          putts: nextPutts,
+          points: nextPoints,
+          markerId: nextMarkerId,
+          recordedAt,
+          previousHash,
+        });
+
+        const updated = await this.prisma.score.update({
+          where: { id },
+          data: {
+            ...updateData,
+            status: ScoreStatus.LOCKED,
+            integrityHash: updatedIntegrityHash,
+          },
+        });
+
+        await this.rechainSubsequentScores(
+          tournamentId,
+          existing.userId,
+          existing.groupId || null,
+          holeNumber,
+          updatedIntegrityHash,
+        );
+
+        if (existing.groupId && existing.group?.tournamentId) {
+          await this.reconcileLeaderboard(existing.group.tournamentId);
+        }
+
+        return updated;
+      });
     });
   }
 
@@ -554,90 +797,92 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   ) {
     const userId = user.userId || user.id;
 
-    // Find player registration for the tournament
-    const registration = await this.prisma.registration.findUnique({
-      where: {
-        userId_tournamentId: {
-          userId,
-          tournamentId,
-        },
-      },
-      include: {
-        tournament: { select: { id: true, name: true, clubId: true } },
-      },
-    });
-
-    if (!registration) {
-      throw new NotFoundException(
-        'Registration for this tournament was not found',
-      );
-    }
-
-    if (registration.status === RegistrationStatus.DISQUALIFIED) {
-      return {
-        success: true,
-        message:
-          'Player is already withdrawn or disqualified from this tournament',
-        status: registration.status,
-      };
-    }
-
-    // Count how many holes player completed
-    const completedHolesCount = await this.prisma.score.count({
-      where: {
-        userId,
-        group: { tournamentId },
-      },
-    });
-
-    // Update status to DISQUALIFIED
-    const updatedRegistration = await this.prisma.registration.update({
-      where: { id: registration.id },
-      data: {
-        status: RegistrationStatus.DISQUALIFIED,
-      },
-    });
-
-    // Record immutable audit log
-    try {
-      await this.prisma.auditLog.create({
-        data: {
-          userId,
-          action: 'TOURNAMENT_ROUND_FORFEIT',
-          resource: `Registration:${registration.id}`,
-          before: {
-            status: registration.status,
-          },
-          after: {
-            status: RegistrationStatus.DISQUALIFIED,
+    return this.withLock(`forfeit:${tournamentId}:${userId}`, async () => {
+      // Find player registration for the tournament
+      const registration = await this.prisma.registration.findUnique({
+        where: {
+          userId_tournamentId: {
+            userId,
             tournamentId,
-            tournamentName: registration.tournament?.name || 'Tournament',
-            reason: reason || 'Player self-forfeited round mid-match',
-            thruHoles: completedHolesCount,
           },
+        },
+        include: {
+          tournament: { select: { id: true, name: true, clubId: true } },
         },
       });
-    } catch (auditErr: any) {
-      this.logger.warn(
-        `Failed to write forfeit audit log: ${auditErr.message}`,
-      );
-    }
 
-    // Trigger real-time leaderboard reconciliation & WebSocket broadcast
-    try {
-      await this.reconcileLeaderboard(tournamentId);
-    } catch (reconcileErr: any) {
-      this.logger.warn(
-        `Failed to reconcile leaderboard after forfeit: ${reconcileErr.message}`,
-      );
-    }
+      if (!registration) {
+        throw new NotFoundException(
+          'Registration for this tournament was not found',
+        );
+      }
 
-    return {
-      success: true,
-      message: 'Successfully withdrawn from tournament round',
-      status: updatedRegistration.status,
-      thruHoles: completedHolesCount,
-    };
+      if (registration.status === RegistrationStatus.DISQUALIFIED) {
+        return {
+          success: true,
+          message:
+            'Player is already withdrawn or disqualified from this tournament',
+          status: registration.status,
+        };
+      }
+
+      // Count how many holes player completed
+      const completedHolesCount = await this.prisma.score.count({
+        where: {
+          userId,
+          group: { tournamentId },
+        },
+      });
+
+      // Update status to DISQUALIFIED
+      const updatedRegistration = await this.prisma.registration.update({
+        where: { id: registration.id },
+        data: {
+          status: RegistrationStatus.DISQUALIFIED,
+        },
+      });
+
+      // Record immutable audit log
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            userId,
+            action: 'TOURNAMENT_ROUND_FORFEIT',
+            resource: `Registration:${registration.id}`,
+            before: {
+              status: registration.status,
+            },
+            after: {
+              status: RegistrationStatus.DISQUALIFIED,
+              tournamentId,
+              tournamentName: registration.tournament?.name || 'Tournament',
+              reason: reason || 'Player self-forfeited round mid-match',
+              thruHoles: completedHolesCount,
+            },
+          },
+        });
+      } catch (auditErr: any) {
+        this.logger.warn(
+          `Failed to write forfeit audit log: ${auditErr.message}`,
+        );
+      }
+
+      // Trigger real-time leaderboard reconciliation & WebSocket broadcast
+      try {
+        await this.reconcileLeaderboard(tournamentId);
+      } catch (reconcileErr: any) {
+        this.logger.warn(
+          `Failed to reconcile leaderboard after forfeit: ${reconcileErr.message}`,
+        );
+      }
+
+      return {
+        success: true,
+        message: 'Successfully withdrawn from tournament round',
+        status: updatedRegistration.status,
+        thruHoles: completedHolesCount,
+      };
+    });
   }
 
   /**

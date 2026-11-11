@@ -23,4 +23,8 @@ export class RegisterTournamentDto {
   @IsString()
   @IsOptional()
   paymentStatus?: string;
+
+  @IsString()
+  @IsOptional()
+  idempotencyKey?: string;
 }

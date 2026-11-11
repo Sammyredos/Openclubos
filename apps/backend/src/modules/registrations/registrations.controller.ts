@@ -27,6 +27,11 @@ export class RegistrationsController {
 
   @Post()
   register(@Request() req: any, @Body() dto: RegisterTournamentDto) {
+    const headerKey =
+      req.headers?.['x-idempotency-key'] || req.headers?.['idempotency-key'];
+    if (headerKey && !dto.idempotencyKey) {
+      dto.idempotencyKey = String(headerKey);
+    }
     const role = req.user?.role as UserRole;
     const isAdmin =
       role === UserRole.SUPER_ADMIN ||
@@ -140,6 +145,7 @@ export class RegistrationsController {
     @Request() req: any,
     @Param('id') id: string,
     @Body('delta') delta: number,
+    @Body('idempotencyKey') bodyIdempotencyKey?: string,
   ) {
     const registration = await this.registrationsService.findOne(id);
     const role = req.user?.role as UserRole;
@@ -153,7 +159,15 @@ export class RegistrationsController {
         'You do not have access to this registration',
       );
     }
-    return this.registrationsService.addStrokes(id, Number(delta));
+    const idempotencyKey =
+      bodyIdempotencyKey ||
+      req.headers?.['x-idempotency-key'] ||
+      req.headers?.['idempotency-key'];
+    return this.registrationsService.addStrokes(
+      id,
+      Number(delta),
+      idempotencyKey ? String(idempotencyKey) : undefined,
+    );
   }
 
   @Patch(':id/strokes/clear')

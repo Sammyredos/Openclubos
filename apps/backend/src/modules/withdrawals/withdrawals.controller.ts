@@ -101,6 +101,11 @@ export class WithdrawalsController {
   @Post('request')
   @Roles(UserRole.CLUB_ADMIN, UserRole.MANAGER)
   requestWithdrawal(@Request() req: any, @Body() dto: RequestWithdrawalDto) {
+    const headerKey =
+      req.headers?.['x-idempotency-key'] || req.headers?.['idempotency-key'];
+    if (headerKey && !dto.idempotencyKey) {
+      dto.idempotencyKey = String(headerKey);
+    }
     return this.withdrawalsService.requestWithdrawal(
       req.user.id,
       req.user.clubId,
@@ -115,6 +120,11 @@ export class WithdrawalsController {
     @Param('id') id: string,
     @Body() dto: ApproveWithdrawalDto,
   ) {
+    const headerKey =
+      req.headers?.['x-idempotency-key'] || req.headers?.['idempotency-key'];
+    if (headerKey && !dto.idempotencyKey) {
+      dto.idempotencyKey = String(headerKey);
+    }
     return this.withdrawalsService.approveWithdrawal(req.user.id, id, dto);
   }
 

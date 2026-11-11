@@ -7,8 +7,29 @@ import { ReportActionDto } from './dto/report-action.dto';
 @Injectable()
 export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
+  private readonly reportLocks = new Map<string, Promise<any>>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.reportLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => current);
+    this.reportLocks.set(key, tail);
+
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.reportLocks.get(key) === tail) {
+        this.reportLocks.delete(key);
+      }
+    }
+  }
 
   /**
    * Creates an infraction report filed against a golfer.
@@ -111,34 +132,67 @@ export class ReportsService {
         ? String(reported.handicap)
         : '0.0');
 
-    // 3. Persist Report to Database without generating synthetic accounts
-    const userReport = await this.prisma.userReport.create({
-      data: {
-        reporterId,
-        reportedId,
-        reportedName,
-        reportedClub,
-        reportedHcp,
-        reporterName,
-        reporterEmail,
-        reason: dto.reason || 'Unspecified Infraction',
-        details: dto.details || null,
-        status: ReportStatus.PENDING,
-      },
-      include: {
-        reporter: true,
-        reported: {
+    const reasonText = dto.reason || 'Unspecified Infraction';
+    const detailsText = dto.details || null;
+    const lockKey = `report:${reporterId || reporterName}:${reportedId || reportedName}:${reasonText}`;
+
+    return this.withLock(lockKey, async () => {
+      // Idempotency check: prevent duplicate pending reports from rapid double-submissions within 60 seconds
+      const sixtySecondsAgo = new Date(Date.now() - 60_000);
+      if (this.prisma.userReport?.findFirst) {
+        const recentDuplicate = await this.prisma.userReport.findFirst({
+          where: {
+            reporterId,
+            reportedId,
+            reportedName,
+            reason: reasonText,
+            details: detailsText,
+            status: ReportStatus.PENDING,
+            createdAt: { gte: sixtySecondsAgo },
+          },
           include: {
-            club: true,
+            reporter: true,
+            reported: {
+              include: {
+                club: true,
+              },
+            },
+          },
+        });
+        if (recentDuplicate) {
+          return this.formatReport(recentDuplicate, dto);
+        }
+      }
+
+      // 3. Persist Report to Database without generating synthetic accounts
+      const userReport = await this.prisma.userReport.create({
+        data: {
+          reporterId,
+          reportedId,
+          reportedName,
+          reportedClub,
+          reportedHcp,
+          reporterName,
+          reporterEmail,
+          reason: reasonText,
+          details: detailsText,
+          status: ReportStatus.PENDING,
+        },
+        include: {
+          reporter: true,
+          reported: {
+            include: {
+              club: true,
+            },
           },
         },
-      },
-    });
+      });
 
-    this.logger.log(
-      `Report successfully created: id=${userReport.id}, reportedId=${reportedId || 'unlinked'}`,
-    );
-    return this.formatReport(userReport, dto);
+      this.logger.log(
+        `Report successfully created: id=${userReport.id}, reportedId=${reportedId || 'unlinked'}`,
+      );
+      return this.formatReport(userReport, dto);
+    });
   }
 
   /**
@@ -170,52 +224,68 @@ export class ReportsService {
    * Executes a moderation action on a report (SUSPEND, WARN, DISMISS).
    */
   async executeAction(reportId: string, dto: ReportActionDto, reqUser?: any) {
-    const report = await this.prisma.userReport.findUnique({
-      where: { id: reportId },
-      include: { reported: true },
-    });
-
-    if (!report) {
-      throw new NotFoundException(`Report with ID ${reportId} not found`);
-    }
-
-    if (dto.action === 'SUSPEND') {
-      if (report.reportedId) {
-        await this.prisma.user.update({
-          where: { id: report.reportedId },
-          data: { status: MemberStatus.SUSPENDED },
-        });
-        this.logger.log(
-          `Suspended user ${report.reportedId} per report ${report.id}`,
-        );
-      } else {
-        this.logger.log(
-          `Action SUSPEND recorded on report ${report.id} for unlinked golfer (${report.reportedName || 'unregistered'})`,
-        );
-      }
-    }
-
-    const targetStatus =
-      dto.action === 'DISMISS' ? ReportStatus.DISMISSED : ReportStatus.RESOLVED;
-
-    const updated = await this.prisma.userReport.update({
-      where: { id: reportId },
-      data: {
-        status: targetStatus,
-        actionTaken: dto.action,
-        actionNotes: dto.notes || null,
-        resolvedAt: new Date(),
-        resolvedBy: reqUser?.email || reqUser?.id || 'Super Admin',
-      },
-      include: {
-        reporter: true,
-        reported: {
-          include: { club: true },
+    return this.withLock(`report-action:${reportId}`, async () => {
+      const report = await this.prisma.userReport.findUnique({
+        where: { id: reportId },
+        include: {
+          reporter: true,
+          reported: {
+            include: { club: true },
+          },
         },
-      },
-    });
+      });
 
-    return this.formatReport(updated);
+      if (!report) {
+        throw new NotFoundException(`Report with ID ${reportId} not found`);
+      }
+
+      const targetStatus =
+        dto.action === 'DISMISS'
+          ? ReportStatus.DISMISSED
+          : ReportStatus.RESOLVED;
+
+      if (
+        report.status === targetStatus &&
+        report.actionTaken === dto.action
+      ) {
+        return this.formatReport(report);
+      }
+
+      if (dto.action === 'SUSPEND') {
+        if (report.reportedId) {
+          await this.prisma.user.update({
+            where: { id: report.reportedId },
+            data: { status: MemberStatus.SUSPENDED },
+          });
+          this.logger.log(
+            `Suspended user ${report.reportedId} per report ${report.id}`,
+          );
+        } else {
+          this.logger.log(
+            `Action SUSPEND recorded on report ${report.id} for unlinked golfer (${report.reportedName || 'unregistered'})`,
+          );
+        }
+      }
+
+      const updated = await this.prisma.userReport.update({
+        where: { id: reportId },
+        data: {
+          status: targetStatus,
+          actionTaken: dto.action,
+          actionNotes: dto.notes || null,
+          resolvedAt: new Date(),
+          resolvedBy: reqUser?.email || reqUser?.id || 'Super Admin',
+        },
+        include: {
+          reporter: true,
+          reported: {
+            include: { club: true },
+          },
+        },
+      });
+
+      return this.formatReport(updated);
+    });
   }
 
   /**

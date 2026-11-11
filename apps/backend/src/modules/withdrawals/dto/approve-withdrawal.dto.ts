@@ -8,4 +8,8 @@ export class ApproveWithdrawalDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsString()
+  idempotencyKey?: string;
 }

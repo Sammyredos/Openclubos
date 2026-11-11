@@ -26,6 +26,11 @@ export class ScoresController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   upsert(@Request() req: any, @Body() createScoreDto: CreateScoreDto) {
+    const headerKey =
+      req.headers?.['x-idempotency-key'] || req.headers?.['idempotency-key'];
+    if (headerKey && !createScoreDto.idempotencyKey) {
+      createScoreDto.idempotencyKey = String(headerKey);
+    }
     return this.scoresService.upsertScore(createScoreDto, req.user);
   }
 

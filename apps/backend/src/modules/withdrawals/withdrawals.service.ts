@@ -25,6 +25,7 @@ import { ResolveAccountDto } from './dto/resolve-account.dto';
 @Injectable()
 export class WithdrawalsService {
   private readonly logger = new Logger(WithdrawalsService.name);
+  private readonly activeLocks = new Map<string, Promise<any>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -32,6 +33,30 @@ export class WithdrawalsService {
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  /**
+   * Serializes concurrent mutations targeting the same wallet or withdrawal entity
+   * to prevent read-then-write race conditions.
+   */
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.activeLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chain = previous.then(() => current);
+    this.activeLocks.set(key, chain);
+
+    try {
+      await previous;
+      return await fn();
+    } finally {
+      release();
+      if (this.activeLocks.get(key) === chain) {
+        this.activeLocks.delete(key);
+      }
+    }
+  }
 
   /**
    * Retrieves and dynamically reconciles a club's wallet with real tournament entry fees and settled payouts.
@@ -281,143 +306,220 @@ export class WithdrawalsService {
       );
     }
 
-    const wallet = await this.getWallet(clubId);
-    if (wallet.availableBalance < dto.amount) {
-      throw new BadRequestException(
-        `Insufficient available balance. You have ₦${wallet.availableBalance.toLocaleString()} available.`,
-      );
-    }
+    return this.withLock(`wallet:${clubId}`, async () => {
+      // Resolve bank account details
+      let bankName = dto.bankName;
+      let accountNumber = dto.accountNumber;
+      let accountName = dto.accountName;
 
-    // Resolve bank account details
-    let bankName = dto.bankName;
-    let accountNumber = dto.accountNumber;
-    let accountName = dto.accountName;
-
-    if (dto.bankAccountId) {
-      const savedAccount = await this.prisma.clubBankAccount.findUnique({
-        where: { id: dto.bankAccountId },
-      });
-      if (savedAccount) {
-        bankName = savedAccount.bankName;
-        accountNumber = savedAccount.accountNumber;
-        accountName = savedAccount.accountName;
+      if (dto.bankAccountId) {
+        const savedAccount = await this.prisma.clubBankAccount.findUnique({
+          where: { id: dto.bankAccountId },
+        });
+        if (savedAccount) {
+          bankName = savedAccount.bankName;
+          accountNumber = savedAccount.accountNumber;
+          accountName = savedAccount.accountName;
+        }
       }
-    }
 
-    if (!bankName || !accountNumber || !accountName) {
-      const defaultAccount = await this.getBankAccounts(clubId);
-      if (defaultAccount.length > 0) {
-        bankName = defaultAccount[0].bankName;
-        accountNumber = defaultAccount[0].accountNumber;
-        accountName = defaultAccount[0].accountName;
-      } else {
+      if (!bankName || !accountNumber || !accountName) {
+        const defaultAccount = await this.getBankAccounts(clubId);
+        if (defaultAccount && defaultAccount.length > 0) {
+          bankName = defaultAccount[0].bankName;
+          accountNumber = defaultAccount[0].accountNumber;
+          accountName = defaultAccount[0].accountName;
+        } else {
+          throw new BadRequestException(
+            'Please provide valid bank destination details.',
+          );
+        }
+      }
+
+      const trimmedIdempotencyKey = dto.idempotencyKey?.trim();
+
+      // 1. Idempotency check (explicit key or 60s rapid duplicate submission guard)
+      const existingPendingOrKeyed =
+        (await this.prisma.withdrawalRequest.findMany({
+          where: trimmedIdempotencyKey
+            ? {
+                clubId,
+                OR: [
+                  { reference: trimmedIdempotencyKey },
+                  { status: WithdrawalStatus.PENDING },
+                ],
+              }
+            : {
+                clubId,
+                status: WithdrawalStatus.PENDING,
+              },
+          include: {
+            club: { select: { id: true, name: true, logo: true } },
+            requestedBy: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+            wallet: {
+              select: {
+                id: true,
+                balance: true,
+                lockedBalance: true,
+                totalWithdrawn: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        })) || [];
+
+      if (trimmedIdempotencyKey) {
+        const exactKeyMatch = existingPendingOrKeyed.find(
+          (req: any) => req.reference === trimmedIdempotencyKey,
+        );
+        if (exactKeyMatch) {
+          return this.formatWithdrawalItem(exactKeyMatch);
+        }
+      }
+
+      const nowMs = Date.now();
+      const recentDuplicate = existingPendingOrKeyed.find((req: any) => {
+        if (req.status !== WithdrawalStatus.PENDING) return false;
+        const createdMs = req.createdAt ? new Date(req.createdAt).getTime() : 0;
+        const isRecent = nowMs - createdMs >= 0 && nowMs - createdMs < 60_000;
+        return (
+          isRecent &&
+          req.userId === userId &&
+          Number(req.amount) === Number(dto.amount) &&
+          req.accountNumber === accountNumber &&
+          req.bankName === bankName
+        );
+      });
+
+      if (recentDuplicate) {
+        return this.formatWithdrawalItem(recentDuplicate);
+      }
+
+      // 2. Reconcile and verify available balance inside the club wallet lock
+      const wallet = await this.getWallet(clubId);
+      if (wallet.availableBalance < dto.amount) {
         throw new BadRequestException(
-          'Please provide valid bank destination details.',
+          `Insufficient available balance. You have ₦${wallet.availableBalance.toLocaleString()} available.`,
         );
       }
-    }
 
-    // Execute atomic wallet lock and withdrawal creation
-    const [updatedWallet, newRequest] = await this.prisma.$transaction([
-      this.prisma.clubWallet.update({
-        where: { clubId },
+      // Execute atomic wallet lock and withdrawal creation
+      const [updatedWallet, newRequest] = await this.prisma.$transaction([
+        this.prisma.clubWallet.update({
+          where: { clubId },
+          data: {
+            balance: { decrement: dto.amount },
+            lockedBalance: { increment: dto.amount },
+          },
+        }),
+        this.prisma.withdrawalRequest.create({
+          data: {
+            clubId,
+            walletId: wallet.id,
+            userId,
+            amount: dto.amount,
+            currency: 'NGN',
+            bankName: bankName!,
+            accountNumber: accountNumber!,
+            accountName: accountName!,
+            status: WithdrawalStatus.PENDING,
+            notes: dto.notes,
+            ...(trimmedIdempotencyKey
+              ? { reference: trimmedIdempotencyKey }
+              : {}),
+          },
+          include: {
+            club: { select: { id: true, name: true, logo: true } },
+            requestedBy: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        }),
+      ]);
+
+      // Record wallet ledger transaction
+      await this.prisma.walletTransaction.create({
         data: {
-          balance: { decrement: dto.amount },
-          lockedBalance: { increment: dto.amount },
-        },
-      }),
-      this.prisma.withdrawalRequest.create({
-        data: {
-          clubId,
           walletId: wallet.id,
-          userId,
+          type: WalletTransactionType.WITHDRAWAL_LOCK,
           amount: dto.amount,
-          currency: 'NGN',
+          balanceBefore: wallet.availableBalance,
+          balanceAfter: updatedWallet.balance,
+          reference: newRequest.id,
+          description: `Funds locked for withdrawal #${newRequest.id.substring(0, 8)} to ${bankName}`,
+        },
+      });
+
+      // Send email notification safely
+      const club = await this.prisma.club.findUnique({ where: { id: clubId } });
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.email && club?.name) {
+        this.safeSendEmail('WITHDRAWAL_REQUESTED', user.email, {
+          clubName: club.name,
+          amount: dto.amount,
           bankName: bankName!,
           accountNumber: accountNumber!,
           accountName: accountName!,
-          status: WithdrawalStatus.PENDING,
-          notes: dto.notes,
-        },
-        include: {
-          club: { select: { id: true, name: true, logo: true } },
-          requestedBy: {
-            select: { id: true, firstName: true, lastName: true, email: true },
-          },
-        },
-      }),
-    ]);
+          currency: 'NGN',
+        });
+      }
 
-    // Record wallet ledger transaction
-    await this.prisma.walletTransaction.create({
-      data: {
-        walletId: wallet.id,
-        type: WalletTransactionType.WITHDRAWAL_LOCK,
-        amount: dto.amount,
-        balanceBefore: wallet.availableBalance,
-        balanceAfter: updatedWallet.balance,
-        reference: newRequest.id,
-        description: `Funds locked for withdrawal #${newRequest.id.substring(0, 8)} to ${bankName}`,
-      },
-    });
-
-    // Send email notification safely
-    const club = await this.prisma.club.findUnique({ where: { id: clubId } });
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (user?.email && club?.name) {
-      this.safeSendEmail('WITHDRAWAL_REQUESTED', user.email, {
-        clubName: club.name,
-        amount: dto.amount,
-        bankName: bankName!,
-        accountNumber: accountNumber!,
-        accountName: accountName!,
-        currency: 'NGN',
-      });
-    }
-
-    // Create in-app notifications
-    try {
-      // 1. Notify organizer
-      await this.notificationsService.createNotification({
-        recipientId: userId,
-        title: 'Payout Request Submitted',
-        body: `Your payout request of ₦${dto.amount.toLocaleString()} to ${bankName} (${accountNumber}) has been submitted and is pending review.`,
-        type: NotificationType.WITHDRAWAL_REQUESTED,
-        data: {
-          type: 'WITHDRAWAL_REQUESTED',
-          withdrawalId: newRequest.id,
-          amount: dto.amount,
-          bankName,
-          accountNumber,
-        },
-      });
-
-      // 2. Notify Super Admins
-      const superAdmins = await this.prisma.user.findMany({
-        where: { role: 'SUPER_ADMIN', status: 'ACTIVE' },
-        select: { id: true },
-      });
-      for (const admin of superAdmins) {
+      // Create in-app notifications
+      try {
+        // 1. Notify organizer
         await this.notificationsService.createNotification({
-          recipientId: admin.id,
-          title: 'New Payout Request',
-          body: `${club?.name || 'Club'} requested a payout of ₦${dto.amount.toLocaleString()} to ${bankName}.`,
+          recipientId: userId,
+          title: 'Payout Request Submitted',
+          body: `Your payout request of ₦${dto.amount.toLocaleString()} to ${bankName} (${accountNumber}) has been submitted and is pending review.`,
           type: NotificationType.WITHDRAWAL_REQUESTED,
           data: {
             type: 'WITHDRAWAL_REQUESTED',
             withdrawalId: newRequest.id,
-            clubId,
             amount: dto.amount,
+            bankName,
+            accountNumber,
           },
         });
-      }
-    } catch (notifErr) {
-      this.logger.warn(
-        `Failed to dispatch in-app notifications for withdrawal request: ${notifErr}`,
-      );
-    }
 
-    return this.formatWithdrawalItem(newRequest);
+        // 2. Notify Super Admins
+        const superAdmins = await this.prisma.user.findMany({
+          where: { role: 'SUPER_ADMIN', status: 'ACTIVE' },
+          select: { id: true },
+        });
+        for (const admin of superAdmins) {
+          await this.notificationsService.createNotification({
+            recipientId: admin.id,
+            title: 'New Payout Request',
+            body: `${club?.name || 'Club'} requested a payout of ₦${dto.amount.toLocaleString()} to ${bankName}.`,
+            type: NotificationType.WITHDRAWAL_REQUESTED,
+            data: {
+              type: 'WITHDRAWAL_REQUESTED',
+              withdrawalId: newRequest.id,
+              clubId,
+              amount: dto.amount,
+            },
+          });
+        }
+      } catch (notifErr) {
+        this.logger.warn(
+          `Failed to dispatch in-app notifications for withdrawal request: ${notifErr}`,
+        );
+      }
+
+      return this.formatWithdrawalItem(newRequest);
+    });
   }
 
   /**
@@ -428,131 +530,153 @@ export class WithdrawalsService {
     id: string,
     dto: ApproveWithdrawalDto,
   ) {
-    const request = await this.prisma.withdrawalRequest.findUnique({
-      where: { id },
-      include: {
-        club: { select: { id: true, name: true } },
-        requestedBy: {
-          select: { email: true, firstName: true, lastName: true },
-        },
-        wallet: true,
-      },
-    });
-
-    if (!request) {
-      throw new NotFoundException('Withdrawal request not found.');
-    }
-
-    if (request.status !== WithdrawalStatus.PENDING) {
-      throw new BadRequestException(
-        `Cannot approve request in ${request.status} status.`,
-      );
-    }
-
-    // Check organizer admin wallet balance before confirming withdrawal
-    const wallet =
-      request.wallet ||
-      (await this.prisma.clubWallet.findUnique({
-        where: { id: request.walletId },
-      }));
-
-    if (!wallet) {
-      throw new NotFoundException(
-        'Organizer club wallet not found for this withdrawal request.',
-      );
-    }
-
-    if (wallet.lockedBalance < request.amount) {
-      throw new BadRequestException(
-        `Insufficient locked funds in organizer wallet. Organizer currently has ₦${wallet.lockedBalance.toLocaleString()} locked in escrow, but this withdrawal requires ₦${request.amount.toLocaleString()}. Payout confirmation rejected to prevent overdraft.`,
-      );
-    }
-
-    const d = new Date();
-    const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const generatedRef =
-      dto.reference?.trim() ||
-      `NIP/${dateStr}/TXN-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
-      this.prisma.clubWallet.update({
-        where: { id: request.walletId },
-        data: {
-          lockedBalance: { decrement: request.amount },
-          totalWithdrawn: { increment: request.amount },
-        },
-      }),
-      this.prisma.withdrawalRequest.update({
+    return this.withLock(`withdrawal:${id}`, async () => {
+      const request = await this.prisma.withdrawalRequest.findUnique({
         where: { id },
-        data: {
-          status: WithdrawalStatus.COMPLETED,
-          reference: generatedRef,
-          notes: dto.notes?.trim() || request.notes,
-          processedAt: new Date(),
-          processedById: adminUserId,
-        },
         include: {
           club: { select: { id: true, name: true, logo: true } },
           requestedBy: {
-            select: { id: true, firstName: true, lastName: true, email: true },
+            select: { id: true, email: true, firstName: true, lastName: true },
           },
+          wallet: true,
         },
-      }),
-    ]);
-
-    // Record payout transaction
-    await this.prisma.walletTransaction.create({
-      data: {
-        walletId: request.walletId,
-        type: WalletTransactionType.WITHDRAWAL_PAID,
-        amount: request.amount,
-        balanceBefore: updatedWallet.balance,
-        balanceAfter: updatedWallet.balance,
-        reference: generatedRef,
-        description: `Payout processed for withdrawal #${request.id.substring(0, 8)} via ${request.bankName}`,
-      },
-    });
-
-    // Notify organizer via email
-    if (request.requestedBy?.email && request.club?.name) {
-      this.safeSendEmail('WITHDRAWAL_APPROVED', request.requestedBy.email, {
-        clubName: request.club.name,
-        amount: request.amount,
-        bankName: request.bankName,
-        accountNumber: request.accountNumber,
-        accountName: request.accountName,
-        reference: generatedRef,
-        notes: dto.notes,
-        currency: request.currency || 'NGN',
       });
-    }
 
-    // Notify organizer via in-app notification
-    try {
-      await this.notificationsService.createNotification({
-        recipientId: request.userId,
-        title: 'Payout Disbursed',
-        body: `Your payout of ₦${request.amount.toLocaleString()} has been disbursed to ${request.bankName} (${request.accountNumber}). Ref: ${generatedRef}`,
-        type: NotificationType.WITHDRAWAL_APPROVED,
+      if (!request) {
+        throw new NotFoundException('Withdrawal request not found.');
+      }
+
+      // Idempotent return if retried with matching idempotencyKey on an already completed request
+      if (
+        request.status === WithdrawalStatus.COMPLETED &&
+        dto?.idempotencyKey &&
+        request.reference &&
+        (dto.idempotencyKey.trim() === request.reference ||
+          dto.reference?.trim() === request.reference)
+      ) {
+        return {
+          success: true,
+          withdrawal: this.formatWithdrawalItem(request),
+        };
+      }
+
+      if (request.status !== WithdrawalStatus.PENDING) {
+        throw new BadRequestException(
+          `Cannot approve request in ${request.status} status.`,
+        );
+      }
+
+      // Check organizer admin wallet balance before confirming withdrawal
+      const wallet =
+        request.wallet ||
+        (await this.prisma.clubWallet.findUnique({
+          where: { id: request.walletId },
+        }));
+
+      if (!wallet) {
+        throw new NotFoundException(
+          'Organizer club wallet not found for this withdrawal request.',
+        );
+      }
+
+      if (wallet.lockedBalance < request.amount) {
+        throw new BadRequestException(
+          `Insufficient locked funds in organizer wallet. Organizer currently has ₦${wallet.lockedBalance.toLocaleString()} locked in escrow, but this withdrawal requires ₦${request.amount.toLocaleString()}. Payout confirmation rejected to prevent overdraft.`,
+        );
+      }
+
+      const d = new Date();
+      const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      const generatedRef =
+        dto.reference?.trim() ||
+        dto.idempotencyKey?.trim() ||
+        `NIP/${dateStr}/TXN-${Math.floor(100000 + Math.random() * 900000)}`;
+
+      const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
+        this.prisma.clubWallet.update({
+          where: { id: request.walletId },
+          data: {
+            lockedBalance: { decrement: request.amount },
+            totalWithdrawn: { increment: request.amount },
+          },
+        }),
+        this.prisma.withdrawalRequest.update({
+          where: { id },
+          data: {
+            status: WithdrawalStatus.COMPLETED,
+            reference: generatedRef,
+            notes: dto.notes?.trim() || request.notes,
+            processedAt: new Date(),
+            processedById: adminUserId,
+          },
+          include: {
+            club: { select: { id: true, name: true, logo: true } },
+            requestedBy: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        }),
+      ]);
+
+      // Record payout transaction
+      await this.prisma.walletTransaction.create({
         data: {
-          type: 'WITHDRAWAL_APPROVED',
-          withdrawalId: request.id,
+          walletId: request.walletId,
+          type: WalletTransactionType.WITHDRAWAL_PAID,
+          amount: request.amount,
+          balanceBefore: updatedWallet.balance,
+          balanceAfter: updatedWallet.balance,
+          reference: generatedRef,
+          description: `Payout processed for withdrawal #${request.id.substring(0, 8)} via ${request.bankName}`,
+        },
+      });
+
+      // Notify organizer via email
+      if (request.requestedBy?.email && request.club?.name) {
+        this.safeSendEmail('WITHDRAWAL_APPROVED', request.requestedBy.email, {
+          clubName: request.club.name,
           amount: request.amount,
           bankName: request.bankName,
           accountNumber: request.accountNumber,
+          accountName: request.accountName,
           reference: generatedRef,
-        },
-      });
-    } catch (notifErr) {
-      this.logger.warn(
-        `Failed to dispatch in-app notification for withdrawal approval: ${notifErr}`,
-      );
-    }
+          notes: dto.notes,
+          currency: request.currency || 'NGN',
+        });
+      }
 
-    return {
-      success: true,
-      withdrawal: this.formatWithdrawalItem(updatedRequest),
-    };
+      // Notify organizer via in-app notification
+      try {
+        await this.notificationsService.createNotification({
+          recipientId: request.userId,
+          title: 'Payout Disbursed',
+          body: `Your payout of ₦${request.amount.toLocaleString()} has been disbursed to ${request.bankName} (${request.accountNumber}). Ref: ${generatedRef}`,
+          type: NotificationType.WITHDRAWAL_APPROVED,
+          data: {
+            type: 'WITHDRAWAL_APPROVED',
+            withdrawalId: request.id,
+            amount: request.amount,
+            bankName: request.bankName,
+            accountNumber: request.accountNumber,
+            reference: generatedRef,
+          },
+        });
+      } catch (notifErr) {
+        this.logger.warn(
+          `Failed to dispatch in-app notification for withdrawal approval: ${notifErr}`,
+        );
+      }
+
+      return {
+        success: true,
+        withdrawal: this.formatWithdrawalItem(updatedRequest),
+      };
+    });
   }
 
   /**
@@ -563,100 +687,107 @@ export class WithdrawalsService {
     id: string,
     dto: RejectWithdrawalDto,
   ) {
-    const request = await this.prisma.withdrawalRequest.findUnique({
-      where: { id },
-      include: {
-        club: { select: { id: true, name: true } },
-        requestedBy: {
-          select: { email: true, firstName: true, lastName: true },
-        },
-      },
-    });
-
-    if (!request) {
-      throw new NotFoundException('Withdrawal request not found.');
-    }
-
-    if (request.status !== WithdrawalStatus.PENDING) {
-      throw new BadRequestException(
-        `Cannot reject request in ${request.status} status.`,
-      );
-    }
-
-    const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
-      this.prisma.clubWallet.update({
-        where: { id: request.walletId },
-        data: {
-          lockedBalance: { decrement: request.amount },
-          balance: { increment: request.amount },
-        },
-      }),
-      this.prisma.withdrawalRequest.update({
+    return this.withLock(`withdrawal:${id}`, async () => {
+      const request = await this.prisma.withdrawalRequest.findUnique({
         where: { id },
-        data: {
-          status: WithdrawalStatus.REJECTED,
-          rejectionReason: dto.reason.trim(),
-          processedAt: new Date(),
-          processedById: adminUserId,
-        },
         include: {
-          club: { select: { id: true, name: true, logo: true } },
+          club: { select: { id: true, name: true } },
           requestedBy: {
-            select: { id: true, firstName: true, lastName: true, email: true },
+            select: { email: true, firstName: true, lastName: true },
           },
         },
-      }),
-    ]);
-
-    // Record refund transaction
-    await this.prisma.walletTransaction.create({
-      data: {
-        walletId: request.walletId,
-        type: WalletTransactionType.WITHDRAWAL_REFUND,
-        amount: request.amount,
-        balanceBefore: updatedWallet.balance - request.amount,
-        balanceAfter: updatedWallet.balance,
-        reference: request.id,
-        description: `Funds refunded for rejected withdrawal #${request.id.substring(0, 8)} (${dto.reason})`,
-      },
-    });
-
-    // Notify organizer via email
-    if (request.requestedBy?.email && request.club?.name) {
-      this.safeSendEmail('WITHDRAWAL_REJECTED', request.requestedBy.email, {
-        clubName: request.club.name,
-        amount: request.amount,
-        bankName: request.bankName,
-        accountNumber: request.accountNumber,
-        reason: dto.reason,
-        currency: request.currency || 'NGN',
       });
-    }
 
-    // Notify organizer via in-app notification
-    try {
-      await this.notificationsService.createNotification({
-        recipientId: request.userId,
-        title: 'Payout Request Declined',
-        body: `Your payout request of ₦${request.amount.toLocaleString()} was declined: ${dto.reason.trim()}. Funds have been unlocked and returned to your available balance.`,
-        type: NotificationType.WITHDRAWAL_REJECTED,
+      if (!request) {
+        throw new NotFoundException('Withdrawal request not found.');
+      }
+
+      if (request.status !== WithdrawalStatus.PENDING) {
+        throw new BadRequestException(
+          `Cannot reject request in ${request.status} status.`,
+        );
+      }
+
+      const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
+        this.prisma.clubWallet.update({
+          where: { id: request.walletId },
+          data: {
+            lockedBalance: { decrement: request.amount },
+            balance: { increment: request.amount },
+          },
+        }),
+        this.prisma.withdrawalRequest.update({
+          where: { id },
+          data: {
+            status: WithdrawalStatus.REJECTED,
+            rejectionReason: dto.reason.trim(),
+            processedAt: new Date(),
+            processedById: adminUserId,
+          },
+          include: {
+            club: { select: { id: true, name: true, logo: true } },
+            requestedBy: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        }),
+      ]);
+
+      // Record refund transaction
+      await this.prisma.walletTransaction.create({
         data: {
-          type: 'WITHDRAWAL_REJECTED',
-          withdrawalId: request.id,
+          walletId: request.walletId,
+          type: WalletTransactionType.WITHDRAWAL_REFUND,
           amount: request.amount,
-          reason: dto.reason.trim(),
+          balanceBefore: updatedWallet.balance - request.amount,
+          balanceAfter: updatedWallet.balance,
+          reference: request.id,
+          description: `Funds refunded for rejected withdrawal #${request.id.substring(0, 8)} (${dto.reason})`,
         },
       });
-    } catch (notifErr) {
-      this.logger.warn(
-        `Failed to dispatch in-app notification for withdrawal rejection: ${notifErr}`,
-      );
-    }
 
-    return {
-      success: true,
-      withdrawal: this.formatWithdrawalItem(updatedRequest),
-    };
+      // Notify organizer via email
+      if (request.requestedBy?.email && request.club?.name) {
+        this.safeSendEmail('WITHDRAWAL_REJECTED', request.requestedBy.email, {
+          clubName: request.club.name,
+          amount: request.amount,
+          bankName: request.bankName,
+          accountNumber: request.accountNumber,
+          reason: dto.reason,
+          currency: request.currency || 'NGN',
+        });
+      }
+
+      // Notify organizer via in-app notification
+      try {
+        await this.notificationsService.createNotification({
+          recipientId: request.userId,
+          title: 'Payout Request Declined',
+          body: `Your payout request of ₦${request.amount.toLocaleString()} was declined: ${dto.reason.trim()}. Funds have been unlocked and returned to your available balance.`,
+          type: NotificationType.WITHDRAWAL_REJECTED,
+          data: {
+            type: 'WITHDRAWAL_REJECTED',
+            withdrawalId: request.id,
+            amount: request.amount,
+            reason: dto.reason.trim(),
+          },
+        });
+      } catch (notifErr) {
+        this.logger.warn(
+          `Failed to dispatch in-app notification for withdrawal rejection: ${notifErr}`,
+        );
+      }
+
+      return {
+        success: true,
+        withdrawal: this.formatWithdrawalItem(updatedRequest),
+      };
+    });
   }
 
   /**
@@ -685,42 +816,65 @@ export class WithdrawalsService {
    * Adds a new bank account for an organizer club (max 2 accounts allowed).
    */
   async createBankAccount(clubId: string, dto: CreateBankAccountDto) {
-    const existing = await this.prisma.clubBankAccount.findMany({
-      where: { clubId },
-    });
-
-    if (existing.length >= 2) {
-      throw new BadRequestException(
-        'A maximum of 2 payout bank accounts is allowed per club.',
-      );
-    }
-
-    if (dto.isDefault || existing.length === 0) {
-      await this.prisma.clubBankAccount.updateMany({
+    return this.withLock(`bank:${clubId}`, async () => {
+      const existing = await this.prisma.clubBankAccount.findMany({
         where: { clubId },
-        data: { isDefault: false },
       });
-    }
 
-    const created = await this.prisma.clubBankAccount.create({
-      data: {
-        clubId,
-        bankName: dto.bankName.trim(),
-        accountNumber: dto.accountNumber.trim(),
-        accountName: dto.accountName.trim(),
-        isDefault: dto.isDefault ?? existing.length === 0,
-      },
+      const normalizedAccountNumber = dto.accountNumber.trim();
+      const normalizedBankName = dto.bankName.trim();
+
+      // Idempotency guard: if the exact same bank account already exists for this club, return it
+      const duplicateAccount = existing.find(
+        (acc: any) =>
+          acc.accountNumber === normalizedAccountNumber &&
+          acc.bankName.toLowerCase() === normalizedBankName.toLowerCase(),
+      );
+      if (duplicateAccount) {
+        return {
+          id: duplicateAccount.id,
+          bankName: duplicateAccount.bankName,
+          bankCode: dto.bankCode || '058',
+          accountNumber: duplicateAccount.accountNumber,
+          accountName: duplicateAccount.accountName,
+          isDefault: duplicateAccount.isDefault,
+          createdAt: duplicateAccount.createdAt,
+        };
+      }
+
+      if (existing.length >= 2) {
+        throw new BadRequestException(
+          'A maximum of 2 payout bank accounts is allowed per club.',
+        );
+      }
+
+      if (dto.isDefault || existing.length === 0) {
+        await this.prisma.clubBankAccount.updateMany({
+          where: { clubId },
+          data: { isDefault: false },
+        });
+      }
+
+      const created = await this.prisma.clubBankAccount.create({
+        data: {
+          clubId,
+          bankName: normalizedBankName,
+          accountNumber: normalizedAccountNumber,
+          accountName: dto.accountName.trim(),
+          isDefault: dto.isDefault ?? existing.length === 0,
+        },
+      });
+
+      return {
+        id: created.id,
+        bankName: created.bankName,
+        bankCode: dto.bankCode || '058',
+        accountNumber: created.accountNumber,
+        accountName: created.accountName,
+        isDefault: created.isDefault,
+        createdAt: created.createdAt,
+      };
     });
-
-    return {
-      id: created.id,
-      bankName: created.bankName,
-      bankCode: dto.bankCode || '058',
-      accountNumber: created.accountNumber,
-      accountName: created.accountName,
-      isDefault: created.isDefault,
-      createdAt: created.createdAt,
-    };
   }
 
   /**

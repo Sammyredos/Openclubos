@@ -11,7 +11,7 @@ OpenclubOS is a high-performance, multi-tenant golf tournament operating system.
 ```
                                ┌────────────────────────────────────────────────┐
                                │                 OpenclubOS                     │
-                               │              pnpm Monorepo                     │
+                               │                pnpm Monorepo                   │
                                └──────────────────────┬─────────────────────────┘
                                                       │
          ┌────────────────────────────────────────────┼────────────────────────────────────────────┐

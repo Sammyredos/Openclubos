@@ -33,4 +33,8 @@ export class CreateScoreDto {
   @IsUUID()
   @IsOptional()
   userId?: string; // Optional: used by admin to enter score for a player
+
+  @IsString()
+  @IsOptional()
+  idempotencyKey?: string;
 }

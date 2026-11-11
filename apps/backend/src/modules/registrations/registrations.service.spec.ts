@@ -1,0 +1,329 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  PaymentStatus,
+  RegistrationStatus,
+  TournamentStatus,
+} from '@prisma/client';
+import { RegistrationsService } from './registrations.service';
+
+describe('RegistrationsService', () => {
+  let service: RegistrationsService;
+  let mockPrisma: any;
+  let mockJobsService: any;
+  let mockNotificationsService: any;
+
+  beforeEach(() => {
+    mockPrisma = {
+      tournament: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      user: {
+        findUnique: jest.fn(),
+        findMany: jest.fn(),
+      },
+      registration: {
+        count: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+      clubWallet: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      walletTransaction: {
+        findMany: jest.fn(),
+        create: jest.fn(),
+      },
+      webhookLog: {
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      $transaction: jest.fn((promises: any[]) => Promise.all(promises)),
+    };
+
+    mockJobsService = {
+      queueEmail: jest.fn().mockResolvedValue(undefined),
+    };
+
+    mockNotificationsService = {
+      createNotification: jest.fn().mockResolvedValue(undefined),
+    };
+
+    service = new RegistrationsService(
+      mockPrisma,
+      mockJobsService,
+      mockNotificationsService,
+    );
+  });
+
+  describe('register (idempotency & wallet credit protection)', () => {
+    const baseTournament = {
+      id: 'tourney-1',
+      name: 'Lagos Open 2026',
+      clubId: 'club-1',
+      status: TournamentStatus.REGISTRATION_OPEN,
+      startDate: new Date(Date.now() + 86400000),
+      registrationCloseAt: new Date(Date.now() + 43200000),
+      playerTypes: ['MEMBER', 'PLAYER'],
+      genderRestriction: 'MIXED',
+      hasHandicapRestriction: false,
+      maxPlayers: 72,
+      enableWaitlist: true,
+      entryFee: 25000,
+      club: { name: 'Ikoyi Golf Club' },
+    };
+
+    const baseUser = {
+      id: 'user-1',
+      email: 'golfer@example.com',
+      firstName: 'Tunde',
+      lastName: 'Bakare',
+      role: 'PLAYER',
+      gender: 'MALE',
+      handicap: 12,
+    };
+
+    it('credits clubWallet once on initial paid registration and skips duplicate credit on retry with same paymentReference', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(baseTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+      mockPrisma.registration.count.mockResolvedValue(10);
+      mockPrisma.user.findMany.mockResolvedValue([{ id: 'org-1' }]);
+      mockPrisma.clubWallet.findUnique.mockResolvedValue({
+        id: 'wallet-1',
+        clubId: 'club-1',
+        balance: 100000,
+      });
+      mockPrisma.walletTransaction.findMany.mockResolvedValue([]);
+
+      const createdReg = {
+        id: 'reg-1',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.APPROVED,
+        paymentStatus: PaymentStatus.PAID,
+        paymentReference: 'PAY-REF-999',
+      };
+
+      // First call: no existing registration
+      mockPrisma.registration.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.registration.create.mockResolvedValueOnce(createdReg);
+
+      const firstResult = await service.register('user-1', {
+        tournamentId: 'tourney-1',
+        paymentReference: 'PAY-REF-999',
+      });
+
+      expect(firstResult.id).toBe('reg-1');
+      expect(mockPrisma.clubWallet.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.walletTransaction.create).toHaveBeenCalledTimes(1);
+
+      // Second call (network retry with same paymentReference): existing registration is APPROVED + PAID with same reference
+      mockPrisma.registration.findUnique.mockResolvedValueOnce(createdReg);
+
+      const secondResult = await service.register('user-1', {
+        tournamentId: 'tourney-1',
+        paymentReference: 'PAY-REF-999',
+      });
+
+      expect(secondResult.id).toBe('reg-1');
+      // Wallet and ledger must NOT be credited a second time
+      expect(mockPrisma.clubWallet.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.walletTransaction.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws ConflictException when already APPROVED and PAID and called without a matching paymentReference', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(baseTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+      mockPrisma.registration.count.mockResolvedValue(10);
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-1',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.APPROVED,
+        paymentStatus: PaymentStatus.PAID,
+        paymentReference: 'PAY-REF-ORIGINAL',
+      });
+
+      await expect(
+        service.register('user-1', {
+          tournamentId: 'tourney-1',
+          paymentReference: 'DIFFERENT-REF',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('prevents double wallet credit if a REGISTRATION_CREDIT ledger entry already exists for the paymentReference', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(baseTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+      mockPrisma.registration.count.mockResolvedValue(10);
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-1',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.PENDING,
+        paymentStatus: PaymentStatus.UNPAID,
+      });
+      mockPrisma.registration.update.mockResolvedValue({
+        id: 'reg-1',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.APPROVED,
+        paymentStatus: PaymentStatus.PAID,
+        paymentReference: 'PAY-REF-EXISTING',
+      });
+
+      // Simulate existing ledger transaction for PAY-REF-EXISTING
+      mockPrisma.walletTransaction.findMany.mockResolvedValue([
+        { id: 'tx-1', reference: 'PAY-REF-EXISTING' },
+      ]);
+
+      await service.register('user-1', {
+        tournamentId: 'tourney-1',
+        paymentReference: 'PAY-REF-EXISTING',
+      });
+
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+      expect(mockPrisma.walletTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('serializes concurrent registrations at capacity so maxPlayers is respected', async () => {
+      const capTournament = {
+        ...baseTournament,
+        maxPlayers: 1,
+        enableWaitlist: false,
+      };
+      let currentApprovedCount = 0;
+
+      mockPrisma.tournament.findUnique.mockResolvedValue(capTournament);
+      mockPrisma.user.findUnique.mockImplementation(async ({ where }: any) => ({
+        ...baseUser,
+        id: where.id,
+      }));
+      mockPrisma.registration.count.mockImplementation(
+        async () => currentApprovedCount,
+      );
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+      mockPrisma.registration.create.mockImplementation(async ({ data }: any) => {
+        currentApprovedCount++;
+        return { id: `reg-${currentApprovedCount}`, ...data };
+      });
+      mockPrisma.walletTransaction.findMany.mockResolvedValue([]);
+      mockPrisma.user.findMany.mockResolvedValue([]);
+
+      const results = await Promise.allSettled([
+        service.register('user-1', {
+          tournamentId: 'tourney-1',
+          paymentReference: 'REF-1',
+        }),
+        service.register('user-2', {
+          tournamentId: 'tourney-1',
+          paymentReference: 'REF-2',
+        }),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(currentApprovedCount).toBe(1);
+    });
+  });
+
+  describe('confirmPayment & processPaymentWebhook idempotency', () => {
+    it('does not send duplicate emails or re-update when confirmPayment is called repeatedly with the same reference', async () => {
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-10',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.APPROVED,
+        paymentStatus: PaymentStatus.PAID,
+        paymentReference: 'PAY-REF-10',
+        user: { email: 'golfer@example.com' },
+        tournament: {
+          id: 'tourney-1',
+          clubId: 'club-1',
+          name: 'Lagos Open',
+          entryFee: 25000,
+          currency: 'NGN',
+          club: { name: 'Ikoyi Club' },
+        },
+      });
+
+      const res = await service.confirmPayment('reg-10', 'PAY-REF-10');
+
+      expect(res.id).toBe('reg-10');
+      expect(mockPrisma.registration.update).not.toHaveBeenCalled();
+      expect(mockJobsService.queueEmail).not.toHaveBeenCalled();
+    });
+
+    it('deduplicates repeated payment gateway webhooks via WebhookLog (provider, eventId)', async () => {
+      mockPrisma.webhookLog.findUnique.mockResolvedValue({
+        id: 'wh-1',
+        provider: 'PAYSTACK',
+        eventId: 'evt_12345',
+        status: 'PROCESSED',
+      });
+
+      const confirmSpy = jest.spyOn(service, 'confirmPayment');
+
+      const result = await service.processPaymentWebhook({
+        provider: 'paystack',
+        eventId: 'evt_12345',
+        type: 'charge.success',
+        registrationId: 'reg-10',
+        paymentReference: 'PAY-REF-10',
+      });
+
+      expect(result.deduplicated).toBe(true);
+      expect(confirmSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateStatus & addStrokes idempotency', () => {
+    it('returns immediately without queueing duplicate emails or incrementing maxPlayers if registration is already in target status', async () => {
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-1',
+        userId: 'user-1',
+        tournamentId: 'tourney-1',
+        status: RegistrationStatus.APPROVED,
+      });
+
+      const res = await service.updateStatus(
+        'reg-1',
+        RegistrationStatus.APPROVED,
+      );
+
+      expect(res.status).toBe(RegistrationStatus.APPROVED);
+      expect(mockPrisma.registration.update).not.toHaveBeenCalled();
+      expect(mockPrisma.tournament.update).not.toHaveBeenCalled();
+      expect(mockJobsService.queueEmail).not.toHaveBeenCalled();
+    });
+
+    it('deduplicates addStrokes retries using idempotencyKey or rapid double-tap window so extraStrokes is not doubled', async () => {
+      mockPrisma.registration.update.mockResolvedValue({
+        id: 'reg-1',
+        extraStrokes: 2,
+        user: { email: 'golfer@example.com' },
+        tournament: { name: 'Lagos Open', club: { name: 'Ikoyi Club' } },
+      });
+
+      const first = await service.addStrokes('reg-1', 2, 'stroke-key-1');
+      const second = await service.addStrokes('reg-1', 2, 'stroke-key-1');
+
+      expect(first.extraStrokes).toBe(2);
+      expect(second.extraStrokes).toBe(2);
+      expect(mockPrisma.registration.update).toHaveBeenCalledTimes(1);
+      expect(mockJobsService.queueEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+

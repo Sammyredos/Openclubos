@@ -11,11 +11,36 @@ import { FriendsGateway } from './friends.gateway';
 @Injectable()
 export class FriendsService {
   private readonly logger = new Logger(FriendsService.name);
+  private readonly actionLocks = new Map<string, Promise<any>>();
+  private readonly recentMessages = new Map<
+    string,
+    { timestamp: number; payload: any }
+  >();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly friendsGateway: FriendsGateway,
   ) {}
+
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.actionLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => current);
+    this.actionLocks.set(key, tail);
+
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.actionLocks.get(key) === tail) {
+        this.actionLocks.delete(key);
+      }
+    }
+  }
 
   /**
    * Helper to resolve a user by ID, email, name, or slug
@@ -421,6 +446,21 @@ export class FriendsService {
 
     let friendship: any;
     if (existing) {
+      if (existing.status === FriendshipStatus.ACCEPTED) {
+        return {
+          success: true,
+          message: `Connected with ${targetName} as golf friends!`,
+          friendship: existing,
+          friend: {
+            id: target.id,
+            name: targetName,
+            email: target.email,
+            club: target.club?.name,
+            handicap: target.handicap,
+            profilePhoto: target.profilePhoto,
+          },
+        };
+      }
       friendship = await this.prisma.friendship.update({
         where: { id: existing.id },
         data: { status: FriendshipStatus.ACCEPTED },
@@ -673,6 +713,9 @@ export class FriendsService {
     }
 
     if (dto.accept) {
+      if (friendship.status === FriendshipStatus.ACCEPTED) {
+        return { success: true, status: 'ACCEPTED', friendship };
+      }
       const updated = await this.prisma.friendship.update({
         where: { id: friendship.id },
         data: { status: FriendshipStatus.ACCEPTED },
@@ -1045,80 +1088,98 @@ export class FriendsService {
       throw new NotFoundException(`Receiver not found (${rawReceiverId})`);
     }
 
-    const message = await this.prisma.directMessage.create({
-      data: {
-        senderId: sender.id,
-        receiverId: receiver.id,
-        text: dto.text.trim(),
-        hasImage: !!dto.hasImage,
-        imageUrl: dto.imageUrl || null,
-        status: 'sent',
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            profilePhoto: true,
-          },
-        },
-        receiver: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            profilePhoto: true,
-          },
-        },
-      },
-    });
+    const trimmedText = dto.text.trim();
+    const lockKey = `dm:${sender.id}:${receiver.id}`;
 
-    const payload = {
-      id: message.id,
-      clientTempId: dto.clientTempId || null,
-      senderId: message.senderId,
-      receiverId: message.receiverId,
-      text: message.text,
-      hasImage: message.hasImage,
-      imageUrl: message.imageUrl,
-      status: message.status,
-      createdAt: message.createdAt.toISOString(),
-      time: `${String(message.createdAt.getUTCHours()).padStart(2, '0')}:${String(message.createdAt.getUTCMinutes()).padStart(2, '0')}`,
-      senderName:
-        [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
-        sender.email,
-      senderAvatar: sender.profilePhoto,
-      receiverName:
-        [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
+    return this.withLock(lockKey, async () => {
+      const now = Date.now();
+      const dedupKey = dto.clientTempId
+        ? `temp:${sender.id}:${dto.clientTempId}`
+        : `content:${sender.id}:${receiver.id}:${trimmedText}:${dto.imageUrl || ''}`;
+
+      const recent = this.recentMessages.get(dedupKey);
+      const windowMs = dto.clientTempId ? 60_000 : 5_000;
+      if (recent && now - recent.timestamp < windowMs) {
+        return recent.payload;
+      }
+
+      const message = await this.prisma.directMessage.create({
+        data: {
+          senderId: sender.id,
+          receiverId: receiver.id,
+          text: trimmedText,
+          hasImage: !!dto.hasImage,
+          imageUrl: dto.imageUrl || null,
+          status: 'sent',
+        },
+        include: {
+          sender: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+            },
+          },
+          receiver: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+            },
+          },
+        },
+      });
+
+      const payload = {
+        id: message.id,
+        clientTempId: dto.clientTempId || null,
+        senderId: message.senderId,
+        receiverId: message.receiverId,
+        text: message.text,
+        hasImage: message.hasImage,
+        imageUrl: message.imageUrl,
+        status: message.status,
+        createdAt: message.createdAt.toISOString(),
+        time: `${String(message.createdAt.getUTCHours()).padStart(2, '0')}:${String(message.createdAt.getUTCMinutes()).padStart(2, '0')}`,
+        senderName:
+          [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+          sender.email,
+        senderAvatar: sender.profilePhoto,
+        receiverName:
+          [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
+          receiver.email,
+      };
+
+      this.recentMessages.set(dedupKey, { timestamp: now, payload });
+
+      // Emit live to receiver and sender via WebSocket to all room aliases (UUID, email, name, raw ID)
+      const receiverTargets = [
+        receiver.id,
         receiver.email,
-    };
+        rawReceiverId,
+        receiver.firstName
+          ? `${receiver.firstName} ${receiver.lastName || ''}`.trim()
+          : null,
+      ].filter(Boolean) as string[];
 
-    // Emit live to receiver and sender via WebSocket to all room aliases (UUID, email, name, raw ID)
-    const receiverTargets = [
-      receiver.id,
-      receiver.email,
-      rawReceiverId,
-      receiver.firstName
-        ? `${receiver.firstName} ${receiver.lastName || ''}`.trim()
-        : null,
-    ].filter(Boolean) as string[];
+      const senderTargets = [
+        sender.id,
+        sender.email,
+        rawSenderId,
+        sender.firstName
+          ? `${sender.firstName} ${sender.lastName || ''}`.trim()
+          : null,
+      ].filter(Boolean) as string[];
 
-    const senderTargets = [
-      sender.id,
-      sender.email,
-      rawSenderId,
-      sender.firstName
-        ? `${sender.firstName} ${sender.lastName || ''}`.trim()
-        : null,
-    ].filter(Boolean) as string[];
+      this.friendsGateway.emitDirectMessage(
+        [...receiverTargets, ...senderTargets],
+        payload,
+      );
 
-    this.friendsGateway.emitDirectMessage(
-      [...receiverTargets, ...senderTargets],
-      payload,
-    );
-
-    return payload;
+      return payload;
+    });
   }
 
   /**

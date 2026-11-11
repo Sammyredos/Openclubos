@@ -11,8 +11,9 @@ describe('ScoresService', () => {
   beforeEach(() => {
     mockPrisma = {
       score: {
+        findUnique: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
         count: jest.fn(),
@@ -26,7 +27,11 @@ describe('ScoresService', () => {
       },
       registration: {
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
+      },
+      user: {
+        findUnique: jest.fn(),
       },
       auditLog: {
         create: jest.fn(),
@@ -318,6 +323,220 @@ describe('ScoresService', () => {
       expect(dq?.position).toBeNull();
       expect(dq?.status).toBe('DISQUALIFIED');
       expect(dq?.thru).toBe(1);
+    });
+  });
+
+  describe('upsertScore & confirmScore (idempotency & hash chain integrity)', () => {
+    const holesById: Record<string, any> = {
+      'hole-1': { id: 'hole-1', number: 1, par: 4, courseId: 'course-1', course: { id: 'course-1' } },
+      'hole-2': { id: 'hole-2', number: 2, par: 3, courseId: 'course-1', course: { id: 'course-1' } },
+    };
+
+    let storedScores: any[];
+
+    beforeEach(() => {
+      storedScores = [];
+
+      mockPrisma.group.findUnique.mockResolvedValue({
+        id: 'group-1',
+        tournamentId: 't-123',
+      });
+
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-1',
+        status: 'APPROVED',
+      });
+
+      mockPrisma.hole.findUnique.mockImplementation(async ({ where }: any) => {
+        return holesById[where.id] || null;
+      });
+
+      mockPrisma.hole.findFirst.mockImplementation(async ({ where }: any) => {
+        return (
+          Object.values(holesById).find(
+            (h) => h.courseId === where.courseId && h.number === where.number,
+          ) || null
+        );
+      });
+
+      mockPrisma.score.findFirst.mockImplementation(async ({ where }: any) => {
+        return (
+          storedScores.find(
+            (s) =>
+              s.userId === where.userId &&
+              s.holeId === where.holeId &&
+              (s.groupId ?? null) === (where.groupId ?? null),
+          ) || null
+        );
+      });
+
+      mockPrisma.score.findUnique.mockImplementation(async ({ where }: any) => {
+        const found = storedScores.find((s) => s.id === where.id);
+        if (!found) return null;
+        return {
+          ...found,
+          group: found.groupId ? { id: found.groupId, tournamentId: 't-123' } : null,
+          hole: holesById[found.holeId],
+        };
+      });
+
+      mockPrisma.score.findMany.mockImplementation(async ({ where }: any) => {
+        if (where?.group?.tournamentId) {
+          return storedScores.map((s) => ({
+            ...s,
+            hole: holesById[s.holeId],
+          }));
+        }
+        return storedScores
+          .filter(
+            (s) =>
+              (!where?.userId || s.userId === where.userId) &&
+              (!where?.groupId || s.groupId === where.groupId),
+          )
+          .map((s) => ({
+            ...s,
+            hole: holesById[s.holeId],
+          }))
+          .sort((a, b) => a.hole.number - b.hole.number);
+      });
+
+      mockPrisma.score.create.mockImplementation(async ({ data }: any) => {
+        const created = {
+          id: `score-${storedScores.length + 1}`,
+          ...data,
+        };
+        storedScores.push(created);
+        return created;
+      });
+
+      mockPrisma.score.update.mockImplementation(async ({ where, data }: any) => {
+        const idx = storedScores.findIndex((s) => s.id === where.id);
+        if (idx >= 0) {
+          storedScores[idx] = { ...storedScores[idx], ...data };
+          return storedScores[idx];
+        }
+        return null;
+      });
+    });
+
+    it('preserves integrityHash and valid verifyScorecard chain when an earlier hole is retried with identical strokes/putts/points', async () => {
+      const currentUser = { userId: 'u-456', role: 'PLAYER' };
+
+      // 1. Enter Hole 1 and Hole 2
+      const score1 = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2, points: 2 },
+        currentUser,
+      );
+      const score2 = await service.upsertScore(
+        { holeId: 'hole-2', groupId: 'group-1', strokes: 3, putts: 1, points: 3 },
+        currentUser,
+      );
+
+      expect(score2.previousHash).toBe(score1.integrityHash);
+
+      // 2. Spotty mobile connection retries Hole 1 with the exact same payload
+      const retriedScore1 = await service.upsertScore(
+        {
+          holeId: 'hole-1',
+          groupId: 'group-1',
+          strokes: 4,
+          putts: 2,
+          points: 2,
+          idempotencyKey: 'retry-hole-1',
+        },
+        currentUser,
+      );
+
+      // Should NOT call prisma.score.update or mutate recordedAt / integrityHash
+      expect(mockPrisma.score.update).not.toHaveBeenCalled();
+      expect(retriedScore1.integrityHash).toBe(score1.integrityHash);
+      expect(retriedScore1.recordedAt).toEqual(score1.recordedAt);
+
+      // 3. Scorecard cryptographic chain remains 100% valid
+      const verification = await service.verifyScorecard('t-123', 'u-456', 'group-1');
+      expect(verification.valid).toBe(true);
+      expect(verification.totalHolesVerified).toBe(2);
+    });
+
+    it('re-chains subsequent holes automatically when an earlier hole is legitimately modified', async () => {
+      const currentUser = { userId: 'u-456', role: 'PLAYER' };
+
+      await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2, points: 2 },
+        currentUser,
+      );
+      await service.upsertScore(
+        { holeId: 'hole-2', groupId: 'group-1', strokes: 3, putts: 1, points: 3 },
+        currentUser,
+      );
+
+      // Legitimately correct Hole 1 from 4 strokes to 5 strokes
+      const updatedHole1 = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 5, putts: 2, points: 1 },
+        currentUser,
+      );
+
+      const hole2After = storedScores.find((s) => s.holeId === 'hole-2');
+      expect(hole2After.previousHash).toBe(updatedHole1.integrityHash);
+
+      const verification = await service.verifyScorecard('t-123', 'u-456', 'group-1');
+      expect(verification.valid).toBe(true);
+      expect(verification.totalHolesVerified).toBe(2);
+    });
+
+    it('serializes concurrent offline-queue score submissions for the same scorecard', async () => {
+      const currentUser = { userId: 'u-456', role: 'PLAYER' };
+
+      const [res1, res2] = await Promise.all([
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2, points: 2 },
+          currentUser,
+        ),
+        service.upsertScore(
+          { holeId: 'hole-2', groupId: 'group-1', strokes: 3, putts: 1, points: 3 },
+          currentUser,
+        ),
+      ]);
+
+      expect(res1.previousHash).toBe('GENESIS');
+      expect(res2.previousHash).toBe(res1.integrityHash);
+
+      const verification = await service.verifyScorecard('t-123', 'u-456', 'group-1');
+      expect(verification.valid).toBe(true);
+      expect(verification.totalHolesVerified).toBe(2);
+    });
+
+    it('makes confirmScore idempotent on repeated marker taps and keeps scorecard hash chain valid', async () => {
+      const playerUser = { userId: 'u-456', role: 'PLAYER' };
+      const markerUser = { userId: 'marker-999', role: 'PLAYER' };
+
+      mockPrisma.user.findUnique.mockResolvedValue({
+        email: 'player@openclub.test',
+        firstName: 'Tiger',
+      });
+
+      const score1 = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2, points: 2 },
+        playerUser,
+      );
+      await service.upsertScore(
+        { holeId: 'hole-2', groupId: 'group-1', strokes: 3, putts: 1, points: 3 },
+        playerUser,
+      );
+
+      // Marker confirms Hole 1 twice (double-tap)
+      const confirmed1 = await service.confirmScore(score1.id, markerUser);
+      const confirmed2 = await service.confirmScore(score1.id, markerUser);
+
+      expect(confirmed1.status).toBe('CONFIRMED');
+      expect(confirmed2.status).toBe('CONFIRMED');
+      // Only 1 email queued despite 2 confirmScore calls
+      expect(mockJobsService.queueEmail).toHaveBeenCalledTimes(1);
+
+      // Scorecard remains valid after marker confirmation on Hole 1
+      const verification = await service.verifyScorecard('t-123', 'u-456', 'group-1');
+      expect(verification.valid).toBe(true);
+      expect(verification.totalHolesVerified).toBe(2);
     });
   });
 });

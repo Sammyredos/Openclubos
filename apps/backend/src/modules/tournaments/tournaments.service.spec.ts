@@ -1,0 +1,387 @@
+import { FriendsService } from '../friends/friends.service';
+import { RegistrationsService } from '../registrations/registrations.service';
+import { ReportsService } from '../reports/reports.service';
+import { TournamentsService } from './tournaments.service';
+
+describe('Tournament Groupings, Invitations & Social Actions Idempotency', () => {
+  describe('TournamentsService (generateGroupings, publishGroupings & applyCut)', () => {
+    let service: TournamentsService;
+    let mockPrisma: any;
+    let mockCache: any;
+    let mockJobs: any;
+    let mockSendchamp: any;
+
+    let groups: any[];
+    let groupPlayers: any[];
+    let registrations: any[];
+
+    beforeEach(() => {
+      groups = [];
+      groupPlayers = [];
+      registrations = [
+        {
+          id: 'reg-1',
+          userId: 'u-1',
+          tournamentId: 't-1',
+          status: 'APPROVED',
+          paymentStatus: 'PAID',
+          madeCut: null,
+          user: {
+            id: 'u-1',
+            firstName: 'Tiger',
+            lastName: 'Woods',
+            email: 'tiger@example.com',
+            phone: '+2348011111111',
+            handicap: 2,
+          },
+        },
+        {
+          id: 'reg-2',
+          userId: 'u-2',
+          tournamentId: 't-1',
+          status: 'APPROVED',
+          paymentStatus: 'PAID',
+          madeCut: null,
+          user: {
+            id: 'u-2',
+            firstName: 'Rory',
+            lastName: 'McIlroy',
+            email: 'rory@example.com',
+            phone: '+2348022222222',
+            handicap: 4,
+          },
+        },
+      ];
+
+      mockPrisma = {
+        tournament: {
+          findUnique: jest.fn().mockImplementation(async () => ({
+            id: 't-1',
+            name: 'Ikoyi Championship',
+            startDate: new Date('2026-12-10T08:00:00.000Z'),
+            maxPlayersPerGroup: 4,
+            teeIntervalMinutes: 10,
+            teeStartTime: '08:00',
+            startType: 'TEE_TIMES',
+            enableCut: true,
+            cutLine: 1,
+            format: 'STROKE_PLAY',
+            scoringType: 'GROSS',
+            club: { name: 'Ikoyi Club' },
+            registrations,
+          })),
+        },
+        registration: {
+          findMany: jest.fn().mockImplementation(async ({ where }: any) => {
+            if (where?.groupings?.none) {
+              const assignedIds = new Set(
+                groupPlayers.map((gp) => gp.registrationId),
+              );
+              return registrations.filter((r) => !assignedIds.has(r.id));
+            }
+            if (where?.id?.notIn) {
+              const excluded = new Set(where.id.notIn);
+              return registrations.filter((r) => !excluded.has(r.id));
+            }
+            return registrations;
+          }),
+          updateMany: jest
+            .fn()
+            .mockImplementation(async ({ where, data }: any) => {
+              const targetIds = new Set(where?.id?.in || []);
+              for (const r of registrations) {
+                if (targetIds.has(r.id)) {
+                  r.madeCut = data.madeCut;
+                }
+              }
+              return { count: targetIds.size };
+            }),
+        },
+        group: {
+          findMany: jest.fn().mockImplementation(async () =>
+            groups.map((g) => ({
+              ...g,
+              players: groupPlayers
+                .filter((gp) => gp.groupId === g.id)
+                .map((gp) => ({
+                  ...gp,
+                  registration: registrations.find(
+                    (r) => r.id === gp.registrationId,
+                  ),
+                })),
+            })),
+          ),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            const created = { id: `group-${groups.length + 1}`, ...data };
+            groups.push(created);
+            return created;
+          }),
+          deleteMany: jest.fn().mockImplementation(async () => {
+            groups = [];
+            groupPlayers = [];
+            return { count: 1 };
+          }),
+        },
+        groupPlayer: {
+          createMany: jest.fn().mockImplementation(async ({ data }: any) => {
+            groupPlayers.push(...data);
+            return { count: data.length };
+          }),
+        },
+        score: {
+          findMany: jest.fn().mockResolvedValue([
+            { userId: 'u-1', strokes: 70, points: 36 },
+            { userId: 'u-2', strokes: 76, points: 30 },
+          ]),
+        },
+        auditLog: {
+          create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+        },
+        $transaction: jest
+          .fn()
+          .mockImplementation(async (cb: any) => cb(mockPrisma)),
+      };
+
+      mockCache = {
+        invalidatePattern: jest.fn().mockResolvedValue(undefined),
+      };
+
+      mockJobs = {
+        queueEmailBulk: jest.fn().mockResolvedValue([]),
+      };
+
+      mockSendchamp = {
+        sendWhatsApp: jest.fn().mockResolvedValue({ status: 'sent' }),
+      };
+
+      service = new TournamentsService(
+        mockPrisma,
+        mockCache,
+        mockJobs,
+        mockSendchamp,
+      );
+    });
+
+    it('serializes concurrent generateGroupings calls so duplicate flights are never created', async () => {
+      const [res1, res2] = await Promise.all([
+        service.generateGroupings('t-1', 1, 'RANDOM'),
+        service.generateGroupings('t-1', 1, 'RANDOM'),
+      ]);
+
+      expect(groups).toHaveLength(1);
+      expect(groupPlayers).toHaveLength(2);
+      expect(res1.groups).toHaveLength(1);
+      expect(res2.groups).toHaveLength(1);
+    });
+
+    it('deduplicates publishGroupingsEmail and publishGroupingsWhatsApp on rapid double-clicks', async () => {
+      const dto = {
+        day: 1,
+        groups: [
+          {
+            name: 'Flight 1',
+            startTime: '08:00',
+            registrations,
+          },
+        ],
+      };
+
+      await service.publishGroupingsEmail('t-1', dto);
+      await service.publishGroupingsEmail('t-1', dto);
+
+      expect(mockJobs.queueEmailBulk).toHaveBeenCalledTimes(1);
+
+      await service.publishGroupingsWhatsApp('t-1', dto);
+      await service.publishGroupingsWhatsApp('t-1', dto);
+
+      // 2 players in flight -> Sendchamp called twice on first publish, 0 times on duplicate second click
+      expect(mockSendchamp.sendWhatsApp).toHaveBeenCalledTimes(2);
+    });
+
+    it('makes applyCut idempotent when called repeatedly with unchanged scores', async () => {
+      const res1 = await service.applyCut('t-1');
+      const res2 = await service.applyCut('t-1');
+
+      expect(res1.madeCutCount).toBe(1);
+      expect(res1.missedCutCount).toBe(1);
+      expect(res2.madeCutCount).toBe(1);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(mockJobs.queueEmailBulk).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('RegistrationsService.invitePlayer (token preservation & deduplication)', () => {
+    it('reuses unexpired inviteToken and avoids duplicate emails on rapid double-invite', async () => {
+      let shadowUser: any = null;
+      let storedReg: any = null;
+
+      const mockPrisma: any = {
+        tournament: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 't-1',
+            name: 'Lagos Classic',
+            clubId: 'club-1',
+            requiresPayment: true,
+            entryFee: 10000,
+            club: { name: 'Ikoyi Club' },
+          }),
+        },
+        user: {
+          findUnique: jest.fn().mockImplementation(async () => shadowUser),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            shadowUser = { id: 'u-invited-1', ...data };
+            return shadowUser;
+          }),
+          update: jest.fn().mockImplementation(async ({ data }: any) => {
+            shadowUser = { ...shadowUser, ...data };
+            return shadowUser;
+          }),
+        },
+        registration: {
+          findUnique: jest.fn().mockImplementation(async () => storedReg),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            storedReg = { id: 'reg-inv-1', ...data };
+            return storedReg;
+          }),
+        },
+      };
+
+      const mockJobs: any = {
+        queueEmail: jest.fn().mockResolvedValue(undefined),
+      };
+
+      const regService = new RegistrationsService(
+        mockPrisma,
+        mockJobs,
+        {} as any,
+      );
+
+      const inviter = { role: 'CLUB_ADMIN', clubId: 'club-1' };
+      const dto = { tournamentId: 't-1', email: 'newgolfer@example.com' };
+
+      const [r1, r2] = await Promise.all([
+        regService.invitePlayer(dto, inviter),
+        regService.invitePlayer(dto, inviter),
+      ]);
+
+      expect(r1.id).toBe('reg-inv-1');
+      expect(r2.id).toBe('reg-inv-1');
+      expect(mockPrisma.user.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockJobs.queueEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('FriendsService & ReportsService (social & moderation idempotency)', () => {
+    it('deduplicates retried direct messages with the same clientTempId or rapid double-tap', async () => {
+      const mockPrisma: any = {
+        user: {
+          findUnique: jest
+            .fn()
+            .mockImplementation(async ({ where }: any) => ({
+              id: where.id,
+              firstName: where.id === 'u-1' ? 'Tiger' : 'Rory',
+              lastName: 'Golfer',
+              email: `${where.id}@example.com`,
+            })),
+        },
+        directMessage: {
+          create: jest.fn().mockImplementation(async ({ data }: any) => ({
+            id: 'dm-1',
+            ...data,
+            createdAt: new Date('2026-11-11T12:00:00.000Z'),
+          })),
+        },
+      };
+
+      const mockGateway: any = {
+        emitDirectMessage: jest.fn(),
+      };
+
+      const friendsService = new FriendsService(mockPrisma, mockGateway);
+
+      const [msg1, msg2] = await Promise.all([
+        friendsService.sendMessage(
+          {
+            receiverId: 'u-2',
+            text: 'See you on the 1st tee!',
+            clientTempId: 'temp-123',
+          },
+          { id: 'u-1' },
+        ),
+        friendsService.sendMessage(
+          {
+            receiverId: 'u-2',
+            text: 'See you on the 1st tee!',
+            clientTempId: 'temp-123',
+          },
+          { id: 'u-1' },
+        ),
+      ]);
+
+      expect(msg1.id).toBe('dm-1');
+      expect(msg2.id).toBe('dm-1');
+      expect(mockPrisma.directMessage.create).toHaveBeenCalledTimes(1);
+      expect(mockGateway.emitDirectMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('deduplicates rapid duplicate infraction reports and repeated moderation actions', async () => {
+      let storedReport: any = null;
+      const mockPrisma: any = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          findFirst: jest.fn().mockResolvedValue(null),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        userReport: {
+          findFirst: jest.fn().mockImplementation(async () => storedReport),
+          findUnique: jest.fn().mockImplementation(async () => storedReport),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            storedReport = {
+              id: 'rep-1',
+              ...data,
+              createdAt: new Date(),
+            };
+            return storedReport;
+          }),
+          update: jest.fn().mockImplementation(async ({ data }: any) => {
+            storedReport = { ...storedReport, ...data };
+            return storedReport;
+          }),
+        },
+      };
+
+      const reportsService = new ReportsService(mockPrisma);
+
+      const [rep1, rep2] = await Promise.all([
+        reportsService.createReport({
+          reportedName: 'John Doe',
+          reason: 'Sandbagging',
+          details: 'Entered wrong strokes on Hole 4',
+        } as any),
+        reportsService.createReport({
+          reportedName: 'John Doe',
+          reason: 'Sandbagging',
+          details: 'Entered wrong strokes on Hole 4',
+        } as any),
+      ]);
+
+      expect(rep1.id).toBe('rep-1');
+      expect(rep2.id).toBe('rep-1');
+      expect(mockPrisma.userReport.create).toHaveBeenCalledTimes(1);
+
+      // Execute action twice
+      await reportsService.executeAction('rep-1', {
+        action: 'WARN',
+        notes: 'First warning issued',
+      } as any);
+      await reportsService.executeAction('rep-1', {
+        action: 'WARN',
+        notes: 'First warning issued',
+      } as any);
+
+      expect(mockPrisma.userReport.update).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+

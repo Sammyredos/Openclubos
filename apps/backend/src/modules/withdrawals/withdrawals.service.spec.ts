@@ -358,4 +358,208 @@ describe('WithdrawalsService', () => {
       );
     });
   });
+
+  describe('idempotency & concurrency protection', () => {
+    it('deduplicates requestWithdrawal when retried with the same idempotencyKey without double-locking funds', async () => {
+      const existingReq = {
+        id: 'req-idemp-1',
+        clubId: 'club-1',
+        walletId: 'w-1',
+        userId: 'user-1',
+        amount: 50000,
+        currency: 'NGN',
+        bankName: 'GTBank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Golf Club',
+        status: WithdrawalStatus.PENDING,
+        reference: 'idem-key-001',
+        createdAt: new Date(),
+        club: { id: 'club-1', name: 'Ikoyi Club' },
+        requestedBy: {
+          id: 'user-1',
+          firstName: 'Admin',
+          lastName: 'User',
+          email: 'admin@club.com',
+        },
+      };
+
+      mockPrisma.withdrawalRequest.findMany.mockResolvedValue([existingReq]);
+
+      const result = await service.requestWithdrawal('user-1', 'club-1', {
+        amount: 50000,
+        bankName: 'GTBank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Golf Club',
+        idempotencyKey: 'idem-key-001',
+      });
+
+      expect(result.id).toBe('req-idemp-1');
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.walletTransaction.create).not.toHaveBeenCalled();
+      expect(mockNotificationsService.createNotification).not.toHaveBeenCalled();
+    });
+
+    it('deduplicates rapid double-click withdrawal requests within the 60s window even without an idempotencyKey', async () => {
+      const recentReq = {
+        id: 'req-recent-1',
+        clubId: 'club-1',
+        walletId: 'w-1',
+        userId: 'user-1',
+        amount: 40000,
+        currency: 'NGN',
+        bankName: 'Access Bank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Golf Club',
+        status: WithdrawalStatus.PENDING,
+        createdAt: new Date(Date.now() - 5000), // 5 seconds ago
+        club: { id: 'club-1', name: 'Ikoyi Club' },
+      };
+
+      mockPrisma.withdrawalRequest.findMany.mockResolvedValue([recentReq]);
+
+      const result = await service.requestWithdrawal('user-1', 'club-1', {
+        amount: 40000,
+        bankName: 'Access Bank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Golf Club',
+      });
+
+      expect(result.id).toBe('req-recent-1');
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.walletTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('serializes concurrent withdrawal requests for the same club so balance cannot be double-spent', async () => {
+      let currentAvailable = 60000;
+      const createdRequests: any[] = [];
+
+      mockPrisma.withdrawalRequest.findMany.mockImplementation(async () => [
+        ...createdRequests,
+      ]);
+
+      jest.spyOn(service, 'getWallet').mockImplementation(async () => ({
+        id: 'w-1',
+        clubId: 'club-1',
+        currency: 'NGN',
+        balance: currentAvailable,
+        availableBalance: currentAvailable,
+        lockedBalance: 60000 - currentAvailable,
+        pendingBalance: 60000 - currentAvailable,
+        totalWithdrawn: 0,
+        totalRevenue: 60000,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }));
+
+      mockPrisma.clubWallet.update.mockImplementation(async ({ data }: any) => {
+        currentAvailable -= data.balance.decrement;
+        return {
+          id: 'w-1',
+          balance: currentAvailable,
+          lockedBalance: 60000 - currentAvailable,
+        };
+      });
+
+      mockPrisma.withdrawalRequest.create.mockImplementation(
+        async ({ data }: any) => {
+          const req = {
+            id: `req-${createdRequests.length + 1}`,
+            ...data,
+            createdAt: new Date(),
+          };
+          createdRequests.push(req);
+          return req;
+        },
+      );
+
+      mockPrisma.club.findUnique.mockResolvedValue({ name: 'Ikoyi Club' });
+      mockPrisma.user.findUnique.mockResolvedValue({ email: 'admin@club.com' });
+      mockPrisma.user.findMany.mockResolvedValue([]);
+
+      // Fire two concurrent different withdrawal requests of 40,000 against a 60,000 balance
+      const results = await Promise.allSettled([
+        service.requestWithdrawal('user-1', 'club-1', {
+          amount: 40000,
+          bankName: 'GTBank',
+          accountNumber: '1111111111',
+          accountName: 'Ikoyi Club 1',
+        }),
+        service.requestWithdrawal('user-1', 'club-1', {
+          amount: 40000,
+          bankName: 'Zenith Bank',
+          accountNumber: '2222222222',
+          accountName: 'Ikoyi Club 2',
+        }),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
+
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(currentAvailable).toBe(20000);
+    });
+
+    it('returns idempotently when approveWithdrawal is retried with a matching idempotencyKey on a COMPLETED request', async () => {
+      mockPrisma.withdrawalRequest.findUnique.mockResolvedValue({
+        id: 'req-12345678',
+        status: WithdrawalStatus.COMPLETED,
+        amount: 50000,
+        currency: 'NGN',
+        walletId: 'w-1',
+        bankName: 'First Bank',
+        accountNumber: '1122334455',
+        accountName: 'Club Account',
+        reference: 'idem-approve-1',
+        createdAt: new Date(),
+        club: { id: 'club-1', name: 'Ikoyi Club' },
+        requestedBy: { id: 'user-1', email: 'organizer@club.com' },
+      });
+
+      const response = await service.approveWithdrawal(
+        'superadmin-id',
+        'req-12345678',
+        {
+          idempotencyKey: 'idem-approve-1',
+        },
+      );
+
+      expect(response.success).toBe(true);
+      expect(response.withdrawal.status).toBe(WithdrawalStatus.COMPLETED);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.walletTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('returns existing bank account idempotently if createBankAccount is called with duplicate bankName and accountNumber', async () => {
+      const existingAcc = {
+        id: 'bank-1',
+        clubId: 'club-1',
+        bankName: 'GTBank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Club',
+        isDefault: true,
+        createdAt: new Date(),
+      };
+      mockPrisma.clubBankAccount.findMany.mockResolvedValue([
+        existingAcc,
+        {
+          id: 'bank-2',
+          clubId: 'club-1',
+          bankName: 'Access Bank',
+          accountNumber: '9876543210',
+          accountName: 'Ikoyi Club 2',
+          isDefault: false,
+          createdAt: new Date(),
+        },
+      ]);
+
+      const result = await service.createBankAccount('club-1', {
+        bankName: 'gtbank',
+        accountNumber: '0123456789',
+        accountName: 'Ikoyi Club',
+      } as any);
+
+      expect(result.id).toBe('bank-1');
+    });
+  });
 });

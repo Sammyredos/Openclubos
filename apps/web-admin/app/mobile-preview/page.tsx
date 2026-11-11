@@ -234,17 +234,19 @@ export default function MobilePreviewPage() {
 
   const showToast = (
     msg: string,
-    type: "success" | "error" | "alert" = "success",
+    type: "success" | "error" | "alert" | "info" | "warning" = "success",
     customTitle?: string
   ) => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
     }
-    const defaultTitle = type === "success" ? "SUCCESS" : type === "error" ? "ERROR" : "ALERT";
+    const normalizedType: "success" | "error" | "alert" =
+      type === "success" ? "success" : type === "error" ? "error" : "alert";
+    const defaultTitle = normalizedType === "success" ? "SUCCESS" : normalizedType === "error" ? "ERROR" : "ALERT";
     const cleanMsg = sanitizeToastMessage(msg);
     const resolvedTitle = customTitle || defaultTitle;
     setMobileToast({
-      type,
+      type: normalizedType,
       title: resolvedTitle,
       message: cleanMsg,
     });
@@ -255,9 +257,9 @@ export default function MobilePreviewPage() {
 
     // Also dispatch to global desktop toaster
     try {
-      if (type === "success") {
+      if (normalizedType === "success") {
         toast.success(resolvedTitle, { description: cleanMsg });
-      } else if (type === "error") {
+      } else if (normalizedType === "error") {
         toast.error(resolvedTitle, { description: cleanMsg });
       } else {
         toast.warning(resolvedTitle, { description: cleanMsg });

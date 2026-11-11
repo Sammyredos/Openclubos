@@ -25,6 +25,10 @@ interface SendPushJobPayload {
 @Processor('background-jobs')
 export class JobsProcessor extends WorkerHost {
   private readonly logger = new Logger(JobsProcessor.name);
+  private readonly processedJobKeys = new Map<
+    string,
+    { timestamp: number; result: any }
+  >();
 
   constructor(
     @Inject(forwardRef(() => TournamentsService))
@@ -49,6 +53,22 @@ export class JobsProcessor extends WorkerHost {
         `Starting job ${job.name} (ID: ${job.id}, correlationId: ${correlationId})`,
       );
       try {
+        if (
+          job.name === 'SEND_EMAIL' ||
+          job.name === 'SEND_PUSH_NOTIFICATION'
+        ) {
+          const dedupId = job.data?._idempotencyKey || job.id;
+          if (dedupId) {
+            const existing = this.processedJobKeys.get(String(dedupId));
+            if (existing && Date.now() - existing.timestamp < 5 * 60_000) {
+              this.logger.log(
+                `Skipping duplicate execution of ${job.name} (dedupId=${dedupId})`,
+              );
+              return existing.result;
+            }
+          }
+        }
+
         switch (job.name) {
           case 'AUTO_UPDATE_TOURNAMENTS':
             await this.tournamentsService.autoUpdateStatuses();
@@ -98,6 +118,13 @@ export class JobsProcessor extends WorkerHost {
               `Processing email job "${template}" to ${to} (ID: ${job.id})`,
             );
             const result = await this.dispatchEmail(template, to, data);
+            const dedupId = job.data?._idempotencyKey || job.id;
+            if (dedupId) {
+              this.processedJobKeys.set(String(dedupId), {
+                timestamp: Date.now(),
+                result,
+              });
+            }
             this.logger.log(
               `Completed email job "${template}" to ${to} (ID: ${job.id}) | messageId=${result.messageId}`,
             );
@@ -117,6 +144,13 @@ export class JobsProcessor extends WorkerHost {
                 body,
                 data,
               });
+            const dedupId = job.data?._idempotencyKey || job.id;
+            if (dedupId) {
+              this.processedJobKeys.set(String(dedupId), {
+                timestamp: Date.now(),
+                result,
+              });
+            }
             this.logger.log(
               `Completed push notification job "${title}" (ID: ${job.id}) | success=${result.successCount}, failure=${result.failureCount}`,
             );
@@ -217,11 +251,29 @@ export class JobsProcessor extends WorkerHost {
         );
 
       case 'REMINDER':
+      case 'TOURNAMENT_REMINDER':
         return this.emailService.sendTournamentReminder(
           to,
           data.tournamentName || 'Tournament',
           data.startDate || new Date().toISOString(),
           data.venue,
+          data.organizerName,
+        );
+
+      case 'TOURNAMENT_ANNOUNCEMENT':
+        return this.emailService.sendTournamentUpdate(
+          to,
+          data.tournamentName || 'Tournament',
+          data.updateDetails ||
+            `Registration is now open for <strong>${data.tournamentName || 'Tournament'}</strong>${data.venue ? ` at ${data.venue}` : ''}.`,
+          data.organizerName,
+        );
+
+      case 'SCORE_CONFIRMED':
+        return this.emailService.sendTournamentUpdate(
+          to,
+          data.tournamentName || 'Live Scorecard',
+          `Your score on Hole ${data.holeNumber ?? 'N/A'} has been confirmed by your marker.`,
           data.organizerName,
         );
 

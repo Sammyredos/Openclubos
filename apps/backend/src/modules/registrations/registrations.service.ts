@@ -22,11 +22,41 @@ const MAX_PAGE_SIZE = 100;
 
 @Injectable()
 export class RegistrationsService {
+  private readonly activeLocks = new Map<string, Promise<any>>();
+  private readonly strokePenaltyCache = new Map<
+    string,
+    { timestamp: number; key?: string; result: any }
+  >();
+
   constructor(
     private prisma: PrismaService,
     private jobsService: JobsService,
     private notificationsService: NotificationsService,
   ) {}
+
+  /**
+   * Serializes concurrent mutations on the same tournament or registration
+   * to prevent capacity race conditions and double-crediting.
+   */
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.activeLocks.get(key) || Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chain = previous.then(() => current);
+    this.activeLocks.set(key, chain);
+
+    try {
+      await previous;
+      return await fn();
+    } finally {
+      release();
+      if (this.activeLocks.get(key) === chain) {
+        this.activeLocks.delete(key);
+      }
+    }
+  }
 
   async register(userId: string, dto: RegisterTournamentDto, isAdmin = false) {
     const {
@@ -35,437 +65,562 @@ export class RegistrationsService {
       paymentReference,
       status: requestedStatus,
       paymentStatus: requestedPaymentStatus,
+      idempotencyKey,
     } = dto;
 
-    // 1. Fetch tournament, user details, and approved registration count in parallel
-    const [tournament, user, approvedCount] = await Promise.all([
-      this.prisma.tournament.findUnique({
-        where: { id: tournamentId },
-        include: { club: { select: { name: true } } },
-      }),
-      this.prisma.user.findUnique({ where: { id: userId } }),
-      this.prisma.registration.count({
-        where: {
-          tournamentId,
-          status: {
-            in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
-          },
-        },
-      }),
-    ]);
-
-    if (!tournament) throw new NotFoundException('Tournament not found');
-    if (!user) throw new NotFoundException('User not found');
-
-    // 2. Validate Tournament Status
-    if (tournament.status === TournamentStatus.DRAFT) {
-      throw new BadRequestException(
-        'Cannot register players for a draft tournament. Please publish the tournament first.',
-      );
-    }
-    if (!isAdmin && tournament.status !== TournamentStatus.REGISTRATION_OPEN) {
-      throw new BadRequestException(
-        'Registration is currently closed for this tournament',
-      );
-    }
-
-    // 3. Validate Deadline
-    if (
-      !isAdmin &&
-      tournament.registrationCloseAt &&
-      new Date() > new Date(tournament.registrationCloseAt)
-    ) {
-      throw new BadRequestException('Registration deadline has passed');
-    }
-
-    // 3.5 Validate if Tournament has started (public players cannot self-register after Day 1; admins can override)
-    if (!isAdmin && new Date() > new Date(tournament.startDate)) {
-      throw new BadRequestException(
-        'Registration is closed. The tournament has already started and we do not accept new registrations after Day 1 has commenced.',
-      );
-    }
-
-    // 4. Check for existing registration
-    const existing = await this.prisma.registration.findUnique({
-      where: { userId_tournamentId: { userId, tournamentId } },
-    });
-    if (
-      existing &&
-      existing.status === RegistrationStatus.APPROVED &&
-      existing.paymentStatus === PaymentStatus.PAID
-    ) {
-      throw new ConflictException(
-        'You are already registered for this tournament',
-      );
-    }
-
-    // 5. Validate Eligibility (Player Type)
-    const effectivePlayerType = playerType || user.role;
-    if (
-      !isAdmin &&
-      tournament.playerTypes &&
-      tournament.playerTypes.length > 0
-    ) {
-      if (!tournament.playerTypes.includes(effectivePlayerType)) {
-        throw new BadRequestException(
-          `This tournament is not open to ${effectivePlayerType}s`,
-        );
-      }
-    }
-
-    // 5.5 Validate Eligibility (Gender)
-    if (
-      tournament.genderRestriction === 'MALE_ONLY' &&
-      user.gender !== 'MALE'
-    ) {
-      throw new BadRequestException(
-        'This tournament is restricted to male players only',
-      );
-    }
-    if (
-      tournament.genderRestriction === 'FEMALE_ONLY' &&
-      user.gender !== 'FEMALE'
-    ) {
-      throw new BadRequestException(
-        'This tournament is restricted to female players only',
-      );
-    }
-
-    // 6. Validate Eligibility (Handicap)
-    if (tournament.hasHandicapRestriction) {
-      if (user.handicap === null) {
-        throw new BadRequestException(
-          'A handicap index is required to register for this tournament',
-        );
-      }
-      if (
-        tournament.minHandicap !== null &&
-        user.handicap < tournament.minHandicap
-      ) {
-        throw new BadRequestException(
-          `Your handicap (${user.handicap}) is below the minimum required (${tournament.minHandicap})`,
-        );
-      }
-      if (
-        tournament.maxHandicap !== null &&
-        user.handicap > tournament.maxHandicap
-      ) {
-        throw new BadRequestException(
-          `Your handicap (${user.handicap}) exceeds the maximum allowed (${tournament.maxHandicap})`,
-        );
-      }
-    }
-    // 6.5 Validate Platform Maximum Handicap
-    const userHandicap = user.handicap ?? 0;
-    let platformMax: number;
-    switch (user.gender) {
-      case 'MALE':
-        platformMax = 28;
-        break;
-      case 'FEMALE':
-        platformMax = 36;
-        break;
-      default:
-        platformMax = 54;
-    }
-
-    if (userHandicap > platformMax) {
-      throw new BadRequestException(
-        `Your handicap ${userHandicap} exceeds the platform maximum for ${user.gender?.toLowerCase() || 'unspecified'} golfers (${platformMax}). Please update your handicap in your profile.`,
-      );
-    }
-
-    // 7. Check Capacity & Waitlist
-
-    const paymentStatusVal =
-      isAdmin && requestedPaymentStatus
-        ? (requestedPaymentStatus as PaymentStatus)
-        : paymentReference
-          ? PaymentStatus.PAID
-          : PaymentStatus.UNPAID;
-
-    let status: RegistrationStatus =
-      isAdmin && requestedStatus
-        ? (requestedStatus as RegistrationStatus)
-        : RegistrationStatus.PENDING;
-
-    // Auto-approve if paid
-    if (
-      paymentStatusVal === PaymentStatus.PAID &&
-      status === RegistrationStatus.PENDING
-    ) {
-      status = RegistrationStatus.APPROVED;
-    }
-
-    if (tournament.maxPlayers && approvedCount >= tournament.maxPlayers) {
-      if (isAdmin) {
-        // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
-        if (
-          status === RegistrationStatus.APPROVED ||
-          status === RegistrationStatus.PENDING
-        ) {
-          await this.prisma.tournament.update({
-            where: { id: tournamentId },
-            data: {
-              maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
+    return this.withLock(`tournament:${tournamentId}`, async () => {
+      // 1. Fetch tournament, user details, and approved registration count in parallel
+      const [tournament, user, approvedCount] = await Promise.all([
+        this.prisma.tournament.findUnique({
+          where: { id: tournamentId },
+          include: { club: { select: { name: true } } },
+        }),
+        this.prisma.user.findUnique({ where: { id: userId } }),
+        this.prisma.registration.count({
+          where: {
+            tournamentId,
+            status: {
+              in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
             },
-          });
+          },
+        }),
+      ]);
+
+      if (!tournament) throw new NotFoundException('Tournament not found');
+      if (!user) throw new NotFoundException('User not found');
+
+      // 2. Validate Tournament Status
+      if (tournament.status === TournamentStatus.DRAFT) {
+        throw new BadRequestException(
+          'Cannot register players for a draft tournament. Please publish the tournament first.',
+        );
+      }
+      if (
+        !isAdmin &&
+        tournament.status !== TournamentStatus.REGISTRATION_OPEN
+      ) {
+        throw new BadRequestException(
+          'Registration is currently closed for this tournament',
+        );
+      }
+
+      // 3. Validate Deadline
+      if (
+        !isAdmin &&
+        tournament.registrationCloseAt &&
+        new Date() > new Date(tournament.registrationCloseAt)
+      ) {
+        throw new BadRequestException('Registration deadline has passed');
+      }
+
+      // 3.5 Validate if Tournament has started (public players cannot self-register after Day 1; admins can override)
+      if (!isAdmin && new Date() > new Date(tournament.startDate)) {
+        throw new BadRequestException(
+          'Registration is closed. The tournament has already started and we do not accept new registrations after Day 1 has commenced.',
+        );
+      }
+
+      // 4. Check for existing registration
+      const existing = await this.prisma.registration.findUnique({
+        where: { userId_tournamentId: { userId, tournamentId } },
+      });
+
+      const effectiveRef =
+        paymentReference?.trim() || idempotencyKey?.trim() || undefined;
+
+      if (
+        existing &&
+        existing.status === RegistrationStatus.APPROVED &&
+        existing.paymentStatus === PaymentStatus.PAID
+      ) {
+        // Idempotent retry: if caller retries with the same paymentReference or idempotencyKey, return existing
+        if (effectiveRef && existing.paymentReference === effectiveRef) {
+          return existing;
         }
-      } else {
-        // Player registration
-        if (tournament.enableWaitlist) {
-          status = RegistrationStatus.WAITLISTED;
-        } else {
+        throw new ConflictException(
+          'You are already registered for this tournament',
+        );
+      }
+
+      // 5. Validate Eligibility (Player Type)
+      const effectivePlayerType = playerType || user.role;
+      if (
+        !isAdmin &&
+        tournament.playerTypes &&
+        tournament.playerTypes.length > 0
+      ) {
+        if (!tournament.playerTypes.includes(effectivePlayerType)) {
           throw new BadRequestException(
-            'Tournament has reached maximum capacity',
+            `This tournament is not open to ${effectivePlayerType}s`,
           );
         }
       }
-    }
 
-    // 8. Create or Update Registration
-    const registration = existing
-      ? await this.prisma.registration.update({
-          where: { id: existing.id },
-          data: {
-            playerType: effectivePlayerType,
-            status,
-            paymentStatus: paymentStatusVal,
-            ...(paymentReference ? { paymentReference } : {}),
-          },
-        })
-      : await this.prisma.registration.create({
-          data: {
-            userId,
-            tournamentId,
-            playerType: effectivePlayerType,
-            status,
-            paymentStatus: paymentStatusVal,
-            paymentReference,
-          },
-        });
-
-    if (user?.email) {
-      if (status === RegistrationStatus.APPROVED) {
-        this.jobsService
-          .queueEmail('REGISTRATION_APPROVED', user.email, {
-            tournamentName: tournament.name,
-            organizerName: tournament.club?.name,
-          })
-          .catch((err) => {
-            console.error('Failed to queue registrationApproved email:', err);
-          });
-      } else if (status === RegistrationStatus.WAITLISTED) {
-        this.jobsService
-          .queueEmail('WAITLIST_NOTIFICATION', user.email, {
-            tournamentName: tournament.name,
-            organizerName: tournament.club?.name,
-          })
-          .catch((err) => {
-            console.error('Failed to queue waitlistNotification email:', err);
-          });
+      // 5.5 Validate Eligibility (Gender)
+      if (
+        tournament.genderRestriction === 'MALE_ONLY' &&
+        user.gender !== 'MALE'
+      ) {
+        throw new BadRequestException(
+          'This tournament is restricted to male players only',
+        );
       }
-    }
+      if (
+        tournament.genderRestriction === 'FEMALE_ONLY' &&
+        user.gender !== 'FEMALE'
+      ) {
+        throw new BadRequestException(
+          'This tournament is restricted to female players only',
+        );
+      }
 
-    if (paymentStatusVal === PaymentStatus.PAID && tournament.clubId) {
-      const fee = tournament.entryFee ? Number(tournament.entryFee) : 0;
-      const formattedFee = fee > 0 ? `₦${fee.toLocaleString()}` : 'Free';
-      const playerName =
-        `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player';
+      // 6. Validate Eligibility (Handicap)
+      if (tournament.hasHandicapRestriction) {
+        if (user.handicap === null) {
+          throw new BadRequestException(
+            'A handicap index is required to register for this tournament',
+          );
+        }
+        if (
+          tournament.minHandicap !== null &&
+          user.handicap < tournament.minHandicap
+        ) {
+          throw new BadRequestException(
+            `Your handicap (${user.handicap}) is below the minimum required (${tournament.minHandicap})`,
+          );
+        }
+        if (
+          tournament.maxHandicap !== null &&
+          user.handicap > tournament.maxHandicap
+        ) {
+          throw new BadRequestException(
+            `Your handicap (${user.handicap}) exceeds the maximum allowed (${tournament.maxHandicap})`,
+          );
+        }
+      }
+      // 6.5 Validate Platform Maximum Handicap
+      const userHandicap = user.handicap ?? 0;
+      let platformMax: number;
+      switch (user.gender) {
+        case 'MALE':
+          platformMax = 28;
+          break;
+        case 'FEMALE':
+          platformMax = 36;
+          break;
+        default:
+          platformMax = 54;
+      }
 
-      // 1. Notify club organizers of the payment received
-      try {
-        const organizers = await this.prisma.user.findMany({
-          where: {
-            clubId: tournament.clubId,
-            role: { in: ['CLUB_ADMIN', 'MANAGER', 'STAFF'] },
-            status: 'ACTIVE',
-          },
-          select: { id: true },
-        });
-        const recipientIds = new Set(organizers.map((o) => o.id));
+      if (userHandicap > platformMax) {
+        throw new BadRequestException(
+          `Your handicap ${userHandicap} exceeds the platform maximum for ${user.gender?.toLowerCase() || 'unspecified'} golfers (${platformMax}). Please update your handicap in your profile.`,
+        );
+      }
 
-        for (const recipientId of recipientIds) {
-          await this.notificationsService
-            .createNotification({
-              recipientId,
-              title:
-                fee > 0
-                  ? `Payment Received: ${formattedFee}`
-                  : `New Registration: ${tournament.name}`,
-              body: `${playerName} registered and completed payment of ${formattedFee} for ${tournament.name}. Ref: ${paymentReference || 'Direct'}`,
-              type: NotificationType.PAYMENT_RECEIVED,
+      // 7. Check Capacity & Waitlist
+      const paymentStatusVal =
+        isAdmin && requestedPaymentStatus
+          ? (requestedPaymentStatus as PaymentStatus)
+          : paymentReference
+            ? PaymentStatus.PAID
+            : PaymentStatus.UNPAID;
+
+      let status: RegistrationStatus =
+        isAdmin && requestedStatus
+          ? (requestedStatus as RegistrationStatus)
+          : RegistrationStatus.PENDING;
+
+      // Auto-approve if paid
+      if (
+        paymentStatusVal === PaymentStatus.PAID &&
+        status === RegistrationStatus.PENDING
+      ) {
+        status = RegistrationStatus.APPROVED;
+      }
+
+      // If existing registration already has the exact target status, paymentStatus, and reference, return idempotently
+      if (
+        existing &&
+        existing.status === status &&
+        existing.paymentStatus === paymentStatusVal &&
+        (!effectiveRef || existing.paymentReference === effectiveRef)
+      ) {
+        return existing;
+      }
+
+      const existingAlreadyConsumesSlot =
+        existing &&
+        (existing.status === RegistrationStatus.APPROVED ||
+          existing.status === RegistrationStatus.PENDING);
+
+      if (
+        tournament.maxPlayers &&
+        approvedCount >= tournament.maxPlayers &&
+        !existingAlreadyConsumesSlot
+      ) {
+        if (isAdmin) {
+          // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
+          if (
+            status === RegistrationStatus.APPROVED ||
+            status === RegistrationStatus.PENDING
+          ) {
+            await this.prisma.tournament.update({
+              where: { id: tournamentId },
               data: {
-                type: 'PAYMENT_RECEIVED',
-                tournamentId: tournament.id,
-                tournamentName: tournament.name,
-                registrationId: registration.id,
-                amount: fee,
-                paymentReference,
+                maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
               },
+            });
+          }
+        } else {
+          // Player registration
+          if (tournament.enableWaitlist) {
+            status = RegistrationStatus.WAITLISTED;
+          } else {
+            throw new BadRequestException(
+              'Tournament has reached maximum capacity',
+            );
+          }
+        }
+      }
+
+      const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
+      const previousStatus = existing?.status;
+
+      // 8. Create or Update Registration
+      const registration = existing
+        ? await this.prisma.registration.update({
+            where: { id: existing.id },
+            data: {
+              playerType: effectivePlayerType,
+              status,
+              paymentStatus: paymentStatusVal,
+              ...(effectiveRef ? { paymentReference: effectiveRef } : {}),
+            },
+          })
+        : await this.prisma.registration.create({
+            data: {
+              userId,
+              tournamentId,
+              playerType: effectivePlayerType,
+              status,
+              paymentStatus: paymentStatusVal,
+              paymentReference: effectiveRef,
+            },
+          });
+
+      if (user?.email && previousStatus !== status) {
+        if (status === RegistrationStatus.APPROVED) {
+          this.jobsService
+            .queueEmail('REGISTRATION_APPROVED', user.email, {
+              tournamentName: tournament.name,
+              organizerName: tournament.club?.name,
             })
             .catch((err) => {
               console.error(
-                `Failed to dispatch payment notification to recipient ${recipientId}:`,
+                'Failed to queue registrationApproved email:',
+                err,
+              );
+            });
+        } else if (status === RegistrationStatus.WAITLISTED) {
+          this.jobsService
+            .queueEmail('WAITLIST_NOTIFICATION', user.email, {
+              tournamentName: tournament.name,
+              organizerName: tournament.club?.name,
+            })
+            .catch((err) => {
+              console.error(
+                'Failed to queue waitlistNotification email:',
                 err,
               );
             });
         }
-      } catch (notifErr) {
-        console.error(
-          'Failed to notify organizers of registration payment:',
-          notifErr,
-        );
       }
 
-      // 2. Credit club wallet for tournament entry fee
-      if (fee > 0) {
-        try {
-          const wallet = await this.prisma.clubWallet.findUnique({
-            where: { clubId: tournament.clubId },
-          });
-          if (wallet) {
-            const balanceBefore = wallet.balance;
-            const balanceAfter = wallet.balance + fee;
-            await this.prisma.$transaction([
-              this.prisma.clubWallet.update({
-                where: { id: wallet.id },
-                data: { balance: { increment: fee } },
-              }),
-              this.prisma.walletTransaction.create({
-                data: {
-                  walletId: wallet.id,
-                  type: WalletTransactionType.REGISTRATION_CREDIT,
-                  amount: fee,
-                  balanceBefore,
-                  balanceAfter,
-                  reference: paymentReference || registration.id,
-                  description: `Entry fee payment from ${playerName} for ${tournament.name}`,
-                },
-              }),
-            ]);
-          }
-        } catch (walletErr) {
-          console.error(
-            'Failed to credit club wallet for entry fee:',
-            walletErr,
-          );
-        }
+      if (
+        paymentStatusVal === PaymentStatus.PAID &&
+        !wasAlreadyPaid &&
+        tournament.clubId
+      ) {
+        await this.creditClubWalletAndNotifyIdempotent({
+          clubId: tournament.clubId,
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          entryFee: tournament.entryFee ? Number(tournament.entryFee) : 0,
+          registrationId: registration.id,
+          paymentReference: effectiveRef,
+          playerName:
+            `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player',
+        });
+      }
+
+      return registration;
+    });
+  }
+
+  /**
+   * Idempotently credits the club wallet and notifies organizers for a registration payment,
+   * ensuring a given paymentReference or registrationId is never credited more than once.
+   */
+  private async creditClubWalletAndNotifyIdempotent(params: {
+    clubId: string;
+    tournamentId: string;
+    tournamentName: string;
+    entryFee: number;
+    registrationId: string;
+    paymentReference?: string;
+    playerName: string;
+  }) {
+    const {
+      clubId,
+      tournamentId,
+      tournamentName,
+      entryFee: fee,
+      registrationId,
+      paymentReference,
+      playerName,
+    } = params;
+    const txReference = paymentReference || registrationId;
+
+    // Check if a REGISTRATION_CREDIT ledger entry already exists for this reference
+    if (fee > 0 && this.prisma.walletTransaction?.findMany) {
+      const existingCredits = await this.prisma.walletTransaction.findMany({
+        where: {
+          type: WalletTransactionType.REGISTRATION_CREDIT,
+          reference: {
+            in: [txReference, registrationId].filter(Boolean) as string[],
+          },
+        },
+      });
+      if (existingCredits && existingCredits.length > 0) {
+        return;
       }
     }
 
-    return registration;
+    const formattedFee = fee > 0 ? `₦${fee.toLocaleString()}` : 'Free';
+
+    // 1. Notify club organizers of the payment received
+    try {
+      const organizers = await this.prisma.user.findMany({
+        where: {
+          clubId,
+          role: { in: ['CLUB_ADMIN', 'MANAGER', 'STAFF'] },
+          status: 'ACTIVE',
+        },
+        select: { id: true },
+      });
+      const recipientIds = new Set(organizers.map((o) => o.id));
+
+      for (const recipientId of recipientIds) {
+        await this.notificationsService
+          .createNotification({
+            recipientId,
+            title:
+              fee > 0
+                ? `Payment Received: ${formattedFee}`
+                : `New Registration: ${tournamentName}`,
+            body: `${playerName} registered and completed payment of ${formattedFee} for ${tournamentName}. Ref: ${paymentReference || 'Direct'}`,
+            type: NotificationType.PAYMENT_RECEIVED,
+            data: {
+              type: 'PAYMENT_RECEIVED',
+              tournamentId,
+              tournamentName,
+              registrationId,
+              amount: fee,
+              paymentReference,
+            },
+          })
+          .catch((err) => {
+            console.error(
+              `Failed to dispatch payment notification to recipient ${recipientId}:`,
+              err,
+            );
+          });
+      }
+    } catch (notifErr) {
+      console.error(
+        'Failed to notify organizers of registration payment:',
+        notifErr,
+      );
+    }
+
+    // 2. Credit club wallet for tournament entry fee
+    if (fee > 0) {
+      try {
+        const wallet = await this.prisma.clubWallet.findUnique({
+          where: { clubId },
+        });
+        if (wallet) {
+          const balanceBefore = wallet.balance;
+          const balanceAfter = wallet.balance + fee;
+          await this.prisma.$transaction([
+            this.prisma.clubWallet.update({
+              where: { id: wallet.id },
+              data: { balance: { increment: fee } },
+            }),
+            this.prisma.walletTransaction.create({
+              data: {
+                walletId: wallet.id,
+                type: WalletTransactionType.REGISTRATION_CREDIT,
+                amount: fee,
+                balanceBefore,
+                balanceAfter,
+                reference: txReference,
+                description: `Entry fee payment from ${playerName} for ${tournamentName}`,
+              },
+            }),
+          ]);
+        }
+      } catch (walletErr) {
+        console.error(
+          'Failed to credit club wallet for entry fee:',
+          walletErr,
+        );
+      }
+    }
   }
 
   async invitePlayer(dto: InvitePlayerDto, inviter: any) {
     const { tournamentId, email } = dto;
-    const tournament = await this.prisma.tournament.findUnique({
-      where: { id: tournamentId },
-      include: { club: { select: { name: true } } },
-    });
+    const normalizedEmail = (email || '').trim().toLowerCase();
 
-    if (!tournament) throw new NotFoundException('Tournament not found');
-
-    if (inviter.role !== 'SUPER_ADMIN') {
-      if (tournament.clubId !== inviter.clubId) {
-        throw new ForbiddenException(
-          'You do not have access to this tournament.',
-        );
-      }
-    }
-
-    let user = await this.prisma.user.findUnique({ where: { email } });
-    const isNewUser = !user;
-
-    if (user) {
-      if (
-        ['SUPER_ADMIN', 'CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(user.role)
-      ) {
-        throw new BadRequestException(
-          'Administrators and managers cannot be invited to tournaments as players.',
-        );
-      }
-    }
-
-    const inviteToken = require('crypto').randomBytes(32).toString('hex');
-    const inviteTokenExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    if (!user) {
-      // Create shadow account
-      const randomPassword = require('crypto').randomBytes(16).toString('hex');
-      const hashedPassword = await require('bcrypt').hash(randomPassword, 10);
-      user = await this.prisma.user.create({
-        data: {
-          email,
-          password: hashedPassword,
-          role: 'PLAYER',
-          status: 'PENDING',
-          inviteToken,
-          inviteTokenExpires,
-        },
-      });
-    } else if (user.status === 'PENDING') {
-      // Refresh invite token and expiry on re-invite
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          inviteToken,
-          inviteTokenExpires,
-        },
-      });
-    }
-
-    const existing = await this.prisma.registration.findUnique({
-      where: { userId_tournamentId: { userId: user.id, tournamentId } },
-    });
-
-    if (existing) {
-      // If the player is already an active user or already has an approved registration, block re-invitation
-      if (
-        user.status === 'ACTIVE' ||
-        existing.status === RegistrationStatus.APPROVED
-      ) {
-        throw new ConflictException(
-          'Player is already registered for this tournament',
-        );
-      }
-    }
-
-    const isFree =
-      !tournament.requiresPayment ||
-      !tournament.entryFee ||
-      Number(tournament.entryFee) === 0;
-    const isCompleteProfile = !!(user.gender && user.handicap !== null);
-
-    const registration = existing
-      ? existing
-      : await this.prisma.registration.create({
-          data: {
-            userId: user.id,
-            tournamentId,
-            playerType: 'PLAYER',
-            status:
-              isFree && isCompleteProfile
-                ? RegistrationStatus.APPROVED
-                : RegistrationStatus.PENDING,
-            paymentStatus: isFree ? PaymentStatus.PAID : PaymentStatus.UNPAID,
-          },
+    return this.withLock(
+      `invite:${tournamentId}:${normalizedEmail}`,
+      async () => {
+        const tournament = await this.prisma.tournament.findUnique({
+          where: { id: tournamentId },
+          include: { club: { select: { name: true } } },
         });
 
-    const isPendingUser = isNewUser || user.status === 'PENDING';
-    const inviteUrl = isPendingUser
-      ? `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invite?token=${inviteToken}&from=/tournaments/${tournamentId}/register`
-      : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/tournaments/${tournamentId}/register`;
+        if (!tournament) throw new NotFoundException('Tournament not found');
 
-    await this.jobsService.queueEmail('TOURNAMENT_PLAYER_INVITE', email, {
-      tournamentName: tournament.name,
-      clubName: tournament.club?.name || 'Tournament Organizer',
-      inviteUrl,
-      isNewUser,
-      expiresIn: '10 minutes',
-    });
+        if (inviter.role !== 'SUPER_ADMIN') {
+          if (tournament.clubId !== inviter.clubId) {
+            throw new ForbiddenException(
+              'You do not have access to this tournament.',
+            );
+          }
+        }
 
-    return registration;
+        let user = await this.prisma.user.findUnique({ where: { email } });
+        const isNewUser = !user;
+
+        if (user) {
+          if (
+            ['SUPER_ADMIN', 'CLUB_ADMIN', 'MANAGER', 'STAFF'].includes(
+              user.role,
+            )
+          ) {
+            throw new BadRequestException(
+              'Administrators and managers cannot be invited to tournaments as players.',
+            );
+          }
+        }
+
+        const now = Date.now();
+        const hasFreshUnexpiredToken = Boolean(
+          user &&
+            user.status === 'PENDING' &&
+            user.inviteToken != null &&
+            user.inviteTokenExpires != null &&
+            new Date(user.inviteTokenExpires).getTime() > now + 8 * 60 * 1000,
+        );
+
+        // Reuse the existing token if issued within the last 2 minutes so rapid retries do not invalidate the first email link
+        const inviteToken = hasFreshUnexpiredToken
+          ? user!.inviteToken!
+          : require('crypto').randomBytes(32).toString('hex');
+        const inviteTokenExpires = new Date(now + 10 * 60 * 1000); // 10 minutes
+
+        if (!user) {
+          // Create shadow account
+          const randomPassword = require('crypto')
+            .randomBytes(16)
+            .toString('hex');
+          const hashedPassword = await require('bcrypt').hash(
+            randomPassword,
+            10,
+          );
+          user = await this.prisma.user.create({
+            data: {
+              email,
+              password: hashedPassword,
+              role: 'PLAYER',
+              status: 'PENDING',
+              inviteToken,
+              inviteTokenExpires,
+            },
+          });
+        } else if (user.status === 'PENDING' && !hasFreshUnexpiredToken) {
+          // Refresh invite token and expiry when expired or older than 2 minutes
+          user = await this.prisma.user.update({
+            where: { id: user.id },
+            data: {
+              inviteToken,
+              inviteTokenExpires,
+            },
+          });
+        }
+
+        const existing = await this.prisma.registration.findUnique({
+          where: { userId_tournamentId: { userId: user.id, tournamentId } },
+        });
+
+        if (existing) {
+          // If the player is already an active user or already has an approved registration, block re-invitation
+          if (
+            user.status === 'ACTIVE' ||
+            existing.status === RegistrationStatus.APPROVED
+          ) {
+            throw new ConflictException(
+              'Player is already registered for this tournament',
+            );
+          }
+          // Idempotent short-circuit if a pending invite for this tournament was just issued within the last 2 minutes
+          if (hasFreshUnexpiredToken) {
+            return existing;
+          }
+        }
+
+        const isFree =
+          !tournament.requiresPayment ||
+          !tournament.entryFee ||
+          Number(tournament.entryFee) === 0;
+        const isCompleteProfile = !!(user.gender && user.handicap !== null);
+
+        const registration = existing
+          ? existing
+          : await this.prisma.registration.create({
+              data: {
+                userId: user.id,
+                tournamentId,
+                playerType: 'PLAYER',
+                status:
+                  isFree && isCompleteProfile
+                    ? RegistrationStatus.APPROVED
+                    : RegistrationStatus.PENDING,
+                paymentStatus: isFree
+                  ? PaymentStatus.PAID
+                  : PaymentStatus.UNPAID,
+              },
+            });
+
+        const isPendingUser = isNewUser || user.status === 'PENDING';
+        const inviteUrl = isPendingUser
+          ? `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invite?token=${inviteToken}&from=/tournaments/${tournamentId}/register`
+          : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/tournaments/${tournamentId}/register`;
+
+        await this.jobsService.queueEmail('TOURNAMENT_PLAYER_INVITE', email, {
+          tournamentName: tournament.name,
+          clubName: tournament.club?.name || 'Tournament Organizer',
+          inviteUrl,
+          isNewUser,
+          expiresIn: '10 minutes',
+        });
+
+        return registration;
+      },
+    );
   }
 
   async getMyRegistrations(userId: string, skip = 0, take = 100) {
@@ -681,107 +836,115 @@ export class RegistrationsService {
   }
 
   async updateStatus(registrationId: string, status: RegistrationStatus) {
-    try {
-      const registration = await this.prisma.registration.findUnique({
-        where: { id: registrationId },
-      });
+    return this.withLock(`registration:${registrationId}`, async () => {
+      try {
+        const registration = await this.prisma.registration.findUnique({
+          where: { id: registrationId },
+        });
 
-      if (!registration) throw new NotFoundException('Registration not found');
+        if (!registration)
+          throw new NotFoundException('Registration not found');
 
-      // If moving to a slot-consuming status from a non-consuming status
-      const takesSlot = (s: RegistrationStatus) =>
-        s === RegistrationStatus.APPROVED || s === RegistrationStatus.PENDING;
+        // Idempotency guard: if registration is already in the target status, return immediately without side effects
+        if (registration.status === status) {
+          return registration;
+        }
 
-      if (takesSlot(status) && !takesSlot(registration.status)) {
-        const [tournament, approvedCount] = await Promise.all([
-          this.prisma.tournament.findUnique({
-            where: { id: registration.tournamentId },
-          }),
-          this.prisma.registration.count({
-            where: {
-              tournamentId: registration.tournamentId,
-              status: {
-                in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
+        // If moving to a slot-consuming status from a non-consuming status
+        const takesSlot = (s: RegistrationStatus) =>
+          s === RegistrationStatus.APPROVED || s === RegistrationStatus.PENDING;
+
+        if (takesSlot(status) && !takesSlot(registration.status)) {
+          const [tournament, approvedCount] = await Promise.all([
+            this.prisma.tournament.findUnique({
+              where: { id: registration.tournamentId },
+            }),
+            this.prisma.registration.count({
+              where: {
+                tournamentId: registration.tournamentId,
+                status: {
+                  in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
+                },
               },
-            },
-          }),
-        ]);
+            }),
+          ]);
 
-        if (tournament && new Date() > new Date(tournament.startDate)) {
+          if (tournament && new Date() > new Date(tournament.startDate)) {
+            throw new BadRequestException(
+              'Cannot approve waitlist. The tournament has already started.',
+            );
+          }
+
+          if (
+            tournament &&
+            tournament.maxPlayers &&
+            approvedCount >= tournament.maxPlayers
+          ) {
+            // Auto-increment maxPlayers if at capacity to fit the new total
+            await this.prisma.tournament.update({
+              where: { id: tournament.id },
+              data: {
+                maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
+              },
+            });
+          }
+        }
+
+        const updated = await this.prisma.registration.update({
+          where: { id: registrationId },
+          data: { status },
+        });
+
+        // Queue status-change emails only when status actually transitions
+        if (
+          status === RegistrationStatus.APPROVED ||
+          status === RegistrationStatus.REJECTED ||
+          status === RegistrationStatus.DISQUALIFIED
+        ) {
+          const [statusUser, statusTournament] = await Promise.all([
+            this.prisma.user.findUnique({
+              where: { id: registration.userId },
+              select: { email: true, firstName: true },
+            }),
+            this.prisma.tournament.findUnique({
+              where: { id: registration.tournamentId },
+              select: { name: true, club: { select: { name: true } } },
+            }),
+          ]);
+
+          if (statusUser?.email && statusTournament) {
+            let template = 'REGISTRATION_REJECTED';
+            if (status === RegistrationStatus.APPROVED)
+              template = 'REGISTRATION_APPROVED';
+            else if (status === RegistrationStatus.DISQUALIFIED)
+              template = 'PLAYER_DISQUALIFIED';
+
+            this.jobsService
+              .queueEmail(template, statusUser.email, {
+                tournamentName: statusTournament.name,
+                organizerName: statusTournament.club?.name,
+              })
+              .catch((err) => {
+                console.error(`Failed to queue ${template} email:`, err);
+              });
+          }
+        }
+
+        return updated;
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : '';
+        if (
+          status === RegistrationStatus.DISQUALIFIED &&
+          message.toLowerCase().includes('invalid input value for enum') &&
+          message.includes('RegistrationStatus')
+        ) {
           throw new BadRequestException(
-            'Cannot approve waitlist. The tournament has already started.',
+            'Database is missing DISQUALIFIED status. Apply the latest Prisma migrations and try again.',
           );
         }
-
-        if (
-          tournament &&
-          tournament.maxPlayers &&
-          approvedCount >= tournament.maxPlayers
-        ) {
-          // Auto-increment maxPlayers if at capacity to fit the new total
-          await this.prisma.tournament.update({
-            where: { id: tournament.id },
-            data: {
-              maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
-            },
-          });
-        }
+        throw e;
       }
-
-      const updated = await this.prisma.registration.update({
-        where: { id: registrationId },
-        data: { status },
-      });
-
-      // Queue status-change emails
-      if (
-        status === RegistrationStatus.APPROVED ||
-        status === RegistrationStatus.REJECTED ||
-        status === RegistrationStatus.DISQUALIFIED
-      ) {
-        const [statusUser, statusTournament] = await Promise.all([
-          this.prisma.user.findUnique({
-            where: { id: registration.userId },
-            select: { email: true, firstName: true },
-          }),
-          this.prisma.tournament.findUnique({
-            where: { id: registration.tournamentId },
-            select: { name: true, club: { select: { name: true } } },
-          }),
-        ]);
-
-        if (statusUser?.email && statusTournament) {
-          let template = 'REGISTRATION_REJECTED';
-          if (status === RegistrationStatus.APPROVED)
-            template = 'REGISTRATION_APPROVED';
-          else if (status === RegistrationStatus.DISQUALIFIED)
-            template = 'PLAYER_DISQUALIFIED';
-
-          this.jobsService
-            .queueEmail(template, statusUser.email, {
-              tournamentName: statusTournament.name,
-              organizerName: statusTournament.club?.name,
-            })
-            .catch((err) => {
-              console.error(`Failed to queue ${template} email:`, err);
-            });
-        }
-      }
-
-      return updated;
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : '';
-      if (
-        status === RegistrationStatus.DISQUALIFIED &&
-        message.toLowerCase().includes('invalid input value for enum') &&
-        message.includes('RegistrationStatus')
-      ) {
-        throw new BadRequestException(
-          'Database is missing DISQUALIFIED status. Apply the latest Prisma migrations and try again.',
-        );
-      }
-      throw e;
-    }
+    });
   }
 
   async findOne(id: string) {
@@ -797,7 +960,11 @@ export class RegistrationsService {
     return registration;
   }
 
-  async addStrokes(registrationId: string, delta: number): Promise<any> {
+  async addStrokes(
+    registrationId: string,
+    delta: number,
+    idempotencyKey?: string,
+  ): Promise<any> {
     if (!Number.isFinite(delta) || !Number.isInteger(delta)) {
       throw new BadRequestException('Delta must be an integer');
     }
@@ -805,100 +972,264 @@ export class RegistrationsService {
       throw new BadRequestException('Delta must be between 1 and 4');
     }
 
-    const updated = await this.prisma.registration.update({
-      where: { id: registrationId },
-      data: { extraStrokes: { increment: delta } },
-      include: {
-        user: { select: { email: true } },
-        tournament: {
-          select: { name: true, club: { select: { name: true } } },
+    return this.withLock(`registration:${registrationId}`, async () => {
+      const trimmedKey = idempotencyKey?.trim();
+      const cacheKey = trimmedKey
+        ? `key:${registrationId}:${trimmedKey}`
+        : `window:${registrationId}:${delta}`;
+      const cached = this.strokePenaltyCache.get(cacheKey);
+      const now = Date.now();
+
+      if (cached) {
+        if (trimmedKey && cached.key === trimmedKey) {
+          return cached.result;
+        }
+        if (!trimmedKey && now - cached.timestamp < 15_000) {
+          return cached.result;
+        }
+      }
+
+      const updated = await this.prisma.registration.update({
+        where: { id: registrationId },
+        data: { extraStrokes: { increment: delta } },
+        include: {
+          user: { select: { email: true } },
+          tournament: {
+            select: { name: true, club: { select: { name: true } } },
+          },
         },
-      },
+      });
+
+      this.strokePenaltyCache.set(cacheKey, {
+        timestamp: now,
+        key: trimmedKey,
+        result: updated,
+      });
+
+      if (updated.user?.email && updated.tournament) {
+        this.jobsService
+          .queueEmail('PLAYER_STROKE_PENALTY', updated.user.email, {
+            tournamentName: updated.tournament.name,
+            strokes: delta,
+            organizerName: updated.tournament.club?.name,
+          })
+          .catch((err) => {
+            console.error(`Failed to queue PLAYER_STROKE_PENALTY email:`, err);
+          });
+      }
+
+      return updated;
     });
-
-    if (updated.user?.email && updated.tournament) {
-      this.jobsService
-        .queueEmail('PLAYER_STROKE_PENALTY', updated.user.email, {
-          tournamentName: updated.tournament.name,
-          strokes: delta,
-          organizerName: updated.tournament.club?.name,
-        })
-        .catch((err) => {
-          console.error(`Failed to queue PLAYER_STROKE_PENALTY email:`, err);
-        });
-    }
-
-    return updated;
   }
 
   async clearStrokes(registrationId: string) {
-    return this.prisma.registration.update({
-      where: { id: registrationId },
-      data: { extraStrokes: 0 },
+    return this.withLock(`registration:${registrationId}`, async () => {
+      this.strokePenaltyCache.forEach((_, k) => {
+        if (
+          k.startsWith(`window:${registrationId}:`) ||
+          k.startsWith(`key:${registrationId}:`)
+        ) {
+          this.strokePenaltyCache.delete(k);
+        }
+      });
+      return this.prisma.registration.update({
+        where: { id: registrationId },
+        data: { extraStrokes: 0 },
+      });
     });
   }
 
   async confirmPayment(registrationId: string, paymentReference: string) {
-    const existingRegistration = await this.prisma.registration.findUnique({
-      where: { id: registrationId },
-    });
-
-    if (!existingRegistration)
-      throw new NotFoundException('Registration not found');
-
-    const newStatus =
-      existingRegistration.status === RegistrationStatus.PENDING
-        ? RegistrationStatus.APPROVED
-        : existingRegistration.status;
-
-    const registration = await this.prisma.registration.update({
-      where: { id: registrationId },
-      data: {
-        paymentStatus: PaymentStatus.PAID,
-        paymentReference,
-        status: newStatus,
-      },
-      include: {
-        user: { select: { email: true } },
-        tournament: {
-          select: {
-            name: true,
-            entryFee: true,
-            currency: true,
-            club: { select: { name: true } },
+    return this.withLock(`registration:${registrationId}`, async () => {
+      const existingRegistration = await this.prisma.registration.findUnique({
+        where: { id: registrationId },
+        include: {
+          user: { select: { email: true, firstName: true, lastName: true } },
+          tournament: {
+            select: {
+              id: true,
+              clubId: true,
+              name: true,
+              entryFee: true,
+              currency: true,
+              club: { select: { name: true } },
+            },
           },
         },
-      },
-    });
+      });
 
-    if (registration.user?.email && registration.tournament) {
-      this.jobsService
-        .queueEmail('PAYMENT_RECEIPT', registration.user.email, {
-          tournamentName: registration.tournament.name,
-          amount: registration.tournament.entryFee || 0,
-          currency: registration.tournament.currency || 'USD',
-          reference: paymentReference,
-        })
-        .catch((err) => {
-          console.error('Failed to queue paymentReceipt email:', err);
-        });
+      if (!existingRegistration)
+        throw new NotFoundException('Registration not found');
 
+      // Idempotency guard: if already PAID with the same (or no new) reference, return existing without duplicate emails or wallet credits
       if (
-        existingRegistration.status === RegistrationStatus.PENDING &&
-        newStatus === RegistrationStatus.APPROVED
+        existingRegistration.paymentStatus === PaymentStatus.PAID &&
+        (!paymentReference ||
+          !existingRegistration.paymentReference ||
+          existingRegistration.paymentReference === paymentReference)
       ) {
+        return existingRegistration;
+      }
+
+      const newStatus =
+        existingRegistration.status === RegistrationStatus.PENDING
+          ? RegistrationStatus.APPROVED
+          : existingRegistration.status;
+
+      const registration = await this.prisma.registration.update({
+        where: { id: registrationId },
+        data: {
+          paymentStatus: PaymentStatus.PAID,
+          paymentReference,
+          status: newStatus,
+        },
+        include: {
+          user: { select: { email: true, firstName: true, lastName: true } },
+          tournament: {
+            select: {
+              id: true,
+              clubId: true,
+              name: true,
+              entryFee: true,
+              currency: true,
+              club: { select: { name: true } },
+            },
+          },
+        },
+      });
+
+      if (registration.tournament?.clubId) {
+        const playerName =
+          `${registration.user?.firstName || ''} ${registration.user?.lastName || ''}`.trim() ||
+          'Player';
+        await this.creditClubWalletAndNotifyIdempotent({
+          clubId: registration.tournament.clubId,
+          tournamentId:
+            registration.tournament.id || existingRegistration.tournamentId,
+          tournamentName: registration.tournament.name,
+          entryFee: registration.tournament.entryFee
+            ? Number(registration.tournament.entryFee)
+            : 0,
+          registrationId: registration.id,
+          paymentReference,
+          playerName,
+        });
+      }
+
+      if (registration.user?.email && registration.tournament) {
         this.jobsService
-          .queueEmail('REGISTRATION_APPROVED', registration.user.email, {
+          .queueEmail('PAYMENT_RECEIPT', registration.user.email, {
             tournamentName: registration.tournament.name,
-            organizerName: registration.tournament.club?.name,
+            amount: registration.tournament.entryFee || 0,
+            currency: registration.tournament.currency || 'USD',
+            reference: paymentReference,
           })
           .catch((err) => {
-            console.error('Failed to queue REGISTRATION_APPROVED email:', err);
+            console.error('Failed to queue paymentReceipt email:', err);
           });
-      }
-    }
 
-    return registration;
+        if (
+          existingRegistration.status === RegistrationStatus.PENDING &&
+          newStatus === RegistrationStatus.APPROVED
+        ) {
+          this.jobsService
+            .queueEmail('REGISTRATION_APPROVED', registration.user.email, {
+              tournamentName: registration.tournament.name,
+              organizerName: registration.tournament.club?.name,
+            })
+            .catch((err) => {
+              console.error(
+                'Failed to queue REGISTRATION_APPROVED email:',
+                err,
+              );
+            });
+        }
+      }
+
+      return registration;
+    });
+  }
+
+  /**
+   * Processes a payment gateway webhook event (Paystack, Flutterwave, Stripe) idempotently
+   * using the WebhookLog (provider, eventId) unique constraint.
+   */
+  async processPaymentWebhook(params: {
+    provider: string;
+    eventId: string;
+    type: string;
+    registrationId: string;
+    paymentReference: string;
+    payload?: Record<string, any>;
+  }) {
+    const {
+      provider,
+      eventId,
+      type,
+      registrationId,
+      paymentReference,
+      payload = {},
+    } = params;
+    const normalizedProvider = provider.trim().toUpperCase();
+    const normalizedEventId = eventId.trim();
+
+    return this.withLock(
+      `webhook:${normalizedProvider}:${normalizedEventId}`,
+      async () => {
+        const existingLog = await this.prisma.webhookLog.findUnique({
+          where: {
+            provider_eventId: {
+              provider: normalizedProvider,
+              eventId: normalizedEventId,
+            },
+          },
+        });
+
+        if (existingLog && existingLog.status === 'PROCESSED') {
+          return {
+            deduplicated: true,
+            webhookLog: existingLog,
+          };
+        }
+
+        const logRecord = existingLog
+          ? existingLog
+          : await this.prisma.webhookLog.create({
+              data: {
+                provider: normalizedProvider,
+                eventId: normalizedEventId,
+                type,
+                status: 'PENDING',
+                payload,
+              },
+            });
+
+        try {
+          const registration = await this.confirmPayment(
+            registrationId,
+            paymentReference,
+          );
+          const updatedLog = await this.prisma.webhookLog.update({
+            where: { id: logRecord.id },
+            data: { status: 'PROCESSED', error: null },
+          });
+          return {
+            deduplicated: false,
+            webhookLog: updatedLog,
+            registration,
+          };
+        } catch (err: any) {
+          await this.prisma.webhookLog.update({
+            where: { id: logRecord.id },
+            data: {
+              status: 'FAILED',
+              error: err instanceof Error ? err.message : String(err),
+            },
+          });
+          throw err;
+        }
+      },
+    );
   }
 
   async remove(id: string) {

@@ -1,13 +1,35 @@
+import * as crypto from 'crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { TraceContextService } from '../../common/services/trace-context.service';
 
+const DEDUP_WINDOW_MS = 60_000; // 60-second deduplication window for identical notifications
+
 @Injectable()
 export class JobsService implements OnModuleInit {
   private readonly logger = new Logger(JobsService.name);
+  private readonly recentDispatches = new Map<
+    string,
+    { timestamp: number; job: any }
+  >();
 
   constructor(@InjectQueue('background-jobs') private readonly queue: Queue) {}
+
+  private computeDedupHash(prefix: string, payload: unknown): string {
+    const serialized = JSON.stringify(payload);
+    const digest = crypto.createHash('sha256').update(serialized).digest('hex');
+    return `${prefix}-${digest.slice(0, 32)}`;
+  }
+
+  private pruneExpiredDispatches(now: number) {
+    if (this.recentDispatches.size < 500) return;
+    for (const [key, entry] of this.recentDispatches.entries()) {
+      if (now - entry.timestamp > DEDUP_WINDOW_MS) {
+        this.recentDispatches.delete(key);
+      }
+    }
+  }
 
   async onModuleInit() {
     try {
@@ -112,6 +134,31 @@ export class JobsService implements OnModuleInit {
   ) {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
+    const normalizedTo = (to || '').trim().toLowerCase();
+    const now = Date.now();
+    this.pruneExpiredDispatches(now);
+
+    const explicitKey = data?.idempotencyKey
+      ? String(data.idempotencyKey)
+      : null;
+    const dedupKey = explicitKey
+      ? `email-key-${crypto.createHash('sha256').update(`${template}:${normalizedTo}:${explicitKey}`).digest('hex').slice(0, 32)}`
+      : this.computeDedupHash('email', {
+          template,
+          to: normalizedTo,
+          data,
+        });
+
+    const recent = this.recentDispatches.get(dedupKey);
+    if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
+      this.logger.log(
+        `Skipping duplicate SEND_EMAIL job within deduplication window (template=${template}, to=${to}, dedupKey=${dedupKey})`,
+      );
+      return recent.job;
+    }
+
+    const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
+    const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
 
     this.logger.log(
       `Enqueuing SEND_EMAIL job (template=${template}, to=${to}, correlationId=${correlationId})`,
@@ -125,12 +172,15 @@ export class JobsService implements OnModuleInit {
           data,
           _correlationId: correlationId,
           _sentryTrace: sentryTrace,
+          _idempotencyKey: jobId,
         },
         {
+          jobId,
           removeOnComplete: true,
           removeOnFail: false,
         },
       );
+      this.recentDispatches.set(dedupKey, { timestamp: now, job });
       this.logger.log(
         `SEND_EMAIL job enqueued successfully with ID: ${job.id}`,
       );
@@ -152,27 +202,93 @@ export class JobsService implements OnModuleInit {
   ) {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
+    const now = Date.now();
+    this.pruneExpiredDispatches(now);
+    const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
+
+    const seenInBatch = new Set<string>();
+    const deduplicatedJobs: {
+      dedupKey: string;
+      bullJob: {
+        name: string;
+        data: Record<string, any>;
+        opts: { jobId: string; removeOnComplete: boolean; removeOnFail: boolean };
+      };
+    }[] = [];
+
+    for (const j of jobs) {
+      const normalizedTo = (j.data?.to || '').trim().toLowerCase();
+      if (!normalizedTo) continue;
+
+      const explicitKey = j.data?.data?.idempotencyKey
+        ? String(j.data.data.idempotencyKey)
+        : null;
+      const dedupKey = explicitKey
+        ? `email-key-${crypto.createHash('sha256').update(`${j.data.template}:${normalizedTo}:${explicitKey}`).digest('hex').slice(0, 32)}`
+        : this.computeDedupHash('email', {
+            name: j.name,
+            template: j.data.template,
+            to: normalizedTo,
+            data: j.data.data || {},
+          });
+
+      if (seenInBatch.has(dedupKey)) {
+        continue;
+      }
+
+      const recent = this.recentDispatches.get(dedupKey);
+      if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
+        this.logger.log(
+          `Skipping duplicate bulk SEND_EMAIL job within deduplication window (template=${j.data.template}, to=${j.data.to})`,
+        );
+        continue;
+      }
+
+      seenInBatch.add(dedupKey);
+      const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
+
+      deduplicatedJobs.push({
+        dedupKey,
+        bullJob: {
+          name: j.name,
+          data: {
+            ...j.data,
+            _correlationId: correlationId,
+            _sentryTrace: sentryTrace,
+            _idempotencyKey: jobId,
+          },
+          opts: {
+            jobId,
+            removeOnComplete: true,
+            removeOnFail: false,
+          },
+        },
+      });
+    }
+
+    if (deduplicatedJobs.length === 0) {
+      this.logger.log(
+        `All ${jobs.length} bulk SEND_EMAIL job(s) were deduplicated as recent duplicates.`,
+      );
+      return [];
+    }
 
     this.logger.log(
-      `Enqueuing ${jobs.length} SEND_EMAIL jobs in bulk (correlationId=${correlationId})`,
+      `Enqueuing ${deduplicatedJobs.length} SEND_EMAIL jobs in bulk (correlationId=${correlationId})`,
     );
     try {
-      const bullJobs = jobs.map((j) => ({
-        name: j.name,
-        data: {
-          ...j.data,
-          _correlationId: correlationId,
-          _sentryTrace: sentryTrace,
-        },
-        opts: {
-          removeOnComplete: true,
-          removeOnFail: false,
-        },
-      }));
-      await this.queue.addBulk(bullJobs);
+      const bullJobs = deduplicatedJobs.map((item) => item.bullJob);
+      const result = await this.queue.addBulk(bullJobs);
+      for (const item of deduplicatedJobs) {
+        this.recentDispatches.set(item.dedupKey, {
+          timestamp: now,
+          job: item.bullJob,
+        });
+      }
       this.logger.log(
-        `Successfully enqueued ${jobs.length} SEND_EMAIL jobs in bulk`,
+        `Successfully enqueued ${deduplicatedJobs.length} SEND_EMAIL jobs in bulk`,
       );
+      return result;
     } catch (err: any) {
       this.logger.error(
         `Failed to enqueue bulk SEND_EMAIL jobs: ${err.message}`,
@@ -192,23 +308,60 @@ export class JobsService implements OnModuleInit {
   }) {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
+    const now = Date.now();
+    this.pruneExpiredDispatches(now);
+
+    const uniqueTokens = Array.from(
+      new Set((payload.tokens || []).map((t) => t?.trim()).filter(Boolean)),
+    ).sort();
+
+    if (uniqueTokens.length === 0) {
+      return null;
+    }
+
+    const explicitKey = payload.data?.idempotencyKey
+      ? String(payload.data.idempotencyKey)
+      : null;
+    const dedupKey = explicitKey
+      ? `push-key-${crypto.createHash('sha256').update(`${uniqueTokens.join(',')}:${explicitKey}`).digest('hex').slice(0, 32)}`
+      : this.computeDedupHash('push', {
+          tokens: uniqueTokens,
+          title: payload.title,
+          body: payload.body,
+          data: payload.data || {},
+        });
+
+    const recent = this.recentDispatches.get(dedupKey);
+    if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
+      this.logger.log(
+        `Skipping duplicate SEND_PUSH_NOTIFICATION job within deduplication window ("${payload.title}")`,
+      );
+      return recent.job;
+    }
+
+    const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
+    const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
 
     this.logger.log(
-      `Enqueuing SEND_PUSH_NOTIFICATION job ("${payload.title}" to ${payload.tokens.length} tokens, correlationId=${correlationId})`,
+      `Enqueuing SEND_PUSH_NOTIFICATION job ("${payload.title}" to ${uniqueTokens.length} tokens, correlationId=${correlationId})`,
     );
     try {
       const job = await this.queue.add(
         'SEND_PUSH_NOTIFICATION',
         {
           ...payload,
+          tokens: uniqueTokens,
           _correlationId: correlationId,
           _sentryTrace: sentryTrace,
+          _idempotencyKey: jobId,
         },
         {
+          jobId,
           removeOnComplete: true,
           removeOnFail: false,
         },
       );
+      this.recentDispatches.set(dedupKey, { timestamp: now, job });
       return job;
     } catch (err: any) {
       this.logger.error(
