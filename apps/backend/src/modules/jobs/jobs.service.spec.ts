@@ -4,8 +4,11 @@ import { JobsService } from './jobs.service';
 describe('JobsService & JobsProcessor (Idempotency & Deduplication)', () => {
   let jobsService: JobsService;
   let mockQueue: any;
+  let mockPrisma: any;
+  let auditLogs: any[];
 
   beforeEach(() => {
+    auditLogs = [];
     mockQueue = {
       add: jest.fn().mockImplementation(async (name, data, opts) => ({
         id: opts?.jobId || `job-${Date.now()}`,
@@ -21,7 +24,45 @@ describe('JobsService & JobsProcessor (Idempotency & Deduplication)', () => {
       ),
     };
 
-    jobsService = new JobsService(mockQueue);
+    mockPrisma = {
+      auditLog: {
+        findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+          return (
+            auditLogs.find(
+              (l) =>
+                l.action === where.action && l.resource === where.resource,
+            ) || null
+          );
+        }),
+        findMany: jest.fn().mockImplementation(async ({ where }: any) => {
+          const resources = new Set(where?.resource?.in || []);
+          return auditLogs.filter(
+            (l) => l.action === where.action && resources.has(l.resource),
+          );
+        }),
+        create: jest.fn().mockImplementation(async ({ data }: any) => {
+          const entry = {
+            id: `audit-${auditLogs.length + 1}`,
+            ...data,
+            createdAt: new Date(),
+          };
+          auditLogs.unshift(entry);
+          return entry;
+        }),
+        createMany: jest.fn().mockImplementation(async ({ data }: any) => {
+          for (const d of data) {
+            auditLogs.unshift({
+              id: `audit-${auditLogs.length + 1}`,
+              ...d,
+              createdAt: new Date(),
+            });
+          }
+          return { count: data.length };
+        }),
+      },
+    };
+
+    jobsService = new JobsService(mockQueue, mockPrisma);
   });
 
   describe('queueEmail', () => {
@@ -162,7 +203,7 @@ describe('JobsService & JobsProcessor (Idempotency & Deduplication)', () => {
         {} as any,
         mockPushService,
         mockEmailService,
-        {} as any,
+        mockPrisma,
       );
     });
 

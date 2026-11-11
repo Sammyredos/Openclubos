@@ -70,10 +70,6 @@ const BANNER_PERMUTATION = [
 @Injectable()
 export class TournamentsService implements OnModuleInit {
   private readonly operationLocks = new Map<string, Promise<any>>();
-  private readonly recentActionCache = new Map<
-    string,
-    { timestamp: number; result: any }
-  >();
 
   constructor(
     private prisma: PrismaService,
@@ -102,9 +98,6 @@ export class TournamentsService implements OnModuleInit {
       }
     }
   }
-
-  private dailyRemindedTournaments = new Set<string>();
-  private lastRemindedDate: string | null = null;
 
   async onModuleInit() {
     this.healUppercaseTournamentNames().catch((err) => {
@@ -1125,20 +1118,32 @@ export class TournamentsService implements OnModuleInit {
   async publishGroupingsEmail(tournamentId: string, dto: any) {
     const dayNumber = dto.day || 1;
     const lockKey = `publish-groupings-email:${tournamentId}:${dayNumber}`;
+    const emailTypeKey = `TEE_TIME_DAY_${dayNumber}`;
 
     return this.withLock(lockKey, async () => {
-      const now = Date.now();
-      const cached = this.recentActionCache.get(lockKey);
-      if (cached && now - cached.timestamp < 60_000) {
-        return cached.result;
-      }
-
       const tournament = await this.prisma.tournament.findUnique({
         where: { id: tournamentId },
         include: { club: true },
       });
 
       if (!tournament) throw new NotFoundException('Tournament not found');
+
+      // Database idempotency check via TournamentEmailLog within 60-second window
+      const recentLog = await this.prisma.tournamentEmailLog.findFirst({
+        where: {
+          tournamentId,
+          emailType: emailTypeKey,
+          sentAt: { gte: new Date(Date.now() - 60_000) },
+        },
+        orderBy: { sentAt: 'desc' },
+      });
+
+      if (recentLog) {
+        return {
+          success: true,
+          message: 'Groupings publication emails queued',
+        };
+      }
 
       const startDate = tournament.startDate
         ? new Date(tournament.startDate)
@@ -1195,38 +1200,61 @@ export class TournamentsService implements OnModuleInit {
           });
         }
       }
+
+      await this.prisma.tournamentEmailLog.create({
+        data: {
+          tournamentId,
+          emailType: emailTypeKey,
+          recipientCount: jobs.length,
+        },
+      });
+
       if (jobs.length > 0) {
         this.jobsService.queueEmailBulk(jobs).catch((err) => {
           console.error('Failed to queue tee time emails:', err);
         });
       }
 
-      const result = {
+      return {
         success: true,
         message: 'Groupings publication emails queued',
       };
-      this.recentActionCache.set(lockKey, { timestamp: now, result });
-      return result;
     });
   }
 
   async publishGroupingsWhatsApp(tournamentId: string, dto: any) {
     const dayNumber = dto.day || 1;
     const lockKey = `publish-groupings-whatsapp:${tournamentId}:${dayNumber}`;
+    const logTypeKey = `WHATSAPP_DAY_${dayNumber}`;
 
     return this.withLock(lockKey, async () => {
-      const now = Date.now();
-      const cached = this.recentActionCache.get(lockKey);
-      if (cached && now - cached.timestamp < 60_000) {
-        return cached.result;
-      }
-
       const tournament = await this.prisma.tournament.findUnique({
         where: { id: tournamentId },
         include: { club: true },
       });
 
       if (!tournament) throw new NotFoundException('Tournament not found');
+
+      // Database idempotency check via TournamentEmailLog within 60-second window
+      const recentLog = await this.prisma.tournamentEmailLog.findFirst({
+        where: {
+          tournamentId,
+          emailType: logTypeKey,
+          sentAt: { gte: new Date(Date.now() - 60_000) },
+        },
+        orderBy: { sentAt: 'desc' },
+      });
+
+      if (recentLog) {
+        return {
+          success: true,
+          sentCount: recentLog.recipientCount,
+          message:
+            recentLog.recipientCount > 0
+              ? `WhatsApp flight notifications dispatched to ${recentLog.recipientCount} players via Sendchamp.`
+              : 'No players with valid phone numbers found to message.',
+        };
+      }
 
       const startDate = tournament.startDate
         ? new Date(tournament.startDate)
@@ -1302,7 +1330,15 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         }
       }
 
-      const result = {
+      await this.prisma.tournamentEmailLog.create({
+        data: {
+          tournamentId,
+          emailType: logTypeKey,
+          recipientCount: sentCount,
+        },
+      });
+
+      return {
         success: true,
         sentCount,
         errors: errors.length > 0 ? errors : undefined,
@@ -1311,8 +1347,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             ? `WhatsApp flight notifications dispatched to ${sentCount} players via Sendchamp.`
             : 'No players with valid phone numbers found to message.',
       };
-      this.recentActionCache.set(lockKey, { timestamp: now, result });
-      return result;
     });
   }
 
@@ -1429,15 +1463,30 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         }
       }
 
-      // Idempotent short-circuit: if cut was already applied and no player's madeCut status changed,
-      // return the cut result without writing duplicate AuditLog entries or sending duplicate emails.
-      const cachedCut = this.recentActionCache.get(`apply-cut:${tournamentId}`);
-      if (
-        !anyCutChanged &&
-        cachedCut &&
-        Date.now() - cachedCut.timestamp < 5 * 60_000
-      ) {
-        return cachedCut.result;
+      // Database-backed idempotent short-circuit: if cut was already applied in PostgreSQL
+      // and no player's madeCut status changed, return the cut result without writing duplicate AuditLog entries or sending duplicate emails.
+      const existingCutAudit = await this.prisma.auditLog.findFirst({
+        where: {
+          action: 'APPLY_CUT',
+          resource: 'Tournament',
+          after: {
+            path: ['tournamentId'],
+            equals: tournamentId,
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (!anyCutChanged && existingCutAudit) {
+        return {
+          success: true,
+          tournamentId,
+          cutTarget,
+          thresholdValue,
+          madeCutCount: qualifiedIds.length,
+          missedCutCount: missedIds.length,
+          message: 'Cut applied successfully with official tie resolution.',
+        };
       }
 
       // Atomic Database Updates
@@ -1512,7 +1561,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         });
       }
 
-      const result = {
+      return {
         success: true,
         tournamentId,
         cutTarget,
@@ -1521,11 +1570,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         missedCutCount: missedIds.length,
         message: 'Cut applied successfully with official tie resolution.',
       };
-      this.recentActionCache.set(`apply-cut:${tournamentId}`, {
-        timestamp: Date.now(),
-        result,
-      });
-      return result;
     });
   }
 
@@ -1667,17 +1711,19 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
   async generateGroupings(tournamentId: string, day: number, rule: string) {
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
       if (rule === 'MANUAL_EMPTY') {
-        const manualKey = `manual-empty:${tournamentId}:${day}`;
-        const recentManual = this.recentActionCache.get(manualKey);
-        if (recentManual && Date.now() - recentManual.timestamp < 5_000) {
+        const currentGroups = await this.prisma.group.findMany({
+          where: { tournamentId, day },
+          include: { players: true },
+          orderBy: { startTime: 'asc' },
+        });
+        if (
+          currentGroups.length > 0 &&
+          currentGroups.every((g) => g.players.length === 0)
+        ) {
           return this.getGroupings(tournamentId, day);
         }
         await this.prisma.group.deleteMany({
           where: { tournamentId, day },
-        });
-        this.recentActionCache.set(manualKey, {
-          timestamp: Date.now(),
-          result: true,
         });
       }
 

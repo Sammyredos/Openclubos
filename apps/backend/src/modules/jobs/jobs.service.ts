@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
+import { PrismaService } from '../../common/prisma.service';
 import { TraceContextService } from '../../common/services/trace-context.service';
 
 const DEDUP_WINDOW_MS = 60_000; // 60-second deduplication window for identical notifications
@@ -9,26 +10,16 @@ const DEDUP_WINDOW_MS = 60_000; // 60-second deduplication window for identical 
 @Injectable()
 export class JobsService implements OnModuleInit {
   private readonly logger = new Logger(JobsService.name);
-  private readonly recentDispatches = new Map<
-    string,
-    { timestamp: number; job: any }
-  >();
 
-  constructor(@InjectQueue('background-jobs') private readonly queue: Queue) {}
+  constructor(
+    @InjectQueue('background-jobs') private readonly queue: Queue,
+    private readonly prisma: PrismaService,
+  ) {}
 
   private computeDedupHash(prefix: string, payload: unknown): string {
     const serialized = JSON.stringify(payload);
     const digest = crypto.createHash('sha256').update(serialized).digest('hex');
     return `${prefix}-${digest.slice(0, 32)}`;
-  }
-
-  private pruneExpiredDispatches(now: number) {
-    if (this.recentDispatches.size < 500) return;
-    for (const [key, entry] of this.recentDispatches.entries()) {
-      if (now - entry.timestamp > DEDUP_WINDOW_MS) {
-        this.recentDispatches.delete(key);
-      }
-    }
   }
 
   async onModuleInit() {
@@ -136,7 +127,6 @@ export class JobsService implements OnModuleInit {
     const sentryTrace = TraceContextService.getSentryTrace();
     const normalizedTo = (to || '').trim().toLowerCase();
     const now = Date.now();
-    this.pruneExpiredDispatches(now);
 
     const explicitKey = data?.idempotencyKey
       ? String(data.idempotencyKey)
@@ -149,16 +139,31 @@ export class JobsService implements OnModuleInit {
           data,
         });
 
-    const recent = this.recentDispatches.get(dedupKey);
-    if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
-      this.logger.log(
-        `Skipping duplicate SEND_EMAIL job within deduplication window (template=${template}, to=${to}, dedupKey=${dedupKey})`,
-      );
-      return recent.job;
-    }
+    const resourceKey = `Job:${dedupKey}`;
+    const existingLog = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'JOB_DISPATCHED',
+        resource: resourceKey,
+        ...(explicitKey
+          ? {}
+          : { createdAt: { gte: new Date(now - DEDUP_WINDOW_MS) } }),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
     const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
     const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
+
+    if (existingLog) {
+      this.logger.log(
+        `Skipping duplicate SEND_EMAIL job recorded in database (template=${template}, to=${to}, dedupKey=${dedupKey})`,
+      );
+      return {
+        id: (existingLog.after as any)?.jobId || jobId,
+        name: 'SEND_EMAIL',
+        deduplicated: true,
+      };
+    }
 
     this.logger.log(
       `Enqueuing SEND_EMAIL job (template=${template}, to=${to}, correlationId=${correlationId})`,
@@ -180,7 +185,21 @@ export class JobsService implements OnModuleInit {
           removeOnFail: false,
         },
       );
-      this.recentDispatches.set(dedupKey, { timestamp: now, job });
+
+      await this.prisma.auditLog.create({
+        data: {
+          action: 'JOB_DISPATCHED',
+          resource: resourceKey,
+          after: {
+            jobId: job.id || jobId,
+            name: 'SEND_EMAIL',
+            template,
+            to: normalizedTo,
+            dispatchedAt: new Date(now).toISOString(),
+          },
+        },
+      });
+
       this.logger.log(
         `SEND_EMAIL job enqueued successfully with ID: ${job.id}`,
       );
@@ -203,12 +222,14 @@ export class JobsService implements OnModuleInit {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
     const now = Date.now();
-    this.pruneExpiredDispatches(now);
     const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
 
     const seenInBatch = new Set<string>();
-    const deduplicatedJobs: {
+    const candidateItems: {
       dedupKey: string;
+      resourceKey: string;
+      explicitKey: string | null;
+      normalizedTo: string;
       bullJob: {
         name: string;
         data: Record<string, any>;
@@ -236,19 +257,14 @@ export class JobsService implements OnModuleInit {
         continue;
       }
 
-      const recent = this.recentDispatches.get(dedupKey);
-      if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
-        this.logger.log(
-          `Skipping duplicate bulk SEND_EMAIL job within deduplication window (template=${j.data.template}, to=${j.data.to})`,
-        );
-        continue;
-      }
-
       seenInBatch.add(dedupKey);
       const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
 
-      deduplicatedJobs.push({
+      candidateItems.push({
         dedupKey,
+        resourceKey: `Job:${dedupKey}`,
+        explicitKey,
+        normalizedTo,
         bullJob: {
           name: j.name,
           data: {
@@ -266,9 +282,46 @@ export class JobsService implements OnModuleInit {
       });
     }
 
+    if (candidateItems.length === 0) {
+      return [];
+    }
+
+    // Query PostgreSQL AuditLog for any already-dispatched jobs in this batch
+    const existingLogs = await this.prisma.auditLog.findMany({
+      where: {
+        action: 'JOB_DISPATCHED',
+        resource: { in: candidateItems.map((c) => c.resourceKey) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const cutoffMs = now - DEDUP_WINDOW_MS;
+    const deduplicatedJobs = candidateItems.filter((item) => {
+      const matchingLog = existingLogs.find(
+        (l) => l.resource === item.resourceKey,
+      );
+      if (!matchingLog) return true;
+      if (item.explicitKey) {
+        this.logger.log(
+          `Skipping duplicate bulk SEND_EMAIL job with explicit key recorded in database (template=${item.bullJob.data.template}, to=${item.bullJob.data.to})`,
+        );
+        return false;
+      }
+      const createdMs = matchingLog.createdAt
+        ? new Date(matchingLog.createdAt).getTime()
+        : 0;
+      if (createdMs >= cutoffMs) {
+        this.logger.log(
+          `Skipping duplicate bulk SEND_EMAIL job within database deduplication window (template=${item.bullJob.data.template}, to=${item.bullJob.data.to})`,
+        );
+        return false;
+      }
+      return true;
+    });
+
     if (deduplicatedJobs.length === 0) {
       this.logger.log(
-        `All ${jobs.length} bulk SEND_EMAIL job(s) were deduplicated as recent duplicates.`,
+        `All ${jobs.length} bulk SEND_EMAIL job(s) were deduplicated via database audit log.`,
       );
       return [];
     }
@@ -279,12 +332,21 @@ export class JobsService implements OnModuleInit {
     try {
       const bullJobs = deduplicatedJobs.map((item) => item.bullJob);
       const result = await this.queue.addBulk(bullJobs);
-      for (const item of deduplicatedJobs) {
-        this.recentDispatches.set(item.dedupKey, {
-          timestamp: now,
-          job: item.bullJob,
-        });
-      }
+
+      await this.prisma.auditLog.createMany({
+        data: deduplicatedJobs.map((item) => ({
+          action: 'JOB_DISPATCHED',
+          resource: item.resourceKey,
+          after: {
+            jobId: item.bullJob.opts.jobId,
+            name: item.bullJob.name,
+            template: item.bullJob.data.template,
+            to: item.normalizedTo,
+            dispatchedAt: new Date(now).toISOString(),
+          },
+        })),
+      });
+
       this.logger.log(
         `Successfully enqueued ${deduplicatedJobs.length} SEND_EMAIL jobs in bulk`,
       );
@@ -309,7 +371,6 @@ export class JobsService implements OnModuleInit {
     const correlationId = TraceContextService.getCorrelationId();
     const sentryTrace = TraceContextService.getSentryTrace();
     const now = Date.now();
-    this.pruneExpiredDispatches(now);
 
     const uniqueTokens = Array.from(
       new Set((payload.tokens || []).map((t) => t?.trim()).filter(Boolean)),
@@ -331,16 +392,31 @@ export class JobsService implements OnModuleInit {
           data: payload.data || {},
         });
 
-    const recent = this.recentDispatches.get(dedupKey);
-    if (recent && now - recent.timestamp < DEDUP_WINDOW_MS) {
-      this.logger.log(
-        `Skipping duplicate SEND_PUSH_NOTIFICATION job within deduplication window ("${payload.title}")`,
-      );
-      return recent.job;
-    }
+    const resourceKey = `Job:${dedupKey}`;
+    const existingLog = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'JOB_DISPATCHED',
+        resource: resourceKey,
+        ...(explicitKey
+          ? {}
+          : { createdAt: { gte: new Date(now - DEDUP_WINDOW_MS) } }),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
     const timeBucket = Math.floor(now / DEDUP_WINDOW_MS);
     const jobId = explicitKey ? dedupKey : `${dedupKey}-${timeBucket}`;
+
+    if (existingLog) {
+      this.logger.log(
+        `Skipping duplicate SEND_PUSH_NOTIFICATION job recorded in database ("${payload.title}")`,
+      );
+      return {
+        id: (existingLog.after as any)?.jobId || jobId,
+        name: 'SEND_PUSH_NOTIFICATION',
+        deduplicated: true,
+      };
+    }
 
     this.logger.log(
       `Enqueuing SEND_PUSH_NOTIFICATION job ("${payload.title}" to ${uniqueTokens.length} tokens, correlationId=${correlationId})`,
@@ -361,7 +437,21 @@ export class JobsService implements OnModuleInit {
           removeOnFail: false,
         },
       );
-      this.recentDispatches.set(dedupKey, { timestamp: now, job });
+
+      await this.prisma.auditLog.create({
+        data: {
+          action: 'JOB_DISPATCHED',
+          resource: resourceKey,
+          after: {
+            jobId: job.id || jobId,
+            name: 'SEND_PUSH_NOTIFICATION',
+            title: payload.title,
+            tokenCount: uniqueTokens.length,
+            dispatchedAt: new Date(now).toISOString(),
+          },
+        },
+      });
+
       return job;
     } catch (err: any) {
       this.logger.error(

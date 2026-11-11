@@ -6673,11 +6673,6 @@ export default function MobilePreviewPage() {
   const renderLoginSkeleton = () => (
     <div className="flex-1 flex flex-col justify-between p-6 bg-white overflow-y-auto select-none animate-pulse">
       <div className="w-full max-w-sm mx-auto space-y-4">
-        {/* Top Header Placeholder (No back button) */}
-        <div className="flex items-center justify-center pb-1 -mt-1">
-          <div className="h-3 w-20 rounded-md bg-slate-200/70" />
-        </div>
-
         {/* Hero Squircle Brand Badge (76x76 geometry) */}
         <div className="flex justify-center pt-2 pb-1">
           <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shadow-xs">
@@ -10580,13 +10575,6 @@ export default function MobilePreviewPage() {
         {targetScreen === "login" && (
           <div className="flex-1 flex flex-col justify-between p-6 bg-white overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
             <div className="w-full max-w-sm mx-auto space-y-4">
-              {/* Top Header Navigation (No back button on login screen) */}
-              <div className="flex items-center justify-center pb-1 -mt-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  OpenclubOS
-                </span>
-              </div>
-
               {/* 1. Header with Brand Squircle Badge */}
               <div className="flex justify-center pt-2 pb-1">
                 <div className="w-[64px] h-[64px] rounded-[22px] bg-[#009A60] flex items-center justify-center relative shadow-sm">

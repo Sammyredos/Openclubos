@@ -46,6 +46,10 @@ describe('RegistrationsService', () => {
         create: jest.fn(),
         update: jest.fn(),
       },
+      auditLog: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+      },
       $transaction: jest.fn((promises: any[]) => Promise.all(promises)),
     };
 
@@ -308,13 +312,27 @@ describe('RegistrationsService', () => {
       expect(mockJobsService.queueEmail).not.toHaveBeenCalled();
     });
 
-    it('deduplicates addStrokes retries using idempotencyKey or rapid double-tap window so extraStrokes is not doubled', async () => {
-      mockPrisma.registration.update.mockResolvedValue({
+    it('deduplicates addStrokes retries using idempotencyKey or rapid double-tap window in PostgreSQL AuditLog so extraStrokes is not doubled', async () => {
+      const auditLogs: any[] = [];
+      const currentReg = {
         id: 'reg-1',
         extraStrokes: 2,
         user: { email: 'golfer@example.com' },
         tournament: { name: 'Lagos Open', club: { name: 'Ikoyi Club' } },
+      };
+
+      mockPrisma.auditLog.findMany.mockImplementation(async () => auditLogs);
+      mockPrisma.auditLog.create.mockImplementation(async ({ data }: any) => {
+        const entry = {
+          id: `audit-${auditLogs.length + 1}`,
+          ...data,
+          createdAt: new Date(),
+        };
+        auditLogs.unshift(entry);
+        return entry;
       });
+      mockPrisma.registration.update.mockResolvedValue(currentReg);
+      mockPrisma.registration.findUnique.mockResolvedValue(currentReg);
 
       const first = await service.addStrokes('reg-1', 2, 'stroke-key-1');
       const second = await service.addStrokes('reg-1', 2, 'stroke-key-1');
@@ -322,6 +340,7 @@ describe('RegistrationsService', () => {
       expect(first.extraStrokes).toBe(2);
       expect(second.extraStrokes).toBe(2);
       expect(mockPrisma.registration.update).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
       expect(mockJobsService.queueEmail).toHaveBeenCalledTimes(1);
     });
   });

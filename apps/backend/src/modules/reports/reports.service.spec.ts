@@ -19,6 +19,7 @@ describe('ReportsService (Report-flow Fix & Account Creation Prevention)', () =>
       },
       userReport: {
         create: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),

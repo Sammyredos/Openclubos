@@ -14,10 +14,14 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
     let groups: any[];
     let groupPlayers: any[];
     let registrations: any[];
+    let emailLogs: any[];
+    let auditLogs: any[];
 
     beforeEach(() => {
       groups = [];
       groupPlayers = [];
+      emailLogs = [];
+      auditLogs = [];
       registrations = [
         {
           id: 'reg-1',
@@ -134,8 +138,44 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
             { userId: 'u-2', strokes: 76, points: 30 },
           ]),
         },
+        tournamentEmailLog: {
+          findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+            return (
+              emailLogs.find(
+                (l) =>
+                  l.tournamentId === where.tournamentId &&
+                  l.emailType === where.emailType,
+              ) || null
+            );
+          }),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            const created = {
+              id: `email-log-${emailLogs.length + 1}`,
+              ...data,
+              sentAt: new Date(),
+            };
+            emailLogs.unshift(created);
+            return created;
+          }),
+        },
         auditLog: {
-          create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+          findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+            return (
+              auditLogs.find(
+                (l) =>
+                  l.action === where.action && l.resource === where.resource,
+              ) || null
+            );
+          }),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            const created = {
+              id: `audit-${auditLogs.length + 1}`,
+              ...data,
+              createdAt: new Date(),
+            };
+            auditLogs.unshift(created);
+            return created;
+          }),
         },
         $transaction: jest
           .fn()
@@ -273,7 +313,8 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
   });
 
   describe('FriendsService & ReportsService (social & moderation idempotency)', () => {
-    it('deduplicates retried direct messages with the same clientTempId or rapid double-tap', async () => {
+    it('deduplicates retried direct messages in PostgreSQL DirectMessage on rapid double-tap', async () => {
+      let storedDm: any = null;
       const mockPrisma: any = {
         user: {
           findUnique: jest
@@ -286,11 +327,15 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
             })),
         },
         directMessage: {
-          create: jest.fn().mockImplementation(async ({ data }: any) => ({
-            id: 'dm-1',
-            ...data,
-            createdAt: new Date('2026-11-11T12:00:00.000Z'),
-          })),
+          findFirst: jest.fn().mockImplementation(async () => storedDm),
+          create: jest.fn().mockImplementation(async ({ data }: any) => {
+            storedDm = {
+              id: 'dm-1',
+              ...data,
+              createdAt: new Date(),
+            };
+            return storedDm;
+          }),
         },
       };
 

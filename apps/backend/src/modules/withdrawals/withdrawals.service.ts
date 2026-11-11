@@ -546,18 +546,31 @@ export class WithdrawalsService {
         throw new NotFoundException('Withdrawal request not found.');
       }
 
-      // Idempotent return if retried with matching idempotencyKey on an already completed request
-      if (
-        request.status === WithdrawalStatus.COMPLETED &&
-        dto?.idempotencyKey &&
-        request.reference &&
-        (dto.idempotencyKey.trim() === request.reference ||
-          dto.reference?.trim() === request.reference)
-      ) {
-        return {
-          success: true,
-          withdrawal: this.formatWithdrawalItem(request),
-        };
+      // Idempotent return if retried with matching idempotencyKey or reference on an already completed request in the database
+      if (request.status === WithdrawalStatus.COMPLETED) {
+        const candidateKey =
+          dto?.idempotencyKey?.trim() || dto?.reference?.trim();
+        if (candidateKey) {
+          if (request.reference === candidateKey) {
+            return {
+              success: true,
+              withdrawal: this.formatWithdrawalItem(request),
+            };
+          }
+          const existingPaidTx = await this.prisma.walletTransaction.findFirst({
+            where: {
+              walletId: request.walletId,
+              type: WalletTransactionType.WITHDRAWAL_PAID,
+              reference: candidateKey,
+            },
+          });
+          if (existingPaidTx) {
+            return {
+              success: true,
+              withdrawal: this.formatWithdrawalItem(request),
+            };
+          }
+        }
       }
 
       if (request.status !== WithdrawalStatus.PENDING) {
@@ -587,10 +600,15 @@ export class WithdrawalsService {
 
       const d = new Date();
       const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      const deterministicIdSuffix = request.id
+        .replace(/-/g, '')
+        .substring(0, 8)
+        .toUpperCase();
       const generatedRef =
         dto.reference?.trim() ||
         dto.idempotencyKey?.trim() ||
-        `NIP/${dateStr}/TXN-${Math.floor(100000 + Math.random() * 900000)}`;
+        request.reference ||
+        `NIP/${dateStr}/WD-${deterministicIdSuffix}`;
 
       const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
         this.prisma.clubWallet.update({
@@ -790,8 +808,21 @@ export class WithdrawalsService {
     });
   }
 
+  private resolveBankCodeByName(bankName?: string, fallbackCode?: string) {
+    if (fallbackCode?.trim()) return fallbackCode.trim();
+    if (!bankName) return '';
+    const normalized = bankName.trim().toLowerCase();
+    const matched = this.getNigerianBanks().find(
+      (b) =>
+        b.name.toLowerCase() === normalized ||
+        b.name.toLowerCase().includes(normalized) ||
+        normalized.includes(b.name.toLowerCase()),
+    );
+    return matched?.code || '';
+  }
+
   /**
-   * Retrieves bank accounts for a club. Seeds a default test bank account if none exists.
+   * Retrieves bank accounts for a club directly from the database.
    */
   async getBankAccounts(clubId?: string) {
     if (!clubId) return [];
@@ -804,7 +835,7 @@ export class WithdrawalsService {
     return accounts.map((a: any) => ({
       id: a.id,
       bankName: a.bankName,
-      bankCode: '058',
+      bankCode: this.resolveBankCodeByName(a.bankName),
       accountNumber: a.accountNumber,
       accountName: a.accountName,
       isDefault: a.isDefault,
@@ -834,7 +865,10 @@ export class WithdrawalsService {
         return {
           id: duplicateAccount.id,
           bankName: duplicateAccount.bankName,
-          bankCode: dto.bankCode || '058',
+          bankCode: this.resolveBankCodeByName(
+            duplicateAccount.bankName,
+            dto.bankCode,
+          ),
           accountNumber: duplicateAccount.accountNumber,
           accountName: duplicateAccount.accountName,
           isDefault: duplicateAccount.isDefault,
@@ -868,7 +902,7 @@ export class WithdrawalsService {
       return {
         id: created.id,
         bankName: created.bankName,
-        bankCode: dto.bankCode || '058',
+        bankCode: this.resolveBankCodeByName(created.bankName, dto.bankCode),
         accountNumber: created.accountNumber,
         accountName: created.accountName,
         isDefault: created.isDefault,
@@ -1020,27 +1054,87 @@ export class WithdrawalsService {
   }
 
   /**
-   * Resolves account details. Works flawlessly for test bank accounts.
+   * Resolves account details directly from database bank accounts, withdrawal history, and club records.
    */
   async resolveAccount(dto: ResolveAccountDto, clubId?: string) {
-    let clubName: string | undefined;
+    const cleanAccountNumber = dto.accountNumber.trim();
+
+    // 1. Check saved ClubBankAccount records in PostgreSQL first
+    const existingBankAccount = await this.prisma.clubBankAccount.findFirst({
+      where: {
+        accountNumber: cleanAccountNumber,
+        ...(clubId ? { clubId } : {}),
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    if (existingBankAccount) {
+      return {
+        accountName: existingBankAccount.accountName,
+        accountNumber: existingBankAccount.accountNumber,
+        bankCode:
+          dto.bankCode ||
+          this.resolveBankCodeByName(existingBankAccount.bankName),
+        verified: true,
+      };
+    }
+
+    // 2. Check historical WithdrawalRequest records for this accountNumber
+    const historicalWithdrawal = await this.prisma.withdrawalRequest.findFirst({
+      where: {
+        accountNumber: cleanAccountNumber,
+        ...(clubId ? { clubId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { accountName: true, bankName: true },
+    });
+
+    if (historicalWithdrawal?.accountName) {
+      return {
+        accountName: historicalWithdrawal.accountName,
+        accountNumber: cleanAccountNumber,
+        bankCode:
+          dto.bankCode ||
+          this.resolveBankCodeByName(historicalWithdrawal.bankName),
+        verified: true,
+      };
+    }
+
+    // 3. Resolve from the Club record in the database
     if (clubId) {
       const club = await this.prisma.club.findUnique({
         where: { id: clubId },
         select: { name: true },
       });
-      clubName = club?.name;
+      if (club?.name) {
+        return {
+          accountName: club.name,
+          accountNumber: cleanAccountNumber,
+          bankCode: dto.bankCode,
+          verified: true,
+        };
+      }
     }
 
-    // For test account number 0123456789 or any 10-digit number, return verified test account
-    return {
-      accountName: clubName
-        ? `${clubName} Main Account`
-        : 'OpenClub Test Account',
-      accountNumber: dto.accountNumber,
-      bankCode: dto.bankCode,
-      verified: true,
-    };
+    const anyMatchingAccount = await this.prisma.clubBankAccount.findFirst({
+      where: { accountNumber: cleanAccountNumber },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    if (anyMatchingAccount) {
+      return {
+        accountName: anyMatchingAccount.accountName,
+        accountNumber: cleanAccountNumber,
+        bankCode:
+          dto.bankCode ||
+          this.resolveBankCodeByName(anyMatchingAccount.bankName),
+        verified: true,
+      };
+    }
+
+    throw new NotFoundException(
+      'Unable to resolve bank account holder name from database records.',
+    );
   }
 
   /**

@@ -12,10 +12,6 @@ import { FriendsGateway } from './friends.gateway';
 export class FriendsService {
   private readonly logger = new Logger(FriendsService.name);
   private readonly actionLocks = new Map<string, Promise<any>>();
-  private readonly recentMessages = new Map<
-    string,
-    { timestamp: number; payload: any }
-  >();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -1092,15 +1088,45 @@ export class FriendsService {
     const lockKey = `dm:${sender.id}:${receiver.id}`;
 
     return this.withLock(lockKey, async () => {
-      const now = Date.now();
-      const dedupKey = dto.clientTempId
-        ? `temp:${sender.id}:${dto.clientTempId}`
-        : `content:${sender.id}:${receiver.id}:${trimmedText}:${dto.imageUrl || ''}`;
-
-      const recent = this.recentMessages.get(dedupKey);
       const windowMs = dto.clientTempId ? 60_000 : 5_000;
-      if (recent && now - recent.timestamp < windowMs) {
-        return recent.payload;
+      const recentCutoff = new Date(Date.now() - windowMs);
+
+      // Query PostgreSQL DirectMessage directly to prevent duplicate messages on rapid retries
+      const existingMessage = await this.prisma.directMessage.findFirst({
+        where: {
+          senderId: sender.id,
+          receiverId: receiver.id,
+          text: trimmedText,
+          imageUrl: dto.imageUrl || null,
+          createdAt: { gte: recentCutoff },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (existingMessage) {
+        const existingCreatedAt =
+          existingMessage.createdAt instanceof Date
+            ? existingMessage.createdAt
+            : new Date(existingMessage.createdAt || Date.now());
+        return {
+          id: existingMessage.id,
+          clientTempId: dto.clientTempId || null,
+          senderId: existingMessage.senderId,
+          receiverId: existingMessage.receiverId,
+          text: existingMessage.text,
+          hasImage: existingMessage.hasImage,
+          imageUrl: existingMessage.imageUrl,
+          status: existingMessage.status,
+          createdAt: existingCreatedAt.toISOString(),
+          time: `${String(existingCreatedAt.getUTCHours()).padStart(2, '0')}:${String(existingCreatedAt.getUTCMinutes()).padStart(2, '0')}`,
+          senderName:
+            [sender.firstName, sender.lastName].filter(Boolean).join(' ') ||
+            sender.email,
+          senderAvatar: sender.profilePhoto,
+          receiverName:
+            [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
+            receiver.email,
+        };
       }
 
       const message = await this.prisma.directMessage.create({
@@ -1151,8 +1177,6 @@ export class FriendsService {
           [receiver.firstName, receiver.lastName].filter(Boolean).join(' ') ||
           receiver.email,
       };
-
-      this.recentMessages.set(dedupKey, { timestamp: now, payload });
 
       // Emit live to receiver and sender via WebSocket to all room aliases (UUID, email, name, raw ID)
       const receiverTargets = [

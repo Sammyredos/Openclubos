@@ -23,10 +23,6 @@ const MAX_PAGE_SIZE = 100;
 @Injectable()
 export class RegistrationsService {
   private readonly activeLocks = new Map<string, Promise<any>>();
-  private readonly strokePenaltyCache = new Map<
-    string,
-    { timestamp: number; key?: string; result: any }
-  >();
 
   constructor(
     private prisma: PrismaService,
@@ -382,8 +378,8 @@ export class RegistrationsService {
     } = params;
     const txReference = paymentReference || registrationId;
 
-    // Check if a REGISTRATION_CREDIT ledger entry already exists for this reference
-    if (fee > 0 && this.prisma.walletTransaction?.findMany) {
+    // Check if a REGISTRATION_CREDIT ledger entry already exists for this reference in PostgreSQL
+    if (fee > 0) {
       const existingCredits = await this.prisma.walletTransaction.findMany({
         where: {
           type: WalletTransactionType.REGISTRATION_CREDIT,
@@ -974,19 +970,50 @@ export class RegistrationsService {
 
     return this.withLock(`registration:${registrationId}`, async () => {
       const trimmedKey = idempotencyKey?.trim();
-      const cacheKey = trimmedKey
-        ? `key:${registrationId}:${trimmedKey}`
-        : `window:${registrationId}:${delta}`;
-      const cached = this.strokePenaltyCache.get(cacheKey);
       const now = Date.now();
+      const resourceKey = `Registration:${registrationId}`;
 
-      if (cached) {
-        if (trimmedKey && cached.key === trimmedKey) {
-          return cached.result;
+      // Query PostgreSQL AuditLog directly for recent stroke penalty or clear events on this registration
+      const recentLogs = await this.prisma.auditLog.findMany({
+        where: {
+          resource: resourceKey,
+          action: { in: ['STROKE_PENALTY', 'CLEAR_STROKES'] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+
+      const activePenaltyLogs: typeof recentLogs = [];
+      for (const log of recentLogs) {
+        if (log.action === 'CLEAR_STROKES') {
+          break;
         }
-        if (!trimmedKey && now - cached.timestamp < 15_000) {
-          return cached.result;
+        activePenaltyLogs.push(log);
+      }
+
+      const isDuplicateInDb = trimmedKey
+        ? activePenaltyLogs.some(
+            (log) => (log.after as any)?.idempotencyKey === trimmedKey,
+          )
+        : activePenaltyLogs.length > 0 &&
+          (activePenaltyLogs[0].after as any)?.delta === delta &&
+          activePenaltyLogs[0].createdAt &&
+          now - new Date(activePenaltyLogs[0].createdAt).getTime() < 15_000;
+
+      if (isDuplicateInDb) {
+        const existingRegistration = await this.prisma.registration.findUnique({
+          where: { id: registrationId },
+          include: {
+            user: { select: { email: true } },
+            tournament: {
+              select: { name: true, club: { select: { name: true } } },
+            },
+          },
+        });
+        if (!existingRegistration) {
+          throw new NotFoundException('Registration not found');
         }
+        return existingRegistration;
       }
 
       const updated = await this.prisma.registration.update({
@@ -1000,10 +1027,19 @@ export class RegistrationsService {
         },
       });
 
-      this.strokePenaltyCache.set(cacheKey, {
-        timestamp: now,
-        key: trimmedKey,
-        result: updated,
+      await this.prisma.auditLog.create({
+        data: {
+          action: 'STROKE_PENALTY',
+          resource: resourceKey,
+          before: {
+            extraStrokes: (updated.extraStrokes ?? delta) - delta,
+          },
+          after: {
+            extraStrokes: updated.extraStrokes,
+            delta,
+            ...(trimmedKey ? { idempotencyKey: trimmedKey } : {}),
+          },
+        },
       });
 
       if (updated.user?.email && updated.tournament) {
@@ -1024,18 +1060,20 @@ export class RegistrationsService {
 
   async clearStrokes(registrationId: string) {
     return this.withLock(`registration:${registrationId}`, async () => {
-      this.strokePenaltyCache.forEach((_, k) => {
-        if (
-          k.startsWith(`window:${registrationId}:`) ||
-          k.startsWith(`key:${registrationId}:`)
-        ) {
-          this.strokePenaltyCache.delete(k);
-        }
-      });
-      return this.prisma.registration.update({
+      const updated = await this.prisma.registration.update({
         where: { id: registrationId },
         data: { extraStrokes: 0 },
       });
+
+      await this.prisma.auditLog.create({
+        data: {
+          action: 'CLEAR_STROKES',
+          resource: `Registration:${registrationId}`,
+          after: { extraStrokes: 0 },
+        },
+      });
+
+      return updated;
     });
   }
 

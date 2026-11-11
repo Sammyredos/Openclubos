@@ -77,7 +77,8 @@ export class ReportsService {
     const reporterName =
       dto.reporterName ||
       [reporter?.firstName, reporter?.lastName].filter(Boolean).join(' ') ||
-      (reporter?.email ? reporter.email : 'OpenClub Golfer');
+      reporter?.email ||
+      null;
     const reporterEmail = dto.reporterEmail || reporter?.email || null;
 
     // 2. Resolve Reported Golfer (Optional)
@@ -124,7 +125,8 @@ export class ReportsService {
     const reportedName =
       dto.reportedName ||
       [reported?.firstName, reported?.lastName].filter(Boolean).join(' ') ||
-      'OpenClub Golfer';
+      reported?.email ||
+      null;
     const reportedClub = dto.reportedClub || reported?.club?.name || null;
     const reportedHcp =
       dto.reportedHcp ||
@@ -137,31 +139,29 @@ export class ReportsService {
     const lockKey = `report:${reporterId || reporterName}:${reportedId || reportedName}:${reasonText}`;
 
     return this.withLock(lockKey, async () => {
-      // Idempotency check: prevent duplicate pending reports from rapid double-submissions within 60 seconds
+      // Database idempotency check: prevent duplicate pending reports from rapid double-submissions within 60 seconds
       const sixtySecondsAgo = new Date(Date.now() - 60_000);
-      if (this.prisma.userReport?.findFirst) {
-        const recentDuplicate = await this.prisma.userReport.findFirst({
-          where: {
-            reporterId,
-            reportedId,
-            reportedName,
-            reason: reasonText,
-            details: detailsText,
-            status: ReportStatus.PENDING,
-            createdAt: { gte: sixtySecondsAgo },
-          },
-          include: {
-            reporter: true,
-            reported: {
-              include: {
-                club: true,
-              },
+      const recentDuplicate = await this.prisma.userReport.findFirst({
+        where: {
+          reporterId,
+          reportedId,
+          reportedName,
+          reason: reasonText,
+          details: detailsText,
+          status: ReportStatus.PENDING,
+          createdAt: { gte: sixtySecondsAgo },
+        },
+        include: {
+          reporter: true,
+          reported: {
+            include: {
+              club: true,
             },
           },
-        });
-        if (recentDuplicate) {
-          return this.formatReport(recentDuplicate, dto);
-        }
+        },
+      });
+      if (recentDuplicate) {
+        return this.formatReport(recentDuplicate, dto);
       }
 
       // 3. Persist Report to Database without generating synthetic accounts
@@ -316,20 +316,17 @@ export class ReportsService {
       [r.reporter?.firstName, r.reporter?.lastName].filter(Boolean).join(' ') ||
       dto?.reporterName ||
       r.reporter?.email ||
-      'OpenClub Golfer';
+      null;
 
     const reportedName =
       r.reportedName ||
       [r.reported?.firstName, r.reported?.lastName].filter(Boolean).join(' ') ||
       dto?.reportedName ||
       r.reported?.email ||
-      'OpenClub Golfer';
+      null;
 
     const reportedClub =
-      r.reportedClub ||
-      r.reported?.club?.name ||
-      dto?.reportedClub ||
-      'OpenClub Golfer';
+      r.reportedClub || r.reported?.club?.name || dto?.reportedClub || null;
 
     const reportedHcp =
       r.reportedHcp ||
@@ -342,10 +339,7 @@ export class ReportsService {
       reporterId: r.reporterId || null,
       reporterName,
       reporterEmail:
-        r.reporterEmail ||
-        r.reporter?.email ||
-        dto?.reporterEmail ||
-        'player@openclubos.com',
+        r.reporterEmail || r.reporter?.email || dto?.reporterEmail || null,
       reportedId: r.reportedId || null,
       reportedName,
       reportedPhoto: r.reported?.profilePhoto || null,

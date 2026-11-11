@@ -25,10 +25,6 @@ interface SendPushJobPayload {
 @Processor('background-jobs')
 export class JobsProcessor extends WorkerHost {
   private readonly logger = new Logger(JobsProcessor.name);
-  private readonly processedJobKeys = new Map<
-    string,
-    { timestamp: number; result: any }
-  >();
 
   constructor(
     @Inject(forwardRef(() => TournamentsService))
@@ -59,12 +55,22 @@ export class JobsProcessor extends WorkerHost {
         ) {
           const dedupId = job.data?._idempotencyKey || job.id;
           if (dedupId) {
-            const existing = this.processedJobKeys.get(String(dedupId));
-            if (existing && Date.now() - existing.timestamp < 5 * 60_000) {
+            const existingProcessed = await this.prisma.auditLog.findFirst({
+              where: {
+                action: 'JOB_PROCESSED',
+                resource: `Job:${dedupId}`,
+                createdAt: { gte: new Date(Date.now() - 5 * 60_000) },
+              },
+              orderBy: { createdAt: 'desc' },
+            });
+            if (existingProcessed) {
               this.logger.log(
-                `Skipping duplicate execution of ${job.name} (dedupId=${dedupId})`,
+                `Skipping duplicate execution of ${job.name} recorded in database (dedupId=${dedupId})`,
               );
-              return existing.result;
+              return (
+                (existingProcessed.after as any)?.result ??
+                existingProcessed.after
+              );
             }
           }
         }
@@ -120,9 +126,18 @@ export class JobsProcessor extends WorkerHost {
             const result = await this.dispatchEmail(template, to, data);
             const dedupId = job.data?._idempotencyKey || job.id;
             if (dedupId) {
-              this.processedJobKeys.set(String(dedupId), {
-                timestamp: Date.now(),
-                result,
+              await this.prisma.auditLog.create({
+                data: {
+                  action: 'JOB_PROCESSED',
+                  resource: `Job:${dedupId}`,
+                  after: {
+                    jobName: job.name,
+                    jobId: String(job.id),
+                    dedupId: String(dedupId),
+                    result: result as any,
+                    processedAt: new Date().toISOString(),
+                  },
+                },
               });
             }
             this.logger.log(
@@ -146,9 +161,18 @@ export class JobsProcessor extends WorkerHost {
               });
             const dedupId = job.data?._idempotencyKey || job.id;
             if (dedupId) {
-              this.processedJobKeys.set(String(dedupId), {
-                timestamp: Date.now(),
-                result,
+              await this.prisma.auditLog.create({
+                data: {
+                  action: 'JOB_PROCESSED',
+                  resource: `Job:${dedupId}`,
+                  after: {
+                    jobName: job.name,
+                    jobId: String(job.id),
+                    dedupId: String(dedupId),
+                    result: result as any,
+                    processedAt: new Date().toISOString(),
+                  },
+                },
               });
             }
             this.logger.log(

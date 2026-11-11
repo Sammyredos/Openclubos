@@ -529,7 +529,7 @@ class AuthSkeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Top Back Button Row (Only rendered when showBackButton is true)
-              if (showBackButton)
+              if (showBackButton) ...[
                 Align(
                   alignment: Alignment.centerLeft,
                   child: const SkeletonBone(
@@ -538,10 +538,9 @@ class AuthSkeleton extends StatelessWidget {
                     borderRadius: BorderRadius.all(Radius.circular(20)),
                     color: Colors.white,
                   ),
-                )
-              else
-                const SizedBox(height: 40),
-              const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Squircle Brand Badge (76x76 geometry)
               Container(

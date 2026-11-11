@@ -23,6 +23,7 @@ describe('WithdrawalsService', () => {
       },
       walletTransaction: {
         findMany: jest.fn(),
+        findFirst: jest.fn(),
         create: jest.fn(),
       },
       clubWallet: {
@@ -32,6 +33,7 @@ describe('WithdrawalsService', () => {
       },
       clubBankAccount: {
         findMany: jest.fn(),
+        findFirst: jest.fn(),
         findUnique: jest.fn(),
       },
       club: {
