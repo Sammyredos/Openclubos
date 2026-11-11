@@ -29,11 +29,16 @@ export class PrismaService
       );
     }
     const connectionString = process.env.DATABASE_URL;
+    const maxPoolSize = Number(process.env.DB_POOL_MAX || 15);
+    const statementTimeoutMs = Number(
+      process.env.DB_STATEMENT_TIMEOUT_MS || 10000,
+    );
     const pool = new pg.Pool({
       connectionString,
-      max: 20,
+      max: maxPoolSize,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 2000,
+      statement_timeout: statementTimeoutMs,
     });
     const adapter = new PrismaPg(pool);
     super({
@@ -55,9 +60,10 @@ export class PrismaService
       const replicaUrl = process.env.DATABASE_URL_REPLICA!;
       const replicaPool = new pg.Pool({
         connectionString: replicaUrl,
-        max: 20,
+        max: maxPoolSize,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 2000,
+        statement_timeout: statementTimeoutMs,
       });
       const replicaAdapter = new PrismaPg(replicaPool);
       const replicaClient = new PrismaClient({ adapter: replicaAdapter });

@@ -463,12 +463,16 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id])
+
+  @@index([action, resource, createdAt])
+  @@index([resource, createdAt])
+  @@index([createdAt])
 }
 
 model TournamentEmailLog {
   id             String     @id @default(uuid(7))
   tournamentId   String
-  emailType      String     // 'REMINDER', 'STARTED', 'COMPLETED'
+  emailType      String     // 'REMINDER', 'STARTED', 'COMPLETED', 'TEE_TIME_DAY_n', 'WHATSAPP_DAY_n'
   sentAt         DateTime   @default(now())
   recipientCount Int
 
@@ -477,6 +481,7 @@ model TournamentEmailLog {
   @@index([tournamentId])
   @@index([emailType])
   @@index([tournamentId, emailType])
+  @@index([tournamentId, emailType, sentAt])
 }
 
 model SubscriptionPlan {
@@ -779,6 +784,7 @@ model UserReport {
   @@index([reportedId])
   @@index([status])
   @@index([createdAt])
+  @@index([reporterId, reportedId, createdAt])
 }
 
 model DirectMessage {
@@ -799,4 +805,5 @@ model DirectMessage {
   @@index([receiverId])
   @@index([createdAt])
   @@index([senderId, receiverId])
+  @@index([senderId, receiverId, createdAt])
 }
