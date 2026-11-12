@@ -392,68 +392,9 @@ export default function MobilePreviewPage() {
     return formatted.substring(0, lastSpaceIndex) + "\u00A0" + formatted.substring(lastSpaceIndex + 1);
   };
 
-  const renderTournamentCardWatermark = (tournamentId: string, index: number) => {
-    let hash = 0;
-    const str = tournamentId || `tour_${index}`;
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash << 5) - hash + str.charCodeAt(i);
-      hash |= 0;
-    }
-    const variant = Math.abs(hash + index) % 5;
-
-    switch (variant) {
-      case 0:
-        // Variant 0: Sweeping Fairway Contours
-        return (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 380 180">
-            <path d="M-20 70 Q 90 22, 180 56 T 315 30 T 405 60" stroke="#009A60" strokeWidth="1.2" fill="none" opacity="0.08" />
-            <path d="M-10 95 Q 100 42, 210 78 T 345 50 T 415 82" stroke="#009A60" strokeWidth="1" fill="none" opacity="0.06" />
-            <path d="M-15 35 Q 110 72, 235 28 T 385 46" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.05" />
-            <path d="M-5 130 Q 120 70, 240 115 T 410 75" stroke="#009A60" strokeWidth="0.9" fill="none" opacity="0.05" />
-          </svg>
-        );
-      case 1:
-        // Variant 1: Rolling Greens & Gentle Slopes
-        return (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 380 180">
-            <path d="M-10 40 Q 80 85, 190 45 T 310 75 T 400 35" stroke="#009A60" strokeWidth="1.2" fill="none" opacity="0.08" />
-            <path d="M-20 65 Q 90 110, 215 68 T 330 98 T 410 58" stroke="#009A60" strokeWidth="1" fill="none" opacity="0.06" />
-            <path d="M-15 115 Q 120 70, 250 120 T 395 80" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.05" />
-            <path d="M-5 145 Q 100 100, 230 148 T 405 110" stroke="#009A60" strokeWidth="0.9" fill="none" opacity="0.05" />
-          </svg>
-        );
-      case 2:
-        // Variant 2: Diagonal Ridges & Terraced Valleys
-        return (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 380 180">
-            <path d="M-30 140 Q 110 110, 220 50 T 390 15" stroke="#009A60" strokeWidth="1.2" fill="none" opacity="0.08" />
-            <path d="M-10 165 Q 130 135, 240 75 T 410 40" stroke="#009A60" strokeWidth="1" fill="none" opacity="0.06" />
-            <path d="M-20 100 Q 100 80, 260 25 T 375 -5" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.05" />
-            <path d="M-15 70 Q 125 50, 275 10 T 385 -20" stroke="#009A60" strokeWidth="0.9" fill="none" opacity="0.05" />
-          </svg>
-        );
-      case 3:
-        // Variant 3: Meandering Fairway S-Curves
-        return (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 380 180">
-            <path d="M-15 25 C 75 70, 140 15, 240 80 S 340 30, 405 65" stroke="#009A60" strokeWidth="1.2" fill="none" opacity="0.08" />
-            <path d="M-10 52 C 85 98, 155 42, 255 105 S 355 58, 415 92" stroke="#009A60" strokeWidth="1" fill="none" opacity="0.06" />
-            <path d="M-25 90 C 70 135, 170 80, 280 140 S 370 95, 410 125" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.05" />
-            <path d="M-5 125 C 95 160, 195 105, 305 160 S 385 120, 415 145" stroke="#009A60" strokeWidth="0.9" fill="none" opacity="0.05" />
-          </svg>
-        );
-      case 4:
-      default:
-        // Variant 4: Coastal Links Horizon & Crest Arcs
-        return (
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 380 180">
-            <path d="M-20 120 Q 130 20, 280 65 T 410 25" stroke="#009A60" strokeWidth="1.2" fill="none" opacity="0.08" />
-            <path d="M-15 145 Q 140 45, 295 90 T 420 50" stroke="#009A60" strokeWidth="1" fill="none" opacity="0.06" />
-            <path d="M-10 85 Q 115 -5, 250 40 T 395 5" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.05" />
-            <path d="M-5 60 Q 110 -25, 265 15 T 390 -10" stroke="#009A60" strokeWidth="0.9" fill="none" opacity="0.05" />
-          </svg>
-        );
-    }
+  const renderTournamentCardWatermark = (_tournamentId: string, _index: number) => {
+    // Watermark background patterns removed for clean, solid card surfaces
+    return null;
   };
 
   const scrollToTopAll = () => {
@@ -595,8 +536,8 @@ export default function MobilePreviewPage() {
   const [showFeaturedTournamentInfoModal, setShowFeaturedTournamentInfoModal] = useState(false);
   const [selectedFeaturedTournamentForInfo, setSelectedFeaturedTournamentForInfo] = useState<any>(null);
 
-  // --- Mobile Bottom Navigation State (5-item bar with flush PLAY GOLF button) ---
-  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "challenges" | "deals">(() => {
+  // --- Mobile Bottom Navigation State (5-item persistent bar matching reference UI) ---
+  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "play-golf" | "challenges" | "deals">(() => {
     if (urlScreen === "tournaments") return "tournaments";
     return "home";
   });
@@ -981,6 +922,7 @@ export default function MobilePreviewPage() {
     club?: string;
     hcp?: string;
   } | null>(null);
+  const seenIncomingMessageIdsRef = useRef<Set<string>>(new Set());
 
   // --- Real Organizer Tournaments State ---
   const [liveTournaments, setLiveTournaments] = useState<RealTournament[]>([]);
@@ -1969,6 +1911,21 @@ export default function MobilePreviewPage() {
     const msgCreatedAt = payload.createdAt || new Date().toISOString();
     const timeStr = format24HourTime(payload.time, msgCreatedAt);
 
+    const rawMsgId = String(payload.id || payload.clientTempId || "").trim();
+    const msgFingerprint = `${senderId || ""}_${String(payload.text || "").trim()}_${payload.createdAt || payload.time || ""}`;
+    const isDuplicateMessage =
+      (rawMsgId ? seenIncomingMessageIdsRef.current.has(rawMsgId) : false) ||
+      (msgFingerprint ? seenIncomingMessageIdsRef.current.has(msgFingerprint) : false);
+
+    if (rawMsgId) seenIncomingMessageIdsRef.current.add(rawMsgId);
+    if (msgFingerprint) seenIncomingMessageIdsRef.current.add(msgFingerprint);
+
+    // Keep set bounded to avoid memory growth
+    if (seenIncomingMessageIdsRef.current.size > 1000) {
+      const ids = Array.from(seenIncomingMessageIdsRef.current);
+      ids.slice(0, 300).forEach((id) => seenIncomingMessageIdsRef.current.delete(id));
+    }
+
     const newMsgItem: ChatMessageItem = {
       id: String(payload.id || `msg-${Date.now()}`),
       sender: isOutgoing ? "me" : "them",
@@ -2047,8 +2004,8 @@ export default function MobilePreviewPage() {
       }
     }, 50);
 
-    // If incoming message and user is NOT looking at this friend's chat screen:
-    if (!isOutgoing) {
+    // If incoming message, user is NOT looking at this friend's chat screen, and NOT a duplicate message event:
+    if (!isOutgoing && !isDuplicateMessage) {
       const isCurrentlyLooking =
         activeScreen === "chat" &&
         activeChatFriend &&
@@ -6866,6 +6823,191 @@ export default function MobilePreviewPage() {
     }
   };
 
+  // --- Persistent Mobile Bottom Navigation Bar (Full Width, Zero Radius, Animated Icons) ---
+  const renderBottomNav = (currentScreen?: ScreenId) => {
+    let activeTab: "home" | "tournaments" | "play-golf" | "challenges" | "deals" = activeBottomNavTab;
+    if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
+    else if (currentScreen === "tournaments" || currentScreen === "tournament-details" || currentScreen === "tournament-filter") activeTab = "tournaments";
+    else if (currentScreen === "scoring") activeTab = "play-golf";
+    else if (currentScreen === "leaderboard") activeTab = "challenges";
+
+    return (
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="mt-auto sticky bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200/90 shadow-[0_-2px_12px_rgba(0,0,0,0.03)] shrink-0 w-full"
+      >
+        <div className="w-full h-[60px] flex items-center justify-around px-2 max-w-sm mx-auto">
+          {/* 1. Home */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBottomNavTab("home");
+              switchScreen("hub");
+            }}
+            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+          >
+            <div className={activeTab === "home" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <Home
+                className={`w-5 h-5 transition-colors ${
+                  activeTab === "home" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
+                }`}
+              />
+            </div>
+            <span
+              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
+                activeTab === "home" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              }`}
+            >
+              Home
+            </span>
+          </button>
+
+          {/* 2. Tournaments */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBottomNavTab("tournaments");
+              switchScreen("tournaments");
+            }}
+            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group relative"
+          >
+            <div className={`relative ${activeTab === "tournaments" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}`}>
+              <Trophy
+                className={`w-5 h-5 transition-colors ${
+                  activeTab === "tournaments" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
+                }`}
+              />
+              <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#EF4444] border-2 border-white shadow-2xs" />
+            </div>
+            <span
+              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
+                activeTab === "tournaments" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              }`}
+            >
+              Tournaments
+            </span>
+          </button>
+
+          {/* 3. Play Golf (Distinct Inside a Circle Card, Inactive Neutral Slate, Emerald When Active) */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBottomNavTab("play-golf");
+              showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
+              setTimeout(() => switchScreen("scoring"), 300);
+            }}
+            className="flex-1 flex flex-col items-center justify-center py-0.5 transition-all active:scale-95 cursor-pointer group"
+          >
+            <div
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                activeTab === "play-golf"
+                  ? "animate-nav-pop bg-gradient-to-b from-[#00A86B] to-[#008A56] text-white shadow-md shadow-[#009A60]/35 ring-2 ring-[#009A60]/20"
+                  : "bg-slate-100 text-[#94A3B8] border border-slate-200/80 group-hover:bg-slate-200/70"
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="w-[19px] h-[19px] transition-colors"
+              >
+                {/* Flagstick & Waving Pennant */}
+                <path
+                  d="M6 3v16"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M6 3.5c3.5-1.2 6 1.2 9.5.2V11c-3.5 1-6-1.4-9.5-.2z"
+                  fill={activeTab === "play-golf" ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+                {/* Green Cup / Hole Rim */}
+                <ellipse
+                  cx="6"
+                  cy="19"
+                  rx="3.5"
+                  ry="1.4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                {/* Golf Ball On Turf */}
+                <circle
+                  cx="16"
+                  cy="18"
+                  r="2.4"
+                  fill={activeTab === "play-golf" ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+              </svg>
+            </div>
+            <span
+              className={`text-[10px] mt-0.5 tracking-tight leading-none transition-colors ${
+                activeTab === "play-golf"
+                  ? "font-bold text-[#009A60]"
+                  : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              }`}
+            >
+              Play Golf
+            </span>
+          </button>
+
+          {/* 4. Challenges */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBottomNavTab("challenges");
+              showToast("Active Club Challenges & Skins leaderboards", "success", "CHALLENGES");
+            }}
+            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+          >
+            <div className={activeTab === "challenges" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <Star
+                className={`w-5 h-5 transition-colors ${
+                  activeTab === "challenges" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
+                }`}
+              />
+            </div>
+            <span
+              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
+                activeTab === "challenges" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              }`}
+            >
+              Challenges
+            </span>
+          </button>
+
+          {/* 5. Deals */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBottomNavTab("deals");
+              showToast("Member Exclusive Equipment & Tee Time Deals", "success", "DEALS");
+            }}
+            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+          >
+            <div className={activeTab === "deals" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <Flame
+                className={`w-5 h-5 transition-colors ${
+                  activeTab === "deals" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
+                }`}
+              />
+            </div>
+            <span
+              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
+                activeTab === "deals" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              }`}
+            >
+              Deals
+            </span>
+          </button>
+        </div>
+      </nav>
+    );
+  };
+
   // Reusable Screen Content Renderer for any phone slot
   const renderScreenContent = (targetScreen: ScreenId, phoneIdx: number) => {
     const currentDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
@@ -8076,111 +8218,8 @@ export default function MobilePreviewPage() {
               </div>
             </div>
 
-            {/* --- 4. CUSTOM MOBILE BOTTOM NAVIGATION BAR (FLUSH, PLAY GOLF DOES NOT PROTRUDE) --- */}
-            <div className="mt-auto sticky bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] shrink-0">
-              <div className="w-full h-16 flex items-center justify-between px-3">
-                {/* 1. Home */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveBottomNavTab("home");
-                    showToast("Home Dashboard & Activity", "success", "HOME");
-                  }}
-                  className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                >
-                  <Home
-                    className={`h-5 w-5 transition-colors ${activeBottomNavTab === "home" ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  />
-                  <span
-                    className={`text-[10px] mt-1 tracking-tight transition-colors ${activeBottomNavTab === "home" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  >
-                    Home
-                  </span>
-                </button>
-
-                {/* 2. Tournaments (with Red Notification Dot) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    switchScreen("tournaments");
-                  }}
-                  className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors relative"
-                >
-                  <div className="relative">
-                    <Trophy
-                      className={`h-5 w-5 transition-colors ${activeBottomNavTab === "tournaments" ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-slate-600"
-                        }`}
-                    />
-                    {/* Red Notification Dot at top-right of trophy */}
-                    <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-[#EF4444] border-1.5 border-white shadow-xs" />
-                  </div>
-                  <span
-                    className={`text-[10px] mt-1 tracking-tight transition-colors ${activeBottomNavTab === "tournaments" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  >
-                    Tournaments
-                  </span>
-                </button>
-
-                {/* 3. Center Flush Action Button ("PLAY GOLF" - Does NOT protrude) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
-                    setTimeout(() => switchScreen("scoring"), 350);
-                  }}
-                  className="w-[48px] h-[48px] rounded-full bg-[#009A60] hover:bg-[#008251] active:scale-95 transition-all shadow-[0_4px_12px_rgba(0,154,96,0.32)] border-2 border-white flex flex-col items-center justify-center shrink-0 cursor-pointer group"
-                  title="Play Golf"
-                >
-                  <span className="text-[9px] font-bold text-white tracking-wider leading-none">PLAY</span>
-                  <span className="text-[9px] font-bold text-white tracking-wider leading-none mt-0.5">GOLF</span>
-                </button>
-
-                {/* 4. Challenges */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveBottomNavTab("challenges");
-                    showToast("Active Club Challenges & Skins leaderboards", "success", "CHALLENGES");
-                  }}
-                  className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                >
-                  <Star
-                    className={`h-5 w-5 transition-colors ${activeBottomNavTab === "challenges" ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  />
-                  <span
-                    className={`text-[10px] mt-1 tracking-tight transition-colors ${activeBottomNavTab === "challenges" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  >
-                    Challenges
-                  </span>
-                </button>
-
-                {/* 5. Deals */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveBottomNavTab("deals");
-                    showToast("Member Exclusive Equipment & Tee Time Deals", "success", "DEALS");
-                  }}
-                  className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                >
-                  <Flame
-                    className={`h-5 w-5 transition-colors ${activeBottomNavTab === "deals" ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  />
-                  <span
-                    className={`text-[10px] mt-1 tracking-tight transition-colors ${activeBottomNavTab === "deals" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-600"
-                      }`}
-                  >
-                    Deals
-                  </span>
-                </button>
-              </div>
-            </div>
+            {/* Consistent Persistent Bottom Navigation Bar */}
+            {renderBottomNav("hub")}
           </div>
         )}
 
@@ -8911,9 +8950,6 @@ export default function MobilePreviewPage() {
                                 key={tournament.id}
                                 className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 relative overflow-hidden transition-all hover:border-slate-300"
                               >
-                                {/* Subtle topographic fairway elevation contours unique to each tournament card */}
-                                {renderTournamentCardWatermark(tournament.id, tIdx)}
-
                                 <div className="relative z-10">
                                   {(() => {
                                     const clubLogoUrl =
@@ -9125,80 +9161,8 @@ export default function MobilePreviewPage() {
                 </div>
               </div>
 
-              {/* 5. Persistent Bottom Navigation Bar */}
-              <div className="absolute bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 shadow-[0_-4px_24px_rgba(0,0,0,0.05)]">
-                <div className="w-full h-[64px] px-3 flex items-center justify-between relative">
-                  {/* 1. Home */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      switchScreen("hub");
-                    }}
-                    className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                  >
-                    <Home className="h-5 w-5 text-[#94A3B8] group-hover:text-slate-600 transition-colors" />
-                    <span className="text-[10px] mt-1 tracking-tight font-medium text-[#94A3B8] group-hover:text-slate-600">
-                      Home
-                    </span>
-                  </button>
-
-                  {/* 2. Tournaments (Active) */}
-                  <button
-                    type="button"
-                    className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors relative"
-                  >
-                    <div className="relative">
-                      <Trophy className="h-5 w-5 text-[#009A60] transition-colors" />
-                      <span className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-[#EF4444] border-[1.5px] border-white shadow-xs" />
-                    </div>
-                    <span className="text-[10px] mt-1 tracking-tight font-bold text-[#009A60]">
-                      Tournaments
-                    </span>
-                  </button>
-
-                  {/* 3. Center Elevated PLAY GOLF Button */}
-                  <div className="relative -mt-6 flex items-center justify-center">
-                    <div className="w-[64px] h-[64px] rounded-full bg-emerald-500/15 p-1 flex items-center justify-center shadow-[0_6px_20px_rgba(0,154,96,0.32)]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
-                          setTimeout(() => switchScreen("scoring"), 350);
-                        }}
-                        className="w-[54px] h-[54px] rounded-full bg-[#009A60] hover:bg-[#008251] active:scale-95 transition-all border-[3px] border-white flex flex-col items-center justify-center cursor-pointer shadow-xs"
-                        title="Play Golf"
-                      >
-                        <span className="text-[9.5px] font-bold text-white tracking-normal leading-none capitalize">Play</span>
-                        <span className="text-[9.5px] font-bold text-white tracking-normal leading-none mt-0.5 capitalize">Golf</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 4. Challenges */}
-                  <button
-                    type="button"
-                    onClick={() => showToast("Active Club Challenges & Skins leaderboards", "success", "CHALLENGES")}
-                    className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                  >
-                    <Star className="h-5 w-5 text-[#94A3B8] group-hover:text-slate-600 transition-colors" />
-                    <span className="text-[10px] mt-1 tracking-tight font-medium text-[#94A3B8] group-hover:text-slate-600">
-                      Challenges
-                    </span>
-                  </button>
-
-                  {/* 5. Deals */}
-                  <button
-                    type="button"
-                    onClick={() => showToast("Member Exclusive Equipment & Tee Time Deals", "success", "DEALS")}
-                    className="flex flex-col items-center justify-center w-14 py-1 group cursor-pointer transition-colors"
-                  >
-                    <Flame className="h-5 w-5 text-[#94A3B8] group-hover:text-slate-600 transition-colors" />
-                    <span className="text-[10px] mt-1 tracking-tight font-medium text-[#94A3B8] group-hover:text-slate-600">
-                      Deals
-                    </span>
-                  </button>
-                </div>
-              </div>
+              {/* Consistent Persistent Bottom Navigation Bar */}
+              {renderBottomNav("tournaments")}
 
               {/* Tournament Settings & Filter Bottom Sheet Modal (Matching QR Code Geometry) */}
               {showTournamentFilterModal && (
@@ -10531,6 +10495,8 @@ export default function MobilePreviewPage() {
                   )}
                 </div>
               </div>
+              {/* Consistent Persistent Bottom Navigation Bar */}
+              {renderBottomNav("tournament-details")}
             </div>
           );
         })()}
@@ -15582,6 +15548,8 @@ export default function MobilePreviewPage() {
                   </div>
                 </div>
               </div>
+              {/* Consistent Persistent Bottom Navigation Bar */}
+              {renderBottomNav("my-friends")}
             </div>
           );
         })()}
@@ -16488,6 +16456,8 @@ export default function MobilePreviewPage() {
                   )}
                 </div>
               </div>
+              {/* Consistent Persistent Bottom Navigation Bar */}
+              {renderBottomNav("notifications")}
             </div>
           );
         })()}

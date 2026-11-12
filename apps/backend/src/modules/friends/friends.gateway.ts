@@ -321,18 +321,25 @@ export class FriendsGateway
    * Real-time: Direct message sent between friends
    */
   emitDirectMessage(targetUserId: string | string[], payload: any) {
+    if (!this.server || !payload) return;
     const list = Array.isArray(targetUserId) ? targetUserId : [targetUserId];
-    const unique = new Set<string>();
+    const roomSet = new Set<string>();
     for (const item of list) {
       if (item && typeof item === 'string' && item.trim()) {
         const clean = item.trim();
-        unique.add(clean);
-        unique.add(clean.toLowerCase());
+        roomSet.add(`user:${clean}`);
+        roomSet.add(`user:${clean.toLowerCase()}`);
       }
     }
-    for (const id of unique) {
-      this.emitToUser(id, 'chat:message_received', payload);
-      this.emitToUser(id, 'chat:message', payload);
+    if (roomSet.size === 0) return;
+
+    try {
+      const rooms = Array.from(roomSet);
+      // In Socket.IO, passing an array of rooms to .to(rooms) emits to the union of matching sockets,
+      // guaranteeing each client socket receives the packet exactly ONCE regardless of multiple alias rooms.
+      this.server.to(rooms).emit('chat:message_received', payload);
+    } catch (e: any) {
+      this.logger.warn(`Failed to emit direct message: ${e.message}`);
     }
   }
 }

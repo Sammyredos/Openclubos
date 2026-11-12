@@ -31,6 +31,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final ApiClient _apiClient = ApiClient();
   IO.Socket? _socket;
   bool _isLoading = false;
+  final Set<String> _seenMessageIds = {};
 
   // Real database conversation cache keyed by recipient ID or slug - NO dummy seed data
   static final Map<String, List<Map<String, dynamic>>> _conversationsByFriend = {};
@@ -174,6 +175,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
       if (matchesConversation) {
         final id = map['id']?.toString() ?? 'msg-${DateTime.now().millisecondsSinceEpoch}';
+        if (_seenMessageIds.contains(id)) return;
+        _seenMessageIds.add(id);
+        if (_seenMessageIds.length > 500) {
+          _seenMessageIds.removeAll(_seenMessageIds.take(150).toList());
+        }
         final isIncoming = senderId == targetId || senderName == targetName || senderName == targetSlug;
 
         final createdAtIso = map['createdAt']?.toString() ?? DateTime.now().toUtc().toIso8601String();

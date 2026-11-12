@@ -5337,21 +5337,22 @@ extension on _CompetitorHomeScreenState {
       color: Colors.white,
       child: SafeArea(
         top: false,
+        bottom: true,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Container(
-              height: 64,
-              decoration: BoxDecoration(
+              height: 60,
+              decoration: const BoxDecoration(
                 color: Colors.white,
-                border: const Border(
+                border: Border(
                   top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
+                    color: Color(0x08000000),
+                    blurRadius: 10,
+                    offset: Offset(0, -2),
                   ),
                 ],
               ),
@@ -5361,78 +5362,32 @@ extension on _CompetitorHomeScreenState {
                   // 1. Home
                   _buildNavItem(
                     id: 'home',
-                    icon: Icons.home_rounded,
+                    activeIcon: Icons.home_rounded,
+                    inactiveIcon: Icons.home_outlined,
                     label: 'Home',
                   ),
                   // 2. Tournaments (with Red Notification Dot)
                   _buildNavItem(
                     id: 'tournaments',
-                    icon: Icons.emoji_events_rounded,
+                    activeIcon: Icons.emoji_events_rounded,
+                    inactiveIcon: Icons.emoji_events_outlined,
                     label: 'Tournaments',
                     hasNotification: true,
                   ),
-                  // 3. Center Flush Action Button ("PLAY GOLF" - Does NOT protrude)
-                  GestureDetector(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Starting Live Golf Round...'),
-                          backgroundColor: Color(0xFF009A60),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF009A60),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF009A60).withOpacity(0.35),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'PLAY',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: 0.5,
-                              height: 1.05,
-                            ),
-                          ),
-                          Text(
-                            'GOLF',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: 0.5,
-                              height: 1.05,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  // 3. Play Golf (Distinct sport icon, neutral inactive color, animated pop)
+                  _buildDistinctPlayGolfItem(),
                   // 4. Challenges
                   _buildNavItem(
                     id: 'challenges',
-                    icon: Icons.star_rounded,
+                    activeIcon: Icons.star_rounded,
+                    inactiveIcon: Icons.star_outline_rounded,
                     label: 'Challenges',
                   ),
                   // 5. Deals
                   _buildNavItem(
                     id: 'deals',
-                    icon: Icons.local_fire_department_rounded,
+                    activeIcon: Icons.local_fire_department_rounded,
+                    inactiveIcon: Icons.local_fire_department_outlined,
                     label: 'Deals',
                   ),
                 ],
@@ -5444,9 +5399,99 @@ extension on _CompetitorHomeScreenState {
     );
   }
 
+  Widget _buildDistinctPlayGolfItem() {
+    final isActive = _activeNavTab == 'play-golf';
+    const activeColor = Color(0xFF009A60);
+    const inactiveColor = Color(0xFF94A3B8);
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => _activeNavTab = 'play-golf');
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Ready to tee off. Starting Live Golf Round...'),
+              backgroundColor: Color(0xFF009A60),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        },
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedScale(
+              scale: isActive ? 1.15 : 1.0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutBack,
+              child: AnimatedSlide(
+                offset: isActive ? const Offset(0, -0.04) : Offset.zero,
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: isActive
+                        ? const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF00A86B), Color(0xFF008A56)],
+                          )
+                        : null,
+                    color: isActive ? null : const Color(0xFFF1F5F9),
+                    border: Border.all(
+                      color: isActive ? Colors.transparent : const Color(0xFFE2E8F0),
+                      width: 1.2,
+                    ),
+                    boxShadow: isActive
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x59009A60),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                            ),
+                          ]
+                        : const [
+                            BoxShadow(
+                              color: Color(0x06000000),
+                              blurRadius: 3,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.sports_golf_rounded,
+                      size: 20,
+                      color: isActive ? Colors.white : inactiveColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2.5),
+            Text(
+              'Play Golf',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                color: isActive ? activeColor : inactiveColor,
+                letterSpacing: -0.2,
+              ),
+              maxLines: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNavItem({
     required String id,
-    required IconData icon,
+    required IconData activeIcon,
+    required IconData inactiveIcon,
     required String label,
     bool hasNotification = false,
   }) {
@@ -5454,35 +5499,71 @@ extension on _CompetitorHomeScreenState {
     const activeColor = Color(0xFF009A60);
     const inactiveColor = Color(0xFF94A3B8);
 
-    return GestureDetector(
-      onTap: () {
-        setState(() => _activeNavTab = id);
-      },
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 64,
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => _activeNavTab = id);
+          if (id == 'home') {
+            // Smoothly return to top of home
+          } else if (id == 'tournaments') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Viewing Featured & Scheduled Tournaments'),
+                backgroundColor: Color(0xFF009A60),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          } else if (id == 'challenges') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Active Club Challenges & Skins Leaderboards'),
+                backgroundColor: Color(0xFF009A60),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          } else if (id == 'deals') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Member Exclusive Equipment & Tee Time Deals'),
+                backgroundColor: Color(0xFF009A60),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+        },
+        behavior: HitTestBehavior.opaque,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(
-                  icon,
-                  size: 22,
-                  color: isActive ? activeColor : inactiveColor,
+                AnimatedScale(
+                  scale: isActive ? 1.15 : 1.0,
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutBack,
+                  child: AnimatedSlide(
+                    offset: isActive ? const Offset(0, -0.06) : Offset.zero,
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutBack,
+                    child: Icon(
+                      isActive ? activeIcon : inactiveIcon,
+                      size: 22,
+                      color: isActive ? activeColor : inactiveColor,
+                    ),
+                  ),
                 ),
                 if (hasNotification)
                   Positioned(
                     top: -1,
-                    right: -5,
+                    right: -4,
                     child: Container(
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
                         color: const Color(0xFFEF4444),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.2),
+                        border: Border.all(color: Colors.white, width: 1.5),
                       ),
                     ),
                   ),
@@ -5492,7 +5573,7 @@ extension on _CompetitorHomeScreenState {
             Text(
               label,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? activeColor : inactiveColor,
                 letterSpacing: -0.2,
