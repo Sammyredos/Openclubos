@@ -16,7 +16,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController(text: '');
   bool _isLoading = false;
   bool _obscurePassword = true;
-  bool _rememberMe = true;
   final Map<String, DateTime> _lockedAccounts = {};
   Timer? _lockoutTicker;
 
@@ -369,68 +368,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // 6. Remember me & Forgot password row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Custom Green Checkbox
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _rememberMe = !_rememberMe;
-                          });
-                        },
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: _rememberMe ? const Color(0xFF009A60) : const Color(0xFFF5FAF6),
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: _rememberMe ? const Color(0xFF009A60) : const Color(0xFFE1EFE5),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: _rememberMe
-                                  ? const Icon(Icons.check, size: 14, color: Colors.white)
-                                  : null,
+                  // 6. Forgot password link
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ForgotPasswordScreen(
+                              initialEmail: _emailController.text.trim(),
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Remember me',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF374151),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Forgot Password Link
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ForgotPasswordScreen(
-                                initialEmail: _emailController.text.trim(),
-                              ),
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Forgot password?',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF00875A),
-                            fontWeight: FontWeight.w500,
                           ),
+                        );
+                      },
+                      child: const Text(
+                        'Forgot password?',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF00875A),
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 22),
 
@@ -505,7 +464,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             Navigator.of(context).pushNamed('/register');
                           },
                           child: const Text(
-                            'Create one',
+                            'Create Account',
                             style: TextStyle(
                               fontSize: 14,
                               color: Color(0xFF00875A),

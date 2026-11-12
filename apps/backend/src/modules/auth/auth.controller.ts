@@ -31,7 +31,7 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   @Get('me')
   @UseGuards(JwtAuthGuard, RolesGuard)

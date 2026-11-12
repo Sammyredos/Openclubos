@@ -348,7 +348,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       });
       _scrollToTop();
     } else {
-      Navigator.of(context).pushReplacementNamed('/login');
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        Navigator.of(context).pushReplacementNamed('/login');
+      }
     }
   }
 

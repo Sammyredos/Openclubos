@@ -119,28 +119,57 @@ export function HeroSection() {
                     </div>
                   </div>
 
-                  {/* Course Aerial Banner */}
-                  <div className="flex-grow rounded-2xl border border-gray-100 overflow-hidden relative min-h-[140px]">
+                  {/* Course Aerial Banner: Live Broadcast with Dummy Golf Player Headshots */}
+                  <div className="flex-grow rounded-2xl border border-gray-100 overflow-hidden relative min-h-[140px] shadow-inner">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      className="w-full h-full object-cover opacity-90"
+                      className="w-full h-full object-cover"
                       src="/images/landing/lakowe_course.png"
                       alt="aerial view of Lakowe Lakes Golf and Country Estate, Lagos, premium golf course with lush fairways"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
-                      <div className="text-xs font-bold tracking-tight">
-                        Lakowe Lakes Championship • Round 2 Live
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    <div className="absolute top-3 left-4">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold uppercase tracking-wider">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-pulse" />
+                        Hole 18 Live Broadcast
+                      </span>
+                    </div>
+                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white text-left">
+                      <div>
+                        <div className="text-xs font-bold tracking-tight">
+                          Lakowe Lakes Championship • Round 2 Live
+                        </div>
+                        <div className="text-white/80 text-[10px] font-medium flex items-center gap-1.5 mt-0.5">
+                          <span>Par 4 • 438 Yds</span>
+                          <span className="text-white/40">•</span>
+                          <span className="text-emerald-300 font-semibold">Featured Group</span>
+                        </div>
                       </div>
-                      <div className="flex -space-x-2">
-                        <div className="w-7 h-7 rounded-full border-2 border-white bg-slate-200 text-[#0F172A] text-[10px] font-bold flex items-center justify-center">
-                          AW
-                        </div>
-                        <div className="w-7 h-7 rounded-full border-2 border-white bg-slate-300 text-[#0F172A] text-[10px] font-bold flex items-center justify-center">
-                          JP
-                        </div>
-                        <div className="w-7 h-7 rounded-full border-2 border-white bg-slate-400 text-[#0F172A] text-[10px] font-bold flex items-center justify-center">
-                          CS
+
+                      {/* Dummy Golf Player Headshots (Overlapping with White Borders) */}
+                      <div className="flex items-center gap-2">
+                        <div className="flex -space-x-2.5 items-center">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/landing/avatar_1.jpg"
+                            alt="A. Wright"
+                            className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                          />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/landing/avatar_2.jpg"
+                            alt="J. Palmer"
+                            className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                          />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/competitor/alex_avatar.jpg"
+                            alt="Alex Turner"
+                            className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                          />
+                          <div className="w-8 h-8 rounded-full border-2 border-white bg-[#009A60] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+                            +18
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -187,7 +216,7 @@ export function HeroSection() {
           <div className="absolute -right-8 top-1/4 z-30 w-72 hidden lg:block transform rotate-3 hover:rotate-0 hover:scale-105 transition-all duration-300">
             <Link
               href="/tv"
-              className="block bg-[#0F172A] rounded-2xl p-5 shadow-2xl border border-white/10 glass text-left no-underline group"
+              className="block bg-[#0F172A] rounded-2xl p-5 shadow-2xl border border-white/15 glass-dark text-left no-underline group"
             >
               <div className="flex justify-between items-center mb-4">
                 <span className="text-[10px] font-bold text-[#009A60] uppercase tracking-widest">
@@ -196,27 +225,27 @@ export function HeroSection() {
                 <span className="flex h-2 w-2 rounded-full bg-red-500 animate-pulse" />
               </div>
               <div className="space-y-3">
-                <div className="flex items-center justify-between bg-white/5 p-2 rounded-lg border border-white/5">
+                <div className="flex items-center justify-between bg-slate-800/80 group-hover:bg-slate-800/90 transition-colors p-2.5 rounded-xl border border-slate-700/60">
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/landing/avatar_1.jpg"
-                      className="w-8 h-8 rounded-full border border-[#009A60] object-cover"
+                      className="w-8 h-8 rounded-full border-2 border-[#009A60] object-cover"
                       alt="A. Wright"
                     />
-                    <span className="text-xs font-bold text-white">A. Wright</span>
+                    <span className="text-xs font-bold text-white tracking-wide">A. Wright</span>
                   </div>
                   <span className="text-xs font-bold text-[#009A60]">-4</span>
                 </div>
-                <div className="flex items-center justify-between bg-white/5 p-2 rounded-lg border border-white/5">
+                <div className="flex items-center justify-between bg-slate-800/80 group-hover:bg-slate-800/90 transition-colors p-2.5 rounded-xl border border-slate-700/60">
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/landing/avatar_2.jpg"
-                      className="w-8 h-8 rounded-full border border-white/10 object-cover"
+                      className="w-8 h-8 rounded-full border border-white/20 object-cover"
                       alt="J. Palmer"
                     />
-                    <span className="text-xs font-bold text-white">J. Palmer</span>
+                    <span className="text-xs font-bold text-white tracking-wide">J. Palmer</span>
                   </div>
                   <span className="text-xs font-bold text-white">-2</span>
                 </div>

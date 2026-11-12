@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import {
   Lightbulb,
   ChevronDown,
@@ -19,6 +20,8 @@ import {
   Tv,
   Calendar,
   Wallet,
+  Users,
+  CreditCard,
   UserCheck,
   Compass,
   CalendarCheck,
@@ -97,13 +100,8 @@ export function LandingPageDirect() {
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-12">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-3 no-underline">
-              <div className="w-10 h-10 bg-[#009A60] rounded-xl flex items-center justify-center shadow-lg shadow-[#009A60]/20">
-                <Lightbulb className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-xl font-bold tracking-tighter text-[#0F172A]">
-                Openclub<span className="text-[#009A60]">OS</span>
-              </span>
+            <Link href="/" className="no-underline group">
+              <BrandLogo size="md" variant="full" className="group-hover:scale-105 transition-transform" />
             </Link>
 
             {/* Nav Links */}
@@ -208,59 +206,169 @@ export function LandingPageDirect() {
             {/* Centerpiece: Organizer Web Dashboard */}
             <div className="relative z-20 rounded-3xl overflow-hidden border border-[#E1EFE5] shadow-[0_32px_64px_-16px_rgba(0,154,96,0.15)] bg-white p-4">
               <div className="bg-gray-50 rounded-2xl border border-gray-100 overflow-hidden aspect-[16/9] flex items-center justify-center relative">
-                {/* UI Skeleton Representation */}
+                {/* High Fidelity UI Representation */}
                 <div className="w-full h-full flex bg-white">
-                  <aside className="w-64 border-r border-gray-100 p-6 flex flex-col gap-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 bg-[#009A60] rounded-lg"></div>
-                      <div className="h-3 w-20 bg-gray-100 rounded"></div>
+                  {/* Left Sidebar */}
+                  <aside className="w-60 border-r border-gray-100 p-5 flex flex-col justify-between hidden sm:flex text-left">
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-[#009A60] rounded-xl flex items-center justify-center text-white shadow-xs">
+                          <Trophy className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-[#0F172A] tracking-tight">Openclub OS</div>
+                          <div className="text-[10px] text-[#5B6B7F] font-medium">Tournament Pro</div>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#EAF7EE] text-[#009A60] text-xs font-bold shadow-2xs">
+                          <Trophy className="w-3.5 h-3.5" />
+                          <span>Tournaments</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#5B6B7F] text-xs font-medium hover:bg-slate-50 transition-colors">
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Player Roster</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#5B6B7F] text-xs font-medium hover:bg-slate-50 transition-colors">
+                          <Calendar className="w-3.5 h-3.5" />
+                          <span>Tee Sheets</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#5B6B7F] text-xs font-medium hover:bg-slate-50 transition-colors">
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>Purse & Escrow</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="space-y-4">
-                      <div className="h-4 w-full bg-[#009A60]/5 rounded-md"></div>
-                      <div className="h-4 w-5/6 bg-gray-50 rounded-md"></div>
-                      <div className="h-4 w-full bg-gray-50 rounded-md"></div>
-                      <div className="h-4 w-4/6 bg-gray-50 rounded-md"></div>
+                    <div className="pt-4 border-t border-gray-100 flex items-center gap-2 text-[10px] text-[#5B6B7F] font-medium">
+                      <span className="w-2 h-2 rounded-full bg-[#009A60]" />
+                      <span>Live Sync Connected</span>
                     </div>
                   </aside>
-                  <main className="flex-1 p-8 flex flex-col">
-                    <div className="flex justify-between items-center mb-8">
-                      <div className="space-y-2 text-left">
-                        <div className="h-6 w-48 bg-[#0F172A]/5 rounded-lg"></div>
-                        <div className="h-3 w-32 bg-gray-100 rounded-md"></div>
+
+                  {/* Main Content Area */}
+                  <main className="flex-1 p-6 sm:p-7 flex flex-col text-left">
+                    {/* Top Bar */}
+                    <div className="flex justify-between items-center mb-5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm sm:text-base font-bold text-[#0F172A] tracking-tight">
+                            Lakowe Lakes Championship
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full bg-[#EAF7EE] text-[#009A60] text-[10px] font-bold uppercase tracking-wider">
+                            Live Round 2
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#5B6B7F] font-medium">
+                          President&apos;s Cup 2026 • 18 Holes Stroke Play
+                        </p>
                       </div>
-                      <div className="flex gap-2">
-                        <div className="h-10 w-10 bg-[#009A60]/10 rounded-xl"></div>
-                        <div className="h-10 w-32 bg-[#009A60] rounded-xl"></div>
+                      <div className="flex items-center gap-2">
+                        <div className="hidden sm:flex h-9 px-3 bg-white border border-[#E1EFE5] rounded-xl items-center gap-1.5 text-xs font-semibold text-[#0F172A] shadow-2xs">
+                          <Tv className="w-3.5 h-3.5 text-[#009A60]" />
+                          <span>Clubhouse TV</span>
+                        </div>
+                        <div className="h-9 px-3.5 bg-[#009A60] text-white rounded-xl flex items-center justify-center text-xs font-bold shadow-xs">
+                          Create Flight
+                        </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-6 mb-8">
-                      <div className="h-28 bg-[#F5FAF6] border border-[#E1EFE5] rounded-2xl p-4 flex flex-col justify-between">
-                        <div className="h-2 w-12 bg-[#009A60]/20 rounded"></div>
-                        <div className="h-6 w-16 bg-[#009A60]/10 rounded"></div>
+
+                    {/* Stat Metrics */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+                      <div className="bg-[#F5FAF6] border border-[#E1EFE5] rounded-2xl p-3.5 flex flex-col justify-between shadow-2xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#009A60]">
+                            Active Field
+                          </span>
+                          <span className="w-2 h-2 rounded-full bg-[#009A60] animate-pulse" />
+                        </div>
+                        <div className="mt-1">
+                          <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">72 Golfer Field</div>
+                          <div className="text-[10px] text-[#5B6B7F] font-medium">18 Flights on Course</div>
+                        </div>
                       </div>
-                      <div className="h-28 bg-gray-50 border border-gray-100 rounded-2xl p-4 flex flex-col justify-between">
-                        <div className="h-2 w-12 bg-gray-200 rounded"></div>
-                        <div className="h-6 w-16 bg-gray-100 rounded"></div>
+                      <div className="bg-white border border-[#E1EFE5] rounded-2xl p-3.5 flex flex-col justify-between shadow-2xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7F]">
+                            Purse Escrow
+                          </span>
+                          <span className="text-[9px] font-bold text-[#009A60] bg-[#EAF7EE] px-1.5 py-0.5 rounded">
+                            Verified
+                          </span>
+                        </div>
+                        <div className="mt-1">
+                          <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">$45,000</div>
+                          <div className="text-[10px] text-[#5B6B7F] font-medium">Automated Stripe Payout</div>
+                        </div>
                       </div>
-                      <div className="h-28 bg-gray-50 border border-gray-100 rounded-2xl p-4 flex flex-col justify-between">
-                        <div className="h-2 w-12 bg-gray-200 rounded"></div>
-                        <div className="h-6 w-16 bg-gray-100 rounded"></div>
+                      <div className="bg-white border border-[#E1EFE5] rounded-2xl p-3.5 flex flex-col justify-between shadow-2xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B6B7F]">
+                            Scoring Pace
+                          </span>
+                          <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                            On Pace
+                          </span>
+                        </div>
+                        <div className="mt-1">
+                          <div className="text-xl sm:text-2xl font-bold text-[#009A60] tracking-tight">Hole 14–18</div>
+                          <div className="text-[10px] text-[#5B6B7F] font-medium">Avg Pace: 4h 12m</div>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex-grow rounded-2xl border border-gray-100 overflow-hidden relative">
+
+                    {/* Course Aerial Banner: Live Broadcast with Dummy Golf Player Headshots */}
+                    <div className="flex-grow rounded-2xl border border-gray-100 overflow-hidden relative min-h-[150px] shadow-inner">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        className="w-full h-full object-cover opacity-80"
+                        className="w-full h-full object-cover"
                         src="/images/landing/lakowe_course.png"
-                        alt="aerial view of Lakowe Lakes Golf and Country Estate, Lagos, premium golf course with lush fairways a"
+                        alt="aerial view of Lakowe Lakes Golf and Country Estate, Lagos, premium golf course with lush fairways"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-white/80 to-transparent"></div>
-                      <div className="absolute bottom-6 left-6 right-6 flex items-center justify-between">
-                        <div className="h-4 w-32 bg-[#0F172A]/10 rounded"></div>
-                        <div className="flex -space-x-2">
-                          <div className="w-8 h-8 rounded-full border-2 border-white bg-gray-200"></div>
-                          <div className="w-8 h-8 rounded-full border-2 border-white bg-gray-300"></div>
-                          <div className="w-8 h-8 rounded-full border-2 border-white bg-gray-400"></div>
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                      <div className="absolute top-3 left-4">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold uppercase tracking-wider">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-pulse" />
+                          Hole 18 Live Broadcast
+                        </span>
+                      </div>
+                      <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white text-left">
+                        <div>
+                          <div className="text-xs sm:text-sm font-bold tracking-tight">
+                            Championship Flight • Final Round
+                          </div>
+                          <div className="text-white/80 text-[10px] sm:text-[11px] font-medium flex items-center gap-2 mt-0.5">
+                            <span>Par 4 • 438 Yds</span>
+                            <span className="text-white/40">•</span>
+                            <span className="text-emerald-300 font-semibold">Featured Group</span>
+                          </div>
+                        </div>
+
+                        {/* Dummy Golf Player Headshots (Overlapping with White Borders) */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex -space-x-2.5 items-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/landing/avatar_1.jpg"
+                              alt="A. Wright"
+                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                            />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/landing/avatar_2.jpg"
+                              alt="J. Palmer"
+                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                            />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/images/competitor/alex_avatar.jpg"
+                              alt="Alex Turner"
+                              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-black/10"
+                            />
+                            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white bg-[#009A60] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+                              +18
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -270,7 +378,7 @@ export function LandingPageDirect() {
             </div>
 
             {/* Left Floating: Mobile Player App */}
-            <div className="absolute -left-12 bottom-12 z-30 w-56 hidden lg:block transform -rotate-6">
+            <div className="absolute -left-12 bottom-12 z-30 w-56 hidden lg:block transform -rotate-6 hover:rotate-0 hover:scale-105 transition-all duration-300">
               <div className="bg-[#F5FAF6] border-4 border-white rounded-[32px] p-2 shadow-2xl overflow-hidden text-left">
                 <div className="bg-white rounded-[24px] overflow-hidden border border-[#E1EFE5] flex flex-col h-[320px]">
                   <div className="h-14 bg-[#009A60] p-4 flex justify-between items-center">
@@ -280,7 +388,7 @@ export function LandingPageDirect() {
                     </div>
                   </div>
                   <div className="p-4 flex-grow flex flex-col gap-3">
-                    <div className="h-3 w-1/2 bg-gray-100 rounded"></div>
+                    <div className="text-[12px] font-bold text-[#0F172A]">Ikoyi Club 1938</div>
                     <div className="flex-grow bg-gray-50 border border-gray-100 rounded-xl overflow-hidden relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -289,11 +397,13 @@ export function LandingPageDirect() {
                         alt="golfer at Ikoyi Club 1938 golf course in Lagos, tropical greenery, colonial style clubhouse in backg"
                       />
                     </div>
-                    <div className="h-2 w-full bg-gray-50 rounded"></div>
-                    <div className="h-2 w-3/4 bg-gray-50 rounded"></div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#0F172A]">
+                      <span className="text-[#5B6B7F]">Hole 9 • Par 4</span>
+                      <span className="text-[#009A60] font-bold">-4 (68)</span>
+                    </div>
                     <Link
                       href="/mobile-preview"
-                      className="h-10 w-full bg-[#009A60] rounded-xl flex items-center justify-center text-[10px] font-bold text-white uppercase tracking-widest no-underline"
+                      className="h-10 w-full bg-[#009A60] hover:bg-[#008754] rounded-xl flex items-center justify-center text-[10px] font-bold text-white uppercase tracking-widest no-underline transition-colors shadow-xs"
                     >
                       Enter Score
                     </Link>
@@ -303,10 +413,10 @@ export function LandingPageDirect() {
             </div>
 
             {/* Right Floating: Clubhouse TV Card */}
-            <div className="absolute -right-8 top-1/4 z-30 w-72 hidden lg:block transform rotate-3">
+            <div className="absolute -right-8 top-1/4 z-30 w-72 hidden lg:block transform rotate-3 hover:rotate-0 hover:scale-105 transition-all duration-300">
               <Link
                 href="/tv"
-                className="block bg-[#0F172A] rounded-2xl p-5 shadow-2xl border border-white/10 glass text-left no-underline"
+                className="block bg-[#0F172A] rounded-2xl p-5 shadow-2xl border border-white/15 glass-dark text-left no-underline group"
               >
                 <div className="flex justify-between items-center mb-4">
                   <span className="text-[10px] font-bold text-[#009A60] uppercase tracking-widest">
@@ -315,27 +425,27 @@ export function LandingPageDirect() {
                   <span className="flex h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse"></span>
                 </div>
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between bg-white/5 p-2 rounded-lg border border-white/5">
+                  <div className="flex items-center justify-between bg-slate-800/80 group-hover:bg-slate-800/90 transition-colors p-2.5 rounded-xl border border-slate-700/60">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/images/landing/avatar_1.jpg"
-                        className="w-8 h-8 rounded-full border border-[#009A60]"
+                        className="w-8 h-8 rounded-full border-2 border-[#009A60] object-cover"
                         alt="A. Wright"
                       />
-                      <span className="text-xs font-bold text-white">A. Wright</span>
+                      <span className="text-xs font-bold text-white tracking-wide">A. Wright</span>
                     </div>
                     <span className="text-xs font-bold text-[#009A60]">-4</span>
                   </div>
-                  <div className="flex items-center justify-between bg-white/5 p-2 rounded-lg border border-white/5">
+                  <div className="flex items-center justify-between bg-slate-800/80 group-hover:bg-slate-800/90 transition-colors p-2.5 rounded-xl border border-slate-700/60">
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/images/landing/avatar_2.jpg"
-                        className="w-8 h-8 rounded-full border border-white/10"
+                        className="w-8 h-8 rounded-full border border-white/20 object-cover"
                         alt="J. Palmer"
                       />
-                      <span className="text-xs font-bold text-white">J. Palmer</span>
+                      <span className="text-xs font-bold text-white tracking-wide">J. Palmer</span>
                     </div>
                     <span className="text-xs font-bold text-white">-2</span>
                   </div>
