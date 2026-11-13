@@ -83,7 +83,7 @@ function PlayerReportsContent() {
       let data: any = null;
       for (const ep of endpoints) {
         try {
-          const res = await fetch(ep, { headers });
+          const res = await fetch(ep, { headers, credentials: "include" });
           if (res.ok) {
             data = await res.json();
             break;
@@ -143,6 +143,7 @@ function PlayerReportsContent() {
       await fetch(`${backendBase}/reports/user/${report.id}/action`, {
         method: "PATCH",
         headers,
+        credentials: "include",
         body: JSON.stringify({ action, notes: actionNotes }),
       }).catch(() => null);
 

@@ -41,6 +41,11 @@ export class MembersController {
         'You must be associated with a club to invite managers.',
       );
     }
+    if (req.user?.managerScope && String(req.user.managerScope).trim() !== '') {
+      throw new ForbiddenException(
+        'Scoped managers cannot invite other managers.',
+      );
+    }
     return this.membersService.inviteManager({
       ...dto,
       clubId,
@@ -51,8 +56,8 @@ export class MembersController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  create(@Body() createMemberDto: CreateMemberDto) {
-    return this.membersService.create(createMemberDto);
+  create(@Request() req: any, @Body() createMemberDto: CreateMemberDto) {
+    return this.membersService.create(createMemberDto, req.user);
   }
 
   @Get()
@@ -70,11 +75,7 @@ export class MembersController {
     const userClubId = req.user?.clubId as string | undefined;
 
     const effectiveClubId = role === UserRole.CLUB_ADMIN ? userClubId : clubId;
-    const viewerId =
-      req.user?.id ||
-      req.user?.userId ||
-      req.headers['x-user-id'] ||
-      req.headers['x-player-id'];
+    const viewerId = req.user?.id || req.user?.userId;
 
     return this.membersService.findAll({
       skip,
@@ -114,18 +115,20 @@ export class MembersController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async findOne(@Request() req: any, @Param('id') id: string) {
-    return this.membersService.findOne(id);
+    return this.membersService.findOne(id, req.user);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async update(
     @Request() req: any,
     @Param('id') id: string,
     @Body() updateMemberDto: UpdateMemberDto,
   ) {
-    return this.membersService.update(id, updateMemberDto);
+    return this.membersService.update(id, updateMemberDto, req.user);
   }
 
   @Post(':id/force-logout')
@@ -138,7 +141,7 @@ export class MembersController {
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
-  remove(@Param('id') id: string) {
-    return this.membersService.remove(id);
+  remove(@Request() req: any, @Param('id') id: string) {
+    return this.membersService.remove(id, req.user);
   }
 }

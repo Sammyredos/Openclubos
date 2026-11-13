@@ -3,6 +3,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { FriendshipStatus, NotificationType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -17,6 +18,10 @@ export class FriendsService {
     private readonly prisma: PrismaService,
     private readonly friendsGateway: FriendsGateway,
   ) {}
+
+  private resolveActorUserId(reqUser?: any): string | undefined {
+    return reqUser?.id || reqUser?.userId;
+  }
 
   private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.actionLocks.get(key) || Promise.resolve();
@@ -202,12 +207,11 @@ export class FriendsService {
       autoAccept?: boolean;
     },
     reqUser?: any,
-    xUserId?: string,
   ) {
     if (dto.autoAccept) {
-      return this.qrConnect(dto, reqUser, xUserId);
+      return this.qrConnect(dto, reqUser);
     }
-    const rawSenderId = xUserId || reqUser?.id || dto.senderId;
+    const rawSenderId = this.resolveActorUserId(reqUser);
     const rawTargetId =
       dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
 
@@ -391,9 +395,8 @@ export class FriendsService {
       senderId?: string;
     },
     reqUser?: any,
-    xUserId?: string,
   ) {
-    const rawSenderId = xUserId || reqUser?.id || dto.senderId;
+    const rawSenderId = this.resolveActorUserId(reqUser);
     const rawTargetId =
       dto.targetUserId || dto.receiverId || dto.friendId || dto.targetId;
 
@@ -592,8 +595,8 @@ export class FriendsService {
   /**
    * Get pending incoming and outgoing friend requests
    */
-  async getRequests(reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async getRequests(reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     if (!user) {
       return { incoming: [], outgoing: [] };
@@ -658,9 +661,8 @@ export class FriendsService {
       senderId?: string;
     },
     reqUser?: any,
-    xUserId?: string,
   ) {
-    const rawUserId = xUserId || reqUser?.id || dto.userId;
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     if (!user) {
       throw new NotFoundException('User not found');
@@ -675,8 +677,15 @@ export class FriendsService {
     const friendship = await this.prisma.friendship.findFirst({
       where: {
         OR: [
-          // Direct friendship UUID match
-          ...(dto.requestId ? [{ id: dto.requestId }] : []),
+          // Direct friendship UUID match (must involve authenticated user)
+          ...(dto.requestId
+            ? [
+                {
+                  id: dto.requestId,
+                  OR: [{ receiverId: user.id }, { senderId: user.id }],
+                },
+              ]
+            : []),
           // requestId is actually the senderId string (localStorage-generated IDs)
           ...(dto.requestId
             ? [
@@ -709,6 +718,11 @@ export class FriendsService {
     }
 
     if (dto.accept) {
+      if (friendship.receiverId !== user.id) {
+        throw new ForbiddenException(
+          'Only the recipient of a friend request can accept it',
+        );
+      }
       if (friendship.status === FriendshipStatus.ACCEPTED) {
         return { success: true, status: 'ACCEPTED', friendship };
       }
@@ -829,8 +843,8 @@ export class FriendsService {
   /**
    * Cancel outgoing request
    */
-  async cancelRequest(targetId: string, reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async cancelRequest(targetId: string, reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const target = await this.resolveUser(targetId);
 
@@ -866,8 +880,8 @@ export class FriendsService {
   /**
    * Remove friend / Unfriend
    */
-  async removeFriend(targetId: string, reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async removeFriend(targetId: string, reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const target = await this.resolveUser(targetId);
 
@@ -903,8 +917,8 @@ export class FriendsService {
   /**
    * Get all accepted friends for user
    */
-  async getFriends(reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async getFriends(reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     if (!user) {
       return [];
@@ -950,8 +964,8 @@ export class FriendsService {
   /**
    * Block a user
    */
-  async blockUser(targetId: string, reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async blockUser(targetId: string, reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const target = await this.resolveUser(targetId);
 
@@ -998,8 +1012,8 @@ export class FriendsService {
   /**
    * Unblock a user
    */
-  async unblockUser(targetId: string, reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async unblockUser(targetId: string, reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const target = await this.resolveUser(targetId);
 
@@ -1025,8 +1039,8 @@ export class FriendsService {
   /**
    * Get list of blocked users
    */
-  async getBlockedUsers(reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async getBlockedUsers(reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     if (!user) {
       return [];
@@ -1062,9 +1076,8 @@ export class FriendsService {
       clientTempId?: string;
     },
     reqUser?: any,
-    xUserId?: string,
   ) {
-    const rawSenderId = xUserId || reqUser?.id;
+    const rawSenderId = this.resolveActorUserId(reqUser);
     const rawReceiverId = dto.receiverId || dto.targetUserId;
 
     if (!rawReceiverId) {
@@ -1212,10 +1225,9 @@ export class FriendsService {
   async getMessages(
     friendId: string,
     reqUser?: any,
-    xUserId?: string,
     limit = 100,
   ) {
-    const rawUserId = xUserId || reqUser?.id;
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const friend = await this.resolveUser(friendId);
 
@@ -1278,8 +1290,8 @@ export class FriendsService {
   /**
    * Get unread direct messages count and latest incoming messages across all friends from DB
    */
-  async getUnreadMessages(reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async getUnreadMessages(reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     if (!user) {
       return { unreadCount: 0, unreadBySender: {}, latestMessages: [] };
@@ -1339,8 +1351,8 @@ export class FriendsService {
   /**
    * Explicitly mark direct messages from a specific sender as read in DB
    */
-  async markMessagesRead(friendId: string, reqUser?: any, xUserId?: string) {
-    const rawUserId = xUserId || reqUser?.id;
+  async markMessagesRead(friendId: string, reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
     const user = await this.resolveUser(rawUserId);
     const friend = await this.resolveUser(friendId);
     if (!user || !friend) {

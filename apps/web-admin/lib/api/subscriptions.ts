@@ -2,6 +2,17 @@ import { getAuthToken } from "./auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
+function getSubscriptionHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = getAuthToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 export interface Subscription {
   id: string;
   organizer: string;
@@ -36,9 +47,7 @@ export const getSubscriptionsAdmin = async (audience?: string): Promise<Subscrip
   if (audience) url.searchParams.set('type', audience);
   const res = await fetch(url.toString(), {
     credentials: 'include',
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getSubscriptionHeaders(),
   });
 
   if (!res.ok) {
@@ -52,9 +61,7 @@ export const getPlans = async () => {
   
   const res = await fetch(`${API_URL}/subscriptions/plans`, {
     credentials: 'include',
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getSubscriptionHeaders(),
   });
   if (!res.ok) throw new Error("Failed to fetch plans");
   return res.json();
@@ -65,9 +72,7 @@ export const createPlan = async (data: any) => {
   const res = await fetch(`${API_URL}/subscriptions/plans`, {
     credentials: 'include',
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getSubscriptionHeaders(),
     body: JSON.stringify(data),
   });
   if (!res.ok) throw new Error("Failed to create plan");
@@ -79,9 +84,7 @@ export const updatePlan = async (id: string, data: any) => {
   const res = await fetch(`${API_URL}/subscriptions/plans/${id}`, {
     credentials: 'include',
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getSubscriptionHeaders(),
     body: JSON.stringify(data),
   });
   if (!res.ok) throw new Error("Failed to update plan");
@@ -93,9 +96,7 @@ export const deletePlan = async (id: string) => {
   const res = await fetch(`${API_URL}/subscriptions/plans/${id}`, {
     credentials: 'include',
     method: "DELETE",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getSubscriptionHeaders(),
   });
   if (!res.ok) throw new Error("Failed to delete plan");
   return res.json();

@@ -1,3 +1,5 @@
+import { getAuthToken } from './auth';
+
 export type NotificationType =
   | 'INFO'
   | 'WARNING'
@@ -31,6 +33,11 @@ export interface AppNotification {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
+function getNotificationHeaders(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export async function getNotifications(params?: {
   skip?: number;
   take?: number;
@@ -52,6 +59,7 @@ export async function getNotifications(params?: {
 
     const res = await fetch(`${API_BASE}/notifications?${searchParams.toString()}`, {
       credentials: 'include',
+      headers: getNotificationHeaders(),
     });
     if (res.ok) {
       const data = await res.json();
@@ -73,6 +81,7 @@ export async function getUnreadNotificationCount(): Promise<number> {
   try {
     const res = await fetch(`${API_BASE}/notifications/unread-count`, {
       credentials: 'include',
+      headers: getNotificationHeaders(),
     });
     if (res.ok) {
       const data = await res.json();
@@ -87,6 +96,7 @@ export async function markNotificationAsRead(id: string): Promise<boolean> {
     const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
       method: 'PATCH',
       credentials: 'include',
+      headers: getNotificationHeaders(),
     });
     return res.ok;
   } catch {
@@ -99,6 +109,7 @@ export async function markAllNotificationsAsRead(): Promise<boolean> {
     const res = await fetch(`${API_BASE}/notifications/mark-all-read`, {
       method: 'POST',
       credentials: 'include',
+      headers: getNotificationHeaders(),
     });
     return res.ok;
   } catch {

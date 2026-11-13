@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -12,12 +13,85 @@ import { JobsService } from '../jobs/jobs.service';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
 
+export interface MemberActor {
+  id?: string;
+  userId?: string;
+  role?: UserRole | string;
+  clubId?: string | null;
+  managerScope?: string | null;
+}
+
 @Injectable()
 export class MembersService {
   constructor(
     private prisma: PrismaService,
     private jobsService: JobsService,
   ) {}
+
+  private sanitizeMember<T extends Record<string, any> | null | undefined>(
+    member: T,
+  ): Omit<
+    NonNullable<T>,
+    | 'password'
+    | 'passwordResetToken'
+    | 'passwordResetExpires'
+    | 'emailVerificationToken'
+    | 'emailVerificationExpires'
+    | 'inviteToken'
+    | 'inviteTokenExpires'
+  > | T {
+    if (!member) return member;
+    const {
+      password: _password,
+      passwordResetToken: _passwordResetToken,
+      passwordResetExpires: _passwordResetExpires,
+      emailVerificationToken: _emailVerificationToken,
+      emailVerificationExpires: _emailVerificationExpires,
+      inviteToken: _inviteToken,
+      inviteTokenExpires: _inviteTokenExpires,
+      ...safe
+    } = member;
+    return safe;
+  }
+
+  private assertClubAdminActor(actor: MemberActor): string {
+    if (actor.role !== UserRole.CLUB_ADMIN) {
+      throw new ForbiddenException(
+        'Access denied: Insufficient privileges to manage members.',
+      );
+    }
+    if (actor.managerScope && actor.managerScope.trim() !== '') {
+      throw new ForbiddenException(
+        'Access denied: Scoped managers cannot manage member accounts.',
+      );
+    }
+    if (!actor.clubId) {
+      throw new ForbiddenException(
+        'Access denied: You must be associated with a club.',
+      );
+    }
+    return actor.clubId;
+  }
+
+  private assertCanManageExistingMember(
+    existing: { role: UserRole | string; clubId: string | null },
+    actor?: MemberActor,
+  ): void {
+    if (!actor || actor.role === UserRole.SUPER_ADMIN) {
+      return;
+    }
+    const actorClubId = this.assertClubAdminActor(actor);
+    if (existing.role === UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Access denied: Cannot access or modify super admin accounts.',
+      );
+    }
+    if (!existing.clubId || existing.clubId !== actorClubId) {
+      throw new ForbiddenException(
+        'Access denied: Cannot access or modify members outside your club.',
+      );
+    }
+  }
 
   private validateHandicap(
     handicap: number,
@@ -56,7 +130,31 @@ export class MembersService {
     }
   }
 
-  async create(createMemberDto: CreateMemberDto) {
+  async create(createMemberDto: CreateMemberDto, actor?: MemberActor) {
+    if (actor && actor.role !== UserRole.SUPER_ADMIN) {
+      const actorClubId = this.assertClubAdminActor(actor);
+      if (createMemberDto.role === UserRole.SUPER_ADMIN) {
+        throw new ForbiddenException(
+          'Only super admins can assign super admin privileges.',
+        );
+      }
+      if (createMemberDto.clubPlan !== undefined) {
+        throw new ForbiddenException(
+          'Only super admins can set or modify organization plans.',
+        );
+      }
+      if (createMemberDto.clubId && createMemberDto.clubId !== actorClubId) {
+        throw new ForbiddenException(
+          'Access denied: Cannot create members for another club.',
+        );
+      }
+      if (!createMemberDto.clubId && createMemberDto.clubName) {
+        throw new ForbiddenException(
+          'Only super admins can create new organizations.',
+        );
+      }
+    }
+
     if (createMemberDto.role === UserRole.MARKER) {
       throw new BadRequestException(
         'Markers can only be invited by organizer admins.',
@@ -97,7 +195,10 @@ export class MembersService {
     const plainPassword = createMemberDto.password;
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
-    let clubId = createMemberDto.clubId || null;
+    let clubId =
+      actor && actor.role !== UserRole.SUPER_ADMIN
+        ? actor.clubId || null
+        : createMemberDto.clubId || null;
 
     if (
       !clubId &&
@@ -209,7 +310,7 @@ export class MembersService {
         });
     }
 
-    return user;
+    return this.sanitizeMember(user);
   }
 
   async findAll(query: {
@@ -569,7 +670,7 @@ export class MembersService {
     };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, actor?: MemberActor) {
     const member = await this.prisma.user.findUnique({
       where: { id },
       include: {
@@ -581,7 +682,9 @@ export class MembersService {
       throw new NotFoundException('Member not found');
     }
 
-    return member;
+    this.assertCanManageExistingMember(member, actor);
+
+    return this.sanitizeMember(member);
   }
 
   async forceLogout(id: string) {
@@ -612,14 +715,11 @@ export class MembersService {
     return { success: true };
   }
 
-  async update(id: string, updateMemberDto: UpdateMemberDto) {
-    if (updateMemberDto.password) {
-      updateMemberDto.password = await bcrypt.hash(
-        updateMemberDto.password,
-        10,
-      );
-    }
-
+  async update(
+    id: string,
+    updateMemberDto: UpdateMemberDto,
+    actor?: MemberActor,
+  ) {
     const existing = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
       select: {
@@ -631,6 +731,36 @@ export class MembersService {
       },
     });
     if (!existing) throw new NotFoundException('Member not found');
+
+    this.assertCanManageExistingMember(existing, actor);
+
+    if (actor && actor.role !== UserRole.SUPER_ADMIN) {
+      if (updateMemberDto.role === UserRole.SUPER_ADMIN) {
+        throw new ForbiddenException(
+          'Only super admins can assign super admin privileges.',
+        );
+      }
+      if (updateMemberDto.clubPlan !== undefined) {
+        throw new ForbiddenException(
+          'Only super admins can modify organization plans.',
+        );
+      }
+      if (
+        updateMemberDto.clubId !== undefined &&
+        updateMemberDto.clubId !== actor.clubId
+      ) {
+        throw new ForbiddenException(
+          'Access denied: Cannot move members to another club.',
+        );
+      }
+    }
+
+    if (updateMemberDto.password) {
+      updateMemberDto.password = await bcrypt.hash(
+        updateMemberDto.password,
+        10,
+      );
+    }
 
     if (
       updateMemberDto.role === UserRole.MARKER &&
@@ -860,25 +990,33 @@ export class MembersService {
     }
 
     try {
-      return await this.prisma.user.update({
+      const updated = await this.prisma.user.update({
         where: { id },
         data,
       });
+      return this.sanitizeMember(updated);
     } catch (error) {
       throw new NotFoundException('Member not found');
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, actor?: MemberActor) {
     const existing = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true },
+      select: { id: true, email: true, role: true, clubId: true },
     });
     if (!existing) throw new NotFoundException('Member not found');
 
+    this.assertCanManageExistingMember(existing, actor);
+
     const email = existing.email?.trim().toLowerCase();
     const toDelete = await this.prisma.user.findMany({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: {
+        email: { equals: email, mode: 'insensitive' },
+        ...(actor && actor.role !== UserRole.SUPER_ADMIN
+          ? { clubId: actor.clubId, role: { not: UserRole.SUPER_ADMIN } }
+          : {}),
+      },
       select: {
         id: true,
         role: true,
@@ -1029,7 +1167,6 @@ export class MembersService {
       expiresIn: '10 minutes',
     });
 
-    const { password, ...result } = user;
-    return result;
+    return this.sanitizeMember(user);
   }
 }

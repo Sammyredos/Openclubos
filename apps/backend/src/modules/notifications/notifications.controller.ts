@@ -10,53 +10,37 @@ import {
   Request,
 } from '@nestjs/common';
 import { SkipClubGuard } from '../../common/guards/club.guard';
-import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 
 @Controller('notifications')
+@UseGuards(JwtAuthGuard)
 @SkipClubGuard()
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get()
-  @UseGuards(OptionalJwtAuthGuard)
   async getNotifications(@Request() req: any, @Query() query: any) {
-    const userId =
-      (req.headers ? (req.headers['x-user-id'] as string) : undefined) ||
-      req.user?.id;
-    return this.notificationsService.getUserNotifications(userId, query);
+    return this.notificationsService.getUserNotifications(req.user?.id, query);
   }
 
   @Post('send')
-  @UseGuards(OptionalJwtAuthGuard)
-  async sendNotification(@Body() dto: any) {
-    return this.notificationsService.createNotification(dto);
+  async sendNotification(@Body() dto: any, @Request() req: any) {
+    return this.notificationsService.createNotification(dto, req.user);
   }
 
   @Patch(':id/read')
-  @UseGuards(OptionalJwtAuthGuard)
   async markAsRead(@Param('id') id: string, @Request() req: any) {
-    const userId =
-      (req.headers ? (req.headers['x-user-id'] as string) : undefined) ||
-      req.user?.id;
-    return this.notificationsService.markAsRead(id, userId);
+    return this.notificationsService.markAsRead(id, req.user?.id);
   }
 
   @Post('mark-all-read')
-  @UseGuards(OptionalJwtAuthGuard)
   async markAllAsRead(@Request() req: any) {
-    const userId =
-      (req.headers ? (req.headers['x-user-id'] as string) : undefined) ||
-      req.user?.id;
-    return this.notificationsService.markAllAsRead(userId);
+    return this.notificationsService.markAllAsRead(req.user?.id);
   }
 
   @Post('device-token')
-  @UseGuards(OptionalJwtAuthGuard)
   async saveDeviceToken(@Body() dto: any, @Request() req: any) {
-    const userId =
-      (req.headers ? (req.headers['x-user-id'] as string) : undefined) ||
-      req.user?.id;
-    return this.notificationsService.saveDeviceToken(dto, userId);
+    return this.notificationsService.saveDeviceToken(dto, req.user?.id);
   }
 }

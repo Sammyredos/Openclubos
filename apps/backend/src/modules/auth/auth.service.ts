@@ -242,6 +242,10 @@ export class AuthService implements OnModuleInit {
     const trimmed = token?.trim();
     const normalizedEmail = email?.trim().toLowerCase();
 
+    if (!trimmed) {
+      throw new BadRequestException('Invalid verification code');
+    }
+
     // 1. Check pending registrations (in-memory first, then CacheService)
     let pending: PendingRegistrationData | null | undefined =
       this.pendingRegistrations.get(trimmed);
@@ -249,6 +253,15 @@ export class AuthService implements OnModuleInit {
       pending = await this.cacheService.get<PendingRegistrationData>(
         `pending_reg:${trimmed}`,
       );
+    }
+
+    // Ensure token-indexed pending registration matches caller-supplied email when provided
+    if (
+      pending &&
+      normalizedEmail &&
+      pending.email?.trim().toLowerCase() !== normalizedEmail
+    ) {
+      pending = null;
     }
 
     // 1b. Fallback check by email if pending not indexed by token key
@@ -352,25 +365,15 @@ export class AuthService implements OnModuleInit {
       return this.login(savedUser);
     }
 
-    // 2. Fallback check: If the user was already verified in PostgreSQL (e.g. repeated submit or immediate retry)
-    if (normalizedEmail) {
-      const alreadyUser = await this.prisma.user.findFirst({
-        where: {
-          email: { equals: normalizedEmail, mode: 'insensitive' },
-          deletedAt: null,
-        },
-        include: {
-          club: true,
-        },
-      });
-      if (alreadyUser && alreadyUser.emailVerified) {
-        return this.login(alreadyUser);
-      }
-    }
-
-    // 3. Fallback for any legacy records in DB
+    // 2. Fallback for DB-persisted verification tokens (e.g. organization registration)
     const user = await this.prisma.user.findFirst({
-      where: { emailVerificationToken: trimmed },
+      where: {
+        emailVerificationToken: trimmed,
+        deletedAt: null,
+        ...(normalizedEmail
+          ? { email: { equals: normalizedEmail, mode: 'insensitive' } }
+          : {}),
+      },
       include: {
         club: true,
       },

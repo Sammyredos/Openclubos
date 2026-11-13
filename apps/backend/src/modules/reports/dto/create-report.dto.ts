@@ -1,42 +1,48 @@
-import { IsString, IsOptional, IsNotEmpty } from 'class-validator';
+import { IsString, IsOptional, IsNotEmpty, MaxLength } from 'class-validator';
 
 export class CreateReportDto {
   @IsOptional()
-  reporterId?: any;
+  @IsString()
+  @MaxLength(128)
+  reporterId?: string;
 
   @IsOptional()
-  reporterName?: any;
+  @IsString()
+  @MaxLength(200)
+  reporterName?: string;
 
   @IsOptional()
-  reporterEmail?: any;
+  @IsString()
+  @MaxLength(254)
+  reporterEmail?: string;
 
   @IsOptional()
-  reportedId?: any;
+  @IsString()
+  @MaxLength(128)
+  reportedId?: string;
 
   @IsOptional()
-  reportedName?: any;
+  @IsString()
+  @MaxLength(200)
+  reportedName?: string;
 
   @IsOptional()
-  reportedClub?: any;
+  @IsString()
+  @MaxLength(200)
+  reportedClub?: string;
 
   @IsOptional()
-  reportedHcp?: any;
+  @IsString()
+  @MaxLength(32)
+  reportedHcp?: string;
 
   @IsNotEmpty()
   @IsString()
+  @MaxLength(200)
   reason: string;
 
   @IsOptional()
-  details?: any;
-
-  @IsOptional()
-  id?: any;
-
-  @IsOptional()
-  status?: any;
-
-  @IsOptional()
-  createdAt?: any;
-
-  [key: string]: any;
+  @IsString()
+  @MaxLength(2000)
+  details?: string;
 }

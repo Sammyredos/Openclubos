@@ -26,6 +26,7 @@ export class RegistrationsController {
   constructor(private readonly registrationsService: RegistrationsService) {}
 
   @Post()
+  @SkipClubGuard()
   register(@Request() req: any, @Body() dto: RegisterTournamentDto) {
     const headerKey =
       req.headers?.['x-idempotency-key'] || req.headers?.['idempotency-key'];
@@ -34,12 +35,9 @@ export class RegistrationsController {
     }
     const role = req.user?.role as UserRole;
     const isAdmin =
-      role === UserRole.SUPER_ADMIN ||
-      role === UserRole.CLUB_ADMIN ||
-      role === UserRole.MANAGER ||
-      role === UserRole.STAFF;
+      role === UserRole.SUPER_ADMIN || role === UserRole.CLUB_ADMIN;
     const userId = isAdmin && dto.userId ? dto.userId : req.user.id;
-    return this.registrationsService.register(userId, dto, isAdmin);
+    return this.registrationsService.register(userId, dto, isAdmin, req.user);
   }
 
   @Post('invite')
@@ -120,6 +118,7 @@ export class RegistrationsController {
   }
 
   @Patch(':id/status')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async updateStatus(
     @Request() req: any,
     @Param('id') id: string,
@@ -141,6 +140,7 @@ export class RegistrationsController {
   }
 
   @Patch(':id/strokes')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async addStrokes(
     @Request() req: any,
     @Param('id') id: string,
@@ -171,6 +171,7 @@ export class RegistrationsController {
   }
 
   @Patch(':id/strokes/clear')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async clearStrokes(@Request() req: any, @Param('id') id: string) {
     const registration = await this.registrationsService.findOne(id);
     const role = req.user?.role as UserRole;
@@ -188,6 +189,7 @@ export class RegistrationsController {
   }
 
   @Patch(':id/payment')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
   async confirmPayment(
     @Request() req: any,
     @Param('id') id: string,

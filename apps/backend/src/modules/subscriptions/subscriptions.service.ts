@@ -1,9 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 
 @Injectable()
 export class SubscriptionsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private parseValidAmount(rawAmount: unknown): number {
+    const parsed =
+      typeof rawAmount === 'number'
+        ? rawAmount
+        : parseFloat(String(rawAmount ?? ''));
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new BadRequestException('Plan amount must be a non-negative number');
+    }
+    return parsed;
+  }
 
   async findAll() {
     return this.prisma.subscriptionPlan.findMany({
@@ -20,11 +35,12 @@ export class SubscriptionsService {
   }
 
   async create(data: any) {
+    const amount = this.parseValidAmount(data.amount);
     return this.prisma.subscriptionPlan.create({
       data: {
         name: data.name,
         description: data.description,
-        amount: parseFloat(data.amount),
+        amount,
         currency: data.currency || 'NGN',
         billingCycle: data.billingCycle || 'MONTHLY',
         targetAudience: data.targetAudience || 'ORGANIZER',
@@ -36,14 +52,17 @@ export class SubscriptionsService {
 
   async update(id: string, data: any) {
     const plan = await this.findOne(id);
+    const amount =
+      data.amount !== undefined
+        ? this.parseValidAmount(data.amount)
+        : plan.amount;
     return this.prisma.subscriptionPlan.update({
       where: { id },
       data: {
         name: data.name !== undefined ? data.name : plan.name,
         description:
           data.description !== undefined ? data.description : plan.description,
-        amount:
-          data.amount !== undefined ? parseFloat(data.amount) : plan.amount,
+        amount,
         currency: data.currency !== undefined ? data.currency : plan.currency,
         billingCycle:
           data.billingCycle !== undefined

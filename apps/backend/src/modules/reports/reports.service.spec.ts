@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ReportStatus, MemberStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -306,6 +306,90 @@ describe('ReportsService (Report-flow Fix & Account Creation Prevention)', () =>
       });
       expect(prisma.user.delete).not.toHaveBeenCalled();
       expect(result.success).toBe(true);
+    });
+
+    it('should forbid non-SUPER_ADMIN reqUser from deleting reports', async () => {
+      await expect(
+        service.deleteReport('rep-301', {
+          id: 'u-player-1',
+          role: UserRole.PLAYER,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.userReport.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('security guards & anti-spoofing', () => {
+    it('binds reporter strictly to authenticated reqUser and ignores spoofed dto.reporterId / xUserId', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({
+        id: 'u-auth-1',
+        email: 'real@golf.com',
+        firstName: 'Real',
+        lastName: 'Golfer',
+      });
+      prisma.user.findFirst.mockResolvedValueOnce(null);
+
+      prisma.userReport.create.mockResolvedValue({
+        id: 'rep-sec-1',
+        reporterId: 'u-auth-1',
+        reportedId: null,
+        reportedName: 'Target Golfer',
+        reporterName: 'Real Golfer',
+        reporterEmail: 'real@golf.com',
+        reason: 'Conduct',
+        status: ReportStatus.PENDING,
+        createdAt: new Date(),
+        reporter: { id: 'u-auth-1', email: 'real@golf.com' },
+        reported: null,
+      });
+
+      await service.createReport(
+        {
+          reporterId: 'victim-id',
+          reporterName: 'Victim Name',
+          reporterEmail: 'victim@golf.com',
+          reportedName: 'Target Golfer',
+          reason: 'Conduct',
+        },
+        { id: 'u-auth-1', email: 'real@golf.com', role: UserRole.PLAYER },
+        'x-spoofed-id',
+      );
+
+      expect(prisma.userReport.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reporterId: 'u-auth-1',
+            reporterName: 'Real Golfer',
+            reporterEmail: 'real@golf.com',
+          }),
+        }),
+      );
+    });
+
+    it('forbids non-SUPER_ADMIN reqUser from executing moderation actions and blocks suspending SUPER_ADMIN', async () => {
+      await expect(
+        service.executeAction(
+          'rep-201',
+          { action: 'SUSPEND' },
+          { id: 'u-club-1', role: UserRole.CLUB_ADMIN },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.userReport.findUnique.mockResolvedValue({
+        id: 'rep-super-1',
+        reportedId: 'super-1',
+        status: ReportStatus.PENDING,
+        reported: { id: 'super-1', role: UserRole.SUPER_ADMIN },
+      });
+
+      await expect(
+        service.executeAction(
+          'rep-super-1',
+          { action: 'SUSPEND' },
+          { id: 'super-actor', role: UserRole.SUPER_ADMIN },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 });

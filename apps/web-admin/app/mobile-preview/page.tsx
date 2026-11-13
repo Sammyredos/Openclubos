@@ -2769,11 +2769,22 @@ export default function MobilePreviewPage() {
       // D. Authoritative backend database query via /friends/resolve and /members
       if (!targetGolfer) {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+        const authToken =
+          typeof window !== "undefined"
+            ? localStorage.getItem("openclub_access_token") ||
+              localStorage.getItem("openclub_mobile_token") ||
+              localStorage.getItem("oc_token") ||
+              localStorage.getItem("accessToken")
+            : null;
+        const authFetchInit: RequestInit = {
+          credentials: "include",
+          ...(authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : {}),
+        };
         const fetchUser = async (q: string) => {
           try {
-            let res = await fetch(`${backendBase}/friends/resolve?query=${encodeURIComponent(q)}`).catch(() => null);
+            let res = await fetch(`${backendBase}/friends/resolve?query=${encodeURIComponent(q)}`, authFetchInit).catch(() => null);
             if (!res || !res.ok) {
-              res = await fetch(`/api/friends/resolve?query=${encodeURIComponent(q)}`).catch(() => null);
+              res = await fetch(`/api/friends/resolve?query=${encodeURIComponent(q)}`, authFetchInit).catch(() => null);
             }
             if (res && res.ok) {
               const data = await res.json().catch(() => null);
@@ -2794,9 +2805,9 @@ export default function MobilePreviewPage() {
         if (!targetGolfer) {
           try {
             const queryClean = normCode.replace(/[-_]+/g, " ");
-            let res = await fetch(`${backendBase}/members?search=${encodeURIComponent(queryClean)}&take=10`).catch(() => null);
+            let res = await fetch(`${backendBase}/members?search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
             if (!res || !res.ok) {
-              res = await fetch(`/api/members?search=${encodeURIComponent(queryClean)}&take=10`).catch(() => null);
+              res = await fetch(`/api/members?search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
             }
             if (res && res.ok) {
               const memData = await res.json().catch(() => null);
@@ -3837,6 +3848,7 @@ export default function MobilePreviewPage() {
       const res = await fetch(`${backendBase}/reports/user`, {
         method: "POST",
         headers: authHeaders,
+        credentials: "include",
         body: JSON.stringify({
           reporterId: currentUserId,
           reporterName: authenticatedPlayer?.name || "Player",

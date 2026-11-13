@@ -9,10 +9,12 @@ import {
   Query,
   UseGuards,
   Request,
-  ValidationPipe,
 } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
 import { SkipClubGuard } from '../../common/guards/club.guard';
-import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { Roles } from '../../common/guards/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportActionDto } from './dto/report-action.dto';
 import { ReportsService } from './reports.service';
@@ -23,32 +25,21 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Post('user')
-  @UseGuards(OptionalJwtAuthGuard)
-  async createReport(
-    @Body(
-      new ValidationPipe({
-        whitelist: false,
-        forbidNonWhitelisted: false,
-        transform: false,
-      }),
-    )
-    dto: any,
-    @Request() req: any,
-  ) {
-    const xUserId = req.headers
-      ? (req.headers['x-user-id'] as string)
-      : undefined;
-    return this.reportsService.createReport(dto, req.user, xUserId);
+  @UseGuards(JwtAuthGuard)
+  async createReport(@Body() dto: CreateReportDto, @Request() req: any) {
+    return this.reportsService.createReport(dto, req.user);
   }
 
   @Get('user')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async findAllReports(@Query('status') status?: string) {
     return this.reportsService.findAllReports(status);
   }
 
   @Patch('user/:id/action')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   async executeAction(
     @Param('id') id: string,
     @Body() dto: ReportActionDto,
@@ -58,8 +49,10 @@ export class ReportsController {
   }
 
   @Delete('user/:id')
-  @UseGuards(OptionalJwtAuthGuard)
-  async deleteReport(@Param('id') id: string) {
-    return this.reportsService.deleteReport(id);
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  async deleteReport(@Param('id') id: string, @Request() req: any) {
+    return this.reportsService.deleteReport(id, req.user);
   }
 }
+

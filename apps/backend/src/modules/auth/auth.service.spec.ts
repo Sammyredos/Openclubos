@@ -187,6 +187,23 @@ describe('AuthService', () => {
       expect(session).toHaveProperty('accessToken');
       expect(session.user.email).toBe('verified@example.com');
     });
+
+    it('rejects already-verified account login attempts without a valid token', async () => {
+      cacheService.get.mockResolvedValue(null);
+      prismaService.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.verifyEmail('000000', 'admin@example.com'),
+      ).rejects.toThrow(BadRequestException);
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
+    it('rejects empty or whitespace verification tokens', async () => {
+      await expect(
+        service.verifyEmail('   ', 'admin@example.com'),
+      ).rejects.toThrow(BadRequestException);
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
   });
 
   describe('validateUser credentials & lockout', () => {

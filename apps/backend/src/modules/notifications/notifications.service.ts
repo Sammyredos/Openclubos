@@ -1,6 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType, DevicePlatform } from '@prisma/client';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { NotificationType, DevicePlatform, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
+
+const PRIVILEGED_NOTIFICATION_TYPES = new Set<string>([
+  'PAYMENT_RECEIVED',
+  'WITHDRAWAL_APPROVED',
+  'WITHDRAWAL_REJECTED',
+  'WITHDRAWAL_REQUESTED',
+  'REGISTRATION_APPROVED',
+  'REGISTRATION_REJECTED',
+]);
 
 @Injectable()
 export class NotificationsService {
@@ -215,14 +224,34 @@ export class NotificationsService {
     };
   }
 
-  async createNotification(dto: {
-    recipientId?: string;
-    userId?: string;
-    title: string;
-    body: string;
-    type?: string;
-    data?: any;
-  }) {
+  async createNotification(
+    dto: {
+      recipientId?: string;
+      userId?: string;
+      title: string;
+      body: string;
+      type?: string;
+      data?: any;
+    },
+    actor?: { id?: string; role?: UserRole | string },
+  ) {
+    if (
+      actor &&
+      actor.role !== UserRole.SUPER_ADMIN &&
+      actor.role !== UserRole.CLUB_ADMIN
+    ) {
+      const requestedType = String(dto.type || '').toUpperCase();
+      const requestedDataType = String(dto.data?.type || '').toUpperCase();
+      if (
+        PRIVILEGED_NOTIFICATION_TYPES.has(requestedType) ||
+        PRIVILEGED_NOTIFICATION_TYPES.has(requestedDataType)
+      ) {
+        throw new ForbiddenException(
+          'Insufficient privileges to send system financial or registration alerts.',
+        );
+      }
+    }
+
     const targetUserId = dto.recipientId || dto.userId;
     if (!targetUserId) {
       return { success: false, message: 'Missing recipient user ID' };
@@ -254,13 +283,24 @@ export class NotificationsService {
       notifType = dto.type as NotificationType;
     }
 
+    let safeData = dto.data || null;
+    if (actor?.id && safeData && typeof safeData === 'object') {
+      safeData = {
+        ...safeData,
+        ...(safeData.senderId !== undefined ? { senderId: actor.id } : {}),
+        ...(safeData.userId !== undefined && actor.role !== UserRole.SUPER_ADMIN
+          ? { userId: actor.id }
+          : {}),
+      };
+    }
+
     const notification = await this.prisma.notification.create({
       data: {
         userId: resolvedUser.id,
         title: dto.title || 'Notice',
         body: dto.body || '',
         type: notifType,
-        data: dto.data || null,
+        data: safeData,
         isRead: false,
       },
     });
@@ -269,8 +309,11 @@ export class NotificationsService {
   }
 
   async markAsRead(id: string, userId?: string) {
+    if (!userId) {
+      return { success: false };
+    }
     await this.prisma.notification.updateMany({
-      where: { id, ...(userId ? { userId } : {}) },
+      where: { id, userId },
       data: { isRead: true, readAt: new Date() },
     });
     return { success: true };

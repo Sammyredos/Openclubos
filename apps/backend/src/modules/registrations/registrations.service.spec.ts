@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import {
   PaymentStatus,
   RegistrationStatus,
   TournamentStatus,
+  UserRole,
 } from '@prisma/client';
 import { RegistrationsService } from './registrations.service';
 
@@ -15,8 +17,19 @@ describe('RegistrationsService', () => {
   let mockPrisma: any;
   let mockJobsService: any;
   let mockNotificationsService: any;
+  const originalPaystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  const originalFetch = global.fetch;
 
   beforeEach(() => {
+    process.env.PAYSTACK_SECRET_KEY = 'sk_test_unit';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: true,
+        data: { status: 'success', amount: 2500000, currency: 'NGN' },
+      }),
+    } as any);
+
     mockPrisma = {
       tournament: {
         findUnique: jest.fn(),
@@ -28,6 +41,7 @@ describe('RegistrationsService', () => {
       },
       registration: {
         count: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -342,6 +356,176 @@ describe('RegistrationsService', () => {
       expect(mockPrisma.registration.update).toHaveBeenCalledTimes(1);
       expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
       expect(mockJobsService.queueEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('payment verification & tenant isolation guards', () => {
+    const paidTournament = {
+      id: 'tourney-paid-1',
+      name: 'Verified Open',
+      clubId: 'club-1',
+      status: TournamentStatus.REGISTRATION_OPEN,
+      startDate: new Date(Date.now() + 86400000),
+      registrationCloseAt: new Date(Date.now() + 43200000),
+      playerTypes: ['MEMBER', 'PLAYER'],
+      genderRestriction: 'MIXED',
+      hasHandicapRestriction: false,
+      maxPlayers: 72,
+      enableWaitlist: true,
+      entryFee: 25000,
+      currency: 'NGN',
+      club: { name: 'Ikoyi Golf Club' },
+    };
+
+    const playerUser = {
+      id: 'user-1',
+      email: 'golfer@example.com',
+      firstName: 'Tunde',
+      lastName: 'Bakare',
+      role: 'PLAYER',
+      gender: 'MALE',
+      handicap: 12,
+    };
+
+    afterAll(() => {
+      if (originalPaystackSecret === undefined) {
+        delete process.env.PAYSTACK_SECRET_KEY;
+      } else {
+        process.env.PAYSTACK_SECRET_KEY = originalPaystackSecret;
+      }
+      global.fetch = originalFetch;
+    });
+
+    it('rejects arbitrary paymentReference when gateway reports failure and does not credit ClubWallet', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(paidTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ status: true, data: { status: 'failed' } }),
+      });
+
+      await expect(
+        service.register('user-1', {
+          tournamentId: 'tourney-paid-1',
+          paymentReference: 'FORGED-REF',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.registration.create).not.toHaveBeenCalled();
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+      expect(mockPrisma.walletTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects underpaid or currency-mismatched gateway transactions', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(paidTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          status: true,
+          data: { status: 'success', amount: 10000, currency: 'NGN' },
+        }),
+      });
+
+      await expect(
+        service.register('user-1', {
+          tournamentId: 'tourney-paid-1',
+          paymentReference: 'UNDERPAID-REF',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when PAYSTACK_SECRET_KEY is not configured for non-admin paid reference', async () => {
+      delete process.env.PAYSTACK_SECRET_KEY;
+      mockPrisma.tournament.findUnique.mockResolvedValue(paidTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.register('user-1', {
+          tournamentId: 'tourney-paid-1',
+          paymentReference: 'ANY-REF',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects replayed paymentReference already used by another registration', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(paidTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+      mockPrisma.registration.findFirst.mockResolvedValueOnce({
+        id: 'reg-existing-other',
+      });
+
+      await expect(
+        service.register('user-1', {
+          tournamentId: 'tourney-paid-1',
+          paymentReference: 'REUSED-REF',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+    });
+
+    it('ignores player paymentReference on free tournaments so they remain PENDING/UNPAID', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue({
+        ...paidTournament,
+        entryFee: 0,
+      });
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+      mockPrisma.registration.findUnique.mockResolvedValue(null);
+      mockPrisma.registration.create.mockImplementation(async ({ data }: any) => ({
+        id: 'reg-free-1',
+        ...data,
+      }));
+
+      const res = await service.register('user-1', {
+        tournamentId: 'tourney-paid-1',
+        paymentReference: 'FREE-BYPASS-ATTEMPT',
+      });
+
+      expect(res.status).toBe(RegistrationStatus.PENDING);
+      expect(res.paymentStatus).toBe(PaymentStatus.UNPAID);
+    });
+
+    it('forbids cross-club CLUB_ADMIN from using admin overrides on another club tournament', async () => {
+      mockPrisma.tournament.findUnique.mockResolvedValue(paidTournament);
+      mockPrisma.user.findUnique.mockResolvedValue(playerUser);
+      mockPrisma.registration.count.mockResolvedValue(5);
+
+      await expect(
+        service.register(
+          'user-1',
+          {
+            tournamentId: 'tourney-paid-1',
+            status: 'APPROVED',
+            paymentStatus: 'PAID',
+          },
+          true,
+          { id: 'admin-2', role: UserRole.CLUB_ADMIN, clubId: 'club-other' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockPrisma.registration.create).not.toHaveBeenCalled();
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects blank paymentReference in confirmPayment', async () => {
+      await expect(service.confirmPayment('reg-1', '   ')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 });

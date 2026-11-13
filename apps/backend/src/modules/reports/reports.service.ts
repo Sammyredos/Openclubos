@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
 import { ReportStatus, MemberStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { CreateReportDto } from './dto/create-report.dto';
@@ -9,7 +14,7 @@ export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
   private readonly reportLocks = new Map<string, Promise<any>>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.reportLocks.get(key) || Promise.resolve();
@@ -41,45 +46,60 @@ export class ReportsService {
       `Ingesting report: reason="${dto.reason}", reportedId="${dto.reportedId}", reporter="${dto.reporterName || dto.reporterId}"`,
     );
 
-    // 1. Resolve Reporter User (Optional)
+    // 1. Resolve Reporter User
     let reporter: any = null;
-    const candidateReporterId = reqUser?.id || xUserId || dto.reporterId;
-
-    if (
-      candidateReporterId &&
-      candidateReporterId !== 'anonymous' &&
-      candidateReporterId !== 'guest'
-    ) {
+    if (reqUser?.id) {
       reporter = await this.prisma.user
         .findUnique({
-          where: { id: candidateReporterId },
+          where: { id: reqUser.id },
         })
         .catch(() => null);
+    } else {
+      const candidateReporterId = xUserId || dto.reporterId;
 
-      if (!reporter && candidateReporterId.includes('@')) {
+      if (
+        candidateReporterId &&
+        candidateReporterId !== 'anonymous' &&
+        candidateReporterId !== 'guest'
+      ) {
         reporter = await this.prisma.user
           .findUnique({
-            where: { email: candidateReporterId },
+            where: { id: candidateReporterId },
+          })
+          .catch(() => null);
+
+        if (!reporter && candidateReporterId.includes('@')) {
+          reporter = await this.prisma.user
+            .findUnique({
+              where: { email: candidateReporterId },
+            })
+            .catch(() => null);
+        }
+      }
+
+      if (!reporter && dto.reporterEmail) {
+        reporter = await this.prisma.user
+          .findUnique({
+            where: { email: dto.reporterEmail },
           })
           .catch(() => null);
       }
     }
 
-    if (!reporter && dto.reporterEmail) {
-      reporter = await this.prisma.user
-        .findUnique({
-          where: { email: dto.reporterEmail },
-        })
-        .catch(() => null);
-    }
-
-    const reporterId = reporter?.id || null;
-    const reporterName =
+    const reporterId = reqUser?.id ? reporter?.id || reqUser.id : reporter?.id || null;
+    const reporterName = reqUser?.id
+      ? [reporter?.firstName, reporter?.lastName].filter(Boolean).join(' ') ||
+      reporter?.email ||
+      reqUser.email ||
       dto.reporterName ||
+      null
+      : dto.reporterName ||
       [reporter?.firstName, reporter?.lastName].filter(Boolean).join(' ') ||
       reporter?.email ||
       null;
-    const reporterEmail = dto.reporterEmail || reporter?.email || null;
+    const reporterEmail = reqUser?.id
+      ? reporter?.email || reqUser.email || null
+      : dto.reporterEmail || reporter?.email || null;
 
     // 2. Resolve Reported Golfer (Optional)
     let reported: any = null;
@@ -224,6 +244,12 @@ export class ReportsService {
    * Executes a moderation action on a report (SUSPEND, WARN, DISMISS).
    */
   async executeAction(reportId: string, dto: ReportActionDto, reqUser?: any) {
+    if (reqUser && reqUser.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only super admins can execute moderation actions.',
+      );
+    }
+
     return this.withLock(`report-action:${reportId}`, async () => {
       const report = await this.prisma.userReport.findUnique({
         where: { id: reportId },
@@ -252,6 +278,11 @@ export class ReportsService {
       }
 
       if (dto.action === 'SUSPEND') {
+        if (report.reported?.role === UserRole.SUPER_ADMIN) {
+          throw new ForbiddenException(
+            'Cannot suspend a super admin account via report moderation.',
+          );
+        }
         if (report.reportedId) {
           await this.prisma.user.update({
             where: { id: report.reportedId },
@@ -291,7 +322,13 @@ export class ReportsService {
   /**
    * Deletes a report cleanly from the database.
    */
-  async deleteReport(id: string) {
+  async deleteReport(id: string, reqUser?: any) {
+    if (reqUser && reqUser.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only super admins can delete moderation reports.',
+      );
+    }
+
     const report = await this.prisma.userReport.findUnique({
       where: { id },
     });

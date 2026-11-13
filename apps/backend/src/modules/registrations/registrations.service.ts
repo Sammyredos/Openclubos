@@ -11,6 +11,7 @@ import {
   TournamentStatus,
   NotificationType,
   WalletTransactionType,
+  UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
@@ -54,7 +55,103 @@ export class RegistrationsService {
     }
   }
 
-  async register(userId: string, dto: RegisterTournamentDto, isAdmin = false) {
+  private async verifyGatewayPaymentReference(params: {
+    paymentReference: string;
+    expectedAmount: number;
+    currency: string;
+    tournamentId: string;
+    userId: string;
+  }): Promise<void> {
+    const {
+      paymentReference,
+      expectedAmount,
+      currency,
+      tournamentId,
+      userId,
+    } = params;
+
+    if (typeof this.prisma.registration.findFirst === 'function') {
+      const reused = await this.prisma.registration.findFirst({
+        where: {
+          paymentReference,
+          paymentStatus: PaymentStatus.PAID,
+          NOT: { AND: [{ userId }, { tournamentId }] },
+        },
+        select: { id: true },
+      });
+      if (reused) {
+        throw new ConflictException(
+          'This payment reference has already been used for another registration.',
+        );
+      }
+    }
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!paystackSecret) {
+      throw new BadRequestException(
+        'Payment reference could not be verified: gateway verification is required before confirming paid registration.',
+      );
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(paymentReference)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${paystackSecret}`,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+    } catch {
+      throw new BadRequestException(
+        'Unable to verify payment reference with payment gateway.',
+      );
+    }
+
+    if (!response.ok) {
+      throw new BadRequestException(
+        'Payment reference could not be verified with payment gateway.',
+      );
+    }
+
+    const payload: any = await response.json().catch(() => null);
+    const txData = payload?.data;
+    if (!payload?.status || txData?.status !== 'success') {
+      throw new BadRequestException(
+        'Payment transaction is not verified as successful.',
+      );
+    }
+
+    const expectedMinorUnits = Math.round(expectedAmount * 100);
+    if (
+      !Number.isFinite(Number(txData.amount)) ||
+      Number(txData.amount) < expectedMinorUnits
+    ) {
+      throw new BadRequestException(
+        'Verified payment amount does not cover the tournament entry fee.',
+      );
+    }
+
+    if (
+      txData.currency &&
+      currency &&
+      String(txData.currency).toUpperCase() !== currency.toUpperCase()
+    ) {
+      throw new BadRequestException(
+        'Verified payment currency does not match tournament currency.',
+      );
+    }
+  }
+
+  async register(
+    userId: string,
+    dto: RegisterTournamentDto,
+    isAdmin = false,
+    actor?: { id?: string; role?: UserRole | string; clubId?: string | null },
+  ) {
     const {
       tournamentId,
       playerType,
@@ -63,6 +160,7 @@ export class RegistrationsService {
       paymentStatus: requestedPaymentStatus,
       idempotencyKey,
     } = dto;
+    const trimmedPaymentRef = paymentReference?.trim() || undefined;
 
     return this.withLock(`tournament:${tournamentId}`, async () => {
       // 1. Fetch tournament, user details, and approved registration count in parallel
@@ -84,6 +182,17 @@ export class RegistrationsService {
 
       if (!tournament) throw new NotFoundException('Tournament not found');
       if (!user) throw new NotFoundException('User not found');
+
+      if (
+        isAdmin &&
+        actor &&
+        actor.role !== UserRole.SUPER_ADMIN &&
+        (!actor.clubId || tournament.clubId !== actor.clubId)
+      ) {
+        throw new ForbiddenException(
+          'You do not have admin access to manage registrations for another club tournament',
+        );
+      }
 
       // 2. Validate Tournament Status
       if (tournament.status === TournamentStatus.DRAFT) {
@@ -122,7 +231,7 @@ export class RegistrationsService {
       });
 
       const effectiveRef =
-        paymentReference?.trim() || idempotencyKey?.trim() || undefined;
+        trimmedPaymentRef || idempotencyKey?.trim() || undefined;
 
       if (
         existing &&
@@ -215,10 +324,25 @@ export class RegistrationsService {
       }
 
       // 7. Check Capacity & Waitlist
+      const entryFeeAmount = tournament.entryFee
+        ? Number(tournament.entryFee)
+        : 0;
+      let verifiedPayment = false;
+      if (!isAdmin && entryFeeAmount > 0 && trimmedPaymentRef) {
+        await this.verifyGatewayPaymentReference({
+          paymentReference: trimmedPaymentRef,
+          expectedAmount: entryFeeAmount,
+          currency: tournament.currency || 'NGN',
+          tournamentId,
+          userId,
+        });
+        verifiedPayment = true;
+      }
+
       const paymentStatusVal =
         isAdmin && requestedPaymentStatus
           ? (requestedPaymentStatus as PaymentStatus)
-          : paymentReference
+          : verifiedPayment
             ? PaymentStatus.PAID
             : PaymentStatus.UNPAID;
 
@@ -1078,6 +1202,11 @@ export class RegistrationsService {
   }
 
   async confirmPayment(registrationId: string, paymentReference: string) {
+    const normalizedRef = paymentReference?.trim();
+    if (!normalizedRef) {
+      throw new BadRequestException('Payment reference is required');
+    }
+
     return this.withLock(`registration:${registrationId}`, async () => {
       const existingRegistration = await this.prisma.registration.findUnique({
         where: { id: registrationId },
@@ -1102,9 +1231,8 @@ export class RegistrationsService {
       // Idempotency guard: if already PAID with the same (or no new) reference, return existing without duplicate emails or wallet credits
       if (
         existingRegistration.paymentStatus === PaymentStatus.PAID &&
-        (!paymentReference ||
-          !existingRegistration.paymentReference ||
-          existingRegistration.paymentReference === paymentReference)
+        (!existingRegistration.paymentReference ||
+          existingRegistration.paymentReference === normalizedRef)
       ) {
         return existingRegistration;
       }
@@ -1118,7 +1246,7 @@ export class RegistrationsService {
         where: { id: registrationId },
         data: {
           paymentStatus: PaymentStatus.PAID,
-          paymentReference,
+          paymentReference: normalizedRef,
           status: newStatus,
         },
         include: {
@@ -1149,7 +1277,7 @@ export class RegistrationsService {
             ? Number(registration.tournament.entryFee)
             : 0,
           registrationId: registration.id,
-          paymentReference,
+          paymentReference: normalizedRef,
           playerName,
         });
       }
@@ -1160,7 +1288,7 @@ export class RegistrationsService {
             tournamentName: registration.tournament.name,
             amount: registration.tournament.entryFee || 0,
             currency: registration.tournament.currency || 'USD',
-            reference: paymentReference,
+            reference: normalizedRef,
           })
           .catch((err) => {
             console.error('Failed to queue paymentReceipt email:', err);
