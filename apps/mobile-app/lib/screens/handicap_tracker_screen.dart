@@ -21,8 +21,12 @@ class HandicapTrackerScreen extends StatefulWidget {
   State<HandicapTrackerScreen> createState() => _HandicapTrackerScreenState();
 }
 
-class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
+class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
+    with SingleTickerProviderStateMixin {
   final ApiClient _apiClient = ApiClient();
+
+  late AnimationController _chartAnimationController;
+  late Animation<double> _chartAnimation;
 
   String _selectedPeriod = '3M';
   bool _showAllRounds = false;
@@ -90,8 +94,23 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
   @override
   void initState() {
     super.initState();
+    _chartAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _chartAnimation = CurvedAnimation(
+      parent: _chartAnimationController,
+      curve: Curves.easeOutCubic,
+    );
+    _chartAnimationController.forward();
     _isPopulatedDemo = widget.initialPopulatedDemo;
     _fetchHandicapProfile();
+  }
+
+  @override
+  void dispose() {
+    _chartAnimationController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchHandicapProfile({bool silent = false}) async {
@@ -133,6 +152,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
           _profileData = fetched;
           _isLoading = false;
         });
+        _chartAnimationController.forward(from: 0.0);
         return;
       }
     } catch (_) {}
@@ -1266,7 +1286,12 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                                 children: ['3M', '6M', '1Y'].map((period) {
                                                   final isSelected = _selectedPeriod == period;
                                                   return GestureDetector(
-                                                    onTap: () => setState(() => _selectedPeriod = period),
+                                                    onTap: () {
+                                                      if (_selectedPeriod != period) {
+                                                        setState(() => _selectedPeriod = period);
+                                                        _chartAnimationController.forward(from: 0.0);
+                                                      }
+                                                    },
                                                     child: Container(
                                                       padding: const EdgeInsets.symmetric(
                                                         horizontal: 10,
@@ -1304,14 +1329,20 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                         ),
                                         const SizedBox(height: 16),
 
-                                        // Line Chart Area (Strict DB Data)
+                                        // Line Chart Area (Animated Strict DB Data)
                                         SizedBox(
                                           height: 140,
                                           width: double.infinity,
-                                          child: CustomPaint(
-                                            painter: _HcpIndexTrendChartPainter(
-                                              trendValues: trendValues,
-                                            ),
+                                          child: AnimatedBuilder(
+                                            animation: _chartAnimation,
+                                            builder: (context, child) {
+                                              return CustomPaint(
+                                                painter: _HcpIndexTrendChartPainter(
+                                                  trendValues: trendValues,
+                                                  progress: _chartAnimation.value,
+                                                ),
+                                              );
+                                            },
                                           ),
                                         ),
                                         const SizedBox(height: 12),
@@ -1668,9 +1699,11 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
 
 class _HcpIndexTrendChartPainter extends CustomPainter {
   final List<double> trendValues;
+  final double progress;
 
   _HcpIndexTrendChartPainter({
     required this.trendValues,
+    this.progress = 1.0,
   });
 
   @override
@@ -1685,7 +1718,7 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
     canvas.drawLine(Offset(0, size.height * 0.54), Offset(size.width, size.height * 0.54), gridPaint);
     canvas.drawLine(Offset(0, size.height * 0.94), Offset(size.width, size.height * 0.94), gridPaint);
 
-    if (trendValues.isEmpty) return;
+    if (trendValues.isEmpty || progress <= 0.0) return;
 
     List<Offset> points;
     if (trendValues.length >= 2) {
@@ -1705,13 +1738,36 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
       ];
     }
 
-    final linePath = Path()..moveTo(points.first.dx, points.first.dy);
+    final fullLinePath = Path()..moveTo(points.first.dx, points.first.dy);
     for (int i = 1; i < points.length; i++) {
-      linePath.lineTo(points[i].dx, points[i].dy);
+      fullLinePath.lineTo(points[i].dx, points[i].dy);
     }
 
-    final areaPath = Path.from(linePath)
-      ..lineTo(points.last.dx, size.height * 0.96)
+    // Extract path up to progress fraction using path metrics
+    final animatedLinePath = Path();
+    Offset currentTip = points.first;
+    final metrics = fullLinePath.computeMetrics().toList();
+    if (metrics.isNotEmpty) {
+      final totalLength = metrics.fold<double>(0.0, (sum, m) => sum + m.length);
+      final currentLength = totalLength * progress.clamp(0.0, 1.0);
+      double accumulated = 0.0;
+      for (final metric in metrics) {
+        if (accumulated + metric.length <= currentLength) {
+          animatedLinePath.addPath(metric.extractPath(0.0, metric.length), Offset.zero);
+          accumulated += metric.length;
+          currentTip = metric.getTangentForOffset(metric.length)?.position ?? currentTip;
+        } else if (accumulated < currentLength) {
+          final remaining = currentLength - accumulated;
+          animatedLinePath.addPath(metric.extractPath(0.0, remaining), Offset.zero);
+          currentTip = metric.getTangentForOffset(remaining)?.position ?? currentTip;
+          break;
+        }
+      }
+    }
+
+    // Draw shaded gradient area under animated curve
+    final areaPath = Path.from(animatedLinePath)
+      ..lineTo(currentTip.dx, size.height * 0.96)
       ..lineTo(points.first.dx, size.height * 0.96)
       ..close();
 
@@ -1720,7 +1776,7 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF00C853).withOpacity(0.18),
+          const Color(0xFF00C853).withOpacity((0.18 * progress).clamp(0.0, 0.18)),
           const Color(0xFF00C853).withOpacity(0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
@@ -1728,6 +1784,7 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
 
     canvas.drawPath(areaPath, areaPaint);
 
+    // Draw primary trend line
     final strokePaint = Paint()
       ..color = const Color(0xFF00C853)
       ..strokeWidth = 3.0
@@ -1735,15 +1792,41 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
 
-    canvas.drawPath(linePath, strokePaint);
+    canvas.drawPath(animatedLinePath, strokePaint);
 
+    // Data points along revealed line if progress is high
+    if (progress > 0.8) {
+      final pointAlpha = ((progress - 0.8) / 0.2).clamp(0.0, 1.0);
+      final ptPaint = Paint()
+        ..color = const Color(0xFF00C853).withOpacity(0.6 * pointAlpha)
+        ..style = PaintingStyle.fill;
+      for (int i = 0; i < points.length - 1; i++) {
+        if (points[i].dx <= currentTip.dx) {
+          canvas.drawCircle(points[i], 2.2, ptPaint);
+        }
+      }
+    }
+
+    // Glowing halo around terminal dot
+    final haloPaint = Paint()
+      ..color = const Color(0xFF00C853).withOpacity((0.25 * progress).clamp(0.0, 0.25))
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(currentTip, 8.5, haloPaint);
+
+    // Terminal dot base
     final dotPaint = Paint()
       ..color = const Color(0xFF00C853)
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(points.last, 4.5, dotPaint);
+    canvas.drawCircle(currentTip, 4.5, dotPaint);
+
+    // Crisp white center dot
+    final innerDotPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(currentTip, 1.8, innerDotPaint);
   }
 
   @override
   bool shouldRepaint(covariant _HcpIndexTrendChartPainter oldDelegate) =>
-      oldDelegate.trendValues != trendValues;
+      oldDelegate.trendValues != trendValues || oldDelegate.progress != progress;
 }

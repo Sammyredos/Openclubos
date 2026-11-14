@@ -297,7 +297,7 @@ export function ScoringScreen({
               </span>
               {strokesReceived > 0 && (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00D084] text-[10px] font-bold border border-emerald-500/30"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#009A60] text-[10px] font-bold border border-emerald-500/30"
                   title={`Receives ${strokesReceived} handicap stroke(s) on this hole based on Stroke Index ${currentHole.hcp}`}
                 >
                   <span className="tracking-widest">{"•".repeat(strokesReceived)}</span>
@@ -322,7 +322,7 @@ export function ScoringScreen({
               <span className="text-[9px] uppercase text-emerald-400 block font-mono">
                 Net
               </span>
-              <span className="text-sm font-bold text-[#00D084] font-mono">
+              <span className="text-sm font-bold text-[#009A60] font-mono">
                 {totalNetScore}
               </span>
             </div>

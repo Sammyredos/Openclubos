@@ -281,7 +281,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         child: Icon(
                                           _isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
                                           size: 19,
-                                          color: _isBookmarked ? const Color(0xFF00D084) : Colors.white,
+                                          color: _isBookmarked ? const Color(0xFF009A60) : Colors.white,
                                         ),
                                       ),
                                     ),
@@ -304,7 +304,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF00D084),
+                                  color: const Color(0xFF009A60),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -338,7 +338,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   const Icon(
                                     Icons.calendar_today_rounded,
                                     size: 14,
-                                    color: Color(0xFF00D084),
+                                    color: Color(0xFF009A60),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
@@ -364,7 +364,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     offset: const Offset(0, -28),
                     child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),
@@ -461,7 +461,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       style: GoogleFonts.inter(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF00D084),
+                                        color: const Color(0xFF009A60),
                                       ),
                                     ),
                                   ],
@@ -470,9 +470,9 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             ],
                           ),
 
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
                           Container(height: 1, color: const Color(0xFFF1F5F9)),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
 
                           // BOTTOM ROW: CLUB & ENTRY FEE
                           Row(
@@ -493,7 +493,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       child: const Icon(
                                         Icons.sports_golf_rounded,
                                         size: 22,
-                                        color: Color(0xFF00D084),
+                                        color: Color(0xFF009A60),
                                       ),
                                     ),
                                     const SizedBox(width: 10),

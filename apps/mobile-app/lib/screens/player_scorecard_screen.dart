@@ -222,7 +222,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                           gradient: const LinearGradient(
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
-                                            colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+                                            colors: [Color(0xFF009A60), Color(0xFF0A5536)],
                                           ),
                                           border: Border.all(color: Colors.white, width: 2),
                                         ),

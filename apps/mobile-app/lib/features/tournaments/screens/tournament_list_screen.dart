@@ -570,7 +570,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                         decoration: BoxDecoration(
                                           color: isFeatured
                                               ? const Color(0xFF064E3B)
-                                              : (isLive ? const Color(0xFF009A60) : const Color(0xFF00D084)),
+                                              : (isLive ? const Color(0xFF009A60) : const Color(0xFF009A60)),
                                           borderRadius: BorderRadius.circular(8),
                                           border: isFeatured
                                               ? Border.all(color: const Color(0xFF10B981).withOpacity(0.3))
@@ -666,7 +666,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     : Icons.bookmark_outline_rounded,
                                                 size: 16,
                                                 color: _bookmarkedIds.contains(tournament['id']?.toString() ?? '')
-                                                    ? const Color(0xFF00D084)
+                                                    ? const Color(0xFF009A60)
                                                     : Colors.white,
                                               ),
                                             ),
@@ -723,7 +723,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
 
                               // Bottom Venue, Location, Fee & Spec Displays
                               Padding(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                                 child: Column(
                                   children: [
                                     Row(
@@ -758,7 +758,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                               child: Icon(
                                                                 Icons.sports_golf,
                                                                 size: 24,
-                                                                color: Color(0xFF00D084),
+                                                                color: Color(0xFF009A60),
                                                               ),
                                                             ),
                                                           )
@@ -771,7 +771,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                               child: Icon(
                                                                 Icons.sports_golf,
                                                                 size: 24,
-                                                                color: Color(0xFF00D084),
+                                                                color: Color(0xFF009A60),
                                                               ),
                                                             ),
                                                           ))
@@ -779,7 +779,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                         child: Icon(
                                                           Icons.sports_golf,
                                                           size: 24,
-                                                          color: Color(0xFF00D084),
+                                                          color: Color(0xFF009A60),
                                                         ),
                                                       ),
                                               ),
@@ -825,7 +825,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                               style: GoogleFonts.plusJakartaSans(
                                                 fontSize: 17.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF00D084),
+                                                color: const Color(0xFF009A60),
                                               ),
                                             ),
                                             const SizedBox(height: 3),
@@ -844,9 +844,9 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                     ),
 
                                     // Metric & Spec Display: Duration, Format of Play, Handicap Eligibility
-                                    const SizedBox(height: 14),
+                                    const SizedBox(height: 10),
                                     Container(
-                                      padding: const EdgeInsets.only(top: 14),
+                                      padding: const EdgeInsets.only(top: 8),
                                       decoration: const BoxDecoration(
                                         border: Border(
                                           top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
@@ -867,7 +867,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     letterSpacing: 0.8,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const SizedBox(height: 2),
                                                 Text(
                                                   durationDisplay,
                                                   maxLines: 1,
@@ -896,7 +896,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     letterSpacing: 0.8,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const SizedBox(height: 2),
                                                 Text(
                                                   formatDisplay,
                                                   maxLines: 1,
@@ -925,7 +925,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     letterSpacing: 0.8,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const SizedBox(height: 2),
                                                 Text(
                                                   handicapDisplay,
                                                   maxLines: 1,
@@ -933,7 +933,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                   style: GoogleFonts.plusJakartaSans(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF00D084),
+                                                    color: const Color(0xFF009A60),
                                                   ),
                                                 ),
                                               ],

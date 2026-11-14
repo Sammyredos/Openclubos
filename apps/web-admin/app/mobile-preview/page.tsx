@@ -803,6 +803,7 @@ export default function MobilePreviewPage() {
     initials: string;
     score: string;
     bg: string;
+    avatar?: string;
   }[]>([]);
   const [simulatedActiveFriendIds, setSimulatedActiveFriendIds] = useState<string[]>([]);
 
@@ -1912,7 +1913,8 @@ export default function MobilePreviewPage() {
           name: p.name,
           initials: p.initials,
           score: scoreLabel,
-          bg: "bg-gradient-to-b from-slate-300 to-slate-400 text-white",
+          bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
+          avatar: p.avatar,
         };
       });
       setFriendsOnCourse(mapped);
@@ -7931,11 +7933,18 @@ export default function MobilePreviewPage() {
                               switchScreen("player-scorecard");
                             }
                           }}
-                          className="w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,0,0,0.08)] bg-gradient-to-b from-slate-300 to-slate-400 text-white flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95"
+                          className={`w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,154,96,0.18)] ${friend.bg || "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white"} flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95`}
                           title={`${friend.name} (${friend.score}) - Tap to view scorecard`}
                         >
+                          {friend.avatar ? (
+                            <img src={friend.avatar} alt={friend.name} className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            <span className="text-white font-bold text-[14px]">
+                              {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
+                            </span>
+                          )}
                           {isPlayerOnline(friend) && (
-                            <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#009A60] border-2 border-white shadow-2xs pointer-events-none" />
+                            <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#00E676] border-2 border-white shadow-2xs pointer-events-none" />
                           )}
                         </button>
                         <span className="text-[12px] font-medium text-slate-700 mt-1.5 max-w-[56px] truncate text-center leading-tight">
@@ -9283,7 +9292,7 @@ export default function MobilePreviewPage() {
                                           LIVE NOW
                                         </span>
                                       ) : tournament.isOpen ? (
-                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#00D084] text-white shadow-xs">
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#009A60] text-white shadow-xs">
                                           JOINABLE
                                         </span>
                                       ) : (
@@ -9346,7 +9355,7 @@ export default function MobilePreviewPage() {
                                   </div>
 
                                   {/* Bottom White Venue, Location, Fee & Spec Displays */}
-                                  <div className="p-4 sm:p-4.5">
+                                  <div className="px-4 pt-3 pb-2.5">
                                     <div className="flex items-center justify-between gap-3">
                                       {/* Venue & Location with Clean Soft Squircle Club Logo */}
                                       <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -9364,8 +9373,8 @@ export default function MobilePreviewPage() {
                                             />
                                           ) : null}
                                           <div className={`w-full h-full flex items-center justify-center fallback-pin ${clubLogo ? "hidden" : "flex"}`}>
-                                            <svg className="w-6 h-6 text-[#00D084]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                              <circle cx="12" cy="8" r="5" fill="#00D084" />
+                                            <svg className="w-6 h-6 text-[#009A60]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                              <circle cx="12" cy="8" r="5" fill="#009A60" />
                                               <path d="M12 13v8" />
                                               <path d="M9 21h6" />
                                             </svg>
@@ -9384,11 +9393,11 @@ export default function MobilePreviewPage() {
                                       {/* Entry Fee Display */}
                                       <div className="text-right shrink-0">
                                         {isFree ? (
-                                          <div className="text-[17.5px] font-bold text-[#00D084] leading-none">
+                                          <div className="text-[17.5px] font-bold text-[#009A60] leading-none">
                                             FREE
                                           </div>
                                         ) : (
-                                          <div className="text-[17.5px] font-bold text-[#00D084] leading-none">
+                                          <div className="text-[17.5px] font-bold text-[#009A60] leading-none">
                                             {feeDisplay}
                                           </div>
                                         )}
@@ -9399,10 +9408,10 @@ export default function MobilePreviewPage() {
                                     </div>
 
                                     {/* Metric & Spec Display: Duration, Format of Play, Handicap Eligibility */}
-                                    <div className="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-3 divide-x divide-slate-100 select-none text-center">
+                                    <div className="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-3 divide-x divide-slate-100 select-none text-center">
                                       {/* 1. Duration */}
                                       <div className="flex flex-col items-center justify-center px-1">
-                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
                                           DURATION
                                         </span>
                                         <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
@@ -9412,7 +9421,7 @@ export default function MobilePreviewPage() {
 
                                       {/* 2. Format of Play */}
                                       <div className="flex flex-col items-center justify-center px-1">
-                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
                                           FORMAT
                                         </span>
                                         <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
@@ -9422,10 +9431,10 @@ export default function MobilePreviewPage() {
 
                                       {/* 3. Handicap Eligibility */}
                                       <div className="flex flex-col items-center justify-center px-1">
-                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
                                           HANDICAP
                                         </span>
-                                        <span className="text-[13px] font-bold text-[#00D084] truncate w-full">
+                                        <span className="text-[13px] font-bold text-[#009A60] truncate w-full">
                                           {handicapDisplay}
                                         </span>
                                       </div>
@@ -10298,7 +10307,7 @@ export default function MobilePreviewPage() {
                   <div className="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-6 z-10">
                     <div className="w-full">
                       {/* Division Pill Badge (e.g. CHAMPIONSHIP) */}
-                      <div className="inline-flex items-center text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg mb-2 shadow-xs bg-[#00D084]">
+                      <div className="inline-flex items-center text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg mb-2 shadow-xs bg-[#009A60]">
                         {(activeTournament as any).division || "CHAMPIONSHIP"}
                       </div>
 
@@ -10309,7 +10318,7 @@ export default function MobilePreviewPage() {
 
                       {/* Calendar Date with Green Calendar Icon */}
                       <div className="flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-bold text-white/95 uppercase tracking-wide">
-                        <Calendar className="w-4 h-4 text-[#00D084] stroke-[2.5] shrink-0" />
+                        <Calendar className="w-4 h-4 text-[#009A60] stroke-[2.5] shrink-0" />
                         <span>{activeTournament.date || "NOV 29, 2026"}</span>
                       </div>
                     </div>
@@ -10356,7 +10365,7 @@ export default function MobilePreviewPage() {
                   );
 
                   return (
-                    <div className="relative z-20 mx-4 -mt-8 sm:-mt-10 bg-white rounded-[26px] border border-slate-100 shadow-md p-4 sm:p-5">
+                    <div className="relative z-20 mx-4 -mt-8 sm:-mt-10 bg-white rounded-[26px] border border-slate-100 shadow-md px-4 sm:px-5 pt-3.5 pb-3">
                       {/* Top Spec Row: DURATION, FORMAT, HANDICAP */}
                       <div className="grid grid-cols-3 divide-x divide-slate-100 text-center">
                         <div className="px-2">
@@ -10379,22 +10388,22 @@ export default function MobilePreviewPage() {
                           <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
                             HANDICAP
                           </span>
-                          <span className="text-[15.5px] font-bold text-[#00D084] block truncate">
+                          <span className="text-[15.5px] font-bold text-[#009A60] block truncate">
                             {tournHandicap}
                           </span>
                         </div>
                       </div>
 
                       {/* Thin Divider Between Specs and Club/Fee */}
-                      <div className="border-t border-slate-100 my-3.5 sm:my-4" />
+                      <div className="border-t border-slate-100 my-2.5 sm:my-3" />
 
                       {/* Bottom Row: CLUB (Squircle + Name) & ENTRY FEE (Squircle Tag + Fee) */}
                       <div className="grid grid-cols-2 gap-3 items-center">
                         {/* Club Section */}
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-11 h-11 rounded-2xl bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center shrink-0">
-                            <svg className="w-5 h-5 text-[#00D084]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <circle cx="12" cy="8" r="5" fill="#00D084" />
+                            <svg className="w-5 h-5 text-[#009A60]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="12" cy="8" r="5" fill="#009A60" />
                               <path d="M12 13v8" />
                               <path d="M9 21h6" />
                             </svg>
@@ -17458,36 +17467,131 @@ export default function MobilePreviewPage() {
                     {/* Line Chart SVG */}
                     <div className="relative h-36 w-full my-1">
                       <svg
+                        key={`hcpTrendSvg_${hcpTrendPeriod}`}
                         viewBox="0 0 300 136"
                         className="w-full h-full overflow-visible"
                         preserveAspectRatio="none"
                       >
                         <defs>
                           <linearGradient id="hcpTrendAreaFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#00C853" stopOpacity="0.18" />
+                            <stop offset="0%" stopColor="#00C853" stopOpacity="0.2" />
                             <stop offset="100%" stopColor="#00C853" stopOpacity="0.0" />
                           </linearGradient>
+                          <clipPath id={`hcpTrendClip_${hcpTrendPeriod}`}>
+                            <rect x="0" y="0" width="300" height="136">
+                              <animate
+                                attributeName="width"
+                                from="0"
+                                to="300"
+                                dur="0.85s"
+                                fill="freeze"
+                                calcMode="spline"
+                                keyTimes="0;1"
+                                keySplines="0.16 1 0.3 1"
+                              />
+                            </rect>
+                          </clipPath>
                         </defs>
                         {/* Horizontal Grid Lines */}
                         <line x1="0" y1="20" x2="300" y2="20" stroke="#F1F5F9" strokeWidth="1" />
                         <line x1="0" y1="74" x2="300" y2="74" stroke="#F1F5F9" strokeWidth="1" />
                         <line x1="0" y1="128" x2="300" y2="128" stroke="#F1F5F9" strokeWidth="1" />
 
-                        {/* Shaded Area Under Curve */}
-                        <path d={chartAreaPath} fill="url(#hcpTrendAreaFill)" />
+                        {/* Shaded Area Under Curve with Animated Left-to-Right Reveal */}
+                        <g clipPath={`url(#hcpTrendClip_${hcpTrendPeriod})`}>
+                          <path d={chartAreaPath} fill="url(#hcpTrendAreaFill)">
+                            <animate
+                              attributeName="opacity"
+                              from="0"
+                              to="1"
+                              dur="0.6s"
+                              fill="freeze"
+                            />
+                          </path>
 
-                        {/* Primary Trend Line */}
-                        <path
-                          d={chartLinePoints}
-                          fill="none"
-                          stroke="#00C853"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
+                          {/* Primary Trend Line with Synchronized Stroke Draw */}
+                          <path
+                            d={chartLinePoints}
+                            fill="none"
+                            stroke="#00C853"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeDasharray="600"
+                            strokeDashoffset="600"
+                          >
+                            <animate
+                              attributeName="stroke-dashoffset"
+                              from="600"
+                              to="0"
+                              dur="0.85s"
+                              fill="freeze"
+                              calcMode="spline"
+                              keyTimes="0;1"
+                              keySplines="0.16 1 0.3 1"
+                            />
+                          </path>
+                        </g>
+
+                        {/* Animated Terminal Point Halo Ring */}
+                        <circle
+                          key={`terminalHalo_${hcpTrendPeriod}`}
+                          cx={terminalDotX}
+                          cy={terminalDotY}
+                          r="9"
+                          fill="#00C853"
+                          opacity="0.3"
+                        >
+                          <animate
+                            attributeName="r"
+                            values="4.5;10;4.5"
+                            dur="2.4s"
+                            repeatCount="indefinite"
+                          />
+                          <animate
+                            attributeName="opacity"
+                            values="0.35;0.08;0.35"
+                            dur="2.4s"
+                            repeatCount="indefinite"
+                          />
+                        </circle>
 
                         {/* Final Data Point Dot */}
-                        <circle cx={terminalDotX} cy={terminalDotY} r="4.5" fill="#00C853" />
+                        <circle
+                          key={`terminalDot_${hcpTrendPeriod}`}
+                          cx={terminalDotX}
+                          cy={terminalDotY}
+                          r="4.5"
+                          fill="#00C853"
+                        >
+                          <animate
+                            attributeName="r"
+                            from="0"
+                            to="4.5"
+                            dur="0.85s"
+                            fill="freeze"
+                            calcMode="spline"
+                            keyTimes="0;1"
+                            keySplines="0.16 1 0.3 1"
+                          />
+                        </circle>
+
+                        {/* Crisp White Center Pip */}
+                        <circle
+                          key={`terminalPip_${hcpTrendPeriod}`}
+                          cx={terminalDotX}
+                          cy={terminalDotY}
+                          r="1.8"
+                          fill="#ffffff"
+                        >
+                          <animate
+                            attributeName="opacity"
+                            from="0"
+                            to="1"
+                            dur="0.85s"
+                            fill="freeze"
+                          />
+                        </circle>
                       </svg>
                     </div>
 

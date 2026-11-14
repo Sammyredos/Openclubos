@@ -1936,7 +1936,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               gradient: LinearGradient(
                                                 begin: Alignment.topCenter,
                                                 end: Alignment.bottomCenter,
-                                                colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+                                                colors: [Color(0xFF009A60), Color(0xFF0A5536)],
                                               ),
                                             ),
                                             alignment: Alignment.center,
@@ -4067,13 +4067,13 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   gradient: const LinearGradient(
                                                     begin: Alignment.topCenter,
                                                     end: Alignment.bottomCenter,
-                                                    colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+                                                    colors: [Color(0xFF009A60), Color(0xFF0A5536)],
                                                   ),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(color: Colors.white, width: 2),
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: Colors.black.withOpacity(0.08),
+                                                      color: const Color(0xFF009A60).withOpacity(0.18),
                                                       blurRadius: 8,
                                                       offset: const Offset(0, 2),
                                                     ),
