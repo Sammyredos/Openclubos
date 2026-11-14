@@ -121,6 +121,9 @@ describe('FriendsController', () => {
 
     await controller.getFriends(spoofedReq);
     expect(mockFriendsService.getFriends).toHaveBeenCalledWith({ id: 'auth-user-1' });
+
+    await controller.getOnlineUsers(spoofedReq);
+    expect(mockFriendsService.getOnlineUsers).toHaveBeenCalledWith({ id: 'auth-user-1' });
   });
 });
 

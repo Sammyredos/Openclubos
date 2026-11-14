@@ -588,16 +588,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Create Player Account',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: kTextDark,
-            letterSpacing: -0.5,
+            color: Color(0xFF0F172A),
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 6),
         const Text(
           'Enter your personal credentials to compete in verified club tournaments.',
-          style: TextStyle(fontSize: 13, color: kTextMuted, height: 1.4),
+          style: TextStyle(fontSize: 12, color: kTextMuted, height: 1.4),
         ),
         const SizedBox(height: 18),
 
@@ -1846,16 +1846,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Your Golf Profile',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: kTextDark,
-            letterSpacing: -0.5,
+            color: Color(0xFF0F172A),
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 6),
         const Text(
           'Used by tournament committees to calculate course handicaps and flight brackets.',
-          style: TextStyle(fontSize: 13, color: kTextMuted, height: 1.4),
+          style: TextStyle(fontSize: 12, color: kTextMuted, height: 1.4),
         ),
         const SizedBox(height: 14),
 
@@ -2115,16 +2115,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Player Contact & Avatar',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: kTextDark,
-            letterSpacing: -0.5,
+            color: Color(0xFF0F172A),
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 6),
         const Text(
           'Used for live on-course tee time notifications and official pairing scorecards.',
-          style: TextStyle(fontSize: 13, color: kTextMuted, height: 1.4),
+          style: TextStyle(fontSize: 12, color: kTextMuted, height: 1.4),
         ),
         const SizedBox(height: 14),
 
@@ -2540,17 +2540,17 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Review your details',
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F172A),
-            letterSpacing: -0.5,
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 6),
         const Text(
           'Please ensure your golf credentials and contact info are accurate for handicap scoring and tournament prize eligibility.',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12,
             color: Color(0xFF5B6B7F),
             height: 1.4,
             fontWeight: FontWeight.w400,
@@ -2899,8 +2899,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
           color: Color(0xFF0F172A),
           letterSpacing: -0.2,
         ),

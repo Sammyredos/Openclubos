@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
   BadRequestException,
+  UnauthorizedException,
   Logger,
   OnModuleInit,
   OnModuleDestroy,
@@ -14,6 +15,7 @@ import { createClient, RedisClientType } from 'redis';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { CreateScoreDto } from './dto/create-score.dto';
+import { OverrideScoreDto } from './dto/override-score.dto';
 import { LeaderboardGateway } from './leaderboard.gateway';
 
 const MAX_PAGE_SIZE = 10000;
@@ -30,6 +32,52 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private leaderboardGateway: LeaderboardGateway,
     private configService: ConfigService,
   ) {}
+
+  private resolveActorUserId(user: any): string | undefined {
+    return user?.id || user?.userId;
+  }
+
+  private validateScoreBounds(
+    strokes: number,
+    putts?: number | null,
+    points?: number | null,
+  ) {
+    if (!Number.isInteger(strokes) || strokes < 1 || strokes > 30) {
+      throw new BadRequestException('Strokes must be an integer between 1 and 30');
+    }
+    if (putts !== undefined && putts !== null) {
+      if (!Number.isInteger(putts) || putts < 0 || putts > 20) {
+        throw new BadRequestException('Putts must be an integer between 0 and 20');
+      }
+      if (putts > strokes) {
+        throw new BadRequestException('Putts cannot exceed total strokes');
+      }
+    }
+    if (points !== undefined && points !== null) {
+      if (!Number.isInteger(points) || points < 0 || points > 10) {
+        throw new BadRequestException(
+          'Stableford points must be an integer between 0 and 10',
+        );
+      }
+    }
+  }
+
+  private assertClubAdminTenantAccess(
+    currentUser: any,
+    ownerClubId?: string | null,
+  ) {
+    if (currentUser?.role === UserRole.CLUB_ADMIN) {
+      if (
+        !currentUser.clubId ||
+        !ownerClubId ||
+        currentUser.clubId !== ownerClubId
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to manage scores for another club',
+        );
+      }
+    }
+  }
 
   private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.scorecardLocks.get(key) || Promise.resolve();
@@ -87,28 +135,45 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   async upsertScore(createScoreDto: CreateScoreDto, currentUser: any) {
+    const actorUserId = this.resolveActorUserId(currentUser);
+    if (!actorUserId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
     const { userId, holeId, groupId, strokes, putts, points } = createScoreDto;
-    const targetUserId = userId || currentUser.userId;
+    const targetUserId = userId || actorUserId;
 
     // Validation: Only admin can enter score for another player
     if (
-      targetUserId !== currentUser.userId &&
+      targetUserId !== actorUserId &&
       currentUser.role !== UserRole.SUPER_ADMIN &&
       currentUser.role !== UserRole.CLUB_ADMIN
     ) {
       throw new ForbiddenException('You can only enter your own scores');
     }
 
+    this.validateScoreBounds(strokes, putts, points);
+
     const lockKey = `scorecard:${targetUserId}:${groupId || 'nogroup'}`;
     return this.withLock(lockKey, async () => {
       let tournamentId = 'unassigned';
+      let expectedCourseId: string | null = null;
       if (groupId) {
         const group = await this.prisma.group.findUnique({
           where: { id: groupId },
-          select: { tournamentId: true },
+          select: {
+            id: true,
+            tournamentId: true,
+            tournament: {
+              select: { id: true, clubId: true, courseId: true },
+            },
+          },
         });
         if (!group) throw new NotFoundException('Group not found');
         tournamentId = group.tournamentId;
+        expectedCourseId = group.tournament?.courseId || null;
+
+        this.assertClubAdminTenantAccess(currentUser, group.tournament?.clubId);
 
         const registration = await this.prisma.registration.findUnique({
           where: {
@@ -117,14 +182,51 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
               tournamentId: group.tournamentId,
             },
           },
-          select: { status: true },
+          select: { id: true, status: true },
         });
 
-        if (registration && String(registration.status) === 'DISQUALIFIED') {
+        if (!registration) {
+          throw new ForbiddenException(
+            'Player is not registered for this tournament',
+          );
+        }
+
+        if (String(registration.status) === 'DISQUALIFIED') {
           throw new ForbiddenException(
             'Player is disqualified for this tournament',
           );
         }
+
+        const isAdmin =
+          currentUser.role === UserRole.SUPER_ADMIN ||
+          currentUser.role === UserRole.CLUB_ADMIN;
+        if (!isAdmin && registration.status !== RegistrationStatus.APPROVED) {
+          throw new ForbiddenException(
+            'Player registration is not approved for scoring',
+          );
+        }
+
+        if (!isAdmin) {
+          const groupMembership = await this.prisma.groupPlayer.findFirst({
+            where: {
+              groupId,
+              registrationId: registration.id,
+            },
+            select: { id: true },
+          });
+          if (!groupMembership) {
+            throw new ForbiddenException('Player is not assigned to this group');
+          }
+        }
+      } else if (
+        currentUser.role === UserRole.CLUB_ADMIN &&
+        targetUserId !== actorUserId
+      ) {
+        const targetUser = await this.prisma.user.findUnique({
+          where: { id: targetUserId },
+          select: { clubId: true },
+        });
+        this.assertClubAdminTenantAccess(currentUser, targetUser?.clubId);
       }
 
       // Check if score already exists and its status
@@ -142,6 +244,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         include: { course: true },
       });
       if (!hole) throw new NotFoundException('Hole not found');
+
+      if (expectedCourseId && hole.courseId !== expectedCourseId) {
+        throw new BadRequestException(
+          'Hole does not belong to the tournament course',
+        );
+      }
 
       // Idempotent short-circuit: if the exact same score payload is retried (e.g. spotty course network
       // or offline queue flush), return the existing record without mutating recordedAt or integrityHash,
@@ -364,7 +472,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     const scores = await this.prisma.score.findMany({
       where: {
         userId,
-        groupId: groupId || undefined,
+        ...(groupId ? { groupId } : { group: { tournamentId } }),
       },
       include: {
         hole: true,
@@ -437,22 +545,60 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   async confirmScore(id: string, markerUser: any) {
+    const markerId = this.resolveActorUserId(markerUser);
+    if (!markerId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
     return this.withLock(`score-confirm:${id}`, async () => {
       const score = await this.prisma.score.findUnique({
         where: { id },
-        include: { group: true, hole: { select: { number: true } } },
+        include: {
+          group: {
+            include: {
+              tournament: { select: { id: true, clubId: true } },
+            },
+          },
+          hole: { select: { number: true } },
+          user: { select: { clubId: true } },
+        },
       });
 
       if (!score) {
         throw new NotFoundException('Score not found');
       }
 
-      // Validation: Marker must not be the player themselves
-      if (
-        score.userId === markerUser.userId &&
-        markerUser.role !== UserRole.SUPER_ADMIN
-      ) {
+      // Validation: Marker must never be the player themselves
+      if (score.userId === markerId) {
         throw new BadRequestException('You cannot confirm your own score');
+      }
+
+      if (markerUser.role === UserRole.SUPER_ADMIN) {
+        // Super admin may attest any score other than their own
+      } else if (markerUser.role === UserRole.CLUB_ADMIN) {
+        const ownerClubId = score.group?.tournament?.clubId ?? score.user?.clubId;
+        this.assertClubAdminTenantAccess(markerUser, ownerClubId);
+      } else {
+        if (!score.groupId) {
+          throw new ForbiddenException(
+            'Score must belong to a tournament group for marker confirmation',
+          );
+        }
+        const markerMembership = await this.prisma.groupPlayer.findFirst({
+          where: {
+            groupId: score.groupId,
+            registration: {
+              userId: markerId,
+              status: { not: RegistrationStatus.DISQUALIFIED },
+            },
+          },
+          select: { id: true },
+        });
+        if (!markerMembership) {
+          throw new ForbiddenException(
+            'Only a playing partner in the same group can confirm this score',
+          );
+        }
       }
 
       // Idempotent short-circuit: if already confirmed or locked, return without sending duplicate emails
@@ -476,7 +622,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
               strokes: score.strokes,
               putts: score.putts,
               points: score.points,
-              markerId: markerUser.userId,
+              markerId,
               recordedAt: score.recordedAt,
               previousHash,
             })
@@ -486,7 +632,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           where: { id },
           data: {
             status: ScoreStatus.CONFIRMED,
-            markerId: markerUser.userId,
+            markerId,
             confirmedAt: new Date(),
             ...(updatedIntegrityHash
               ? { integrityHash: updatedIntegrityHash }
@@ -529,31 +675,54 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async adminOverride(id: string, updateData: any) {
+  async adminOverride(
+    id: string,
+    updateData: OverrideScoreDto,
+    currentUser?: any,
+  ) {
+    const actorUserId = this.resolveActorUserId(currentUser);
+    if (
+      !actorUserId ||
+      (currentUser?.role !== UserRole.SUPER_ADMIN &&
+        currentUser?.role !== UserRole.CLUB_ADMIN)
+    ) {
+      throw new ForbiddenException('Admin privileges required to override scores');
+    }
+
     return this.withLock(`score-override:${id}`, async () => {
       const existing = await this.prisma.score.findUnique({
         where: { id },
-        include: { group: true, hole: { select: { number: true } } },
+        include: {
+          group: {
+            include: {
+              tournament: { select: { id: true, clubId: true } },
+            },
+          },
+          hole: { select: { number: true } },
+          user: { select: { clubId: true } },
+        },
       });
 
       if (!existing) {
-        return this.prisma.score.update({
-          where: { id },
-          data: {
-            ...updateData,
-            status: ScoreStatus.LOCKED,
-          },
-        });
+        throw new NotFoundException('Score not found');
       }
+
+      const ownerClubId =
+        existing.group?.tournament?.clubId ?? existing.user?.clubId;
+      this.assertClubAdminTenantAccess(currentUser, ownerClubId);
+
+      const { strokes, putts, points, reason } = updateData || {};
+      const nextStrokes = strokes ?? existing.strokes;
+      const nextPutts = putts !== undefined ? putts : existing.putts;
+      const nextPoints = points !== undefined ? points : existing.points;
+
+      this.validateScoreBounds(nextStrokes, nextPutts, nextPoints);
 
       const isIdentical =
         existing.status === ScoreStatus.LOCKED &&
-        (updateData.strokes === undefined ||
-          updateData.strokes === existing.strokes) &&
-        (updateData.putts === undefined ||
-          updateData.putts === existing.putts) &&
-        (updateData.points === undefined ||
-          updateData.points === existing.points);
+        (strokes === undefined || strokes === existing.strokes) &&
+        (putts === undefined || putts === existing.putts) &&
+        (points === undefined || points === existing.points);
 
       if (isIdentical) {
         return existing;
@@ -565,15 +734,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const holeNumber =
           existing.hole?.number || existing.sequenceNumber || 1;
         const previousHash = existing.previousHash || 'GENESIS';
-        const nextStrokes = updateData.strokes ?? existing.strokes;
-        const nextPutts =
-          updateData.putts !== undefined ? updateData.putts : existing.putts;
-        const nextPoints =
-          updateData.points !== undefined ? updateData.points : existing.points;
-        const nextMarkerId =
-          updateData.markerId !== undefined
-            ? updateData.markerId
-            : existing.markerId;
+        const nextMarkerId = existing.markerId;
         const recordedAt = existing.recordedAt || new Date();
 
         const updatedIntegrityHash = this.calculateScoreHash({
@@ -591,11 +752,40 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const updated = await this.prisma.score.update({
           where: { id },
           data: {
-            ...updateData,
+            ...(strokes !== undefined ? { strokes } : {}),
+            ...(putts !== undefined ? { putts } : {}),
+            ...(points !== undefined ? { points } : {}),
             status: ScoreStatus.LOCKED,
             integrityHash: updatedIntegrityHash,
           },
         });
+
+        try {
+          await this.prisma.auditLog.create({
+            data: {
+              userId: actorUserId,
+              action: 'SCORE_ADMIN_OVERRIDE',
+              resource: `Score:${id}`,
+              before: {
+                strokes: existing.strokes,
+                putts: existing.putts,
+                points: existing.points,
+                status: existing.status,
+              },
+              after: {
+                strokes: nextStrokes,
+                putts: nextPutts,
+                points: nextPoints,
+                status: ScoreStatus.LOCKED,
+                reason: reason || null,
+              },
+            },
+          });
+        } catch (auditErr: any) {
+          this.logger.warn(
+            `Failed to write score override audit log: ${auditErr.message}`,
+          );
+        }
 
         await this.rechainSubsequentScores(
           tournamentId,
@@ -672,7 +862,6 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             firstName: true,
             lastName: true,
             handicap: true,
-            email: true,
             profilePhoto: true,
             registrations: {
               where: { tournamentId },

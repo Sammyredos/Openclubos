@@ -343,7 +343,14 @@ export function NotificationDropdown() {
   };
 
   const latestPendingWithdrawal = pendingWithdrawals[0];
-  const totalCombinedBadge = unreadCount + (isSuperAdmin ? pendingWithdrawalCount : 0);
+  // Deduplicate withdrawal notifications with pending withdrawal actions to prevent 1 withdrawal showing as 2
+  const nonWithdrawalUnreadCount = notifications.filter((n) => n.type !== "WITHDRAWAL_REQUESTED").length;
+  const totalCombinedBadge = isSuperAdmin
+    ? nonWithdrawalUnreadCount + pendingWithdrawalCount
+    : unreadCount;
+  const displayedNotifications = isSuperAdmin && pendingWithdrawals.length > 0
+    ? notifications.filter((n) => n.type !== "WITHDRAWAL_REQUESTED")
+    : notifications;
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -506,7 +513,7 @@ export function NotificationDropdown() {
                   <Loader2 className="w-5 h-5 animate-spin text-[#15803D]" />
                   <span className="text-xs">Loading notifications...</span>
                 </div>
-              ) : notifications.length === 0 && pendingWithdrawals.length === 0 ? (
+              ) : displayedNotifications.length === 0 && pendingWithdrawals.length === 0 ? (
                 <div className="py-12 px-4 text-center">
                   <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2.5">
                     <Bell className="w-5 h-5" />
@@ -517,7 +524,7 @@ export function NotificationDropdown() {
                   </p>
                 </div>
               ) : (
-                notifications.map((notif) => {
+                displayedNotifications.map((notif) => {
                   const isFriend = (notif.type as string) === "FRIEND_REQUEST" || (notif as any).data?.type === "FRIEND_REQUEST";
                   return (
                   <div

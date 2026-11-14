@@ -87,15 +87,15 @@ export class ClubGuard implements CanActivate {
       clubId: payload.clubId,
     };
 
-    // 4. Only enforce club ownership validation for CLUB_ADMIN role
-    if (payload.role !== 'CLUB_ADMIN') {
+    // 4. Enforce club ownership validation for club-scoped management roles
+    if (payload.role !== 'CLUB_ADMIN' && payload.role !== 'MANAGER') {
       return true;
     }
 
     const userClubId = payload.clubId;
 
-    // 5. Verify POST create operations for clubId injection/validation
-    if (request.method === 'POST') {
+    // 5. Verify POST create operations (without :id param) for clubId injection/validation
+    if (request.method === 'POST' && !id) {
       // If the CLUB_ADMIN is creating a resource, ensure they pass their own clubId
       if (request.body && request.body.clubId) {
         if (request.body.clubId !== userClubId) {

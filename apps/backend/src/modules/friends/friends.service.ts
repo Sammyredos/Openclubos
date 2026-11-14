@@ -954,10 +954,32 @@ export class FriendsService {
   }
 
   /**
-   * Get online user IDs currently connected or active
+   * Get online user IDs currently connected among accepted friends (or self)
    */
-  async getOnlineUsers() {
-    const liveIds = this.friendsGateway.getOnlineUserIds();
+  async getOnlineUsers(reqUser?: any) {
+    const rawUserId = this.resolveActorUserId(reqUser);
+    const user = await this.resolveUser(rawUserId);
+    if (!user) {
+      return { onlineUserIds: [] };
+    }
+
+    const friendships = await this.prisma.friendship.findMany({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [{ senderId: user.id }, { receiverId: user.id }],
+      },
+      select: { senderId: true, receiverId: true },
+    });
+
+    const allowedIds = new Set<string>([user.id.toLowerCase()]);
+    for (const f of friendships) {
+      const friendId = f.senderId === user.id ? f.receiverId : f.senderId;
+      if (friendId) allowedIds.add(friendId.toLowerCase());
+    }
+
+    const liveIds = this.friendsGateway
+      .getOnlineUserIds()
+      .filter((id) => allowedIds.has(String(id).toLowerCase()));
     return { onlineUserIds: liveIds };
   }
 

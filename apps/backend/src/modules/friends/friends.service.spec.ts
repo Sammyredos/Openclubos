@@ -257,6 +257,29 @@ describe('FriendsService', () => {
         expect.objectContaining({ where: { blockerId: actorUser.id } }),
       );
     });
+
+    it('getOnlineUsers returns only accepted friends and self from gateway online IDs', async () => {
+      prisma.user.findUnique.mockResolvedValue(actorUser);
+      prisma.friendship.findMany.mockResolvedValue([
+        { senderId: actorUser.id, receiverId: victimUser.id },
+      ]);
+      friendsGateway.getOnlineUserIds.mockReturnValue([
+        actorUser.id,
+        victimUser.id,
+        'stranger-uuid',
+      ]);
+
+      const result = await service.getOnlineUsers({ id: actorUser.id });
+
+      expect(prisma.friendship.findMany).toHaveBeenCalledWith({
+        where: {
+          status: FriendshipStatus.ACCEPTED,
+          OR: [{ senderId: actorUser.id }, { receiverId: actorUser.id }],
+        },
+        select: { senderId: true, receiverId: true },
+      });
+      expect(result).toEqual({ onlineUserIds: [actorUser.id, victimUser.id] });
+    });
   });
 });
 

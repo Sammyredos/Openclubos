@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateScoreDto } from './dto/create-score.dto';
+import { OverrideScoreDto } from './dto/override-score.dto';
 import { ScoresService } from './scores.service';
 
 @ApiTags('Scores & Leaderboard')
@@ -43,8 +44,12 @@ export class ScoresController {
   @Patch(':id/override')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
-  override(@Param('id') id: string, @Body() updateData: any) {
-    return this.scoresService.adminOverride(id, updateData);
+  override(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body() updateData: OverrideScoreDto,
+  ) {
+    return this.scoresService.adminOverride(id, updateData, req.user);
   }
 
   @Get('group/:groupId')

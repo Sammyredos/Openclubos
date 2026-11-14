@@ -4,18 +4,26 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  Min,
 } from 'class-validator';
 
 export class CreateScoreDto {
   @IsInt()
+  @Min(1)
+  @Max(30)
   @IsNotEmpty()
   strokes: number;
 
   @IsInt()
+  @Min(0)
+  @Max(20)
   @IsOptional()
   putts?: number;
 
   @IsInt()
+  @Min(0)
+  @Max(10)
   @IsOptional()
   points?: number;
 

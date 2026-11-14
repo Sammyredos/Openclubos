@@ -142,6 +142,7 @@ export async function createCourse(data: any) {
   const token = getAuthToken();
   const res = await fetch(`${API_BASE}/courses`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
@@ -160,6 +161,7 @@ export async function updateCourse(id: string, data: any) {
   const token = getAuthToken();
   const res = await fetch(`${API_BASE}/courses/${id}`, {
     method: 'PATCH',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
@@ -178,6 +180,7 @@ export async function deleteCourse(id: string) {
   const token = getAuthToken();
   const res = await fetch(`${API_BASE}/courses/${id}`, {
     method: 'DELETE',
+    credentials: 'include',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
     },

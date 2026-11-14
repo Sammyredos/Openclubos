@@ -2,13 +2,22 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
-import { CourseStatus } from '@prisma/client';
+import { CourseStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 
 @Injectable()
 export class CoursesService {
   constructor(private prisma: PrismaService) {}
+
+  private assertSuperAdmin(actor?: { role?: UserRole | string }) {
+    if (actor && actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can manage golf courses',
+      );
+    }
+  }
 
   // Lightweight list used by tournament wizard dropdowns
   async findAll(query: { skip?: number; take?: number }) {
@@ -185,7 +194,8 @@ export class CoursesService {
     return data;
   }
 
-  async create(dto: any) {
+  async create(dto: any, actor?: { role?: UserRole | string }) {
+    this.assertSuperAdmin(actor);
     const data = this.mapPayloadToData(dto);
 
     // Uniqueness checks
@@ -257,7 +267,8 @@ export class CoursesService {
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
 
-  async update(id: string, dto: any) {
+  async update(id: string, dto: any, actor?: { role?: UserRole | string }) {
+    this.assertSuperAdmin(actor);
     const existing = await this.prisma.course.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Course not found');
 
@@ -338,7 +349,8 @@ export class CoursesService {
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
 
-  async remove(id: string) {
+  async remove(id: string, actor?: { role?: UserRole | string }) {
+    this.assertSuperAdmin(actor);
     const existing = await this.prisma.course.findUnique({
       where: { id },
       select: {

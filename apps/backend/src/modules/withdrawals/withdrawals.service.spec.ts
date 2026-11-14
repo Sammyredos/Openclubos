@@ -35,6 +35,9 @@ describe('WithdrawalsService', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         findUnique: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+        delete: jest.fn(),
       },
       club: {
         findUnique: jest.fn(),
@@ -562,6 +565,25 @@ describe('WithdrawalsService', () => {
       } as any);
 
       expect(result.id).toBe('bank-1');
+    });
+
+    it('requires clubId on updateBankAccount and deleteBankAccount and scopes queries by clubId', async () => {
+      await expect(
+        service.updateBankAccount('', 'bank-1', { isDefault: true }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.deleteBankAccount(undefined, 'bank-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.clubBankAccount.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.deleteBankAccount('club-1', 'bank-other-club'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.clubBankAccount.findFirst).toHaveBeenCalledWith({
+        where: { id: 'bank-other-club', clubId: 'club-1' },
+      });
+      expect(mockPrisma.clubBankAccount.delete).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -77,7 +79,8 @@ export class WithdrawalsController {
     @Query('take') take?: string,
     @Query('skip') skip?: string,
   ) {
-    return this.withdrawalsService.getMyWithdrawals(req.user.clubId, {
+    const clubId = this.resolveScopedClubId(req, undefined, true)!;
+    return this.withdrawalsService.getMyWithdrawals(clubId, {
       status,
       take: take ? parseInt(take, 10) : undefined,
       skip: skip ? parseInt(skip, 10) : undefined,
@@ -106,11 +109,8 @@ export class WithdrawalsController {
     if (headerKey && !dto.idempotencyKey) {
       dto.idempotencyKey = String(headerKey);
     }
-    return this.withdrawalsService.requestWithdrawal(
-      req.user.id,
-      req.user.clubId,
-      dto,
-    );
+    const clubId = this.resolveScopedClubId(req, undefined, true)!;
+    return this.withdrawalsService.requestWithdrawal(req.user.id, clubId, dto);
   }
 
   @Post(':id/approve')
@@ -138,10 +138,41 @@ export class WithdrawalsController {
     return this.withdrawalsService.rejectWithdrawal(req.user.id, id, dto);
   }
 
+  private resolveScopedClubId(
+    req: any,
+    requestedClubId: string | undefined,
+    requireClubId: boolean,
+  ): string | undefined {
+    const role = req.user?.role as UserRole | undefined;
+    const userClubId = req.user?.clubId as string | undefined;
+
+    if (role === UserRole.SUPER_ADMIN) {
+      const effectiveClubId = requestedClubId || userClubId;
+      if (requireClubId && !effectiveClubId) {
+        throw new BadRequestException('clubId is required');
+      }
+      return effectiveClubId;
+    }
+
+    if (!userClubId) {
+      throw new ForbiddenException(
+        'You must be associated with a club to access club withdrawals',
+      );
+    }
+
+    if (requestedClubId && requestedClubId !== userClubId) {
+      throw new ForbiddenException(
+        'You cannot access bank accounts for another club',
+      );
+    }
+
+    return userClubId;
+  }
+
   @Get('bank-accounts')
   @Roles(UserRole.CLUB_ADMIN, UserRole.MANAGER, UserRole.SUPER_ADMIN)
   getBankAccounts(@Request() req: any, @Query('clubId') clubId?: string) {
-    const effectiveClubId = req.user?.clubId || clubId;
+    const effectiveClubId = this.resolveScopedClubId(req, clubId, false);
     return this.withdrawalsService.getBankAccounts(effectiveClubId);
   }
 
@@ -151,7 +182,7 @@ export class WithdrawalsController {
     @Request() req: any,
     @Body() dto: CreateBankAccountDto & { clubId?: string },
   ) {
-    const effectiveClubId = req.user?.clubId || dto.clubId;
+    const effectiveClubId = this.resolveScopedClubId(req, dto.clubId, true)!;
     return this.withdrawalsService.createBankAccount(effectiveClubId, dto);
   }
 
@@ -162,7 +193,7 @@ export class WithdrawalsController {
     @Param('id') id: string,
     @Body() dto: UpdateBankAccountDto & { clubId?: string },
   ) {
-    const effectiveClubId = req.user?.clubId || dto.clubId;
+    const effectiveClubId = this.resolveScopedClubId(req, dto.clubId, true)!;
     return this.withdrawalsService.updateBankAccount(effectiveClubId, id, dto);
   }
 
@@ -173,7 +204,7 @@ export class WithdrawalsController {
     @Param('id') id: string,
     @Query('clubId') queryClubId?: string,
   ) {
-    const effectiveClubId = req.user?.clubId || queryClubId;
+    const effectiveClubId = this.resolveScopedClubId(req, queryClubId, true)!;
     return this.withdrawalsService.deleteBankAccount(effectiveClubId, id);
   }
 
@@ -183,7 +214,14 @@ export class WithdrawalsController {
   }
 
   @Post('resolve-account')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.MANAGER,
+    UserRole.STAFF,
+  )
   resolveAccount(@Request() req: any, @Body() dto: ResolveAccountDto) {
-    return this.withdrawalsService.resolveAccount(dto, req.user?.clubId);
+    const effectiveClubId = this.resolveScopedClubId(req, undefined, false);
+    return this.withdrawalsService.resolveAccount(dto, effectiveClubId);
   }
 }

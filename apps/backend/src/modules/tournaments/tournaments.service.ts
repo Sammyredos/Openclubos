@@ -67,6 +67,13 @@ const BANNER_PERMUTATION = [
   13, 17,
 ];
 
+type TournamentActor = {
+  id?: string;
+  userId?: string;
+  role?: UserRole | string;
+  clubId?: string | null;
+};
+
 @Injectable()
 export class TournamentsService implements OnModuleInit {
   private readonly operationLocks = new Map<string, Promise<any>>();
@@ -78,6 +85,59 @@ export class TournamentsService implements OnModuleInit {
     private jobsService: JobsService,
     private sendchampService: SendchampService,
   ) {}
+
+  private normalizeActor(
+    actorOrRole?: UserRole | TournamentActor,
+  ): TournamentActor | undefined {
+    if (!actorOrRole) return undefined;
+    if (typeof actorOrRole === 'string') {
+      return { role: actorOrRole };
+    }
+    return actorOrRole;
+  }
+
+  private assertManageRole(actor?: TournamentActor) {
+    if (!actor) return;
+    if (
+      actor.role !== UserRole.SUPER_ADMIN &&
+      actor.role !== UserRole.CLUB_ADMIN
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to manage tournaments.',
+      );
+    }
+  }
+
+  private assertTournamentTenantAccess(
+    tournamentClubId: string,
+    actor?: TournamentActor,
+  ) {
+    if (!actor) return;
+    this.assertManageRole(actor);
+    if (actor.role === UserRole.CLUB_ADMIN) {
+      if (!actor.clubId || tournamentClubId !== actor.clubId) {
+        throw new ForbiddenException(
+          'You do not have access to this tournament.',
+        );
+      }
+    }
+  }
+
+  private async assertTournamentOwnershipById(
+    tournamentId: string,
+    actor?: TournamentActor,
+  ) {
+    if (!actor) return;
+    this.assertManageRole(actor);
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, clubId: true },
+    });
+    if (!tournament) {
+      throw new NotFoundException('Tournament not found');
+    }
+    this.assertTournamentTenantAccess(tournament.clubId, actor);
+  }
 
   private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.operationLocks.get(key) || Promise.resolve();
@@ -131,7 +191,25 @@ export class TournamentsService implements OnModuleInit {
     }
   }
 
-  async create(dto: CreateTournamentDto) {
+  async create(dto: CreateTournamentDto, actor?: TournamentActor) {
+    let effectiveClubId = dto.clubId;
+    if (actor) {
+      this.assertManageRole(actor);
+      if (actor.role === UserRole.CLUB_ADMIN) {
+        if (!actor.clubId) {
+          throw new ForbiddenException(
+            'You must belong to a club to create tournaments.',
+          );
+        }
+        if (dto.clubId && dto.clubId !== actor.clubId) {
+          throw new ForbiddenException(
+            'You cannot create tournaments for another club.',
+          );
+        }
+        effectiveClubId = actor.clubId;
+      }
+    }
+
     const formattedName = toTitleCase(dto.name);
     const existing = await this.prisma.tournament.findFirst({
       where: {
@@ -161,7 +239,7 @@ export class TournamentsService implements OnModuleInit {
       venue: dto.venue ?? null,
       location: dto.location ?? null,
       // Club / Course
-      clubId: dto.clubId,
+      clubId: effectiveClubId,
       courseId: dto.courseId,
       // Dates
       startDate: new Date(dto.startDate),
@@ -194,7 +272,7 @@ export class TournamentsService implements OnModuleInit {
       maxPlayersPerGroup: dto.maxPlayersPerGroup ?? 4,
       enableWaitlist: dto.enableWaitlist ?? false,
       // Payments
-      requiresPayment: dto.requiresPayment ?? false,
+      requiresPayment: dto.requiresPayment ?? (dto.entryFee ? Number(dto.entryFee) > 0 : false),
       entryFee: dto.entryFee ?? null,
       currency: dto.currency ?? 'NGN',
       paymentDeadline: dto.paymentDeadline
@@ -545,7 +623,13 @@ export class TournamentsService implements OnModuleInit {
     }
   }
 
-  async update(id: string, dto: UpdateTournamentDto, userRole?: UserRole) {
+  async update(
+    id: string,
+    dto: UpdateTournamentDto,
+    actorOrRole?: UserRole | TournamentActor,
+  ) {
+    const actor = this.normalizeActor(actorOrRole);
+    this.assertManageRole(actor);
     // Manually map fields to ensure we don't pass unexpected fields to Prisma
     // and to handle date conversions safely.
     const data: any = {};
@@ -598,8 +682,11 @@ export class TournamentsService implements OnModuleInit {
     if (dto.cutAfterRound !== undefined) data.cutAfterRound = dto.cutAfterRound;
     if (dto.cutLine !== undefined) data.cutLine = dto.cutLine;
 
-    if (dto.requiresPayment !== undefined)
+    if (dto.requiresPayment !== undefined) {
       data.requiresPayment = dto.requiresPayment;
+    } else if (dto.entryFee !== undefined) {
+      data.requiresPayment = Number(dto.entryFee) > 0;
+    }
     if (dto.entryFee !== undefined) data.entryFee = dto.entryFee;
     if (dto.currency !== undefined) data.currency = dto.currency;
     if (dto.paymentDeadline !== undefined)
@@ -636,8 +723,10 @@ export class TournamentsService implements OnModuleInit {
       throw new NotFoundException('Tournament not found');
     }
 
+    this.assertTournamentTenantAccess(existing.clubId, actor);
+
     // Role-based restrictions: Location and host venue can only be modified by SUPER_ADMIN on an already created tournament
-    const isSuperAdmin = userRole === UserRole.SUPER_ADMIN;
+    const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
     if (!isSuperAdmin) {
       const isAttemptingVenueChange =
         dto.venue !== undefined && dto.venue !== existing.venue;
@@ -852,7 +941,12 @@ export class TournamentsService implements OnModuleInit {
     }
   }
 
-  async toggleFeatured(id: string, isFeatured: boolean) {
+  async toggleFeatured(
+    id: string,
+    isFeatured: boolean,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(id, actor);
     const tournament = await this.prisma.tournament.update({
       where: { id },
       data: { isFeatured },
@@ -867,7 +961,8 @@ export class TournamentsService implements OnModuleInit {
     return tournament;
   }
 
-  async remove(id: string) {
+  async remove(id: string, actor?: TournamentActor) {
+    this.assertManageRole(actor);
     // Check tournament exists first
     const tournament = await this.prisma.tournament.findUnique({
       where: { id },
@@ -875,6 +970,7 @@ export class TournamentsService implements OnModuleInit {
     if (!tournament) {
       throw new NotFoundException('Tournament not found');
     }
+    this.assertTournamentTenantAccess(tournament.clubId, actor);
 
     // Permanently delete all related records to avoid foreign key constraint violations,
     // then delete the tournament itself (hard/permanent delete).
@@ -1115,7 +1211,12 @@ export class TournamentsService implements OnModuleInit {
     return trimmed;
   }
 
-  async publishGroupingsEmail(tournamentId: string, dto: any) {
+  async publishGroupingsEmail(
+    tournamentId: string,
+    dto: any,
+    actor?: TournamentActor,
+  ) {
+    this.assertManageRole(actor);
     const dayNumber = dto.day || 1;
     const lockKey = `publish-groupings-email:${tournamentId}:${dayNumber}`;
     const emailTypeKey = `TEE_TIME_DAY_${dayNumber}`;
@@ -1127,6 +1228,7 @@ export class TournamentsService implements OnModuleInit {
       });
 
       if (!tournament) throw new NotFoundException('Tournament not found');
+      this.assertTournamentTenantAccess(tournament.clubId, actor);
 
       // Database idempotency check via TournamentEmailLog within 60-second window
       const recentLog = await this.prisma.tournamentEmailLog.findFirst({
@@ -1222,7 +1324,12 @@ export class TournamentsService implements OnModuleInit {
     });
   }
 
-  async publishGroupingsWhatsApp(tournamentId: string, dto: any) {
+  async publishGroupingsWhatsApp(
+    tournamentId: string,
+    dto: any,
+    actor?: TournamentActor,
+  ) {
+    this.assertManageRole(actor);
     const dayNumber = dto.day || 1;
     const lockKey = `publish-groupings-whatsapp:${tournamentId}:${dayNumber}`;
     const logTypeKey = `WHATSAPP_DAY_${dayNumber}`;
@@ -1234,6 +1341,7 @@ export class TournamentsService implements OnModuleInit {
       });
 
       if (!tournament) throw new NotFoundException('Tournament not found');
+      this.assertTournamentTenantAccess(tournament.clubId, actor);
 
       // Database idempotency check via TournamentEmailLog within 60-second window
       const recentLog = await this.prisma.tournamentEmailLog.findFirst({
@@ -1355,7 +1463,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
    * Calculates standings, applies Top N and ties threshold, updates Registration.madeCut in Postgres,
    * dispatches player notification jobs, and records an immutable AuditLog entry.
    */
-  async applyCut(tournamentId: string) {
+  async applyCut(tournamentId: string, actor?: TournamentActor) {
+    this.assertManageRole(actor);
     return this.withLock(`apply-cut:${tournamentId}`, async () => {
       const tournament = await this.prisma.tournament.findUnique({
         where: { id: tournamentId },
@@ -1372,6 +1481,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       if (!tournament) {
         throw new NotFoundException('Tournament not found');
       }
+      this.assertTournamentTenantAccess(tournament.clubId, actor);
 
       if (!tournament.enableCut || !tournament.cutLine) {
         throw new ConflictException(
@@ -1651,7 +1761,12 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     };
   }
 
-  async clearGroupings(tournamentId: string, day: number) {
+  async clearGroupings(
+    tournamentId: string,
+    day: number,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
       await this.prisma.group.deleteMany({
         where: { tournamentId, day },
@@ -1664,8 +1779,17 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     tournamentId: string,
     groupId: string,
     dto: { name?: string; startTime?: string; day: number },
+    actor?: TournamentActor,
   ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${dto.day}`, async () => {
+      const group = await this.prisma.group.findFirst({
+        where: { id: groupId, tournamentId },
+        select: { id: true },
+      });
+      if (!group) {
+        throw new NotFoundException('Group not found in tournament');
+      }
       await this.prisma.group.update({
         where: { id: groupId },
         data: {
@@ -1682,8 +1806,26 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     registrationId: string,
     targetGroupId: string | null,
     day: number,
+    actor?: TournamentActor,
   ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
+      const registration = await this.prisma.registration.findFirst({
+        where: { id: registrationId, tournamentId },
+        select: { id: true },
+      });
+      if (!registration) {
+        throw new NotFoundException('Registration not found in tournament');
+      }
+      if (targetGroupId) {
+        const targetGroup = await this.prisma.group.findFirst({
+          where: { id: targetGroupId, tournamentId },
+          select: { id: true },
+        });
+        if (!targetGroup) {
+          throw new NotFoundException('Target group not found in tournament');
+        }
+      }
       // Delete from current groups on this day
       await this.prisma.groupPlayer.deleteMany({
         where: {
@@ -1708,7 +1850,13 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     });
   }
 
-  async generateGroupings(tournamentId: string, day: number, rule: string) {
+  async generateGroupings(
+    tournamentId: string,
+    day: number,
+    rule: string,
+    actor?: TournamentActor,
+  ) {
+    await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
       if (rule === 'MANUAL_EMPTY') {
         const currentGroups = await this.prisma.group.findMany({

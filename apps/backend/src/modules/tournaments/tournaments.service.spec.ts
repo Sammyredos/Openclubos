@@ -428,5 +428,118 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
       expect(mockPrisma.userReport.update).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('TournamentsService role & tenant ownership authorization', () => {
+    it('blocks CLUB_ADMIN from creating a tournament for another club', async () => {
+      const mockPrisma: any = {
+        tournament: { findFirst: jest.fn(), create: jest.fn() },
+      };
+      const service = new TournamentsService(
+        mockPrisma,
+        { invalidatePattern: jest.fn() } as any,
+        { queueEmailBulk: jest.fn() } as any,
+        {} as any,
+      );
+
+      await expect(
+        service.create(
+          {
+            name: 'Club B Classic',
+            clubId: 'club-B',
+            courseId: 'course-1',
+            startDate: '2026-12-10T08:00:00.000Z',
+          } as any,
+          { role: 'CLUB_ADMIN', clubId: 'club-A' },
+        ),
+      ).rejects.toThrow('You cannot create tournaments for another club.');
+    });
+
+    it('blocks cross-tenant update, remove, toggleFeatured, applyCut, and grouping mutations for CLUB_ADMIN of another club', async () => {
+      const mockPrisma: any = {
+        tournament: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 't-1',
+            clubId: 'club-A',
+            name: 'Club A Open',
+            startDate: new Date('2026-12-10T08:00:00.000Z'),
+            status: 'DRAFT',
+            enableCut: true,
+            cutLine: 2,
+            registrations: [],
+          }),
+          update: jest.fn(),
+          delete: jest.fn(),
+        },
+        group: { findFirst: jest.fn(), update: jest.fn(), deleteMany: jest.fn() },
+        registration: { findFirst: jest.fn() },
+      };
+      const service = new TournamentsService(
+        mockPrisma,
+        { invalidatePattern: jest.fn() } as any,
+        { queueEmailBulk: jest.fn() } as any,
+        {} as any,
+      );
+
+      const attacker = { role: 'CLUB_ADMIN', clubId: 'club-B' };
+      const nonAdmin = { role: 'PLAYER', clubId: 'club-A' };
+
+      for (const actor of [attacker, nonAdmin]) {
+        await expect(
+          service.update('t-1', { name: 'Hijacked' } as any, actor),
+        ).rejects.toThrow();
+        await expect(service.remove('t-1', actor)).rejects.toThrow();
+        await expect(service.toggleFeatured('t-1', true, actor)).rejects.toThrow();
+        await expect(service.applyCut('t-1', actor)).rejects.toThrow();
+        await expect(service.clearGroupings('t-1', 1, actor)).rejects.toThrow();
+        await expect(
+          service.updateGroupingTime('t-1', 'g-1', { day: 1, name: 'Flight 1' }, actor),
+        ).rejects.toThrow();
+        await expect(
+          service.movePlayerInGroupings('t-1', 'r-1', 'g-1', 1, actor),
+        ).rejects.toThrow();
+        await expect(
+          service.generateGroupings('t-1', 1, 'RANDOM', actor),
+        ).rejects.toThrow();
+        await expect(
+          service.publishGroupingsEmail('t-1', { day: 1, groups: [] }, actor),
+        ).rejects.toThrow();
+        await expect(
+          service.publishGroupingsWhatsApp('t-1', { day: 1, groups: [] }, actor),
+        ).rejects.toThrow();
+      }
+
+      expect(mockPrisma.tournament.update).not.toHaveBeenCalled();
+      expect(mockPrisma.tournament.delete).not.toHaveBeenCalled();
+      expect(mockPrisma.group.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects movePlayerInGroupings and updateGroupingTime when group or registration belongs to a different tournament', async () => {
+      const mockPrisma: any = {
+        tournament: {
+          findUnique: jest.fn().mockResolvedValue({ id: 't-A', clubId: 'club-A' }),
+        },
+        group: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
+        registration: { findFirst: jest.fn().mockResolvedValue(null) },
+        groupPlayer: { deleteMany: jest.fn(), create: jest.fn() },
+      };
+      const service = new TournamentsService(
+        mockPrisma,
+        { invalidatePattern: jest.fn() } as any,
+        { queueEmailBulk: jest.fn() } as any,
+        {} as any,
+      );
+      const owner = { role: 'CLUB_ADMIN', clubId: 'club-A' };
+
+      await expect(
+        service.updateGroupingTime('t-A', 'foreign-group', { day: 1, name: 'F1' }, owner),
+      ).rejects.toThrow('Group not found in tournament');
+      expect(mockPrisma.group.update).not.toHaveBeenCalled();
+
+      await expect(
+        service.movePlayerInGroupings('t-A', 'foreign-reg', 'g-A', 1, owner),
+      ).rejects.toThrow('Registration not found in tournament');
+      expect(mockPrisma.groupPlayer.deleteMany).not.toHaveBeenCalled();
+    });
+  });
 });
 

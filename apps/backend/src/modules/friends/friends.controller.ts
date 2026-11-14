@@ -161,8 +161,8 @@ export class FriendsController {
   }
 
   @Get('online')
-  async getOnlineUsers() {
-    return this.friendsService.getOnlineUsers();
+  async getOnlineUsers(@Request() req: any) {
+    return this.friendsService.getOnlineUsers(req.user);
   }
 
   @Get()

@@ -1,8 +1,16 @@
 import * as crypto from 'crypto';
+import * as path from 'path';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
+const MIME_EXTENSIONS: Record<string, string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
+};
 
 @Injectable()
 export class UploadsService {
@@ -29,18 +37,14 @@ export class UploadsService {
   }
 
   async getPresignedUrl(filename: string, contentType: string) {
-    const ALLOWED_TYPES = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'application/pdf',
-    ];
-    if (!ALLOWED_TYPES.includes(contentType)) {
+    const allowedExtensions = MIME_EXTENSIONS[contentType];
+    if (!allowedExtensions) {
       throw new BadRequestException('Invalid file type');
     }
 
+    const safeFilename = this.sanitizeFilename(filename, allowedExtensions);
     const uniqueId = crypto.randomBytes(16).toString('hex');
-    const key = `uploads/${uniqueId}-${filename}`;
+    const key = `uploads/${uniqueId}-${safeFilename}`;
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
@@ -56,5 +60,38 @@ export class UploadsService {
       : `${this.s3Client.config.endpoint}/${this.bucket}/${key}`;
 
     return { uploadUrl, publicUrl };
+  }
+
+  private sanitizeFilename(
+    rawFilename: string,
+    allowedExtensions: string[],
+  ): string {
+    if (
+      typeof rawFilename !== 'string' ||
+      rawFilename.trim().length === 0 ||
+      rawFilename.includes('\0') ||
+      rawFilename.includes('/') ||
+      rawFilename.includes('\\') ||
+      rawFilename.includes('..')
+    ) {
+      throw new BadRequestException('Invalid filename');
+    }
+
+    const cleaned = rawFilename.trim().replace(/^\.+/, '');
+    const ext = path.posix.extname(cleaned).toLowerCase();
+    if (ext && !allowedExtensions.includes(ext)) {
+      throw new BadRequestException('File extension does not match contentType');
+    }
+
+    const effectiveExt = ext || allowedExtensions[0];
+    const stemRaw = ext ? cleaned.slice(0, cleaned.length - ext.length) : cleaned;
+    const safeStem =
+      stemRaw
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 100) || 'file';
+
+    return `${safeStem}${effectiveExt}`;
   }
 }

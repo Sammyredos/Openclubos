@@ -919,55 +919,60 @@ export class WithdrawalsService {
     id: string,
     dto: UpdateBankAccountDto,
   ) {
-    const account = await this.prisma.clubBankAccount.findFirst({
-      where: { id, clubId },
-    });
-    if (!account) {
-      throw new NotFoundException('Bank account not found.');
+    if (!clubId) {
+      throw new BadRequestException('clubId is required.');
     }
 
-    if (dto.isDefault) {
-      await this.prisma.clubBankAccount.updateMany({
-        where: { clubId },
-        data: { isDefault: false },
+    return this.withLock(`bank:${clubId}`, async () => {
+      const account = await this.prisma.clubBankAccount.findFirst({
+        where: { id, clubId },
       });
-    }
+      if (!account) {
+        throw new NotFoundException('Bank account not found.');
+      }
 
-    const updated = await this.prisma.clubBankAccount.update({
-      where: { id },
-      data: {
-        bankName: dto.bankName?.trim() || account.bankName,
-        accountNumber: dto.accountNumber?.trim() || account.accountNumber,
-        accountName: dto.accountName?.trim() || account.accountName,
-        isDefault: dto.isDefault ?? account.isDefault,
-      },
+      if (dto.isDefault) {
+        await this.prisma.clubBankAccount.updateMany({
+          where: { clubId },
+          data: { isDefault: false },
+        });
+      }
+
+      const updated = await this.prisma.clubBankAccount.update({
+        where: { id },
+        data: {
+          bankName: dto.bankName?.trim() || account.bankName,
+          accountNumber: dto.accountNumber?.trim() || account.accountNumber,
+          accountName: dto.accountName?.trim() || account.accountName,
+          isDefault: dto.isDefault ?? account.isDefault,
+        },
+      });
+
+      return updated;
     });
-
-    return updated;
   }
 
   /**
    * Deletes a bank account.
    */
   async deleteBankAccount(clubId: string | undefined, id: string) {
-    const where: any = { id };
-    if (clubId) {
-      where.clubId = clubId;
-    }
-    const account = await this.prisma.clubBankAccount.findFirst({
-      where,
-    });
-    if (!account) {
-      throw new NotFoundException('Bank account not found.');
+    if (!clubId) {
+      throw new BadRequestException('clubId is required to delete a bank account.');
     }
 
-    await this.prisma.clubBankAccount.delete({ where: { id } });
+    return this.withLock(`bank:${clubId}`, async () => {
+      const account = await this.prisma.clubBankAccount.findFirst({
+        where: { id, clubId },
+      });
+      if (!account) {
+        throw new NotFoundException('Bank account not found.');
+      }
 
-    const targetClubId = clubId || account.clubId;
-    if (targetClubId) {
+      await this.prisma.clubBankAccount.delete({ where: { id } });
+
       // If deleted account was default, set another account as default if available
       const remaining = await this.prisma.clubBankAccount.findMany({
-        where: { clubId: targetClubId },
+        where: { clubId },
       });
       if (remaining.length > 0 && !remaining.some((a: any) => a.isDefault)) {
         await this.prisma.clubBankAccount.update({
@@ -975,9 +980,9 @@ export class WithdrawalsService {
           data: { isDefault: true },
         });
       }
-    }
 
-    return { success: true };
+      return { success: true };
+    });
   }
 
   /**

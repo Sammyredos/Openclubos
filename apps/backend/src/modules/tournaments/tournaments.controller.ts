@@ -32,22 +32,26 @@ export class TournamentsController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  create(@Body() createTournamentDto: CreateTournamentDto) {
-    return this.tournamentsService.create(createTournamentDto);
+  create(@Request() req: any, @Body() createTournamentDto: CreateTournamentDto) {
+    return this.tournamentsService.create(createTournamentDto, req.user);
   }
 
   @Get('check-name')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   async checkName(
+    @Request() req: any,
     @Query('name') name: string,
     @Query('excludeId') excludeId?: string,
     @Query('clubId') clubId?: string,
   ) {
     if (!name || !name.trim()) return { isUnique: false };
+    const effectiveClubId =
+      req.user?.role === UserRole.SUPER_ADMIN ? clubId : req.user?.clubId;
     const isUnique = await this.tournamentsService.checkName(
       name.trim(),
       excludeId,
-      clubId,
+      effectiveClubId,
     );
     return { isUnique };
   }
@@ -144,10 +148,15 @@ export class TournamentsController {
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   @AuditLog('Tournament', 'UPDATE')
   async toggleFeatured(
+    @Request() req: any,
     @Param('id') id: string,
     @Body('isFeatured') isFeatured: boolean,
   ) {
-    return this.tournamentsService.toggleFeatured(id, Boolean(isFeatured));
+    return this.tournamentsService.toggleFeatured(
+      id,
+      Boolean(isFeatured),
+      req.user,
+    );
   }
 
   @Get(':id')
@@ -158,6 +167,7 @@ export class TournamentsController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   @AuditLog('Tournament', 'UPDATE')
   async update(
     @Request() req: any,
@@ -167,7 +177,7 @@ export class TournamentsController {
     return this.tournamentsService.update(
       id,
       updateTournamentDto,
-      req.user?.role,
+      req.user,
     );
   }
 
@@ -179,7 +189,7 @@ export class TournamentsController {
     @Param('id') id: string,
     @Body() dto: any,
   ) {
-    return this.tournamentsService.publishGroupingsEmail(id, dto);
+    return this.tournamentsService.publishGroupingsEmail(id, dto, req.user);
   }
 
   @Post(':id/groupings/whatsapp')
@@ -190,7 +200,7 @@ export class TournamentsController {
     @Param('id') id: string,
     @Body() dto: any,
   ) {
-    return this.tournamentsService.publishGroupingsWhatsApp(id, dto);
+    return this.tournamentsService.publishGroupingsWhatsApp(id, dto, req.user);
   }
 
   @Get(':id/groupings')
@@ -207,6 +217,7 @@ export class TournamentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   async movePlayerInGroupings(
+    @Request() req: any,
     @Param('id') id: string,
     @Body()
     dto: { registrationId: string; targetGroupId: string | null; day: number },
@@ -216,6 +227,7 @@ export class TournamentsController {
       dto.registrationId,
       dto.targetGroupId,
       dto.day,
+      req.user,
     );
   }
 
@@ -223,6 +235,7 @@ export class TournamentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   async generateGroupings(
+    @Request() req: any,
     @Param('id') id: string,
     @Query('day') day?: string,
     @Body('rule') rule?: string,
@@ -231,6 +244,7 @@ export class TournamentsController {
       id,
       day ? parseInt(day, 10) : 1,
       rule || 'RANDOM',
+      req.user,
     );
   }
 
@@ -238,28 +252,40 @@ export class TournamentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   async updateGroupingTime(
+    @Request() req: any,
     @Param('id') id: string,
     @Param('groupId') groupId: string,
     @Body() dto: { name?: string; startTime?: string; day: number },
   ) {
-    return this.tournamentsService.updateGroupingTime(id, groupId, dto);
+    return this.tournamentsService.updateGroupingTime(
+      id,
+      groupId,
+      dto,
+      req.user,
+    );
   }
 
   @Delete(':id/groupings')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  async clearGroupings(@Param('id') id: string, @Query('day') day?: string) {
+  async clearGroupings(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Query('day') day?: string,
+  ) {
     return this.tournamentsService.clearGroupings(
       id,
       day ? parseInt(day, 10) : 1,
+      req.user,
     );
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   @AuditLog('Tournament', 'DELETE')
   async remove(@Request() req: any, @Param('id') id: string) {
-    return this.tournamentsService.remove(id);
+    return this.tournamentsService.remove(id, req.user);
   }
 
   @Post(':id/apply-cut')
@@ -267,6 +293,6 @@ export class TournamentsController {
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   @AuditLog('Tournament', 'APPLY_CUT')
   async applyCut(@Request() req: any, @Param('id') id: string) {
-    return this.tournamentsService.applyCut(id);
+    return this.tournamentsService.applyCut(id, req.user);
   }
 }

@@ -172,6 +172,37 @@ describe('ClubGuard', () => {
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
       expect(prisma.tournament.findUnique).not.toHaveBeenCalled();
     });
+
+    it('blocks MANAGER from reading or modifying another club on ClubsController and TournamentsController', async () => {
+      jwtService.verify.mockReturnValue({
+        sub: 'm1',
+        role: 'MANAGER',
+        clubId: 'club-A',
+      });
+
+      const otherClubCtx = createContext(
+        'ClubsController',
+        req({ method: 'GET', params: { id: 'club-B' } }),
+      );
+      await expect(guard.canActivate(otherClubCtx)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      prisma.tournament.findUnique.mockResolvedValue({ clubId: 'club-B' });
+      const otherTourneyCtx = createContext(
+        'TournamentsController',
+        req({ method: 'PATCH', params: { id: 't-other' } }),
+      );
+      await expect(guard.canActivate(otherTourneyCtx)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      const ownClubCtx = createContext(
+        'ClubsController',
+        req({ method: 'GET', params: { id: 'club-A' } }),
+      );
+      await expect(guard.canActivate(ownClubCtx)).resolves.toBe(true);
+    });
   });
 
   describe('CLUB_ADMIN POST (create)', () => {
@@ -213,6 +244,24 @@ describe('ClubGuard', () => {
       const ctx = createContext(
         'TournamentsController',
         req({ method: 'PATCH', params: { id: 't1' } }),
+      );
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    });
+
+    it('blocks POST to an :id action route when resource belongs to another club', async () => {
+      prisma.tournament.findUnique.mockResolvedValue({ clubId: 'club-B' });
+      const ctx = createContext(
+        'TournamentsController',
+        req({ method: 'POST', params: { id: 't1' }, body: {} }),
+      );
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('allows POST to an :id action route when resource belongs to their own club', async () => {
+      prisma.tournament.findUnique.mockResolvedValue({ clubId: 'club-A' });
+      const ctx = createContext(
+        'TournamentsController',
+        req({ method: 'POST', params: { id: 't1' }, body: {} }),
       );
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
     });

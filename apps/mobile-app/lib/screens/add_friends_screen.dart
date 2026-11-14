@@ -1400,102 +1400,93 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
   }
 
   Widget _buildShareInviteLinkCard(BuildContext context, [List<Map<String, dynamic>>? allRealCompetitors]) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+    return CustomPaint(
+      painter: DashedBorderPainter(
+        color: const Color(0xFF009A60),
+        strokeWidth: 1.8,
+        borderRadius: 16,
       ),
-      child: CustomPaint(
-        painter: DashedBorderPainter(
-          color: const Color(0xFF009A60),
-          strokeWidth: 1.6,
-          radius: 16.0,
-          dashWidth: 6.0,
-          dashSpace: 4.0,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Column(
-            children: [
-              // Centered Squircle Badge with tap to open QR Code
-              GestureDetector(
-                onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.qr_code_2_rounded, size: 24, color: Color(0xFF009A60)),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF7EE),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFC6F0DB)),
+                ),
+                child: const Center(
+                  child: Icon(Icons.qr_code_2_rounded, size: 20, color: Color(0xFF009A60)),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Centered Title
-              Text(
-                'Connect via QR Code',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                ),
-                textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Course QR Connect',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF0F172A),
+                letterSpacing: -0.2,
               ),
-              const SizedBox(height: 4),
-
-              // Centered Subtitle
-              Text(
-                'Scan or share your unique golfer QR code to connect instantly on the course',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
-                ),
-                textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Scan or present to pair with players on the green',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w400,
+                color: const Color(0xFF64748B),
+                height: 1.3,
               ),
-              const SizedBox(height: 16),
-
-              // Dedicated QR Code Button
-              GestureDetector(
-                onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF009A60),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.qr_code_rounded, size: 16, color: Colors.white),
-                      const SizedBox(width: 8),
-                      Text(
-                        'My QR Code & Scanner',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 8.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF009A60),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.qr_code_2_rounded, size: 15, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Open QR Scanner',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

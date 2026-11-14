@@ -1,4 +1,14 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { CreateScoreDto } from './dto/create-score.dto';
+import { OverrideScoreDto } from './dto/override-score.dto';
 import { ScoresService } from './scores.service';
 
 describe('ScoresService', () => {
@@ -24,6 +34,9 @@ describe('ScoresService', () => {
       },
       group: {
         findUnique: jest.fn(),
+      },
+      groupPlayer: {
+        findFirst: jest.fn(),
       },
       registration: {
         findUnique: jest.fn(),
@@ -340,7 +353,25 @@ describe('ScoresService', () => {
       mockPrisma.group.findUnique.mockResolvedValue({
         id: 'group-1',
         tournamentId: 't-123',
+        tournament: {
+          id: 't-123',
+          clubId: 'club-1',
+          courseId: 'course-1',
+        },
       });
+
+      mockPrisma.groupPlayer.findFirst.mockImplementation(
+        async ({ where }: any) => {
+          const requestedUserId = where?.registration?.userId;
+          if (!requestedUserId && where?.registrationId === 'reg-1') {
+            return { id: 'gp-player' };
+          }
+          if (requestedUserId === 'marker-999' || requestedUserId === 'u-456') {
+            return { id: 'gp-marker' };
+          }
+          return null;
+        },
+      );
 
       mockPrisma.registration.findUnique.mockResolvedValue({
         id: 'reg-1',
@@ -537,6 +568,327 @@ describe('ScoresService', () => {
       const verification = await service.verifyScorecard('t-123', 'u-456', 'group-1');
       expect(verification.valid).toBe(true);
       expect(verification.totalHolesVerified).toBe(2);
+    });
+  });
+
+  describe('Security: Bounds, Self-Confirmation & Cross-Club Override', () => {
+    const holesById: Record<string, any> = {
+      'hole-1': {
+        id: 'hole-1',
+        number: 1,
+        par: 4,
+        courseId: 'course-1',
+        course: { id: 'course-1' },
+      },
+      'hole-other-course': {
+        id: 'hole-other-course',
+        number: 1,
+        par: 4,
+        courseId: 'course-999',
+        course: { id: 'course-999' },
+      },
+    };
+
+    let storedScores: any[];
+
+    beforeEach(() => {
+      storedScores = [];
+
+      mockPrisma.group.findUnique.mockResolvedValue({
+        id: 'group-1',
+        tournamentId: 't-123',
+        tournament: {
+          id: 't-123',
+          clubId: 'club-1',
+          courseId: 'course-1',
+        },
+      });
+
+      mockPrisma.registration.findUnique.mockResolvedValue({
+        id: 'reg-1',
+        status: 'APPROVED',
+      });
+
+      mockPrisma.groupPlayer.findFirst.mockImplementation(
+        async ({ where }: any) => {
+          const reqUserId = where?.registration?.userId;
+          if (!reqUserId && where?.registrationId === 'reg-1') {
+            return { id: 'gp-player' };
+          }
+          if (reqUserId === 'marker-partner') {
+            return { id: 'gp-marker' };
+          }
+          return null;
+        },
+      );
+
+      mockPrisma.hole.findUnique.mockImplementation(async ({ where }: any) => {
+        return holesById[where.id] || null;
+      });
+
+      mockPrisma.score.findFirst.mockImplementation(async ({ where }: any) => {
+        return (
+          storedScores.find(
+            (s) =>
+              s.userId === where.userId &&
+              s.holeId === where.holeId &&
+              (s.groupId ?? null) === (where.groupId ?? null),
+          ) || null
+        );
+      });
+
+      mockPrisma.score.findUnique.mockImplementation(async ({ where }: any) => {
+        const found = storedScores.find((s) => s.id === where.id);
+        if (!found) return null;
+        return {
+          ...found,
+          user: { clubId: 'club-1' },
+          group: found.groupId
+            ? {
+                id: found.groupId,
+                tournamentId: 't-123',
+                tournament: { id: 't-123', clubId: 'club-1' },
+              }
+            : null,
+          hole: holesById[found.holeId],
+        };
+      });
+
+      mockPrisma.score.create.mockImplementation(async ({ data }: any) => {
+        const created = { id: `score-${storedScores.length + 1}`, ...data };
+        storedScores.push(created);
+        return created;
+      });
+
+      mockPrisma.score.update.mockImplementation(async ({ where, data }: any) => {
+        const idx = storedScores.findIndex((s) => s.id === where.id);
+        if (idx >= 0) {
+          storedScores[idx] = { ...storedScores[idx], ...data };
+          return storedScores[idx];
+        }
+        return null;
+      });
+
+      mockPrisma.score.findMany.mockResolvedValue([]);
+    });
+
+    it('DTOs reject negative or out-of-range strokes, putts, and points', async () => {
+      const invalidCreate = plainToInstance(CreateScoreDto, {
+        strokes: -3,
+        putts: 25,
+        points: 15,
+        holeId: '550e8400-e29b-41d4-a716-446655440000',
+      });
+      const createErrors = await validate(invalidCreate);
+      const createProps = createErrors.map((e) => e.property);
+      expect(createProps).toEqual(
+        expect.arrayContaining(['strokes', 'putts', 'points']),
+      );
+
+      const invalidOverride = plainToInstance(OverrideScoreDto, {
+        strokes: 0,
+        putts: -1,
+        points: 99,
+      });
+      const overrideErrors = await validate(invalidOverride);
+      const overrideProps = overrideErrors.map((e) => e.property);
+      expect(overrideProps).toEqual(
+        expect.arrayContaining(['strokes', 'putts', 'points']),
+      );
+    });
+
+    it('rejects missing authentication, out-of-bounds strokes, putts > strokes, and wrong-course holes', async () => {
+      await expect(
+        service.upsertScore({ holeId: 'hole-1', strokes: 4 }, {}),
+      ).rejects.toThrow(UnauthorizedException);
+
+      const jwtPlayer = { id: 'u-player', role: 'PLAYER', clubId: 'club-1' };
+
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', strokes: 0 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', strokes: 3, putts: 4 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-other-course', groupId: 'group-1', strokes: 4 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('resolves JwtStrategy req.user.id and blocks unregistered, non-group, or cross-club score writes', async () => {
+      const jwtPlayer = { id: 'u-player', role: 'PLAYER', clubId: 'club-1' };
+      const score = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2 },
+        jwtPlayer,
+      );
+      expect(score.userId).toBe('u-player');
+
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', userId: 'victim-1', strokes: 4 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.registration.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', strokes: 4 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.groupPlayer.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', strokes: 4 },
+          jwtPlayer,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      const foreignClubAdmin = {
+        id: 'admin-club-2',
+        role: 'CLUB_ADMIN',
+        clubId: 'club-2',
+      };
+      await expect(
+        service.upsertScore(
+          { holeId: 'hole-1', groupId: 'group-1', userId: 'u-player', strokes: 3 },
+          foreignClubAdmin,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('blocks self-confirmation via req.user.id (and even SUPER_ADMIN self-confirm) plus unauthorized outsiders', async () => {
+      const jwtPlayer = { id: 'u-player', role: 'PLAYER', clubId: 'club-1' };
+      const score = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 4, putts: 2 },
+        jwtPlayer,
+      );
+
+      // Player using real JwtStrategy shape ({ id } without userId) cannot self-confirm
+      await expect(service.confirmScore(score.id, jwtPlayer)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      // Even SUPER_ADMIN owning the score cannot self-confirm
+      await expect(
+        service.confirmScore(score.id, { id: 'u-player', role: 'SUPER_ADMIN' }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Stranger not in group cannot confirm
+      await expect(
+        service.confirmScore(score.id, { id: 'outsider-99', role: 'PLAYER' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Foreign club admin cannot confirm
+      await expect(
+        service.confirmScore(score.id, {
+          id: 'admin-2',
+          role: 'CLUB_ADMIN',
+          clubId: 'club-2',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Fellow group member using { id } succeeds and writes markerId properly
+      mockPrisma.user.findUnique.mockResolvedValue({
+        email: 'player@club.test',
+        firstName: 'Sam',
+      });
+      const confirmed = await service.confirmScore(score.id, {
+        id: 'marker-partner',
+        role: 'PLAYER',
+      });
+      expect(confirmed.status).toBe('CONFIRMED');
+      expect(confirmed.markerId).toBe('marker-partner');
+    });
+
+    it('blocks cross-club adminOverride, unknown score IDs, bounds violations, and mass-assignment fields', async () => {
+      const jwtPlayer = { id: 'u-player', role: 'PLAYER', clubId: 'club-1' };
+      const score = await service.upsertScore(
+        { holeId: 'hole-1', groupId: 'group-1', strokes: 5, putts: 2 },
+        jwtPlayer,
+      );
+
+      await expect(
+        service.adminOverride(
+          'missing-score',
+          { strokes: 4 },
+          { id: 'super-1', role: 'SUPER_ADMIN' },
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      await expect(
+        service.adminOverride(
+          score.id,
+          { strokes: 3 },
+          { id: 'admin-club-2', role: 'CLUB_ADMIN', clubId: 'club-2' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.adminOverride(
+          score.id,
+          { strokes: -2 },
+          { id: 'admin-club-1', role: 'CLUB_ADMIN', clubId: 'club-1' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      const overridden = await service.adminOverride(
+        score.id,
+        {
+          strokes: 4,
+          reason: 'Scoring committee ruling',
+          userId: 'hijack-user',
+          holeId: 'hijack-hole',
+          integrityHash: 'forged-hash',
+          status: 'ENTERED',
+        } as any,
+        { id: 'admin-club-1', role: 'CLUB_ADMIN', clubId: 'club-1' },
+      );
+
+      expect(overridden.strokes).toBe(4);
+      expect(overridden.status).toBe('LOCKED');
+      expect(overridden.userId).toBe('u-player');
+      expect(overridden.holeId).toBe('hole-1');
+      expect(overridden.integrityHash).not.toBe('forged-hash');
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'SCORE_ADMIN_OVERRIDE',
+            resource: `Score:${score.id}`,
+            userId: 'admin-club-1',
+          }),
+        }),
+      );
+    });
+
+    it('strips player email PII from findByTournament and scopes verifyScorecard to tournamentId', async () => {
+      await service.findByTournament('t-123');
+      const findCall = mockPrisma.score.findMany.mock.calls[0][0];
+      expect(findCall.select.user.select.email).toBeUndefined();
+
+      mockPrisma.score.findMany.mockClear();
+      await service.verifyScorecard('t-123', 'u-player');
+      expect(mockPrisma.score.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: 'u-player',
+            group: { tournamentId: 't-123' },
+          },
+        }),
+      );
     });
   });
 });

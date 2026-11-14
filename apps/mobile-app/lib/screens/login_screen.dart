@@ -199,10 +199,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Text(
                       'Welcome Back',
                       style: TextStyle(
-                        fontSize: 28,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF111827),
-                        letterSpacing: -0.5,
+                        color: Color(0xFF0F172A),
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),
@@ -276,8 +276,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const Text(
                     'Email Address',
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                       letterSpacing: -0.2,
                     ),
@@ -316,8 +316,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const Text(
                     'Password',
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                       letterSpacing: -0.2,
                     ),

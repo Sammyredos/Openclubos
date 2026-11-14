@@ -114,7 +114,9 @@ class _ChatScreenState extends State<ChatScreen> {
   void _initSocket() async {
     try {
       final box = await Hive.openBox('auth');
-      final currentUserId = box.get('userId') ?? box.get('user')?['id'] ?? 'player-user';
+      final currentUserId = box.get('userId') ?? box.get('user')?['id'];
+      final token = box.get('accessToken') ?? box.get('token');
+      if (currentUserId == null || token == null) return;
       final rawBase = ApiClient.resolveBaseUrl();
       final socketUrl = rawBase.replaceAll(RegExp(r'/api/?$'), '');
 
@@ -126,16 +128,13 @@ class _ChatScreenState extends State<ChatScreen> {
             .enableReconnection()
             .setReconnectionAttempts(10)
             .setReconnectionDelay(1000)
-            .setQuery({'userId': currentUserId})
+            .setAuth({'token': token.toString()})
+            .setExtraHeaders({'Authorization': 'Bearer $token'})
             .build(),
       );
 
       s.onConnect((_) {
         s.emit('subscribe:user', {'userId': currentUserId});
-        final email = box.get('user')?['email']?.toString();
-        if (email != null && email.isNotEmpty) {
-          s.emit('subscribe:user', {'userId': email});
-        }
       });
 
       s.on('chat:message_received', _handleIncomingMessage);

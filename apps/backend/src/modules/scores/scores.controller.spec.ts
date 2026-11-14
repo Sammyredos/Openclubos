@@ -1,0 +1,70 @@
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { Test, TestingModule } from '@nestjs/testing';
+import { UserRole } from '@prisma/client';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { ROLES_KEY } from '../../common/guards/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { ScoresController } from './scores.controller';
+import { ScoresService } from './scores.service';
+
+describe('ScoresController', () => {
+  let controller: ScoresController;
+
+  const mockScoresService = {
+    upsertScore: jest.fn(),
+    confirmScore: jest.fn(),
+    adminOverride: jest.fn(),
+    findByGroup: jest.fn(),
+    getPublicLeaderboardData: jest.fn(),
+    findByTournament: jest.fn(),
+    verifyScorecard: jest.fn(),
+    forfeitTournamentRound: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [ScoresController],
+      providers: [{ provide: ScoresService, useValue: mockScoresService }],
+    }).compile();
+
+    controller = module.get<ScoresController>(ScoresController);
+  });
+
+  it('protects write and admin override handlers with JwtAuthGuard, RolesGuard, and @Roles', () => {
+    for (const methodName of [
+      'upsert',
+      'confirm',
+      'override',
+      'forfeitTournamentRound',
+    ] as const) {
+      const guards =
+        Reflect.getMetadata(GUARDS_METADATA, ScoresController.prototype[methodName]) ||
+        [];
+      expect(guards).toContain(JwtAuthGuard);
+      expect(guards).toContain(RolesGuard);
+    }
+
+    const overrideRoles = Reflect.getMetadata(
+      ROLES_KEY,
+      ScoresController.prototype.override,
+    );
+    expect(overrideRoles).toEqual([UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN]);
+  });
+
+  it('forwards authenticated req.user into adminOverride', async () => {
+    const req = {
+      user: { id: 'admin-1', role: UserRole.CLUB_ADMIN, clubId: 'club-1' },
+    };
+    const dto = { strokes: 4, reason: 'Rule 3.3 correction' };
+
+    await controller.override(req, 'score-1', dto);
+
+    expect(mockScoresService.adminOverride).toHaveBeenCalledWith(
+      'score-1',
+      dto,
+      req.user,
+    );
+  });
+});
+

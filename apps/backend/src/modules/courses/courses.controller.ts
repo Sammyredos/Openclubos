@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -12,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { SkipClubGuard } from '../../common/guards/club.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/guards/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -25,12 +25,14 @@ export class CoursesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  create(@Body() createCourseDto: CreateCourseDto) {
-    return this.coursesService.create(createCourseDto);
+  @Roles(UserRole.SUPER_ADMIN)
+  @SkipClubGuard()
+  create(@Request() req: any, @Body() createCourseDto: CreateCourseDto) {
+    return this.coursesService.create(createCourseDto, req.user);
   }
 
   @Get('public')
+  @SkipClubGuard()
   findAllPublic(@Query('skip') skip?: string, @Query('take') take?: string) {
     return this.coursesService.findAll({
       skip: skip ? parseInt(skip, 10) : undefined,
@@ -39,6 +41,7 @@ export class CoursesController {
   }
 
   @Get()
+  @SkipClubGuard()
   findAll(
     @Request() req: any,
     @Query('skip') skip?: string,
@@ -52,6 +55,8 @@ export class CoursesController {
 
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @SkipClubGuard()
   findAllPaged(
     @Request() req: any,
     @Query('skip') skip?: string,
@@ -72,21 +77,29 @@ export class CoursesController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  @SkipClubGuard()
   async findOne(@Request() req: any, @Param('id') id: string) {
     return this.coursesService.findOne(id);
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @SkipClubGuard()
   async update(
     @Request() req: any,
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
   ) {
-    return this.coursesService.update(id, updateCourseDto);
+    return this.coursesService.update(id, updateCourseDto, req.user);
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @SkipClubGuard()
   async remove(@Request() req: any, @Param('id') id: string) {
-    return this.coursesService.remove(id);
+    return this.coursesService.remove(id, req.user);
   }
 }

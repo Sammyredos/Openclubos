@@ -392,6 +392,37 @@ export default function MobilePreviewPage() {
     return formatted.substring(0, lastSpaceIndex) + "\u00A0" + formatted.substring(lastSpaceIndex + 1);
   };
 
+  const parseTournamentDateBadge = (t: { startDate?: string; dates?: string; date?: string; deadline?: string }, idx: number) => {
+    if (t.startDate) {
+      try {
+        const d = new Date(t.startDate);
+        if (!isNaN(d.getTime())) {
+          const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+          return { month: months[d.getMonth()], day: String(d.getDate()).padStart(2, "0") };
+        }
+      } catch { }
+    }
+    const dateStr = t.dates || t.date || t.deadline;
+    if (dateStr && dateStr !== "Upcoming" && dateStr !== "Open Entry") {
+      const parts = dateStr.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        const maybeDay = parts[1].replace(/[^0-9]/g, "");
+        if (maybeDay) {
+          return { month: parts[0].toUpperCase().slice(0, 3), day: maybeDay.padStart(2, "0") };
+        }
+        return { month: parts[0].toUpperCase().slice(0, 3), day: "15" };
+      }
+    }
+    const presets = [
+      { day: "15", month: "NOV" },
+      { day: "22", month: "NOV" },
+      { day: "29", month: "NOV" },
+      { day: "02", month: "DEC" },
+      { day: "18", month: "DEC" },
+    ];
+    return presets[idx % presets.length];
+  };
+
   const renderTournamentCardWatermark = (_tournamentId: string, _index: number) => {
     // Watermark background patterns removed for clean, solid card surfaces
     return null;
@@ -2518,23 +2549,23 @@ export default function MobilePreviewPage() {
         if (isTarget || isSender) {
           const friendToAdd = isTarget
             ? {
-                id: payload.senderId,
-                name: payload.senderName || "A golfer",
-                email: payload.senderEmail || "",
-                club: payload.senderClub || "",
-                handicap: payload.senderHcp || "0.0",
-                avatar: payload.senderAvatar || "",
-                profilePhoto: payload.senderAvatar || "",
-              }
+              id: payload.senderId,
+              name: payload.senderName || "A golfer",
+              email: payload.senderEmail || "",
+              club: payload.senderClub || "",
+              handicap: payload.senderHcp || "0.0",
+              avatar: payload.senderAvatar || "",
+              profilePhoto: payload.senderAvatar || "",
+            }
             : {
-                id: payload.targetId,
-                name: payload.targetName || "A golfer",
-                email: payload.targetEmail || "",
-                club: payload.targetClub || "",
-                handicap: payload.targetHcp || "0.0",
-                avatar: payload.targetAvatar || "",
-                profilePhoto: payload.targetAvatar || "",
-              };
+              id: payload.targetId,
+              name: payload.targetName || "A golfer",
+              email: payload.targetEmail || "",
+              club: payload.targetClub || "",
+              handicap: payload.targetHcp || "0.0",
+              avatar: payload.targetAvatar || "",
+              profilePhoto: payload.targetAvatar || "",
+            };
 
           setAcceptedFriendIds((prev) => (prev.includes(friendToAdd.id) ? prev : [...prev, friendToAdd.id]));
           setDbAcceptedFriends((prev) => {
@@ -2772,9 +2803,9 @@ export default function MobilePreviewPage() {
         const authToken =
           typeof window !== "undefined"
             ? localStorage.getItem("openclub_access_token") ||
-              localStorage.getItem("openclub_mobile_token") ||
-              localStorage.getItem("oc_token") ||
-              localStorage.getItem("accessToken")
+            localStorage.getItem("openclub_mobile_token") ||
+            localStorage.getItem("oc_token") ||
+            localStorage.getItem("accessToken")
             : null;
         const authFetchInit: RequestInit = {
           credentials: "include",
@@ -2867,8 +2898,8 @@ export default function MobilePreviewPage() {
       const currentUserHcp =
         authenticatedPlayer.handicap !== undefined && authenticatedPlayer.handicap !== null
           ? (typeof authenticatedPlayer.handicap === "number"
-              ? authenticatedPlayer.handicap.toFixed(1)
-              : String(authenticatedPlayer.handicap))
+            ? authenticatedPlayer.handicap.toFixed(1)
+            : String(authenticatedPlayer.handicap))
           : "0.0";
       const currentUserAvatar = authenticatedPlayer.avatar || (authenticatedPlayer as any).profilePhoto || "";
 
@@ -6027,18 +6058,21 @@ export default function MobilePreviewPage() {
         const data = await res.json().catch(() => null);
         if (Array.isArray(data) && data.length > 0) {
           const mapped: RealTournament[] = data.map((t: any, idx: number) => {
-            const isFree = t.requiresPayment === false || !t.entryFee || Number(t.entryFee) === 0;
+            const rawFee = Number(t.entryFee) || 0;
+            const hasPositiveFee = rawFee > 0;
+            const isFree = !hasPositiveFee || (t.requiresPayment === false && !t.entryFee);
             const symbol = getCurrencySymbol(t.currency);
             const rawPurse = (t.prizePool && Number(t.prizePool) > 0)
               ? Number(t.prizePool)
-              : (isFree ? 0 : Number(t.entryFee) * 50);
+              : (isFree ? 0 : rawFee * 50);
             const formattedPurse = rawPurse > 0
               ? `${symbol}${formatNumber(rawPurse)}`
-              : (isFree ? "—" : `${symbol}${formatNumber(Number(t.entryFee) * 50)}`);
-            const rawFee = Number(t.entryFee) || 0;
-            const formattedFee = formatTournamentFee(t.entryFee, t.currency, {
-              requiresPayment: t.requiresPayment !== false,
-            });
+              : (isFree ? "—" : `${symbol}${formatNumber(rawFee * 50)}`);
+            const formattedFee = hasPositiveFee
+              ? formatTournamentFee(t.entryFee, t.currency, { requiresPayment: true })
+              : formatTournamentFee(t.entryFee, t.currency, {
+                  requiresPayment: t.requiresPayment !== false,
+                });
 
             return {
               id: t.id || `tournament_${idx}`,
@@ -6845,10 +6879,11 @@ export default function MobilePreviewPage() {
 
     return (
       <nav
-        aria-label="Mobile Bottom Navigation"
-        className="mt-auto sticky bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200/90 shadow-[0_-2px_12px_rgba(0,0,0,0.03)] shrink-0 w-full"
+        id="bottom-nav"
+        aria-label="Mobile Tactical Bottom Navigation"
+        className="mt-auto sticky bottom-0 left-0 right-0 z-30 bg-white border-t border-black/5 shadow-[0_-2px_14px_rgba(0,0,0,0.03)] shrink-0 w-full"
       >
-        <div className="w-full h-[60px] flex items-center justify-around px-2 max-w-sm mx-auto">
+        <div className="grid grid-cols-5 items-end w-full h-20 max-w-sm mx-auto px-1 sm:px-2 pb-3 relative">
           {/* 1. Home */}
           <button
             type="button"
@@ -6856,71 +6891,62 @@ export default function MobilePreviewPage() {
               setActiveBottomNavTab("home");
               switchScreen("hub");
             }}
-            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+            className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
             <div className={activeTab === "home" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
               <Home
-                className={`w-5 h-5 transition-colors ${
-                  activeTab === "home" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
-                }`}
+                className={`w-5 h-5 transition-colors ${activeTab === "home" ? "text-[#009A60] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                  }`}
               />
             </div>
             <span
-              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
-                activeTab === "home" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "home" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+                }`}
             >
               Home
             </span>
           </button>
 
-          {/* 2. Tournaments */}
+          {/* 2. Discover */}
           <button
             type="button"
             onClick={() => {
               setActiveBottomNavTab("tournaments");
               switchScreen("tournaments");
             }}
-            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group relative"
+            className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
-            <div className={`relative ${activeTab === "tournaments" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}`}>
-              <Trophy
-                className={`w-5 h-5 transition-colors ${
-                  activeTab === "tournaments" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
-                }`}
+            <div className={activeTab === "tournaments" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <Search
+                className={`w-5 h-5 transition-colors ${activeTab === "tournaments" ? "text-[#009A60] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                  }`}
               />
-              <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#EF4444] border-2 border-white shadow-2xs" />
             </div>
             <span
-              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
-                activeTab === "tournaments" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "tournaments" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+                }`}
             >
-              Tournaments
+              Discover
             </span>
           </button>
 
-          {/* 3. Play Golf (Distinct Inside a Circle Card, Inactive Neutral Slate, Emerald When Active) */}
+          {/* 3. Tactical Center Button (Guaranteed Mathematically Centralized via Column 3 of 5 & on Same Text Baseline) */}
           <button
             type="button"
             onClick={() => {
               setActiveBottomNavTab("play-golf");
               showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
-              setTimeout(() => switchScreen("scoring"), 300);
+              setTimeout(() => switchScreen("scoring"), 200);
             }}
-            className="flex-1 flex flex-col items-center justify-center py-0.5 transition-all active:scale-95 cursor-pointer group"
+            className="w-full h-full flex flex-col items-center justify-end transition-all active:scale-95 cursor-pointer group relative"
+            aria-label="Start scoring or play golf"
+            title="Play Golf & Scorecard"
           >
-            <div
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                activeTab === "play-golf"
-                  ? "animate-nav-pop bg-gradient-to-b from-[#00A86B] to-[#008A56] text-white shadow-md shadow-[#009A60]/35 ring-2 ring-[#009A60]/20"
-                  : "bg-slate-100 text-[#94A3B8] border border-slate-200/80 group-hover:bg-slate-200/70"
-              }`}
-            >
+            <div className="absolute top-1 w-12 h-12 sm:w-[52px] sm:h-[52px] bg-[#004D3F] hover:bg-[#003B30] text-white rounded-full flex items-center justify-center border-4 border-[#F4F6F3] shadow-lg shadow-[#004D3F]/25 transition-transform group-hover:scale-105 shrink-0 z-10">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
-                className="w-[19px] h-[19px] transition-colors"
+                className="w-5.5 h-5.5 text-white transition-transform group-hover:scale-110"
               >
                 {/* Flagstick & Waving Pennant */}
                 <path
@@ -6931,7 +6957,7 @@ export default function MobilePreviewPage() {
                 />
                 <path
                   d="M6 3.5c3.5-1.2 6 1.2 9.5.2V11c-3.5 1-6-1.4-9.5-.2z"
-                  fill={activeTab === "play-golf" ? "currentColor" : "none"}
+                  fill="currentColor"
                   stroke="currentColor"
                   strokeWidth="1.6"
                 />
@@ -6949,70 +6975,66 @@ export default function MobilePreviewPage() {
                   cx="16"
                   cy="18"
                   r="2.4"
-                  fill={activeTab === "play-golf" ? "currentColor" : "none"}
+                  fill="currentColor"
                   stroke="currentColor"
                   strokeWidth="1.6"
                 />
               </svg>
             </div>
             <span
-              className={`text-[10px] mt-0.5 tracking-tight leading-none transition-colors ${
-                activeTab === "play-golf"
-                  ? "font-bold text-[#009A60]"
-                  : "font-medium text-[#94A3B8] group-hover:text-slate-700"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${
+                activeTab === "play-golf" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
               }`}
             >
               Play Golf
             </span>
           </button>
 
-          {/* 4. Challenges */}
+          {/* 4. Stats */}
           <button
             type="button"
             onClick={() => {
               setActiveBottomNavTab("challenges");
-              showToast("Active Club Challenges & Skins leaderboards", "success", "CHALLENGES");
+              showToast("Active Club Challenges & Leaderboards", "success", "STATS");
+              switchScreen("leaderboard");
             }}
-            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+            className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
             <div className={activeTab === "challenges" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
-              <Star
-                className={`w-5 h-5 transition-colors ${
-                  activeTab === "challenges" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
-                }`}
+              <Trophy
+                className={`w-5 h-5 transition-colors ${activeTab === "challenges" ? "text-[#009A60] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                  }`}
               />
             </div>
             <span
-              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
-                activeTab === "challenges" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "challenges" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+                }`}
             >
-              Challenges
+              Stats
             </span>
           </button>
 
-          {/* 5. Deals */}
+          {/* 5. Menu */}
           <button
             type="button"
             onClick={() => {
               setActiveBottomNavTab("deals");
-              showToast("Member Exclusive Equipment & Tee Time Deals", "success", "DEALS");
+              showToast("Opening Navigation & Preferences Menu", "info", "MENU");
+              setShowMenuDrawer(true);
             }}
-            className="flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 cursor-pointer group"
+            className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
             <div className={activeTab === "deals" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
-              <Flame
-                className={`w-5 h-5 transition-colors ${
-                  activeTab === "deals" ? "text-[#009A60] fill-[#009A60]" : "text-[#94A3B8] stroke-[1.8] group-hover:text-slate-700"
-                }`}
+              <Menu
+                className={`w-5 h-5 transition-colors ${activeTab === "deals" ? "text-[#009A60] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                  }`}
               />
             </div>
             <span
-              className={`text-[10px] mt-1 tracking-tight leading-none transition-colors ${
-                activeTab === "deals" ? "font-bold text-[#009A60]" : "font-medium text-[#94A3B8] group-hover:text-slate-700"
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+                }`}
             >
-              Deals
+              Menu
             </span>
           </button>
         </div>
@@ -7091,8 +7113,8 @@ export default function MobilePreviewPage() {
           }
         }}
         className={`flex-1 relative flex flex-col antialiased [text-rendering:optimizeLegibility] ${targetScreen === "scoring" || targetScreen === "register" || targetScreen === "landing" || targetScreen === "splash"
-            ? "overflow-hidden"
-            : "overflow-y-auto scrollbar-hide no-scrollbar"
+          ? "overflow-hidden"
+          : "overflow-y-auto scrollbar-hide no-scrollbar"
           }`}
         style={{
           scrollbarWidth: "none",
@@ -7554,14 +7576,14 @@ export default function MobilePreviewPage() {
             {/* --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) --- */}
             <div className="w-full px-4 pt-6 pb-4">
               <div className="flex items-center justify-between mb-1.5 mt-0.5">
-                <h3 className="text-[15px] font-bold text-[#0F172A] tracking-tight">
+                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
                   Friends Playing Now
                 </h3>
                 {friendsOnCourse.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setShowActivePlayersModal(true)}
-                    className="text-[13px] font-semibold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                    className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
                   >
                     View Players
                   </button>
@@ -7655,7 +7677,7 @@ export default function MobilePreviewPage() {
                             <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#009A60] border-2 border-white shadow-2xs pointer-events-none" />
                           )}
                         </button>
-                        <span className="text-[11px] font-semibold text-slate-700 mt-1.5 max-w-[56px] truncate text-center leading-tight">
+                        <span className="text-[12px] font-medium text-slate-700 mt-1.5 max-w-[56px] truncate text-center leading-tight">
                           {friendFirstName}
                         </span>
                       </div>
@@ -7663,32 +7685,29 @@ export default function MobilePreviewPage() {
                   })}
                 </div>
               ) : (
-                /* Rounded Dashed Empty Display (When no user is on the course) */
-                <button
-                  type="button"
-                  onClick={() => switchScreen("add-friends")}
-                  className="w-full rounded-[22px] border-2 border-dashed border-[#C6F0DB] hover:border-[#009A60] bg-[#EAF7EE]/60 hover:bg-[#EAF7EE] py-2.5 px-3.5 flex items-center justify-between transition-all cursor-pointer group active:scale-98 text-left shadow-2xs"
-                  title="Add Golf Friends"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-[50px] h-[50px] rounded-full border-2 border-dashed border-[#009A60] bg-white flex items-center justify-center shrink-0 text-[#009A60] group-hover:scale-105 transition-transform shadow-xs">
-                      <UserPlus className="w-5 h-5 text-[#009A60]" />
+                /* Rounded Dashed Empty Display (Pixel-Perfect Match to Reference Design) */
+                <div className="w-full rounded-[22px] border border-dashed border-[#A7F3D0] bg-[#F0FDF4]/90 p-4 flex flex-col gap-3 shadow-2xs select-none">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full border border-[#009A60] bg-white flex items-center justify-center shrink-0 text-[#009A60] shadow-xs">
+                      <Users className="w-5 h-5 text-[#009A60]" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-bold text-[#0F172A] leading-tight group-hover:text-[#009A60] transition-colors truncate">
-                        No friends on the course yet
-                      </p>
-                      <p className="text-[11.5px] text-slate-500 leading-tight mt-0.5 truncate">
-                        Invite fellow golfers or join active rounds
+                      <h4 className="text-[15px] font-bold text-[#0F172A] leading-tight">
+                        No Friends Playing Yet
+                      </h4>
+                      <p className="text-[12px] text-[#64748B] font-medium leading-tight mt-1">
+                        Add fellow golfers to see when they're playing.
                       </p>
                     </div>
                   </div>
-                  <div className="shrink-0 pl-2">
-                    <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-slate-200 group-hover:border-emerald-200 text-[11px] font-semibold text-[#009A60] shadow-2xs group-hover:bg-emerald-50 transition-colors whitespace-nowrap">
-                      + Add Friends
-                    </span>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("add-friends")}
+                    className="w-full py-2.5 rounded-full border border-[#009A60] bg-white hover:bg-emerald-50/80 active:scale-[0.99] text-[13px] font-bold text-[#0F172A] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                  >
+                    + Add Friends
+                  </button>
+                </div>
               )}
             </div>
 
@@ -7734,12 +7753,12 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Title */}
-                  <h3 className="text-[17px] font-bold text-[#0F172A] tracking-tight leading-tight">
+                  <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight leading-tight">
                     Host. Score. Win.
                   </h3>
 
                   {/* Subtitle */}
-                  <p className="text-[12.5px] font-bold text-[#F97316] tracking-tight mt-0.5 mb-3">
+                  <p className="text-[13px] font-bold text-[#F97316] tracking-tight mt-0.5 mb-3">
                     Full Tournament OS
                   </p>
 
@@ -7781,307 +7800,105 @@ export default function MobilePreviewPage() {
               </div>
             </div>
 
-            {/* --- 3. FEATURED TOURNAMENTS SECTION (REFERENCE MATCH) --- */}
-            <div className="w-full pt-3 pb-1">
+            {/* --- 3. FEATURED TOURNAMENTS SECTION (UX PILOT DESIGN) --- */}
+            <div className="w-full px-4 pt-3 pb-1" id="featured">
               {/* Section Header */}
-              <div className="flex items-center justify-between px-4 mb-2.5">
-                <h3 className="text-[15px] font-bold text-[#0F172A] tracking-tight whitespace-nowrap">
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
                   Featured Tournaments
                 </h3>
                 <button
                   type="button"
-                  onClick={() => {
-                    switchScreen("tournaments");
-                  }}
-                  className="text-[13px] font-semibold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={() => switchScreen("tournaments")}
+                  className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
                 >
                   View More
                 </button>
               </div>
 
-              {/* Featured Tournaments (Carousel or Consistent-Width Empty State) */}
+              {/* Tournament Rows */}
               {(() => {
                 const featuredFromDb = liveTournaments.filter((t) => t.isFeatured);
                 const rawList = featuredFromDb.length > 0 ? featuredFromDb : liveTournaments;
 
                 if (rawList.length === 0) {
                   return (
-                    <div className="px-4 pb-1">
-                      <div className="w-full rounded-[22px] py-5 px-4 flex flex-col items-center justify-center text-center border border-[#e1efe5] bg-white shadow-xs select-none">
-                        <div className="w-11 h-11 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mb-2.5 shadow-2xs">
-                          <Trophy className="w-5 h-5 text-[#009A60]" />
-                        </div>
-                        <p className="text-[#0F172A] text-[14.5px] font-bold tracking-tight">No Active Tournaments</p>
-                        <p className="text-[#64748B] text-[12px] mt-1 max-w-[260px] leading-relaxed font-normal">
-                          Stay on the lookout for upcoming tournaments and club championship events.
-                        </p>
+                    <div className="w-full rounded-2xl py-6 px-4 flex flex-col items-center justify-center text-center border border-[#e1efe5] bg-white shadow-2xs select-none">
+                      <div className="w-12 h-12 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mb-2.5 shadow-2xs">
+                        <Trophy className="w-6 h-6 text-[#009A60]" />
                       </div>
+                      <p className="text-[#0F172A] text-[14.5px] font-bold tracking-tight">No Active Tournaments</p>
+                      <p className="text-[#64748B] text-[12px] mt-1 max-w-[260px] leading-relaxed font-normal">
+                        Stay on the lookout for upcoming tournaments and club championship events.
+                      </p>
                     </div>
                   );
                 }
 
-                const listToRender = rawList.map((t, idx) => {
-                  const assignedImage = resolveTournamentBanner(idx, t.bannerUrl);
-                  const formattedTitle = formatFeaturedTournamentTitle(t.name);
-
-                  return {
-                    id: t.id,
-                    title: t.name,
-                    titleLine1: formattedTitle.line1,
-                    titleLine2: formattedTitle.line2,
-                    gender: t.gender,
-                    divisions: t.divisions || "Championship",
-                    venue: t.organizerClub || t.courseName || "Ikoyi Club 1938",
-                    entryFee: t.entryFee || "Free",
-                    hcpLimit: t.hcpLimit || "No Limit",
-                    deadline: t.deadline || "Open",
-                    image: assignedImage,
-                  };
-                });
+                const parseTournamentDateBadge = (t: RealTournament, idx: number) => {
+                  if (t.dates && t.dates !== "Upcoming") {
+                    const parts = t.dates.trim().split(/\s+/);
+                    if (parts.length >= 2) {
+                      const maybeDay = parts[1].replace(/[^0-9]/g, "");
+                      if (maybeDay) {
+                        return { month: parts[0].toUpperCase(), day: maybeDay.padStart(2, "0") };
+                      }
+                      return { month: parts[0].toUpperCase(), day: "15" };
+                    }
+                  }
+                  const presets = [
+                    { day: "15", month: "NOV" },
+                    { day: "22", month: "NOV" },
+                    { day: "02", month: "DEC" },
+                    { day: "18", month: "DEC" },
+                  ];
+                  return presets[idx % presets.length];
+                };
 
                 return (
-                  <div
-                    ref={featuredTournamentsCarouselRef}
-                    onWheel={(e) => {
-                      if (e.deltaY !== 0) {
-                        e.currentTarget.scrollLeft += e.deltaY;
-                      }
-                    }}
-                    onMouseDown={(e) => {
-                      const el = e.currentTarget;
-                      el.dataset.isDown = "true";
-                      el.dataset.startX = String(e.pageX - el.offsetLeft);
-                      el.dataset.scrollLeft = String(el.scrollLeft);
-                      el.dataset.moved = "false";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.dataset.isDown = "false";
-                    }}
-                    onMouseUp={(e) => {
-                      e.currentTarget.dataset.isDown = "false";
-                    }}
-                    onMouseMove={(e) => {
-                      const el = e.currentTarget;
-                      if (el.dataset.isDown !== "true") return;
-                      e.preventDefault();
-                      const x = e.pageX - el.offsetLeft;
-                      const startX = Number(el.dataset.startX);
-                      const scrollLeftStart = Number(el.dataset.scrollLeft);
-                      const walk = (x - startX) * 1.4;
-                      if (Math.abs(walk) > 6) {
-                        el.dataset.moved = "true";
-                      }
-                      el.scrollLeft = scrollLeftStart - walk;
-                    }}
-                    className="flex gap-3.5 overflow-x-auto scrollbar-hide no-scrollbar px-4 pb-1 scroll-smooth cursor-grab active:cursor-grabbing select-none"
-                    style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-                  >
-                    {listToRender.map((tourn) => (
-                      <div
-                        key={tourn.id}
-                        className="w-[315px] h-[224px] rounded-[22px] overflow-hidden shrink-0 relative shadow-md hover:shadow-lg transition-all group select-none border border-white/5"
-                      >
-                        {/* Background Image */}
+                  <div className="space-y-3">
+                    {rawList.slice(0, 3).map((tourn, idx) => {
+                      const dateBadge = parseTournamentDateBadge(tourn, idx);
+                      const venueText = tourn.organizerClub || tourn.courseName || "OpenClub Golf Course, CA";
+
+                      return (
                         <div
-                          className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105 pointer-events-none"
-                          style={{ backgroundImage: `url('${tourn.image}')` }}
-                        />
-                        {/* Dark Contrast Gradient Overlay (Deep contrast for crisp text readability) */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/75 to-black/50 pointer-events-none" />
+                          key={tourn.id}
+                          onClick={() => openTournamentDetails(tourn)}
+                          className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#009A60] shadow-2xs transition-all duration-200 group cursor-pointer"
+                        >
+                          {/* Date Block */}
+                          <div className="w-13 h-13 bg-[#EAF7EE] rounded-xl flex flex-col items-center justify-center text-[#009A60] border border-[#C6F0DB]/70 shrink-0">
+                            <span className="text-[18px] font-bold leading-none">{dateBadge.day}</span>
+                            <span className="text-[9.5px] font-bold uppercase tracking-wider mt-0.5">{dateBadge.month}</span>
+                          </div>
 
-                        {/* Card Content */}
-                        <div className="relative z-10 flex flex-col h-full p-3.5 pb-2.5">
-                          {/* Top Row: Badges, Title + Bookmark */}
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex flex-col min-w-0 flex-1 pr-1">
-                              {/* Badges: Gender + Divisions */}
-                              <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-                                {tourn.gender && (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-white text-slate-900 shadow-xs">
-                                    {tourn.gender}
-                                  </span>
-                                )}
-                                {tourn.divisions && (
-                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-[#009A60]/35 text-emerald-300 border border-[#009A60]/50 backdrop-blur-xs shadow-xs">
-                                    {tourn.divisions}
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Title: Consistent 15px font sizing matching section typography */}
-                              <h4 className={`font-bold text-white tracking-tight leading-tight drop-shadow-sm ${isTablet ? "text-[17px] max-w-[360px]" : "text-[15px] max-w-[255px]"}`}>
-                                {tourn.titleLine2 ? (
-                                  <>
-                                    <span className="block truncate">{tourn.titleLine1}</span>
-                                    <span className="block truncate">{tourn.titleLine2}</span>
-                                  </>
-                                ) : (
-                                  <span className="block line-clamp-2">{tourn.titleLine1}</span>
-                                )}
-                              </h4>
-                            </div>
-                            {/* Action Buttons Top Right: Share + Bookmark Beside Each Other */}
-                            <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (featuredTournamentsCarouselRef.current?.dataset.moved === "true") {
-                                    featuredTournamentsCarouselRef.current.dataset.moved = "false";
-                                    return;
-                                  }
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    navigator.clipboard.writeText(`${getAppOrigin()}/tournaments/${tourn.id}`).catch(() => { });
-                                  }
-                                  showToast(`${tourn.title} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
-                                }}
-                                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/10 backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all"
-                                title="Share Tournament"
-                              >
-                                <Share2 className="w-3.5 h-3.5 text-white hover:text-emerald-400 transition-colors" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (featuredTournamentsCarouselRef.current?.dataset.moved === "true") {
-                                    featuredTournamentsCarouselRef.current.dataset.moved = "false";
-                                    return;
-                                  }
-                                  showToast(`${tourn.title} saved to bookmarks`, "success", "BOOKMARKED");
-                                }}
-                                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/10 backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all"
-                                title="Bookmark Tournament"
-                              >
-                                <Bookmark className="w-3.5 h-3.5 text-emerald-400" />
-                              </button>
+                          {/* Info Block */}
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate mb-1 group-hover:text-[#009A60] transition-colors">
+                              {tourn.name}
+                            </h4>
+                            <div className="flex items-center gap-1.5 text-slate-500 text-[12px]">
+                              <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
+                              <span className="truncate">{venueText}</span>
                             </div>
                           </div>
 
-                          {/* Tight spacing directly under tournament title */}
-                          <div className="h-2" />
-
-                          {/* Middle: 2x2 Metadata Grid */}
-                          <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
-                            {/* 1. Venue */}
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 backdrop-blur-xs flex items-center justify-center shrink-0">
-                                <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-[8.5px] font-semibold text-slate-300/80 uppercase tracking-wider">
-                                  VENUE
-                                </span>
-                                <span className="text-[12px] font-bold text-white tracking-tight leading-tight truncate" title={tourn.venue}>
-                                  {tourn.venue}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* 2. Entry Fee */}
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 backdrop-blur-xs flex items-center justify-center shrink-0">
-                                <Banknote className="w-3.5 h-3.5 text-emerald-400" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-[8.5px] font-semibold text-slate-300/80 uppercase tracking-wider">
-                                  ENTRY FEE
-                                </span>
-                                <span className="text-[12px] font-bold text-white tracking-tight leading-tight truncate">
-                                  {tourn.entryFee}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* 3. HCP Limit */}
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 backdrop-blur-xs flex items-center justify-center shrink-0">
-                                <Award className="w-3.5 h-3.5 text-emerald-400" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-[8.5px] font-semibold text-slate-300/80 uppercase tracking-wider">
-                                  HCP LIMIT
-                                </span>
-                                {(() => {
-                                  const hcpInfo = parseHandicapDisplay(tourn.hcpLimit);
-                                  return (
-                                    <span className="text-[12px] font-bold text-white tracking-tight leading-tight flex items-baseline gap-1 truncate" title={`${hcpInfo.value} ${hcpInfo.unit}`}>
-                                      <span>{hcpInfo.value}</span>
-                                      <span className="text-[9.5px] font-medium text-slate-300 tracking-normal">{hcpInfo.unit}</span>
-                                    </span>
-                                  );
-                                })()}
-                              </div>
-                            </div>
-
-                            {/* 4. Deadline */}
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 backdrop-blur-xs flex items-center justify-center shrink-0">
-                                <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-[8.5px] font-semibold text-slate-300/80 uppercase tracking-wider">
-                                  DEADLINE
-                                </span>
-                                <span className="text-[12px] font-bold text-white tracking-tight leading-tight truncate">
-                                  {tourn.deadline}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Flexible Spacer between Metadata and Action Buttons */}
-                          <div className="flex-1 min-h-1.5" />
-
-                          {/* Bottom: Action Buttons (Register 70%, Info 30%) */}
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (featuredTournamentsCarouselRef.current?.dataset.moved === "true") {
-                                  featuredTournamentsCarouselRef.current.dataset.moved = "false";
-                                  return;
-                                }
-                                showToast(`Opening registration for ${tourn.title}`, "success", "REGISTRATION");
-                                switchScreen("scoring");
-                              }}
-                              className="flex-[7] h-[38px] rounded-xl bg-[#009A60] hover:bg-[#008753] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
-                            >
-                              <span>Register Now</span>
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (featuredTournamentsCarouselRef.current?.dataset.moved === "true") {
-                                  featuredTournamentsCarouselRef.current.dataset.moved = "false";
-                                  return;
-                                }
-                                openTournamentDetails(tourn);
-                              }}
-                              className="flex-[3] h-[38px] rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0F172A] font-semibold text-[12px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer border border-slate-200/60 hover:border-slate-300 capitalize"
-                              title="Tournament Details"
-                            >
-                              <Info className="w-3.5 h-3.5 text-[#009A60]" />
-                              <span>Details</span>
-                            </button>
-                          </div>
+                          {/* Arrow Chevron */}
+                          <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#009A60] group-hover:translate-x-0.5 transition-all shrink-0" />
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 );
               })()}
             </div>
 
-            {/* --- 3.5 ROUNDS SECTION --- */}
-            <div className="w-full px-4 pt-3 pb-6">
+            {/* --- 3.5 ROUNDS SECTION (UX PILOT DESIGN) --- */}
+            <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
               {/* Section Header */}
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
                   Rounds ({recentRounds.length})
                 </h3>
                 <button
@@ -8089,55 +7906,41 @@ export default function MobilePreviewPage() {
                   onClick={() => {
                     showToast("Viewing all past round scorecards", "success", "ROUNDS HISTORY");
                   }}
-                  className="text-[13px] font-semibold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                  className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
                 >
                   View History
                 </button>
               </div>
 
-              <div className="space-y-3">
-                {/* Card 1: Upcoming Rounds (Empty / Schedule New Round) */}
-                <div className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] p-3.5 flex items-center justify-between transition-all hover:border-slate-300 relative overflow-hidden group">
-                  {/* Fitted Background Pattern: Golf Ball Dimple Honeycomb Lattice & Radial Action Pulse */}
-                  <svg
-                    className="absolute inset-0 w-full h-full pointer-events-none opacity-45 transition-opacity duration-300 group-hover:opacity-60"
-                    viewBox="0 0 360 84"
-                    fill="none"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <pattern id="golfDimpleLattice" width="24" height="24" patternUnits="userSpaceOnUse">
-                        <circle cx="6" cy="6" r="2.8" stroke="#009A60" strokeWidth="0.8" strokeOpacity="0.10" fill="none" />
-                        <circle cx="18" cy="18" r="2.8" stroke="#009A60" strokeWidth="0.8" strokeOpacity="0.10" fill="none" />
-                        <circle cx="18" cy="6" r="1.2" fill="#009A60" fillOpacity="0.08" />
-                        <circle cx="6" cy="18" r="1.2" fill="#009A60" fillOpacity="0.08" />
-                      </pattern>
-                      <radialGradient id="upcomingRoundsGlow" cx="90%" cy="50%" r="55%">
-                        <stop offset="0%" stopColor="#009A60" stopOpacity="0.09" />
-                        <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-                    <rect width="100%" height="100%" fill="url(#golfDimpleLattice)" />
-                    <rect width="100%" height="100%" fill="url(#upcomingRoundsGlow)" />
-                    {/* Concentric Action Pulse Wave Rings radiating behind the Circular Plus Button */}
-                    <circle cx="330" cy="42" r="28" stroke="#009A60" strokeWidth="1" strokeDasharray="3 3" opacity="0.18" fill="none" />
-                    <circle cx="330" cy="42" r="52" stroke="#009A60" strokeWidth="0.8" opacity="0.12" fill="none" />
-                    <circle cx="330" cy="42" r="78" stroke="#009A60" strokeWidth="0.6" strokeDasharray="4 4" opacity="0.08" fill="none" />
-                  </svg>
+              {/* Upcoming Rounds Tactical Dark Card */}
+              <div className="relative bg-[#1A1A1A] rounded-[24px] p-4 sm:p-5 overflow-hidden shadow-xs border border-white/5">
+                {/* Radial Dot Pattern Texture */}
+                <div
+                  className="absolute inset-0 opacity-10 pointer-events-none"
+                  style={{
+                    backgroundImage: "radial-gradient(#00C853 0.8px, transparent 0.8px)",
+                    backgroundSize: "18px 18px",
+                  }}
+                />
 
-                  {/* Dashed Rounded Badge with count */}
-                  <div className="relative z-10 w-[56px] h-[56px] rounded-[18px] border-2 border-dashed border-[#009A60] bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-2xs">
-                    <span className="text-[22px] font-bold text-[#009A60] select-none">{recentRounds.length}</span>
-                  </div>
+                <div className="relative z-10 flex items-center justify-between gap-3.5">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    {/* Dashed Count Box */}
+                    <div className="w-13 h-13 rounded-2xl border-2 border-dashed border-[#009A60]/50 bg-black/30 flex items-center justify-center shrink-0">
+                      <span className="text-xl font-bold text-[#009A60] select-none leading-none">
+                        {recentRounds.length}
+                      </span>
+                    </div>
 
-                  {/* Middle Info */}
-                  <div className="relative z-10 min-w-0 flex-1 ml-3.5 pr-2">
-                    <h4 className="text-[15px] font-bold text-[#0F172A] leading-snug">
-                      Upcoming Rounds
-                    </h4>
-                    <p className="text-[12.5px] text-slate-400 font-normal leading-snug mt-0.5">
-                      No rounds scheduled yet
-                    </p>
+                    {/* Titles */}
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-white font-bold text-[15px] leading-tight">
+                        Upcoming Rounds
+                      </h4>
+                      <p className="text-white/50 text-[12px] mt-0.5 truncate">
+                        {recentRounds.length > 0 ? `${recentRounds.length} Completed Rounds Logged` : "No Rounds Scheduled Yet"}
+                      </p>
+                    </div>
                   </div>
 
                   {/* Circular Plus Action Button */}
@@ -8147,87 +7950,65 @@ export default function MobilePreviewPage() {
                       showToast("Schedule a new tournament or practice round.", "success", "SCHEDULE ROUND");
                       switchScreen("scoring");
                     }}
-                    className="relative z-10 w-10 h-10 rounded-full bg-[#009A60] hover:bg-[#007A4D] active:scale-95 text-white flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-2xs"
+                    className="w-11 h-11 bg-[#009A60] hover:bg-[#008753] active:scale-95 text-white rounded-full flex items-center justify-center shadow-md shadow-[#009A60]/25 transition-transform cursor-pointer shrink-0"
                     title="Schedule New Round"
                     aria-label="Schedule New Round"
                   >
-                    <Plus className="w-5 h-5 stroke-[2.2]" />
+                    <Plus className="w-5 h-5 stroke-[2.4]" />
                   </button>
                 </div>
+              </div>
 
-                {/* Card 2: Recent / Completed Round - only displayed when there is a recent round */}
-                {recentRounds.length > 0 && recentRounds.map((round) => (
-                  <div
-                    key={round.id}
-                    onClick={() => {
-                      showToast(`${round.clubName} • Net Score ${round.netScore}`, "success", "ROUND DETAILS");
-                    }}
-                    className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] p-3.5 flex items-center justify-between transition-all hover:border-slate-300 cursor-pointer group relative overflow-hidden"
-                  >
-                    {/* Fitted Background Pattern: Golf Scorecard Micro-Ruler Ledger & Flagstick Pin Silhouette */}
-                    <svg
-                      className="absolute inset-0 w-full h-full pointer-events-none opacity-35 transition-opacity duration-300 group-hover:opacity-50"
-                      viewBox="0 0 360 84"
-                      fill="none"
-                      preserveAspectRatio="none"
+              {/* Completed Rounds Scorecard Cards (Preserving Live Data & History) */}
+              {recentRounds.length > 0 && (
+                <div className="space-y-3 mt-3">
+                  {recentRounds.map((round) => (
+                    <div
+                      key={round.id}
+                      onClick={() => {
+                        showToast(`${round.clubName} • Net Score ${round.netScore}`, "success", "ROUND DETAILS");
+                      }}
+                      className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#009A60] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
                     >
-                      <defs>
-                        <pattern id={`scorecardLedgerGrid-${round.id}`} width="30" height="20" patternUnits="userSpaceOnUse">
-                          <line x1="0" y1="20" x2="30" y2="20" stroke="#009A60" strokeWidth="0.6" strokeOpacity="0.07" />
-                          <line x1="15" y1="17" x2="15" y2="20" stroke="#009A60" strokeWidth="0.6" strokeOpacity="0.10" />
-                          <line x1="30" y1="14" x2="30" y2="20" stroke="#009A60" strokeWidth="0.8" strokeOpacity="0.12" />
-                        </pattern>
-                        <radialGradient id={`recentRoundGlow-${round.id}`} cx="92%" cy="50%" r="55%">
-                          <stop offset="0%" stopColor="#009A60" stopOpacity="0.08" />
-                          <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                        </radialGradient>
-                      </defs>
-                      <rect width="100%" height="100%" fill={`url(#scorecardLedgerGrid-${round.id})`} />
-                      <rect width="100%" height="100%" fill={`url(#recentRoundGlow-${round.id})`} />
-                      {/* Flagstick pin graphic behind Net Score */}
-                      <line x1="322" y1="14" x2="322" y2="68" stroke="#009A60" strokeWidth="1" opacity="0.16" />
-                      <path d="M 322 16 L 306 23 L 322 30 Z" fill="#009A60" opacity="0.14" />
-                      <ellipse cx="322" cy="68" rx="8" ry="2.5" stroke="#009A60" strokeWidth="0.8" opacity="0.14" fill="none" />
-                    </svg>
-
-                    {/* Mint Date Badge */}
-                    <div className="relative z-10 w-[56px] h-[56px] rounded-[18px] bg-[#EAF7EE] border border-[#C6F0DB]/60 flex flex-col items-center justify-center shrink-0 shadow-2xs">
-                      <span className="text-[11px] font-bold text-[#009A60] tracking-wider leading-none">
-                        {round.month}
-                      </span>
-                      <span className="text-[20px] font-bold text-[#009A60] leading-none mt-1">
-                        {round.day}
-                      </span>
-                    </div>
-
-                    {/* Middle Info */}
-                    <div className="relative z-10 min-w-0 flex-1 ml-3.5 pr-2">
-                      <h4 className="text-[15px] font-bold text-[#0F172A] leading-snug truncate group-hover:text-[#009A60] transition-colors">
-                        {round.clubName}
-                      </h4>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[12.5px] text-slate-400 font-normal">
-                          {round.holes} Holes
+                      {/* Mint Date Badge */}
+                      <div className="w-13 h-13 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB]/70 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[9.5px] font-bold text-[#009A60] tracking-wider leading-none">
+                          {round.month}
                         </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-[11px] font-bold text-[#009A60] tracking-wide">
-                          {round.status}
+                        <span className="text-[17px] font-bold text-[#009A60] leading-none mt-1">
+                          {round.day}
+                        </span>
+                      </div>
+
+                      {/* Middle Info */}
+                      <div className="min-w-0 flex-1 ml-3 pr-2">
+                        <h4 className="text-[15px] font-bold text-[#0F172A] leading-snug truncate group-hover:text-[#009A60] transition-colors">
+                          {round.clubName}
+                        </h4>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[12px] text-slate-500 font-normal">
+                            {round.holes} Holes
+                          </span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-[11px] font-bold text-[#009A60] tracking-wide">
+                            {round.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right Net Score Column */}
+                      <div className="flex flex-col items-end shrink-0 pl-1">
+                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none">
+                          {round.netScore}
+                        </span>
+                        <span className="text-[8.5px] font-bold text-slate-400 tracking-wider uppercase mt-1 leading-none">
+                          NET SCORE
                         </span>
                       </div>
                     </div>
-
-                    {/* Right Net Score Column */}
-                    <div className="relative z-10 flex flex-col items-end shrink-0 pl-1">
-                      <span className="text-[23px] font-bold text-[#0F172A] tracking-tight leading-none">
-                        {round.netScore}
-                      </span>
-                      <span className="text-[9px] font-bold text-slate-400 tracking-wider uppercase mt-1 leading-none">
-                        NET SCORE
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Consistent Persistent Bottom Navigation Bar */}
@@ -8382,7 +8163,7 @@ export default function MobilePreviewPage() {
                     >
                       <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
                     </button>
-                    <h2 className="text-base font-bold text-[#0F172A]">Tournaments</h2>
+                    <h2 className="text-base font-bold text-[#0F172A] tracking-tight">Discover Tournaments</h2>
                     <button
                       type="button"
                       onClick={() => switchScreen("tournament-filter")}
@@ -8430,7 +8211,7 @@ export default function MobilePreviewPage() {
                         setTournamentSearchQuery(val);
                         setVirtualKeyboard((k) => (k ? { ...k, queryValue: val } : null));
                       }}
-                      placeholder="Search tournaments, clubs, venues..."
+                      placeholder="Search golf tournaments, clubs, courses..."
                       className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f5faf6] border border-[#e1efe5] text-xs font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
                     />
                     {tournamentSearchQuery && (
@@ -8535,8 +8316,8 @@ export default function MobilePreviewPage() {
                               });
                             }}
                             className={`rounded-full px-4 py-1.5 text-[12px] transition-all cursor-pointer shrink-0 ${isActive
-                                ? "bg-[#009A60] text-white border border-[#009A60] font-bold shadow-xs"
-                                : "bg-white text-[#475569] border border-[#e1efe5] font-semibold shadow-2xs hover:border-[#009A60]/40 hover:text-[#009A60]"
+                              ? "bg-[#009A60] text-white border border-[#009A60] font-bold shadow-xs"
+                              : "bg-white text-[#475569] border border-[#e1efe5] font-semibold shadow-2xs hover:border-[#009A60]/40 hover:text-[#009A60]"
                               }`}
                           >
                             {cat}
@@ -8585,16 +8366,12 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {(() => {
-                    const featuredIds = new Set(featuredTournaments.map((t) => t.id));
-                    const unfeaturedEvents = filteredTournaments.filter(
-                      (t) => !featuredIds.has(t.id)
-                    );
-                    const nextEvents = (tournamentFilter === "All" && unfeaturedEvents.length > 0) ? unfeaturedEvents : filteredTournaments;
+                    const nextEvents = filteredTournaments;
 
                     return (
                       <>
-                        {/* 2. Featured Events Horizontal Scrollable Hero Carousel (Only on All tab) */}
-                        {!tournamentSearchQuery && tournamentFilter === "All" && featuredTournaments.length > 0 && (
+                        {/* 2. Hero Carousel (Bypassed for unified UX Pilot Discovery Feed) */}
+                        {false && (
                           <div className="mb-6">
                             <div
                               ref={tournamentsHeroCarouselRef}
@@ -8893,8 +8670,8 @@ export default function MobilePreviewPage() {
                                       setActiveHeroTournamentIndex(idx);
                                     }}
                                     className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${activeHeroTournamentIndex === idx
-                                        ? "w-6 bg-[#009A60]"
-                                        : "w-1.5 bg-slate-300 hover:bg-slate-400"
+                                      ? "w-6 bg-[#009A60]"
+                                      : "w-1.5 bg-slate-300 hover:bg-slate-400"
                                       }`}
                                     aria-label={`Go to featured tournament ${idx + 1}`}
                                   />
@@ -8905,33 +8682,13 @@ export default function MobilePreviewPage() {
                         )}
 
                         {/* 3. Section Header */}
-                        <div className="px-4 mb-3 flex items-center justify-between select-none">
-                          <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase block">
-                            NEXT EVENTS
+                        <div className="px-4 mb-3.5 select-none">
+                          <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase block">
+                            AVAILABLE NOW ({nextEvents.length})
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTournamentSortOrder((curr) =>
-                                curr === "date" ? "fee_asc" : curr === "fee_asc" ? "fee_desc" : curr === "fee_desc" ? "name" : "date"
-                              );
-                            }}
-                            className="text-[11px] font-bold tracking-wider text-[#009A60] hover:text-[#008251] uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <span>
-                              {tournamentSortOrder === "date"
-                                ? "SORT BY DATE"
-                                : tournamentSortOrder === "fee_asc"
-                                  ? "FEE: LOW TO HIGH"
-                                  : tournamentSortOrder === "fee_desc"
-                                    ? "FEE: HIGH TO LOW"
-                                    : "SORT BY NAME"}
-                            </span>
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </button>
                         </div>
 
-                        {/* 4. Tournament Entries Cards */}
+                        {/* 4. Tournament Entries Cards (Pixel-Perfect Match to UX Pilot Reference) */}
                         {nextEvents.length === 0 ? (
                           <div className="py-12 px-4 text-center">
                             <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-4 text-[#009A60] shadow-xs">
@@ -8956,203 +8713,103 @@ export default function MobilePreviewPage() {
                             >Clear Search & Filters</button>
                           </div>
                         ) : (
-                          <div className="space-y-3.5 px-4">
-                            {nextEvents.slice(0, tournamentsDisplayLimit).map((tournament, tIdx) => (
-                              <div
-                                key={tournament.id}
-                                className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 relative overflow-hidden transition-all hover:border-slate-300"
-                              >
-                                <div className="relative z-10">
-                                  {(() => {
-                                    const clubLogoUrl =
-                                      tournament.clubLogo ||
-                                      (tournament.club?.toLowerCase().includes("oakwood") ? "/images/brand/oakwood-logo.svg" : null) ||
-                                      coursesList.find((c) => c.name && tournament.club && c.name.toLowerCase() === tournament.club.toLowerCase())?.logo ||
-                                      coursesList.find((c) => c.name && tournament.club && c.name.toLowerCase() === tournament.club.toLowerCase())?.logoUrl ||
-                                      null;
+                          <div className="space-y-4 px-4">
+                            {nextEvents.slice(0, tournamentsDisplayLimit).map((tournament, tIdx) => {
+                              const dateBadge = parseTournamentDateBadge(tournament, tIdx);
+                              const venueText = tournament.club || "OpenClub Golf Course";
+                              const feeNum = Number(tournament.feeAmount) || (typeof tournament.fee === "number" ? tournament.fee : 0);
+                              const hasPositiveFee = feeNum > 0;
+                              const isFree = !hasPositiveFee && (!tournament.fee || (tournament.fee || "").toLowerCase().includes("free"));
+                              const feeDisplay = hasPositiveFee
+                                ? (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : formatCompactFee(feeNum, tournament.currency || "NGN"))
+                                : (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : "FREE");
 
-                                    return (
-                                      <div className="flex items-start gap-3.5">
-                                        {/* Left: Squircle logo container displaying hosting club logo */}
-                                        <div className="relative shrink-0">
-                                          <div className="w-[60px] h-[60px] rounded-[20px] bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center p-1.5 shadow-2xs overflow-hidden">
-                                            {clubLogoUrl ? (
-                                              <img
-                                                src={clubLogoUrl}
-                                                alt={tournament.club}
-                                                className="w-full h-full object-contain rounded-xl"
-                                                onError={(e) => {
-                                                  (e.currentTarget as HTMLElement).style.display = "none";
-                                                  const fb = e.currentTarget.parentElement?.querySelector(".crest-fallback") as HTMLElement | null;
-                                                  if (fb) fb.style.display = "block";
-                                                }}
-                                              />
-                                            ) : null}
-                                            <div className={`crest-fallback w-full h-full ${clubLogoUrl ? "hidden" : "block"}`}>
-                                              <LuxuryClubCrest className="w-full h-full" name={tournament.club} />
-                                            </div>
-                                          </div>
-                                        </div>
+                              return (
+                                <div
+                                  key={tournament.id}
+                                  onClick={() => openTournamentDetails(tournament)}
+                                  className="w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden cursor-pointer group"
+                                >
+                                  {/* Top Full-Bleed Tournament Image Area */}
+                                  <div className="relative w-full h-44 sm:h-48 overflow-hidden bg-slate-900">
+                                    <img
+                                      src={tournament.bannerUrl || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}
+                                      alt={tournament.name}
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                    />
+                                    {/* Gradient Overlay for Legible Typography */}
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
 
-                                        {/* Right: Info Column */}
-                                        <div className="flex-1 min-w-0">
-                                          {/* Tournament Title: Sized to fit on a single line or balanced wrap without lone orphan words/numbers */}
-                                          <h4
-                                            className={`font-bold text-[#0F172A] tracking-tight leading-snug break-words [text-wrap:balance] line-clamp-2 max-w-full mb-1 ${isTablet
-                                                ? tournament.name.length > 36
-                                                  ? "text-[14px]"
-                                                  : tournament.name.length > 28
-                                                    ? "text-[15.5px]"
-                                                    : tournament.name.length > 20
-                                                      ? "text-[16.5px]"
-                                                      : "text-[17.5px]"
-                                                : tournament.name.length > 36
-                                                  ? "text-[12px]"
-                                                  : tournament.name.length > 28
-                                                    ? "text-[12.5px]"
-                                                    : tournament.name.length > 20
-                                                      ? "text-[13.5px]"
-                                                      : "text-[14.5px]"
-                                              }`}
-                                          >
-                                            {formatBalancedTitle(tournament.name)}
-                                          </h4>
+                                    {/* Top-Left Category Badge */}
+                                    <div className="absolute top-3 left-3 z-10">
+                                      {tournament.isFeatured ? (
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#064E3B] text-[#4ADE80] border border-[#10B981]/30 backdrop-blur-xs shadow-xs">
+                                          FEATURED
+                                        </span>
+                                      ) : tournament.status === "Live" ? (
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#009A60] text-white shadow-xs inline-flex items-center gap-1.5">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                                          LIVE NOW
+                                        </span>
+                                      ) : tournament.isOpen ? (
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#00D084] text-white shadow-xs">
+                                          JOINABLE
+                                        </span>
+                                      ) : (
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/90 text-slate-300 shadow-xs">
+                                          COMPLETED
+                                        </span>
+                                      )}
+                                    </div>
 
-                                          {/* Location with Pin */}
-                                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#64748B] truncate mb-1">
-                                            <MapPin className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
-                                            <span className="truncate">{tournament.club}</span>
-                                          </div>
-
-                                          {/* Date under Golf Course */}
-                                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#64748B] truncate">
-                                            <Calendar className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
-                                            <span className="truncate">
-                                              {tournament.dateFull || tournament.date || formatShortDate(tournament.startDate || tournament.date, tournament.endDate)}
-                                            </span>
-                                          </div>
-                                        </div>
+                                    {/* Title and Date Row (Overlaid on Bottom of Image) */}
+                                    <div className="absolute bottom-3 left-3.5 right-3.5 z-10">
+                                      <h4 className="text-white font-bold text-[16px] sm:text-[17px] leading-tight tracking-tight drop-shadow-md mb-1 line-clamp-2 group-hover:text-emerald-200 transition-colors">
+                                        {formatBalancedTitle(tournament.name)}
+                                      </h4>
+                                      <div className="flex items-center gap-1.5 text-slate-200 text-[11.5px] font-bold drop-shadow-xs">
+                                        <Calendar className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                                        <span className="uppercase tracking-wider">{dateBadge.month} {dateBadge.day}, 2026</span>
                                       </div>
-                                    );
-                                  })()}
+                                    </div>
+                                  </div>
 
-                                  {/* Tier 1: Entry Fee, Handicap & Duration Telemetry Row */}
-                                  <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                                    {/* Entry Fee */}
-                                    <div className="shrink-0">
-                                      <span className="text-[9.5px] font-bold tracking-[0.12em] text-[#64748B] uppercase block leading-none mb-1.5 whitespace-nowrap">
+                                  {/* Bottom White Venue, Location & Fee Footer */}
+                                  <div className="p-4 flex items-center justify-between gap-3">
+                                    {/* Venue & Location with Mint Squircle Pin */}
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shrink-0">
+                                        <MapPin className="w-5 h-5 text-[#009A60]" />
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <h5 className="text-[14px] font-bold text-[#0F172A] truncate leading-tight">
+                                          {venueText}
+                                        </h5>
+                                        <p className="text-[12px] text-[#64748B] truncate leading-tight mt-1">
+                                          {tournament.city || "California, USA"}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    {/* Entry Fee Display */}
+                                    <div className="text-right shrink-0">
+                                      {isFree ? (
+                                        <div className="text-[15.5px] font-bold text-[#00D084] leading-none">
+                                          FREE
+                                        </div>
+                                      ) : (
+                                        <div className="text-[15.5px] font-bold text-[#0F172A] leading-none">
+                                          {feeDisplay}
+                                        </div>
+                                      )}
+                                      <span className="block text-[9.5px] font-bold text-[#8CA0BA] uppercase tracking-wider mt-1">
                                         ENTRY FEE
                                       </span>
-                                      <span className="text-[12.5px] font-bold text-[#0F172A] tracking-tight block leading-none whitespace-nowrap">
-                                        {formatCompactFee(tournament.feeAmount, tournament.currency || "NGN")}
-                                      </span>
                                     </div>
-
-                                    <div className="w-px h-6.5 bg-slate-200/80 self-center shrink-0" />
-
-                                    {/* Handicap */}
-                                    <div className="shrink-0">
-                                      <span className="text-[9.5px] font-bold tracking-[0.12em] text-[#64748B] uppercase block leading-none mb-1.5 whitespace-nowrap">
-                                        HANDICAP
-                                      </span>
-                                      {(() => {
-                                        const hcpInfo = parseHandicapDisplay(tournament.hcpLimit);
-                                        return (
-                                          <span
-                                            className="text-[12.5px] font-bold text-[#009A60] tracking-tight block leading-none truncate max-w-[105px] whitespace-nowrap"
-                                            title={`${hcpInfo.value} ${hcpInfo.unit}`}
-                                          >
-                                            <span>{hcpInfo.value}</span>
-                                            <span className="text-[9.5px] font-semibold text-[#64748B] ml-1">{hcpInfo.unit}</span>
-                                          </span>
-                                        );
-                                      })()}
-                                    </div>
-
-                                    <div className="w-px h-6.5 bg-slate-200/80 self-center shrink-0" />
-
-                                    {/* Duration */}
-                                    <div className="shrink-0">
-                                      <span className="text-[9.5px] font-bold tracking-[0.12em] text-[#64748B] uppercase block leading-none mb-1.5 whitespace-nowrap">
-                                        DURATION
-                                      </span>
-                                      <span className="text-[12.5px] font-bold text-[#0F172A] tracking-tight block leading-none whitespace-nowrap">
-                                        {formatTournamentDuration(tournament)}
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  {/* Tier 2: Dedicated Action Buttons Row (Details + Register or Leaderboard) */}
-                                  <div className="mt-3 flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openTournamentDetails(tournament);
-                                      }}
-                                      className="flex-1 h-[38px] rounded-xl bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 font-semibold text-[12.5px] border border-slate-200/60 hover:border-slate-300 flex items-center justify-center gap-1.5 capitalize tracking-normal transition-all cursor-pointer shadow-2xs"
-                                      title="Tournament Details"
-                                    >
-                                      <Info className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                      <span>Details</span>
-                                    </button>
-
-                                    {(() => {
-                                      const isOngoing = tournamentFilter === "Ongoing" || tournament.status === "Live" || tournament.category === "Ongoing";
-
-                                      if (isOngoing) {
-                                        return (
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              const tIdx = liveTournaments.findIndex((t) => t.id === tournament.id);
-                                              if (tIdx >= 0) {
-                                                setSelectedTournamentIndex(tIdx);
-                                              }
-                                              showToast(`Viewing leaderboard for ${tournament.name}`, "success", "LEADERBOARD");
-                                              switchScreen("leaderboard");
-                                            }}
-                                            className="flex-[1.2] h-[38px] rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white font-bold text-[12.5px] flex items-center justify-center gap-1.5 capitalize shadow-xs transition-all cursor-pointer"
-                                            title="View Tournament Leaderboard"
-                                          >
-                                            <Trophy className="w-4 h-4 text-white shrink-0" />
-                                            <span>Leaderboard</span>
-                                          </button>
-                                        );
-                                      }
-
-                                      if (tournament.isOpen) {
-                                        return (
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              showToast(`Opening entry registration for ${tournament.name}...`, "success", "TOURNAMENT ENTRY");
-                                              setTimeout(() => switchScreen("register"), 600);
-                                            }}
-                                            className="flex-[1.2] h-[38px] rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white font-bold text-[12.5px] flex items-center justify-center gap-1.5 capitalize shadow-xs transition-all cursor-pointer"
-                                            title="Register for Tournament"
-                                          >
-                                            <span>Register</span>
-                                            <ChevronRight className="w-4 h-4 text-white shrink-0" />
-                                          </button>
-                                        );
-                                      }
-
-                                      return (
-                                        <div
-                                          className="flex-[1.2] h-[38px] rounded-xl bg-slate-100/90 border border-slate-200/60 text-slate-400 font-semibold text-[12px] flex items-center justify-center gap-1 capitalize select-none cursor-not-allowed"
-                                          title="Registration Closed"
-                                        >
-                                          <span>Registration Closed</span>
-                                        </div>
-                                      );
-                                    })()}
                                   </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
 
                             {/* Lazy Loading / Disclosure: Show More Button after every 5 tour displays */}
                             {nextEvents.length > tournamentsDisplayLimit && (
@@ -9234,8 +8891,8 @@ export default function MobilePreviewPage() {
                                 type="button"
                                 onClick={() => setTournamentFilter(cat)}
                                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                    ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                    : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                  ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
+                                  : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
                                   }`}
                               >
                                 {cat === "All" ? "All Tournaments" : cat}
@@ -9264,8 +8921,8 @@ export default function MobilePreviewPage() {
                                 type="button"
                                 onClick={() => setTournamentFormatFilter(fmt)}
                                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                    ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                    : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                  ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
+                                  : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
                                   }`}
                               >
                                 {fmt === "All" ? "All Formats" : fmt}
@@ -9294,8 +8951,8 @@ export default function MobilePreviewPage() {
                                 type="button"
                                 onClick={() => setTournamentFeeFilter(fee)}
                                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                    ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                    : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                  ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
+                                  : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
                                   }`}
                               >
                                 {fee === "All" ? "All Fees" : fee}
@@ -9323,8 +8980,8 @@ export default function MobilePreviewPage() {
                               setHostClubSearchQuery("");
                             }}
                             className={`w-full h-11 bg-[#f5faf6] border rounded-xl px-3 text-xs font-semibold text-[#0F172A] flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99] ${isHostClubDropdownOpen
-                                ? "border-[#009A60] ring-2 ring-[#009A60]/20 shadow-xs"
-                                : "border-[#e1efe5] hover:border-slate-300"
+                              ? "border-[#009A60] ring-2 ring-[#009A60]/20 shadow-xs"
+                              : "border-[#e1efe5] hover:border-slate-300"
                               }`}
                           >
                             <span className="truncate">
@@ -9376,8 +9033,8 @@ export default function MobilePreviewPage() {
                                         setHostClubSearchQuery("");
                                       }}
                                       className={`w-full px-2.5 py-2 rounded-lg text-xs text-left font-semibold flex items-center justify-between transition-colors cursor-pointer ${tournamentClubFilter === "All"
-                                          ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
-                                          : "text-slate-700 hover:bg-[#f5faf6]"
+                                        ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
+                                        : "text-slate-700 hover:bg-[#f5faf6]"
                                         }`}
                                     >
                                       <span className="truncate">
@@ -9406,8 +9063,8 @@ export default function MobilePreviewPage() {
                                           setHostClubSearchQuery("");
                                         }}
                                         className={`w-full px-2.5 py-2 rounded-lg text-xs text-left flex items-center justify-between transition-colors cursor-pointer ${isSelected
-                                            ? "bg-[#EAF7EE] text-[#009A60] font-bold border border-[#C6F0DB]"
-                                            : "text-slate-700 font-medium hover:bg-[#f5faf6]"
+                                          ? "bg-[#EAF7EE] text-[#009A60] font-bold border border-[#C6F0DB]"
+                                          : "text-slate-700 font-medium hover:bg-[#f5faf6]"
                                           }`}
                                       >
                                         <span className="truncate">{club}</span>
@@ -9452,8 +9109,8 @@ export default function MobilePreviewPage() {
                                 type="button"
                                 onClick={() => setTournamentSortOrder(sortItem.id as any)}
                                 className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                    ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                    : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                  ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
+                                  : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
                                   }`}
                               >
                                 {sortItem.label}
@@ -9664,8 +9321,8 @@ export default function MobilePreviewPage() {
                               setHostClubSearchQuery("");
                             }}
                             className={`w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-all ${tournamentClubFilter === "All"
-                                ? "bg-[#e8f5ed] border border-[#009A60] text-[#009A60] font-semibold"
-                                : "bg-white hover:bg-[#f5faf6] text-[#0F172A] border border-transparent hover:border-[#e1efe5] font-medium"
+                              ? "bg-[#e8f5ed] border border-[#009A60] text-[#009A60] font-semibold"
+                              : "bg-white hover:bg-[#f5faf6] text-[#0F172A] border border-transparent hover:border-[#e1efe5] font-medium"
                               }`}
                           >
                             <span>All Host Clubs ({allAvailableHostClubs.length})</span>
@@ -9682,8 +9339,8 @@ export default function MobilePreviewPage() {
                                 setHostClubSearchQuery("");
                               }}
                               className={`w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-all ${tournamentClubFilter === club
-                                  ? "bg-[#e8f5ed] border border-[#009A60] text-[#009A60] font-semibold"
-                                  : "bg-white hover:bg-[#f5faf6] text-[#0F172A] border border-transparent hover:border-[#e1efe5] font-medium"
+                                ? "bg-[#e8f5ed] border border-[#009A60] text-[#009A60] font-semibold"
+                                : "bg-white hover:bg-[#f5faf6] text-[#0F172A] border border-transparent hover:border-[#e1efe5] font-medium"
                                 }`}
                             >
                               <span className="truncate">{club}</span>
@@ -9712,8 +9369,8 @@ export default function MobilePreviewPage() {
                             type="button"
                             onClick={() => setFilterWhen(opt)}
                             className={`px-3.5 py-1.5 rounded-lg text-xs shrink-0 cursor-pointer transition-all ${isActive
-                                ? "bg-white text-[#009A60] border border-[#e1efe5] shadow-xs font-semibold"
-                                : "text-[#62758D] hover:text-[#0F172A] border border-transparent font-medium"
+                              ? "bg-white text-[#009A60] border border-[#e1efe5] shadow-xs font-semibold"
+                              : "text-[#62758D] hover:text-[#0F172A] border border-transparent font-medium"
                               }`}
                           >
                             {opt}
@@ -9740,8 +9397,8 @@ export default function MobilePreviewPage() {
                             type="button"
                             onClick={() => setTournamentFormatFilter(isActive ? "All" : format)}
                             className={`px-4 py-2 rounded-xl text-xs cursor-pointer transition-all ${isActive
-                                ? "bg-[#009A60] text-white border border-[#009A60] shadow-xs font-bold"
-                                : "bg-[#f5faf6] border border-[#e1efe5] text-[#5B6B7F] hover:text-[#009A60] hover:bg-[#e8f5ed]/40 font-medium"
+                              ? "bg-[#009A60] text-white border border-[#009A60] shadow-xs font-bold"
+                              : "bg-[#f5faf6] border border-[#e1efe5] text-[#5B6B7F] hover:text-[#009A60] hover:bg-[#e8f5ed]/40 font-medium"
                               }`}
                           >
                             {format}
@@ -9852,8 +9509,8 @@ export default function MobilePreviewPage() {
                             type="button"
                             onClick={() => setFilterHandicapRange(range)}
                             className={`py-2 rounded-lg text-center text-xs cursor-pointer transition-all ${isActive
-                                ? "bg-white text-[#009A60] border border-[#e1efe5] shadow-xs font-semibold"
-                                : "text-[#62758D] hover:text-[#0F172A] border border-transparent font-medium"
+                              ? "bg-white text-[#009A60] border border-[#e1efe5] shadow-xs font-semibold"
+                              : "text-[#62758D] hover:text-[#0F172A] border border-transparent font-medium"
                               }`}
                           >
                             {range}
@@ -10019,8 +9676,8 @@ export default function MobilePreviewPage() {
                       {/* Status Pill Badge */}
                       <div
                         className={`inline-flex items-center text-white text-[11px] font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full mb-2.5 shadow-xs ${activeTournament.isOpen === false || (activeTournament.statusBadgeText && activeTournament.statusBadgeText.includes("CLOSED"))
-                            ? "bg-slate-700"
-                            : "bg-[#009A60]"
+                          ? "bg-slate-700"
+                          : "bg-[#009A60]"
                           }`}
                       >
                         {activeTournament.statusBadgeText || (activeTournament.isOpen === false ? "REGISTRATION CLOSED" : "REGISTRATION OPEN")}
@@ -10139,8 +9796,8 @@ export default function MobilePreviewPage() {
                           type="button"
                           onClick={() => setTournamentDetailTab(tab)}
                           className={`${isTablet ? "pb-3 text-[12.5px] font-bold" : "pb-2.5 text-[12px] font-bold"} uppercase tracking-wider transition-all cursor-pointer relative ${isActive
-                              ? "text-[#009A60]"
-                              : "text-[#8CA0BA] hover:text-[#0F172A]"
+                            ? "text-[#009A60]"
+                            : "text-[#8CA0BA] hover:text-[#0F172A]"
                             }`}
                         >
                           <span>{tab}</span>
@@ -10213,12 +9870,12 @@ export default function MobilePreviewPage() {
                                 <div className="flex items-baseline justify-center gap-1 whitespace-nowrap overflow-hidden px-0.5">
                                   <span
                                     className={`font-bold text-[#0B1B2B] block leading-none shrink-0 ${hcpInfo.value.length <= 3
-                                        ? "text-[22px]"
-                                        : hcpInfo.value.length <= 6
-                                          ? "text-[20px]"
-                                          : hcpInfo.value.length <= 8
-                                            ? "text-[18px]"
-                                            : "text-[14px]"
+                                      ? "text-[22px]"
+                                      : hcpInfo.value.length <= 6
+                                        ? "text-[20px]"
+                                        : hcpInfo.value.length <= 8
+                                          ? "text-[18px]"
+                                          : "text-[14px]"
                                       }`}
                                   >
                                     {hcpInfo.value}
@@ -10255,8 +9912,8 @@ export default function MobilePreviewPage() {
                               <div
                                 key={idx}
                                 className={`rounded-[22px] p-4 flex items-center gap-4 transition-all ${isFinalCard
-                                    ? "bg-[#f2faf5] border border-[#c6f0db] shadow-[0_2px_10px_rgba(0,154,96,0.04)]"
-                                    : "bg-white border border-slate-100/90 shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
+                                  ? "bg-[#f2faf5] border border-[#c6f0db] shadow-[0_2px_10px_rgba(0,154,96,0.04)]"
+                                  : "bg-white border border-slate-100/90 shadow-[0_2px_10px_rgba(0,0,0,0.02)]"
                                   }`}
                               >
                                 <div className="w-14 h-14 rounded-[20px] bg-white border border-slate-100 shadow-2xs flex flex-col items-center justify-center shrink-0">
@@ -10636,10 +10293,10 @@ export default function MobilePreviewPage() {
 
               {/* Title & Subtitle */}
               <div className="text-center space-y-1 pb-1">
-                <h2 className="text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+                <h2 className="text-[18px] font-bold tracking-tight text-[#0F172A] leading-tight">
                   Welcome Back
                 </h2>
-                <p className="text-[13.5px] text-[#64748B] font-normal">
+                <p className="text-[12px] text-[#64748B] font-medium">
                   Continue with email
                 </p>
               </div>
@@ -10690,8 +10347,8 @@ export default function MobilePreviewPage() {
               <div className="space-y-4 pt-0.5">
                 {/* Email Address */}
                 <div>
-                  <label className="text-[11px] font-bold tracking-wider text-[#0F172A] uppercase block mb-1.5 text-left">
-                    EMAIL ADDRESS
+                  <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5 text-left">
+                    Email Address
                   </label>
                   <div className="relative flex items-center">
                     <div className="absolute left-3.5 text-slate-400 pointer-events-none">
@@ -10724,17 +10381,17 @@ export default function MobilePreviewPage() {
                 {/* Password */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] font-bold tracking-wider text-[#0F172A] uppercase">
-                      PASSWORD
+                    <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight">
+                      Password
                     </label>
                     <button
                       type="button"
                       disabled={isLoggingIn}
                       onClick={() => !isLoggingIn && switchScreen("forgot-password")}
-                      className={`text-[11px] font-bold tracking-wider text-[#009A60] hover:underline uppercase ${isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
+                      className={`text-[12px] font-bold text-[#009A60] hover:underline ${isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
                         }`}
                     >
-                      FORGOT?
+                      Forgot Password?
                     </button>
                   </div>
                   <div className="relative flex items-center">
@@ -10782,9 +10439,9 @@ export default function MobilePreviewPage() {
                   type="button"
                   disabled={!loginEmail.trim() || !loginPassword.trim() || isLoggingIn || isCurrentMobileEmailLocked}
                   onClick={() => handleLoginSubmit(loginEmail)}
-                  className={`w-full h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
-                      ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
-                      : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
+                  className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
+                    ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
+                    : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}
                 >
                   {isLoggingIn ? (
@@ -10880,10 +10537,10 @@ export default function MobilePreviewPage() {
                 {regStep === 1 && (
                   <div className="space-y-3.5">
                     <div>
-                      <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
-                        Create Player Account
-                      </h1>
-                      <p className="text-[13px] text-[#5B6B7F] mt-1 leading-relaxed font-normal">
+                      <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
+                    Create Player Account
+                  </h1>
+                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Enter your personal credentials to compete in verified club tournaments.
                       </p>
                     </div>
@@ -10928,9 +10585,7 @@ export default function MobilePreviewPage() {
 
                     {/* First Name */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        First Name
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">First Name</label>
                       <input
                         type="text"
                         value={regFirstName}
@@ -10951,9 +10606,7 @@ export default function MobilePreviewPage() {
 
                     {/* Last Name */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Last Name
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Last Name</label>
                       <input
                         type="text"
                         value={regLastName}
@@ -10975,9 +10628,7 @@ export default function MobilePreviewPage() {
                     {/* Email Address */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block">
-                          Email Address
-                        </label>
+                        <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block">Email Address</label>
                         {isCheckingEmail && (
                           <span className="text-xs text-[#009A60] flex items-center gap-1 font-medium">
                             <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
@@ -11009,8 +10660,8 @@ export default function MobilePreviewPage() {
                           }}
                           placeholder="player@domain.com"
                           className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0F172A] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regEmailError
-                              ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                              : "bg-[#f5faf6] border border-[#e1efe5] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
+                            ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                            : "bg-[#f5faf6] border border-[#e1efe5] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
                             }`}
                         />
                       </div>
@@ -11029,9 +10680,7 @@ export default function MobilePreviewPage() {
 
                     {/* Password */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Password
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Password</label>
                       <div className="relative">
                         <input
                           type={regShowPassword ? "text" : "password"}
@@ -11096,9 +10745,7 @@ export default function MobilePreviewPage() {
 
                     {/* Confirm Password */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Confirm Password
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Confirm Password</label>
                       <div className="relative">
                         <input
                           type={regShowConfirm ? "text" : "password"}
@@ -11164,9 +10811,9 @@ export default function MobilePreviewPage() {
                         }
                         handleRegNext();
                       }}
-                      className={`w-full mt-2 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${isRegStep1Valid && !isCheckingEmail
-                          ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
-                          : "bg-[#009A60]/40 hover:bg-[#009A60]/55 text-white/90 cursor-pointer shadow-none"
+                      className={`w-full mt-2 h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${isRegStep1Valid && !isCheckingEmail
+                        ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
+                        : "bg-[#009A60]/40 hover:bg-[#009A60]/55 text-white/90 cursor-pointer shadow-none"
                         }`}
                     >
                       {isCheckingEmail ? (
@@ -11199,19 +10846,17 @@ export default function MobilePreviewPage() {
                 {regStep === 2 && (
                   <div className="space-y-3.5">
                     <div>
-                      <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
-                        Your Golf Profile
-                      </h1>
-                      <p className="text-[13px] text-[#5B6B7F] mt-1 leading-relaxed font-normal">
+                      <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
+                    Your Golf Profile
+                  </h1>
+                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Used by tournament committees to calculate course handicaps and flight brackets.
                       </p>
                     </div>
 
                     {/* Player Classification */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Player Classification
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Player Classification</label>
                       <div className="relative">
                         <input
                           type="text"
@@ -11334,9 +10979,7 @@ export default function MobilePreviewPage() {
 
                     {/* Home Golf Club */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Home Golf Club
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Home Golf Club</label>
                       <div className="relative">
                         <MapPin className="h-4 w-4 text-[#5B6B7F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
@@ -11368,9 +11011,7 @@ export default function MobilePreviewPage() {
 
                     {/* Gender Segmented Control */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Gender
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Gender</label>
                       <div className="h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl p-1 grid grid-cols-2 gap-1">
                         <button
                           type="button"
@@ -11399,9 +11040,7 @@ export default function MobilePreviewPage() {
 
                     {/* Date of Birth */}
                     <div>
-                      <label className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight block mb-1.5">
-                        Date of Birth
-                      </label>
+                      <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">Date of Birth</label>
                       <div className="relative">
                         <input
                           type="text"
@@ -11467,10 +11106,10 @@ export default function MobilePreviewPage() {
                 {regStep === 3 && (
                   <div className="space-y-3.5">
                     <div>
-                      <h1 className="text-2xl font-bold text-[#111827] tracking-tight">
-                        Player Contact & Avatar
-                      </h1>
-                      <p className="text-[13px] text-[#5B6B7F] mt-1 leading-relaxed font-normal">
+                      <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
+                    Player Contact & Avatar
+                  </h1>
+                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Used for live on-course tee time notifications and official pairing scorecards.
                       </p>
                     </div>
@@ -11599,8 +11238,8 @@ export default function MobilePreviewPage() {
                           }}
                           placeholder={regCountry === "NG" ? "803 555 0192" : "Phone number"}
                           className={`flex-1 h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0F172A] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regPhoneError
-                              ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                              : "bg-[#f5faf6] border border-[#e1efe5] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
+                            ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                            : "bg-[#f5faf6] border border-[#e1efe5] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
                             }`}
                         />
                       </div>
@@ -11657,8 +11296,8 @@ export default function MobilePreviewPage() {
                         <div className="flex items-start gap-2.5 min-w-0">
                           <div
                             className={`w-8.5 h-8.5 rounded-xl flex items-center justify-center shrink-0 transition-all ${regPushNotifications
-                                ? "bg-[#009A60] text-white shadow-xs shadow-emerald-700/20"
-                                : "bg-slate-100 border border-slate-200 text-slate-400"
+                              ? "bg-[#009A60] text-white shadow-xs shadow-emerald-700/20"
+                              : "bg-slate-100 border border-slate-200 text-slate-400"
                               }`}
                           >
                             <Bell className={`h-4.5 w-4.5 ${regPushNotifications ? "fill-white text-white" : ""}`} />
@@ -11670,8 +11309,8 @@ export default function MobilePreviewPage() {
                               </h4>
                               <span
                                 className={`text-[10px] font-medium px-2 py-0.5 rounded-full transition-all ${regPushNotifications
-                                    ? "bg-white text-[#009A60] border border-[#BDE3CA]"
-                                    : "bg-white/70 text-slate-500 border border-slate-200"
+                                  ? "bg-white text-[#009A60] border border-[#BDE3CA]"
+                                  : "bg-white/70 text-slate-500 border border-slate-200"
                                   }`}
                               >
                                 {regPushNotifications ? "Enabled" : "Off"}
@@ -11897,8 +11536,8 @@ export default function MobilePreviewPage() {
                         disabled={!isRegStep4Valid || isRegistering}
                         onClick={handleRegComplete}
                         className={`flex-1 h-12 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer ${isRegStep4Valid && !isRegistering
-                            ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20"
-                            : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
+                          ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20"
+                          : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
                           }`}
                       >
                         {isRegistering ? (
@@ -12873,7 +12512,7 @@ export default function MobilePreviewPage() {
                 </div>
 
                 {/* Title: "Verify email" */}
-                <h1 className="text-[26px] font-bold text-[#111827] tracking-tight mb-2">
+                <h1 className="text-[18px] font-bold text-[#111827] tracking-tight mb-2">
                   Verify email
                 </h1>
 
@@ -12942,7 +12581,7 @@ export default function MobilePreviewPage() {
                   type="button"
                   onClick={handleVerifySubmit}
                   disabled={otpDigits.some((d) => !d) || isVerifying}
-                  className={`w-full h-12.5 rounded-2xl text-[14px] font-bold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d) => !d) && !isVerifying
+                  className={`w-full h-12.5 rounded-2xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d) => !d) && !isVerifying
                     ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
                     : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}
@@ -13018,7 +12657,7 @@ export default function MobilePreviewPage() {
 
                 {/* Title & Explanatory Subtitle */}
                 <div className="text-center space-y-2 mb-7">
-                  <h1 className="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight mb-2">
+                  <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight leading-tight mb-2">
                     Forgot Password?
                   </h1>
                   <p className="text-[13px] text-[#64748B] leading-relaxed font-normal max-w-[285px] mx-auto">
@@ -13030,8 +12669,8 @@ export default function MobilePreviewPage() {
                 <div className="w-full space-y-4 text-left">
                   {/* Field: EMAIL ADDRESS */}
                   <div>
-                    <label className="text-[11px] font-bold tracking-wider text-[#0F172A] uppercase block mb-1.5">
-                      EMAIL ADDRESS
+                    <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">
+                      Email Address
                     </label>
                     <div className="relative flex items-center">
                       <div className="absolute left-3.5 text-slate-400 pointer-events-none">
@@ -13062,9 +12701,9 @@ export default function MobilePreviewPage() {
                       type="button"
                       disabled={!forgotEmail.trim() || isSubmittingForgot}
                       onClick={() => handleForgotSubmit()}
-                      className={`w-full h-12 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
-                          ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
-                          : "bg-[#009A60]/40 text-white/75 cursor-not-allowed shadow-none"
+                      className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
+                        ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
+                        : "bg-[#009A60]/40 text-white/75 cursor-not-allowed shadow-none"
                         }`}
                     >
                       {isSubmittingForgot ? (
@@ -13141,9 +12780,9 @@ export default function MobilePreviewPage() {
                 </div>
 
                 {/* Title */}
-                <h1 className="text-[26px] font-bold text-[#0F172A] tracking-tight mb-2.5">
-                  Check Your Inbox
-                </h1>
+                <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
+                Check Your Inbox
+              </h1>
 
                 {/* Description with dynamic recipient email */}
                 <p className="text-[13.5px] text-[#64748B] leading-relaxed max-w-[285px] mb-7 font-normal">
@@ -13158,7 +12797,7 @@ export default function MobilePreviewPage() {
                     showToast("Reset link confirmed: Opening Set New Password screen...", "success", "PASSWORD RESET");
                     switchScreen("reset-password");
                   }}
-                  className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
+                  className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
                 >
                   <Send className="w-4 h-4 text-white -rotate-12 stroke-[2.5]" />
                   <span>Open Email App</span>
@@ -13216,7 +12855,7 @@ export default function MobilePreviewPage() {
 
                 {/* Title & Subtitle (Centralized) */}
                 <div className="text-center space-y-2 mb-6">
-                  <h1 className="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight mb-2">
+                  <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
                     Set New Password
                   </h1>
                   <p className="text-[13.5px] text-[#64748B] leading-relaxed font-normal max-w-[285px] mx-auto">
@@ -13339,13 +12978,13 @@ export default function MobilePreviewPage() {
                       isSubmittingReset
                     }
                     onClick={handleResetPasswordSubmit}
-                    className={`w-full h-12 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${newResetPassword &&
-                        newResetPassword.length >= 8 &&
-                        calcPasswordStrength(newResetPassword) === 4 &&
-                        newResetPassword === confirmResetPassword &&
-                        !isSubmittingReset
-                        ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
-                        : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
+                    className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${newResetPassword &&
+                      newResetPassword.length >= 8 &&
+                      calcPasswordStrength(newResetPassword) === 4 &&
+                      newResetPassword === confirmResetPassword &&
+                      !isSubmittingReset
+                      ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
+                      : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
                       }`}
                   >
                     {isSubmittingReset ? (
@@ -13549,10 +13188,10 @@ export default function MobilePreviewPage() {
                       <div className="text-right shrink-0">
                         <span
                           className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold tracking-tight border ${competitor.toPar < 0
-                              ? "bg-emerald-50 text-[#009A60] border-emerald-200"
-                              : competitor.toPar === 0
-                                ? "bg-slate-50 text-slate-700 border-slate-200"
-                                : "bg-rose-50 text-rose-600 border-rose-200"
+                            ? "bg-emerald-50 text-[#009A60] border-emerald-200"
+                            : competitor.toPar === 0
+                              ? "bg-slate-50 text-slate-700 border-slate-200"
+                              : "bg-rose-50 text-rose-600 border-rose-200"
                             }`}
                         >
                           {competitor.toPar < 0 ? `${competitor.toPar}` : competitor.toPar === 0 ? "Even" : `+${competitor.toPar}`}
@@ -13616,10 +13255,10 @@ export default function MobilePreviewPage() {
                         </span>
                         <span
                           className={`font-bold text-[13.5px] ${totalStats.diffTotal < 0
-                              ? "text-[#009A60]"
-                              : totalStats.diffTotal === 0
-                                ? "text-slate-500"
-                                : "text-[#D97706]"
+                            ? "text-[#009A60]"
+                            : totalStats.diffTotal === 0
+                              ? "text-slate-500"
+                              : "text-[#D97706]"
                             }`}
                         >
                           ({formatDiff(totalStats.diffTotal, totalStats.playedCount)})
@@ -13645,8 +13284,8 @@ export default function MobilePreviewPage() {
                           type="button"
                           onClick={() => setScorecardViewSection("all")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "all"
-                              ? "bg-white text-[#0F172A] shadow-xs"
-                              : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0F172A] shadow-xs"
+                            : "text-slate-500 hover:text-slate-900"
                             }`}
                         >
                           All 18
@@ -13655,8 +13294,8 @@ export default function MobilePreviewPage() {
                           type="button"
                           onClick={() => setScorecardViewSection("out")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "out"
-                              ? "bg-white text-[#0F172A] shadow-xs"
-                              : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0F172A] shadow-xs"
+                            : "text-slate-500 hover:text-slate-900"
                             }`}
                         >
                           Out
@@ -13665,8 +13304,8 @@ export default function MobilePreviewPage() {
                           type="button"
                           onClick={() => setScorecardViewSection("in")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "in"
-                              ? "bg-white text-[#0F172A] shadow-xs"
-                              : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0F172A] shadow-xs"
+                            : "text-slate-500 hover:text-slate-900"
                             }`}
                         >
                           In
@@ -14562,28 +14201,28 @@ export default function MobilePreviewPage() {
                           </div>
                         </div>
 
-                        {/* Connect via QR Code Card (Replaced Invite Key Link) */}
-                        <div className="w-full bg-white rounded-2xl border-2 border-dashed border-[#009A60] hover:border-[#008251] shadow-2xs p-5 text-center transition-all">
+                        {/* Course QR Connect Card */}
+                        <div className="w-full bg-white rounded-2xl border-2 border-dashed border-[#009A60]/80 hover:border-[#009A60] shadow-2xs p-3.5 text-center transition-all">
                           {/* Centered QR Squircle Badge with Trigger */}
                           <div
                             onClick={() => {
                               setQrModalTab("display");
                               setShowQrCodeModal(true);
                             }}
-                            className="w-12 h-12 rounded-2xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-3 text-[#009A60] shadow-xs cursor-pointer hover:scale-105 active:scale-95 transition-all group"
-                            title="My QR Code & Scanner"
+                            className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-2 text-[#009A60] shadow-2xs cursor-pointer hover:scale-105 active:scale-95 transition-all group"
+                            title="Course QR Connect"
                           >
-                            <QrCode className="w-6 h-6 text-[#009A60] group-hover:scale-110 transition-transform" />
+                            <QrCode className="w-4.5 h-4.5 text-[#009A60] group-hover:scale-110 transition-transform" />
                           </div>
 
                           {/* Centered Heading */}
-                          <h4 className="text-[15px] font-bold text-[#0F172A] leading-tight mb-1">
-                            Connect via QR Code
+                          <h4 className="text-[13.5px] font-bold text-[#0F172A] leading-tight mb-1">
+                            Course QR Connect
                           </h4>
 
                           {/* Centered Subtitle */}
-                          <p className="text-[12px] text-[#64748B] leading-snug mb-4 max-w-[280px] mx-auto">
-                            Scan or share your unique golfer QR code to connect instantly on the course
+                          <p className="text-[11.5px] text-[#64748B] leading-tight mb-2.5 max-w-[260px] mx-auto">
+                            Scan or present to pair with players on the green
                           </p>
 
                           {/* Dedicated QR Code Button */}
@@ -14593,11 +14232,11 @@ export default function MobilePreviewPage() {
                               setQrModalTab("display");
                               setShowQrCodeModal(true);
                             }}
-                            className="w-full py-2.5 px-4 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer capitalize"
-                            title="Open My QR Code & Scanner"
+                            className="w-full py-2 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer capitalize"
+                            title="Open QR Scanner"
                           >
-                            <QrCode className="w-4 h-4 text-white" />
-                            <span>My QR Code & Scanner</span>
+                            <QrCode className="w-3.5 h-3.5 text-white" />
+                            <span>Open QR Scanner</span>
                           </button>
                         </div>
                       </div>
@@ -14701,8 +14340,8 @@ export default function MobilePreviewPage() {
                         type="button"
                         onClick={() => setContactsTabFilter("all")}
                         className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "all"
-                            ? "bg-[#009A60] text-white shadow-xs"
-                            : "text-[#64748B] hover:text-[#0F172A]"
+                          ? "bg-[#009A60] text-white shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
                           }`}
                       >
                         ALL (84)
@@ -14711,8 +14350,8 @@ export default function MobilePreviewPage() {
                         type="button"
                         onClick={() => setContactsTabFilter("on_app")}
                         className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "on_app"
-                            ? "bg-[#009A60] text-white shadow-xs"
-                            : "text-[#64748B] hover:text-[#0F172A]"
+                          ? "bg-[#009A60] text-white shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
                           }`}
                       >
                         ON APP (12)
@@ -14721,8 +14360,8 @@ export default function MobilePreviewPage() {
                         type="button"
                         onClick={() => setContactsTabFilter("invite")}
                         className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition-all cursor-pointer text-center ${contactsTabFilter === "invite"
-                            ? "bg-[#009A60] text-white shadow-xs"
-                            : "text-[#64748B] hover:text-[#0F172A]"
+                          ? "bg-[#009A60] text-white shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
                           }`}
                       >
                         INVITE (72)
@@ -16537,8 +16176,8 @@ export default function MobilePreviewPage() {
                     title={cSpec.name}
                     onClick={() => updatePhoneColor(index, cId)}
                     className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
-                        ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#090E17] scale-110"
-                        : "opacity-70 hover:opacity-100 hover:scale-105"
+                      ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-[#090E17] scale-110"
+                      : "opacity-70 hover:opacity-100 hover:scale-105"
                       }`}
                     style={{ backgroundColor: cSpec.swatch }}
                   />
@@ -16707,10 +16346,10 @@ export default function MobilePreviewPage() {
             <div className="h-6 w-full flex items-center justify-center bg-transparent z-20 shrink-0">
               <div
                 className={`${modelSpec.category === "tablet" ? "w-44 h-1.5 bg-slate-400/70" : modelSpec.os === "Android" ? "w-24 h-1 bg-slate-400/80" : "w-32 h-1"} rounded-full transition-colors ${modelSpec.os === "iOS"
-                    ? effectiveScreen === "scoring" || effectiveScreen === "attestation" || effectiveScreen === "hub" || effectiveScreen === "leaderboard" || effectiveScreen === "tournaments" || effectiveScreen === "tournament-filter" || effectiveScreen === "tournament-details" || effectiveScreen === "my-friends"
-                      ? "bg-slate-400/50"
-                      : "bg-slate-300"
-                    : ""
+                  ? effectiveScreen === "scoring" || effectiveScreen === "attestation" || effectiveScreen === "hub" || effectiveScreen === "leaderboard" || effectiveScreen === "tournaments" || effectiveScreen === "tournament-filter" || effectiveScreen === "tournament-details" || effectiveScreen === "my-friends"
+                    ? "bg-slate-400/50"
+                    : "bg-slate-300"
+                  : ""
                   }`}
               />
             </div>
@@ -16726,8 +16365,8 @@ export default function MobilePreviewPage() {
                   <div className="flex items-center gap-2">
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase ${virtualKeyboard.type === "numeric"
-                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                          : "bg-slate-800 text-slate-300 border border-slate-700"
+                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                        : "bg-slate-800 text-slate-300 border border-slate-700"
                         }`}
                     >
                       {virtualKeyboard.type === "numeric" ? "🔢 NUMERIC PAD" : "⌨️ QWERTY KEYBOARD"}
@@ -16851,8 +16490,8 @@ export default function MobilePreviewPage() {
                             type="button"
                             onClick={() => setKeyboardShift(!keyboardShift)}
                             className={`w-9 h-9 rounded-lg flex items-center justify-center text-[12px] font-bold shadow-sm cursor-pointer transition-all border ${keyboardShift
-                                ? "bg-emerald-600 text-white border-emerald-500"
-                                : "bg-slate-900 text-slate-300 border-slate-700/50 hover:bg-slate-800"
+                              ? "bg-emerald-600 text-white border-emerald-500"
+                              : "bg-slate-900 text-slate-300 border-slate-700/50 hover:bg-slate-800"
                               }`}
                             title="Shift"
                           >
@@ -17378,8 +17017,8 @@ export default function MobilePreviewPage() {
                       <label
                         key={reason}
                         className={`flex items-center gap-3 p-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${reportReason === reason
-                            ? "border-[#009A60] bg-[#EAF7EE] text-[#009A60]"
-                            : "border-slate-200 bg-[#F5FAF6] text-[#0F172A] hover:bg-slate-100"
+                          ? "border-[#009A60] bg-[#EAF7EE] text-[#009A60]"
+                          : "border-slate-200 bg-[#F5FAF6] text-[#0F172A] hover:bg-slate-100"
                           }`}
                       >
                         <input
@@ -17932,10 +17571,10 @@ export default function MobilePreviewPage() {
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-xs font-bold text-slate-900 truncate">{player.name}</span>
                                   <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md border ${player.toPar < 0
-                                      ? "bg-emerald-50 text-[#009A60] border-emerald-200"
-                                      : player.toPar === 0
-                                        ? "bg-slate-50 text-slate-700 border-slate-200"
-                                        : "bg-rose-50 text-rose-600 border-rose-200"
+                                    ? "bg-emerald-50 text-[#009A60] border-emerald-200"
+                                    : player.toPar === 0
+                                      ? "bg-slate-50 text-slate-700 border-slate-200"
+                                      : "bg-rose-50 text-rose-600 border-rose-200"
                                     }`}>
                                     {player.toPar < 0 ? `${player.toPar}` : player.toPar === 0 ? "E" : `+${player.toPar}`}
                                   </span>
@@ -18043,8 +17682,8 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => setQrModalTab("display")}
                       className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${qrModalTab === "display"
-                          ? "bg-white text-[#0F172A] shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
+                        ? "bg-white text-[#0F172A] shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800"
                         }`}
                     >
                       My QR Code
@@ -18053,8 +17692,8 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => setQrModalTab("scan")}
                       className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${qrModalTab === "scan"
-                          ? "bg-white text-[#0F172A] shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800"
+                        ? "bg-white text-[#0F172A] shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800"
                         }`}
                     >
                       Scan QR Code
@@ -19194,8 +18833,8 @@ export default function MobilePreviewPage() {
                               type="button"
                               onClick={() => setUserPrefDistanceUnit("yards")}
                               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "yards"
-                                  ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
-                                  : "text-slate-500 hover:text-slate-900 border border-transparent"
+                                ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
+                                : "text-slate-500 hover:text-slate-900 border border-transparent"
                                 }`}
                             >
                               Yards
@@ -19204,8 +18843,8 @@ export default function MobilePreviewPage() {
                               type="button"
                               onClick={() => setUserPrefDistanceUnit("meters")}
                               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "meters"
-                                  ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
-                                  : "text-slate-500 hover:text-slate-900 border border-transparent"
+                                ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
+                                : "text-slate-500 hover:text-slate-900 border border-transparent"
                                 }`}
                             >
                               Meters
@@ -19428,8 +19067,8 @@ export default function MobilePreviewPage() {
               type="button"
               onClick={() => setViewMode("single")}
               className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "single"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-400 hover:text-slate-200"
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "text-slate-400 hover:text-slate-200"
                 }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -19442,8 +19081,8 @@ export default function MobilePreviewPage() {
                 if (deviceScale === 100) setDeviceScale(85);
               }}
               className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "dual"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-400 hover:text-slate-200"
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "text-slate-400 hover:text-slate-200"
                 }`}
             >
               <span>Dual (2x)</span>
@@ -19455,8 +19094,8 @@ export default function MobilePreviewPage() {
                 if (deviceScale > 75) setDeviceScale(75);
               }}
               className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "trio"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-400 hover:text-slate-200"
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "text-slate-400 hover:text-slate-200"
                 }`}
             >
               <span>Trio (3x)</span>
@@ -19469,8 +19108,8 @@ export default function MobilePreviewPage() {
               type="button"
               onClick={() => setSyncScreens(!syncScreens)}
               className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${syncScreens
-                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                  : "bg-[#0D1522] border-slate-800 text-slate-400 hover:text-white"
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                : "bg-[#0D1522] border-slate-800 text-slate-400 hover:text-white"
                 }`}
             >
               <span className={`w-2 h-2 rounded-full ${syncScreens ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
@@ -19487,8 +19126,8 @@ export default function MobilePreviewPage() {
                 type="button"
                 onClick={() => setDeviceScale(scale)}
                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[11px] ${deviceScale === scale
-                    ? "bg-slate-800 text-white font-medium shadow-xs"
-                    : "text-slate-400 hover:text-slate-200"
+                  ? "bg-slate-800 text-white font-medium shadow-xs"
+                  : "text-slate-400 hover:text-slate-200"
                   }`}
               >
                 {scale}%
@@ -19567,8 +19206,8 @@ export default function MobilePreviewPage() {
                     type="button"
                     onClick={() => switchScreen(item.id as ScreenId)}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
-                        : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
+                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                       }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -19642,8 +19281,8 @@ export default function MobilePreviewPage() {
                       showToast("Friends on course cleared. Empty state active.", "success", "COURSE EMPTY");
                     }}
                     className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length === 0
-                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                   >
                     Empty (0)
@@ -19666,8 +19305,8 @@ export default function MobilePreviewPage() {
                       }
                     }}
                     className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length > 0
-                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                   >
                     Active ({friendsOnCourse.length > 0 ? friendsOnCourse.length : registeredPlayers.length > 0 ? Math.min(3, registeredPlayers.length) : 0})
@@ -19689,8 +19328,8 @@ export default function MobilePreviewPage() {
                       showToast("All other players set to offline.", "success", "ALL PLAYERS OFFLINE");
                     }}
                     className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 0
-                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                   >
                     All Offline
@@ -19713,8 +19352,8 @@ export default function MobilePreviewPage() {
                       showToast("1 player set to online.", "success", "1 PLAYER ONLINE");
                     }}
                     className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 1
-                        ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                   >
                     1 Online
@@ -19826,8 +19465,8 @@ export default function MobilePreviewPage() {
                       broadcastAdminEvent("tournament-inactivity-alert", alertNotification);
                     }}
                     className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${hasInactivityWarning
-                        ? "bg-amber-500/25 text-amber-300 border border-amber-500/40"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-amber-500/25 text-amber-300 border border-amber-500/40"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                     title="Simulate 30-minute inactivity nudge (shows INACTIVE FOR 30 MINUTES badge)"
                   >
@@ -19850,8 +19489,8 @@ export default function MobilePreviewPage() {
                       showToast(`${fTourn} match forfeited by player.`, "error", "ROUND FORFEITED");
                     }}
                     className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${!activeRound
-                        ? "bg-rose-950/70 text-rose-300 border border-rose-800/50"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-rose-950/70 text-rose-300 border border-rose-800/50"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                     title="Simulate voluntary player withdrawal (undisplays round)"
                   >
@@ -19927,8 +19566,8 @@ export default function MobilePreviewPage() {
                       showToast("Active tournament match restored. Inactivity timer reset to 0m (warning hidden).", "success", "MATCH RESET");
                     }}
                     className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${activeRound && !hasInactivityWarning
-                        ? "bg-emerald-950/70 text-emerald-300 border border-emerald-800/50"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-emerald-950/70 text-emerald-300 border border-emerald-800/50"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                     title="Reset timer to 0m (clean display, hides 30m badge) and restore live round"
                   >
@@ -20029,8 +19668,8 @@ export default function MobilePreviewPage() {
                       title={cSpec.name}
                       onClick={() => updatePhoneColor(0, cId)}
                       className={`w-5 h-5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
-                          ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#080D15] scale-110"
-                          : "opacity-60 hover:opacity-100 hover:scale-105"
+                        ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#080D15] scale-110"
+                        : "opacity-60 hover:opacity-100 hover:scale-105"
                         }`}
                       style={{ backgroundColor: cSpec.swatch }}
                     />
@@ -20052,8 +19691,8 @@ export default function MobilePreviewPage() {
                     type="button"
                     onClick={() => setDeviceScale(scale)}
                     className={`px-2 py-1 rounded-md transition-all cursor-pointer text-[10.5px] ${deviceScale === scale
-                        ? "bg-slate-800 text-white font-medium shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                      ? "bg-slate-800 text-white font-medium shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
                       }`}
                   >
                     {scale}%
@@ -20067,8 +19706,8 @@ export default function MobilePreviewPage() {
               type="button"
               onClick={() => setShowInspector(!showInspector)}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${showInspector
-                  ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                  : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
+                ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
                 }`}
             >
               <div className="flex items-center gap-2">
@@ -20076,8 +19715,8 @@ export default function MobilePreviewPage() {
                 <span>Dart Source Code</span>
               </div>
               <span className={`text-[10px] px-2 py-0.5 rounded-full border ${showInspector
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
+                ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                : "bg-slate-800 text-slate-400 border-slate-700"
                 }`}>
                 {showInspector ? "Visible" : "Hidden"}
               </span>
@@ -20088,8 +19727,8 @@ export default function MobilePreviewPage() {
               type="button"
               onClick={() => setForceSkeletonLoading(!forceSkeletonLoading)}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${forceSkeletonLoading
-                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                  : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
                 }`}
             >
               <div className="flex items-center gap-2">
@@ -20097,8 +19736,8 @@ export default function MobilePreviewPage() {
                 <span>Skeleton Preview</span>
               </div>
               <span className={`text-[10px] px-2 py-0.5 rounded-full border ${forceSkeletonLoading
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                : "bg-slate-800 text-slate-400 border-slate-700"
                 }`}>
                 {forceSkeletonLoading ? "Active" : "Standard"}
               </span>

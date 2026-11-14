@@ -1,4 +1,6 @@
-import { Logger } from '@nestjs/common';
+import * as crypto from 'crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -8,7 +10,11 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
+import { FriendshipStatus, MemberStatus } from '@prisma/client';
+import * as jwt from 'jsonwebtoken';
 import { Server, Socket } from 'socket.io';
+import { CacheService } from '../../common/cache/cache.service';
+import { PrismaService } from '../../common/prisma.service';
 
 export interface FriendRequestReceivedPayload {
   id: string;
@@ -46,10 +52,25 @@ export interface FriendPlayingPayload {
   isPlaying: boolean;
 }
 
-@WebSocketGateway({ cors: { origin: '*' } })
+type AuthenticatedSocketUser = {
+  id: string;
+  email?: string | null;
+};
+
+@WebSocketGateway({
+  cors: {
+    origin:
+      process.env.NODE_ENV === 'production'
+        ? process.env.FRONTEND_URL
+          ? process.env.FRONTEND_URL.split(',').map((s) => s.trim())
+          : false
+        : true,
+    credentials: true,
+  },
+})
+@Injectable()
 export class FriendsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
-{
+  implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(FriendsGateway.name);
 
   @WebSocketServer()
@@ -58,7 +79,184 @@ export class FriendsGateway
   private readonly userSockets: Map<string, Set<string>> = new Map();
   private readonly socketUsers: Map<string, Set<string>> = new Map();
 
-  private registerUserSocket(client: Socket, rawUserId: string) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+    @Optional() private readonly cacheService?: CacheService,
+  ) { }
+
+  private extractTokenFromHandshake(client: Socket): string | null {
+    const authToken = client.handshake?.auth?.token;
+    if (typeof authToken === 'string' && authToken.trim()) {
+      return authToken.startsWith('Bearer ')
+        ? authToken.slice(7).trim()
+        : authToken.trim();
+    }
+
+    const authHeader = client.handshake?.headers?.authorization;
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      const bearer = authHeader.slice(7).trim();
+      if (bearer) return bearer;
+    }
+
+    const rawCookie = client.handshake?.headers?.cookie;
+    if (typeof rawCookie === 'string' && rawCookie.trim()) {
+      const match = rawCookie.match(/(?:^|;\s*)accessToken=([^;]+)/);
+      if (match && match[1]) {
+        try {
+          return decodeURIComponent(match[1]);
+        } catch {
+          return match[1];
+        }
+      }
+    }
+
+    return null;
+  }
+
+  private async authenticateSocket(
+    client: Socket,
+  ): Promise<AuthenticatedSocketUser | null> {
+    const token = this.extractTokenFromHandshake(client);
+    if (!token) {
+      this.logger.warn(`Socket ${client.id} rejected: missing JWT token`);
+      client.emit('auth:error', { message: 'Unauthorized' });
+      client.disconnect(true);
+      return null;
+    }
+
+    let payload: any;
+    try {
+      const decoded = jwt.decode(token, { complete: true });
+      if (!decoded || typeof decoded === 'string' || !decoded.header) {
+        throw new Error('Malformed JWT header');
+      }
+
+      const keysJson = this.configService.get<string>('JWT_KEYS');
+      const keys = keysJson
+        ? JSON.parse(keysJson)
+        : { v1: this.configService.get<string>('JWT_SECRET') };
+      const kid = decoded.header.kid || 'v1';
+      const secret = keys[kid];
+      if (!secret) {
+        throw new Error('Invalid JWT signing key');
+      }
+
+      payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    } catch (err: any) {
+      this.logger.warn(
+        `Socket ${client.id} rejected: invalid JWT (${err?.message || 'unknown'})`,
+      );
+      client.emit('auth:error', { message: 'Unauthorized' });
+      client.disconnect(true);
+      return null;
+    }
+
+    if (!payload?.sub || typeof payload.sub !== 'string') {
+      client.emit('auth:error', { message: 'Unauthorized' });
+      client.disconnect(true);
+      return null;
+    }
+
+    if (this.cacheService) {
+      const accessHash = crypto.createHash('sha256').update(token).digest('hex');
+      const isBlacklisted = await this.cacheService
+        .get(`auth:blacklist:${accessHash}`)
+        .catch(() => null);
+      if (isBlacklisted) {
+        client.emit('auth:error', { message: 'TOKEN_REVOKED' });
+        client.disconnect(true);
+        return null;
+      }
+    }
+
+    const user = await this.prisma.user
+      .findUnique({
+        where: { id: payload.sub },
+        select: {
+          id: true,
+          email: true,
+          status: true,
+          deletedAt: true,
+          updatedAt: true,
+        },
+      })
+      .catch(() => null);
+
+    if (
+      !user ||
+      user.deletedAt != null ||
+      user.status !== MemberStatus.ACTIVE
+    ) {
+      client.emit('auth:error', { message: 'Unauthorized' });
+      client.disconnect(true);
+      return null;
+    }
+
+    if (payload.uat != null) {
+      const tokenUat = Number(payload.uat);
+      if (
+        !Number.isFinite(tokenUat) ||
+        tokenUat !== user.updatedAt.getTime()
+      ) {
+        client.emit('auth:error', { message: 'TOKEN_REVOKED' });
+        client.disconnect(true);
+        return null;
+      }
+    } else if (payload.iat != null) {
+      const tokenIatSeconds = Number(payload.iat);
+      if (
+        !Number.isFinite(tokenIatSeconds) ||
+        tokenIatSeconds * 1000 < user.updatedAt.getTime()
+      ) {
+        client.emit('auth:error', { message: 'TOKEN_REVOKED' });
+        client.disconnect(true);
+        return null;
+      }
+    }
+
+    const authUser: AuthenticatedSocketUser = {
+      id: user.id,
+      email: user.email,
+    };
+    client.data = client.data || {};
+    client.data.user = authUser;
+    return authUser;
+  }
+
+  private async ensureAuthenticated(
+    client: Socket,
+  ): Promise<AuthenticatedSocketUser | null> {
+    if (client.data?.authPromise) {
+      await client.data.authPromise;
+    }
+    const authUser = client.data?.user as AuthenticatedSocketUser | undefined;
+    if (!authUser?.id) {
+      client.emit('auth:error', { message: 'Unauthorized' });
+      client.disconnect(true);
+      return null;
+    }
+    return authUser;
+  }
+
+  private async getAcceptedFriendIds(userId: string): Promise<string[]> {
+    try {
+      const friendships = await this.prisma.friendship.findMany({
+        where: {
+          status: FriendshipStatus.ACCEPTED,
+          OR: [{ senderId: userId }, { receiverId: userId }],
+        },
+        select: { senderId: true, receiverId: true },
+      });
+      return friendships
+        .map((f) => (f.senderId === userId ? f.receiverId : f.senderId))
+        .filter((id): id is string => Boolean(id));
+    } catch {
+      return [];
+    }
+  }
+
+  private async registerUserSocket(client: Socket, rawUserId: string) {
     if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim())
       return;
     const cleanId = rawUserId.trim().toLowerCase();
@@ -76,22 +274,30 @@ export class FriendsGateway
       existingSockets.add(client.id);
     }
 
+    const friendIds = await this.getAcceptedFriendIds(rawUserId.trim());
+    client.data = client.data || {};
+    client.data.friendIds = friendIds;
+
     if (!wasOnline) {
       this.logger.log(`User online: ${cleanId}`);
-      if (this.server) {
-        this.server.emit('user:online', {
+      for (const friendId of friendIds) {
+        this.emitToUser(friendId, 'user:online', {
           userId: cleanId,
           rawUserId: rawUserId.trim(),
         });
       }
     }
 
+    const onlineFriendIds = friendIds
+      .filter((fid) => this.userSockets.has(fid.toLowerCase()))
+      .map((fid) => fid.toLowerCase());
+
     client.emit('presence:sync', {
-      onlineUserIds: Array.from(this.userSockets.keys()),
+      onlineUserIds: onlineFriendIds,
     });
   }
 
-  private unregisterUserSocket(client: Socket, rawUserId: string) {
+  private async unregisterUserSocket(client: Socket, rawUserId: string) {
     if (!rawUserId || typeof rawUserId !== 'string' || !rawUserId.trim())
       return;
     const cleanId = rawUserId.trim().toLowerCase();
@@ -102,8 +308,11 @@ export class FriendsGateway
       if (sockets.size === 0) {
         this.userSockets.delete(cleanId);
         this.logger.log(`User offline: ${cleanId}`);
-        if (this.server) {
-          this.server.emit('user:offline', {
+        const friendIds: string[] = Array.isArray(client.data?.friendIds)
+          ? client.data.friendIds
+          : await this.getAcceptedFriendIds(rawUserId.trim());
+        for (const friendId of friendIds) {
+          this.emitToUser(friendId, 'user:offline', {
             userId: cleanId,
             rawUserId: rawUserId.trim(),
           });
@@ -117,7 +326,7 @@ export class FriendsGateway
     }
   }
 
-  private cleanupClientSockets(client: Socket) {
+  private async cleanupClientSockets(client: Socket) {
     const userSet = this.socketUsers.get(client.id);
     if (userSet) {
       for (const cleanId of userSet) {
@@ -127,8 +336,12 @@ export class FriendsGateway
           if (sockets.size === 0) {
             this.userSockets.delete(cleanId);
             this.logger.log(`User offline: ${cleanId}`);
-            if (this.server) {
-              this.server.emit('user:offline', { userId: cleanId });
+            const authId = client.data?.user?.id || cleanId;
+            const friendIds: string[] = Array.isArray(client.data?.friendIds)
+              ? client.data.friendIds
+              : await this.getAcceptedFriendIds(authId);
+            for (const friendId of friendIds) {
+              this.emitToUser(friendId, 'user:offline', { userId: cleanId });
             }
           }
         }
@@ -137,58 +350,119 @@ export class FriendsGateway
     }
   }
 
-  handleConnection(client: Socket) {
-    // Client connected; wait for subscribe:user message or query param
-    const userId = client.handshake.query?.userId as string | undefined;
-    if (userId && typeof userId === 'string' && userId.trim()) {
-      const room = `user:${userId.trim().toLowerCase()}`;
-      client.join(room);
-      client.join(`user:${userId.trim()}`);
-      this.registerUserSocket(client, userId);
-      this.logger.debug(`Socket ${client.id} auto-joined room ${room}`);
+  async handleConnection(client: Socket) {
+    client.data = client.data || {};
+    const authTask = this.authenticateSocket(client);
+    client.data.authPromise = authTask;
+    const authUser = await authTask;
+    if (!authUser || client.data.disconnected) {
+      return;
     }
+
+    const room = `user:${authUser.id.toLowerCase()}`;
+    client.join(room);
+    client.join(`user:${authUser.id}`);
+    if (authUser.email) {
+      client.join(`user:${authUser.email.toLowerCase()}`);
+    }
+    await this.registerUserSocket(client, authUser.id);
+    this.logger.debug(
+      `Socket ${client.id} authenticated and joined room ${room}`,
+    );
   }
 
-  handleDisconnect(client: Socket) {
-    this.cleanupClientSockets(client);
+  async handleDisconnect(client: Socket) {
+    client.data = client.data || {};
+    client.data.disconnected = true;
+    await this.cleanupClientSockets(client);
     this.logger.debug(`Socket disconnected: ${client.id}`);
   }
 
+  private isOwnUserIdentifier(
+    authUser: AuthenticatedSocketUser,
+    requestedId?: string,
+  ): boolean {
+    if (!requestedId || typeof requestedId !== 'string') return true;
+    const normalized = requestedId.trim().toLowerCase();
+    if (!normalized) return true;
+    if (normalized === authUser.id.toLowerCase()) return true;
+    if (authUser.email && normalized === authUser.email.toLowerCase()) {
+      return true;
+    }
+    return false;
+  }
+
   @SubscribeMessage('subscribe:user')
-  handleSubscribeUser(
+  async handleSubscribeUser(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { userId: string } | string,
   ) {
+    const authUser = await this.ensureAuthenticated(client);
+    if (!authUser) {
+      return { status: 'unauthorized', error: 'Unauthorized' };
+    }
+
     const rawId = typeof data === 'string' ? data : data?.userId;
-    if (!rawId || typeof rawId !== 'string') return;
-    const cleanId = rawId.trim();
-    const room = `user:${cleanId.toLowerCase()}`;
+    if (!this.isOwnUserIdentifier(authUser, rawId)) {
+      return {
+        status: 'forbidden',
+        error: 'Cannot subscribe to another user room',
+      };
+    }
+
+    const room = `user:${authUser.id.toLowerCase()}`;
     client.join(room);
-    client.join(`user:${cleanId}`);
-    this.registerUserSocket(client, cleanId);
+    client.join(`user:${authUser.id}`);
+    if (authUser.email) {
+      client.join(`user:${authUser.email.toLowerCase()}`);
+    }
+    await this.registerUserSocket(client, authUser.id);
     this.logger.debug(`Socket ${client.id} subscribed to room ${room}`);
     return { status: 'subscribed', room };
   }
 
   @SubscribeMessage('unsubscribe:user')
-  handleUnsubscribeUser(
+  async handleUnsubscribeUser(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { userId: string } | string,
   ) {
+    const authUser = await this.ensureAuthenticated(client);
+    if (!authUser) {
+      return { status: 'unauthorized', error: 'Unauthorized' };
+    }
+
     const rawId = typeof data === 'string' ? data : data?.userId;
-    if (!rawId || typeof rawId !== 'string') return;
-    const cleanId = rawId.trim();
-    const room = `user:${cleanId.toLowerCase()}`;
+    if (!this.isOwnUserIdentifier(authUser, rawId)) {
+      return {
+        status: 'forbidden',
+        error: 'Cannot unsubscribe another user room',
+      };
+    }
+
+    const room = `user:${authUser.id.toLowerCase()}`;
     client.leave(room);
-    client.leave(`user:${cleanId}`);
-    this.unregisterUserSocket(client, cleanId);
+    client.leave(`user:${authUser.id}`);
+    if (authUser.email) {
+      client.leave(`user:${authUser.email.toLowerCase()}`);
+    }
+    await this.unregisterUserSocket(client, authUser.id);
     this.logger.debug(`Socket ${client.id} unsubscribed from room ${room}`);
     return { status: 'unsubscribed', room };
   }
 
   @SubscribeMessage('presence:get_online')
-  handleGetOnlineUsers(@ConnectedSocket() client: Socket) {
-    return { onlineUserIds: Array.from(this.userSockets.keys()) };
+  async handleGetOnlineUsers(@ConnectedSocket() client: Socket) {
+    const authUser = await this.ensureAuthenticated(client);
+    if (!authUser) {
+      return { onlineUserIds: [] };
+    }
+
+    const friendIds = await this.getAcceptedFriendIds(authUser.id);
+    const onlineFriendIds = friendIds
+      .filter((fid) => this.userSockets.has(fid.toLowerCase()))
+      .map((fid) => fid.toLowerCase());
+
+    return { onlineUserIds: onlineFriendIds };
   }
 
   getOnlineUserIds(): string[] {
@@ -262,7 +536,7 @@ export class FriendsGateway
   }
 
   /**
-   * Real-time: Friend removed / Unfriended
+   * Real-time: Friend removed / Unfriended (scoped strictly to involved users)
    */
   emitFriendRemoved(
     targetUserId: string,
@@ -276,9 +550,6 @@ export class FriendsGateway
   ) {
     this.emitToUser(targetUserId, 'friend:removed', payload);
     this.emitToUser(payload.removedByUserId, 'friend:removed', payload);
-    if (this.server) {
-      this.server.emit('friend:removed', payload);
-    }
   }
 
   /**
