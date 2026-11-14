@@ -2777,8 +2777,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             contentPadding: EdgeInsets.zero,
                             dense: true,
                             activeColor: const Color(0xFF009A60),
-                            title: Text('Auto-Sync WHS Handicap', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Sync revisions with official WHS database', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            title: Text('Auto-Sync Handicap', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                            subtitle: Text('Sync revisions with official database', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
                             value: autoSyncHandicap,
                             onChanged: (val) => setModalState(() => autoSyncHandicap = val),
                           ),
@@ -2910,7 +2910,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     border: Border.all(color: const Color(0xFFC6F0DB)),
                   ),
                   child: Text(
-                    'Official WHS Handicap Index',
+                    'Official Handicap Index',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -3952,18 +3952,6 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 letterSpacing: -0.2,
                               ),
                             ),
-                            if (_friendsOnCourse.isNotEmpty)
-                              GestureDetector(
-                                onTap: _showActivePlayersModal,
-                                child: Text(
-                                  'View Players',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF009A60),
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -4537,7 +4525,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF052417),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF073824),
+                              Color(0xFF052417),
+                              Color(0xFF02180F),
+                            ],
+                          ),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: const Color(0xFF0D3826)),
                           boxShadow: [
@@ -4560,51 +4556,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Top Row: Squircle Handicap Badge Icon + HCP INDEX Pill
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF093321),
-                                            borderRadius: BorderRadius.circular(13),
-                                            border: Border.all(color: const Color(0xFF124B33)),
-                                          ),
-                                          child: const Center(
-                                            child: Icon(
-                                              Icons.workspace_premium_rounded,
-                                              color: Color(0xFF00C853),
-                                              size: 20,
-                                            ),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF093321),
-                                            borderRadius: BorderRadius.circular(20),
-                                            border: Border.all(color: const Color(0xFF124B33)),
-                                          ),
-                                          child: Text(
-                                            'HCP INDEX',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 1.2,
-                                              color: const Color(0xFF00C853),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 10),
-
-                                    // Middle Row: Title & Description
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                    // Title & Description
                                     Text(
                                       'Handicap',
                                       style: GoogleFonts.plusJakartaSans(
@@ -5047,42 +5002,118 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       return orgState.contains(targetState) || orgCity.contains(targetState) || orgCity.contains('lagos');
     }
 
+    bool isUpcoming(dynamic t) {
+      if (t is! Map) return false;
+      final statusStr = (t['status'] ?? '').toString().toUpperCase();
+      if (statusStr == 'COMPLETED' ||
+          statusStr == 'CLOSED' ||
+          statusStr == 'CANCELLED' ||
+          statusStr == 'PAST' ||
+          statusStr == 'ARCHIVED' ||
+          t['isOpen'] == false) {
+        return false;
+      }
+      final name = (t['name'] ?? '').toString().toLowerCase();
+      final desc = (t['description'] ?? '').toString().toLowerCase();
+      if (name.contains('completed') || desc.contains('completed')) {
+        return false;
+      }
+      final endDateStr = t['endDate'] ?? t['end_date'];
+      if (endDateStr != null) {
+        final end = DateTime.tryParse(endDateStr.toString());
+        if (end != null) {
+          final endOfDay = DateTime(end.year, end.month, end.day, 23, 59, 59);
+          if (endOfDay.isBefore(DateTime.now())) return false;
+        }
+      } else {
+        final startDateStr = t['startDate'] ?? t['start_date'];
+        if (startDateStr != null) {
+          final start = DateTime.tryParse(startDateStr.toString());
+          if (start != null) {
+            final endOfDay = DateTime(start.year, start.month, start.day, 23, 59, 59);
+            if (endOfDay.isBefore(DateTime.now()) && statusStr != 'LIVE' && statusStr != 'ONGOING') {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    int getTimestamp(dynamic t) {
+      if (t is! Map) return 9999999999999;
+      final startStr = t['startDate'] ?? t['start_date'];
+      if (startStr != null) {
+        final dt = DateTime.tryParse(startStr.toString());
+        if (dt != null) return dt.millisecondsSinceEpoch;
+      }
+      final endStr = t['endDate'] ?? t['end_date'];
+      if (endStr != null) {
+        final dt = DateTime.tryParse(endStr.toString());
+        if (dt != null) return dt.millisecondsSinceEpoch;
+      }
+      final datesStr = (t['dates'] ?? '').toString();
+      if (datesStr.isNotEmpty && datesStr != 'Upcoming') {
+        final parts = datesStr.trim().split(RegExp(r'\s+'));
+        if (parts.length >= 2) {
+          const months = {
+            'JAN': 1, 'FEB': 2, 'MAR': 3, 'APR': 4, 'MAY': 5, 'JUN': 6,
+            'JUL': 7, 'AUG': 8, 'SEP': 9, 'OCT': 10, 'NOV': 11, 'DEC': 12
+          };
+          final mStr = parts[0].toUpperCase().substring(0, 3);
+          final mIdx = months[mStr] ?? 1;
+          final dNum = int.tryParse(parts[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
+          final now = DateTime.now();
+          var dt = DateTime(now.year, mIdx, dNum);
+          if (dt.isBefore(now)) {
+            dt = DateTime(now.year + 1, mIdx, dNum);
+          }
+          return dt.millisecondsSinceEpoch;
+        }
+      }
+      return 9999999999999;
+    }
+
+    // 1. Strictly upcoming tournaments, sorted in ascending order of upcoming date (e.g. Oct before Nov)
+    final upcomingTournaments = _tournaments.where(isUpcoming).toList();
+    upcomingTournaments.sort((a, b) => getTimestamp(a).compareTo(getTimestamp(b)));
+
     // 1st Precedence: User's Club Tournaments
-    final clubMatches = _tournaments.where(matchesClub).toList();
+    final clubMatches = upcomingTournaments.where(matchesClub).toList();
     if (clubMatches.isNotEmpty) {
       return {
-        'title': 'Club Tournaments',
+        'title': 'Upcoming Tournaments',
         'list': clubMatches,
       };
     }
 
     // 2nd Precedence: City / LGA Tournaments
-    final cityMatches = _tournaments.where(matchesCity).toList();
+    final cityMatches = upcomingTournaments.where(matchesCity).toList();
     if (cityMatches.isNotEmpty) {
       return {
-        'title': 'Club Tournaments',
+        'title': 'Upcoming Tournaments',
         'list': cityMatches,
       };
     }
 
     // 3rd Precedence: State Tournaments
-    final stateMatches = _tournaments.where(matchesState).toList();
+    final stateMatches = upcomingTournaments.where(matchesState).toList();
     if (stateMatches.isNotEmpty) {
       return {
-        'title': 'Club Tournaments',
+        'title': 'Upcoming Tournaments',
         'list': stateMatches,
       };
     }
 
     // 4th Precedence: National / General
-    final featured = _tournaments.where((t) {
+    final featured = upcomingTournaments.where((t) {
       if (t is! Map) return false;
       return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
     }).toList();
 
     return {
-      'title': 'Club Tournaments',
-      'list': featured.isNotEmpty ? featured : _tournaments,
+      'title': 'Upcoming Tournaments',
+      'list': featured.isNotEmpty ? featured : upcomingTournaments,
     };
   }
 
@@ -5104,6 +5135,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     }
 
     final presets = [
+      {'day': '15', 'month': 'OCT'},
+      {'day': '28', 'month': 'OCT'},
       {'day': '15', 'month': 'NOV'},
       {'day': '22', 'month': 'NOV'},
       {'day': '02', 'month': 'DEC'},

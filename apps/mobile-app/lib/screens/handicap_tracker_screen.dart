@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../core/api/api_client.dart';
@@ -432,7 +433,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                     ),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width > 600 ? 580 : 440,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                           child: Column(
@@ -443,7 +446,15 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(24),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF052417),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFF073824),
+                                      Color(0xFF052417),
+                                      Color(0xFF02180F),
+                                    ],
+                                  ),
                                   borderRadius: BorderRadius.circular(28),
                                   border: Border.all(color: const Color(0xFF0D3826)),
                                   boxShadow: [
@@ -498,20 +509,40 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                           ],
                                         ),
                                         GestureDetector(
-                                          onTap: () {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                backgroundColor: const Color(0xFF052417),
-                                                content: Text(
-                                                  'OpenClub Handicap $_formattedIndex ready to share.',
-                                                  style: GoogleFonts.plusJakartaSans(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white,
+                                          onTap: () async {
+                                            final shareText = 'My OpenClub Handicap Index is $_formattedIndex. Track your handicap and live tournament rounds on OpenClub!';
+                                            await Clipboard.setData(ClipboardData(text: shareText));
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(
+                                                  backgroundColor: const Color(0xFF009A60),
+                                                  behavior: SnackBarBehavior.floating,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                  content: Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.check_circle_rounded,
+                                                        color: Colors.white,
+                                                        size: 18,
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: Text(
+                                                          'Handicap Index $_formattedIndex copied to clipboard!',
+                                                          style: GoogleFonts.plusJakartaSans(
+                                                            fontSize: 12.5,
+                                                            fontWeight: FontWeight.w600,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
-                                              ),
-                                            );
+                                              );
+                                            }
                                           },
                                           child: Container(
                                             width: 36,
@@ -548,14 +579,22 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                               ),
                               const SizedBox(height: 16),
 
-                              // 2. Emerald Handicap Progress Card (Uses Active Pill Color #00C853)
+                              // 2. Handicap Progress Card (Matches Current HCP Index Gradient)
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(22),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF00C853),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFF073824),
+                                      Color(0xFF052417),
+                                      Color(0xFF02180F),
+                                    ],
+                                  ),
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFF00A846)),
+                                  border: Border.all(color: const Color(0xFF0D3826)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,8 +612,8 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                       'Add 20 rounds to your history to get the most accurate handicap.',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.white.withOpacity(0.88),
+                                        fontWeight: FontWeight.w400,
+                                        color: const Color(0xFF8FAEA2),
                                         height: 1.4,
                                       ),
                                     ),
@@ -593,10 +632,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                               height: 120,
                                               child: CircularProgressIndicator(
                                                 value: progressFraction > 0 ? progressFraction : 0.0,
-                                                strokeWidth: 10,
-                                                backgroundColor: Colors.white.withOpacity(0.28),
+                                                strokeWidth: 9,
+                                                backgroundColor: Colors.white.withOpacity(0.16),
                                                 valueColor: const AlwaysStoppedAnimation<Color>(
-                                                  Colors.white,
+                                                  Color(0xFF00C853),
                                                 ),
                                               ),
                                             ),
@@ -615,8 +654,8 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                                     text: '/20',
                                                     style: GoogleFonts.plusJakartaSans(
                                                       fontSize: 20,
-                                                      fontWeight: FontWeight.w500,
-                                                      color: Colors.white.withOpacity(0.85),
+                                                      fontWeight: FontWeight.w400,
+                                                      color: Colors.white.withOpacity(0.80),
                                                     ),
                                                   ),
                                                 ],
@@ -647,8 +686,8 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                                 'Best calculated',
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white.withOpacity(0.82),
+                                                  fontWeight: FontWeight.w400,
+                                                  color: const Color(0xFF8FAEA2),
                                                 ),
                                               ),
                                             ],
@@ -670,8 +709,8 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                                 'HCP accuracy',
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white.withOpacity(0.82),
+                                                  fontWeight: FontWeight.w400,
+                                                  color: const Color(0xFF8FAEA2),
                                                 ),
                                               ),
                                             ],
@@ -839,7 +878,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.of(context).size.width > 600 ? 580 : 440,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
                         child: Column(
@@ -850,8 +891,17 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(24),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF002B24),
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFF073824),
+                                          Color(0xFF052417),
+                                          Color(0xFF02180F),
+                                        ],
+                                      ),
                                       borderRadius: BorderRadius.circular(28),
+                                      border: Border.all(color: const Color(0xFF0D3826)),
                                       boxShadow: [
                                         BoxShadow(
                                           color: const Color(0xFF002B24).withOpacity(0.20),
@@ -927,26 +977,87 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
 
                                         // Middle Value Row
                                         Row(
-                                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                                          textBaseline: TextBaseline.alphabetic,
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          crossAxisAlignment: CrossAxisAlignment.center,
                                           children: [
-                                            Text(
-                                              _formattedIndex,
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 52,
-                                                fontWeight: FontWeight.w700,
-                                                color: Colors.white,
-                                                letterSpacing: -1.2,
-                                                height: 1.0,
-                                              ),
+                                            Row(
+                                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                                              textBaseline: TextBaseline.alphabetic,
+                                              children: [
+                                                Text(
+                                                  _formattedIndex,
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 52,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Colors.white,
+                                                    letterSpacing: -1.2,
+                                                    height: 1.0,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Text(
+                                                  'Index',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white.withOpacity(0.60),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 10),
-                                            Text(
-                                              'Index',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.white.withOpacity(0.60),
+                                            GestureDetector(
+                                              onTap: () async {
+                                                final shareText = 'My OpenClub Handicap Index is $_formattedIndex. Track your handicap and live tournament rounds on OpenClub!';
+                                                await Clipboard.setData(ClipboardData(text: shareText));
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      backgroundColor: const Color(0xFF009A60),
+                                                      behavior: SnackBarBehavior.floating,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius: BorderRadius.circular(12),
+                                                      ),
+                                                      content: Row(
+                                                        children: [
+                                                          const Icon(
+                                                            Icons.check_circle_rounded,
+                                                            color: Colors.white,
+                                                            size: 18,
+                                                          ),
+                                                          const SizedBox(width: 8),
+                                                          Expanded(
+                                                            child: Text(
+                                                              'Handicap Index $_formattedIndex copied to clipboard!',
+                                                              style: GoogleFonts.plusJakartaSans(
+                                                                fontSize: 12.5,
+                                                                fontWeight: FontWeight.w600,
+                                                                color: Colors.white,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                              child: Container(
+                                                width: 36,
+                                                height: 36,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withOpacity(0.12),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: Colors.white.withOpacity(0.18),
+                                                  ),
+                                                ),
+                                                child: const Center(
+                                                  child: Icon(
+                                                    Icons.ios_share_rounded,
+                                                    size: 16,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ],
