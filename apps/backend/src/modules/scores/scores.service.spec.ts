@@ -45,6 +45,13 @@ describe('ScoresService', () => {
       },
       user: {
         findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      teeBox: {
+        findUnique: jest.fn(),
+      },
+      course: {
+        findUnique: jest.fn(),
       },
       auditLog: {
         create: jest.fn(),
@@ -889,6 +896,120 @@ describe('ScoresService', () => {
           },
         }),
       );
+    });
+
+    it('retrieves golfer handicap profile and formats WHS parameters correctly', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-whs-1',
+        firstName: 'Tiger',
+        lastName: 'Woods',
+        handicap: 4.8,
+        gender: 'MALE',
+        profilePhoto: null,
+        club: { id: 'club-1', name: 'Ikoyi Golf Club' },
+      });
+
+      mockPrisma.score.findMany.mockResolvedValue([]);
+
+      const profile = await service.getGolferHandicapProfile('user-whs-1');
+      expect(profile.userId).toBe('user-whs-1');
+      expect(profile.handicapIndex).toBe(4.8);
+      expect(profile.club).toBe('Ikoyi Golf Club');
+      expect(profile.strokeAllocation[1]).toBeDefined();
+      expect(profile.bestRoundGross).toBeNull();
+      expect(profile.averageGross).toBeNull();
+      expect(profile.countedRoundsCount).toBe(0);
+      expect(profile.indexTrend).toEqual([]);
+    });
+
+    it('computes multi-round WHS handicap analytics, indexTrend, best/avg gross, COUNTED/EXCLUDED status, and persists updated index', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-whs-2',
+        firstName: 'Sam',
+        lastName: 'Player',
+        handicap: 14.0,
+        gender: 'MALE',
+        profilePhoto: null,
+        club: { id: 'club-1', name: 'Ikoyi Club 1938' },
+      });
+
+      const makeRoundScores = (
+        dateIso: string,
+        courseId: string,
+        courseName: string,
+        strokesPerHole: number,
+      ) =>
+        Array.from({ length: 18 }, (_, idx) => ({
+          id: `sc-${dateIso}-${idx + 1}`,
+          userId: 'user-whs-2',
+          strokes: strokesPerHole,
+          status: 'ENTERED',
+          recordedAt: new Date(dateIso),
+          hole: {
+            id: `h-${idx + 1}`,
+            number: idx + 1,
+            par: 4,
+            index: idx + 1,
+            course: {
+              id: courseId,
+              name: courseName,
+              par: 72,
+              courseRating: 72.0,
+              slopeRating: 113,
+            },
+          },
+        }));
+
+      const allRoundScores = [
+        ...makeRoundScores('2026-10-12T10:00:00.000Z', 'c-1', 'Pebble Beach Golf Links', 4), // Gross 72, diff 0.0
+        ...makeRoundScores('2026-09-28T10:00:00.000Z', 'c-2', 'Augusta National GC', 5), // Gross 90, diff 18.0
+        ...makeRoundScores('2026-09-14T10:00:00.000Z', 'c-3', 'St Andrews Links (Old)', 5), // Gross 90, diff 18.0
+        ...makeRoundScores('2026-08-30T10:00:00.000Z', 'c-4', 'TPC Sawgrass', 5), // Gross 90, diff 18.0
+      ];
+
+      mockPrisma.score.findMany.mockResolvedValue(allRoundScores);
+
+      const profile = await service.getGolferHandicapProfile('user-whs-2');
+      expect(profile.roundsCount).toBe(4);
+      expect(profile.bestRoundGross).toBe(72);
+      expect(profile.averageGross).toBe(85.5);
+      expect(profile.countedRoundsCount).toBe(1);
+      expect(profile.recentRounds).toHaveLength(4);
+      expect(profile.recentRounds[0].status).toBe('COUNTED');
+      expect(profile.recentRounds[0].day).toBe('12');
+      expect(profile.recentRounds[0].month).toBe('OCT');
+      expect(profile.recentRounds[1].status).toBe('EXCLUDED');
+      expect(profile.indexTrend).toHaveLength(4);
+
+      const persisted = await service.recalculateAndPersistUserHandicap('user-whs-2');
+      expect(persisted).toBe(profile.calculatedIndex);
+      expect(mockPrisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-whs-2' },
+        data: { handicap: profile.calculatedIndex },
+      });
+    });
+
+    it('computes course handicap and hole stroke allocations for a tee box', async () => {
+      mockPrisma.teeBox.findUnique.mockResolvedValue({
+        id: 'tb-blue',
+        name: 'Blue Championship',
+        slope: 125,
+        rating: 72.4,
+        course: { id: 'course-1', name: 'Ikoyi Golf Course', par: 72 },
+      });
+
+      const res = await service.computeCourseHandicap({
+        handicapIndex: 14.2,
+        teeBoxId: 'tb-blue',
+        allowancePercent: 95,
+      });
+
+      // Course handicap: 14.2 * (125 / 113) + (72.4 - 72) = 15.7 + 0.4 = 16.1 -> 16
+      // Playing handicap: 16 * 0.95 = 15.2 -> 15
+      expect(res.courseHandicap).toBe(16);
+      expect(res.playingHandicap).toBe(15);
+      expect(res.holeStrokesMap[1]).toBe(1); // stroke index 1 gets 1 stroke
+      expect(res.holeStrokesMap[16]).toBe(0); // stroke index 16 gets 0 strokes
     });
   });
 });

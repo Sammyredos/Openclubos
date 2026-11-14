@@ -14,6 +14,14 @@ import { ScoreStatus, UserRole, RegistrationStatus } from '@prisma/client';
 import { createClient, RedisClientType } from 'redis';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
+import {
+  calculateCourseHandicap,
+  calculatePlayingHandicap,
+  getStrokesReceivedOnHole,
+  calculateAdjustedGrossScore,
+  calculateScoreDifferential,
+  calculateHandicapIndex,
+} from '../../common/utils/handicap.util';
 import { CreateScoreDto } from './dto/create-score.dto';
 import { OverrideScoreDto } from './dto/override-score.dto';
 import { LeaderboardGateway } from './leaderboard.gateway';
@@ -337,6 +345,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         if (groupId) {
           await this.reconcileLeaderboard(tournamentId);
         }
+        await this.recalculateAndPersistUserHandicap(targetUserId);
         return updatedScore;
       }
 
@@ -367,6 +376,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       if (groupId) {
         await this.reconcileLeaderboard(tournamentId);
       }
+      await this.recalculateAndPersistUserHandicap(targetUserId);
 
       return newScore;
     });
@@ -669,6 +679,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         if (score.groupId && score.group?.tournamentId) {
           await this.reconcileLeaderboard(score.group.tournamentId);
         }
+        await this.recalculateAndPersistUserHandicap(score.userId);
 
         return updated;
       });
@@ -798,6 +809,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         if (existing.groupId && existing.group?.tournamentId) {
           await this.reconcileLeaderboard(existing.group.tournamentId);
         }
+        await this.recalculateAndPersistUserHandicap(existing.userId);
 
         return updated;
       });
@@ -1164,5 +1176,428 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
 
     // Reconcile and return
     return this.reconcileLeaderboard(tournamentId);
+  }
+
+  private formatUpdatedAgo(dateInput?: Date | string | null): string {
+    if (!dateInput) return 'Updated recently';
+    const ts = new Date(dateInput).getTime();
+    if (Number.isNaN(ts)) return 'Updated recently';
+    const diffMs = Math.max(0, Date.now() - ts);
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'Updated just now';
+    if (diffMins < 60) return `Updated ${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `Updated ${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'Updated 1 day ago';
+    if (diffDays < 30) return `Updated ${diffDays} days ago`;
+    const diffMonths = Math.floor(diffDays / 30);
+    return diffMonths === 1 ? 'Updated 1 month ago' : `Updated ${diffMonths} months ago`;
+  }
+
+  /**
+   * Automatically recalculates and persists a golfer's official WHS Handicap Index
+   * in PostgreSQL whenever they complete an eligible round (>= 9 holes).
+   */
+  async recalculateAndPersistUserHandicap(userId: string): Promise<number | null> {
+    try {
+      if (!this.prisma.user?.findUnique || !this.prisma.score?.findMany) {
+        return null;
+      }
+      const profile = await this.getGolferHandicapProfile(userId);
+      if (
+        profile &&
+        profile.calculatedIndex !== null &&
+        profile.roundsCount >= 3 &&
+        typeof this.prisma.user.update === 'function'
+      ) {
+        if (profile.calculatedIndex !== profile.storedHandicapIndex) {
+          await this.prisma.user.update({
+            where: { id: userId },
+            data: { handicap: profile.calculatedIndex },
+          });
+        }
+        return profile.calculatedIndex;
+      }
+      return profile?.handicapIndex ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Retrieves comprehensive WHS Golfer Handicap Profile
+   */
+  async getGolferHandicapProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        handicap: true,
+        gender: true,
+        profilePhoto: true,
+        club: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Golfer not found');
+    }
+
+    // Retrieve player's recorded tournament/round scores
+    const completedScores = await this.prisma.score.findMany({
+      where: {
+        userId,
+        status: {
+          in: [
+            ScoreStatus.ENTERED,
+            ScoreStatus.CONFIRMED,
+            ScoreStatus.LOCKED,
+          ],
+        },
+      },
+      include: {
+        hole: {
+          include: {
+            course: true,
+          },
+        },
+      },
+      orderBy: { recordedAt: 'desc' },
+      take: 360, // up to 20 full 18-hole rounds
+    });
+
+    // Group scores by course & date to assemble round differentials
+    const roundsMap = new Map<
+      string,
+      {
+        id: string;
+        date: Date;
+        courseName: string;
+        courseRating: number;
+        slopeRating: number;
+        par: number;
+        holeScoresMap: Map<
+          number,
+          { holeNumber: number; par: number; strokeIndex: number; strokes: number }
+        >;
+      }
+    >();
+
+    for (const score of completedScores) {
+      if (!score.hole || !score.hole.course) continue;
+      const course = score.hole.course;
+      const recordedDate =
+        score.recordedAt instanceof Date
+          ? score.recordedAt
+          : new Date(score.recordedAt || Date.now());
+      const dateKey = `${recordedDate.toISOString().split('T')[0]}_${course.id}`;
+      if (!roundsMap.has(dateKey)) {
+        roundsMap.set(dateKey, {
+          id: dateKey,
+          date: recordedDate,
+          courseName: course.name || 'Championship Golf Course',
+          courseRating: course.courseRating || course.par || 72,
+          slopeRating: course.slopeRating || 113,
+          par: course.par || 72,
+          holeScoresMap: new Map(),
+        });
+      }
+      const roundEntry = roundsMap.get(dateKey)!;
+      // Keep most recent entry per hole number within the round
+      if (!roundEntry.holeScoresMap.has(score.hole.number)) {
+        roundEntry.holeScoresMap.set(score.hole.number, {
+          holeNumber: score.hole.number,
+          par: score.hole.par || 4,
+          strokeIndex: score.hole.index || score.hole.number,
+          strokes: score.strokes,
+        });
+      }
+    }
+
+    const MONTH_NAMES = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
+
+    const calculatedRounds: Array<{
+      id: string;
+      date: string;
+      recordedAt: string;
+      day: string;
+      month: string;
+      courseName: string;
+      holesPlayed: number;
+      grossScore: number;
+      rawGrossScore: number;
+      adjustedGrossScore: number;
+      scoreDifferential: number;
+      isCounting: boolean;
+      status: 'COUNTED' | 'EXCLUDED';
+    }> = [];
+
+    const differentials: number[] = [];
+    const baseUserHandicap = Number((user.handicap || 0).toFixed(1));
+    const courseHandicap = Math.round(baseUserHandicap);
+
+    for (const round of roundsMap.values()) {
+      const holeScores = Array.from(round.holeScoresMap.values());
+      if (holeScores.length >= 9) {
+        const { adjustedGrossScore: rawAdjustedGross } =
+          calculateAdjustedGrossScore(holeScores, courseHandicap);
+        const rawGrossScore = holeScores.reduce((acc, h) => acc + h.strokes, 0);
+        const scaleFactor = holeScores.length < 18 ? 18 / holeScores.length : 1;
+        const grossScore = Math.round(rawGrossScore * scaleFactor);
+        const adjustedGrossScore = Math.round(rawAdjustedGross * scaleFactor);
+
+        const diff = calculateScoreDifferential(
+          adjustedGrossScore,
+          round.courseRating,
+          round.slopeRating,
+        );
+        differentials.push(diff);
+        const isoDate = round.date.toISOString().split('T')[0];
+        const dayStr = String(round.date.getUTCDate()).padStart(2, '0');
+        const monthStr = MONTH_NAMES[round.date.getUTCMonth()] || 'JAN';
+
+        calculatedRounds.push({
+          id: round.id,
+          date: isoDate,
+          recordedAt: round.date.toISOString(),
+          day: dayStr,
+          month: monthStr,
+          courseName: round.courseName,
+          holesPlayed: holeScores.length,
+          grossScore,
+          rawGrossScore,
+          adjustedGrossScore,
+          scoreDifferential: diff,
+          isCounting: false,
+          status: 'EXCLUDED',
+        });
+      }
+    }
+
+    const whsResult = calculateHandicapIndex(differentials, user.handicap);
+
+    // Mark counting differentials
+    for (const countingIndex of whsResult.countingRoundIndices) {
+      if (calculatedRounds[countingIndex]) {
+        calculatedRounds[countingIndex].isCounting = true;
+        calculatedRounds[countingIndex].status = 'COUNTED';
+      }
+    }
+
+    const activeHandicapIndex =
+      calculatedRounds.length >= 3 && whsResult.handicapIndex !== null
+        ? whsResult.handicapIndex
+        : baseUserHandicap;
+
+    const bestRoundGross =
+      calculatedRounds.length > 0
+        ? Math.min(...calculatedRounds.map((r) => r.grossScore))
+        : null;
+
+    const averageGross =
+      calculatedRounds.length > 0
+        ? Number(
+            (
+              calculatedRounds.reduce((acc, r) => acc + r.grossScore, 0) /
+              calculatedRounds.length
+            ).toFixed(1),
+          )
+        : null;
+
+    const countedRoundsCount = calculatedRounds.filter((r) => r.isCounting).length;
+
+    // Build chronological index trend series (oldest -> newest)
+    const chronologicalRounds = [...calculatedRounds].reverse();
+    const rollingDiffs: number[] = [];
+    const indexTrend: Array<{
+      date: string;
+      recordedAt: string;
+      month: string;
+      label: string;
+      index: number;
+      differential: number;
+      grossScore: number;
+      courseName: string;
+    }> = [];
+
+    for (const r of chronologicalRounds) {
+      rollingDiffs.push(r.scoreDifferential);
+      const windowSlice = rollingDiffs.slice(-20);
+      let pointIndex = baseUserHandicap;
+      if (windowSlice.length >= 3) {
+        const stepWhs = calculateHandicapIndex(
+          [...windowSlice].reverse(),
+          user.handicap,
+        );
+        if (stepWhs.handicapIndex !== null) {
+          pointIndex = stepWhs.handicapIndex;
+        }
+      } else if (windowSlice.length > 0) {
+        const minDiff = Math.min(...windowSlice);
+        pointIndex = Number(
+          Math.max(-5.0, Math.min(54.0, (baseUserHandicap + minDiff) / 2)).toFixed(
+            1,
+          ),
+        );
+      }
+
+      indexTrend.push({
+        date: r.date,
+        recordedAt: r.recordedAt,
+        month: r.month,
+        label: `${r.month} ${r.day}`,
+        index: pointIndex,
+        differential: r.scoreDifferential,
+        grossScore: r.grossScore,
+        courseName: r.courseName,
+      });
+    }
+
+    let trendDirection: 'DOWN' | 'UP' | 'STABLE' = 'STABLE';
+    let trendDelta = 0;
+    if (indexTrend.length >= 2) {
+      const firstIdx = indexTrend[0].index;
+      const lastIdx = indexTrend[indexTrend.length - 1].index;
+      trendDelta = Number((lastIdx - firstIdx).toFixed(1));
+      if (trendDelta < 0) trendDirection = 'DOWN';
+      else if (trendDelta > 0) trendDirection = 'UP';
+    } else if (indexTrend.length === 1) {
+      trendDelta = Number(
+        (indexTrend[0].differential - activeHandicapIndex).toFixed(1),
+      );
+      if (trendDelta < 0) trendDirection = 'DOWN';
+      else if (trendDelta > 0) trendDirection = 'UP';
+    }
+
+    const latestScoreDate = completedScores[0]?.recordedAt || null;
+    const lastUpdatedAt = latestScoreDate
+      ? new Date(latestScoreDate).toISOString()
+      : new Date().toISOString();
+    const updatedAgoText = this.formatUpdatedAgo(latestScoreDate);
+
+    // Stroke Index Allocation Table for standard 18 holes
+    const activeCourseHandicap = Math.round(activeHandicapIndex);
+    const strokeAllocation: Record<number, number> = {};
+    for (let si = 1; si <= 18; si++) {
+      strokeAllocation[si] = getStrokesReceivedOnHole(activeCourseHandicap, si);
+    }
+
+    return {
+      userId: user.id,
+      name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Golfer',
+      handicapIndex: activeHandicapIndex,
+      storedHandicapIndex: baseUserHandicap,
+      calculatedIndex: whsResult.handicapIndex,
+      roundsCount: calculatedRounds.length,
+      countedRoundsCount,
+      bestRoundGross,
+      averageGross,
+      trendDirection,
+      trendDelta,
+      lastUpdatedAt,
+      updatedAgoText,
+      isOfficial: calculatedRounds.length >= 3,
+      status:
+        calculatedRounds.length >= 3
+          ? 'Official WHS Handicap'
+          : `Establishing (${calculatedRounds.length}/3 rounds)`,
+      softCapApplied: whsResult.softCapApplied,
+      hardCapApplied: whsResult.hardCapApplied,
+      club: user.club?.name || 'OpenClubOS Member',
+      strokeAllocation,
+      indexTrend,
+      recentRounds: calculatedRounds.slice(0, 20),
+    };
+  }
+
+  /**
+   * Computes Course Handicap and Hole-by-Hole stroke dots for any Course & Tee Box
+   */
+  async computeCourseHandicap(query: {
+    handicapIndex: number;
+    courseId?: string;
+    teeBoxId?: string;
+    allowancePercent?: number;
+  }) {
+    const { handicapIndex, courseId, teeBoxId, allowancePercent = 100 } = query;
+    let slopeRating = 113;
+    let courseRating: number | null = null;
+    let par = 72;
+    let courseName = 'Golf Course';
+    let teeName = 'Standard Tees';
+
+    if (teeBoxId) {
+      const teeBox = await this.prisma.teeBox.findUnique({
+        where: { id: teeBoxId },
+        include: { course: true },
+      });
+      if (teeBox) {
+        slopeRating = teeBox.slope || 113;
+        courseRating = teeBox.rating || teeBox.course.par;
+        par = teeBox.course.par;
+        courseName = teeBox.course.name;
+        teeName = teeBox.name;
+      }
+    } else if (courseId) {
+      const course = await this.prisma.course.findUnique({
+        where: { id: courseId },
+      });
+      if (course) {
+        slopeRating = course.slopeRating || 113;
+        courseRating = course.courseRating || course.par;
+        par = course.par;
+        courseName = course.name;
+      }
+    }
+
+    const courseHandicap = calculateCourseHandicap(
+      handicapIndex,
+      slopeRating,
+      courseRating,
+      par,
+    );
+    const playingHandicap = calculatePlayingHandicap(
+      courseHandicap,
+      allowancePercent,
+    );
+
+    const holeStrokesMap: Record<number, number> = {};
+    for (let si = 1; si <= 18; si++) {
+      holeStrokesMap[si] = getStrokesReceivedOnHole(playingHandicap, si);
+    }
+
+    return {
+      handicapIndex: Number(handicapIndex.toFixed(1)),
+      courseHandicap,
+      playingHandicap,
+      allowancePercent,
+      slopeRating,
+      courseRating,
+      par,
+      courseName,
+      teeName,
+      holeStrokesMap,
+    };
   }
 }

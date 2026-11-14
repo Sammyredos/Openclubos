@@ -198,7 +198,7 @@ class HubSkeleton extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Container(
-                    height: 180,
+                    height: 76,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
@@ -212,31 +212,109 @@ class HubSkeleton extends StatelessWidget {
                       ],
                     ),
                     padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        SkeletonBone(
-                          width: double.infinity,
-                          height: 90,
+                    child: Row(
+                      children: [
+                        const SkeletonBone(
+                          width: 50,
+                          height: 50,
                           borderRadius: BorderRadius.all(Radius.circular(12)),
                           color: Color(0xFFE2EDE5),
                         ),
-                        SizedBox(height: 10),
-                        SkeletonBone(
-                          width: 200,
-                          height: 14,
-                          color: Color(0xFFCBD5E1),
-                        ),
-                        SizedBox(height: 6),
-                        SkeletonBone(
-                          width: 130,
-                          height: 11,
-                          color: Color(0xFFE2E8F0),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              SkeletonBone(
+                                width: 170,
+                                height: 14,
+                                color: Color(0xFFCBD5E1),
+                              ),
+                              SizedBox(height: 6),
+                              SkeletonBone(
+                                width: 120,
+                                height: 11,
+                                color: Color(0xFFE2E8F0),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Handicap Tracker Card Skeleton
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                height: 148,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF071326),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0xFF122645)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: const [
+                        SkeletonBone(
+                          width: 40,
+                          height: 40,
+                          borderRadius: BorderRadius.all(Radius.circular(13)),
+                          color: Color(0xFF0C203B),
+                        ),
+                        SkeletonBone(
+                          width: 110,
+                          height: 24,
+                          borderRadius: BorderRadius.all(Radius.circular(20)),
+                          color: Color(0xFF0C203B),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        SkeletonBone(
+                          width: 150,
+                          height: 16,
+                          color: Color(0xFF183B66),
+                        ),
+                        SizedBox(height: 6),
+                        SkeletonBone(
+                          width: 240,
+                          height: 11,
+                          color: Color(0xFF122645),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: const [
+                        SkeletonBone(
+                          width: 100,
+                          height: 12,
+                          color: Color(0x4D38BDF8),
+                        ),
+                        SkeletonBone(
+                          width: 32,
+                          height: 32,
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          color: Color(0xFF0F2442),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -400,103 +478,180 @@ class TournamentsSkeleton extends StatelessWidget {
               ),
             ),
 
-            // Featured Hero Tournament Card
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                height: 175,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D000000),
-                      blurRadius: 2,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    SkeletonBone(
-                      width: double.infinity,
-                      height: 86,
-                      borderRadius: BorderRadius.all(Radius.circular(12)),
-                      color: Color(0xFFE2EDE5),
-                    ),
-                    SizedBox(height: 10),
-                    SkeletonBone(
-                      width: 190,
-                      height: 15,
-                      color: Color(0xFFCBD5E1),
-                    ),
-                    SizedBox(height: 6),
-                    SkeletonBone(
-                      width: 120,
-                      height: 11,
-                      color: Color(0xFFE2E8F0),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // Tournament List Cards
+            // Discover Tournament Cards
             ...List.generate(
-              3,
+              2,
               (index) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Container(
-                  height: 96,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x0D000000),
-                        blurRadius: 2,
-                        offset: Offset(0, 1),
+                        color: Color(0x0A000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
                       ),
                     ],
                   ),
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SkeletonBone(
-                        width: 72,
-                        height: 72,
-                        borderRadius: BorderRadius.all(Radius.circular(12)),
-                        color: Color(0xFFE2EDE5),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                      // Top Scenic Image Skeleton Area
+                      Container(
+                        height: 180,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE2EDE5),
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                        ),
+                        padding: const EdgeInsets.all(12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            SkeletonBone(
-                              width: 160,
-                              height: 14,
-                              color: Color(0xFFCBD5E1),
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Top Row: Category Badge & 2 Action Buttons
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const SkeletonBone(
+                                  width: 80,
+                                  height: 24,
+                                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                                  color: Color(0xFFC6F0DB),
+                                ),
+                                Row(
+                                  children: const [
+                                    SkeletonBone(
+                                      width: 36,
+                                      height: 36,
+                                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                                      color: Color(0xFFF1F5F9),
+                                    ),
+                                    SizedBox(width: 8),
+                                    SkeletonBone(
+                                      width: 36,
+                                      height: 36,
+                                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                                      color: Color(0xFFF1F5F9),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            SizedBox(height: 6),
-                            SkeletonBone(
-                              width: 110,
-                              height: 11,
-                              color: Color(0xFFE2E8F0),
+                            // Bottom Title and Date on Image
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: const [
+                                SkeletonBone(
+                                  width: 220,
+                                  height: 16,
+                                  color: Color(0xFFF1F5F9),
+                                ),
+                                SizedBox(height: 6),
+                                SkeletonBone(
+                                  width: 110,
+                                  height: 12,
+                                  color: Color(0xFFE2E8F0),
+                                ),
+                              ],
                             ),
-                            SizedBox(height: 8),
-                            SkeletonBone(
-                              width: 68,
-                              height: 18,
-                              borderRadius: BorderRadius.all(Radius.circular(9)),
-                              color: Color(0xFFEAF7EE),
+                          ],
+                        ),
+                      ),
+
+                      // Middle Row: Club Squircle Logo, Venue & Fee
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const SkeletonBone(
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: BorderRadius.all(Radius.circular(16)),
+                                  color: Color(0xFFF1F5F9),
+                                ),
+                                const SizedBox(width: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: const [
+                                    SkeletonBone(
+                                      width: 130,
+                                      height: 14,
+                                      color: Color(0xFFCBD5E1),
+                                    ),
+                                    SizedBox(height: 5),
+                                    SkeletonBone(
+                                      width: 90,
+                                      height: 11,
+                                      color: Color(0xFFE2E8F0),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: const [
+                                SkeletonBone(
+                                  width: 70,
+                                  height: 16,
+                                  color: Color(0xFFC6F0DB),
+                                ),
+                                SizedBox(height: 4),
+                                SkeletonBone(
+                                  width: 45,
+                                  height: 9,
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Bottom 3-Pillar Spec Display (DURATION, FORMAT, HANDICAP)
+                      Container(
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: Color(0xFFF1F5F9)),
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                children: const [
+                                  SkeletonBone(width: 50, height: 9, color: Color(0xFFCBD5E1)),
+                                  SizedBox(height: 5),
+                                  SkeletonBone(width: 45, height: 13, color: Color(0xFFCBD5E1)),
+                                ],
+                              ),
+                            ),
+                            Container(width: 1, height: 24, color: const Color(0xFFF1F5F9)),
+                            Expanded(
+                              child: Column(
+                                children: const [
+                                  SkeletonBone(width: 45, height: 9, color: Color(0xFFCBD5E1)),
+                                  SizedBox(height: 5),
+                                  SkeletonBone(width: 60, height: 13, color: Color(0xFFCBD5E1)),
+                                ],
+                              ),
+                            ),
+                            Container(width: 1, height: 24, color: const Color(0xFFF1F5F9)),
+                            Expanded(
+                              child: Column(
+                                children: const [
+                                  SkeletonBone(width: 55, height: 9, color: Color(0xFFCBD5E1)),
+                                  SizedBox(height: 5),
+                                  SkeletonBone(width: 48, height: 13, color: Color(0xFFC6F0DB)),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -615,6 +770,463 @@ class AuthSkeleton extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 4. Tournament Details Screen Skeleton Loader
+class TournamentDetailsSkeleton extends StatelessWidget {
+  const TournamentDetailsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F3),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top Hero Cover Banner (Height: 330)
+                  Container(
+                    height: 330,
+                    width: double.infinity,
+                    color: const Color(0xFF052417),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Top Bar: Back Button & Actions
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const SkeletonBone(
+                                  width: 40,
+                                  height: 40,
+                                  borderRadius: BorderRadius.all(Radius.circular(20)),
+                                  color: Colors.white24,
+                                ),
+                                Row(
+                                  children: const [
+                                    SkeletonBone(
+                                      width: 40,
+                                      height: 40,
+                                      borderRadius: BorderRadius.all(Radius.circular(20)),
+                                      color: Colors.white24,
+                                    ),
+                                    SizedBox(width: 8),
+                                    SkeletonBone(
+                                      width: 40,
+                                      height: 40,
+                                      borderRadius: BorderRadius.all(Radius.circular(20)),
+                                      color: Colors.white24,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+                            // Division Badge Bone
+                            const SkeletonBone(
+                              width: 100,
+                              height: 22,
+                              borderRadius: BorderRadius.all(Radius.circular(8)),
+                              color: Color(0xFF009A60),
+                            ),
+                            const SizedBox(height: 10),
+                            // Title Bone
+                            const SkeletonBone(
+                              width: 260,
+                              height: 24,
+                              borderRadius: BorderRadius.all(Radius.circular(6)),
+                              color: Color(0xFFF1F5F9),
+                            ),
+                            const SizedBox(height: 8),
+                            // Date Bone
+                            const SkeletonBone(
+                              width: 120,
+                              height: 14,
+                              borderRadius: BorderRadius.all(Radius.circular(4)),
+                              color: Color(0xFFCBD5E1),
+                            ),
+                            const SizedBox(height: 36),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Floating Spec Card (overlapping hero banner)
+                  Transform.translate(
+                    offset: const Offset(0, -28),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xFFF1F5F9)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.04),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          // Top 3-Spec Row (DURATION, FORMAT, HANDICAP)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  children: const [
+                                    SkeletonBone(width: 50, height: 9, color: Color(0xFFCBD5E1)),
+                                    SizedBox(height: 6),
+                                    SkeletonBone(width: 48, height: 14, color: Color(0xFFCBD5E1)),
+                                  ],
+                                ),
+                              ),
+                              Container(width: 1, height: 28, color: const Color(0xFFF1F5F9)),
+                              Expanded(
+                                child: Column(
+                                  children: const [
+                                    SkeletonBone(width: 45, height: 9, color: Color(0xFFCBD5E1)),
+                                    SizedBox(height: 6),
+                                    SkeletonBone(width: 65, height: 14, color: Color(0xFFCBD5E1)),
+                                  ],
+                                ),
+                              ),
+                              Container(width: 1, height: 28, color: const Color(0xFFF1F5F9)),
+                              Expanded(
+                                child: Column(
+                                  children: const [
+                                    SkeletonBone(width: 55, height: 9, color: Color(0xFFCBD5E1)),
+                                    SizedBox(height: 6),
+                                    SkeletonBone(width: 52, height: 14, color: Color(0xFFC6F0DB)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 14),
+                          Container(height: 1, color: const Color(0xFFF1F5F9)),
+                          const SizedBox(height: 14),
+
+                          // Bottom Row: Club & Entry Fee
+                          Row(
+                            children: [
+                              // Club Squircle + Name
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const SkeletonBone(
+                                      width: 44,
+                                      height: 44,
+                                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                                      color: Color(0xFFF5FAF6),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: const [
+                                        SkeletonBone(width: 32, height: 8, color: Color(0xFFCBD5E1)),
+                                        SizedBox(height: 5),
+                                        SkeletonBone(width: 80, height: 13, color: Color(0xFF0F172A)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Entry Fee Squircle + Amount
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const SkeletonBone(
+                                      width: 44,
+                                      height: 44,
+                                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                                      color: Color(0xFFEAF7EE),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: const [
+                                        SkeletonBone(width: 55, height: 8, color: Color(0xFFCBD5E1)),
+                                        SizedBox(height: 5),
+                                        SkeletonBone(width: 65, height: 14, color: Color(0xFF009A60)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // About Tournament Section
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF009A60),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const SkeletonBone(
+                              width: 150,
+                              height: 18,
+                              borderRadius: BorderRadius.all(Radius.circular(4)),
+                              color: Color(0xFF0F172A),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        const SkeletonBone(
+                          width: double.infinity,
+                          height: 12,
+                          color: Color(0xFFCBD5E1),
+                        ),
+                        const SizedBox(height: 6),
+                        const SkeletonBone(
+                          width: double.infinity,
+                          height: 12,
+                          color: Color(0xFFCBD5E1),
+                        ),
+                        const SizedBox(height: 6),
+                        const SkeletonBone(
+                          width: 220,
+                          height: 12,
+                          color: Color(0xFFCBD5E1),
+                        ),
+                        const SizedBox(height: 16),
+                        // Feature Pills
+                        Row(
+                          children: const [
+                            SkeletonBone(
+                              width: 110,
+                              height: 28,
+                              borderRadius: BorderRadius.all(Radius.circular(14)),
+                              color: Color(0xFFEAF7EE),
+                            ),
+                            SizedBox(width: 8),
+                            SkeletonBone(
+                              width: 95,
+                              height: 28,
+                              borderRadius: BorderRadius.all(Radius.circular(14)),
+                              color: Color(0xFFEAF7EE),
+                            ),
+                            SizedBox(width: 8),
+                            SkeletonBone(
+                              width: 85,
+                              height: 28,
+                              borderRadius: BorderRadius.all(Radius.circular(14)),
+                              color: Color(0xFFEAF7EE),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ),
+
+          // Pinned Bottom Action Button Bar
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Container(
+                height: 48,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF009A60).withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 8. HANDICAP TRACKER SCREEN SKELETON
+class HandicapTrackerSkeleton extends StatelessWidget {
+  const HandicapTrackerSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F3),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Sticky Header Bone
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: const [
+                  SkeletonBone(
+                    width: 40,
+                    height: 40,
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  ),
+                  SkeletonBone(width: 140, height: 18),
+                  SkeletonBone(
+                    width: 40,
+                    height: 40,
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    // Hero Card Bone
+                    Container(
+                      height: 184,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF002B24),
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: const [
+                              SkeletonBone(
+                                width: 90,
+                                height: 22,
+                                color: Color(0x3300C853),
+                              ),
+                              SkeletonBone(
+                                width: 110,
+                                height: 28,
+                                borderRadius: BorderRadius.all(Radius.circular(20)),
+                                color: Color(0x2600C853),
+                              ),
+                            ],
+                          ),
+                          const SkeletonBone(
+                            width: 130,
+                            height: 48,
+                            color: Color(0x40FFFFFF),
+                          ),
+                          const SkeletonBone(
+                            width: 210,
+                            height: 12,
+                            color: Color(0x26FFFFFF),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // 3 Stat Tiles Bones
+                    Row(
+                      children: List.generate(3, (i) {
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(left: i == 0 ? 0 : 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: const [
+                                  SkeletonBone(width: 54, height: 10),
+                                  SizedBox(height: 14),
+                                  SkeletonBone(width: 44, height: 22),
+                                  SizedBox(height: 8),
+                                  SkeletonBone(width: 36, height: 10),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 20),
+                    // Index Trend Chart Bone
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: const [
+                              SkeletonBone(width: 100, height: 18),
+                              SkeletonBone(
+                                width: 110,
+                                height: 28,
+                                borderRadius: BorderRadius.all(Radius.circular(12)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          const SkeletonBone(
+                            width: double.infinity,
+                            height: 120,
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

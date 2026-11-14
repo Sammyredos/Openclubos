@@ -19,6 +19,8 @@ describe('ScoresController', () => {
     findByTournament: jest.fn(),
     verifyScorecard: jest.fn(),
     forfeitTournamentRound: jest.fn(),
+    getGolferHandicapProfile: jest.fn(),
+    computeCourseHandicap: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -65,6 +67,37 @@ describe('ScoresController', () => {
       dto,
       req.user,
     );
+  });
+
+  it('delegates getMyHandicapProfile and getGolferHandicapProfile to service', async () => {
+    mockScoresService.getGolferHandicapProfile.mockResolvedValue({
+      userId: 'user-1',
+      handicapIndex: 14.2,
+    });
+
+    const res1 = await controller.getMyHandicapProfile({ user: { id: 'user-1' } });
+    expect(res1).toEqual({ userId: 'user-1', handicapIndex: 14.2 });
+    expect(mockScoresService.getGolferHandicapProfile).toHaveBeenCalledWith('user-1');
+
+    const res2 = await controller.getGolferHandicapProfile('user-2');
+    expect(mockScoresService.getGolferHandicapProfile).toHaveBeenCalledWith('user-2');
+  });
+
+  it('delegates computeCourseHandicap to service', async () => {
+    mockScoresService.computeCourseHandicap.mockResolvedValue({
+      handicapIndex: 12.0,
+      courseHandicap: 13,
+      playingHandicap: 12,
+    });
+
+    const res = await controller.computeCourseHandicap('12.0', 'course-1', 'teebox-1', '95');
+    expect(mockScoresService.computeCourseHandicap).toHaveBeenCalledWith({
+      handicapIndex: 12.0,
+      courseId: 'course-1',
+      teeBoxId: 'teebox-1',
+      allowancePercent: 95,
+    });
+    expect(res.courseHandicap).toBe(13);
   });
 });
 

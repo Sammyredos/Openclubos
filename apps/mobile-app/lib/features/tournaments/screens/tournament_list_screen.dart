@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/api/api_client.dart';
 import '../../../widgets/skeleton_loader.dart';
@@ -18,6 +20,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
   bool _isLoading = true;
   String _searchQuery = '';
   String _selectedFilter = 'All'; // All, Ongoing, Upcoming, Completed
+  final Set<String> _bookmarkedIds = {};
 
   @override
   void initState() {
@@ -156,36 +159,10 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 2,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.arrow_back_rounded,
-                          size: 20,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                    ),
-                  ),
                   Text(
                     'Discover Tournaments',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
+                      fontSize: 19,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF0F172A),
                       letterSpacing: -0.2,
@@ -328,7 +305,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
 
           // Available Now Section Header
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -424,24 +401,111 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                       final dateBadge = _parseDateBadge(tournament);
                       final isLive = tournament['status'] == 'LIVE' || tournament['status'] == 'Live';
                       final isFeatured = tournament['isFeatured'] == true || index == 1;
-                      final venue = tournament['organizerClub'] ??
-                          tournament['courseName'] ??
-                          tournament['club'] ??
-                          tournament['course'] ??
+
+                      final rawClub = tournament['club'];
+                      final rawCourse = tournament['course'];
+
+                      final String? clubName = (rawClub is Map ? rawClub['name']?.toString() : rawClub?.toString()) ??
+                          tournament['organizerClub']?.toString();
+                      final String? courseName = (rawCourse is Map ? rawCourse['name']?.toString() : rawCourse?.toString()) ??
+                          tournament['courseName']?.toString();
+                      final String venue = tournament['venue']?.toString() ??
+                          courseName ??
+                          clubName ??
                           'OpenClub Golf Course';
-                      final city = tournament['organizerCity'] ?? tournament['city'] ?? 'California, USA';
+
+                      final String? clubLogo = tournament['clubLogo']?.toString() ??
+                          (rawClub is Map ? rawClub['logo']?.toString() : null) ??
+                          (rawCourse is Map ? rawCourse['coverImage']?.toString() : null);
+
+                      final String rawCity = (rawCourse is Map && rawCourse['city'] != null && rawCourse['city'].toString().isNotEmpty)
+                          ? rawCourse['city'].toString()
+                          : ((rawClub is Map && rawClub['city'] != null && rawClub['city'].toString().isNotEmpty)
+                              ? rawClub['city'].toString()
+                              : (tournament['location']?.toString() ?? tournament['city']?.toString() ?? tournament['organizerCity']?.toString() ?? 'Lagos, Nigeria'));
+
+                      final String city = RegExp(r'eti[\s-]?osa', caseSensitive: false).hasMatch(rawCity) || rawCity.toLowerCase() == 'california, usa'
+                          ? 'Lagos, Nigeria'
+                          : rawCity;
+
                       final feeDisplay = _formatFee(
                         tournament['entryFee'] ?? tournament['rawFee'] ?? tournament['fee'],
                         tournament['currency'],
                       );
                       final isFree = feeDisplay == 'FREE';
 
+                      // Duration calculation
+                      String durationDisplay = '1 Day';
+                      if (tournament['startDate'] != null && tournament['endDate'] != null) {
+                        try {
+                          final s = DateTime.parse(tournament['startDate'].toString());
+                          final e = DateTime.parse(tournament['endDate'].toString());
+                          final diff = e.difference(s).inDays + 1;
+                          if (diff > 0 && diff <= 14) {
+                            durationDisplay = '$diff ${diff == 1 ? "Day" : "Days"}';
+                          }
+                        } catch (_) {}
+                      } else if (tournament['duration'] != null && tournament['duration'].toString().isNotEmpty) {
+                        durationDisplay = tournament['duration'].toString();
+                      }
+
+                      // Format calculation
+                      String formatDisplay = 'Strokeplay';
+                      final rawFmt = (tournament['format'] ?? tournament['formatType'] ?? '').toString().toLowerCase();
+                      if (rawFmt.contains('match')) {
+                        formatDisplay = 'Matchplay';
+                      } else if (rawFmt.contains('stableford')) {
+                        formatDisplay = 'Stableford';
+                      } else if (rawFmt.contains('scramble')) {
+                        formatDisplay = 'Scramble';
+                      } else if (rawFmt.contains('four') || rawFmt.contains('best')) {
+                        formatDisplay = 'Four-Ball';
+                      }
+
+                      // Handicap eligibility calculation
+                      String handicapDisplay = 'All HCP';
+                      final minH = tournament['minHandicap'] != null ? num.tryParse(tournament['minHandicap'].toString()) : null;
+                      final maxH = tournament['maxHandicap'] != null ? num.tryParse(tournament['maxHandicap'].toString()) : null;
+                      final hcpLimit = tournament['hcpLimit']?.toString().trim();
+                      final hasRestriction = tournament['hasHandicapRestriction'] == true ||
+                          tournament['hasHandicapRestriction'] == 1 ||
+                          tournament['hasHandicapRestriction'] == 'true' ||
+                          (maxH != null && maxH > 0);
+
+                      if (minH != null && maxH != null) {
+                        handicapDisplay = '$minH - $maxH HCP';
+                      } else if (maxH != null && maxH > 0) {
+                        handicapDisplay = '0 - $maxH HCP';
+                      } else if (hcpLimit != null &&
+                          hcpLimit.isNotEmpty &&
+                          hcpLimit != 'No Limit' &&
+                          hcpLimit != 'None' &&
+                          hcpLimit != 'Open' &&
+                          hcpLimit != 'All' &&
+                          hcpLimit != 'All HCP' &&
+                          hcpLimit != '0') {
+                        final matches = RegExp(r'\d+').allMatches(hcpLimit).map((m) => m.group(0)!).toList();
+                        if (matches.length >= 2) {
+                          handicapDisplay = '${matches[0]} - ${matches[1]} HCP';
+                        } else if (matches.length == 1 && matches[0] != '0') {
+                          handicapDisplay = '0 - ${matches[0]} HCP';
+                        } else {
+                          handicapDisplay = hcpLimit.toUpperCase().contains('HCP') ? hcpLimit : '$hcpLimit HCP';
+                        }
+                      } else if (hasRestriction) {
+                        handicapDisplay = 'Restricted HCP';
+                      } else if (tournament['handicapEligibility'] != null && tournament['handicapEligibility'].toString().isNotEmpty) {
+                        handicapDisplay = tournament['handicapEligibility'].toString();
+                      } else {
+                        handicapDisplay = 'All HCP';
+                      }
+
                       return GestureDetector(
                         onTap: () {
                           Navigator.pushNamed(
                             context,
-                            '/tournaments/leaderboard',
-                            arguments: tournament['id'],
+                            '/tournaments/details',
+                            arguments: tournament,
                           );
                         },
                         child: Container(
@@ -526,6 +590,91 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                       ),
                                     ),
 
+                                    // Top-Right Share and Bookmark Action Buttons
+                                    Positioned(
+                                      top: 10,
+                                      right: 12,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          GestureDetector(
+                                            onTap: () {
+                                              final tournId = tournament['id']?.toString() ?? '';
+                                              Clipboard.setData(ClipboardData(
+                                                text: '${ApiClient.resolveBaseUrl().replaceAll('/api', '')}/tournaments/$tournId',
+                                              ));
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(
+                                                  content: Text('${tournament['name'] ?? 'Tournament'} link copied!'),
+                                                  duration: const Duration(seconds: 2),
+                                                  backgroundColor: const Color(0xFF009A60),
+                                                ),
+                                              );
+                                            },
+                                            child: Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withOpacity(0.45),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(color: Colors.white.withOpacity(0.2)),
+                                              ),
+                                              child: const Icon(
+                                                Icons.share_outlined,
+                                                size: 15,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          GestureDetector(
+                                            onTap: () {
+                                              final tournId = tournament['id']?.toString() ?? '';
+                                              setState(() {
+                                                if (_bookmarkedIds.contains(tournId)) {
+                                                  _bookmarkedIds.remove(tournId);
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('${tournament['name'] ?? 'Tournament'} removed from bookmarks'),
+                                                      duration: const Duration(seconds: 2),
+                                                      backgroundColor: const Color(0xFF64748B),
+                                                    ),
+                                                  );
+                                                } else {
+                                                  _bookmarkedIds.add(tournId);
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text('${tournament['name'] ?? 'Tournament'} saved to bookmarks!'),
+                                                      duration: const Duration(seconds: 2),
+                                                      backgroundColor: const Color(0xFF009A60),
+                                                    ),
+                                                  );
+                                                }
+                                              });
+                                            },
+                                            child: Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withOpacity(0.45),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(color: Colors.white.withOpacity(0.2)),
+                                              ),
+                                              child: Icon(
+                                                _bookmarkedIds.contains(tournament['id']?.toString() ?? '')
+                                                    ? Icons.bookmark_rounded
+                                                    : Icons.bookmark_outline_rounded,
+                                                size: 16,
+                                                color: _bookmarkedIds.contains(tournament['id']?.toString() ?? '')
+                                                    ? const Color(0xFF00D084)
+                                                    : Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
                                     // Bottom Text Overlay: Title & Date
                                     Positioned(
                                       bottom: 12,
@@ -572,55 +721,219 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                 ),
                               ),
 
-                              // Bottom Venue & Fee Bar
+                              // Bottom Venue, Location, Fee & Spec Displays
                               Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
                                   children: [
-                                    // Left: Squircle Pin & Course/City
-                                    Expanded(
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 40,
-                                            height: 40,
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
-                                              borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(color: const Color(0xFFC6F0DB)),
-                                            ),
-                                            child: const Center(
-                                              child: Icon(
-                                                Icons.location_on_rounded,
-                                                size: 20,
-                                                color: Color(0xFF009A60),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        // Left: Clean Squircle Club Logo & Venue/City
+                                        Expanded(
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 48,
+                                                height: 48,
+                                                padding: const EdgeInsets.all(9),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius: BorderRadius.circular(16),
+                                                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black.withOpacity(0.02),
+                                                      blurRadius: 2,
+                                                      offset: const Offset(0, 1),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: (clubLogo != null && clubLogo.trim().isNotEmpty)
+                                                    ? (clubLogo.startsWith('data:image')
+                                                        ? Image.memory(
+                                                            base64Decode(clubLogo.split(',').last),
+                                                            fit: BoxFit.contain,
+                                                            errorBuilder: (_, __, ___) => const Center(
+                                                              child: Icon(
+                                                                Icons.sports_golf,
+                                                                size: 24,
+                                                                color: Color(0xFF00D084),
+                                                              ),
+                                                            ),
+                                                          )
+                                                        : Image.network(
+                                                            clubLogo.startsWith('http')
+                                                                ? clubLogo
+                                                                : '${ApiClient.resolveBaseUrl().replaceAll('/api', '')}$clubLogo',
+                                                            fit: BoxFit.contain,
+                                                            errorBuilder: (_, __, ___) => const Center(
+                                                              child: Icon(
+                                                                Icons.sports_golf,
+                                                                size: 24,
+                                                                color: Color(0xFF00D084),
+                                                              ),
+                                                            ),
+                                                          ))
+                                                    : const Center(
+                                                        child: Icon(
+                                                          Icons.sports_golf,
+                                                          size: 24,
+                                                          color: Color(0xFF00D084),
+                                                        ),
+                                                      ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      venue.toString(),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: GoogleFonts.plusJakartaSans(
+                                                        fontSize: 15,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: const Color(0xFF0F172A),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 3),
+                                                    Text(
+                                                      city.toString(),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: GoogleFonts.plusJakartaSans(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w500,
+                                                        color: const Color(0xFF8CA0BA),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+
+                                        // Right: Fee & Entry Fee Label
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              feeDisplay,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 17.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF00D084),
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 10),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              'ENTRY FEE',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF8CA0BA),
+                                                letterSpacing: 0.8,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+
+                                    // Metric & Spec Display: Duration, Format of Play, Handicap Eligibility
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      padding: const EdgeInsets.only(top: 14),
+                                      decoration: const BoxDecoration(
+                                        border: Border(
+                                          top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          // 1. Duration
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  venue.toString(),
+                                                  'DURATION',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF8CA0BA),
+                                                    letterSpacing: 0.8,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  durationDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: GoogleFonts.plusJakartaSans(
-                                                    fontSize: 14,
+                                                    fontSize: 13,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF0F172A),
                                                   ),
                                                 ),
-                                                const SizedBox(height: 2),
+                                              ],
+                                            ),
+                                          ),
+                                          Container(width: 1, height: 26, color: const Color(0xFFF1F5F9)),
+
+                                          // 2. Format
+                                          Expanded(
+                                            child: Column(
+                                              children: [
                                                 Text(
-                                                  city.toString(),
+                                                  'FORMAT',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF8CA0BA),
+                                                    letterSpacing: 0.8,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  formatDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: GoogleFonts.plusJakartaSans(
-                                                    fontSize: 12,
-                                                    color: const Color(0xFF64748B),
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF0F172A),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Container(width: 1, height: 26, color: const Color(0xFFF1F5F9)),
+
+                                          // 3. Handicap
+                                          Expanded(
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  'HANDICAP',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF8CA0BA),
+                                                    letterSpacing: 0.8,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  handicapDisplay,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF00D084),
                                                   ),
                                                 ),
                                               ],
@@ -628,33 +941,6 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                           ),
                                         ],
                                       ),
-                                    ),
-
-                                    // Right: Fee & Entry Fee Label
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          feeDisplay,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: isFree
-                                                ? const Color(0xFF00D084)
-                                                : const Color(0xFF0F172A),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'ENTRY FEE',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF8CA0BA),
-                                            letterSpacing: 0.6,
-                                          ),
-                                        ),
-                                      ],
                                     ),
                                   ],
                                 ),

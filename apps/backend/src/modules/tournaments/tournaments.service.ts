@@ -399,6 +399,7 @@ export class TournamentsService implements OnModuleInit {
         description: true,
         minHandicap: true,
         maxHandicap: true,
+        hasHandicapRestriction: true,
         registrationCloseAt: true,
         registrationOpenAt: true,
         divisions: true,

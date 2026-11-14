@@ -53,7 +53,7 @@ export function resolveTournamentBanner(
     if (typeof arg2 === 'number') index = arg2;
   }
 
-  if (bannerUrl && bannerUrl.trim() !== '') {
+  if (bannerUrl && bannerUrl.trim() !== '' && !bannerUrl.startsWith('data:image')) {
     return bannerUrl;
   }
 

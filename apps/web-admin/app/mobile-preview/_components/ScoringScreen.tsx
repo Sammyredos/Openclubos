@@ -182,6 +182,28 @@ export function ScoringScreen({
 
   const diffBadge = getScoreDiffBadge();
 
+  // Handicap Strokes Allocation for Current Hole
+  const playerCourseHandicap = (activeTournament as any)?.playerCourseHandicap ?? 12;
+  const strokesReceived =
+    currentHole.hcp <= (playerCourseHandicap % 18)
+      ? Math.floor(playerCourseHandicap / 18) + 1
+      : Math.floor(playerCourseHandicap / 18);
+
+  const totalGrossScore =
+    Object.values(holeScores).reduce((acc, h) => acc + h.strokes, 0) || currentHole.par;
+
+  const totalHandicapStrokesUsed = Object.keys(holeScores).reduce((acc, holeNum) => {
+    const hole = courseHoles.find((ch) => ch.number === Number(holeNum));
+    if (!hole) return acc;
+    const strokesRec =
+      hole.hcp <= (playerCourseHandicap % 18)
+        ? Math.floor(playerCourseHandicap / 18) + 1
+        : Math.floor(playerCourseHandicap / 18);
+    return acc + strokesRec;
+  }, 0);
+
+  const totalNetScore = Math.max(0, totalGrossScore - totalHandicapStrokesUsed);
+
   return (
     <div className="flex-1 flex flex-col pb-3 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0F221E] via-[#090F16] to-[#06090E] overflow-hidden">
       {/* App Header */}
@@ -273,22 +295,37 @@ export function ScoringScreen({
               >
                 {diffBadge.label}
               </span>
+              {strokesReceived > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00D084] text-[10px] font-bold border border-emerald-500/30"
+                  title={`Receives ${strokesReceived} handicap stroke(s) on this hole based on Stroke Index ${currentHole.hcp}`}
+                >
+                  <span className="tracking-widest">{"•".repeat(strokesReceived)}</span>
+                  <span>{strokesReceived} HCP</span>
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Par {currentHole.par} • {currentHole.yards} Yards
-              • HCP {currentHole.hcp}
+              Par {currentHole.par} • {currentHole.yards} Yards • Stroke Index {currentHole.hcp}
             </p>
           </div>
-          <div className="text-right">
-            <span className="text-[9px] uppercase text-slate-400 block font-mono">
-              Total Gross
-            </span>
-            <span className="text-sm font-bold text-emerald-400 font-mono">
-              {Object.values(holeScores).reduce(
-                (acc, h) => acc + h.strokes,
-                0
-              ) || currentHole.par}
-            </span>
+          <div className="text-right flex items-center gap-3">
+            <div>
+              <span className="text-[9px] uppercase text-slate-400 block font-mono">
+                Gross
+              </span>
+              <span className="text-sm font-bold text-white font-mono">
+                {totalGrossScore}
+              </span>
+            </div>
+            <div className="border-l border-slate-700/60 pl-3">
+              <span className="text-[9px] uppercase text-emerald-400 block font-mono">
+                Net
+              </span>
+              <span className="text-sm font-bold text-[#00D084] font-mono">
+                {totalNetScore}
+              </span>
+            </div>
           </div>
         </div>
 

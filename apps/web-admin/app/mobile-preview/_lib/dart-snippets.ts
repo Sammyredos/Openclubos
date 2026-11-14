@@ -1188,4 +1188,38 @@ class ChatScreen extends StatelessWidget {
   }
 }`,
     },
+    "handicap-tracker": {
+      path: "apps/mobile-app/lib/screens/handicap_tracker_screen.dart",
+      summary:
+        "Official WHS Handicap Tracker screen featuring sticky top header with back and info actions, deep forest green Current HCP Index hero card with Trending Down badge, 3-column stat tiles (Best Round, Average, Counted), interactive Index Trend line chart (3M/6M/1Y), Recent Rounds list with Counted/Excluded pills, and Official Index WHS notice card.",
+      snippet: `// Dart & Flutter: handicap_tracker_screen.dart (WHS Handicap Tracker Screen)
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class HandicapTrackerScreen extends StatefulWidget {
+  final String handicapIndex;
+  const HandicapTrackerScreen({super.key, this.handicapIndex = '12.1'});
+
+  @override
+  State<HandicapTrackerScreen> createState() => _HandicapTrackerScreenState();
+}
+
+class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
+  String _selectedPeriod = '3M';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F3),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Sticky Header, Hero Card, 3 Stat Tiles, Index Trend Chart, Recent Rounds, WHS Notice
+          ],
+        ),
+      ),
+    );
+  }
+}`,
+    },
 };

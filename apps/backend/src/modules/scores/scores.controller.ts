@@ -105,4 +105,31 @@ export class ScoresController {
       reason,
     );
   }
+
+  @Get('handicap/me')
+  @UseGuards(JwtAuthGuard)
+  getMyHandicapProfile(@Request() req: any) {
+    const userId = req.user?.id || req.user?.userId;
+    return this.scoresService.getGolferHandicapProfile(userId);
+  }
+
+  @Get('handicap/profile/:userId')
+  getGolferHandicapProfile(@Param('userId') userId: string) {
+    return this.scoresService.getGolferHandicapProfile(userId);
+  }
+
+  @Get('handicap/course-handicap')
+  computeCourseHandicap(
+    @Query('handicapIndex') handicapIndex: string,
+    @Query('courseId') courseId?: string,
+    @Query('teeBoxId') teeBoxId?: string,
+    @Query('allowancePercent') allowancePercent?: string,
+  ) {
+    return this.scoresService.computeCourseHandicap({
+      handicapIndex: Number(handicapIndex) || 0,
+      courseId,
+      teeBoxId,
+      allowancePercent: allowancePercent ? Number(allowancePercent) : 100,
+    });
+  }
 }

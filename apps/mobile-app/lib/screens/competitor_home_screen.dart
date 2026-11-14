@@ -10,6 +10,7 @@ import '../features/scoring/presentation/screens/scoring_screen.dart';
 import 'player_scorecard_screen.dart';
 import 'add_friends_screen.dart';
 import 'notifications_screen.dart';
+import 'handicap_tracker_screen.dart';
 import '../core/formatters.dart';
 import '../features/tournaments/screens/tournament_list_screen.dart';
 
@@ -2833,6 +2834,263 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     );
   }
 
+  void _showHandicapDetailsModal(String hcpValue) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      barrierColor: Colors.black.withOpacity(0.65),
+      builder: (ctx) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(ctx).viewInsets.bottom + 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Drag handle
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // 76x76 Squircle Brand Badge
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF7EE),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    size: 36,
+                    color: Color(0xFF009A60),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Title: Handicap Index
+                Text(
+                  '$hcpValue HCP',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+
+                // Subtitle Badge
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF7EE),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                  ),
+                  child: Text(
+                    'Official WHS Handicap Index',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF009A60),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // 3-Pillar Spec Display
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5FAF6),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE1EFE5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'FORMULA',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: const Color(0xFF8CA0BA),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Best 8 of 20',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(width: 1, height: 26, color: const Color(0xFFE1EFE5)),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'MAX INDEX',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: const Color(0xFF8CA0BA),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '54.0 Max',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(width: 1, height: 26, color: const Color(0xFFE1EFE5)),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'SAFEGUARDS',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: const Color(0xFF8CA0BA),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Soft/Hard Cap',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF009A60),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Explanation card
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF009A60)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Portable Index: Automatically converts into your Course Handicap on any course based on slope rating.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: const Color(0xFF475569),
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF009A60)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Net Double Bogey: Disaster holes are capped so one tough hole never skews your verified rating.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: const Color(0xFF475569),
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Close Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF009A60),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Understand, Keep In Play',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMessageConversation({
     required String sender,
     required String preview,
@@ -3569,9 +3827,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             flex: 1,
                             child: GestureDetector(
                               onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Your verified handicap index is active.'),
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => HandicapTrackerScreen(handicapIndex: handicapValue),
                                   ),
                                 );
                               },
@@ -3878,102 +4137,101 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             ),
                           )
                         else
-                          // Rounded Dashed Empty Display (When no user is on the course)
+                          // Signature Soft-Mint Card with Broken Border (When no friend is playing)
                           CustomPaint(
                             painter: DashedBorderPainter(
                               color: const Color(0xFFA7F3D0),
-                              strokeWidth: 1.5,
-                              borderRadius: 22,
+                              strokeWidth: 1.8,
+                              borderRadius: 16,
                             ),
                             child: Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4).withOpacity(0.9),
-                                borderRadius: BorderRadius.circular(22),
+                                color: const Color(0xFFEAF7EE),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: const Color(0xFF009A60), width: 1.5),
-                                        ),
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.group_outlined,
-                                            color: Color(0xFF009A60),
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              'No Friends Playing Yet',
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF0F172A),
-                                                letterSpacing: -0.2,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              "Add fellow golfers to see when they're playing.",
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w400,
-                                                color: const Color(0xFF64748B),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  GestureDetector(
-                                    onTap: _showAddFriendsModal,
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 40,
+                                      height: 40,
                                       decoration: BoxDecoration(
                                         color: Colors.white,
-                                        borderRadius: BorderRadius.circular(30),
-                                        border: Border.all(color: const Color(0xFF009A60), width: 1.2),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withOpacity(0.03),
-                                            blurRadius: 4,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: const Color(0xFF009A60), width: 1.5),
                                       ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        '+ Add Friends',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
+                                      child: const Center(
+                                        child: Icon(
+                                          Icons.group_outlined,
+                                          color: Color(0xFF009A60),
+                                          size: 20,
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'No Friends Playing Yet',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: const Color(0xFF0F172A),
+                                              letterSpacing: -0.2,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            "Add fellow golfers to see when they're playing.",
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w400,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                GestureDetector(
+                                  onTap: _showAddFriendsModal,
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF009A60),
+                                      borderRadius: BorderRadius.circular(12),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF009A60).withOpacity(0.2),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '+ Add Friends',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -4190,119 +4448,217 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                   ),
 
-                  // --- 3. FEATURED TOURNAMENTS SECTION (REFERENCE MATCH) ---
+                  // --- 3. FEATURED TOURNAMENTS SECTION (DYNAMIC CLUB PRECEDENCE) ---
+                  Builder(
+                    builder: (context) {
+                      final info = _resolveClubTournamentsInfo();
+                      final sectionTitle = info['title'] as String;
+                      final displayList = info['list'] as List<dynamic>;
+
+                      if (displayList.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Section Header
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    sectionTitle,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF0F172A),
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() => _activeNavTab = 'tournaments');
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Viewing All Scheduled Tournaments'),
+                                          backgroundColor: Color(0xFF009A60),
+                                        ),
+                                      );
+                                    },
+                                    child: Text(
+                                      'View More',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF009A60),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Vertical Featured Tournament List
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18),
+                              child: Column(
+                                children: _buildFeaturedTournamentCards(displayList),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
+                  // --- 3.25 HANDICAP TRACKER CARD (COMPACT DARK NAVY BLUE WHS CARD WITH COHESIVE BLUE PALETTE) ---
                   Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Section Header
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => HandicapTrackerScreen(handicapIndex: handicapValue),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF071326),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFF122645)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.18),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Stack(
                             children: [
-                              Text(
-                                'Featured Tournaments',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
-                                  letterSpacing: -0.2,
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _TopographicPatternPainter(),
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() => _activeNavTab = 'tournaments');
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Viewing All Scheduled Tournaments'),
-                                      backgroundColor: Color(0xFF009A60),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // Top Row: Squircle Handicap Badge Icon + HCP INDEX Pill
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0C203B),
+                                            borderRadius: BorderRadius.circular(13),
+                                            border: Border.all(color: const Color(0xFF183B66)),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.workspace_premium_rounded,
+                                              color: Color(0xFF38BDF8),
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0C203B),
+                                            borderRadius: BorderRadius.circular(20),
+                                            border: Border.all(color: const Color(0xFF183B66)),
+                                          ),
+                                          child: Text(
+                                            'HCP INDEX',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 1.2,
+                                              color: const Color(0xFF38BDF8),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  );
-                                },
-                                child: Text(
-                                  'View More',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF009A60),
-                                  ),
+                                    const SizedBox(height: 10),
+
+                                    // Middle Row: Title & Description
+                                    Text(
+                                      'Handicap Tracker',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                        letterSpacing: -0.3,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Track your performance trends and official handicap adjustments in real-time.',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w400,
+                                        color: const Color(0xFF94A3B8),
+                                        height: 1.38,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+
+                                    // Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'VIEW ANALYTICS',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 1.3,
+                                            color: const Color(0xFF38BDF8),
+                                          ),
+                                        ),
+                                        Container(
+                                          width: 32,
+                                          height: 32,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0F2442),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: const Color(0xFF1D3F70).withOpacity(0.6)),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.arrow_forward_rounded,
+                                              color: Color(0xFF64748B),
+                                              size: 15,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-
-                        // Vertical Featured Tournament List or Full-Width Compact Empty State
-                        _tournaments.isNotEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 18),
-                                child: Column(
-                                  children: _buildFeaturedTournamentCards(),
-                                ),
-                              )
-                            : Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 18),
-                                child: Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(22),
-                                    border: Border.all(color: const Color(0xFFE1EFE5)),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.04),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEAF7EE),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: const Color(0xFFC6F0DB)),
-                                        ),
-                                        child: const Center(
-                                          child: Icon(Icons.emoji_events_outlined, color: Color(0xFF009A60), size: 22),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'No Active Tournaments',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
-                                          letterSpacing: -0.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                                        child: Text(
-                                          'Stay on the lookout for upcoming tournaments and club championship events.',
-                                          textAlign: TextAlign.center,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 12,
-                                            color: const Color(0xFF64748B),
-                                            height: 1.4,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                      ],
+                      ),
                     ),
                   ),
 
@@ -4622,16 +4978,120 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     );
   }
 
-  List<Widget> _buildFeaturedTournamentCards() {
-    final List<Widget> cards = [];
-    final featuredTournaments = _tournaments.where((t) {
-      if (t is Map) {
-        return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
+  Map<String, dynamic> _resolveClubTournamentsInfo() {
+    final rawUserClub = _user?['club'] is Map ? _user?['club']['name']?.toString() : _user?['club']?.toString();
+    final userClub = (rawUserClub != null && rawUserClub.trim().isNotEmpty && !rawUserClub.toLowerCase().contains('openclub'))
+        ? rawUserClub.trim()
+        : (_user?['homeClub']?.toString() ?? 'Ikoyi Club 1938');
+
+    final userCity = (_user?['city']?.toString() ?? 'Lagos').trim();
+    final userState = (_user?['state']?.toString() ?? 'Lagos').trim();
+
+    String cleanClubTitle(String club) {
+      var c = club.trim();
+      c = c.replaceAll(RegExp(r'\s+19\d{2}$', caseSensitive: false), '');
+      c = c.replaceAll(RegExp(r'\s+20\d{2}$', caseSensitive: false), '');
+      if (RegExp(r'golf\s+club', caseSensitive: false).hasMatch(c)) {
+        return '${c.replaceAll(RegExp(r'golf\s+club', caseSensitive: false), 'Club').trim()} Tournaments';
       }
-      return false;
+      if (RegExp(r'club$', caseSensitive: false).hasMatch(c)) {
+        return '$c Tournaments';
+      }
+      return '$c Club Tournaments';
+    }
+
+    final u = userClub.toLowerCase();
+    final uShort = u
+        .replaceAll('golf club', '')
+        .replaceAll('golf', '')
+        .replaceAll('club', '')
+        .replaceAll('1938', '')
+        .trim();
+
+    bool matchesClub(dynamic t) {
+      if (t is! Map) return false;
+      final orgClub = (t['club']?['name'] ?? t['organizerClub'] ?? '').toString().toLowerCase();
+      final courseName = (t['course']?['name'] ?? t['courseName'] ?? '').toString().toLowerCase();
+      final venue = (t['venue'] ?? t['location'] ?? '').toString().toLowerCase();
+      final name = (t['name'] ?? '').toString().toLowerCase();
+
+      return orgClub.contains(u) ||
+          courseName.contains(u) ||
+          venue.contains(u) ||
+          name.contains(u) ||
+          (uShort.length > 2 &&
+              (orgClub.contains(uShort) || courseName.contains(uShort) || venue.contains(uShort) || name.contains(uShort)));
+    }
+
+    bool matchesCity(dynamic t) {
+      if (t is! Map) return false;
+      final targetCity = RegExp(r'eti[\s-]?osa', caseSensitive: false).hasMatch(userCity) || userCity.isEmpty
+          ? 'lagos'
+          : userCity.toLowerCase();
+      final orgCity = (t['club']?['city'] ?? t['organizerCity'] ?? t['city'] ?? '').toString().toLowerCase();
+      final venue = (t['venue'] ?? t['location'] ?? '').toString().toLowerCase();
+      return orgCity.contains(targetCity) || venue.contains(targetCity);
+    }
+
+    bool matchesState(dynamic t) {
+      if (t is! Map) return false;
+      final targetState = userState.isNotEmpty ? userState.toLowerCase() : 'lagos';
+      final orgCity = (t['club']?['city'] ?? t['organizerCity'] ?? t['city'] ?? '').toString().toLowerCase();
+      final orgState = (t['club']?['state'] ?? t['organizerState'] ?? t['state'] ?? '').toString().toLowerCase();
+      return orgState.contains(targetState) || orgCity.contains(targetState) || orgCity.contains('lagos');
+    }
+
+    // 1st Precedence: User's Club Tournaments
+    final clubMatches = _tournaments.where(matchesClub).toList();
+    if (clubMatches.isNotEmpty) {
+      return {
+        'title': 'Club Tournaments',
+        'list': clubMatches,
+      };
+    }
+
+    // 2nd Precedence: City / LGA Tournaments
+    final cityMatches = _tournaments.where(matchesCity).toList();
+    if (cityMatches.isNotEmpty) {
+      return {
+        'title': 'Club Tournaments',
+        'list': cityMatches,
+      };
+    }
+
+    // 3rd Precedence: State Tournaments
+    final stateMatches = _tournaments.where(matchesState).toList();
+    if (stateMatches.isNotEmpty) {
+      return {
+        'title': 'Club Tournaments',
+        'list': stateMatches,
+      };
+    }
+
+    // 4th Precedence: National / General
+    final featured = _tournaments.where((t) {
+      if (t is! Map) return false;
+      return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
     }).toList();
 
-    final displayList = featuredTournaments.isNotEmpty ? featuredTournaments : _tournaments;
+    return {
+      'title': 'Club Tournaments',
+      'list': featured.isNotEmpty ? featured : _tournaments,
+    };
+  }
+
+  List<Widget> _buildFeaturedTournamentCards([List<dynamic>? customList]) {
+    final List<Widget> cards = [];
+    final displayList = customList ??
+        (() {
+          final featuredTournaments = _tournaments.where((t) {
+            if (t is Map) {
+              return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
+            }
+            return false;
+          }).toList();
+          return featuredTournaments.isNotEmpty ? featuredTournaments : _tournaments;
+        })();
 
     if (displayList.isEmpty) {
       return const [];
@@ -4647,7 +5107,47 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     for (int i = 0; i < displayList.length && i < 3; i++) {
       final t = displayList[i] as Map;
       final name = toTitleCase((t['name'] as String?) ?? 'Championship Tournament');
-      final venue = (t['club']?['name'] ?? t['venue'] ?? t['location'] ?? 'OpenClub Golf Course, CA').toString();
+      final rawVenue = (t['club'] is Map ? t['club']['name'] : null) ?? t['courseName'] ?? t['venue'] ?? t['location'] ?? 'Ikoyi Golf Club';
+      final venue = rawVenue.toString();
+
+      String handicapEligibility = 'All HCP';
+      final minH = t['minHandicap'] != null ? num.tryParse(t['minHandicap'].toString()) : null;
+      final maxH = t['maxHandicap'] != null ? num.tryParse(t['maxHandicap'].toString()) : null;
+      final hcpLimit = t['hcpLimit']?.toString().trim();
+      final hasRestriction = t['hasHandicapRestriction'] == true ||
+          t['hasHandicapRestriction'] == 1 ||
+          t['hasHandicapRestriction'] == 'true' ||
+          (maxH != null && maxH > 0);
+
+      if (minH != null && maxH != null) {
+        handicapEligibility = '$minH - $maxH HCP';
+      } else if (maxH != null && maxH > 0) {
+        handicapEligibility = '0 - $maxH HCP';
+      } else if (hcpLimit != null &&
+          hcpLimit.isNotEmpty &&
+          hcpLimit != 'No Limit' &&
+          hcpLimit != 'None' &&
+          hcpLimit != 'Open' &&
+          hcpLimit != 'All' &&
+          hcpLimit != 'All HCP' &&
+          hcpLimit != '0') {
+        final matches = RegExp(r'\d+').allMatches(hcpLimit).map((m) => m.group(0)!).toList();
+        if (matches.length >= 2) {
+          handicapEligibility = '${matches[0]} - ${matches[1]} HCP';
+        } else if (matches.length == 1 && matches[0] != '0') {
+          handicapEligibility = '0 - ${matches[0]} HCP';
+        } else {
+          handicapEligibility = hcpLimit.toUpperCase().contains('HCP') ? hcpLimit : '$hcpLimit HCP';
+        }
+      } else if (hasRestriction) {
+        handicapEligibility = 'Restricted HCP';
+      } else if (t['handicapEligibility'] != null && t['handicapEligibility'].toString().isNotEmpty) {
+        handicapEligibility = t['handicapEligibility'].toString();
+      } else {
+        handicapEligibility = 'All HCP';
+      }
+
+      final clubLogo = (t['club'] is Map ? (t['club']['logo'] ?? t['club']['coverImage']) : null) ?? t['clubLogo'] ?? (t['course'] is Map ? t['course']['logo'] : null);
 
       String dayText = presets[i % presets.length]['day']!;
       String monthText = presets[i % presets.length]['month']!;
@@ -4664,7 +5164,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       cards.add(
         GestureDetector(
           onTap: () {
-            Navigator.pushNamed(context, '/app/scoring');
+            Navigator.pushNamed(context, '/tournaments/details', arguments: tourn);
           },
           child: Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -4739,21 +5239,83 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 13,
-                            color: Color(0xFF009A60),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              venue,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                color: const Color(0xFF64748B),
+                          // Circular Golf Club Logo without green bg box (replaces MapPin)
+                          if (clubLogo != null &&
+                              clubLogo.toString().trim().isNotEmpty &&
+                              (clubLogo.toString().startsWith('http') || clubLogo.toString().startsWith('data:image')))
+                            Container(
+                              width: 16,
+                              height: 16,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.transparent,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              clipBehavior: Clip.antiAlias,
+                              child: clubLogo.toString().startsWith('data:image')
+                                  ? Image.memory(
+                                      base64Decode(clubLogo.toString().split(',').last),
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.sports_golf,
+                                        size: 13,
+                                        color: Color(0xFF009A60),
+                                      ),
+                                    )
+                                  : Image.network(
+                                      clubLogo.toString(),
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.sports_golf,
+                                        size: 13,
+                                        color: Color(0xFF009A60),
+                                      ),
+                                    ),
+                            )
+                          else
+                            const Padding(
+                              padding: EdgeInsets.only(right: 4),
+                              child: Icon(
+                                Icons.sports_golf,
+                                size: 13,
+                                color: Color(0xFF009A60),
+                              ),
+                            ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    venue,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Text(
+                                    '|',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w400,
+                                      color: const Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  handicapEligibility,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: const Color(0xFF009A60),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -5772,6 +6334,51 @@ class _ScorecardPatternPainter extends CustomPainter {
       ..color = const Color(0xFF009A60).withOpacity(0.10)
       ..style = PaintingStyle.fill;
     canvas.drawPath(flagPath, flagFill);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Custom painter for subtle golf topographic contour curves inside card backgrounds in Navy/Sky-Blue with Reduced Visibility
+class _TopographicPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint1 = Paint()
+      ..color = const Color(0xFF38BDF8).withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+
+    final path1 = Path()
+      ..moveTo(-20, size.height * 0.6)
+      ..quadraticBezierTo(size.width * 0.25, size.height * 0.2, size.width * 0.5, size.height * 0.55)
+      ..quadraticBezierTo(size.width * 0.78, size.height * 0.3, size.width + 20, size.height * 0.62);
+    canvas.drawPath(path1, paint1);
+
+    final paint2 = Paint()
+      ..color = const Color(0xFF38BDF8).withOpacity(0.05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    final path2 = Path()
+      ..moveTo(-10, size.height * 0.32)
+      ..quadraticBezierTo(size.width * 0.3, size.height * 0.72, size.width * 0.62, size.height * 0.28)
+      ..quadraticBezierTo(size.width * 0.85, size.height * 0.52, size.width + 25, size.height * 0.4);
+    canvas.drawPath(path2, paint2);
+
+    // Concentric elevation rings around the right action button
+    final center = Offset(size.width * 0.88, size.height * 0.5);
+    final circlePaint = Paint()
+      ..color = const Color(0xFF38BDF8).withOpacity(0.06)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    canvas.drawCircle(center, 34, circlePaint);
+
+    circlePaint.color = const Color(0xFF38BDF8).withOpacity(0.04);
+    canvas.drawCircle(center, 56, circlePaint);
+
+    circlePaint.color = const Color(0xFF38BDF8).withOpacity(0.025);
+    canvas.drawCircle(center, 78, circlePaint);
   }
 
   @override

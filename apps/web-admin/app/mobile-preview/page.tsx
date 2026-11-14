@@ -96,6 +96,7 @@ import {
   Layers,
   Mic,
   MoreVertical,
+  Tag,
 } from "lucide-react";
 import {
   UserPlusIcon as SolidUserPlus,
@@ -157,7 +158,7 @@ export default function MobilePreviewPage() {
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "attestation", "hub", "leaderboard",
+    "splash", "landing", "scoring", "attestation", "hub", "leaderboard", "handicap-tracker",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "my-friends", "chat"
@@ -306,20 +307,24 @@ export default function MobilePreviewPage() {
   const [tournamentsDisplayLimit, setTournamentsDisplayLimit] = useState(5);
 
   const parseHandicapDisplay = (hcpLimit?: string | number | null, minHcp?: number | null, maxHcp?: number | null) => {
-    const hcpStr = hcpLimit != null ? String(hcpLimit) : "";
-    if (!hcpStr || hcpStr === "No Limit" || hcpStr === "None" || hcpStr === "Open" || hcpStr === "All" || hcpStr === "All HCP" || hcpStr === "0") {
-      return {
-        value: "Open",
-        unit: "All HCP",
-      };
-    }
+    const minNum = minHcp != null && !isNaN(Number(minHcp)) ? Number(minHcp) : null;
+    const maxNum = maxHcp != null && !isNaN(Number(maxHcp)) ? Number(maxHcp) : null;
 
-    if (minHcp != null && maxHcp != null) {
+    if (minNum != null && maxNum != null) {
       return {
-        value: `${minHcp} - ${maxHcp}`,
+        value: `${minNum} - ${maxNum}`,
         unit: "HCP",
       };
     }
+
+    if (maxNum != null && maxNum > 0) {
+      return {
+        value: `${minNum ?? 0} - ${maxNum}`,
+        unit: "HCP",
+      };
+    }
+
+    const hcpStr = hcpLimit != null ? String(hcpLimit).trim() : "";
 
     const numbers = hcpStr.match(/\d+/g);
     if (numbers && numbers.length >= 2) {
@@ -327,7 +332,7 @@ export default function MobilePreviewPage() {
         value: `${numbers[0]} - ${numbers[1]}`,
         unit: "HCP",
       };
-    } else if (numbers && numbers.length === 1) {
+    } else if (numbers && numbers.length === 1 && numbers[0] !== "0") {
       return {
         value: `0 - ${numbers[0]}`,
         unit: "HCP",
@@ -338,6 +343,13 @@ export default function MobilePreviewPage() {
       return {
         value: hcpStr.replace(/hcp/gi, "").trim(),
         unit: "HCP",
+      };
+    }
+
+    if (!hcpStr || hcpStr === "No Limit" || hcpStr === "None" || hcpStr === "Open" || hcpStr === "All" || hcpStr === "All HCP" || hcpStr === "0") {
+      return {
+        value: "Open",
+        unit: "All HCP",
       };
     }
 
@@ -621,6 +633,9 @@ export default function MobilePreviewPage() {
     organizer?: { name: string; tag: string; logo?: string };
     statusBadgeText?: string;
     isOpen?: boolean;
+    duration?: string;
+    handicapEligibility?: string;
+    division?: string;
   } | null>(null);
   const [tournamentDetailTab, setTournamentDetailTab] = useState<"OVERVIEW" | "RULES" | "PLAYERS" | "SPONSORS">("OVERVIEW");
 
@@ -709,6 +724,13 @@ export default function MobilePreviewPage() {
       schedule,
       isOpen,
       statusBadgeText,
+      duration: tournament.duration || "3 Days",
+      handicapEligibility: tournament.handicapEligibility || (
+        tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
+          ? (String(tournament.hcpLimit).toUpperCase().includes("HCP") ? String(tournament.hcpLimit) : `${tournament.hcpLimit} HCP`)
+          : "All HCP"
+      ),
+      division: tournament.division || (tournament.statusBadgeText?.includes("CHAMPIONSHIP") ? "CHAMPIONSHIP" : "CHAMPIONSHIP"),
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",
@@ -719,6 +741,7 @@ export default function MobilePreviewPage() {
   };
 
   const [isTournamentBookmarked, setIsTournamentBookmarked] = useState(false);
+  const [bookmarkedTournaments, setBookmarkedTournaments] = useState<Record<string, boolean>>({});
   const [friendsSearchQuery, setFriendsSearchQuery] = useState("");
   const [friendsDisplayLimit, setFriendsDisplayLimit] = useState(4);
   const [sentFriendRequests, setSentFriendRequests] = useState<string[]>([]);
@@ -942,6 +965,117 @@ export default function MobilePreviewPage() {
   const [notificationsMarkedRead, setNotificationsMarkedRead] = useState(false);
   const [showBookingsModal, setShowBookingsModal] = useState(false);
   const [proBookings, setProBookings] = useState<any[]>([]);
+  const [showHandicapTrackerModal, setShowHandicapTrackerModal] = useState(false);
+  const [hcpTrendPeriod, setHcpTrendPeriod] = useState<"3M" | "6M" | "1Y">("3M");
+  const [showAllHcpRounds, setShowAllHcpRounds] = useState(false);
+  const [handicapProfile, setHandicapProfile] = useState<{
+    userId: string;
+    name: string;
+    handicapIndex: number;
+    calculatedIndex: number | null;
+    roundsCount: number;
+    countedRoundsCount: number;
+    bestRoundGross: number | null;
+    averageGross: number | null;
+    trendDirection: "DOWN" | "UP" | "STABLE";
+    trendDelta: number;
+    lastUpdatedAt: string;
+    updatedAgoText: string;
+    isOfficial: boolean;
+    status: string;
+    club: string;
+    indexTrend: Array<{
+      date: string;
+      recordedAt: string;
+      month: string;
+      label: string;
+      index: number;
+      differential: number;
+      grossScore: number;
+      courseName: string;
+    }>;
+    recentRounds: Array<{
+      id: string;
+      date: string;
+      recordedAt: string;
+      day: string;
+      month: string;
+      courseName: string;
+      holesPlayed: number;
+      grossScore: number;
+      adjustedGrossScore: number;
+      scoreDifferential: number;
+      isCounting: boolean;
+      status: "COUNTED" | "EXCLUDED";
+    }>;
+  } | null>(null);
+  const [isLoadingHandicapProfile, setIsLoadingHandicapProfile] = useState(false);
+
+  const fetchHandicapProfile = useCallback(async (silent = false) => {
+    const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+    const token = typeof window !== "undefined"
+      ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"))
+      : null;
+    let userId = authenticatedPlayer?.id;
+    if (!userId && typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("openclub_authenticated_player");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          userId = parsed?.id;
+        }
+      } catch { }
+    }
+    if (!userId && !token) return;
+
+    if (!silent) setIsLoadingHandicapProfile(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res: Response | null = null;
+      if (userId) {
+        res = await fetch(`${backendBase}/scores/handicap/profile/${encodeURIComponent(userId)}`, {
+          headers,
+          cache: "no-store",
+        });
+      }
+      if ((!res || !res.ok) && token) {
+        res = await fetch(`${backendBase}/scores/handicap/me`, {
+          headers,
+          cache: "no-store",
+        });
+      }
+
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          setHandicapProfile(data);
+          if (
+            typeof data.handicapIndex === "number" &&
+            authenticatedPlayer &&
+            Number(authenticatedPlayer.handicap) !== Number(data.handicapIndex)
+          ) {
+            const nextPlayer = { ...authenticatedPlayer, handicap: data.handicapIndex };
+            setAuthenticatedPlayer(nextPlayer);
+            try {
+              localStorage.setItem("openclub_authenticated_player", JSON.stringify(nextPlayer));
+            } catch { }
+          }
+        }
+      }
+    } catch {
+      // Keep cached/authenticated player handicap if backend is unreachable
+    } finally {
+      if (!silent) setIsLoadingHandicapProfile(false);
+    }
+  }, [authenticatedPlayer]);
+
+  useEffect(() => {
+    if (authenticatedPlayer?.id) {
+      fetchHandicapProfile(Boolean(handicapProfile));
+    }
+  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker"]);
 
   // --- Live Direct Messages & Unread Notification State (Wired to PostgreSQL DB) ---
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
@@ -6071,17 +6205,33 @@ export default function MobilePreviewPage() {
             const formattedFee = hasPositiveFee
               ? formatTournamentFee(t.entryFee, t.currency, { requiresPayment: true })
               : formatTournamentFee(t.entryFee, t.currency, {
-                  requiresPayment: t.requiresPayment !== false,
-                });
+                requiresPayment: t.requiresPayment !== false,
+              });
+
+            const rawCity = (t.course?.city || t.club?.city || t.location || "").trim();
+            const rawState = (t.course?.state || t.club?.state || "").trim();
+            let formattedCity = "Lagos, Nigeria";
+            if (/eti[\s-]?osa/i.test(rawCity) || /lagos/i.test(rawCity) || /lagos/i.test(rawState)) {
+              formattedCity = "Lagos, Nigeria";
+            } else if (/abuja/i.test(rawCity) || /fct/i.test(rawState)) {
+              formattedCity = "Abuja, Nigeria";
+            } else if (rawCity && rawCity.toLowerCase() !== "california, usa" && rawCity.toLowerCase() !== "california") {
+              formattedCity = rawState && !rawCity.toLowerCase().includes(rawState.toLowerCase())
+                ? `${rawCity}, ${rawState}`
+                : `${rawCity}, Nigeria`;
+            }
+
+            const rawBanner = t.bannerUrl && !t.bannerUrl.startsWith("data:image") ? t.bannerUrl : null;
 
             return {
               id: t.id || `tournament_${idx}`,
               name: t.name || "Championship Tournament",
               status: t.status === "ONGOING" ? "LIVE" : (t.status || "UPCOMING"),
+              venue: t.venue || null,
               organizerClub: t.club?.name || t.venue || "Tournament Club",
-              organizerCity: t.club?.city || t.location || "Lagos, Nigeria",
-              clubLogo: t.club?.logo || null,
-              courseName: t.course?.name || "Championship Course",
+              organizerCity: formattedCity,
+              clubLogo: t.club?.logo || t.course?.coverImage || null,
+              courseName: t.course?.name || t.venue || t.club?.name || "Championship Course",
               coursePar: t.course?.par || (t.holes === 9 ? 36 : 72),
               courseHoles: t.holes || 18,
               format: t.format ? t.format.replace(/_/g, " ") : "Stroke Play",
@@ -6097,11 +6247,23 @@ export default function MobilePreviewPage() {
               weather: "74°F Sunny • 6mph NW",
               stimp: "12.5 Stimp",
               isFeatured: Boolean(t.isFeatured),
-              bannerUrl: t.bannerUrl || t.course?.coverImage || null,
+              bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
-              hcpLimit: t.hasHandicapRestriction ? `HCP ${t.minHandicap ?? 0}–${t.maxHandicap ?? 36}` : "No Limit",
-              hasHandicapRestriction: Boolean(t.hasHandicapRestriction),
+              hcpLimit: (() => {
+                const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;
+                const rawMax = t.maxHandicap != null ? Number(t.maxHandicap) : null;
+                if (rawMin != null && rawMax != null) return `${rawMin} - ${rawMax} HCP`;
+                if (rawMax != null && rawMax > 0) return `0 - ${rawMax} HCP`;
+                if (t.hcpLimit && t.hcpLimit !== "No Limit" && t.hcpLimit !== "0") return String(t.hcpLimit);
+                if (t.hasHandicapRestriction) return "Restricted HCP";
+                return "No Limit";
+              })(),
+              hasHandicapRestriction: Boolean(
+                t.hasHandicapRestriction ||
+                (t.maxHandicap != null && Number(t.maxHandicap) > 0) ||
+                (t.hcpLimit && t.hcpLimit !== "No Limit" && t.hcpLimit !== "0")
+              ),
               minHandicap: t.minHandicap != null ? Number(t.minHandicap) : null,
               maxHandicap: t.maxHandicap != null ? Number(t.maxHandicap) : null,
               deadline: t.registrationCloseAt ? new Date(t.registrationCloseAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : (t.startDate ? new Date(t.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Open"),
@@ -6510,15 +6672,29 @@ export default function MobilePreviewPage() {
       {/* 5. Featured Tournaments Carousel Section */}
       <div className="w-full px-4 pt-5">
         <div className="h-4 w-44 rounded-md bg-slate-200/90 mb-3" />
-        <div className="w-[280px] h-[190px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3 flex flex-col justify-between">
-          <div className="w-full h-[95px] rounded-xl bg-slate-200/70" />
-          <div className="space-y-1.5">
+        <div className="w-full h-[76px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center gap-3.5">
+          <div className="w-[50px] h-[50px] rounded-xl bg-[#eaf7ee] shrink-0" />
+          <div className="space-y-2 flex-1">
             <div className="h-3.5 w-3/4 rounded-md bg-slate-200/80" />
             <div className="h-2.5 w-1/2 rounded-md bg-slate-100" />
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <div className="h-5 w-16 rounded-full bg-[#eaf7ee]" />
-            <div className="h-5 w-14 rounded-full bg-slate-100" />
+        </div>
+      </div>
+
+      {/* 5.5 Handicap Tracker Card Skeleton */}
+      <div className="w-full px-4 pt-4">
+        <div className="w-full h-[148px] rounded-[24px] bg-[#0B162C] border border-[#172A4F] p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-[13px] bg-[#112240]" />
+            <div className="h-6 w-28 rounded-full bg-[#112240]" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-4 w-36 rounded-md bg-slate-700/60" />
+            <div className="h-2.5 w-4/5 rounded-md bg-slate-800/60" />
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="h-3 w-24 rounded-md bg-emerald-700/60" />
+            <div className="w-8 h-8 rounded-full bg-[#15284B]" />
           </div>
         </div>
       </div>
@@ -6564,30 +6740,49 @@ export default function MobilePreviewPage() {
         <div className="h-8 w-24 rounded-full bg-[#f5faf6] border border-transparent" />
       </div>
 
-      {/* Featured Event Hero Card */}
-      <div className="mx-4 my-1 h-[175px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex flex-col justify-between shrink-0">
-        <div className="w-full h-[88px] rounded-xl bg-slate-200/70" />
-        <div className="space-y-1.5">
-          <div className="h-4 w-3/4 rounded-md bg-slate-200/90" />
-          <div className="h-3 w-1/2 rounded-md bg-slate-100" />
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="h-5 w-20 rounded-full bg-[#EAF7EE]" />
-          <div className="h-5 w-16 rounded-full bg-slate-100" />
-        </div>
-      </div>
-
       {/* Tournament Card List */}
-      <div className="px-4 pt-3 pb-6 space-y-3 flex-1 overflow-y-auto">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex gap-3">
-            <div className="w-20 h-20 rounded-xl bg-slate-200/80 shrink-0" />
-            <div className="flex-1 space-y-2 py-0.5">
-              <div className="h-4 w-5/6 rounded-md bg-slate-200/90" />
-              <div className="h-3 w-3/5 rounded-md bg-slate-100" />
-              <div className="flex items-center gap-2 pt-1">
-                <div className="h-5 w-18 rounded-full bg-[#EAF7EE]" />
-                <div className="h-5 w-14 rounded-full bg-slate-100" />
+      <div className="px-4 pt-3 pb-6 space-y-4 flex-1 overflow-y-auto">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-3xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+            {/* Top Scenic Banner with Badge & Action Buttons */}
+            <div className="h-44 sm:h-48 bg-slate-200/80 relative p-3.5 flex justify-between items-start">
+              <div className="h-6 w-20 rounded-lg bg-emerald-200/70" />
+              <div className="flex gap-2">
+                <div className="w-9 h-9 rounded-full bg-white/70" />
+                <div className="w-9 h-9 rounded-full bg-white/70" />
+              </div>
+              <div className="absolute bottom-3 left-3.5 right-3.5 space-y-2">
+                <div className="h-5 w-3/4 rounded-md bg-white/80" />
+                <div className="h-3.5 w-1/3 rounded-md bg-white/60" />
+              </div>
+            </div>
+            {/* Middle Logo & Venue & Fee */}
+            <div className="p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/60 shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-28 rounded-md bg-slate-200/90" />
+                  <div className="h-3 w-20 rounded-md bg-slate-100" />
+                </div>
+              </div>
+              <div className="text-right space-y-1">
+                <div className="h-4 w-16 rounded-md bg-emerald-200/80 ml-auto" />
+                <div className="h-2.5 w-12 rounded-md bg-slate-100 ml-auto" />
+              </div>
+            </div>
+            {/* Bottom 3-Pillar Spec Display */}
+            <div className="border-t border-slate-100 px-3.5 py-3 grid grid-cols-3 divide-x divide-slate-100 text-center">
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-10 rounded bg-slate-200/80 mx-auto" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-14 rounded bg-slate-200/80 mx-auto" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-12 rounded bg-emerald-200/80 mx-auto" />
               </div>
             </div>
           </div>
@@ -6598,54 +6793,65 @@ export default function MobilePreviewPage() {
 
   const renderTournamentDetailsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
-      {/* Top Nav Bar */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
-        <div className="h-4 w-32 rounded-md bg-slate-200/90" />
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+      {/* Top Cover Banner */}
+      <div className="relative w-full h-[330px] bg-slate-200/80 shrink-0">
+        <div className="px-6 pt-4 flex items-center justify-between">
+          <div className="h-10 w-10 rounded-full bg-white/60" />
+          <div className="flex gap-2.5">
+            <div className="h-10 w-10 rounded-full bg-white/60" />
+            <div className="h-10 w-10 rounded-full bg-white/60" />
+          </div>
+        </div>
+        <div className="absolute inset-x-0 bottom-12 px-6 space-y-2.5">
+          <div className="h-6 w-28 rounded-lg bg-emerald-200/80" />
+          <div className="flex gap-2">
+            <div className="h-6 w-20 rounded-lg bg-white/60" />
+            <div className="h-6 w-24 rounded-lg bg-white/60" />
+            <div className="h-6 w-20 rounded-lg bg-emerald-200/80" />
+          </div>
+          <div className="h-4 w-32 rounded-md bg-white/60" />
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 pt-4 pb-8 space-y-5">
-        {/* Cover Banner */}
-        <div className="w-full h-[185px] rounded-2xl bg-slate-200/80 shadow-2xs" />
-
-        {/* Title and Organizer */}
-        <div className="space-y-2">
-          <div className="h-5 w-3/4 rounded-md bg-slate-200/90" />
-          <div className="h-3.5 w-1/2 rounded-md bg-slate-100" />
-        </div>
-
-        {/* 3-Column Spec Card (bg-[#f5faf6] border-[#e1efe5]) */}
-        <div className="rounded-2xl bg-[#f5faf6] border border-[#e1efe5] divide-x divide-[#e1efe5] grid grid-cols-3 p-3">
-          <div className="px-2 text-center space-y-1">
-            <div className="h-2.5 w-10 mx-auto rounded-md bg-slate-200/70" />
-            <div className="h-4 w-12 mx-auto rounded-md bg-slate-200/90" />
-          </div>
-          <div className="px-2 text-center space-y-1">
-            <div className="h-2.5 w-10 mx-auto rounded-md bg-slate-200/70" />
-            <div className="h-4 w-12 mx-auto rounded-md bg-slate-200/90" />
-          </div>
-          <div className="px-2 text-center space-y-1">
-            <div className="h-2.5 w-12 mx-auto rounded-md bg-slate-200/70" />
-            <div className="h-4 w-14 mx-auto rounded-md bg-slate-200/90" />
-          </div>
-        </div>
-
-        {/* Description Lines */}
-        <div className="space-y-2">
-          <div className="h-3 w-full rounded-md bg-slate-200/70" />
-          <div className="h-3 w-5/6 rounded-md bg-slate-200/70" />
-          <div className="h-3 w-2/3 rounded-md bg-slate-200/70" />
-        </div>
-
-        {/* Rules & Details bones */}
-        <div className="space-y-3 pt-2">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-7 h-7 rounded-full bg-[#EAF7EE] shrink-0" />
-              <div className="h-3.5 w-4/5 rounded-md bg-slate-200/80" />
+      {/* Floating Card */}
+      <div className="relative z-20 mx-4 -mt-9 rounded-[26px] bg-white border border-slate-100 shadow-sm p-4 sm:p-5 space-y-4">
+        {/* Top: Tournament Title */}
+        <div className="h-6 w-4/5 rounded-md bg-slate-200/90" />
+        <div className="border-t border-slate-100" />
+        {/* Bottom 2-col row: Club & Entry Fee */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-slate-100 shrink-0" />
+            <div className="space-y-1 flex-1">
+              <div className="h-2.5 w-8 rounded bg-slate-100" />
+              <div className="h-3.5 w-20 rounded bg-slate-200/80" />
             </div>
-          ))}
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-100/60 shrink-0" />
+            <div className="space-y-1 flex-1">
+              <div className="h-2.5 w-12 rounded bg-slate-100" />
+              <div className="h-3.5 w-16 rounded bg-emerald-200/80" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* About Section */}
+      <div className="px-4 pt-6 pb-8 space-y-3 flex-1 overflow-y-auto">
+        <div className="flex items-center gap-2 mb-3">
+          <div className="w-1.5 h-5 bg-[#009A60] rounded-full shrink-0" />
+          <div className="h-4 w-36 rounded-md bg-slate-200/80" />
+        </div>
+        <div className="space-y-2">
+          <div className="h-3 w-full rounded bg-slate-200/70" />
+          <div className="h-3 w-5/6 rounded bg-slate-200/70" />
+          <div className="h-3 w-4/6 rounded bg-slate-200/70" />
+        </div>
+        <div className="flex gap-2 pt-2">
+          <div className="h-7 w-32 rounded-full bg-[#EAF7EE]" />
+          <div className="h-7 w-28 rounded-full bg-[#EAF7EE]" />
+          <div className="h-7 w-24 rounded-full bg-[#EAF7EE]" />
         </div>
       </div>
 
@@ -6836,6 +7042,56 @@ export default function MobilePreviewPage() {
     </div>
   );
 
+  const renderHandicapTrackerSkeleton = () => (
+    <div className="flex-1 flex flex-col bg-[#F4F6F3] overflow-hidden select-none animate-pulse">
+      {/* Top Header Skeleton */}
+      <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="w-10 h-10 rounded-full bg-slate-200/80" />
+        <div className="h-5 w-36 rounded-md bg-slate-200/80" />
+        <div className="w-10 h-10 rounded-full bg-slate-200/80" />
+      </div>
+      {/* Scrollable Body Bones */}
+      <div className="p-4 space-y-5 flex-1 overflow-hidden max-w-sm mx-auto w-full">
+        {/* Hero Card Bone */}
+        <div className="w-full h-[184px] rounded-[28px] bg-[#002B24] p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1.5">
+              <div className="h-2.5 w-20 rounded bg-[#00C853]/30" />
+              <div className="h-2.5 w-12 rounded bg-[#00C853]/30" />
+            </div>
+            <div className="h-8 w-28 rounded-full bg-[#00C853]/20" />
+          </div>
+          <div className="flex items-baseline gap-2.5">
+            <div className="h-12 w-28 rounded-lg bg-white/25" />
+            <div className="h-4 w-12 rounded bg-white/15" />
+          </div>
+          <div className="h-3 w-48 rounded bg-white/15" />
+        </div>
+        {/* 3 Stat Tiles Bones */}
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+              <div className="h-2.5 w-14 rounded bg-slate-200/80" />
+              <div className="h-6 w-12 rounded bg-slate-200/90" />
+              <div className="h-2.5 w-10 rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+        {/* Index Trend Chart Bone */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1.5">
+              <div className="h-4 w-24 rounded bg-slate-200/90" />
+              <div className="h-3 w-20 rounded bg-slate-100" />
+            </div>
+            <div className="h-7 w-28 rounded-xl bg-[#f5faf6]" />
+          </div>
+          <div className="h-32 w-full rounded-xl bg-[#f5faf6]" />
+        </div>
+      </div>
+    </div>
+  );
+
   const renderScreenSkeleton = (screen: ScreenId) => {
     switch (screen) {
       case "hub":
@@ -6860,6 +7116,8 @@ export default function MobilePreviewPage() {
         return renderLoginSkeleton();
       case "leaderboard":
         return renderLeaderboardSkeleton();
+      case "handicap-tracker":
+        return renderHandicapTrackerSkeleton();
       case "player-scorecard":
       case "scoring":
       case "attestation":
@@ -6875,7 +7133,7 @@ export default function MobilePreviewPage() {
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-details" || currentScreen === "tournament-filter") activeTab = "tournaments";
     else if (currentScreen === "scoring") activeTab = "play-golf";
-    else if (currentScreen === "leaderboard") activeTab = "challenges";
+    else if (currentScreen === "leaderboard" || currentScreen === "handicap-tracker") activeTab = "challenges";
 
     return (
       <nav
@@ -6982,9 +7240,8 @@ export default function MobilePreviewPage() {
               </svg>
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${
-                activeTab === "play-golf" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
-              }`}
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "play-golf" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+                }`}
             >
               Play Golf
             </span>
@@ -7530,7 +7787,7 @@ export default function MobilePreviewPage() {
                 {/* Right Card: HCP (Equal flex-1, matching Book a Pro icon & description) */}
                 <button
                   type="button"
-                  onClick={() => showToast("Your verified handicap index", "success", "HANDICAP INDEX")}
+                  onClick={() => switchScreen("handicap-tracker")}
                   className="flex-1 h-[68px] bg-white rounded-[26px] px-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-slate-200/80 flex items-center justify-center gap-2.5 hover:shadow-md transition-all cursor-pointer group active:scale-98 min-w-0 relative overflow-hidden"
                 >
                   {/* Fitted Background Pattern: Official USGA Slope Rating Micro-Diamond Lattice & Course Elevation Delta */}
@@ -7685,8 +7942,8 @@ export default function MobilePreviewPage() {
                   })}
                 </div>
               ) : (
-                /* Rounded Dashed Empty Display (Pixel-Perfect Match to Reference Design) */
-                <div className="w-full rounded-[22px] border border-dashed border-[#A7F3D0] bg-[#F0FDF4]/90 p-4 flex flex-col gap-3 shadow-2xs select-none">
+                /* Signature Soft-Mint Card with Broken Border */
+                <div className="w-full rounded-2xl border-2 border-dashed border-[#A7F3D0] bg-[#EAF7EE] p-4 flex flex-col gap-3 shadow-2xs select-none">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full border border-[#009A60] bg-white flex items-center justify-center shrink-0 text-[#009A60] shadow-xs">
                       <Users className="w-5 h-5 text-[#009A60]" />
@@ -7703,7 +7960,7 @@ export default function MobilePreviewPage() {
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-full py-2.5 rounded-full border border-[#009A60] bg-white hover:bg-emerald-50/80 active:scale-[0.99] text-[13px] font-bold text-[#0F172A] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                    className="w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.99] text-[13px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
                   >
                     + Add Friends
                   </button>
@@ -7800,66 +8057,120 @@ export default function MobilePreviewPage() {
               </div>
             </div>
 
-            {/* --- 3. FEATURED TOURNAMENTS SECTION (UX PILOT DESIGN) --- */}
-            <div className="w-full px-4 pt-3 pb-1" id="featured">
-              {/* Section Header */}
-              <div className="flex items-center justify-between mb-2.5">
-                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
-                  Featured Tournaments
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => switchScreen("tournaments")}
-                  className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
-                >
-                  View More
-                </button>
-              </div>
+            {/* --- 3. CLUB TOURNAMENTS SECTION (PRECEDENCE: CLUB -> CITY/LGA -> STATE -> COUNTRY) --- */}
+            {(() => {
+              const userClub = (authenticatedPlayer?.club || "Ikoyi Club 1938").trim();
+              const userCity = (authenticatedPlayer?.city || "Eti Osa").trim();
+              const userState = (authenticatedPlayer?.state || "Lagos").trim();
 
-              {/* Tournament Rows */}
-              {(() => {
-                const featuredFromDb = liveTournaments.filter((t) => t.isFeatured);
-                const rawList = featuredFromDb.length > 0 ? featuredFromDb : liveTournaments;
+              const cleanClubTitle = (raw: string) => {
+                if (!raw) return "Your Club Tournaments";
+                const base = raw.replace(/\s*1938\b/i, "").trim();
+                return base.toLowerCase().includes("tournament")
+                  ? base
+                  : `${base} Tournaments`;
+              };
 
-                if (rawList.length === 0) {
-                  return (
-                    <div className="w-full rounded-2xl py-6 px-4 flex flex-col items-center justify-center text-center border border-[#e1efe5] bg-white shadow-2xs select-none">
-                      <div className="w-12 h-12 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mb-2.5 shadow-2xs">
-                        <Trophy className="w-6 h-6 text-[#009A60]" />
-                      </div>
-                      <p className="text-[#0F172A] text-[14.5px] font-bold tracking-tight">No Active Tournaments</p>
-                      <p className="text-[#64748B] text-[12px] mt-1 max-w-[260px] leading-relaxed font-normal">
-                        Stay on the lookout for upcoming tournaments and club championship events.
-                      </p>
-                    </div>
-                  );
+              // Filter functions
+              const matchesClub = (t: RealTournament) => {
+                if (!userClub) return false;
+                const u = userClub.toLowerCase();
+                const uShort = u.replace(/\s*(club|1938|golf)\b/g, "").trim();
+                const c = (t.organizerClub || "").toLowerCase();
+                const co = (t.courseName || "").toLowerCase();
+                const v = (t.venue || "").toLowerCase();
+                const n = (t.name || "").toLowerCase();
+                return c.includes(u) || co.includes(u) || v.includes(u) || n.includes(u) ||
+                  (uShort.length > 2 && (c.includes(uShort) || co.includes(uShort) || v.includes(uShort) || n.includes(uShort)));
+              };
+
+              const matchesCity = (t: RealTournament) => {
+                const targetCity = /eti[\s-]?osa/i.test(userCity) || !userCity ? "lagos" : userCity.toLowerCase();
+                const c = (t.organizerCity || "").toLowerCase();
+                const v = (t.venue || "").toLowerCase();
+                return c.includes(targetCity) || v.includes(targetCity);
+              };
+
+              const matchesState = (t: RealTournament) => {
+                const targetState = userState ? userState.toLowerCase() : "lagos";
+                const c = (t.organizerCity || "").toLowerCase();
+                return c.includes(targetState) || c.includes("lagos");
+              };
+
+              // Precedence evaluation
+              const clubMatches = liveTournaments.filter(matchesClub);
+              let sectionTitle = "Club Tournaments";
+              let rawList = clubMatches;
+
+              if (rawList.length === 0) {
+                const cityMatches = liveTournaments.filter(matchesCity);
+                if (cityMatches.length > 0) {
+                  sectionTitle = "Club Tournaments";
+                  rawList = cityMatches;
                 }
+              }
 
-                const parseTournamentDateBadge = (t: RealTournament, idx: number) => {
-                  if (t.dates && t.dates !== "Upcoming") {
-                    const parts = t.dates.trim().split(/\s+/);
-                    if (parts.length >= 2) {
-                      const maybeDay = parts[1].replace(/[^0-9]/g, "");
-                      if (maybeDay) {
-                        return { month: parts[0].toUpperCase(), day: maybeDay.padStart(2, "0") };
-                      }
-                      return { month: parts[0].toUpperCase(), day: "15" };
+              if (rawList.length === 0) {
+                const stateMatches = liveTournaments.filter(matchesState);
+                if (stateMatches.length > 0) {
+                  sectionTitle = "Club Tournaments";
+                  rawList = stateMatches;
+                }
+              }
+
+              if (rawList.length === 0) {
+                sectionTitle = "Club Tournaments";
+                const featured = liveTournaments.filter((t) => t.isFeatured);
+                rawList = featured.length > 0 ? featured : liveTournaments;
+              }
+
+              const parseTournamentDateBadge = (t: RealTournament, idx: number) => {
+                if (t.dates && t.dates !== "Upcoming") {
+                  const parts = t.dates.trim().split(/\s+/);
+                  if (parts.length >= 2) {
+                    const maybeDay = parts[1].replace(/[^0-9]/g, "");
+                    if (maybeDay) {
+                      return { month: parts[0].toUpperCase(), day: maybeDay.padStart(2, "0") };
                     }
+                    return { month: parts[0].toUpperCase(), day: "15" };
                   }
-                  const presets = [
-                    { day: "15", month: "NOV" },
-                    { day: "22", month: "NOV" },
-                    { day: "02", month: "DEC" },
-                    { day: "18", month: "DEC" },
-                  ];
-                  return presets[idx % presets.length];
-                };
+                }
+                const presets = [
+                  { day: "15", month: "NOV" },
+                  { day: "22", month: "NOV" },
+                  { day: "02", month: "DEC" },
+                  { day: "18", month: "DEC" },
+                ];
+                return presets[idx % presets.length];
+              };
 
-                return (
+              if (rawList.length === 0) {
+                return null;
+              }
+
+              return (
+                <div className="w-full px-4 pt-3 pb-1" id="featured">
+                  {/* Section Header */}
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                      {sectionTitle}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("tournaments")}
+                      className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                    >
+                      View More
+                    </button>
+                  </div>
+
+                  {/* Tournament Rows */}
                   <div className="space-y-3">
                     {rawList.slice(0, 3).map((tourn, idx) => {
                       const dateBadge = parseTournamentDateBadge(tourn, idx);
-                      const venueText = tourn.organizerClub || tourn.courseName || "OpenClub Golf Course, CA";
+                      const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Ikoyi Golf Club";
+                      const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap);
+                      const handicapEligibility = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
 
                       return (
                         <div
@@ -7878,9 +8189,24 @@ export default function MobilePreviewPage() {
                             <h4 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate mb-1 group-hover:text-[#009A60] transition-colors">
                               {tourn.name}
                             </h4>
-                            <div className="flex items-center gap-1.5 text-slate-500 text-[12px]">
-                              <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
+                            <div className="flex items-center text-[12px] font-medium text-[#64748B]">
+                              {/* Circular Golf Club Logo without green box background (replaces MapPin) */}
+                              {tourn.clubLogo ? (
+                                <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                  <img
+                                    src={tourn.clubLogo}
+                                    alt={venueText}
+                                    className="w-full h-full object-contain rounded-full"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                  <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
+                                </div>
+                              )}
                               <span className="truncate">{venueText}</span>
+                              <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
+                              <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">{handicapEligibility}</span>
                             </div>
                           </div>
 
@@ -7890,8 +8216,70 @@ export default function MobilePreviewPage() {
                       );
                     })}
                   </div>
-                );
-              })()}
+                </div>
+              );
+            })()}
+
+            {/* --- 3.25 HANDICAP TRACKER CARD (COMPACT DARK NAVY BLUE WHS CARD WITH COHESIVE BLUE PALETTE) --- */}
+            <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
+              <div
+                onClick={() => switchScreen("handicap-tracker")}
+                className="w-full rounded-[24px] bg-[#071326] hover:bg-[#0A1931] border border-[#122645] px-4 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
+              >
+                {/* Fitted Background Pattern: Exact Topographic Contour Curves from Find from Contacts Card in Navy/Blue (Reduced Visibility) */}
+                <svg
+                  className="absolute inset-0 w-full h-full pointer-events-none opacity-10 transition-opacity duration-300 group-hover:opacity-15"
+                  viewBox="0 0 360 84"
+                  fill="none"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <radialGradient id="hcpTrackerCardGlow" cx="85%" cy="50%" r="65%">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#hcpTrackerCardGlow)" />
+                  {/* Elevation contour curves in cohesive sky-blue */}
+                  <path d="M-20 54 Q 65 18, 145 48 T 290 26 T 385 52" stroke="#38BDF8" strokeWidth="1.3" fill="none" opacity="0.7" />
+                  <path d="M-10 72 Q 80 32, 175 66 T 320 42 T 395 68" stroke="#38BDF8" strokeWidth="1.1" fill="none" opacity="0.5" />
+                  <path d="M-15 28 Q 90 64, 210 22 T 375 40" stroke="#7DD3FC" strokeWidth="0.9" strokeDasharray="3 3" fill="none" opacity="0.4" />
+                  {/* Concentric elevation rings around action zone */}
+                  <circle cx="310" cy="42" r="32" stroke="#38BDF8" strokeWidth="1" strokeDasharray="2 3" opacity="0.65" />
+                  <circle cx="310" cy="42" r="54" stroke="#38BDF8" strokeWidth="0.8" opacity="0.45" />
+                  <circle cx="310" cy="42" r="76" stroke="#7DD3FC" strokeWidth="0.6" opacity="0.25" />
+                </svg>
+
+                {/* Top Row: Squircle Handicap Badge Icon + HCP INDEX Pill */}
+                <div className="relative z-10 flex items-center justify-between mb-2.5">
+                  <div className="w-10 h-10 rounded-[13px] bg-[#0c203b] border border-[#183b66] flex items-center justify-center shrink-0 shadow-2xs">
+                    <Award className="w-5 h-5 text-[#38BDF8] stroke-[2.1]" />
+                  </div>
+                  <div className="px-3 py-1 rounded-full bg-[#0c203b] border border-[#183b66] inline-flex items-center justify-center">
+                    <span className="text-[9.5px] font-bold tracking-[0.14em] text-[#38BDF8] uppercase leading-none">
+                      HCP INDEX
+                    </span>
+                  </div>
+                </div>
+
+                {/* Middle Row: Title & Description */}
+                <h3 className="relative z-10 text-[19px] font-bold text-white tracking-tight leading-snug">
+                  Handicap Tracker
+                </h3>
+                <p className="relative z-10 text-[12.5px] text-[#94A3B8] font-normal leading-snug mt-1 max-w-[295px]">
+                  Track your performance trends and official handicap adjustments in real-time.
+                </p>
+
+                {/* Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button */}
+                <div className="relative z-10 flex items-center justify-between mt-3">
+                  <span className="text-[10.5px] font-bold tracking-[0.15em] text-[#38BDF8] uppercase">
+                    VIEW ANALYTICS
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-[#0f2442] group-hover:bg-[#16325b] border border-[#1d3f70]/60 flex items-center justify-center text-[#64748B] group-hover:text-white transition-colors shrink-0">
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* --- 3.5 ROUNDS SECTION (UX PILOT DESIGN) --- */}
@@ -8037,7 +8425,9 @@ export default function MobilePreviewPage() {
             return {
               id: t.id,
               name: t.name,
-              club: t.organizerClub || t.courseName || "Ikoyi Club 1938",
+              venue: t.venue,
+              courseName: t.courseName || t.venue || t.organizerClub || "OpenClub Championship Course",
+              club: t.courseName || t.venue || t.organizerClub || "OpenClub Golf Course",
               city: t.organizerCity || "Lagos, Nigeria",
               clubLogo: t.clubLogo || null,
               category: t.isFeatured ? "Major" : (t.status === "LIVE" ? "Ongoing" : t.status === "COMPLETED" ? "Completed" : "Upcoming"),
@@ -8154,16 +8544,9 @@ export default function MobilePreviewPage() {
                 <div className="w-full px-6 pt-4 pb-3 space-y-3">
                   {/* Top Navigation Bar: Unified 16px top offset, 24px horizontal gutters */}
                   <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => switchScreen("hub")}
-                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
-                      title="Back to Hub"
-                      aria-label="Back"
-                    >
-                      <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
-                    </button>
-                    <h2 className="text-base font-bold text-[#0F172A] tracking-tight">Discover Tournaments</h2>
+                    <h2 className="text-[19px] font-bold text-[#0F172A] tracking-tight text-left">
+                      Discover Tournaments
+                    </h2>
                     <button
                       type="button"
                       onClick={() => switchScreen("tournament-filter")}
@@ -8682,7 +9065,7 @@ export default function MobilePreviewPage() {
                         )}
 
                         {/* 3. Section Header */}
-                        <div className="px-4 mb-3.5 select-none">
+                        <div className="px-4 pt-5 mb-3.5 select-none">
                           <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase block">
                             AVAILABLE NOW ({nextEvents.length})
                           </span>
@@ -8716,7 +9099,8 @@ export default function MobilePreviewPage() {
                           <div className="space-y-4 px-4">
                             {nextEvents.slice(0, tournamentsDisplayLimit).map((tournament, tIdx) => {
                               const dateBadge = parseTournamentDateBadge(tournament, tIdx);
-                              const venueText = tournament.club || "OpenClub Golf Course";
+                              const venueText = tournament.courseName || tournament.venue || tournament.club || "OpenClub Golf Course";
+                              const clubLogo = tournament.clubLogo || null;
                               const feeNum = Number(tournament.feeAmount) || (typeof tournament.fee === "number" ? tournament.fee : 0);
                               const hasPositiveFee = feeNum > 0;
                               const isFree = !hasPositiveFee && (!tournament.fee || (tournament.fee || "").toLowerCase().includes("free"));
@@ -8724,16 +9108,27 @@ export default function MobilePreviewPage() {
                                 ? (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : formatCompactFee(feeNum, tournament.currency || "NGN"))
                                 : (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : "FREE");
 
+                              const durationDisplay = formatTournamentDuration(tournament);
+                              const formatDisplay = tournament.formatType === "Strokeplay" || tournament.formatType === "Stroke Play"
+                                ? "Strokeplay"
+                                : (tournament.formatType || (tournament.format?.split("•")[0]?.trim()) || "Strokeplay");
+                              const hcpInfo = parseHandicapDisplay(tournament.hcpLimit, tournament.minHandicap, tournament.maxHandicap);
+                              const handicapDisplay = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
+
                               return (
                                 <div
                                   key={tournament.id}
                                   onClick={() => openTournamentDetails(tournament)}
                                   className="w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden cursor-pointer group"
                                 >
-                                  {/* Top Full-Bleed Tournament Image Area */}
+                                  {/* Top Full-Bleed Tournament Image Area (Normal Golf Course Scenic Display) */}
                                   <div className="relative w-full h-44 sm:h-48 overflow-hidden bg-slate-900">
                                     <img
-                                      src={tournament.bannerUrl || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}
+                                      src={
+                                        tournament.bannerUrl && !tournament.bannerUrl.startsWith("data:image")
+                                          ? tournament.bannerUrl
+                                          : resolveTournamentBanner(tIdx, null)
+                                      }
                                       alt={tournament.name}
                                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                     />
@@ -8762,6 +9157,46 @@ export default function MobilePreviewPage() {
                                       )}
                                     </div>
 
+                                    {/* Top-Right Share & Bookmark Buttons */}
+                                    <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                            navigator.clipboard.writeText(`${getAppOrigin()}/tournaments/${tournament.id}`).catch(() => { });
+                                          }
+                                          showToast(`${tournament.name} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
+                                        }}
+                                        className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 active:scale-95 border border-white/10 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all shadow-xs"
+                                        title="Share Tournament"
+                                      >
+                                        <Share2 className="w-4 h-4 text-white hover:text-emerald-400 transition-colors" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setBookmarkedTournaments((prev) => {
+                                            const next = !prev[tournament.id];
+                                            showToast(
+                                              next ? `${tournament.name} saved to bookmarks` : `${tournament.name} removed from bookmarks`,
+                                              "success",
+                                              next ? "BOOKMARKED" : "REMOVED"
+                                            );
+                                            return { ...prev, [tournament.id]: next };
+                                          });
+                                        }}
+                                        className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 active:scale-95 border border-white/10 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all shadow-xs"
+                                        title="Bookmark Tournament"
+                                      >
+                                        <Bookmark
+                                          className={`w-4 h-4 transition-colors ${bookmarkedTournaments[tournament.id] ? "text-emerald-400 fill-emerald-400" : "text-white"
+                                            }`}
+                                        />
+                                      </button>
+                                    </div>
+
                                     {/* Title and Date Row (Overlaid on Bottom of Image) */}
                                     <div className="absolute bottom-3 left-3.5 right-3.5 z-10">
                                       <h4 className="text-white font-bold text-[16px] sm:text-[17px] leading-tight tracking-tight drop-shadow-md mb-1 line-clamp-2 group-hover:text-emerald-200 transition-colors">
@@ -8774,37 +9209,90 @@ export default function MobilePreviewPage() {
                                     </div>
                                   </div>
 
-                                  {/* Bottom White Venue, Location & Fee Footer */}
-                                  <div className="p-4 flex items-center justify-between gap-3">
-                                    {/* Venue & Location with Mint Squircle Pin */}
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shrink-0">
-                                        <MapPin className="w-5 h-5 text-[#009A60]" />
+                                  {/* Bottom White Venue, Location, Fee & Spec Displays */}
+                                  <div className="p-4 sm:p-4.5">
+                                    <div className="flex items-center justify-between gap-3">
+                                      {/* Venue & Location with Clean Soft Squircle Club Logo */}
+                                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-100 shadow-2xs flex items-center justify-center shrink-0 relative p-2.5">
+                                          {clubLogo ? (
+                                            <img
+                                              src={clubLogo}
+                                              alt={venueText}
+                                              className="w-full h-full object-contain"
+                                              onError={(e) => {
+                                                e.currentTarget.style.display = "none";
+                                                const fallback = e.currentTarget.parentElement?.querySelector(".fallback-pin");
+                                                if (fallback) (fallback as HTMLElement).classList.remove("hidden");
+                                              }}
+                                            />
+                                          ) : null}
+                                          <div className={`w-full h-full flex items-center justify-center fallback-pin ${clubLogo ? "hidden" : "flex"}`}>
+                                            <svg className="w-6 h-6 text-[#00D084]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                              <circle cx="12" cy="8" r="5" fill="#00D084" />
+                                              <path d="M12 13v8" />
+                                              <path d="M9 21h6" />
+                                            </svg>
+                                          </div>
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <h5 className="text-[15px] font-bold text-[#0F172A] truncate leading-tight">
+                                            {venueText}
+                                          </h5>
+                                          <p className="text-[12px] font-medium text-[#8CA0BA] truncate leading-tight mt-1">
+                                            {tournament.city && !/eti[\s-]?osa/i.test(tournament.city) ? tournament.city : "Lagos, Nigeria"}
+                                          </p>
+                                        </div>
                                       </div>
-                                      <div className="min-w-0 flex-1">
-                                        <h5 className="text-[14px] font-bold text-[#0F172A] truncate leading-tight">
-                                          {venueText}
-                                        </h5>
-                                        <p className="text-[12px] text-[#64748B] truncate leading-tight mt-1">
-                                          {tournament.city || "California, USA"}
-                                        </p>
+
+                                      {/* Entry Fee Display */}
+                                      <div className="text-right shrink-0">
+                                        {isFree ? (
+                                          <div className="text-[17.5px] font-bold text-[#00D084] leading-none">
+                                            FREE
+                                          </div>
+                                        ) : (
+                                          <div className="text-[17.5px] font-bold text-[#00D084] leading-none">
+                                            {feeDisplay}
+                                          </div>
+                                        )}
+                                        <span className="block text-[9.5px] font-bold text-[#8CA0BA] uppercase tracking-wider mt-1.5">
+                                          ENTRY FEE
+                                        </span>
                                       </div>
                                     </div>
 
-                                    {/* Entry Fee Display */}
-                                    <div className="text-right shrink-0">
-                                      {isFree ? (
-                                        <div className="text-[15.5px] font-bold text-[#00D084] leading-none">
-                                          FREE
-                                        </div>
-                                      ) : (
-                                        <div className="text-[15.5px] font-bold text-[#0F172A] leading-none">
-                                          {feeDisplay}
-                                        </div>
-                                      )}
-                                      <span className="block text-[9.5px] font-bold text-[#8CA0BA] uppercase tracking-wider mt-1">
-                                        ENTRY FEE
-                                      </span>
+                                    {/* Metric & Spec Display: Duration, Format of Play, Handicap Eligibility */}
+                                    <div className="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-3 divide-x divide-slate-100 select-none text-center">
+                                      {/* 1. Duration */}
+                                      <div className="flex flex-col items-center justify-center px-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                          DURATION
+                                        </span>
+                                        <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
+                                          {durationDisplay}
+                                        </span>
+                                      </div>
+
+                                      {/* 2. Format of Play */}
+                                      <div className="flex flex-col items-center justify-center px-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                          FORMAT
+                                        </span>
+                                        <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
+                                          {formatDisplay}
+                                        </span>
+                                      </div>
+
+                                      {/* 3. Handicap Eligibility */}
+                                      <div className="flex flex-col items-center justify-center px-1">
+                                        <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                                          HANDICAP
+                                        </span>
+                                        <span className="text-[13px] font-bold text-[#00D084] truncate w-full">
+                                          {handicapDisplay}
+                                        </span>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
@@ -9575,19 +10063,19 @@ export default function MobilePreviewPage() {
               {/* SCROLLABLE SCREEN BODY */}
               <div className="flex-1 overflow-y-auto scrollbar-hide no-scrollbar pb-28">
                 {/* 1. HERO COVER BANNER */}
-                <div className="relative w-full h-[385px] bg-[#EAF0E6] overflow-hidden shrink-0">
+                <div className="relative w-full h-[340px] sm:h-[370px] bg-slate-900 overflow-hidden shrink-0">
                   {/* Course / Event Photo */}
                   <img
                     src={activeTournament.bannerUrl || "/images/tournaments/ikoyi_sunrise_fairway.jpg"}
                     alt={activeTournament.name}
-                    className="w-full h-full object-cover object-top"
+                    className="w-full h-full object-cover object-center"
                   />
 
                   {/* Top Dark Vignette for Frosted Navigation Buttons */}
-                  <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/30 via-black/10 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 via-black/20 to-transparent pointer-events-none" />
 
-                  {/* Bottom Soft Mist Overlay (Preserves Fairway & Flagstick with 100% Text Legibility) */}
-                  <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-white/85 via-white/35 to-transparent pointer-events-none" />
+                  {/* Bottom Dark Gradient for 100% Crisp White Legibility */}
+                  <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
 
                   {/* Floating Top Navigation Header */}
                   <div className="absolute top-0 inset-x-0 pt-4 px-6 z-20">
@@ -9596,7 +10084,7 @@ export default function MobilePreviewPage() {
                       <button
                         type="button"
                         onClick={() => switchScreen("tournaments")}
-                        className="h-10 w-10 rounded-full bg-white/40 hover:bg-white/60 backdrop-blur-md border border-white/50 flex items-center justify-center text-white cursor-pointer transition-all active:scale-95 shadow-2xs"
+                        className="h-10 w-10 rounded-full bg-black/40 hover:bg-black/60 active:scale-95 backdrop-blur-md border border-white/20 flex items-center justify-center text-white cursor-pointer transition-all shadow-2xs"
                         aria-label="Back to tournaments"
                       >
                         <ChevronLeft className="w-5 h-5 text-white stroke-[2.8]" />
@@ -9641,7 +10129,7 @@ export default function MobilePreviewPage() {
 
                             showToast("Tournament invitation link copied to clipboard!", "success", "SHARE LINK");
                           }}
-                          className="h-10 w-10 rounded-full bg-white/40 hover:bg-white/60 backdrop-blur-md border border-white/50 flex items-center justify-center text-white cursor-pointer transition-all active:scale-95 shadow-2xs"
+                          className="h-10 w-10 rounded-full bg-black/40 hover:bg-black/60 active:scale-95 backdrop-blur-md border border-white/20 flex items-center justify-center text-white cursor-pointer transition-all shadow-2xs"
                           title="Share tournament"
                         >
                           <Share2 className="w-4 h-4 text-white stroke-[2.3]" />
@@ -9658,11 +10146,11 @@ export default function MobilePreviewPage() {
                               "TOURNAMENT SAVED"
                             );
                           }}
-                          className="h-10 w-10 rounded-full bg-white/40 hover:bg-white/60 backdrop-blur-md border border-white/50 flex items-center justify-center text-white cursor-pointer transition-all active:scale-95 shadow-2xs"
+                          className="h-10 w-10 rounded-full bg-black/40 hover:bg-black/60 active:scale-95 backdrop-blur-md border border-white/20 flex items-center justify-center text-white cursor-pointer transition-all shadow-2xs"
                           title="Bookmark tournament"
                         >
-                          <Heart
-                            className={`w-4 h-4 transition-colors ${isTournamentBookmarked ? "text-rose-500 fill-rose-500" : "text-white stroke-[2.3]"
+                          <Bookmark
+                            className={`w-4 h-4 transition-colors ${isTournamentBookmarked ? "text-emerald-400 fill-emerald-400" : "text-white stroke-[2.3]"
                               }`}
                           />
                         </button>
@@ -9670,121 +10158,164 @@ export default function MobilePreviewPage() {
                     </div>
                   </div>
 
-                  {/* Hero Overlay Content: Badge, Title & Location */}
-                  <div className="absolute inset-x-0 bottom-4 px-6 z-10">
+                  {/* Hero Overlay Content: Badge, Title & Date */}
+                  <div className="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-6 z-10">
                     <div className="w-full">
-                      {/* Status Pill Badge */}
-                      <div
-                        className={`inline-flex items-center text-white text-[11px] font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full mb-2.5 shadow-xs ${activeTournament.isOpen === false || (activeTournament.statusBadgeText && activeTournament.statusBadgeText.includes("CLOSED"))
-                          ? "bg-slate-700"
-                          : "bg-[#009A60]"
-                          }`}
-                      >
-                        {activeTournament.statusBadgeText || (activeTournament.isOpen === false ? "REGISTRATION CLOSED" : "REGISTRATION OPEN")}
+                      {/* Division Pill Badge (e.g. CHAMPIONSHIP) */}
+                      <div className="inline-flex items-center text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg mb-2 shadow-xs bg-[#00D084]">
+                        {(activeTournament as any).division || "CHAMPIONSHIP"}
                       </div>
 
-                      {/* Tournament Title (Two-line Bold Display) */}
-                      <h1 className="text-[26px] font-bold text-[#0B1B2B] tracking-tight leading-[1.12] mb-2.5 drop-shadow-2xs">
+                      {/* Tournament Title (Bold Crisp White Display) */}
+                      <h1 className="text-[22px] sm:text-[25px] font-bold text-white tracking-tight leading-[1.15] mb-2 drop-shadow-md">
                         {activeTournament.name}
                       </h1>
 
-                      {/* Location with Emerald Map Pin */}
-                      <div className="flex items-center gap-1.5 text-[14px] font-bold text-[#3B4E61]">
-                        <svg className="w-4 h-4 text-[#009A60] shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                          <path fillRule="evenodd" clipRule="evenodd" d="M12 2C7.58172 2 4 5.58172 4 10C4 15.25 12 22 12 22C12 22 20 15.25 20 10C20 5.58172 16.4183 2 12 2ZM12 13C10.3431 13 9 11.6569 9 10C9 8.34315 10.3431 7 12 7C13.6569 7 15 8.34315 15 10C15 11.6569 13.6569 13 12 13Z" />
-                        </svg>
-                        <span className="truncate">{activeTournament.club}</span>
+                      {/* Calendar Date with Green Calendar Icon */}
+                      <div className="flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-bold text-white/95 uppercase tracking-wide">
+                        <Calendar className="w-4 h-4 text-[#00D084] stroke-[2.5] shrink-0" />
+                        <span>{activeTournament.date || "NOV 29, 2026"}</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 2. BODY CONTENT (Standardized px-4 margin/padding across mobile & tablets) */}
-                <div className="w-full px-4 pt-5">
-                  {/* Three Side-by-Side Metric Cards (Matching Reference Design) */}
-                  {(() => {
-                    const formatFeeShort = (fee?: string, feeAmount?: number) => {
-                      if (!fee && !feeAmount) return "Free";
-                      const num = typeof feeAmount === "number" && !isNaN(feeAmount) && feeAmount > 0
-                        ? feeAmount
-                        : Number(String(fee).replace(/[^0-9]/g, ""));
-                      if (isNaN(num) || num <= 0) {
-                        if (String(fee).toLowerCase().includes("free")) return "Free";
-                        return String(fee || "Free");
-                      }
-                      if (num >= 1_000_000) {
-                        const val = (num / 1_000_000).toFixed(1).replace(/\.0$/, "");
-                        return `₦${val}m`;
-                      }
-                      if (num >= 1_000) {
-                        const val = (num / 1_000).toFixed(0);
-                        return `₦${val}k`;
-                      }
-                      return `₦${num.toLocaleString()}`;
-                    };
+                {/* 2. FLOATING SPEC CARD (Overlapping Hero Banner with Duration, Format & Handicap at TOP) */}
+                {(() => {
+                  const formatFeeShort = (fee?: string, feeAmount?: number) => {
+                    if (!fee && !feeAmount) return "Free";
+                    const num = typeof feeAmount === "number" && !isNaN(feeAmount) && feeAmount > 0
+                      ? feeAmount
+                      : Number(String(fee).replace(/[^0-9]/g, ""));
+                    if (isNaN(num) || num <= 0) {
+                      if (String(fee).toLowerCase().includes("free")) return "Free";
+                      return String(fee || "Free");
+                    }
+                    return `₦${num.toLocaleString()}`;
+                  };
 
-                    const tournDuration = (activeTournament as any).duration || (
-                      activeTournament.schedule && Array.isArray(activeTournament.schedule) && activeTournament.schedule.length > 0
-                        ? `${Math.min(activeTournament.schedule.length, 3)} Days`
-                        : "3 Days"
-                    );
+                  const tournDuration = (activeTournament as any).duration || (
+                    activeTournament.schedule && Array.isArray(activeTournament.schedule) && activeTournament.schedule.length > 0
+                      ? `${Math.min(activeTournament.schedule.length, 3)} Days`
+                      : "3 Days"
+                  );
 
-                    const getShortFormat = (formatStr?: string) => {
-                      if (!formatStr) return "Stroke";
-                      const upper = formatStr.toUpperCase();
-                      if (upper.includes("STROKE")) return "Stroke";
-                      if (upper.includes("MATCH")) return "Match";
-                      if (upper.includes("STABLEFORD")) return "Stableford";
-                      if (upper.includes("SCRAMBLE")) return "Scramble";
-                      if (upper.includes("FOUR-BALL") || upper.includes("BEST BALL")) return "Four-Ball";
-                      return formatStr.split(" ")[0] || "Stroke";
-                    };
+                  const getCleanFormat = (formatStr?: string) => {
+                    if (!formatStr) return "Strokeplay";
+                    const upper = formatStr.toUpperCase();
+                    if (upper.includes("STROKE")) return "Strokeplay";
+                    if (upper.includes("MATCH")) return "Matchplay";
+                    if (upper.includes("STABLEFORD")) return "Stableford";
+                    if (upper.includes("SCRAMBLE")) return "Scramble";
+                    if (upper.includes("FOUR-BALL") || upper.includes("BEST BALL")) return "Four-Ball";
+                    return formatStr.split(" ")[0] || "Strokeplay";
+                  };
 
-                    const shortFormat = getShortFormat(activeTournament.formatType || activeTournament.format);
+                  const tournFormat = getCleanFormat(activeTournament.formatType || activeTournament.format);
 
-                    return (
-                      <div className="grid grid-cols-3 gap-2.5 mb-7">
-                        {/* Entry Fee Card */}
-                        <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-[24px] py-3.5 px-2 shadow-none flex flex-col items-center justify-center text-center h-[76px]">
-                          <span className="text-[10px] font-bold text-[#7E8B9B] uppercase tracking-[0.08em] mb-1.5 block">
-                            ENTRY FEE
-                          </span>
-                          <span
-                            className="text-[17px] font-bold text-[#009A60] tracking-tight leading-none block truncate w-full px-1"
-                            title={activeTournament.fee}
-                          >
-                            {formatFeeShort(activeTournament.fee, activeTournament.feeAmount)}
-                          </span>
-                        </div>
+                  const tournHandicap = (activeTournament as any).handicapEligibility || (
+                    activeTournament.hcpLimit && activeTournament.hcpLimit !== "No Limit" && activeTournament.hcpLimit !== "0"
+                      ? (String(activeTournament.hcpLimit).toUpperCase().includes("HCP") ? String(activeTournament.hcpLimit) : `${activeTournament.hcpLimit} HCP`)
+                      : "All HCP"
+                  );
 
-                        {/* Duration Card */}
-                        <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-[24px] py-3.5 px-2 shadow-none flex flex-col items-center justify-center text-center h-[76px]">
-                          <span className="text-[10px] font-bold text-[#7E8B9B] uppercase tracking-[0.08em] mb-1.5 block">
+                  return (
+                    <div className="relative z-20 mx-4 -mt-8 sm:-mt-10 bg-white rounded-[26px] border border-slate-100 shadow-md p-4 sm:p-5">
+                      {/* Top Spec Row: DURATION, FORMAT, HANDICAP */}
+                      <div className="grid grid-cols-3 divide-x divide-slate-100 text-center">
+                        <div className="px-2">
+                          <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
                             DURATION
                           </span>
-                          <span
-                            className="text-[17px] font-bold text-[#0B1B2B] tracking-tight leading-none block truncate w-full px-1"
-                            title={tournDuration}
-                          >
+                          <span className="text-[15.5px] font-bold text-[#0F172A] block truncate">
                             {tournDuration}
                           </span>
                         </div>
-
-                        {/* Format Card */}
-                        <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-[24px] py-3.5 px-2 shadow-none flex flex-col items-center justify-center text-center h-[76px]">
-                          <span className="text-[10px] font-bold text-[#7E8B9B] uppercase tracking-[0.08em] mb-1.5 block">
+                        <div className="px-2">
+                          <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
                             FORMAT
                           </span>
-                          <span
-                            className="text-[17px] font-bold text-[#0B1B2B] tracking-tight leading-none block truncate w-full px-1"
-                            title={shortFormat}
-                          >
-                            {shortFormat}
+                          <span className="text-[15.5px] font-bold text-[#0F172A] block truncate">
+                            {tournFormat}
+                          </span>
+                        </div>
+                        <div className="px-2">
+                          <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-1">
+                            HANDICAP
+                          </span>
+                          <span className="text-[15.5px] font-bold text-[#00D084] block truncate">
+                            {tournHandicap}
                           </span>
                         </div>
                       </div>
-                    );
-                  })()}
+
+                      {/* Thin Divider Between Specs and Club/Fee */}
+                      <div className="border-t border-slate-100 my-3.5 sm:my-4" />
+
+                      {/* Bottom Row: CLUB (Squircle + Name) & ENTRY FEE (Squircle Tag + Fee) */}
+                      <div className="grid grid-cols-2 gap-3 items-center">
+                        {/* Club Section */}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-11 h-11 rounded-2xl bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center shrink-0">
+                            <svg className="w-5 h-5 text-[#00D084]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="12" cy="8" r="5" fill="#00D084" />
+                              <path d="M12 13v8" />
+                              <path d="M9 21h6" />
+                            </svg>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block leading-tight">
+                              CLUB
+                            </span>
+                            <span className="text-[13px] sm:text-[13.5px] font-bold text-[#0F172A] truncate block leading-tight mt-0.5" title={activeTournament.club}>
+                              {activeTournament.club ? activeTournament.club.split(",")[0] : "Ikoyi Golf Club"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Entry Fee Section */}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-11 h-11 rounded-2xl bg-[#EAF7EE] border border-[#C6F0DB]/80 flex items-center justify-center shrink-0">
+                            <Tag className="w-5 h-5 text-[#009A60] stroke-[2.2]" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block leading-tight">
+                              ENTRY FEE
+                            </span>
+                            <span className="text-[14px] sm:text-[15px] font-bold text-[#009A60] truncate block leading-tight mt-0.5">
+                              {formatFeeShort(activeTournament.fee, activeTournament.feeAmount)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 3. BODY CONTENT (About Tournament Section, Feature Pills & Tabs) */}
+                <div className="w-full px-4 pt-5">
+                  {/* About Tournament Section matching reference UI */}
+                  <div className="mb-6">
+                    <div className="flex items-center gap-2 mb-2.5">
+                      <span className="w-1.5 h-5 bg-[#009A60] rounded-full shrink-0" />
+                      <h2 className="text-[18px] font-bold text-[#0F172A]">About Tournament</h2>
+                    </div>
+                    <p className="text-[13.5px] text-[#475569] leading-relaxed mb-4">
+                      {activeTournament.description || "Experience the pinnacle of competitive golf at Ikoyi. This 3-day championship features professional-grade scoring via OpenClubOS, live leaderboards, and exclusive networking events."}
+                    </p>
+                    {/* Feature Pills */}
+                    <div className="flex flex-wrap gap-2">
+                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
+                        OFFICIAL HCP REQUIRED
+                      </span>
+                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
+                        LUNCH INCLUDED
+                      </span>
+                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
+                        LIVE SCORING
+                      </span>
+                    </div>
+                  </div>
 
                   {/* Navigation Tabs Bar */}
                   <div className={`flex items-center justify-center ${isTablet ? "gap-7 mb-7" : "gap-5 mb-6"} border-b border-slate-100`}>
@@ -10538,9 +11069,9 @@ export default function MobilePreviewPage() {
                   <div className="space-y-3.5">
                     <div>
                       <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
-                    Create Player Account
-                  </h1>
-                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
+                        Create Player Account
+                      </h1>
+                      <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Enter your personal credentials to compete in verified club tournaments.
                       </p>
                     </div>
@@ -10847,9 +11378,9 @@ export default function MobilePreviewPage() {
                   <div className="space-y-3.5">
                     <div>
                       <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
-                    Your Golf Profile
-                  </h1>
-                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
+                        Your Golf Profile
+                      </h1>
+                      <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Used by tournament committees to calculate course handicaps and flight brackets.
                       </p>
                     </div>
@@ -11107,9 +11638,9 @@ export default function MobilePreviewPage() {
                   <div className="space-y-3.5">
                     <div>
                       <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
-                    Player Contact & Avatar
-                  </h1>
-                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
+                        Player Contact & Avatar
+                      </h1>
+                      <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
                         Used for live on-course tee time notifications and official pairing scorecards.
                       </p>
                     </div>
@@ -12781,8 +13312,8 @@ export default function MobilePreviewPage() {
 
                 {/* Title */}
                 <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
-                Check Your Inbox
-              </h1>
+                  Check Your Inbox
+                </h1>
 
                 {/* Description with dynamic recipient email */}
                 <p className="text-[13.5px] text-[#64748B] leading-relaxed max-w-[285px] mb-7 font-normal">
@@ -16112,6 +16643,472 @@ export default function MobilePreviewPage() {
             </div>
           );
         })()}
+
+        {/* 15. HANDICAP TRACKER SCREEN (REPLICATED FROM UX PILOT DESIGN & WIRED TO POSTGRESQL DB) */}
+        {targetScreen === "handicap-tracker" && (() => {
+          if (isLoadingHandicapProfile && !handicapProfile) {
+            return renderHandicapTrackerSkeleton();
+          }
+
+          const rawHcp = handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap;
+          const numericHcp = rawHcp !== undefined && rawHcp !== null && !isNaN(Number(rawHcp))
+            ? Number(rawHcp)
+            : 12.1;
+          const displayHcpIndex = numericHcp.toFixed(1);
+
+          const defaultWHSList = [
+            {
+              id: "whs-round-1",
+              day: "10",
+              month: "NOV",
+              courseName: "OpenClub Golf Course",
+              gross: 74,
+              diff: "11.8",
+              status: "COUNTED" as const,
+            },
+            {
+              id: "whs-round-2",
+              day: "03",
+              month: "NOV",
+              courseName: "Ikoyi Golf Club",
+              gross: 81,
+              diff: "13.2",
+              status: "COUNTED" as const,
+            },
+            {
+              id: "whs-round-3",
+              day: "24",
+              month: "OCT",
+              courseName: "Pine Valley Estate",
+              gross: 88,
+              diff: "16.4",
+              status: "EXCLUDED" as const,
+            },
+            {
+              id: "whs-round-4",
+              day: "15",
+              month: "OCT",
+              courseName: "Ibadan Golf Club",
+              gross: 79,
+              diff: "12.6",
+              status: "COUNTED" as const,
+            },
+            {
+              id: "whs-round-5",
+              day: "02",
+              month: "OCT",
+              courseName: "Lakowe Lakes Golf",
+              gross: 85,
+              diff: "15.1",
+              status: "EXCLUDED" as const,
+            },
+          ];
+
+          const dbRoundsList =
+            handicapProfile && Array.isArray(handicapProfile.recentRounds) && handicapProfile.recentRounds.length > 0
+              ? handicapProfile.recentRounds.map((r) => ({
+                  id: r.id || `${r.date}_${r.courseName}`,
+                  day: r.day || "01",
+                  month: r.month || "NOV",
+                  courseName: r.courseName || "Championship Golf Course",
+                  gross: r.grossScore,
+                  diff: Number(r.scoreDifferential ?? 0).toFixed(1),
+                  status: (r.status === "COUNTED" || r.isCounting ? "COUNTED" : "EXCLUDED") as "COUNTED" | "EXCLUDED",
+                }))
+              : recentRounds.length > 0
+                ? recentRounds.map((r, idx) => {
+                    const estGross = 72 + (Number(r.netScore) || 0) + Math.round(numericHcp);
+                    const estDiff = Math.max(0, Number((estGross - 72).toFixed(1)));
+                    return {
+                      id: r.id || `local-round-${idx}`,
+                      day: String(r.day || "10").padStart(2, "0"),
+                      month: String(r.month || "NOV").toUpperCase(),
+                      courseName: r.clubName || "Ikoyi Golf Club",
+                      gross: estGross,
+                      diff: estDiff.toFixed(1),
+                      status: (idx < 2 ? "COUNTED" : "EXCLUDED") as "COUNTED" | "EXCLUDED",
+                    };
+                  })
+                : defaultWHSList;
+
+          const visibleRounds = showAllHcpRounds ? dbRoundsList : dbRoundsList.slice(0, 3);
+
+          const bestRoundDisplay =
+            handicapProfile?.bestRoundGross !== null && handicapProfile?.bestRoundGross !== undefined
+              ? String(handicapProfile.bestRoundGross)
+              : dbRoundsList.length > 0
+                ? String(Math.min(...dbRoundsList.map((r) => r.gross)))
+                : "71";
+
+          const averageGrossDisplay =
+            handicapProfile?.averageGross !== null && handicapProfile?.averageGross !== undefined
+              ? Number(handicapProfile.averageGross).toFixed(1)
+              : dbRoundsList.length > 0
+                ? (dbRoundsList.reduce((acc, r) => acc + r.gross, 0) / dbRoundsList.length).toFixed(1)
+                : "79.4";
+
+          const countedRoundsDisplay =
+            handicapProfile && handicapProfile.roundsCount > 0
+              ? String(handicapProfile.countedRoundsCount)
+              : dbRoundsList.length > 0
+                ? String(dbRoundsList.filter((r) => r.status === "COUNTED").length)
+                : "18";
+
+          const trendDir = handicapProfile?.trendDirection || "DOWN";
+          const updatedAgoLabel = handicapProfile?.updatedAgoText || "Updated 2 days ago";
+
+          // Build SVG chart path from DB indexTrend if available
+          const rawTrendSeries = handicapProfile?.indexTrend || [];
+          const cutoffDays = hcpTrendPeriod === "3M" ? 90 : hcpTrendPeriod === "6M" ? 180 : 365;
+          const cutoffMs = Date.now() - cutoffDays * 86400000;
+          const filteredTrend = rawTrendSeries.filter((pt) => {
+            const ts = new Date(pt.recordedAt || pt.date).getTime();
+            return !isNaN(ts) ? ts >= cutoffMs : true;
+          });
+          const activeTrendPoints = filteredTrend.length >= 2 ? filteredTrend : rawTrendSeries;
+
+          let chartLinePoints = hcpTrendPeriod === "3M"
+            ? "M 4 34 L 108 58 L 150 40 L 198 86 L 294 110"
+            : hcpTrendPeriod === "6M"
+              ? "M 4 24 L 78 48 L 142 36 L 210 76 L 294 110"
+              : "M 4 18 L 65 42 L 130 54 L 195 44 L 245 84 L 294 110";
+          let terminalDotY = 110;
+          let startAxisLabel = hcpTrendPeriod === "3M" ? "OCT 02" : hcpTrendPeriod === "6M" ? "JUN 14" : "NOV 15";
+          let endAxisLabel = "NOV 10";
+
+          if (activeTrendPoints.length >= 2) {
+            const values = activeTrendPoints.map((p) => p.index);
+            const minVal = Math.min(...values);
+            const maxVal = Math.max(...values);
+            const range = Math.max(0.5, maxVal - minVal);
+            const coords = activeTrendPoints.map((pt, i) => {
+              const x = Math.round(4 + (i / (activeTrendPoints.length - 1)) * 290);
+              const normalized = (pt.index - minVal) / range;
+              // Lower handicap index sits lower on the Y axis (trending down visually)
+              const y = Math.round(112 - normalized * 84);
+              return { x, y };
+            });
+            chartLinePoints = coords
+              .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x} ${c.y}`)
+              .join(" ");
+            terminalDotY = coords[coords.length - 1].y;
+            startAxisLabel = activeTrendPoints[0].label || startAxisLabel;
+            endAxisLabel = activeTrendPoints[activeTrendPoints.length - 1].label || endAxisLabel;
+          }
+
+          const chartAreaPath = `${chartLinePoints} L 294 132 L 4 132 Z`;
+          const roundsSubLabel =
+            activeTrendPoints.length >= 2
+              ? `Last ${activeTrendPoints.length} rounds`
+              : hcpTrendPeriod === "3M"
+                ? "Last 7 rounds"
+                : hcpTrendPeriod === "6M"
+                  ? "Last 14 rounds"
+                  : "Last 20 rounds";
+
+          return (
+            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-['Plus_Jakarta_Sans',sans-serif]">
+              {/* Sticky Top Navigation Header */}
+              <header className="w-full bg-white border-b border-slate-100 px-6 py-3.5 flex items-center justify-between sticky top-0 z-30 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => switchScreen("hub")}
+                  className="w-10 h-10 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200/70 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
+                  title="Back to Home"
+                >
+                  <ArrowLeft className="w-4.5 h-4.5 stroke-[2.2]" />
+                </button>
+
+                <h1 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
+                  Handicap Tracker
+                </h1>
+
+                <button
+                  type="button"
+                  onClick={() => setShowHandicapTrackerModal(true)}
+                  className="w-10 h-10 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200/70 active:scale-95 flex items-center justify-center text-[#64748B] transition-all cursor-pointer shrink-0"
+                  title="Official WHS Calculation Info"
+                >
+                  <svg className="w-4.5 h-4.5 text-[#64748B]" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+                  </svg>
+                </button>
+              </header>
+
+              {/* Main Scrollable Content */}
+              <div className="flex-1 overflow-y-auto scrollbar-none">
+                <div className="w-full max-w-sm mx-auto px-4 py-5 space-y-5 pb-8">
+                  {/* 1. Current HCP Index Hero Card */}
+                  <div className="relative overflow-hidden rounded-[28px] bg-[#002B24] p-6 text-white shadow-[0_14px_32px_rgba(0,43,36,0.2)]">
+                    {/* Subtle Ambient Mint Glow */}
+                    <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#00C853]/12 blur-2xl pointer-events-none" />
+                    <div className="absolute -left-10 -bottom-10 w-32 h-32 rounded-full bg-[#00C853]/8 blur-2xl pointer-events-none" />
+
+                    {/* Top Row: CURRENT HCP INDEX + TRENDING DOWN Pill */}
+                    <div className="relative z-10 flex items-center justify-between gap-3 mb-5">
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#00C853] leading-tight block">
+                        CURRENT HCP<br />INDEX
+                      </span>
+
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#00C853]/15 border border-[#00C853]/25">
+                        <svg
+                          className="w-3.5 h-3.5 text-[#00C853] shrink-0"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          {trendDir === "UP" ? (
+                            <>
+                              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                              <polyline points="17 6 23 6 23 12" />
+                            </>
+                          ) : (
+                            <>
+                              <polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
+                              <polyline points="17 18 23 18 23 12" />
+                            </>
+                          )}
+                        </svg>
+                        <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#00C853] leading-tight text-left">
+                          {trendDir === "UP" ? (
+                            <>TRENDING<br />UP</>
+                          ) : (
+                            <>TRENDING<br />DOWN</>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Middle Value Row: 12.1 Index */}
+                    <div className="relative z-10 flex items-baseline gap-2.5 mb-3.5">
+                      <span className="text-[52px] leading-none font-bold tracking-tight text-white">
+                        {displayHcpIndex}
+                      </span>
+                      <span className="text-[14px] font-semibold text-white/60">
+                        Index
+                      </span>
+                    </div>
+
+                    {/* Bottom WHS Timestamp Subtitle */}
+                    <p className="relative z-10 text-[12px] font-medium text-white/60 leading-relaxed">
+                      {updatedAgoLabel} · Official WHS calculation
+                    </p>
+                  </div>
+
+                  {/* 2. Three Stat Tiles Row (BEST ROUND, AVERAGE, COUNTED) */}
+                  <div className="grid grid-cols-3 gap-3">
+                    {/* Tile 1: BEST ROUND */}
+                    <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] leading-tight mb-2 block">
+                        BEST<br />ROUND
+                      </span>
+                      <div>
+                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                          {bestRoundDisplay}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
+                          Gross
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Tile 2: AVERAGE */}
+                    <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] leading-tight mb-2 block">
+                        AVERAGE
+                      </span>
+                      <div>
+                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                          {averageGrossDisplay}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
+                          Gross
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Tile 3: COUNTED */}
+                    <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] leading-tight mb-2 block">
+                        COUNTED
+                      </span>
+                      <div>
+                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                          {countedRoundsDisplay}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
+                          Rounds
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. Index Trend Chart Card */}
+                  <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+                    {/* Card Header */}
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h2 className="text-[16px] font-bold text-[#0F172A] tracking-tight">
+                          Index Trend
+                        </h2>
+                        <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
+                          {roundsSubLabel}
+                        </p>
+                      </div>
+
+                      {/* Segmented Timeframe Toggle: 3M | 6M | 1Y */}
+                      <div className="inline-flex items-center bg-[#F4F5F7] p-1 rounded-xl">
+                        {(["3M", "6M", "1Y"] as const).map((period) => {
+                          const isActive = hcpTrendPeriod === period;
+                          return (
+                            <button
+                              key={period}
+                              type="button"
+                              onClick={() => setHcpTrendPeriod(period)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                isActive
+                                  ? "bg-white text-[#0F172A] shadow-2xs"
+                                  : "text-[#64748B] hover:text-[#0F172A]"
+                              }`}
+                            >
+                              {period}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Line Chart SVG */}
+                    <div className="relative h-36 w-full my-1">
+                      <svg
+                        viewBox="0 0 300 136"
+                        className="w-full h-full overflow-visible"
+                        preserveAspectRatio="none"
+                      >
+                        <defs>
+                          <linearGradient id="hcpTrendAreaFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#00C853" stopOpacity="0.18" />
+                            <stop offset="100%" stopColor="#00C853" stopOpacity="0.0" />
+                          </linearGradient>
+                        </defs>
+                        {/* Horizontal Grid Lines */}
+                        <line x1="0" y1="20" x2="300" y2="20" stroke="#F1F5F9" strokeWidth="1" />
+                        <line x1="0" y1="74" x2="300" y2="74" stroke="#F1F5F9" strokeWidth="1" />
+                        <line x1="0" y1="128" x2="300" y2="128" stroke="#F1F5F9" strokeWidth="1" />
+
+                        {/* Shaded Area Under Curve */}
+                        <path d={chartAreaPath} fill="url(#hcpTrendAreaFill)" />
+
+                        {/* Primary Trend Line */}
+                        <path
+                          d={chartLinePoints}
+                          fill="none"
+                          stroke="#00C853"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+
+                        {/* Final Data Point Dot */}
+                        <circle cx="294" cy={terminalDotY} r="4.5" fill="#00C853" />
+                      </svg>
+                    </div>
+
+                    {/* X-Axis Date Labels */}
+                    <div className="flex items-center justify-between mt-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <span>{startAxisLabel}</span>
+                      <span>{endAxisLabel}</span>
+                    </div>
+                  </div>
+
+                  {/* 4. Recent Rounds Section */}
+                  <div>
+                    <div className="flex items-center justify-between mb-3.5">
+                      <h2 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
+                        Recent Rounds
+                      </h2>
+                      {dbRoundsList.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllHcpRounds((prev) => !prev)}
+                          className="text-[11px] font-bold uppercase tracking-wider text-[#00C853] hover:text-[#009A60] transition-colors cursor-pointer"
+                        >
+                          {showAllHcpRounds ? "SHOW LESS" : "SEE ALL"}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {visibleRounds.map((round) => {
+                        const isCounted = round.status === "COUNTED";
+                        return (
+                          <div
+                            key={round.id}
+                            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-3.5"
+                          >
+                            {/* Left Date Box */}
+                            <div className="w-13 h-13 rounded-2xl bg-[#F4F5F7] flex flex-col items-center justify-center shrink-0">
+                              <span className="text-[15px] font-bold text-[#0F172A] leading-none">
+                                {round.day}
+                              </span>
+                              <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#64748B] mt-1">
+                                {round.month}
+                              </span>
+                            </div>
+
+                            {/* Middle Course & Score Info */}
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-[14px] font-bold text-[#0F172A] truncate">
+                                {round.courseName}
+                              </h3>
+                              <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
+                                Gross {round.gross} · Diff {round.diff}
+                              </p>
+                            </div>
+
+                            {/* Right Status Pill Badge */}
+                            <span
+                              className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                                isCounted
+                                  ? "bg-[#E8F8EE] text-[#00C853]"
+                                  : "bg-[#F4F5F7] text-[#64748B]"
+                              }`}
+                            >
+                              {round.status}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 5. Official Index WHS Notice Card */}
+                  <div className="rounded-2xl bg-[#E8F8EE]/85 border border-[#00C853]/20 p-4 flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xs">
+                      <svg className="w-5 h-5 text-[#00C853]" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 17.93V4.17l6 2.25v4.67c0 4.08-2.55 7.89-6 8.84z" />
+                      </svg>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-[14px] font-bold text-[#0F172A] mb-1">
+                        Official index
+                      </h4>
+                      <p className="text-[12px] font-medium text-[#64748B] leading-relaxed">
+                        Your index is calculated under the World Handicap System from your best eligible scores. Rounds marked Excluded do not count.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Persistent Bottom Navigation Bar */}
+              {renderBottomNav("handicap-tracker")}
+            </div>
+          );
+        })()}
       </div>
     );
   };
@@ -16210,6 +17207,7 @@ export default function MobilePreviewPage() {
                 <option value="sync-contacts">Sync Contacts</option>
                 <option value="notifications">Notifications</option>
                 <option value="leaderboard">Leaderboard</option>
+                <option value="handicap-tracker">Handicap Tracker</option>
               </select>
             ) : (
               <span className="text-[10px] text-slate-500 font-mono">
@@ -18212,6 +19210,93 @@ export default function MobilePreviewPage() {
               </div>
             )}
 
+            {/* --- BOTTOM SHEET: HANDICAP TRACKER / WHS ANALYTICS MODAL --- */}
+            {showHandicapTrackerModal && (
+              <div
+                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
+                onClick={() => setShowHandicapTrackerModal(false)}
+              >
+                <div
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-4 pb-7 animate-in slide-in-from-bottom duration-200 flex flex-col items-center w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Drag Handle */}
+                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-5 shrink-0" />
+
+                  {/* 76x76 Squircle Brand Badge */}
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] shadow-xs flex items-center justify-center mb-4 shrink-0">
+                    <Award className="w-8 h-8 text-[#009A60] stroke-[2.2]" />
+                  </div>
+
+                  {/* Title: Handicap Index */}
+                  <h3 className="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight text-center">
+                    {authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null
+                      ? (typeof authenticatedPlayer.handicap === "number" ? authenticatedPlayer.handicap.toFixed(1) : authenticatedPlayer.handicap)
+                      : "12.0"}{" "}
+                    HCP
+                  </h3>
+
+                  {/* Subtitle Pill */}
+                  <div className="mt-1.5 mb-5 px-3 py-1 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] text-[11px] font-bold text-[#009A60]">
+                    Official WHS Handicap Index
+                  </div>
+
+                  {/* 3-Pillar Spec Display */}
+                  <div className="w-full rounded-2xl bg-[#f5faf6] border border-[#e1efe5] py-3 px-2 grid grid-cols-3 divide-x divide-[#e1efe5] text-center mb-4">
+                    <div className="px-1">
+                      <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
+                        FORMULA
+                      </span>
+                      <span className="text-[13px] font-bold text-[#0F172A] mt-0.5 block">
+                        Best 8 of 20
+                      </span>
+                    </div>
+                    <div className="px-1">
+                      <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
+                        MAX INDEX
+                      </span>
+                      <span className="text-[13px] font-bold text-[#0F172A] mt-0.5 block">
+                        54.0 Max
+                      </span>
+                    </div>
+                    <div className="px-1">
+                      <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
+                        SAFEGUARDS
+                      </span>
+                      <span className="text-[13px] font-bold text-[#009A60] mt-0.5 block">
+                        Soft/Hard Cap
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Explanation Card */}
+                  <div className="w-full rounded-2xl bg-[#f5faf6] border border-[#e1efe5] p-3.5 space-y-2.5 mb-5 text-left">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                      <p className="text-[11.5px] text-[#475569] leading-snug">
+                        <strong className="font-bold text-[#0F172A]">Portable Index:</strong> Automatically converts into your Course Handicap on any course based on slope rating.
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                      <p className="text-[11.5px] text-[#475569] leading-snug">
+                        <strong className="font-bold text-[#0F172A]">Net Double Bogey:</strong> Disaster holes are capped so one tough hole never skews your verified rating.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Close Button */}
+                  <button
+                    type="button"
+                    onClick={() => setShowHandicapTrackerModal(false)}
+                    className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-sm font-bold transition-all cursor-pointer flex items-center justify-center capitalize"
+                  >
+                    Understand, Keep in Play
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* --- BOTTOM SHEET 2: NOTIFICATIONS MODAL (ONLY ACCEPTED FRIENDS & SYSTEM NOTICES) --- */}
             {showNotificationsModal && (
               <div
@@ -19197,6 +20282,7 @@ export default function MobilePreviewPage() {
                 { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
                 { id: "notifications", label: "Notifications", icon: Bell },
                 { id: "leaderboard", label: "Leaderboard", icon: Award },
+                { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
               ].map((item) => {
                 const Icon = item.icon;
                 const isActive = activeScreen === item.id;

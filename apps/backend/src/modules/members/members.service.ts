@@ -26,7 +26,7 @@ export class MembersService {
   constructor(
     private prisma: PrismaService,
     private jobsService: JobsService,
-  ) {}
+  ) { }
 
   private sanitizeMember<T extends Record<string, any> | null | undefined>(
     member: T,
@@ -95,7 +95,7 @@ export class MembersService {
 
   private validateHandicap(
     handicap: number,
-    gender: Gender | null | undefined,
+    gender?: Gender | null,
     currentHandicap?: number | null,
   ): void {
     if (handicap < 0) {
@@ -103,29 +103,10 @@ export class MembersService {
         'Handicap cannot be negative. Minimum is 0 (scratch).',
       );
     }
-    let max: number;
-    switch (gender) {
-      case Gender.MALE:
-        max = 28;
-        break;
-      case Gender.FEMALE:
-        max = 36;
-        break;
-      default:
-        max = 54;
-    }
+    const max = 54;
     if (handicap > max) {
       throw new BadRequestException(
-        `Handicap exceeds maximum for ${gender || 'unspecified gender'}. Max allowed: ${max}, Provided: ${handicap}`,
-      );
-    }
-    if (
-      currentHandicap !== null &&
-      currentHandicap !== undefined &&
-      handicap > currentHandicap
-    ) {
-      throw new BadRequestException(
-        `Handicap cannot be increased. Current: ${currentHandicap}, Requested: ${handicap}`,
+        `Handicap exceeds maximum WHS allowance (54.0). Provided: ${handicap}`,
       );
     }
   }
@@ -345,7 +326,7 @@ export class MembersService {
             where.id = { notIn: Array.from(blockedIds) };
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // Filter by role: if specific role requested use it, otherwise exclude SUPER_ADMIN
@@ -404,7 +385,7 @@ export class MembersService {
           inviteTokenExpires: { lt: now },
         },
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const baseWhere = {
       ...where,
@@ -1085,7 +1066,7 @@ export class MembersService {
             });
             await tx.user.delete({ where: { id: existing.id } });
           })
-          .catch(() => {});
+          .catch(() => { });
       } else {
         throw new ConflictException(
           'A user with this email already exists. Please use a different email address.',

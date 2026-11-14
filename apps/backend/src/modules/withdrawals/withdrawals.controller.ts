@@ -32,7 +32,7 @@ import { WithdrawalsService } from './withdrawals.service';
 @Controller('withdrawals')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class WithdrawalsController {
-  constructor(private readonly withdrawalsService: WithdrawalsService) {}
+  constructor(private readonly withdrawalsService: WithdrawalsService) { }
 
   @Get('wallet')
   @Roles(

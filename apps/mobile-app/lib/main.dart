@@ -11,6 +11,7 @@ import 'screens/verify_email_screen.dart';
 import 'screens/competitor_home_screen.dart';
 import 'features/tournaments/screens/tournament_list_screen.dart';
 import 'features/tournaments/screens/leaderboard_screen.dart';
+import 'features/tournaments/screens/tournament_details_screen.dart';
 import 'screens/set_new_password_screen.dart';
 import 'services/notification_service.dart';
 
@@ -75,6 +76,13 @@ class OpenclubApp extends StatelessWidget {
       ),
       initialRoute: '/splash',
       onGenerateRoute: (settings) {
+        if (settings.name == '/tournaments/details') {
+          final tournament = settings.arguments;
+          return MaterialPageRoute(
+            builder: (context) => TournamentDetailsScreen(tournament: tournament),
+          );
+        }
+
         if (settings.name == '/tournaments/leaderboard') {
           final tournamentId = settings.arguments as String?;
           return MaterialPageRoute(

@@ -33,6 +33,7 @@ export interface RealTournament {
   maxHandicap?: number | null;
   deadline?: string;
   clubName?: string;
+  venue?: string | null;
   startDate?: string;
   endDate?: string;
   teeStartTime?: string;
@@ -91,7 +92,7 @@ export interface AuthenticatedPlayer {
   classification?: string;
 }
 
-export type ScreenId = "splash" | "landing" | "scoring" | "attestation" | "hub" | "leaderboard" | "login" | "verify" | "register" | "forgot-password" | "check-inbox" | "reset-password" | "player-scorecard" | "add-friends" | "sync-contacts" | "notifications" | "tournaments" | "tournament-filter" | "tournament-details" | "my-friends" | "chat";
+export type ScreenId = "splash" | "landing" | "scoring" | "attestation" | "hub" | "leaderboard" | "handicap-tracker" | "login" | "verify" | "register" | "forgot-password" | "check-inbox" | "reset-password" | "player-scorecard" | "add-friends" | "sync-contacts" | "notifications" | "tournaments" | "tournament-filter" | "tournament-details" | "my-friends" | "chat";
 
 export type DeviceModelId = "iphone-16-pro" | "galaxy-s24" | "pixel-9" | "iphone-notch" | "iphone-16-max" | "ipad-pro-11" | "ipad-mini" | "galaxy-tab-s9";
 export type DeviceColorId = "natural-titanium" | "midnight" | "silver" | "desert-gold" | "emerald-pine";

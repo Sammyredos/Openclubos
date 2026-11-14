@@ -551,11 +551,11 @@ export default function OrganizerAdminMembersPage() {
         return;
       }
       const nextHandicap = Number(raw);
-      if (!Number.isFinite(nextHandicap)) {
-        toast.error("Handicap must be a valid number");
+      if (!Number.isFinite(nextHandicap) || nextHandicap < 0 || nextHandicap > 54) {
+        toast.error("Handicap must be a valid WHS index between 0.0 and 54.0");
         return;
       }
-      payload.handicap = nextHandicap;
+      payload.handicap = Number(nextHandicap.toFixed(1));
     }
     setMutating(true);
     try {
