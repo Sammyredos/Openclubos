@@ -21,6 +21,8 @@ import {
   calculateAdjustedGrossScore,
   calculateScoreDifferential,
   calculateHandicapIndex,
+  calculateExceptionalScoreReduction,
+  calculatePlayingConditionsAdjustment,
 } from '../../common/utils/handicap.util';
 import { CreateScoreDto } from './dto/create-score.dto';
 import { OverrideScoreDto } from './dto/override-score.dto';
@@ -39,7 +41,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     private jobsService: JobsService,
     private leaderboardGateway: LeaderboardGateway,
     private configService: ConfigService,
-  ) {}
+  ) { }
 
   private resolveActorUserId(user: any): string | undefined {
     return user?.id || user?.userId;
@@ -626,16 +628,16 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const previousHash = score.previousHash || 'GENESIS';
         const updatedIntegrityHash = score.recordedAt
           ? this.calculateScoreHash({
-              tournamentId,
-              userId: score.userId,
-              holeNumber,
-              strokes: score.strokes,
-              putts: score.putts,
-              points: score.points,
-              markerId,
-              recordedAt: score.recordedAt,
-              previousHash,
-            })
+            tournamentId,
+            userId: score.userId,
+            holeNumber,
+            strokes: score.strokes,
+            putts: score.putts,
+            points: score.points,
+            markerId,
+            recordedAt: score.recordedAt,
+            previousHash,
+          })
           : score.integrityHash;
 
         const updated = await this.prisma.score.update({
@@ -1226,6 +1228,92 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Computes Playing Conditions Calculation (PCC) weather/course setup relief
+   * for a given course on a specific calendar date (YYYY-MM-DD).
+   * Evaluates all golfers who completed >= 9 holes on that course on that day,
+   * comparing their 18-hole equivalent gross score against their expected target
+   * score (Course Rating + Course Handicap).
+   * Returns 0.0 (normal), +1.0, +2.0, or +3.0 relief when field averages >= 3.0 strokes worse than expected.
+   */
+  private async computeDailyCoursePcc(
+    courseId: string,
+    isoDate: string,
+    courseRating: number,
+    slopeRating: number,
+    par: number,
+  ): Promise<number> {
+    try {
+      if (!courseId || !isoDate || !this.prisma.score?.findMany) return 0;
+      const dayStart = new Date(`${isoDate}T00:00:00.000Z`);
+      const dayEnd = new Date(`${isoDate}T23:59:59.999Z`);
+      const dailyScores = await this.prisma.score.findMany({
+        where: {
+          hole: { courseId },
+          recordedAt: { gte: dayStart, lte: dayEnd },
+          status: {
+            in: [
+              ScoreStatus.ENTERED,
+              ScoreStatus.CONFIRMED,
+              ScoreStatus.LOCKED,
+            ],
+          },
+        },
+        select: {
+          userId: true,
+          strokes: true,
+          hole: { select: { number: true } },
+          user: { select: { handicap: true } },
+        },
+      });
+
+      if (!Array.isArray(dailyScores) || dailyScores.length < 27) {
+        return 0;
+      }
+
+      const byPlayer = new Map<
+        string,
+        { handicap: number; holes: Map<number, number> }
+      >();
+      for (const sc of dailyScores) {
+        if (!sc.userId || !sc.hole?.number) continue;
+        if (!byPlayer.has(sc.userId)) {
+          byPlayer.set(sc.userId, {
+            handicap: Number(sc.user?.handicap || 0),
+            holes: new Map(),
+          });
+        }
+        const entry = byPlayer.get(sc.userId)!;
+        if (!entry.holes.has(sc.hole.number)) {
+          entry.holes.set(sc.hole.number, sc.strokes);
+        }
+      }
+
+      const dailySurplusStrokes: number[] = [];
+      for (const playerEntry of byPlayer.values()) {
+        if (playerEntry.holes.size >= 9) {
+          let rawGross = 0;
+          for (const st of playerEntry.holes.values()) rawGross += st;
+          const scale = playerEntry.holes.size < 18 ? 18 / playerEntry.holes.size : 1;
+          const gross18 = Math.round(rawGross * scale);
+          const playerCh = calculateCourseHandicap(
+            playerEntry.handicap,
+            slopeRating,
+            courseRating,
+            par,
+          );
+          const expectedScore = courseRating + playerCh;
+          dailySurplusStrokes.push(gross18 - expectedScore);
+        }
+      }
+
+      if (dailySurplusStrokes.length < 3) return 0;
+      return calculatePlayingConditionsAdjustment(dailySurplusStrokes);
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
    * Retrieves comprehensive WHS Golfer Handicap Profile
    */
   async getGolferHandicapProfile(userId: string) {
@@ -1279,6 +1367,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       string,
       {
         id: string;
+        courseId: string;
         date: Date;
         courseName: string;
         courseRating: number;
@@ -1302,6 +1391,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       if (!roundsMap.has(dateKey)) {
         roundsMap.set(dateKey, {
           id: dateKey,
+          courseId: course.id,
           date: recordedDate,
           courseName: course.name || 'Championship Golf Course',
           courseRating: course.courseRating || course.par || 72,
@@ -1348,12 +1438,14 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       grossScore: number;
       rawGrossScore: number;
       adjustedGrossScore: number;
+      rawScoreDifferential: number;
       scoreDifferential: number;
+      esrAdjustment: number;
+      pccAdjustment: number;
       isCounting: boolean;
       status: 'COUNTED' | 'EXCLUDED';
     }> = [];
 
-    const differentials: number[] = [];
     const baseUserHandicap = Number((user.handicap || 0).toFixed(1));
     const courseHandicap = Math.round(baseUserHandicap);
 
@@ -1366,14 +1458,21 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const scaleFactor = holeScores.length < 18 ? 18 / holeScores.length : 1;
         const grossScore = Math.round(rawGrossScore * scaleFactor);
         const adjustedGrossScore = Math.round(rawAdjustedGross * scaleFactor);
+        const isoDate = round.date.toISOString().split('T')[0];
+        const pccAdjustment = await this.computeDailyCoursePcc(
+          round.courseId,
+          isoDate,
+          round.courseRating,
+          round.slopeRating,
+          round.par,
+        );
 
-        const diff = calculateScoreDifferential(
+        const rawDiff = calculateScoreDifferential(
           adjustedGrossScore,
           round.courseRating,
           round.slopeRating,
+          pccAdjustment,
         );
-        differentials.push(diff);
-        const isoDate = round.date.toISOString().split('T')[0];
         const dayStr = String(round.date.getUTCDate()).padStart(2, '0');
         const monthStr = MONTH_NAMES[round.date.getUTCMonth()] || 'JAN';
 
@@ -1388,14 +1487,111 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           grossScore,
           rawGrossScore,
           adjustedGrossScore,
-          scoreDifferential: diff,
+          rawScoreDifferential: rawDiff,
+          scoreDifferential: rawDiff,
+          esrAdjustment: 0,
+          pccAdjustment,
           isCounting: false,
           status: 'EXCLUDED',
         });
       }
     }
 
-    const whsResult = calculateHandicapIndex(differentials, user.handicap);
+    // Process rounds chronologically (oldest -> newest) to apply:
+    // 1. Exceptional Score Reduction (ESR: -1.0 at 7.0-9.9 below HI, -2.0 at 10.0+ below HI across rolling 20 rounds)
+    // 2. 365-Day Low Handicap Index (LHI) anchor tracking
+    // 3. Soft Cap (50% brake above LHI + 3.0) & Hard Cap (ceiling at LHI + 5.0)
+    const chronologicalRounds = [...calculatedRounds].reverse();
+    let runningHandicapIndex = baseUserHandicap;
+    let lowHandicapIndex365: number | null =
+      baseUserHandicap > 0 ? baseUserHandicap : null;
+    let esrApplied = false;
+    let latestEsrAdjustment = 0;
+    const oneYearAgoMs = Date.now() - 365 * 86400000;
+
+    const indexTrend: Array<{
+      date: string;
+      recordedAt: string;
+      month: string;
+      label: string;
+      index: number;
+      differential: number;
+      grossScore: number;
+      courseName: string;
+      esrAdjustment: number;
+    }> = [];
+
+    for (let i = 0; i < chronologicalRounds.length; i++) {
+      const currentRound = chronologicalRounds[i];
+
+      // Check Exceptional Score Reduction (ESR) against active Handicap Index
+      if (runningHandicapIndex > 0) {
+        const esrCheck = calculateExceptionalScoreReduction(
+          currentRound.rawScoreDifferential,
+          runningHandicapIndex,
+        );
+        if (esrCheck.isExceptional && esrCheck.esrAdjustment < 0) {
+          esrApplied = true;
+          latestEsrAdjustment = esrCheck.esrAdjustment;
+          // Apply ESR deduction to this round and the previous 19 rounds in the 20-round window
+          const windowStart = Math.max(0, i - 19);
+          for (let j = windowStart; j <= i; j++) {
+            chronologicalRounds[j].esrAdjustment = Number(
+              (chronologicalRounds[j].esrAdjustment + esrCheck.esrAdjustment).toFixed(1),
+            );
+            chronologicalRounds[j].scoreDifferential = Number(
+              (
+                chronologicalRounds[j].rawScoreDifferential +
+                chronologicalRounds[j].esrAdjustment
+              ).toFixed(1),
+            );
+          }
+        }
+      }
+
+      const windowRounds = chronologicalRounds.slice(Math.max(0, i - 19), i + 1);
+      const windowDiffsNewestFirst = windowRounds
+        .map((wr) => wr.scoreDifferential)
+        .reverse();
+
+      let pointIndex = baseUserHandicap;
+      if (windowDiffsNewestFirst.length >= 3) {
+        const stepWhs = calculateHandicapIndex(
+          windowDiffsNewestFirst,
+          lowHandicapIndex365,
+        );
+        pointIndex = stepWhs.handicapIndex;
+        const roundTs = new Date(currentRound.recordedAt).getTime();
+        if (Number.isNaN(roundTs) || roundTs >= oneYearAgoMs) {
+          if (lowHandicapIndex365 === null || pointIndex < lowHandicapIndex365) {
+            lowHandicapIndex365 = pointIndex;
+          }
+        }
+        runningHandicapIndex = pointIndex;
+      } else if (windowDiffsNewestFirst.length > 0) {
+        const minDiff = Math.min(...windowDiffsNewestFirst);
+        pointIndex = Number(
+          Math.max(-5.0, Math.min(54.0, (baseUserHandicap + minDiff) / 2)).toFixed(
+            1,
+          ),
+        );
+      }
+
+      indexTrend.push({
+        date: currentRound.date,
+        recordedAt: currentRound.recordedAt,
+        month: currentRound.month,
+        label: `${currentRound.month} ${currentRound.day}`,
+        index: pointIndex,
+        differential: currentRound.scoreDifferential,
+        grossScore: currentRound.grossScore,
+        courseName: currentRound.courseName,
+        esrAdjustment: currentRound.esrAdjustment,
+      });
+    }
+
+    const differentials = calculatedRounds.map((r) => r.scoreDifferential);
+    const whsResult = calculateHandicapIndex(differentials, lowHandicapIndex365);
 
     // Mark counting differentials
     for (const countingIndex of whsResult.countingRoundIndices) {
@@ -1418,61 +1614,14 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     const averageGross =
       calculatedRounds.length > 0
         ? Number(
-            (
-              calculatedRounds.reduce((acc, r) => acc + r.grossScore, 0) /
-              calculatedRounds.length
-            ).toFixed(1),
-          )
+          (
+            calculatedRounds.reduce((acc, r) => acc + r.grossScore, 0) /
+            calculatedRounds.length
+          ).toFixed(1),
+        )
         : null;
 
     const countedRoundsCount = calculatedRounds.filter((r) => r.isCounting).length;
-
-    // Build chronological index trend series (oldest -> newest)
-    const chronologicalRounds = [...calculatedRounds].reverse();
-    const rollingDiffs: number[] = [];
-    const indexTrend: Array<{
-      date: string;
-      recordedAt: string;
-      month: string;
-      label: string;
-      index: number;
-      differential: number;
-      grossScore: number;
-      courseName: string;
-    }> = [];
-
-    for (const r of chronologicalRounds) {
-      rollingDiffs.push(r.scoreDifferential);
-      const windowSlice = rollingDiffs.slice(-20);
-      let pointIndex = baseUserHandicap;
-      if (windowSlice.length >= 3) {
-        const stepWhs = calculateHandicapIndex(
-          [...windowSlice].reverse(),
-          user.handicap,
-        );
-        if (stepWhs.handicapIndex !== null) {
-          pointIndex = stepWhs.handicapIndex;
-        }
-      } else if (windowSlice.length > 0) {
-        const minDiff = Math.min(...windowSlice);
-        pointIndex = Number(
-          Math.max(-5.0, Math.min(54.0, (baseUserHandicap + minDiff) / 2)).toFixed(
-            1,
-          ),
-        );
-      }
-
-      indexTrend.push({
-        date: r.date,
-        recordedAt: r.recordedAt,
-        month: r.month,
-        label: `${r.month} ${r.day}`,
-        index: pointIndex,
-        differential: r.scoreDifferential,
-        grossScore: r.grossScore,
-        courseName: r.courseName,
-      });
-    }
 
     let trendDirection: 'DOWN' | 'UP' | 'STABLE' = 'STABLE';
     let trendDelta = 0;
@@ -1493,8 +1642,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
     const latestScoreDate = completedScores[0]?.recordedAt || null;
     const lastUpdatedAt = latestScoreDate
       ? new Date(latestScoreDate).toISOString()
-      : new Date().toISOString();
-    const updatedAgoText = this.formatUpdatedAgo(latestScoreDate);
+      : null;
+    const updatedAgoText =
+      calculatedRounds.length > 0 && latestScoreDate
+        ? this.formatUpdatedAgo(latestScoreDate)
+        : 'No rounds posted yet';
 
     // Stroke Index Allocation Table for standard 18 holes
     const activeCourseHandicap = Math.round(activeHandicapIndex);
@@ -1509,6 +1661,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       handicapIndex: activeHandicapIndex,
       storedHandicapIndex: baseUserHandicap,
       calculatedIndex: whsResult.handicapIndex,
+      lowHandicapIndex: lowHandicapIndex365,
+      unadjustedAverage: whsResult.unadjustedAverage,
       roundsCount: calculatedRounds.length,
       countedRoundsCount,
       bestRoundGross,
@@ -1524,6 +1678,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           : `Establishing (${calculatedRounds.length}/3 rounds)`,
       softCapApplied: whsResult.softCapApplied,
       hardCapApplied: whsResult.hardCapApplied,
+      esrApplied,
+      esrAdjustment: latestEsrAdjustment,
       club: user.club?.name || 'OpenClubOS Member',
       strokeAllocation,
       indexTrend,

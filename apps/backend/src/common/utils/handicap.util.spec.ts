@@ -8,6 +8,7 @@ import {
   getWHSSelectionRule,
   calculateHandicapIndex,
   calculateExceptionalScoreReduction,
+  calculatePlayingConditionsAdjustment,
 } from './handicap.util';
 
 describe('Handicap Utility (World Handicap System)', () => {
@@ -194,6 +195,16 @@ describe('Handicap Utility (World Handicap System)', () => {
       const res = calculateExceptionalScoreReduction(12.0, 15.0);
       expect(res.isExceptional).toBe(false);
       expect(res.esrAdjustment).toBe(0.0);
+    });
+  });
+
+  describe('calculatePlayingConditionsAdjustment (PCC)', () => {
+    it('returns +1.0 to +3.0 relief when field averages 3+ strokes above expected rating', () => {
+      expect(calculatePlayingConditionsAdjustment([])).toBe(0);
+      expect(calculatePlayingConditionsAdjustment([1.0, 2.0, 2.5])).toBe(0);
+      expect(calculatePlayingConditionsAdjustment([3.2, 3.5, 3.8])).toBe(1.0);
+      expect(calculatePlayingConditionsAdjustment([4.1, 4.5, 4.3])).toBe(2.0);
+      expect(calculatePlayingConditionsAdjustment([5.2, 5.8, 5.5])).toBe(3.0);
     });
   });
 });

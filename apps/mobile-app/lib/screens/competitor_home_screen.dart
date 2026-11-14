@@ -3830,7 +3830,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => HandicapTrackerScreen(handicapIndex: handicapValue),
+                                    builder: (_) => HandicapTrackerScreen(
+                                      handicapIndex: handicapValue,
+                                      userId: _user?['id']?.toString(),
+                                    ),
                                   ),
                                 );
                               },
@@ -4516,7 +4519,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     },
                   ),
 
-                  // --- 3.25 HANDICAP TRACKER CARD (COMPACT DARK NAVY BLUE WHS CARD WITH COHESIVE BLUE PALETTE) ---
+                  // --- 3.25 HANDICAP TRACKER CARD (COMPACT DEEP GREEN WHS CARD MATCHING FIND FROM CONTACTS PALETTE) ---
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 6, 18, 4),
                     child: GestureDetector(
@@ -4524,16 +4527,19 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => HandicapTrackerScreen(handicapIndex: handicapValue),
+                            builder: (_) => HandicapTrackerScreen(
+                              handicapIndex: handicapValue,
+                              userId: _user?['id']?.toString(),
+                            ),
                           ),
                         );
                       },
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF071326),
+                          color: const Color(0xFF052417),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFF122645)),
+                          border: Border.all(color: const Color(0xFF0D3826)),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withOpacity(0.18),
@@ -4565,14 +4571,14 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           width: 40,
                                           height: 40,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF0C203B),
+                                            color: const Color(0xFF093321),
                                             borderRadius: BorderRadius.circular(13),
-                                            border: Border.all(color: const Color(0xFF183B66)),
+                                            border: Border.all(color: const Color(0xFF124B33)),
                                           ),
                                           child: const Center(
                                             child: Icon(
                                               Icons.workspace_premium_rounded,
-                                              color: Color(0xFF38BDF8),
+                                              color: Color(0xFF00C853),
                                               size: 20,
                                             ),
                                           ),
@@ -4580,9 +4586,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF0C203B),
+                                            color: const Color(0xFF093321),
                                             borderRadius: BorderRadius.circular(20),
-                                            border: Border.all(color: const Color(0xFF183B66)),
+                                            border: Border.all(color: const Color(0xFF124B33)),
                                           ),
                                           child: Text(
                                             'HCP INDEX',
@@ -4590,7 +4596,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               fontSize: 9.5,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 1.2,
-                                              color: const Color(0xFF38BDF8),
+                                              color: const Color(0xFF00C853),
                                             ),
                                           ),
                                         ),
@@ -4600,7 +4606,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
 
                                     // Middle Row: Title & Description
                                     Text(
-                                      'Handicap Tracker',
+                                      'Handicap',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 19,
                                         fontWeight: FontWeight.w700,
@@ -4615,7 +4621,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w400,
-                                        color: const Color(0xFF94A3B8),
+                                        color: const Color(0xFF8FAEA2),
                                         height: 1.38,
                                       ),
                                     ),
@@ -4631,21 +4637,21 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
                                             letterSpacing: 1.3,
-                                            color: const Color(0xFF38BDF8),
+                                            color: const Color(0xFF00C853),
                                           ),
                                         ),
                                         Container(
                                           width: 32,
                                           height: 32,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF0F2442),
+                                            color: const Color(0xFF093321),
                                             shape: BoxShape.circle,
-                                            border: Border.all(color: const Color(0xFF1D3F70).withOpacity(0.6)),
+                                            border: Border.all(color: const Color(0xFF124B33)),
                                           ),
                                           child: const Center(
                                             child: Icon(
                                               Icons.arrow_forward_rounded,
-                                              color: Color(0xFF64748B),
+                                              color: Color(0xFF8FAEA2),
                                               size: 15,
                                             ),
                                           ),
@@ -6340,12 +6346,12 @@ class _ScorecardPatternPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Custom painter for subtle golf topographic contour curves inside card backgrounds in Navy/Sky-Blue with Reduced Visibility
+/// Custom painter for subtle golf topographic contour curves inside card backgrounds in Deep Green with Reduced Visibility
 class _TopographicPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint1 = Paint()
-      ..color = const Color(0xFF38BDF8).withOpacity(0.07)
+      ..color = const Color(0xFF10B981).withOpacity(0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3;
 
@@ -6356,7 +6362,7 @@ class _TopographicPatternPainter extends CustomPainter {
     canvas.drawPath(path1, paint1);
 
     final paint2 = Paint()
-      ..color = const Color(0xFF38BDF8).withOpacity(0.05)
+      ..color = const Color(0xFF10B981).withOpacity(0.05)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -6369,15 +6375,15 @@ class _TopographicPatternPainter extends CustomPainter {
     // Concentric elevation rings around the right action button
     final center = Offset(size.width * 0.88, size.height * 0.5);
     final circlePaint = Paint()
-      ..color = const Color(0xFF38BDF8).withOpacity(0.06)
+      ..color = const Color(0xFF10B981).withOpacity(0.06)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     canvas.drawCircle(center, 34, circlePaint);
 
-    circlePaint.color = const Color(0xFF38BDF8).withOpacity(0.04);
+    circlePaint.color = const Color(0xFF10B981).withOpacity(0.04);
     canvas.drawCircle(center, 56, circlePaint);
 
-    circlePaint.color = const Color(0xFF38BDF8).withOpacity(0.025);
+    circlePaint.color = const Color(0xFF10B981).withOpacity(0.025);
     canvas.drawCircle(center, 78, circlePaint);
   }
 

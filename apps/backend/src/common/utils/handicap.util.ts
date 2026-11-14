@@ -199,7 +199,7 @@ export function calculateHandicapIndex(
   if (
     lowHandicapIndex !== null &&
     lowHandicapIndex !== undefined &&
-    roundsCount >= 20
+    roundsCount >= 3
   ) {
     const diffAboveLHI = calculatedIndex - lowHandicapIndex;
 
@@ -251,4 +251,28 @@ export function calculateExceptionalScoreReduction(
   }
   return { esrAdjustment: 0.0, isExceptional: false, strokesBelowIndex: Math.max(0, strokesBelow) };
 }
+
+/**
+ * 10. Playing Conditions Calculation (PCC — Weather & Tough Course Setup Relief)
+ * Evaluates field scores on a course for a given day relative to expected target score
+ * (Course Rating + average field Course Handicap).
+ * If tough conditions cause the field to average >= 3.0 strokes worse than expected,
+ * applies a +1.0 to +3.0 relief factor to differentials on that course/day.
+ */
+export function calculatePlayingConditionsAdjustment(
+  dailySurplusStrokes: number[],
+): number {
+  if (!Array.isArray(dailySurplusStrokes) || dailySurplusStrokes.length === 0) {
+    return 0;
+  }
+  const avgSurplus =
+    dailySurplusStrokes.reduce((acc, val) => acc + val, 0) /
+    dailySurplusStrokes.length;
+
+  if (avgSurplus >= 5.0) return 3.0;
+  if (avgSurplus >= 4.0) return 2.0;
+  if (avgSurplus >= 3.0) return 1.0;
+  return 0.0;
+}
+
 

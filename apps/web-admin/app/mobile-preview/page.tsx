@@ -968,21 +968,29 @@ export default function MobilePreviewPage() {
   const [showHandicapTrackerModal, setShowHandicapTrackerModal] = useState(false);
   const [hcpTrendPeriod, setHcpTrendPeriod] = useState<"3M" | "6M" | "1Y">("3M");
   const [showAllHcpRounds, setShowAllHcpRounds] = useState(false);
+  const [hcpTrackerStateMode, setHcpTrackerStateMode] = useState<"empty" | "populated">("empty");
   const [handicapProfile, setHandicapProfile] = useState<{
     userId: string;
     name: string;
     handicapIndex: number;
+    storedHandicapIndex?: number;
     calculatedIndex: number | null;
+    lowHandicapIndex?: number | null;
+    unadjustedAverage?: number;
     roundsCount: number;
     countedRoundsCount: number;
     bestRoundGross: number | null;
     averageGross: number | null;
     trendDirection: "DOWN" | "UP" | "STABLE";
     trendDelta: number;
-    lastUpdatedAt: string;
+    lastUpdatedAt: string | null;
     updatedAgoText: string;
     isOfficial: boolean;
     status: string;
+    softCapApplied?: boolean;
+    hardCapApplied?: boolean;
+    esrApplied?: boolean;
+    esrAdjustment?: number;
     club: string;
     indexTrend: Array<{
       date: string;
@@ -993,6 +1001,7 @@ export default function MobilePreviewPage() {
       differential: number;
       grossScore: number;
       courseName: string;
+      esrAdjustment?: number;
     }>;
     recentRounds: Array<{
       id: string;
@@ -1004,78 +1013,15 @@ export default function MobilePreviewPage() {
       holesPlayed: number;
       grossScore: number;
       adjustedGrossScore: number;
+      rawScoreDifferential?: number;
       scoreDifferential: number;
+      esrAdjustment?: number;
+      pccAdjustment?: number;
       isCounting: boolean;
       status: "COUNTED" | "EXCLUDED";
     }>;
   } | null>(null);
   const [isLoadingHandicapProfile, setIsLoadingHandicapProfile] = useState(false);
-
-  const fetchHandicapProfile = useCallback(async (silent = false) => {
-    const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    const token = typeof window !== "undefined"
-      ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"))
-      : null;
-    let userId = authenticatedPlayer?.id;
-    if (!userId && typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("openclub_authenticated_player");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          userId = parsed?.id;
-        }
-      } catch { }
-    }
-    if (!userId && !token) return;
-
-    if (!silent) setIsLoadingHandicapProfile(true);
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
-      let res: Response | null = null;
-      if (userId) {
-        res = await fetch(`${backendBase}/scores/handicap/profile/${encodeURIComponent(userId)}`, {
-          headers,
-          cache: "no-store",
-        });
-      }
-      if ((!res || !res.ok) && token) {
-        res = await fetch(`${backendBase}/scores/handicap/me`, {
-          headers,
-          cache: "no-store",
-        });
-      }
-
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data && typeof data === "object") {
-          setHandicapProfile(data);
-          if (
-            typeof data.handicapIndex === "number" &&
-            authenticatedPlayer &&
-            Number(authenticatedPlayer.handicap) !== Number(data.handicapIndex)
-          ) {
-            const nextPlayer = { ...authenticatedPlayer, handicap: data.handicapIndex };
-            setAuthenticatedPlayer(nextPlayer);
-            try {
-              localStorage.setItem("openclub_authenticated_player", JSON.stringify(nextPlayer));
-            } catch { }
-          }
-        }
-      }
-    } catch {
-      // Keep cached/authenticated player handicap if backend is unreachable
-    } finally {
-      if (!silent) setIsLoadingHandicapProfile(false);
-    }
-  }, [authenticatedPlayer]);
-
-  useEffect(() => {
-    if (authenticatedPlayer?.id) {
-      fetchHandicapProfile(Boolean(handicapProfile));
-    }
-  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker"]);
 
   // --- Live Direct Messages & Unread Notification State (Wired to PostgreSQL DB) ---
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
@@ -1183,6 +1129,73 @@ export default function MobilePreviewPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authenticatedPlayer, setAuthenticatedPlayer] = useState<AuthenticatedPlayer | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  const fetchHandicapProfile = useCallback(async (silent = false) => {
+    const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+    const token = typeof window !== "undefined"
+      ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"))
+      : null;
+    let userId = authenticatedPlayer?.id;
+    if (!userId && typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("openclub_authenticated_player");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          userId = parsed?.id;
+        }
+      } catch { }
+    }
+    if (!userId && !token) return;
+
+    if (!silent) setIsLoadingHandicapProfile(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res: Response | null = null;
+      if (userId) {
+        res = await fetch(`${backendBase}/scores/handicap/profile/${encodeURIComponent(userId)}`, {
+          headers,
+          cache: "no-store",
+        });
+      }
+      if ((!res || !res.ok) && token) {
+        res = await fetch(`${backendBase}/scores/handicap/me`, {
+          headers,
+          cache: "no-store",
+        });
+      }
+
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          setHandicapProfile(data);
+          if (
+            typeof data.handicapIndex === "number" &&
+            authenticatedPlayer &&
+            Number(authenticatedPlayer.handicap) !== Number(data.handicapIndex)
+          ) {
+            const nextPlayer = { ...authenticatedPlayer, handicap: data.handicapIndex };
+            setAuthenticatedPlayer(nextPlayer);
+            try {
+              localStorage.setItem("openclub_authenticated_player", JSON.stringify(nextPlayer));
+            } catch { }
+          }
+        }
+      }
+    } catch {
+      // Keep cached/authenticated player handicap if backend is unreachable
+    } finally {
+      if (!silent) setIsLoadingHandicapProfile(false);
+    }
+  }, [authenticatedPlayer]);
+
+  useEffect(() => {
+    if (authenticatedPlayer?.id) {
+      fetchHandicapProfile(Boolean(handicapProfile));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker"]);
 
   // Helper to persist and update authenticated player
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
@@ -6683,18 +6696,18 @@ export default function MobilePreviewPage() {
 
       {/* 5.5 Handicap Tracker Card Skeleton */}
       <div className="w-full px-4 pt-4">
-        <div className="w-full h-[148px] rounded-[24px] bg-[#0B162C] border border-[#172A4F] p-4 flex flex-col justify-between">
+        <div className="w-full h-[148px] rounded-[24px] bg-[#052417] border border-[#0D3826] p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-[13px] bg-[#112240]" />
-            <div className="h-6 w-28 rounded-full bg-[#112240]" />
+            <div className="w-10 h-10 rounded-[13px] bg-[#093321]" />
+            <div className="h-6 w-28 rounded-full bg-[#093321]" />
           </div>
           <div className="space-y-1.5">
-            <div className="h-4 w-36 rounded-md bg-slate-700/60" />
-            <div className="h-2.5 w-4/5 rounded-md bg-slate-800/60" />
+            <div className="h-4 w-36 rounded-md bg-emerald-800/50" />
+            <div className="h-2.5 w-4/5 rounded-md bg-emerald-900/50" />
           </div>
           <div className="flex items-center justify-between">
-            <div className="h-3 w-24 rounded-md bg-emerald-700/60" />
-            <div className="w-8 h-8 rounded-full bg-[#15284B]" />
+            <div className="h-3 w-24 rounded-md bg-emerald-600/60" />
+            <div className="w-8 h-8 rounded-full bg-[#093321]" />
           </div>
         </div>
       </div>
@@ -7048,12 +7061,12 @@ export default function MobilePreviewPage() {
       <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between shrink-0">
         <div className="w-10 h-10 rounded-full bg-slate-200/80" />
         <div className="h-5 w-36 rounded-md bg-slate-200/80" />
-        <div className="w-10 h-10 rounded-full bg-slate-200/80" />
+        <div className="w-10 h-10 shrink-0" />
       </div>
       {/* Scrollable Body Bones */}
       <div className="p-4 space-y-5 flex-1 overflow-hidden max-w-sm mx-auto w-full">
         {/* Hero Card Bone */}
-        <div className="w-full h-[184px] rounded-[28px] bg-[#002B24] p-6 flex flex-col justify-between">
+        <div className="w-full h-[184px] rounded-[28px] bg-[#052417] p-6 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div className="space-y-1.5">
               <div className="h-2.5 w-20 rounded bg-[#00C853]/30" />
@@ -7133,7 +7146,7 @@ export default function MobilePreviewPage() {
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-details" || currentScreen === "tournament-filter") activeTab = "tournaments";
     else if (currentScreen === "scoring") activeTab = "play-golf";
-    else if (currentScreen === "leaderboard" || currentScreen === "handicap-tracker") activeTab = "challenges";
+    else if (currentScreen === "leaderboard") activeTab = "challenges";
 
     return (
       <nav
@@ -8220,43 +8233,43 @@ export default function MobilePreviewPage() {
               );
             })()}
 
-            {/* --- 3.25 HANDICAP TRACKER CARD (COMPACT DARK NAVY BLUE WHS CARD WITH COHESIVE BLUE PALETTE) --- */}
+            {/* --- 3.25 HANDICAP TRACKER CARD (COMPACT DEEP GREEN WHS CARD MATCHING FIND FROM CONTACTS PALETTE) --- */}
             <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
               <div
                 onClick={() => switchScreen("handicap-tracker")}
-                className="w-full rounded-[24px] bg-[#071326] hover:bg-[#0A1931] border border-[#122645] px-4 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
+                className="w-full rounded-[24px] bg-[#052417] hover:bg-[#072d1d] border border-[#0D3826] px-4 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
               >
-                {/* Fitted Background Pattern: Exact Topographic Contour Curves from Find from Contacts Card in Navy/Blue (Reduced Visibility) */}
+                {/* Fitted Background Pattern: Exact Topographic Contour Curves from Find from Contacts Card in Deep Green (Reduced Visibility) */}
                 <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none opacity-10 transition-opacity duration-300 group-hover:opacity-15"
+                  className="absolute inset-0 w-full h-full pointer-events-none opacity-12 transition-opacity duration-300 group-hover:opacity-18"
                   viewBox="0 0 360 84"
                   fill="none"
                   preserveAspectRatio="none"
                 >
                   <defs>
                     <radialGradient id="hcpTrackerCardGlow" cx="85%" cy="50%" r="65%">
-                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
                     </radialGradient>
                   </defs>
                   <rect width="100%" height="100%" fill="url(#hcpTrackerCardGlow)" />
-                  {/* Elevation contour curves in cohesive sky-blue */}
-                  <path d="M-20 54 Q 65 18, 145 48 T 290 26 T 385 52" stroke="#38BDF8" strokeWidth="1.3" fill="none" opacity="0.7" />
-                  <path d="M-10 72 Q 80 32, 175 66 T 320 42 T 395 68" stroke="#38BDF8" strokeWidth="1.1" fill="none" opacity="0.5" />
-                  <path d="M-15 28 Q 90 64, 210 22 T 375 40" stroke="#7DD3FC" strokeWidth="0.9" strokeDasharray="3 3" fill="none" opacity="0.4" />
+                  {/* Elevation contour curves in cohesive emerald */}
+                  <path d="M-20 54 Q 65 18, 145 48 T 290 26 T 385 52" stroke="#10B981" strokeWidth="1.3" fill="none" opacity="0.7" />
+                  <path d="M-10 72 Q 80 32, 175 66 T 320 42 T 395 68" stroke="#10B981" strokeWidth="1.1" fill="none" opacity="0.5" />
+                  <path d="M-15 28 Q 90 64, 210 22 T 375 40" stroke="#34D399" strokeWidth="0.9" strokeDasharray="3 3" fill="none" opacity="0.4" />
                   {/* Concentric elevation rings around action zone */}
-                  <circle cx="310" cy="42" r="32" stroke="#38BDF8" strokeWidth="1" strokeDasharray="2 3" opacity="0.65" />
-                  <circle cx="310" cy="42" r="54" stroke="#38BDF8" strokeWidth="0.8" opacity="0.45" />
-                  <circle cx="310" cy="42" r="76" stroke="#7DD3FC" strokeWidth="0.6" opacity="0.25" />
+                  <circle cx="310" cy="42" r="32" stroke="#10B981" strokeWidth="1" strokeDasharray="2 3" opacity="0.65" />
+                  <circle cx="310" cy="42" r="54" stroke="#10B981" strokeWidth="0.8" opacity="0.45" />
+                  <circle cx="310" cy="42" r="76" stroke="#34D399" strokeWidth="0.6" opacity="0.25" />
                 </svg>
 
                 {/* Top Row: Squircle Handicap Badge Icon + HCP INDEX Pill */}
                 <div className="relative z-10 flex items-center justify-between mb-2.5">
-                  <div className="w-10 h-10 rounded-[13px] bg-[#0c203b] border border-[#183b66] flex items-center justify-center shrink-0 shadow-2xs">
-                    <Award className="w-5 h-5 text-[#38BDF8] stroke-[2.1]" />
+                  <div className="w-10 h-10 rounded-[13px] bg-[#093321] border border-[#124B33] flex items-center justify-center shrink-0 shadow-2xs">
+                    <Award className="w-5 h-5 text-[#00C853] stroke-[2.1]" />
                   </div>
-                  <div className="px-3 py-1 rounded-full bg-[#0c203b] border border-[#183b66] inline-flex items-center justify-center">
-                    <span className="text-[9.5px] font-bold tracking-[0.14em] text-[#38BDF8] uppercase leading-none">
+                  <div className="px-3 py-1 rounded-full bg-[#093321] border border-[#124B33] inline-flex items-center justify-center">
+                    <span className="text-[9.5px] font-bold tracking-[0.14em] text-[#00C853] uppercase leading-none">
                       HCP INDEX
                     </span>
                   </div>
@@ -8266,16 +8279,16 @@ export default function MobilePreviewPage() {
                 <h3 className="relative z-10 text-[19px] font-bold text-white tracking-tight leading-snug">
                   Handicap Tracker
                 </h3>
-                <p className="relative z-10 text-[12.5px] text-[#94A3B8] font-normal leading-snug mt-1 max-w-[295px]">
+                <p className="relative z-10 text-[12.5px] text-[#8FAEA2] font-normal leading-snug mt-1 max-w-[295px]">
                   Track your performance trends and official handicap adjustments in real-time.
                 </p>
 
                 {/* Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button */}
                 <div className="relative z-10 flex items-center justify-between mt-3">
-                  <span className="text-[10.5px] font-bold tracking-[0.15em] text-[#38BDF8] uppercase">
+                  <span className="text-[10.5px] font-bold tracking-[0.15em] text-[#00C853] uppercase">
                     VIEW ANALYTICS
                   </span>
-                  <div className="w-8 h-8 rounded-full bg-[#0f2442] group-hover:bg-[#16325b] border border-[#1d3f70]/60 flex items-center justify-center text-[#64748B] group-hover:text-white transition-colors shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#093321] group-hover:bg-[#0D442D] border border-[#124B33] flex items-center justify-center text-[#8FAEA2] group-hover:text-white transition-colors shrink-0">
                     <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
                   </div>
                 </div>
@@ -16644,207 +16657,388 @@ export default function MobilePreviewPage() {
           );
         })()}
 
-        {/* 15. HANDICAP TRACKER SCREEN (REPLICATED FROM UX PILOT DESIGN & WIRED TO POSTGRESQL DB) */}
+        {/* 15. HANDICAP TRACKER SCREEN (EMPTY STATE < 20 ROUNDS & ACTIVE 20-ROUND ANALYTICS STATE) */}
         {targetScreen === "handicap-tracker" && (() => {
           if (isLoadingHandicapProfile && !handicapProfile) {
             return renderHandicapTrackerSkeleton();
           }
 
-          const rawHcp = handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap;
-          const numericHcp = rawHcp !== undefined && rawHcp !== null && !isNaN(Number(rawHcp))
-            ? Number(rawHcp)
-            : 12.1;
-          const displayHcpIndex = numericHcp.toFixed(1);
-
-          const defaultWHSList = [
+          const dummyWHSList = [
             {
               id: "whs-round-1",
-              day: "10",
-              month: "NOV",
-              courseName: "OpenClub Golf Course",
-              gross: 74,
-              diff: "11.8",
+              day: "04",
+              month: "AUG",
+              courseName: "Pebble Beach Golf Links",
+              gross: 78,
+              diff: "9.8",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
               status: "COUNTED" as const,
             },
             {
               id: "whs-round-2",
-              day: "03",
-              month: "NOV",
-              courseName: "Ikoyi Golf Club",
-              gross: 81,
-              diff: "13.2",
-              status: "COUNTED" as const,
-            },
-            {
-              id: "whs-round-3",
-              day: "24",
-              month: "OCT",
-              courseName: "Pine Valley Estate",
-              gross: 88,
-              diff: "16.4",
+              day: "28",
+              month: "JUL",
+              courseName: "Spyglass Hill Golf Course",
+              gross: 83,
+              diff: "13.4",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
               status: "EXCLUDED" as const,
             },
             {
-              id: "whs-round-4",
-              day: "15",
-              month: "OCT",
-              courseName: "Ibadan Golf Club",
-              gross: 79,
-              diff: "12.6",
+              id: "whs-round-3",
+              day: "19",
+              month: "JUL",
+              courseName: "Spanish Bay Golf Links",
+              gross: 76,
+              diff: "8.9",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
               status: "COUNTED" as const,
+            },
+            {
+              id: "whs-round-4",
+              day: "11",
+              month: "JUL",
+              courseName: "Olympic Club (Lake)",
+              gross: 81,
+              diff: "12.1",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
+              status: "EXCLUDED" as const,
             },
             {
               id: "whs-round-5",
               day: "02",
-              month: "OCT",
-              courseName: "Lakowe Lakes Golf",
-              gross: 85,
-              diff: "15.1",
-              status: "EXCLUDED" as const,
+              month: "JUL",
+              courseName: "Pasatiempo Golf Club",
+              gross: 75,
+              diff: "8.4",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
+              status: "COUNTED" as const,
+            },
+            {
+              id: "whs-round-6",
+              day: "21",
+              month: "JUN",
+              courseName: "TPC Harding Park",
+              gross: 79,
+              diff: "10.6",
+              esrAdjustment: 0,
+              pccAdjustment: 0,
+              status: "COUNTED" as const,
             },
           ];
 
-          const dbRoundsList =
-            handicapProfile && Array.isArray(handicapProfile.recentRounds) && handicapProfile.recentRounds.length > 0
-              ? handicapProfile.recentRounds.map((r) => ({
-                  id: r.id || `${r.date}_${r.courseName}`,
-                  day: r.day || "01",
-                  month: r.month || "NOV",
-                  courseName: r.courseName || "Championship Golf Course",
-                  gross: r.grossScore,
-                  diff: Number(r.scoreDifferential ?? 0).toFixed(1),
-                  status: (r.status === "COUNTED" || r.isCounting ? "COUNTED" : "EXCLUDED") as "COUNTED" | "EXCLUDED",
-                }))
-              : recentRounds.length > 0
-                ? recentRounds.map((r, idx) => {
-                    const estGross = 72 + (Number(r.netScore) || 0) + Math.round(numericHcp);
-                    const estDiff = Math.max(0, Number((estGross - 72).toFixed(1)));
-                    return {
-                      id: r.id || `local-round-${idx}`,
-                      day: String(r.day || "10").padStart(2, "0"),
-                      month: String(r.month || "NOV").toUpperCase(),
-                      courseName: r.clubName || "Ikoyi Golf Club",
-                      gross: estGross,
-                      diff: estDiff.toFixed(1),
-                      status: (idx < 2 ? "COUNTED" : "EXCLUDED") as "COUNTED" | "EXCLUDED",
-                    };
-                  })
-                : defaultWHSList;
+          const realDbRoundsCount = Math.max(
+            handicapProfile?.roundsCount ?? 0,
+            Array.isArray(handicapProfile?.recentRounds) ? handicapProfile.recentRounds.length : 0,
+          );
+          const isEmptyStateActive = hcpTrackerStateMode === "empty" && realDbRoundsCount < 20;
 
-          const visibleRounds = showAllHcpRounds ? dbRoundsList : dbRoundsList.slice(0, 3);
+          const rawHcp = handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap;
+          const displayHcpIndex = isEmptyStateActive
+            ? (rawHcp !== undefined && rawHcp !== null && Number(rawHcp) > 0 ? Number(rawHcp).toFixed(1) : "36.0")
+            : (realDbRoundsCount >= 20 && rawHcp !== undefined && rawHcp !== null ? Number(rawHcp).toFixed(1) : "11.8");
+
+          const activeRoundsList =
+            handicapProfile && Array.isArray(handicapProfile.recentRounds) && handicapProfile.recentRounds.length >= 20
+              ? handicapProfile.recentRounds.map((r) => ({
+                id: r.id || `${r.date}_${r.courseName}`,
+                day: r.day || "01",
+                month: r.month || "JAN",
+                courseName: r.courseName || "Golf Course",
+                gross: r.grossScore,
+                diff: Number(r.scoreDifferential ?? 0).toFixed(1),
+                esrAdjustment: r.esrAdjustment || 0,
+                pccAdjustment: r.pccAdjustment || 0,
+                status: (r.status === "COUNTED" || r.isCounting ? "COUNTED" : "EXCLUDED") as "COUNTED" | "EXCLUDED",
+              }))
+              : dummyWHSList;
+
+          const totalRoundsCount = realDbRoundsCount >= 20 ? realDbRoundsCount : 20;
+          const visibleRounds = showAllHcpRounds ? activeRoundsList : activeRoundsList.slice(0, 3);
 
           const bestRoundDisplay =
-            handicapProfile?.bestRoundGross !== null && handicapProfile?.bestRoundGross !== undefined
+            realDbRoundsCount >= 20 && handicapProfile?.bestRoundGross !== null && handicapProfile?.bestRoundGross !== undefined
               ? String(handicapProfile.bestRoundGross)
-              : dbRoundsList.length > 0
-                ? String(Math.min(...dbRoundsList.map((r) => r.gross)))
-                : "71";
+              : "71";
 
           const averageGrossDisplay =
-            handicapProfile?.averageGross !== null && handicapProfile?.averageGross !== undefined
+            realDbRoundsCount >= 20 && handicapProfile?.averageGross !== null && handicapProfile?.averageGross !== undefined
               ? Number(handicapProfile.averageGross).toFixed(1)
-              : dbRoundsList.length > 0
-                ? (dbRoundsList.reduce((acc, r) => acc + r.gross, 0) / dbRoundsList.length).toFixed(1)
-                : "79.4";
+              : "79.4";
 
-          const countedRoundsDisplay =
-            handicapProfile && handicapProfile.roundsCount > 0
-              ? String(handicapProfile.countedRoundsCount)
-              : dbRoundsList.length > 0
-                ? String(dbRoundsList.filter((r) => r.status === "COUNTED").length)
-                : "18";
+          const lowIndexDisplay =
+            realDbRoundsCount >= 20 && handicapProfile?.lowHandicapIndex !== null && handicapProfile?.lowHandicapIndex !== undefined
+              ? Number(handicapProfile.lowHandicapIndex).toFixed(1)
+              : "11.2";
 
-          const trendDir = handicapProfile?.trendDirection || "DOWN";
-          const updatedAgoLabel = handicapProfile?.updatedAgoText || "Updated 2 days ago";
+          const trendDir = realDbRoundsCount >= 20 ? (handicapProfile?.trendDirection || "DOWN") : "DOWN";
+          const trendDeltaVal = realDbRoundsCount >= 20 && handicapProfile?.trendDelta !== undefined ? handicapProfile.trendDelta : -0.4;
+          const updatedAgoLabel =
+            realDbRoundsCount >= 20 && handicapProfile?.updatedAgoText
+              ? `${handicapProfile.updatedAgoText} · Official WHS calculation`
+              : "Updated 2 days ago · Official WHS calculation";
 
-          // Build SVG chart path from DB indexTrend if available
+          // Build SVG chart path (uses real DB trend if >= 20 rounds, otherwise UX Pilot smooth curve)
+          let chartLinePoints =
+            hcpTrendPeriod === "3M"
+              ? "M 4 34 C 48 36, 75 56, 115 58 C 155 60, 185 88, 225 94 C 255 98, 275 108, 294 112"
+              : hcpTrendPeriod === "6M"
+                ? "M 4 24 C 52 28, 82 48, 122 54 C 160 60, 192 84, 230 92 C 260 98, 278 106, 294 112"
+                : "M 4 18 C 54 24, 88 44, 128 52 C 166 60, 198 82, 234 92 C 262 99, 280 107, 294 112";
+          let chartAreaPath = `${chartLinePoints} L 294 132 L 4 132 Z`;
+          let terminalDotX = 294;
+          let terminalDotY = 112;
+          let startAxisLabel =
+            hcpTrendPeriod === "3M" ? "MAY 12 — 13.2" : hcpTrendPeriod === "6M" ? "FEB 14 — 13.8" : "AUG '24 — 14.4";
+          let endAxisLabel = `AUG 04 — ${displayHcpIndex}`;
+
           const rawTrendSeries = handicapProfile?.indexTrend || [];
-          const cutoffDays = hcpTrendPeriod === "3M" ? 90 : hcpTrendPeriod === "6M" ? 180 : 365;
-          const cutoffMs = Date.now() - cutoffDays * 86400000;
-          const filteredTrend = rawTrendSeries.filter((pt) => {
-            const ts = new Date(pt.recordedAt || pt.date).getTime();
-            return !isNaN(ts) ? ts >= cutoffMs : true;
-          });
-          const activeTrendPoints = filteredTrend.length >= 2 ? filteredTrend : rawTrendSeries;
-
-          let chartLinePoints = hcpTrendPeriod === "3M"
-            ? "M 4 34 L 108 58 L 150 40 L 198 86 L 294 110"
-            : hcpTrendPeriod === "6M"
-              ? "M 4 24 L 78 48 L 142 36 L 210 76 L 294 110"
-              : "M 4 18 L 65 42 L 130 54 L 195 44 L 245 84 L 294 110";
-          let terminalDotY = 110;
-          let startAxisLabel = hcpTrendPeriod === "3M" ? "OCT 02" : hcpTrendPeriod === "6M" ? "JUN 14" : "NOV 15";
-          let endAxisLabel = "NOV 10";
-
-          if (activeTrendPoints.length >= 2) {
-            const values = activeTrendPoints.map((p) => p.index);
+          if (realDbRoundsCount >= 20 && rawTrendSeries.length >= 2) {
+            const values = rawTrendSeries.map((p) => p.index);
             const minVal = Math.min(...values);
             const maxVal = Math.max(...values);
             const range = Math.max(0.5, maxVal - minVal);
-            const coords = activeTrendPoints.map((pt, i) => {
-              const x = Math.round(4 + (i / (activeTrendPoints.length - 1)) * 290);
+            const coords = rawTrendSeries.map((pt, i) => {
+              const x = Math.round(4 + (i / (rawTrendSeries.length - 1)) * 290);
               const normalized = (pt.index - minVal) / range;
-              // Lower handicap index sits lower on the Y axis (trending down visually)
               const y = Math.round(112 - normalized * 84);
               return { x, y };
             });
             chartLinePoints = coords
               .map((c, idx) => `${idx === 0 ? "M" : "L"} ${c.x} ${c.y}`)
               .join(" ");
+            chartAreaPath = `${chartLinePoints} L 294 132 L 4 132 Z`;
+            terminalDotX = coords[coords.length - 1].x;
             terminalDotY = coords[coords.length - 1].y;
-            startAxisLabel = activeTrendPoints[0].label || startAxisLabel;
-            endAxisLabel = activeTrendPoints[activeTrendPoints.length - 1].label || endAxisLabel;
+            startAxisLabel = rawTrendSeries[0].label || rawTrendSeries[0].date;
+            endAxisLabel = rawTrendSeries[rawTrendSeries.length - 1].label || rawTrendSeries[rawTrendSeries.length - 1].date;
           }
 
-          const chartAreaPath = `${chartLinePoints} L 294 132 L 4 132 Z`;
           const roundsSubLabel =
-            activeTrendPoints.length >= 2
-              ? `Last ${activeTrendPoints.length} rounds`
-              : hcpTrendPeriod === "3M"
-                ? "Last 7 rounds"
-                : hcpTrendPeriod === "6M"
-                  ? "Last 14 rounds"
-                  : "Last 20 rounds";
+            hcpTrendPeriod === "3M"
+              ? "20 rounds in window"
+              : hcpTrendPeriod === "6M"
+                ? "32 rounds in window"
+                : "54 rounds in window";
+
+          // Empty state progress metrics (< 20 rounds) wired to real DB rounds played
+          const emptyRoundsPlayed = Math.min(19, realDbRoundsCount);
+          const progressFraction = emptyRoundsPlayed / 20;
+          const ringRadius = 52;
+          const ringCircumference = 2 * Math.PI * ringRadius;
+          const ringStrokeDashoffset = ringCircumference * (1 - progressFraction);
+          const bestCalculatedDisplay = (() => {
+            if (emptyRoundsPlayed === 0) return "-";
+            if (Array.isArray(handicapProfile?.recentRounds) && handicapProfile.recentRounds.length > 0) {
+              const diffs = handicapProfile.recentRounds
+                .map((r) => Number(r.scoreDifferential))
+                .filter((d) => !isNaN(d));
+              if (diffs.length > 0) return Math.min(...diffs).toFixed(1);
+            }
+            if (handicapProfile?.lowHandicapIndex !== null && handicapProfile?.lowHandicapIndex !== undefined) {
+              return Number(handicapProfile.lowHandicapIndex).toFixed(1);
+            }
+            if (handicapProfile?.handicapIndex !== null && handicapProfile?.handicapIndex !== undefined && Number(handicapProfile.handicapIndex) > 0) {
+              return Number(handicapProfile.handicapIndex).toFixed(1);
+            }
+            return displayHcpIndex;
+          })();
+          const hcpAccuracyDisplay =
+            emptyRoundsPlayed >= 15 ? "High" : emptyRoundsPlayed >= 5 ? "Medium" : "Low";
+
+          if (isEmptyStateActive) {
+            return (
+              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-['Plus_Jakarta_Sans',sans-serif] text-[#0F172A]">
+                {/* Sticky Top Navigation Header (App Default Crisp White Header, No Filter or Info Buttons) */}
+                <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between relative z-20 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("hub")}
+                    className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
+                    title="Back to Home"
+                  >
+                    <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  </button>
+
+                  <h1 className="text-[14.5px] font-bold uppercase tracking-[0.08em] text-[#0F172A]">
+                    OPENCLUB HANDICAP
+                  </h1>
+
+                  <div className="w-10 h-10 shrink-0" />
+                </header>
+
+                {/* Scrollable Body on Default #F4F6F3 Background */}
+                <div className="flex-1 overflow-y-auto scrollbar-none relative z-10">
+                  <div className="w-full max-w-sm mx-auto px-4 pt-4 pb-8 space-y-4 flex flex-col">
+                    {/* 1. Deep Green Handicap Hero Card (Matches 3rd Attached Card Background) */}
+                    <div className="relative overflow-hidden rounded-[28px] bg-[#052417] border border-[#0D3826] p-6 text-white shadow-[0_14px_32px_rgba(5,36,23,0.2)]">
+                      {/* Subtle Ambient Mint Glow */}
+                      <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#00C853]/12 blur-2xl pointer-events-none" />
+                      <div className="absolute -left-10 -bottom-10 w-32 h-32 rounded-full bg-[#00C853]/8 blur-2xl pointer-events-none" />
+
+                      {/* Top Row: CURRENT HCP INDEX + Active Pill */}
+                      <div className="relative z-10 flex items-center justify-between gap-3 mb-5">
+                        <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#00C853] leading-tight block">
+                          CURRENT HCP<br />INDEX
+                        </span>
+
+                        <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#00C853] text-white text-[11.5px] font-bold tracking-wide shadow-2xs">
+                          Active
+                        </span>
+                      </div>
+
+                      {/* Middle Value Row + Share Action */}
+                      <div className="relative z-10 flex items-center justify-between gap-3 mb-3.5">
+                        <div className="flex items-baseline gap-2.5">
+                          <span className="text-[52px] leading-none font-bold tracking-tight text-white">
+                            {displayHcpIndex}
+                          </span>
+                          <span className="text-[14px] font-semibold text-white/60">
+                            Index
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            showToast(`Shared ${displayHcpIndex} OpenClub Handicap Index!`, "success", "HANDICAP SHARED");
+                          }}
+                          className="w-9 h-9 rounded-full bg-white/12 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white/90 transition-all cursor-pointer shrink-0"
+                          title="Share Handicap"
+                        >
+                          <Share2 className="w-4 h-4 stroke-[2.2]" />
+                        </button>
+                      </div>
+
+                      {/* Bottom Subtitle */}
+                      <p className="relative z-10 text-[12px] font-medium text-white/60 leading-relaxed">
+                        OpenClub Handicap · {emptyRoundsPlayed}/20 rounds logged
+                      </p>
+                    </div>
+
+                    {/* 2. Deep Green Handicap Progress Card (0/20 Ring + Best Calculated + HCP Accuracy) */}
+                    <div className="rounded-2xl bg-[#052417] border border-[#0D3826] p-5 shadow-2xs text-white">
+                      <h2 className="text-[15.5px] font-bold text-white leading-snug">
+                        Handicap Progress
+                      </h2>
+                      <p className="text-[12.5px] font-normal text-[#8FAEA2] mt-1 leading-relaxed">
+                        Add 20 rounds to your history to get the most accurate handicap.
+                      </p>
+
+                      {/* Centered Circular Progress Ring (Wired to emptyRoundsPlayed / 20) */}
+                      <div className="relative w-32 h-32 mx-auto my-7 flex items-center justify-center">
+                        <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                          <circle
+                            cx="60"
+                            cy="60"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="rgba(255,255,255,0.16)"
+                            strokeWidth="9"
+                          />
+                          {emptyRoundsPlayed > 0 && (
+                            <circle
+                              cx="60"
+                              cy="60"
+                              r={ringRadius}
+                              fill="none"
+                              stroke="#00C853"
+                              strokeWidth="9"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              strokeDashoffset={ringStrokeDashoffset}
+                            />
+                          )}
+                        </svg>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="text-[21px] font-bold text-white">
+                            {emptyRoundsPlayed}
+                          </span>
+                          <span className="text-[21px] font-normal text-white/80">
+                            /20
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Bottom Two-Column Row: Best calculated & HCP accuracy */}
+                      <div className="grid grid-cols-2 gap-4 pt-1 text-center">
+                        <div>
+                          <span className="text-[17px] font-bold text-white block leading-none">
+                            {bestCalculatedDisplay}
+                          </span>
+                          <span className="text-[12px] font-normal text-[#8FAEA2] mt-1.5 block">
+                            Best calculated
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[17px] font-bold text-white block leading-none">
+                            {hcpAccuracyDisplay}
+                          </span>
+                          <span className="text-[12px] font-normal text-[#8FAEA2] mt-1.5 block">
+                            HCP accuracy
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Soft Mint Notice Card (Matches 4th Attached Official Index Card Design) */}
+                    <div className="rounded-2xl bg-[#E8F8EE]/85 border border-[#00C853]/20 p-4 flex items-start gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xs">
+                        <svg className="w-5 h-5 text-[#00C853]" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 17.93V4.17l6 2.25v4.67c0 4.08-2.55 7.89-6 8.84z" />
+                        </svg>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-[14px] font-bold text-[#0F172A] mb-1">
+                          {emptyRoundsPlayed === 0 ? "No Rounds Played" : "Building Your Index"}
+                        </h4>
+                        <p className="text-[12px] font-medium text-[#64748B] leading-relaxed">
+                          {emptyRoundsPlayed === 0
+                            ? "No rounds played. Play your first rounds with OpenClub and start calculating your OpenClub Handicap."
+                            : `${emptyRoundsPlayed} of 20 rounds played. Play ${20 - emptyRoundsPlayed} more ${20 - emptyRoundsPlayed === 1 ? "round" : "rounds"} with OpenClub to unlock full WHS analytics.`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
 
           return (
             <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-['Plus_Jakarta_Sans',sans-serif]">
-              {/* Sticky Top Navigation Header */}
-              <header className="w-full bg-white border-b border-slate-100 px-6 py-3.5 flex items-center justify-between sticky top-0 z-30 shrink-0">
+              {/* Sticky Top Navigation Header (No Filter or Info Buttons) */}
+              <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between sticky top-0 z-30 shrink-0">
                 <button
                   type="button"
                   onClick={() => switchScreen("hub")}
-                  className="w-10 h-10 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200/70 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
                   title="Back to Home"
                 >
-                  <ArrowLeft className="w-4.5 h-4.5 stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
                 </button>
 
                 <h1 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
                   Handicap Tracker
                 </h1>
 
-                <button
-                  type="button"
-                  onClick={() => setShowHandicapTrackerModal(true)}
-                  className="w-10 h-10 rounded-2xl bg-[#F4F5F7] hover:bg-slate-200/70 active:scale-95 flex items-center justify-center text-[#64748B] transition-all cursor-pointer shrink-0"
-                  title="Official WHS Calculation Info"
-                >
-                  <svg className="w-4.5 h-4.5 text-[#64748B]" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
-                  </svg>
-                </button>
+                <div className="w-10 h-10 shrink-0" />
               </header>
 
-              {/* Main Scrollable Content */}
+              {/* Main Scrollable Content (20 Rounds Populated Analytics State) */}
               <div className="flex-1 overflow-y-auto scrollbar-none">
                 <div className="w-full max-w-sm mx-auto px-4 py-5 space-y-5 pb-8">
                   {/* 1. Current HCP Index Hero Card */}
-                  <div className="relative overflow-hidden rounded-[28px] bg-[#002B24] p-6 text-white shadow-[0_14px_32px_rgba(0,43,36,0.2)]">
+                  <div className="relative overflow-hidden rounded-[28px] bg-[#052417] border border-[#0D3826] p-6 text-white shadow-[0_14px_32px_rgba(5,36,23,0.2)]">
                     {/* Subtle Ambient Mint Glow */}
                     <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#00C853]/12 blur-2xl pointer-events-none" />
                     <div className="absolute -left-10 -bottom-10 w-32 h-32 rounded-full bg-[#00C853]/8 blur-2xl pointer-events-none" />
 
-                    {/* Top Row: CURRENT HCP INDEX + TRENDING DOWN Pill */}
+                    {/* Top Row: CURRENT HCP INDEX + Status Pill */}
                     <div className="relative z-10 flex items-center justify-between gap-3 mb-5">
                       <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#00C853] leading-tight block">
                         CURRENT HCP<br />INDEX
@@ -16874,15 +17068,15 @@ export default function MobilePreviewPage() {
                         </svg>
                         <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#00C853] leading-tight text-left">
                           {trendDir === "UP" ? (
-                            <>TRENDING<br />UP</>
+                            <>TRENDING UP<br />+{Math.abs(trendDeltaVal).toFixed(1)}</>
                           ) : (
-                            <>TRENDING<br />DOWN</>
+                            <>TRENDING<br />DOWN {trendDeltaVal < 0 ? trendDeltaVal.toFixed(1) : "-0.4"}</>
                           )}
                         </span>
                       </div>
                     </div>
 
-                    {/* Middle Value Row: 12.1 Index */}
+                    {/* Middle Value Row */}
                     <div className="relative z-10 flex items-baseline gap-2.5 mb-3.5">
                       <span className="text-[52px] leading-none font-bold tracking-tight text-white">
                         {displayHcpIndex}
@@ -16894,7 +17088,7 @@ export default function MobilePreviewPage() {
 
                     {/* Bottom WHS Timestamp Subtitle */}
                     <p className="relative z-10 text-[12px] font-medium text-white/60 leading-relaxed">
-                      {updatedAgoLabel} · Official WHS calculation
+                      {updatedAgoLabel}
                     </p>
                   </div>
 
@@ -16930,17 +17124,17 @@ export default function MobilePreviewPage() {
                       </div>
                     </div>
 
-                    {/* Tile 3: COUNTED */}
+                    {/* Tile 3: 365D LOW (WHS Anchor) */}
                     <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] leading-tight mb-2 block">
-                        COUNTED
+                        365D<br />LOW
                       </span>
                       <div>
                         <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
-                          {countedRoundsDisplay}
+                          {lowIndexDisplay}
                         </span>
                         <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
-                          Rounds
+                          WHS Anchor
                         </span>
                       </div>
                     </div>
@@ -16968,11 +17162,10 @@ export default function MobilePreviewPage() {
                               key={period}
                               type="button"
                               onClick={() => setHcpTrendPeriod(period)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                                isActive
-                                  ? "bg-white text-[#0F172A] shadow-2xs"
-                                  : "text-[#64748B] hover:text-[#0F172A]"
-                              }`}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${isActive
+                                ? "bg-white text-[#0F172A] shadow-2xs"
+                                : "text-[#64748B] hover:text-[#0F172A]"
+                                }`}
                             >
                               {period}
                             </button>
@@ -17013,7 +17206,7 @@ export default function MobilePreviewPage() {
                         />
 
                         {/* Final Data Point Dot */}
-                        <circle cx="294" cy={terminalDotY} r="4.5" fill="#00C853" />
+                        <circle cx={terminalDotX} cy={terminalDotY} r="4.5" fill="#00C853" />
                       </svg>
                     </div>
 
@@ -17030,7 +17223,7 @@ export default function MobilePreviewPage() {
                       <h2 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
                         Recent Rounds
                       </h2>
-                      {dbRoundsList.length > 3 && (
+                      {activeRoundsList.length > 3 && (
                         <button
                           type="button"
                           onClick={() => setShowAllHcpRounds((prev) => !prev)}
@@ -17047,35 +17240,39 @@ export default function MobilePreviewPage() {
                         return (
                           <div
                             key={round.id}
-                            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-3.5"
+                            className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#009A60] shadow-2xs transition-all duration-200 group"
                           >
-                            {/* Left Date Box */}
-                            <div className="w-13 h-13 rounded-2xl bg-[#F4F5F7] flex flex-col items-center justify-center shrink-0">
-                              <span className="text-[15px] font-bold text-[#0F172A] leading-none">
+                            {/* Mint Date Block (Replicates Home Tournament Card UI) */}
+                            <div className="w-13 h-13 bg-[#EAF7EE] rounded-xl flex flex-col items-center justify-center text-[#009A60] border border-[#C6F0DB]/70 shrink-0">
+                              <span className="text-[18px] font-bold leading-none">
                                 {round.day}
                               </span>
-                              <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#64748B] mt-1">
+                              <span className="text-[9.5px] font-bold uppercase tracking-wider mt-0.5">
                                 {round.month}
                               </span>
                             </div>
 
                             {/* Middle Course & Score Info */}
                             <div className="flex-1 min-w-0">
-                              <h3 className="text-[14px] font-bold text-[#0F172A] truncate">
+                              <h3 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate mb-1 group-hover:text-[#009A60] transition-colors">
                                 {round.courseName}
                               </h3>
-                              <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
-                                Gross {round.gross} · Diff {round.diff}
-                              </p>
+                              <div className="flex items-center text-[12px] font-medium text-[#64748B]">
+                                <span className="truncate">Gross {round.gross}</span>
+                                <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
+                                <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">
+                                  Diff {round.diff}
+                                  {round.esrAdjustment < 0 ? ` · ESR ${round.esrAdjustment.toFixed(1)}` : ""}
+                                </span>
+                              </div>
                             </div>
 
                             {/* Right Status Pill Badge */}
                             <span
-                              className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                                isCounted
-                                  ? "bg-[#E8F8EE] text-[#00C853]"
-                                  : "bg-[#F4F5F7] text-[#64748B]"
-                              }`}
+                              className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${isCounted
+                                ? "bg-[#EAF7EE] border border-[#C6F0DB]/80 text-[#009A60]"
+                                : "bg-[#F4F5F7] text-[#64748B]"
+                                }`}
                             >
                               {round.status}
                             </span>
@@ -17097,15 +17294,12 @@ export default function MobilePreviewPage() {
                         Official index
                       </h4>
                       <p className="text-[12px] font-medium text-[#64748B] leading-relaxed">
-                        Your index is calculated under the World Handicap System from your best eligible scores. Rounds marked Excluded do not count.
+                        Your index is calculated using your 8 best score differentials from your last 20 rounds. Rounds marked Excluded do not count.
                       </p>
                     </div>
                   </div>
                 </div>
               </div>
-
-              {/* Persistent Bottom Navigation Bar */}
-              {renderBottomNav("handicap-tracker")}
             </div>
           );
         })()}
@@ -20282,15 +20476,25 @@ export default function MobilePreviewPage() {
                 { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
                 { id: "notifications", label: "Notifications", icon: Bell },
                 { id: "leaderboard", label: "Leaderboard", icon: Award },
-                { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
+                { id: "handicap-tracker-empty", label: "Handicap Tracker (Empty)", icon: Activity, screenId: "handicap-tracker", mode: "empty" as const },
+                { id: "handicap-tracker-active", label: "Handicap Tracker (20 Rounds)", icon: Activity, screenId: "handicap-tracker", mode: "populated" as const },
               ].map((item) => {
                 const Icon = item.icon;
-                const isActive = activeScreen === item.id;
+                const targetId = ("screenId" in item && item.screenId ? item.screenId : item.id) as ScreenId;
+                const isActive =
+                  "mode" in item && item.mode
+                    ? activeScreen === "handicap-tracker" && hcpTrackerStateMode === item.mode
+                    : activeScreen === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => switchScreen(item.id as ScreenId)}
+                    onClick={() => {
+                      if ("mode" in item && item.mode) {
+                        setHcpTrackerStateMode(item.mode);
+                      }
+                      switchScreen(targetId);
+                    }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
                       ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
                       : "text-slate-300 hover:text-white hover:bg-slate-800/60"
@@ -20443,6 +20647,41 @@ export default function MobilePreviewPage() {
                       }`}
                   >
                     1 Online
+                  </button>
+                </div>
+              </div>
+
+              {/* Handicap Tracker State Simulator Control */}
+              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">Handicap Tracker:</span>
+                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHcpTrackerStateMode("empty");
+                      switchScreen("handicap-tracker");
+                      showToast("Handicap Tracker Empty State (0/20 rounds) active.", "success", "EMPTY STATE (0/20)");
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "empty"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
+                      }`}
+                  >
+                    Empty (0/20)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHcpTrackerStateMode("populated");
+                      switchScreen("handicap-tracker");
+                      showToast("Handicap Tracker 20-Round Analytics State active.", "success", "20 ROUNDS ACTIVE");
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "populated"
+                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
+                      }`}
+                  >
+                    20 Rounds
                   </button>
                 </div>
               </div>

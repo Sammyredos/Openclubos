@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import '../core/api/api_client.dart';
+import '../widgets/skeleton_loader.dart';
 
 class HandicapTrackerScreen extends StatefulWidget {
   final String handicapIndex;
+  final String? userId;
+  final bool initialPopulatedDemo;
 
   const HandicapTrackerScreen({
     super.key,
-    this.handicapIndex = '12.1',
+    this.handicapIndex = '0.0',
+    this.userId,
+    this.initialPopulatedDemo = false,
   });
 
   @override
@@ -14,196 +21,756 @@ class HandicapTrackerScreen extends StatefulWidget {
 }
 
 class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
+  final ApiClient _apiClient = ApiClient();
+
   String _selectedPeriod = '3M';
   bool _showAllRounds = false;
+  bool _isLoading = true;
+  bool _isPopulatedDemo = false;
+  Map<String, dynamic>? _profileData;
 
-  String get _formattedIndex {
-    final parsed = double.tryParse(widget.handicapIndex);
-    if (parsed == null) return '12.1';
-    if (parsed == 12.0) return '12.1';
-    return parsed.toStringAsFixed(1);
-  }
-
-  final List<Map<String, dynamic>> _whsRounds = const [
+  static const List<Map<String, dynamic>> _dummyWhsRounds = [
     {
-      'day': '10',
-      'month': 'NOV',
-      'courseName': 'OpenClub Golf Course',
-      'gross': 74,
-      'diff': '11.8',
+      'day': '18',
+      'month': 'JUL',
+      'courseName': 'Pebble Beach Golf Links',
+      'gross': 71,
+      'diff': '10.8',
+      'esrAdjustment': 0.0,
+      'status': 'COUNTED',
+    },
+    {
+      'day': '11',
+      'month': 'JUL',
+      'courseName': 'Spyglass Hill Golf Course',
+      'gross': 78,
+      'diff': '11.4',
+      'esrAdjustment': 0.0,
       'status': 'COUNTED',
     },
     {
       'day': '03',
-      'month': 'NOV',
-      'courseName': 'Ikoyi Golf Club',
-      'gross': 81,
-      'diff': '13.2',
-      'status': 'COUNTED',
-    },
-    {
-      'day': '24',
-      'month': 'OCT',
-      'courseName': 'Pine Valley Estate',
-      'gross': 88,
-      'diff': '16.4',
+      'month': 'JUL',
+      'courseName': 'Spanish Bay Golf Links',
+      'gross': 84,
+      'diff': '14.2',
+      'esrAdjustment': 0.0,
       'status': 'EXCLUDED',
     },
     {
+      'day': '24',
+      'month': 'JUN',
+      'courseName': 'Olympic Club (Lake Course)',
+      'gross': 76,
+      'diff': '11.1',
+      'esrAdjustment': 0.0,
+      'status': 'COUNTED',
+    },
+    {
       'day': '15',
-      'month': 'OCT',
-      'courseName': 'Ibadan Golf Club',
+      'month': 'JUN',
+      'courseName': 'Pasatiempo Golf Club',
       'gross': 79,
-      'diff': '12.6',
+      'diff': '12.0',
+      'esrAdjustment': 0.0,
       'status': 'COUNTED',
     },
     {
       'day': '02',
-      'month': 'OCT',
-      'courseName': 'Lakowe Lakes Golf',
-      'gross': 85,
-      'diff': '15.1',
+      'month': 'JUN',
+      'courseName': 'TPC Harding Park',
+      'gross': 82,
+      'diff': '13.6',
+      'esrAdjustment': 0.0,
       'status': 'EXCLUDED',
     },
   ];
 
-  void _showWhsInfoSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
+  @override
+  void initState() {
+    super.initState();
+    _isPopulatedDemo = widget.initialPopulatedDemo;
+    _fetchHandicapProfile();
+  }
+
+  Future<void> _fetchHandicapProfile({bool silent = false}) async {
+    if (!silent && mounted) {
+      setState(() => _isLoading = true);
+    }
+
+    try {
+      String? targetUserId = widget.userId;
+      if (targetUserId == null || targetUserId.isEmpty) {
+        if (Hive.isBoxOpen('auth_box')) {
+          final box = Hive.box('auth_box');
+          final userMap = box.get('user');
+          if (userMap is Map && userMap['id'] != null) {
+            targetUserId = userMap['id'].toString();
+          }
+        }
+      }
+
+      Map<String, dynamic>? fetched;
+      try {
+        final meRes = await _apiClient.dio.get('/scores/handicap/me');
+        if (meRes.statusCode == 200 && meRes.data is Map) {
+          fetched = Map<String, dynamic>.from(meRes.data as Map);
+        }
+      } catch (_) {}
+
+      if (fetched == null && targetUserId != null && targetUserId.isNotEmpty) {
+        try {
+          final profRes = await _apiClient.dio.get('/scores/handicap/profile/$targetUserId');
+          if (profRes.statusCode == 200 && profRes.data is Map) {
+            fetched = Map<String, dynamic>.from(profRes.data as Map);
+          }
+        } catch (_) {}
+      }
+
+      if (mounted && fetched != null) {
+        setState(() {
+          _profileData = fetched;
+          _isLoading = false;
+        });
+        return;
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  bool get _isEmptyState => !_hasMinimumTwentyRounds && !_isPopulatedDemo;
+
+  String get _formattedIndex {
+    final dbIdx = _profileData?['handicapIndex'];
+    if (dbIdx != null) {
+      final parsedDb = double.tryParse(dbIdx.toString());
+      if (parsedDb != null && parsedDb > 0) return parsedDb.toStringAsFixed(1);
+    }
+    final parsed = double.tryParse(widget.handicapIndex);
+    if (parsed != null && parsed > 0) return parsed.toStringAsFixed(1);
+    return _isEmptyState ? '36.0' : '11.8';
+  }
+
+  List<Map<String, dynamic>> get _activeRounds {
+    final raw = _profileData?['recentRounds'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.map<Map<String, dynamic>>((r) {
+        final map = r is Map ? r : const {};
+        final diffVal = double.tryParse((map['scoreDifferential'] ?? 0).toString()) ?? 0.0;
+        final esrVal = double.tryParse((map['esrAdjustment'] ?? 0).toString()) ?? 0.0;
+        final isCounted = map['status'] == 'COUNTED' || map['isCounting'] == true;
+        return {
+          'day': (map['day'] ?? '01').toString(),
+          'month': (map['month'] ?? 'JAN').toString(),
+          'courseName': (map['courseName'] ?? 'Golf Course').toString(),
+          'gross': map['grossScore'] ?? 72,
+          'diff': diffVal.toStringAsFixed(1),
+          'esrAdjustment': esrVal,
+          'status': isCounted ? 'COUNTED' : 'EXCLUDED',
+        };
+      }).toList();
+    }
+    if (_isPopulatedDemo) {
+      return _dummyWhsRounds;
+    }
+    return const [];
+  }
+
+  bool get _hasPlayedRounds => _activeRounds.isNotEmpty;
+
+  int get _totalRoundsCount {
+    final profileRounds =
+        int.tryParse((_profileData?['roundsCount'] ?? 0).toString()) ?? 0;
+    final actual = profileRounds > _activeRounds.length
+        ? profileRounds
+        : _activeRounds.length;
+    if (_isPopulatedDemo && actual < 20) return 20;
+    return actual;
+  }
+
+  bool get _hasMinimumTwentyRounds {
+    final profileRounds =
+        int.tryParse((_profileData?['roundsCount'] ?? 0).toString()) ?? 0;
+    return profileRounds >= 20;
+  }
+
+  String get _bestRoundDisplay {
+    final best = _profileData?['bestRoundGross'];
+    if (best != null) return best.toString();
+    final rounds = _activeRounds;
+    if (rounds.isNotEmpty) {
+      final minGross = rounds
+          .map((r) => int.tryParse(r['gross'].toString()) ?? 72)
+          .reduce((a, b) => a < b ? a : b);
+      return minGross.toString();
+    }
+    return '71';
+  }
+
+  String get _averageGrossDisplay {
+    final avg = _profileData?['averageGross'];
+    if (avg != null) {
+      final parsed = double.tryParse(avg.toString());
+      if (parsed != null) return parsed.toStringAsFixed(1);
+    }
+    if (_isPopulatedDemo && (_profileData?['recentRounds'] as List?)?.isEmpty != false) {
+      return '79.4';
+    }
+    final rounds = _activeRounds;
+    if (rounds.isNotEmpty) {
+      final sum = rounds
+          .map((r) => double.tryParse(r['gross'].toString()) ?? 72.0)
+          .reduce((a, b) => a + b);
+      return (sum / rounds.length).toStringAsFixed(1);
+    }
+    return '79.4';
+  }
+
+  String get _countedRoundsDisplay {
+    final counted = _profileData?['countedRoundsCount'];
+    if (counted != null && int.tryParse(counted.toString()) != null && int.parse(counted.toString()) > 0) {
+      return counted.toString();
+    }
+    if (_isPopulatedDemo) return '8';
+    if (_hasPlayedRounds) {
+      return _activeRounds.where((r) => r['status'] == 'COUNTED').length.toString();
+    }
+    return '8';
+  }
+
+  String get _trendDirection {
+    if (_isPopulatedDemo && (_profileData?['trendDirection'] == null)) return 'DOWN';
+    if (!_hasPlayedRounds) return 'ESTABLISHING';
+    return (_profileData?['trendDirection'] ?? 'DOWN').toString();
+  }
+
+  String get _updatedAgoText {
+    if (_isPopulatedDemo && (_profileData?['updatedAgoText'] == null)) {
+      return 'Updated 2 days ago';
+    }
+    if (!_hasPlayedRounds) {
+      return 'Establishing ($_totalRoundsCount/20 rounds)';
+    }
+    return (_profileData?['updatedAgoText'] ?? 'Updated 2 days ago').toString();
+  }
+
+  List<Map<String, dynamic>> get _filteredTrendSeries {
+    final raw = _profileData?['indexTrend'];
+    if (raw is List && raw.isNotEmpty) {
+      final all = raw.map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final cutoffDays = _selectedPeriod == '3M' ? 90 : _selectedPeriod == '6M' ? 180 : 365;
+      final cutoff = DateTime.now().subtract(Duration(days: cutoffDays));
+      final filtered = all.where((pt) {
+        final dtStr = (pt['recordedAt'] ?? pt['date'] ?? '').toString();
+        final dt = DateTime.tryParse(dtStr);
+        return dt != null ? dt.isAfter(cutoff) : true;
+      }).toList();
+      return filtered.isNotEmpty ? filtered : all;
+    }
+    if (_isPopulatedDemo) {
+      if (_selectedPeriod == '6M') {
+        return const [
+          {'label': 'FEB 02', 'index': 13.8},
+          {'label': 'MAR 14', 'index': 13.4},
+          {'label': 'APR 22', 'index': 13.1},
+          {'label': 'MAY 19', 'index': 12.6},
+          {'label': 'JUN 18', 'index': 12.2},
+          {'label': 'TODAY', 'index': 11.8},
+        ];
+      }
+      if (_selectedPeriod == '1Y') {
+        return const [
+          {'label': 'AUG 10', 'index': 14.4},
+          {'label': 'OCT 25', 'index': 13.9},
+          {'label': 'JAN 12', 'index': 13.5},
+          {'label': 'APR 05', 'index': 12.9},
+          {'label': 'JUN 15', 'index': 12.3},
+          {'label': 'TODAY', 'index': 11.8},
+        ];
+      }
+      return const [
+        {'label': 'MAY 12', 'index': 13.2},
+        {'label': 'MAY 28', 'index': 12.9},
+        {'label': 'JUN 11', 'index': 12.6},
+        {'label': 'JUN 24', 'index': 12.3},
+        {'label': 'JUL 08', 'index': 12.1},
+        {'label': 'TODAY', 'index': 11.8},
+      ];
+    }
+    return const [];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading && _profileData == null) {
+      return const HandicapTrackerSkeleton();
+    }
+
+    final rounds = _activeRounds;
+    final visibleRounds = _showAllRounds ? rounds : rounds.take(3).toList();
+    final trendPoints = _filteredTrendSeries;
+    final trendValues = trendPoints
+        .map((pt) => double.tryParse((pt['index'] ?? 0).toString()) ?? 0.0)
+        .toList();
+
+    final roundsSubtitle = trendPoints.isNotEmpty
+        ? '${trendPoints.length} ${trendPoints.length == 1 ? 'round' : 'rounds'} in window'
+        : '0 rounds recorded';
+    final startAxisLabel = trendPoints.isNotEmpty
+        ? (trendPoints.first['label'] ?? trendPoints.first['date'] ?? '').toString()
+        : '';
+    final endAxisLabel = trendPoints.length >= 2
+        ? (trendPoints.last['label'] ?? trendPoints.last['date'] ?? '').toString()
+        : trendPoints.length == 1
+            ? 'TODAY'
+            : '';
+
+    final lowIndex = _profileData?['lowHandicapIndex'];
+    final esrApplied = _profileData?['esrApplied'] == true;
+    final esrAdj = _profileData?['esrAdjustment'] ?? 0;
+    final softCapApplied = _profileData?['softCapApplied'] == true;
+    final hardCapApplied = _profileData?['hardCapApplied'] == true;
+
+    if (_isEmptyState) {
+      final emptyRoundsCount = _totalRoundsCount.clamp(0, 19);
+      final progressFraction = emptyRoundsCount / 20.0;
+      String bestCalculated = '-';
+      if (emptyRoundsCount > 0) {
+        final rawRounds = _profileData?['recentRounds'];
+        if (rawRounds is List && rawRounds.isNotEmpty) {
+          final diffs = rawRounds
+              .map((r) => r is Map ? double.tryParse((r['scoreDifferential'] ?? '').toString()) : null)
+              .whereType<double>()
+              .toList();
+          if (diffs.isNotEmpty) {
+            bestCalculated = diffs.reduce((a, b) => a < b ? a : b).toStringAsFixed(1);
+          }
+        }
+        if (bestCalculated == '-') {
+          bestCalculated = _formattedIndex;
+        }
+      }
+      final hcpAccuracy = emptyRoundsCount >= 15
+          ? 'High'
+          : emptyRoundsCount >= 5
+              ? 'Medium'
+              : 'Low';
+
+      return Scaffold(
+        backgroundColor: const Color(0xFFF4F6F3),
+        body: SafeArea(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Container(
-                width: 76,
-                height: 76,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFC6F0DB)),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.workspace_premium_rounded,
-                    size: 32,
-                    color: Color(0xFF009A60),
-                  ),
-                ),
-              ),
-              Text(
-                '$_formattedIndex HCP',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFC6F0DB)),
-                ),
-                child: Text(
-                  'Official WHS Handicap Index',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF009A60),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+              // Sticky Top Navigation Header (App Default Crisp White Header, No Filter or Info Buttons)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5FAF6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE1EFE5)),
-                ),
-                child: Text(
-                  'Your Handicap Index is calculated from the lowest 8 of your most recent 20 score differentials, protected by Net Double Bogey and WHS Soft/Hard Caps.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF475569),
-                    height: 1.45,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF009A60),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x0D000000),
+                                  blurRadius: 2,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.arrow_back_rounded,
+                                size: 20,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Handicap',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F172A),
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(width: 40, height: 40),
+                      ],
                     ),
                   ),
-                  child: Text(
-                    'Done',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                ),
+              ),
+
+              Expanded(
+                child: RefreshIndicator(
+                  color: const Color(0xFF00C853),
+                  onRefresh: () => _fetchHandicapProfile(silent: true),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // 1. Deep Green Handicap Hero Card (Matches 3rd Attached Card Background)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF052417),
+                                  borderRadius: BorderRadius.circular(28),
+                                  border: Border.all(color: const Color(0xFF0D3826)),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF052417).withOpacity(0.20),
+                                      blurRadius: 32,
+                                      offset: const Offset(0, 14),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'CURRENT HCP\nINDEX',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.2,
+                                        height: 1.25,
+                                        color: const Color(0xFF00C853),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                                          textBaseline: TextBaseline.alphabetic,
+                                          children: [
+                                            Text(
+                                              _formattedIndex,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 52,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                                letterSpacing: -1.2,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              'Index',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white.withOpacity(0.60),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        GestureDetector(
+                                          onTap: () {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                backgroundColor: const Color(0xFF052417),
+                                                content: Text(
+                                                  'OpenClub Handicap $_formattedIndex ready to share.',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          child: Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withOpacity(0.12),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: Colors.white.withOpacity(0.18),
+                                              ),
+                                            ),
+                                            child: const Center(
+                                              child: Icon(
+                                                Icons.ios_share_rounded,
+                                                size: 16,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Text(
+                                      'OpenClub Handicap',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white.withOpacity(0.60),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // 2. Emerald Handicap Progress Card (Uses Active Pill Color #00C853)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(22),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00C853),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFF00A846)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Handicap Progress',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Add 20 rounds to your history to get the most accurate handicap.',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white.withOpacity(0.88),
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 28),
+
+                                    // Circular 0/20 Progress Ring (Wired to emptyRoundsCount / 20)
+                                    Center(
+                                      child: SizedBox(
+                                        width: 120,
+                                        height: 120,
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            SizedBox(
+                                              width: 120,
+                                              height: 120,
+                                              child: CircularProgressIndicator(
+                                                value: progressFraction > 0 ? progressFraction : 0.0,
+                                                strokeWidth: 10,
+                                                backgroundColor: Colors.white.withOpacity(0.28),
+                                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                                  Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                            RichText(
+                                              text: TextSpan(
+                                                children: [
+                                                  TextSpan(
+                                                    text: '$emptyRoundsCount',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 22,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                  TextSpan(
+                                                    text: '/20',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 20,
+                                                      fontWeight: FontWeight.w500,
+                                                      color: Colors.white.withOpacity(0.85),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 28),
+
+                                    // Bottom 2 Columns: Best calculated | HCP accuracy
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            children: [
+                                              Text(
+                                                bestCalculated,
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Best calculated',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Colors.white.withOpacity(0.82),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Column(
+                                            children: [
+                                              Text(
+                                                hcpAccuracy,
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'HCP accuracy',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Colors.white.withOpacity(0.82),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // 3. Soft Mint Empty Notice Card (Matches 4th Attached Official Index Card Design)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE8F8EE).withOpacity(0.85),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: const Color(0xFF00C853).withOpacity(0.20),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(14),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.04),
+                                            blurRadius: 4,
+                                            offset: const Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Center(
+                                        child: Icon(
+                                          Icons.flag_rounded,
+                                          size: 20,
+                                          color: Color(0xFF00C853),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            emptyRoundsCount == 0 ? 'Get Started' : 'Building Your Index',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: const Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            emptyRoundsCount == 0
+                                                ? 'Play your first rounds with OpenClub to start calculating your OpenClub Handicap.'
+                                                : '$emptyRoundsCount of 20 rounds played. Play ${20 - emptyRoundsCount} more ${20 - emptyRoundsCount == 1 ? 'round' : 'rounds'} with OpenClub to unlock full handicap analytics.',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: const Color(0xFF64748B),
+                                              height: 1.45,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final visibleRounds = _showAllRounds ? _whsRounds : _whsRounds.take(3).toList();
-    final roundsSubtitle = _selectedPeriod == '3M'
-        ? 'Last 7 rounds'
-        : _selectedPeriod == '6M'
-            ? 'Last 14 rounds'
-            : 'Last 20 rounds';
-    final startAxisLabel = _selectedPeriod == '3M'
-        ? 'OCT 02'
-        : _selectedPeriod == '6M'
-            ? 'JUN 14'
-            : 'NOV 15';
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F3),
       body: SafeArea(
         child: Column(
           children: [
-            // Sticky Top Navigation Header
+            // Sticky Top Navigation Header (No Filter or Info Buttons)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -225,8 +792,16 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF4F5F7),
-                            borderRadius: BorderRadius.circular(14),
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x0D000000),
+                                blurRadius: 2,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
                           ),
                           child: const Center(
                             child: Icon(
@@ -238,7 +813,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                         ),
                       ),
                       Text(
-                        'Handicap Tracker',
+                        'Handicap',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -246,540 +821,669 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
                           letterSpacing: -0.3,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: _showWhsInfoSheet,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF4F5F7),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.info_rounded,
-                              size: 20,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                      ),
+                      const SizedBox(width: 40, height: 40),
                     ],
                   ),
                 ),
               ),
             ),
 
-            // Main Scrollable Body
+            // Main Scrollable Body with Pull-to-Refresh
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 1. Current HCP Index Hero Card
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF002B24),
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF002B24).withOpacity(0.20),
-                                  blurRadius: 32,
-                                  offset: const Offset(0, 14),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Top Row: CURRENT HCP INDEX + TRENDING DOWN Pill
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'CURRENT HCP\nINDEX',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.2,
-                                        height: 1.25,
-                                        color: const Color(0xFF00C853),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF00C853).withOpacity(0.15),
-                                        borderRadius: BorderRadius.circular(24),
-                                        border: Border.all(
-                                          color: const Color(0xFF00C853).withOpacity(0.25),
+              child: RefreshIndicator(
+                color: const Color(0xFF00C853),
+                onRefresh: () => _fetchHandicapProfile(silent: true),
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                                  // 1. Current HCP Index Hero Card
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(24),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF002B24),
+                                      borderRadius: BorderRadius.circular(28),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF002B24).withOpacity(0.20),
+                                          blurRadius: 32,
+                                          offset: const Offset(0, 14),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.trending_down_rounded,
-                                            size: 15,
-                                            color: Color(0xFF00C853),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'TRENDING\nDOWN',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.8,
-                                              height: 1.15,
-                                              color: const Color(0xFF00C853),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Middle Value Row: 12.1 Index
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
-                                  children: [
-                                    Text(
-                                      _formattedIndex,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 52,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                        letterSpacing: -1.2,
-                                        height: 1.0,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Index',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white.withOpacity(0.60),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-
-                                // Bottom Subtitle
-                                Text(
-                                  'Updated 2 days ago · Official WHS calculation',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withOpacity(0.60),
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-
-                          // 2. Three Stat Tiles Row
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildStatTile(
-                                  label: 'BEST\nROUND',
-                                  value: '71',
-                                  subLabel: 'Gross',
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildStatTile(
-                                  label: 'AVERAGE\n',
-                                  value: '79.4',
-                                  subLabel: 'Gross',
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildStatTile(
-                                  label: 'COUNTED\n',
-                                  value: '18',
-                                  subLabel: 'Rounds',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-
-                          // 3. Index Trend Chart Card
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0).withOpacity(0.85),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.03),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Card Header
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Column(
+                                    child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          'Index Trend',
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF0F172A),
-                                            letterSpacing: -0.2,
-                                          ),
+                                        // Top Row: CURRENT HCP INDEX + Status Pill
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              'CURRENT HCP\nINDEX',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 1.2,
+                                                height: 1.25,
+                                                color: const Color(0xFF00C853),
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 6,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF00C853).withOpacity(0.15),
+                                                borderRadius: BorderRadius.circular(24),
+                                                border: Border.all(
+                                                  color: const Color(0xFF00C853).withOpacity(0.25),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    _trendDirection == 'ESTABLISHING'
+                                                        ? Icons.workspace_premium_rounded
+                                                        : _trendDirection == 'UP'
+                                                            ? Icons.trending_up_rounded
+                                                            : Icons.trending_down_rounded,
+                                                    size: 15,
+                                                    color: const Color(0xFF00C853),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    _trendDirection == 'ESTABLISHING'
+                                                        ? 'ESTABLISHING\n$_totalRoundsCount/3 ROUNDS'
+                                                        : _trendDirection == 'UP'
+                                                            ? 'TRENDING\nUP'
+                                                            : _trendDirection == 'DOWN'
+                                                                ? 'TRENDING\nDOWN'
+                                                                : 'STABLE\nINDEX',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 9.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      letterSpacing: 0.8,
+                                                      height: 1.15,
+                                                      color: const Color(0xFF00C853),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 2),
+                                        const SizedBox(height: 20),
+
+                                        // Middle Value Row
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                                          textBaseline: TextBaseline.alphabetic,
+                                          children: [
+                                            Text(
+                                              _formattedIndex,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 52,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                                letterSpacing: -1.2,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              'Index',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white.withOpacity(0.60),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+
+                                        // Active WHS Regulation Badges
+                                        if ((_hasPlayedRounds && lowIndex != null) ||
+                                            esrApplied ||
+                                            softCapApplied ||
+                                            hardCapApplied) ...[
+                                          const SizedBox(height: 12),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: [
+                                              if (_hasPlayedRounds && lowIndex != null)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 3,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white.withOpacity(0.10),
+                                                    borderRadius: BorderRadius.circular(20),
+                                                    border: Border.all(
+                                                      color: Colors.white.withOpacity(0.16),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    '365D LOW: ${(double.tryParse(lowIndex.toString()) ?? 0.0).toStringAsFixed(1)}',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.white.withOpacity(0.85),
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (esrApplied)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 3,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFF00C853).withOpacity(0.20),
+                                                    borderRadius: BorderRadius.circular(20),
+                                                  ),
+                                                  child: Text(
+                                                    'ESR $esrAdj APPLIED',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: const Color(0xFF00C853),
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (softCapApplied && !hardCapApplied)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 3,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.amber.withOpacity(0.20),
+                                                    borderRadius: BorderRadius.circular(20),
+                                                  ),
+                                                  child: Text(
+                                                    'SOFT CAP (50% BRAKE)',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.amber.shade300,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (hardCapApplied)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 3,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.redAccent.withOpacity(0.20),
+                                                    borderRadius: BorderRadius.circular(20),
+                                                  ),
+                                                  child: Text(
+                                                    'HARD CAP (+5.0 MAX)',
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: Colors.red.shade200,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                        const SizedBox(height: 14),
+
+                                        // Bottom Subtitle
                                         Text(
-                                          roundsSubtitle,
+                                          '$_updatedAgoText · Official calculation',
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
-                                            color: const Color(0xFF64748B),
+                                            color: Colors.white.withOpacity(0.60),
+                                            height: 1.4,
                                           ),
                                         ),
                                       ],
                                     ),
+                                  ),
+                                  const SizedBox(height: 20),
 
-                                    // Segmented Timeframe Toggle (3M | 6M | 1Y)
-                                    Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF4F5F7),
-                                        borderRadius: BorderRadius.circular(12),
+                                  // 2. Three Stat Tiles Row
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildStatTile(
+                                          label: 'BEST\nROUND',
+                                          value: _bestRoundDisplay,
+                                          subLabel: 'Gross',
+                                        ),
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: ['3M', '6M', '1Y'].map((period) {
-                                          final isSelected = _selectedPeriod == period;
-                                          return GestureDetector(
-                                            onTap: () => setState(() => _selectedPeriod = period),
-                                            child: Container(
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _buildStatTile(
+                                          label: 'AVERAGE\n',
+                                          value: _averageGrossDisplay,
+                                          subLabel: 'Gross',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _buildStatTile(
+                                          label: '365D\nLOW',
+                                          value: lowIndex != null
+                                              ? (double.tryParse(lowIndex.toString()) ?? 11.2).toStringAsFixed(1)
+                                              : '11.2',
+                                          subLabel: '365d Anchor',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
+
+                                  // 3. Index Trend Chart Card
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(20),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: const Color(0xFFE2E8F0).withOpacity(0.85),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.03),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        // Card Header
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Index Trend',
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: const Color(0xFF0F172A),
+                                                    letterSpacing: -0.2,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  roundsSubtitle,
+                                                  style: GoogleFonts.plusJakartaSans(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: const Color(0xFF64748B),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+
+                                            // Segmented Timeframe Toggle (3M | 6M | 1Y)
+                                            Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFF4F5F7),
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: ['3M', '6M', '1Y'].map((period) {
+                                                  final isSelected = _selectedPeriod == period;
+                                                  return GestureDetector(
+                                                    onTap: () => setState(() => _selectedPeriod = period),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 4,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: isSelected ? Colors.white : Colors.transparent,
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        boxShadow: isSelected
+                                                            ? [
+                                                                BoxShadow(
+                                                                  color: Colors.black.withOpacity(0.05),
+                                                                  blurRadius: 2,
+                                                                  offset: const Offset(0, 1),
+                                                                ),
+                                                              ]
+                                                            : null,
+                                                      ),
+                                                      child: Text(
+                                                        period,
+                                                        style: GoogleFonts.plusJakartaSans(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: isSelected
+                                                              ? const Color(0xFF0F172A)
+                                                              : const Color(0xFF64748B),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  );
+                                                }).toList(),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+
+                                        // Line Chart Area (Strict DB Data)
+                                        SizedBox(
+                                          height: 140,
+                                          width: double.infinity,
+                                          child: CustomPaint(
+                                            painter: _HcpIndexTrendChartPainter(
+                                              trendValues: trendValues,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+
+                                        // X-Axis Date Labels
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              startAxisLabel,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.8,
+                                                color: const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                            Text(
+                                              endAxisLabel,
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.8,
+                                                color: const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+
+                                  // 4. Recent Rounds Header
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Recent Rounds',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF0F172A),
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                      if (rounds.length > 3)
+                                        GestureDetector(
+                                          onTap: () => setState(() => _showAllRounds = !_showAllRounds),
+                                          child: Text(
+                                            _showAllRounds ? 'SHOW LESS' : 'SEE ALL',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.8,
+                                              color: const Color(0xFF00C853),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 14),
+
+                                  // Recent Rounds List (Replicates Home Tournament Card UI)
+                                  ...visibleRounds.map((round) {
+                                    final isCounted = round['status'] == 'COUNTED';
+                                    final esrVal = (round['esrAdjustment'] as num?)?.toDouble() ?? 0.0;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(14),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: const Color(0xFFE2E8F0).withOpacity(0.90),
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.03),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            // Mint Date Block (Matches Home Tournament Card)
+                                            Container(
+                                              width: 52,
+                                              height: 52,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFEAF7EE),
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: const Color(0xFFC6F0DB).withOpacity(0.7),
+                                                ),
+                                              ),
+                                              child: Column(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    round['day'].toString(),
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 18,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: const Color(0xFF009A60),
+                                                      height: 1.0,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    round['month'].toString(),
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 9.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      letterSpacing: 0.8,
+                                                      color: const Color(0xFF009A60),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 14),
+
+                                            // Course Name & Gross | Diff
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    round['courseName'].toString(),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: GoogleFonts.plusJakartaSans(
+                                                      fontSize: 15,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: const Color(0xFF0F172A),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        'Gross ${round['gross']}',
+                                                        style: GoogleFonts.plusJakartaSans(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w500,
+                                                          color: const Color(0xFF64748B),
+                                                        ),
+                                                      ),
+                                                      Padding(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                                                        child: Text(
+                                                          '|',
+                                                          style: GoogleFonts.plusJakartaSans(
+                                                            fontSize: 12,
+                                                            color: const Color(0xFFCBD5E1),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Flexible(
+                                                        child: Text(
+                                                          'Diff ${round['diff']}${esrVal < 0 ? ' · ESR ${esrVal.toStringAsFixed(1)}' : ''}',
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: GoogleFonts.plusJakartaSans(
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.w600,
+                                                            color: const Color(0xFF009A60),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+
+                                            // Status Pill Badge
+                                            Container(
                                               padding: const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 4,
+                                                horizontal: 12,
+                                                vertical: 6,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: isSelected ? Colors.white : Colors.transparent,
-                                                borderRadius: BorderRadius.circular(8),
-                                                boxShadow: isSelected
-                                                    ? [
-                                                        BoxShadow(
-                                                          color: Colors.black.withOpacity(0.05),
-                                                          blurRadius: 2,
-                                                          offset: const Offset(0, 1),
-                                                        ),
-                                                      ]
+                                                color: isCounted
+                                                    ? const Color(0xFFEAF7EE)
+                                                    : const Color(0xFFF4F5F7),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: isCounted
+                                                    ? Border.all(
+                                                        color: const Color(0xFFC6F0DB).withOpacity(0.8),
+                                                      )
                                                     : null,
                                               ),
                                               child: Text(
-                                                period,
+                                                round['status'].toString(),
                                                 style: GoogleFonts.plusJakartaSans(
-                                                  fontSize: 11,
+                                                  fontSize: 10,
                                                   fontWeight: FontWeight.w700,
-                                                  color: isSelected
-                                                      ? const Color(0xFF0F172A)
+                                                  letterSpacing: 0.8,
+                                                  color: isCounted
+                                                      ? const Color(0xFF009A60)
                                                       : const Color(0xFF64748B),
                                                 ),
                                               ),
                                             ),
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-
-                                // Line Chart Area
-                                SizedBox(
-                                  height: 140,
-                                  width: double.infinity,
-                                  child: CustomPaint(
-                                    painter: _HcpIndexTrendChartPainter(
-                                      period: _selectedPeriod,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-
-                                // X-Axis Date Labels
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      startAxisLabel,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    Text(
-                                      'NOV 10',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-
-                          // 4. Recent Rounds Header
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Recent Rounds',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => setState(() => _showAllRounds = !_showAllRounds),
-                                child: Text(
-                                  _showAllRounds ? 'SHOW LESS' : 'SEE ALL',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.8,
-                                    color: const Color(0xFF00C853),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Recent Rounds List
-                          ...visibleRounds.map((round) {
-                            final isCounted = round['status'] == 'COUNTED';
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFFE2E8F0).withOpacity(0.85),
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.03),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  children: [
-                                    // Date Box
-                                    Container(
-                                      width: 52,
-                                      height: 52,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF4F5F7),
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            round['day'].toString(),
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF0F172A),
-                                              height: 1.0,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            round['month'].toString(),
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.8,
-                                              color: const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-
-                                    // Course Name & Gross/Diff
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            round['courseName'].toString(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF0F172A),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            'Gross ${round['gross']} · Diff ${round['diff']}',
-                                            style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                              color: const Color(0xFF64748B),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-
-                                    // Status Pill Badge
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isCounted
-                                            ? const Color(0xFFE8F8EE)
-                                            : const Color(0xFFF4F5F7),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        round['status'].toString(),
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.8,
-                                          color: isCounted
-                                              ? const Color(0xFF00C853)
-                                              : const Color(0xFF64748B),
+                                          ],
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }),
-                          const SizedBox(height: 8),
+                                    );
+                                  }),
+                                  const SizedBox(height: 8),
 
-                          // 5. Official Index WHS Notice Card
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8F8EE).withOpacity(0.85),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFF00C853).withOpacity(0.20),
-                              ),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.04),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 1),
+                                  // 5. Official Index WHS Notice Card
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE8F8EE).withOpacity(0.85),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: const Color(0xFF00C853).withOpacity(0.20),
                                       ),
-                                    ],
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.shield_rounded,
-                                      size: 20,
-                                      color: Color(0xFF00C853),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(14),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withOpacity(0.04),
+                                                blurRadius: 4,
+                                                offset: const Offset(0, 1),
+                                              ),
+                                            ],
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.shield_rounded,
+                                              size: 20,
+                                              color: Color(0xFF00C853),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Official index',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: const Color(0xFF0F172A),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Your index is calculated using your 8 best score differentials from your last 20 rounds. Rounds marked Excluded do not count.',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: const Color(0xFF64748B),
+                                                  height: 1.45,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Official index',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Your index is calculated under the World Handicap System from your best eligible scores. Rounds marked Excluded do not count.',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: const Color(0xFF64748B),
-                                          height: 1.45,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                                ],
+                        ),
                       ),
                     ),
                   ),
@@ -852,9 +1556,11 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
 }
 
 class _HcpIndexTrendChartPainter extends CustomPainter {
-  final String period;
+  final List<double> trendValues;
 
-  _HcpIndexTrendChartPainter({required this.period});
+  _HcpIndexTrendChartPainter({
+    required this.trendValues,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -868,30 +1574,25 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
     canvas.drawLine(Offset(0, size.height * 0.54), Offset(size.width, size.height * 0.54), gridPaint);
     canvas.drawLine(Offset(0, size.height * 0.94), Offset(size.width, size.height * 0.94), gridPaint);
 
-    final List<Offset> points = period == '3M'
-        ? [
-            Offset(4, size.height * 0.25),
-            Offset(size.width * 0.36, size.height * 0.43),
-            Offset(size.width * 0.50, size.height * 0.29),
-            Offset(size.width * 0.66, size.height * 0.63),
-            Offset(size.width - 6, size.height * 0.81),
-          ]
-        : period == '6M'
-            ? [
-                Offset(4, size.height * 0.18),
-                Offset(size.width * 0.26, size.height * 0.35),
-                Offset(size.width * 0.47, size.height * 0.26),
-                Offset(size.width * 0.70, size.height * 0.56),
-                Offset(size.width - 6, size.height * 0.81),
-              ]
-            : [
-                Offset(4, size.height * 0.13),
-                Offset(size.width * 0.22, size.height * 0.31),
-                Offset(size.width * 0.43, size.height * 0.40),
-                Offset(size.width * 0.65, size.height * 0.32),
-                Offset(size.width * 0.82, size.height * 0.62),
-                Offset(size.width - 6, size.height * 0.81),
-              ];
+    if (trendValues.isEmpty) return;
+
+    List<Offset> points;
+    if (trendValues.length >= 2) {
+      final minVal = trendValues.reduce((a, b) => a < b ? a : b);
+      final maxVal = trendValues.reduce((a, b) => a > b ? a : b);
+      final range = (maxVal - minVal) < 0.5 ? 0.5 : (maxVal - minVal);
+      points = List.generate(trendValues.length, (i) {
+        final x = 4 + (i / (trendValues.length - 1)) * (size.width - 10);
+        final norm = (trendValues[i] - minVal) / range;
+        final y = size.height * (0.82 - norm * 0.62);
+        return Offset(x, y);
+      });
+    } else {
+      points = [
+        Offset(4, size.height * 0.54),
+        Offset(size.width - 6, size.height * 0.54),
+      ];
+    }
 
     final linePath = Path()..moveTo(points.first.dx, points.first.dy);
     for (int i = 1; i < points.length; i++) {
@@ -933,5 +1634,5 @@ class _HcpIndexTrendChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HcpIndexTrendChartPainter oldDelegate) =>
-      oldDelegate.period != period;
+      oldDelegate.trendValues != trendValues;
 }
