@@ -7936,8 +7936,8 @@ export default function MobilePreviewPage() {
                           className={`w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,154,96,0.18)] ${friend.bg || "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white"} flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95`}
                           title={`${friend.name} (${friend.score}) - Tap to view scorecard`}
                         >
-                          {friend.avatar ? (
-                            <img src={friend.avatar} alt={friend.name} className="w-full h-full rounded-full object-cover" />
+                          {(friend as any).avatar ? (
+                            <img src={(friend as any).avatar} alt={friend.name} className="w-full h-full rounded-full object-cover" />
                           ) : (
                             <span className="text-white font-bold text-[14px]">
                               {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
@@ -9449,7 +9449,7 @@ export default function MobilePreviewPage() {
                               <button
                                 type="button"
                                 onClick={() => setTournamentsDisplayLimit((prev) => prev + 5)}
-                                className="w-full py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1"
+                                className={`${isTablet ? "col-span-2" : "w-full"} py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1`}
                               >
                                 <ChevronDown className="w-4 h-4 stroke-[2.5]" />
                                 <span>Show More ({nextEvents.length - tournamentsDisplayLimit} remaining)</span>

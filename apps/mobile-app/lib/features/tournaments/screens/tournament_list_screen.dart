@@ -142,6 +142,8 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
       return true;
     }).toList();
 
+    final isTablet = MediaQuery.of(context).size.width >= 600;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F3),
       appBar: PreferredSize(
@@ -393,12 +395,31 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                       ),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    itemCount: filteredList.length,
-                    itemBuilder: (context, index) {
-                      final tournament = filteredList[index];
-                      final dateBadge = _parseDateBadge(tournament);
+                : isTablet
+                    ? GridView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          mainAxisExtent: 315,
+                        ),
+                        itemCount: filteredList.length,
+                        itemBuilder: (context, index) => _buildCard(context, filteredList[index], index, isTablet: true),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        itemCount: filteredList.length,
+                        itemBuilder: (context, index) => _buildCard(context, filteredList[index], index, isTablet: false),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, dynamic tournament, int index, {bool isTablet = false}) {
+    final dateBadge = _parseDateBadge(tournament);
                       final isLive = tournament['status'] == 'LIVE' || tournament['status'] == 'Live';
                       final isFeatured = tournament['isFeatured'] == true || index == 1;
 
@@ -509,7 +530,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           );
                         },
                         child: Container(
-                          margin: const EdgeInsets.only(bottom: 16),
+                          margin: isTablet ? EdgeInsets.zero : const EdgeInsets.only(bottom: 16),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(24),
@@ -949,11 +970,5 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           ),
                         ),
                       );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
   }
 }
