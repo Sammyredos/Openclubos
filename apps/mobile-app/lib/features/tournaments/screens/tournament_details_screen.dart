@@ -28,15 +28,20 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
 
   Future<void> _loadTournamentDetails() async {
     if (widget.tournament is Map<String, dynamic>) {
-      setState(() {
-        _tournamentData = Map<String, dynamic>.from(widget.tournament as Map);
-        _isLoading = false;
-      });
-      return;
+      final map = widget.tournament as Map<String, dynamic>;
+      if (map['name'] != null && map['name'].toString().isNotEmpty) {
+        setState(() {
+          _tournamentData = Map<String, dynamic>.from(map);
+          _isLoading = false;
+        });
+        return;
+      }
     }
 
-    final id = widget.tournament?.toString();
-    if (id != null && id.isNotEmpty) {
+    final id = widget.tournament is Map
+        ? (widget.tournament['id']?.toString() ?? '')
+        : (widget.tournament?.toString() ?? '');
+    if (id.isNotEmpty) {
       try {
         final res = await _apiClient.dio.get('/tournaments/$id');
         if (mounted) {
@@ -221,10 +226,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 Row(
                                   children: [
                                     GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
                                       onTap: () {
                                         HapticFeedback.lightImpact();
                                         Clipboard.setData(ClipboardData(
-                                          text: 'https://openclubos.com/tournaments/${t['id'] ?? ''}',
+                                          text: '${ApiClient.resolveAppUrl()}/tournaments/${t['id'] ?? ''}',
                                         ));
                                         ScaffoldMessenger.of(context).showSnackBar(
                                           const SnackBar(
@@ -252,6 +258,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     ),
                                     const SizedBox(width: 10),
                                     GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
                                       onTap: () {
                                         HapticFeedback.lightImpact();
                                         setState(() {

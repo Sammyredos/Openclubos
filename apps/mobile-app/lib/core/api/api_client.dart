@@ -15,6 +15,16 @@ class ApiClient {
     return 'http://localhost:3001/api';
   }
 
+  /// Resolves the dynamic application URL without hardcoded domains.
+  static String resolveAppUrl() {
+    return kIsWeb
+        ? Uri.base.origin
+        : const String.fromEnvironment('APP_URL', defaultValue: '')
+            .isNotEmpty
+            ? const String.fromEnvironment('APP_URL')
+            : resolveBaseUrl().replaceAll('/api', '');
+  }
+
   ApiClient()
       : _dio = Dio(BaseOptions(
           baseUrl: resolveBaseUrl(),

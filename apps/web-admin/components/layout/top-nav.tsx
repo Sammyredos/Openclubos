@@ -146,10 +146,15 @@ export function TopNav() {
   return (
     <div className="flex items-center justify-between gap-24 px-8 pt-8 pb-4 w-full bg-transparent">
       <div className="flex flex-col">
-        <div className="justify-start text-openclub-700 text-2xl font-semibold">
+        {pathname === "/super-admin/golf-courses" && (
+          <div className="text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase mb-0.5">
+            CATALOGUE / GOLF COURSES
+          </div>
+        )}
+        <div className="justify-start text-slate-900 text-2xl font-bold tracking-tight">
           {pageTitle}
         </div>
-        {pageDescription && (
+        {pageDescription && pathname !== "/super-admin/golf-courses" && (
           <div className="text-gray-500 text-[13px] font-normal mt-1">
             {pageDescription}
           </div>

@@ -43,6 +43,34 @@ function clearAuthSession() {
   }
 }
 
+export async function registerPlayerRequest(payload: {
+  name: string;
+  email: string;
+  password?: string;
+  phone?: string;
+  handicap?: number;
+  homeClub?: string;
+}): Promise<LoginResponse> {
+  const password = payload.password || `OpenClub@${Math.random().toString(36).slice(-6)}`;
+  const res = await fetch(`${API_BASE}/auth/register`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-client-platform': 'mobile',
+    },
+    body: JSON.stringify({
+      ...payload,
+      password,
+    }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.message || 'Failed to complete golfer registration');
+  }
+  return res.json();
+}
+
 
 export async function handleAuthFailure(res: Response) {
   if (typeof window === 'undefined') return;

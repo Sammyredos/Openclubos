@@ -591,11 +591,11 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                         decoration: BoxDecoration(
                                           color: isFeatured
                                               ? const Color(0xFF064E3B)
-                                              : (isLive ? const Color(0xFF009A60) : const Color(0xFF009A60)),
+                                              : (isLive ? const Color(0xFFDC2626) : const Color(0xFF009A60)),
                                           borderRadius: BorderRadius.circular(8),
                                           border: isFeatured
                                               ? Border.all(color: const Color(0xFF10B981).withOpacity(0.3))
-                                              : null,
+                                              : (isLive ? Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)) : null),
                                         ),
                                         child: Text(
                                           isFeatured
@@ -619,16 +619,19 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
                                             onTap: () {
+                                              HapticFeedback.lightImpact();
                                               final tournId = tournament['id']?.toString() ?? '';
-                                              Clipboard.setData(ClipboardData(
-                                                text: '${ApiClient.resolveBaseUrl().replaceAll('/api', '')}/tournaments/$tournId',
-                                              ));
+                                              final tournName = tournament['name']?.toString() ?? 'Tournament';
+                                              final shareUrl = '${ApiClient.resolveAppUrl()}/tournaments/$tournId';
+                                              Clipboard.setData(ClipboardData(text: shareUrl));
                                               ScaffoldMessenger.of(context).showSnackBar(
                                                 SnackBar(
-                                                  content: Text('${tournament['name'] ?? 'Tournament'} link copied!'),
+                                                  content: Text('$tournName link copied to clipboard!'),
                                                   duration: const Duration(seconds: 2),
                                                   backgroundColor: const Color(0xFF009A60),
+                                                  behavior: SnackBarBehavior.floating,
                                                 ),
                                               );
                                             },

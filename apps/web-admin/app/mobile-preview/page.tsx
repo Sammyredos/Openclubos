@@ -6320,6 +6320,36 @@ export default function MobilePreviewPage() {
     fetchTournamentsFromDatabase(false);
   }, [fetchTournamentsFromDatabase]);
 
+  // Automatically open tournament details screen if ?tournamentId= or ?id= is passed in URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const targetId = params.get("tournamentId") || params.get("id");
+      if (!targetId) return;
+
+      if (liveTournaments.length > 0) {
+        const match = liveTournaments.find(
+          (t) => String(t.id).toLowerCase() === targetId.toLowerCase()
+        );
+        if (match) {
+          openTournamentDetails(match);
+          return;
+        }
+      }
+
+      const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      fetch(`${backendBase}/tournaments/${encodeURIComponent(targetId)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.id) {
+            openTournamentDetails(data);
+          }
+        })
+        .catch(() => {});
+    } catch {}
+  }, [liveTournaments]);
+
   // Load real course holes from database for the active tournament
   useEffect(() => {
     const tournamentId = activeTournament?.id;
@@ -9027,17 +9057,42 @@ export default function MobilePreviewPage() {
                                           <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
                                             <button
                                               type="button"
-                                              onClick={(e) => {
+                                              onClick={async (e) => {
                                                 e.stopPropagation();
                                                 const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
                                                 if (container?.dataset.moved === "true") {
                                                   container.dataset.moved = "false";
                                                   return;
                                                 }
-                                                if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                                  navigator.clipboard.writeText(`${getAppOrigin()}/tournaments/${tournament.id}`).catch(() => { });
+                                                const tournId = tournament.id || "";
+                                                const shareTitle = tournament.name || "Tournament";
+                                                const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
+                                                const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub app!`;
+                                                const origin = typeof window !== "undefined" && window.location.origin ? window.location.origin : getAppOrigin();
+                                                const shareUrl = `${origin}/tournaments/${tournId}`;
+
+                                                if (typeof navigator !== "undefined" && navigator.share) {
+                                                  try {
+                                                    await navigator.share({
+                                                      title: shareTitle,
+                                                      text: shareText,
+                                                      url: shareUrl,
+                                                    });
+                                                    showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
+                                                    return;
+                                                  } catch (err: any) {
+                                                    if (err?.name === "AbortError") return;
+                                                  }
                                                 }
-                                                showToast(`${tournament.name} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
+
+                                                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                                  try {
+                                                    await navigator.clipboard.writeText(shareUrl);
+                                                    showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
+                                                    return;
+                                                  } catch { }
+                                                }
+                                                showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
                                               }}
                                               className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/10 backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all"
                                               title="Share Tournament"
@@ -9287,7 +9342,7 @@ export default function MobilePreviewPage() {
                                           FEATURED
                                         </span>
                                       ) : tournament.status === "Live" ? (
-                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#009A60] text-white shadow-xs inline-flex items-center gap-1.5">
+                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#DC2626] text-white shadow-xs inline-flex items-center gap-1.5 border border-red-500/30">
                                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                                           LIVE NOW
                                         </span>
@@ -9306,12 +9361,37 @@ export default function MobilePreviewPage() {
                                     <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
                                       <button
                                         type="button"
-                                        onClick={(e) => {
+                                        onClick={async (e) => {
                                           e.stopPropagation();
-                                          if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                            navigator.clipboard.writeText(`${getAppOrigin()}/tournaments/${tournament.id}`).catch(() => { });
+                                          const tournId = tournament.id || "";
+                                          const shareTitle = tournament.name || "Tournament";
+                                          const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
+                                          const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub app!`;
+                                          const origin = typeof window !== "undefined" && window.location.origin ? window.location.origin : getAppOrigin();
+                                          const shareUrl = `${origin}/tournaments/${tournId}`;
+
+                                          if (typeof navigator !== "undefined" && navigator.share) {
+                                            try {
+                                              await navigator.share({
+                                                title: shareTitle,
+                                                text: shareText,
+                                                url: shareUrl,
+                                              });
+                                              showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
+                                              return;
+                                            } catch (err: any) {
+                                              if (err?.name === "AbortError") return;
+                                            }
                                           }
-                                          showToast(`${tournament.name} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
+
+                                          if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                            try {
+                                              await navigator.clipboard.writeText(shareUrl);
+                                              showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
+                                              return;
+                                            } catch { }
+                                          }
+                                          showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
                                         }}
                                         className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 active:scale-95 border border-white/10 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all shadow-xs"
                                         title="Share Tournament"
@@ -9449,7 +9529,7 @@ export default function MobilePreviewPage() {
                               <button
                                 type="button"
                                 onClick={() => setTournamentsDisplayLimit((prev) => prev + 5)}
-                                className={`${isTablet ? "col-span-2" : "w-full"} py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1`}
+                                className={`w-full ${isTablet ? "col-span-full" : ""} py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1`}
                               >
                                 <ChevronDown className="w-4 h-4 stroke-[2.5]" />
                                 <span>Show More ({nextEvents.length - tournamentsDisplayLimit} remaining)</span>

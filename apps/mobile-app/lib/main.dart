@@ -90,16 +90,31 @@ class OpenclubApp extends StatelessWidget {
           );
         }
 
-        // Deep link and route resolution for Reset Password
+        // Deep link and route resolution
         final routeUri = Uri.tryParse(settings.name ?? '');
-        if (routeUri != null &&
-            (routeUri.path == '/reset-password' ||
-                routeUri.host == 'reset-password' ||
-                routeUri.scheme == 'openclub')) {
-          final token = routeUri.queryParameters['token'] ?? (settings.arguments as String?);
-          return MaterialPageRoute(
-            builder: (context) => SetNewPasswordScreen(resetToken: token),
-          );
+        if (routeUri != null) {
+          // Deep link resolution for Tournaments (openclub://tournaments/:id or /tournaments/:id)
+          if ((routeUri.scheme == 'openclub' && routeUri.host == 'tournaments') ||
+              (routeUri.pathSegments.isNotEmpty && routeUri.pathSegments[0] == 'tournaments' && routeUri.pathSegments.length >= 2)) {
+            final tournamentId = routeUri.scheme == 'openclub' && routeUri.host == 'tournaments'
+                ? (routeUri.pathSegments.isNotEmpty ? routeUri.pathSegments[0] : (routeUri.queryParameters['id'] ?? ''))
+                : (routeUri.pathSegments.length >= 2 ? routeUri.pathSegments[1] : '');
+            if (tournamentId.isNotEmpty) {
+              return MaterialPageRoute(
+                builder: (context) => TournamentDetailsScreen(tournament: tournamentId),
+              );
+            }
+          }
+
+          // Deep link resolution for Reset Password
+          if (routeUri.path == '/reset-password' ||
+              routeUri.host == 'reset-password' ||
+              (routeUri.scheme == 'openclub' && (routeUri.host == 'reset-password' || routeUri.path == '/reset-password'))) {
+            final token = routeUri.queryParameters['token'] ?? (settings.arguments as String?);
+            return MaterialPageRoute(
+              builder: (context) => SetNewPasswordScreen(resetToken: token),
+            );
+          }
         }
 
         return null;

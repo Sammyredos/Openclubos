@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
@@ -5722,6 +5723,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       Expanded(
                         flex: 7,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () {
                             Navigator.pushNamed(context, '/app/scoring');
                           },
@@ -5762,9 +5764,18 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       Expanded(
                         flex: 3,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () {
+                            HapticFeedback.lightImpact();
+                            final tournId = id.trim().isNotEmpty ? id.trim() : 'ikoyi-open-2024';
+                            final shareUrl = '${ApiClient.resolveAppUrl()}/tournaments/$tournId';
+                            Clipboard.setData(ClipboardData(text: shareUrl));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('$title link copied to clipboard!')),
+                              SnackBar(
+                                content: Text('$title link copied to clipboard!'),
+                                duration: const Duration(seconds: 2),
+                                backgroundColor: const Color(0xFF009A60),
+                              ),
                             );
                           },
                           child: Container(

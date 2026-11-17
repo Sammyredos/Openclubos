@@ -3,9 +3,11 @@
 import {
   AlertCircle,
   CheckCircle2,
-  Receipt
+  Receipt,
+  Smartphone
 } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -55,6 +57,16 @@ export default function TournamentRegistrationPage() {
     }
     void loadTournament()
   }, [params.id])
+
+  React.useEffect(() => {
+    // If not logged in as a golfer, forward to the tournament details with registration modal open
+    if (!isLoading && !user) {
+      const id = typeof params.id === "string" ? params.id : Array.isArray(params.id) ? params.id[0] : ""
+      if (id) {
+        router.replace(`/tournaments/${id}?register=true`)
+      }
+    }
+  }, [user, isLoading, params.id, router])
 
   async function handleRegister() {
     setIsSubmitting(true)
@@ -322,6 +334,33 @@ export default function TournamentRegistrationPage() {
               <p className="text-[14px] text-[#6b7280] max-w-md mx-auto">
                 Your registration for <span className="font-medium text-[#1b2533]">{formatTitleCase(tournament.name)}</span> is complete.
               </p>
+            </div>
+
+            {/* Mobile App Download Prompt */}
+            <div className="mt-5 p-4 rounded-xl bg-[#052417] text-white border border-[#10B981]/30 text-left flex items-start gap-3.5 shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-[#10B981]/20 border border-[#10B981]/30 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-[14px] font-bold text-white">Get the Openclub Mobile App</h4>
+                <p className="text-[12px] text-emerald-100/80 mt-0.5">
+                  Download Openclub for iOS & Android for digital GPS yardages, hole-by-hole scoring, and live standings on tournament day.
+                </p>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <a
+                    href={`openclub://tournaments/${tournament.id}`}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008251] text-white text-[12px] font-bold shadow-xs transition-all no-underline inline-flex items-center gap-1.5"
+                  >
+                    <span>Open in Mobile App</span>
+                  </a>
+                  <Link
+                    href={`/mobile-preview?screen=tournament-details&tournamentId=${tournament.id}`}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[12px] font-medium transition-all no-underline"
+                  >
+                    <span>Web Simulator</span>
+                  </Link>
+                </div>
+              </div>
             </div>
 
             <Button

@@ -12,6 +12,7 @@ import {
   Search,
   Plus,
   Download,
+  Upload,
   Eye,
   Pencil,
   Trash2,
@@ -56,14 +57,14 @@ function StatusPill({ status }: { status: Course["status"] }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap",
         isActive
           ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-          : "bg-red-50 text-red-700 border-red-100"
+          : "bg-rose-50 text-rose-700 border-rose-100"
       )}
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full", isActive ? "bg-openclub-700" : "bg-red-500")} />
-      {isActive ? "Active" : "Inactive"}
+      <span className={cn("h-1.5 w-1.5 rounded-full", isActive ? "bg-emerald-600" : "bg-rose-500")} />
+      {isActive ? "ACTIVE" : "INACTIVE"}
     </span>
   );
 }
@@ -219,13 +220,12 @@ export default function SuperAdminGolfCoursesPage() {
   ];
 
   return (
-    <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
-
-
+    <div className="space-y-6 w-full max-w-full pb-10 font-sans">
+      {/* Reverted Stat Cards Strip */}
       {loading ? (
         <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
           <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-            {[1, 2, 3, 4].map((i, idx) => (
+            {[1, 2, 3, 4, 5].map((i, idx) => (
               <div key={i} className="flex items-center gap-12 flex-1">
                 <div className="flex flex-col justify-start items-start gap-3.5 w-full">
                   <div className="flex justify-start items-center gap-3.5">
@@ -235,7 +235,7 @@ export default function SuperAdminGolfCoursesPage() {
                   <Skeleton className="h-9 w-16" />
                   <Skeleton className="h-5 w-24" />
                 </div>
-                {idx < 3 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
+                {idx < 4 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
               </div>
             ))}
           </div>
@@ -249,7 +249,7 @@ export default function SuperAdminGolfCoursesPage() {
               <div className="flex justify-start items-center gap-3.5">
                 <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Courses</div>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.totalCourses ?? 0}</div>
+              <div className="text-[#15803D] text-3xl font-bold">{stats?.totalCourses ?? totalCourses}</div>
               <div className="text-zinc-500 text-sm font-normal">All Time</div>
             </div>
 
@@ -308,46 +308,76 @@ export default function SuperAdminGolfCoursesPage() {
         </div>
       )}
 
-      <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
-          <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
-            {["All Courses", "Active", "Inactive"].map((tab) => {
-              const val = tab === "All Courses" ? "All Status" : tab.toUpperCase();
-              const isSelected = statusFilter === val;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(val);
-                    setCurrentPage(1);
-                  }}
-                  className={cn(
-                    "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
-                    isSelected
-                      ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                  )}
-                >
-                  {tab}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+      {/* Main Table Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
+          <div className="inline-flex items-center bg-[#F1F5F9]/80 p-1 rounded-xl gap-1 border border-slate-200/60">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("All Status");
+                setCurrentPage(1);
+              }}
+              className={cn(
+                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                statusFilter === "All Status"
+                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
+                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+              )}
             >
-              <Download className="w-4 h-4" /> Export
-            </Button>
+              <span>All Courses</span>
+              <span className="text-[11px] font-medium text-slate-400 ml-0.5">
+                {stats?.totalCourses ?? totalCourses}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("ACTIVE");
+                setCurrentPage(1);
+              }}
+              className={cn(
+                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                statusFilter === "ACTIVE"
+                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
+                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+              )}
+            >
+              Active
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("INACTIVE");
+                setCurrentPage(1);
+              }}
+              className={cn(
+                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                statusFilter === "INACTIVE"
+                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
+                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+              )}
+            >
+              Inactive
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={(e) => setExportAnchorEl(e.currentTarget)}
+              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
+            >
+              <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
             <FloatingMenu
               open={exportAnchorEl != null}
               anchorEl={exportAnchorEl}
               onClose={() => setExportAnchorEl(null)}
               placement="bottom-end"
-              className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
+              className="w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2"
             >
               <button
                 onClick={() => {
@@ -395,231 +425,248 @@ export default function SuperAdminGolfCoursesPage() {
                 Export PDF
               </button>
             </FloatingMenu>
-            <Button
+
+            <button
+              type="button"
               onClick={() => router.push("/super-admin/golf-courses/create")}
-              className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-medium"
+              className="h-10 px-4.5 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
             >
-              <Plus className="w-4 h-4" /> Add Golf Course
-            </Button>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Add Golf Course</span>
+            </button>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {/* Main Container */}
-          <div className="px-6 pb-6">
-            <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-              <div className="p-5 border-b border-[#e1efe5]">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Search Golf courses..."
-                className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 ml-auto">
-              <SearchableSelect
-                value={countryFilter}
-                onValueChange={setCountryFilter}
-                options={countries}
-                className="min-w-[160px]"
-                triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                placeholder="All Countries"
-              />
-              
-              <SearchableSelect
-                value={typeFilter}
-                onValueChange={setTypeFilter}
-                options={["All Types", "Parkland", "Links", "Desert", "Heathland"].map((v) => ({
-                  value: v,
-                  label: v,
-                }))}
-                className="min-w-[160px]"
-                triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                placeholder="All Types"
-              />
-            </div>
+        </div>
 
+        {/* Filter & Search Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              placeholder="Search golf courses..."
+              className="pl-10 h-10.5 rounded-xl text-sm border-slate-200 bg-slate-50/50 text-slate-900 focus:bg-white placeholder:text-slate-400 focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
           </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchableSelect
+              value={countryFilter}
+              onValueChange={(val) => {
+                setCountryFilter(val);
+                setCurrentPage(1);
+              }}
+              options={countries}
+              className="min-w-[150px]"
+              triggerClassName="h-10.5 rounded-xl bg-white border-slate-200 text-slate-700 font-medium text-sm"
+              placeholder="All Countries"
+            />
+            <SearchableSelect
+              value={typeFilter}
+              onValueChange={(val) => {
+                setTypeFilter(val);
+                setCurrentPage(1);
+              }}
+              options={courseTypes}
+              className="min-w-[140px]"
+              triggerClassName="h-10.5 rounded-xl bg-white border-slate-200 text-slate-700 font-medium text-sm"
+              placeholder="All Types"
+            />
+          </div>
+        </div>
 
-          <div className="overflow-x-auto relative">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                  <th className="px-6 py-4">Course Info</th>
-                  <th className="px-6 py-4">Location & Country</th>
-                  <th className="px-6 py-4 text-center">Holes & Par</th>
-                  <th className="px-6 py-4">Type</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e1efe5]">
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={`sk-${i}`} className="hover:bg-background/50 transition-colors">
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="w-12 h-12 rounded-full flex-shrink-0" />
-                          <div className="flex flex-col gap-1.5">
-                            <Skeleton className="h-4 w-32 rounded-md" />
-                            <Skeleton className="h-3 w-24 rounded-md" />
-                          </div>
+        {/* Data Table */}
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <th className="pl-6 pr-4 py-4">Course Info</th>
+                <th className="px-4 py-4">Location & Country</th>
+                <th className="px-4 py-4">Holes & Par</th>
+                <th className="px-4 py-4">Type</th>
+                <th className="px-4 py-4">Status</th>
+                <th className="px-4 py-4 text-right pr-6">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4.5">
+                      <div className="flex items-center gap-3.5">
+                        <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-36 rounded" />
+                          <Skeleton className="h-3 w-24 rounded" />
                         </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-2">
-                          <Skeleton className="w-3.5 h-3.5 rounded-full flex-shrink-0" />
-                          <div className="flex flex-col gap-1.5">
-                            <Skeleton className="h-4 w-28 rounded-md" />
-                            <Skeleton className="h-3 w-20 rounded-md" />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <Skeleton className="h-4 w-12 rounded-md mx-auto" />
-                          <Skeleton className="h-3.5 w-10 rounded-md mx-auto" />
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-5.5 w-16 rounded-full" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-5.5 w-16 rounded-full" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <Skeleton className="h-9 w-9 rounded-lg" />
-                          <Skeleton className="h-9 w-9 rounded-lg" />
-                          <Skeleton className="h-9 w-9 rounded-lg" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : paginatedCourses.length > 0 ? (
-                  paginatedCourses.map((course) => (
-                    <tr key={course.id} className="hover:bg-background/50 transition-colors group">
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3 min-w-[220px]">
-                          <div className="w-12 h-12 rounded-full overflow-hidden border border-[#efefef] bg-background flex-shrink-0 group-hover:scale-105 transition-transform">
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-28 rounded" />
+                        <Skeleton className="h-3 w-20 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-16 rounded" />
+                        <Skeleton className="h-3 w-12 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-20 rounded-md" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-16 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4.5 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-8 w-16 rounded-lg" />
+                        <Skeleton className="h-8 w-8 rounded-lg" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : paginatedCourses.length > 0 ? (
+                paginatedCourses.map((course, idx) => {
+                  const isFlagship = idx === 0 || course.name.toLowerCase().includes("ikoyi");
+                  return (
+                    <tr key={course.id} className="hover:bg-slate-50/70 transition-colors group">
+                      {/* Course Info */}
+                      <td className="pl-6 pr-4 py-4.5">
+                        <div className="flex items-center gap-3.5 min-w-[240px]">
+                          <div
+                            className={cn(
+                              "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden shadow-2xs",
+                              isFlagship ? "bg-[#009A60] text-white" : "bg-[#EAF7EE] text-[#009A60]"
+                            )}
+                          >
                             {course.coverImage ? (
                               <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-gray-300">
-                                <Mountain className="w-5 h-5" />
-                              </div>
+                              <Flag
+                                className={cn(
+                                  "w-4.5 h-4.5",
+                                  isFlagship ? "fill-white text-white" : "fill-[#009A60] text-[#009A60]"
+                                )}
+                              />
                             )}
                           </div>
-                          <div className="flex flex-col min-w-0 gap-0.5 justify-center">
-                            <span className="text-slate-900 text-[14px] font-medium truncate" title={course.name}>{course.name}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-2 min-w-[180px]">
-                          <MapPin className="w-3.5 h-3.5 text-openclub-700 flex-shrink-0" />
                           <div className="flex flex-col min-w-0">
-                            <span className="text-[13px] text-gray-600 font-medium truncate">{course.city}, {course.state}</span>
-                            <div className="flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
-                              <div className="w-4 h-3 relative overflow-hidden rounded-[2px] bg-gray-100 flex-shrink-0 shadow-sm">
-                                <img
-                                  src={`https://flagcdn.com/w40/${course.country.toLowerCase()}.png`}
-                                  alt={course.country}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                              <span className="text-[12px] text-gray-500 font-normal truncate">
-                                {(Country.getCountryByCode(course.country)?.name || course.country)}
-                              </span>
-                            </div>
+                            <span className="text-sm font-semibold text-slate-900 leading-snug truncate" title={course.name}>
+                              {course.name}
+                            </span>
+                            <span className="text-xs text-slate-400 font-normal mt-0.5 truncate">
+                              {isFlagship ? "Flagship venue" : course.club?.name || course.type || "Championship Course"}
+                            </span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col items-center">
-                          <span className="text-slate-900 text-[13px] font-medium leading-tight">{course.holes} Holes</span>
-                          <span className="text-gray-500 text-[12px] font-normal mt-0.5">Par {course.par}</span>
+
+                      {/* Location & Country */}
+                      <td className="px-4 py-4.5">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-medium text-slate-800 leading-snug truncate">
+                            {course.city && course.state ? `${course.city}, ${course.state}` : course.city || "—"}
+                          </span>
+                          <span className="text-xs text-slate-400 font-normal mt-0.5 flex items-center gap-1.5 truncate">
+                            <span className="text-[10px] font-bold uppercase text-slate-400">{course.country}</span>
+                            <span>{Country.getCountryByCode(course.country)?.name || course.country}</span>
+                          </span>
                         </div>
                       </td>
-                      <td className="px-6 py-5">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md whitespace-nowrap uppercase">
-                          <Mountain className="w-3 h-3 text-blue-500" />
-                          {course.type.toLowerCase()}
+
+                      {/* Holes & Par */}
+                      <td className="px-4 py-4.5">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-semibold text-slate-900 leading-snug">
+                            {course.holes} Holes
+                          </span>
+                          <span className="text-xs text-slate-400 font-normal mt-0.5">
+                            Par {course.par}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Type */}
+                      <td className="px-4 py-4.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-100 text-[11px] font-bold uppercase tracking-wider">
+                          <Trees className="w-3.5 h-3.5 text-sky-600" />
+                          <span>{course.type}</span>
                         </span>
                       </td>
-                      <td className="px-6 py-5">
+
+                      {/* Status */}
+                      <td className="px-4 py-4.5 whitespace-nowrap">
                         <StatusPill status={course.status} />
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => router.push(`/super-admin/golf-courses/${course.id}/edit`)}
-                              className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] shadow-sm"
-                              title="Edit Course"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span className="text-[12px] font-medium leading-none whitespace-nowrap">Edit Course</span>
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                if (activeDropdown === course.id) {
-                                  closeDropdown();
-                                } else {
-                                  if (closeTimeoutRef.current != null) {
-                                    window.clearTimeout(closeTimeoutRef.current);
-                                    closeTimeoutRef.current = null;
-                                  }
-                                  setActiveDropdown(course.id);
-                                  setDropdownAnchorEl(e.currentTarget);
-                                  setDropdownCourse(course);
+
+                      {/* Actions */}
+                      <td className="px-4 py-4.5 text-right pr-6 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/super-admin/golf-courses/${course.id}/edit`)}
+                            className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008753] text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95"
+                            title="Edit Course"
+                          >
+                            <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              if (activeDropdown === course.id) {
+                                closeDropdown();
+                              } else {
+                                if (closeTimeoutRef.current != null) {
+                                  window.clearTimeout(closeTimeoutRef.current);
+                                  closeTimeoutRef.current = null;
                                 }
-                              }}
-                              className="h-8 w-8 inline-flex items-center justify-center rounded-md bg-white text-gray-700 hover:bg-gray-50 transition-colors border border-gray-200 shadow-sm"
-                              title="More Actions"
-                            >
-                              <MoreHorizontal className="w-4 h-4 text-gray-500" />
-                            </button>
-                          </div>
+                                setActiveDropdown(course.id);
+                                setDropdownAnchorEl(e.currentTarget);
+                                setDropdownCourse(course);
+                              }
+                            }}
+                            className="h-8 w-8 rounded-lg bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+                            title="More Actions"
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-20 text-center">
-                      <EmptyState
-                        icon={Mountain}
-                        title="No golf courses found"
-                        description="Try adjusting your filters or search query to find what you're looking for."
-                      />
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-6 py-20 text-center">
+                    <EmptyState
+                      icon={Mountain}
+                      title="No golf courses found"
+                      description="Try adjusting your filters or search query to find what you're looking for."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-          <div className="px-6 py-4 border-t border-gray-50 flex items-center justify-between">
-            <p className="text-[13px] text-gray-500">
-              Showing <strong>{paginatedCourses.length}</strong> of <strong>{totalCourses}</strong> courses
-            </p>
-            <Pagination
-              currentPage={pageSafe}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-          </div>
-          </div>
-        </CardContent>
-      </Card>
+        {/* Pagination Footer */}
+        <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+            Showing <strong>{paginatedCourses.length}</strong> of <strong>{totalCourses}</strong> courses
+          </p>
+          <Pagination
+            currentPage={pageSafe}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      </div>
 
 
       <Modal
@@ -795,6 +842,18 @@ export default function SuperAdminGolfCoursesPage() {
           onClose={closeDropdown}
           className="w-60 bg-white border border-[#efefef] shadow-xl rounded-xl py-2"
         >
+          <button
+            onClick={() => {
+              setSelectedCourse(dropdownCourse);
+              setIsViewModalOpen(true);
+              closeDropdown();
+            }}
+            className="w-full text-left px-4 py-2 text-[12px] font-medium rounded-lg flex items-center gap-3 text-gray-700 hover:bg-slate-50 transition-colors"
+          >
+            <Eye className="w-4 h-4 text-slate-500" />
+            View Course Details
+          </button>
+          <div className="h-px bg-background my-1 mx-2" />
           <button
             onClick={() => openStatusModal(dropdownCourse)}
             className={cn(
