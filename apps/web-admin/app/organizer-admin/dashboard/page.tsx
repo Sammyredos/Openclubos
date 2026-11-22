@@ -27,6 +27,11 @@ import {
   Search,
   SlidersHorizontal,
   AlertTriangle,
+  UserPlus,
+  Clock,
+  Ban,
+  Trash2,
+  Download,
 } from "lucide-react";
 import {
   LineChart,
@@ -480,10 +485,10 @@ export default function OrganizerAdminDashboard() {
                             <Link
                               href={`/organizer-admin/tournaments/${t.id}`}
                               className="px-3.5 py-2 flex items-center gap-2 hover:bg-black/10 transition-colors text-white no-underline cursor-pointer"
-                              title="Manage Tournament"
+                              title="Manage"
                             >
                               <Settings className="w-3.5 h-3.5 shrink-0" />
-                              <span>Manage Tournament</span>
+                              <span>Manage</span>
                             </Link>
                             <div className="w-px h-3.5 bg-white/30 self-center" />
                             <button
@@ -569,79 +574,31 @@ export default function OrganizerAdminDashboard() {
           setManageDropdownTournament(null);
         }}
         placement="bottom-end"
-        className="w-56 bg-white rounded-2xl border border-[#E1EFE5] shadow-2xl p-1.5 z-50 text-left font-sans"
+        className="w-56 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50 text-left font-sans"
       >
-        {manageDropdownTournament && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                const id = manageDropdownTournament.id;
-                setManageDropdownAnchorEl(null);
-                setManageDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?tab=players`);
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Users className="w-4 h-4 text-[#009A60]" />
-              <span>Players & Registrations</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = manageDropdownTournament.id;
-                setManageDropdownAnchorEl(null);
-                setManageDropdownTournament(null);
-                router.push(`/organizer-admin/leaderboard?tournamentId=${id}`);
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span>Leaderboard & Scoring</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = manageDropdownTournament.id;
-                setManageDropdownAnchorEl(null);
-                setManageDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?tab=groupings`);
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Calendar className="w-4 h-4 text-indigo-500" />
-              <span>Flights & Tee Times</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = manageDropdownTournament.id;
-                setManageDropdownAnchorEl(null);
-                setManageDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?edit=true`);
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Edit2 className="w-4 h-4 text-blue-500" />
-              <span>Edit Tournament</span>
-            </button>
-            {manageDropdownTournament.status !== "CANCELLED" && (
-              <button
-                type="button"
-                onClick={() => {
-                  const id = manageDropdownTournament.id;
-                  setManageDropdownAnchorEl(null);
-                  setManageDropdownTournament(null);
-                  router.push(`/organizer-admin/tournaments/${id}?action=cancel`);
-                }}
-                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-              >
-                <AlertTriangle className="w-4 h-4 text-rose-500" />
-                <span>Cancel Tournament</span>
-              </button>
-            )}
-          </>
-        )}
+        {manageDropdownTournament && [
+          { id: "players", label: "Players & Registrations", icon: Users, color: "text-blue-500" },
+          { id: "invite", label: "Invite a Player", icon: UserPlus, color: "text-[#009A60]" },
+          { id: "register", label: "Register a Player", icon: UserPlus, color: "text-[#009A60]" },
+          { id: "waitlist", label: "Waitlisted Players", icon: Clock, color: "text-amber-500" },
+          { id: "groupings", label: "Flights & Tee Times", icon: Calendar, color: "text-indigo-500" },
+          { id: "penalize", label: "Penalize a Player", icon: AlertTriangle, color: "text-rose-500" },
+        ].map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              const id = manageDropdownTournament.id;
+              setManageDropdownAnchorEl(null);
+              setManageDropdownTournament(null);
+              router.push(`/organizer-admin/tournaments/${id}?tab=${tab.id}`);
+            }}
+            className="w-full text-left px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
+          >
+            <tab.icon className={cn("w-4 h-4", tab.color)} />
+            <span>{tab.label}</span>
+          </button>
+        ))}
       </FloatingMenu>
 
       {/* Floating More Actions Dropdown */}
@@ -652,10 +609,10 @@ export default function OrganizerAdminDashboard() {
           setMoreDropdownAnchorEl(null);
           setMoreDropdownTournament(null);
         }}
-        placement="bottom-end"
-        className="w-56 bg-white rounded-2xl border border-[#E1EFE5] shadow-2xl p-1.5 z-50 text-left font-sans"
+        placement="top-end"
+        className="w-60 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50 text-left font-sans"
       >
-        {moreDropdownTournament && (
+        {moreDropdownTournament ? (
           <>
             <button
               type="button"
@@ -665,51 +622,16 @@ export default function OrganizerAdminDashboard() {
                 setMoreDropdownTournament(null);
                 router.push(`/organizer-admin/tournaments/${id}?edit=true`);
               }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
+              className={cn(
+                "w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-3 transition-colors cursor-pointer",
+                moreDropdownTournament.status === "CANCELLED" || moreDropdownTournament.status === "COMPLETED"
+                  ? "text-[#94A3B8] cursor-not-allowed"
+                  : "text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60]"
+              )}
+              disabled={moreDropdownTournament.status === "CANCELLED" || moreDropdownTournament.status === "COMPLETED"}
             >
-              <Edit2 className="w-4 h-4 text-blue-500" />
+              <Edit2 className={cn("w-4 h-4", moreDropdownTournament.status === "CANCELLED" || moreDropdownTournament.status === "COMPLETED" ? "text-[#94A3B8]" : "text-blue-500")} />
               <span>Edit Tournament</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = moreDropdownTournament.id;
-                setMoreDropdownAnchorEl(null);
-                setMoreDropdownTournament(null);
-                const url = `${window.location.origin}/tournaments/${id}`;
-                navigator.clipboard.writeText(url);
-                toast.success("Tournament link copied to clipboard");
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <LinkIcon className="w-4 h-4 text-[#009A60]" />
-              <span>Copy Public Link</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = moreDropdownTournament.id;
-                setMoreDropdownAnchorEl(null);
-                setMoreDropdownTournament(null);
-                window.open(`/tournaments/${id}`, "_blank");
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <Globe className="w-4 h-4 text-sky-500" />
-              <span>View Public Page</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = moreDropdownTournament.id;
-                setMoreDropdownAnchorEl(null);
-                setMoreDropdownTournament(null);
-                window.open(`/tv/leaderboard/${id}`, "_blank");
-              }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
-            >
-              <ArrowUpRight className="w-4 h-4 text-purple-500" />
-              <span>TV Leaderboard</span>
             </button>
             <button
               type="button"
@@ -720,24 +642,71 @@ export default function OrganizerAdminDashboard() {
                 exportToCsv(
                   [t],
                   [
-                    { header: "ID", key: "id" },
                     { header: "Name", key: "name" },
+                    { header: "Organizer", key: "course.name" },
+                    { header: "Dates", key: "startDate" },
                     { header: "Status", key: "status" },
-                    { header: "Date", key: "startDate" },
-                    { header: "Venue", key: "course.name" },
-                    { header: "Fee", key: "entryFee" },
+                    { header: "Entry Fee", key: "entryFee" },
                   ],
-                  `${t.name.toLowerCase().replace(/\s+/g, "-")}-export.csv`
+                  `${(t?.name || "tournament").toString().replaceAll(" ", "-").toLowerCase()}-export.csv`
                 );
                 toast.success("Tournament data exported");
               }}
-              className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-2.5 transition-colors cursor-pointer"
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Export Data (CSV)</span>
+              <Download className="w-4 h-4 text-[#94A3B8]" />
+              <span>Export Tournament Data</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const id = moreDropdownTournament.id;
+                setMoreDropdownAnchorEl(null);
+                setMoreDropdownTournament(null);
+                const baseUrl = window.location.origin.replace("admin.", "app.");
+                const link = `${baseUrl}/tournaments/${id}`;
+                navigator.clipboard.writeText(link);
+                toast.success("Tournament link copied to clipboard");
+              }}
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
+            >
+              <LinkIcon className="w-4 h-4 text-[#009A60]" />
+              <span>Copy Tournament Link</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const id = moreDropdownTournament.id;
+                setMoreDropdownAnchorEl(null);
+                setMoreDropdownTournament(null);
+                router.push(`/organizer-admin/tournaments/${id}?action=cancel`);
+              }}
+              className={cn(
+                "w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors flex items-center gap-3 cursor-pointer",
+                moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED"
+                  ? "text-[#94A3B8] cursor-not-allowed"
+                  : "text-rose-600 hover:bg-rose-50"
+              )}
+              disabled={moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED"}
+            >
+              <Ban className={cn("w-4 h-4", moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED" ? "text-[#94A3B8]" : "text-rose-500")} />
+              <span>{moreDropdownTournament.status === "CANCELLED" ? "Cancelled" : "Cancel Tournament"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const id = moreDropdownTournament.id;
+                setMoreDropdownAnchorEl(null);
+                setMoreDropdownTournament(null);
+                router.push(`/organizer-admin/tournaments/${id}?action=delete`);
+              }}
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 text-rose-500" />
+              <span>Delete Tournament</span>
             </button>
           </>
-        )}
+        ) : null}
       </FloatingMenu>
 
       {/* Lower Section: Revenue Trends (Left) & Top Organizers (Right) */}

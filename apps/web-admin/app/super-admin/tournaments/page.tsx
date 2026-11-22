@@ -1389,10 +1389,10 @@ export default function TournamentsPage() {
                           <NextLink
                             href={`/super-admin/tournaments/${t.id}`}
                             className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold leading-none whitespace-nowrap transition-colors cursor-pointer no-underline"
-                            title="Manage Tournament"
+                            title="Manage"
                           >
                             <Settings className="w-3.5 h-3.5" />
-                            <span>Manage Tournament</span>
+                            <span>Manage</span>
                           </NextLink>
                           <div className="w-px h-4 bg-white/30 self-center" />
                           <button

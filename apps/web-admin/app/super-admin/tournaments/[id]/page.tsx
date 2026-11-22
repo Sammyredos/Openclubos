@@ -1791,17 +1791,17 @@ function ViewTournamentPageInner() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-2 pb-3 border-b-2 text-sm transition-all relative cursor-pointer min-w-max",
+                  "flex items-center gap-2 pb-3 border-b-2 text-xs sm:text-[13px] transition-all relative cursor-pointer min-w-max",
                   isActive
-                    ? "border-[#009A60] text-[#009A60] font-semibold -mb-[1px]"
-                    : "border-transparent text-[#64748B] hover:text-[#0F172A] font-medium"
+                    ? "border-[#009A60] text-[#009A60] font-extrabold -mb-[1px]"
+                    : "border-transparent text-[#64748B] hover:text-[#0F172A] font-bold"
                 )}
               >
                 <span className={cn(
-                  "w-6 h-6 rounded-md flex items-center justify-center text-xs transition-all",
+                  "w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-[11px] sm:text-xs transition-all",
                   isActive
-                    ? "bg-[#009A60] text-white font-bold"
-                    : "bg-slate-100 text-slate-500 font-medium"
+                    ? "bg-[#009A60] text-white font-extrabold"
+                    : "bg-slate-100 text-slate-600 font-bold"
                 )}>
                   {index + 1}
                 </span>
