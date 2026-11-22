@@ -159,12 +159,12 @@ export default function AnalyticsPage() {
           {/* Stat 1: Total Tournaments */}
           <div className="flex flex-col gap-3.5 flex-1">
             <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-medium">Total Tournaments</div>
+              <div className="text-zinc-700 text-base font-semibold">Total Tournaments</div>
               <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
                   <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
                 </svg>
-                <div className="text-openclub-700 text-xs font-medium">{kpis?.tournamentsGrowth || "0%"}</div>
+                <div className="text-openclub-700 text-xs font-semibold">{kpis?.tournamentsGrowth || "0%"}</div>
               </div>
             </div>
             <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalTournaments ?? 0)}</div>
@@ -176,12 +176,12 @@ export default function AnalyticsPage() {
           {/* Stat 2: Total Players */}
           <div className="flex flex-col gap-3.5 flex-1 pl-8">
             <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-medium">Total Players</div>
+              <div className="text-zinc-700 text-base font-semibold">Total Players</div>
               <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
                   <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
                 </svg>
-                <div className="text-openclub-700 text-xs font-medium">{kpis?.playersGrowth || "0%"}</div>
+                <div className="text-openclub-700 text-xs font-semibold">{kpis?.playersGrowth || "0%"}</div>
               </div>
             </div>
             <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalPlayers ?? 0)}</div>
@@ -193,12 +193,12 @@ export default function AnalyticsPage() {
           {/* Stat 3: Total Registrations */}
           <div className="flex flex-col gap-3.5 flex-1 pl-8">
             <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-medium">Total Registrations</div>
+              <div className="text-zinc-700 text-base font-semibold">Total Registrations</div>
               <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
                   <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
                 </svg>
-                <div className="text-openclub-700 text-xs font-medium">{kpis?.registrationsGrowth || "0%"}</div>
+                <div className="text-openclub-700 text-xs font-semibold">{kpis?.registrationsGrowth || "0%"}</div>
               </div>
             </div>
             <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalRegistrations ?? 0)}</div>
@@ -210,12 +210,12 @@ export default function AnalyticsPage() {
           {/* Stat 4: Total Revenue */}
           <div className="flex flex-col gap-3.5 flex-1 pl-8">
             <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-medium">Total Revenue</div>
+              <div className="text-zinc-700 text-base font-semibold">Total Revenue</div>
               <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
                   <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
                 </svg>
-                <div className="text-openclub-700 text-xs font-medium">{kpis?.revenueGrowth || "0%"}</div>
+                <div className="text-openclub-700 text-xs font-semibold">{kpis?.revenueGrowth || "0%"}</div>
               </div>
             </div>
             <div className="text-[#15803D] text-3xl font-bold">₦{formatNumber(kpis?.totalRevenue ?? 0)}</div>
@@ -226,7 +226,7 @@ export default function AnalyticsPage() {
 
       {/* Action Toolbar (Under Stats Card) */}
       <div className="flex items-center justify-end">
-        <div className="flex flex-wrap items-center gap-2.5 bg-[#fafafa] p-3 rounded-xl border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)]">
+        <div className="flex flex-wrap items-center gap-2.5 bg-[#f5faf6] p-2.5 rounded-2xl border border-[#e1efe5] shadow-2xs">
           {/* Date Range Selector */}
           <SearchableSelect
             value={dateRange}
@@ -240,18 +240,18 @@ export default function AnalyticsPage() {
               { value: "All Time", label: "All Time" },
             ]}
             className="w-[220px]"
-            triggerClassName="h-10 bg-white border border-[#e1efe5] text-zinc-700 text-sm font-medium rounded-lg shadow-sm"
+            triggerClassName="h-10 bg-white border border-[#e1efe5] text-slate-800 text-sm font-semibold rounded-xl shadow-2xs"
           />
 
           {/* Filter Button */}
           <Button
             variant="outline"
             onClick={() => setIsFilterModalOpen(true)}
-            className="h-10 bg-white border border-[#e1efe5] text-zinc-700 gap-2 rounded-lg px-4 text-sm font-medium hover:bg-gray-50 shadow-sm"
+            className="h-10 bg-white border border-[#e1efe5] text-slate-800 gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-gray-50 shadow-2xs"
           >
             <Filter className="w-4 h-4 text-zinc-500" /> Filter
             {(selectedClubFilter !== "ALL" || selectedFormatFilter !== "ALL") && (
-              <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+              <span className="w-2 h-2 rounded-full bg-[#009A60]" />
             )}
           </Button>
 
@@ -259,9 +259,9 @@ export default function AnalyticsPage() {
           <Button
             onClick={handleExportReport}
             variant="outline"
-            className="h-10 bg-white border border-[#15803D]/40 text-[#15803D] gap-2 rounded-lg px-4 text-sm font-medium hover:bg-emerald-50 hover:border-[#15803D] shadow-sm"
+            className="h-10 bg-white border border-emerald-600/40 text-[#009A60] gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-emerald-50 shadow-2xs"
           >
-            <Download className="w-4 h-4 text-[#15803D]" /> Export Report
+            <Download className="w-4 h-4 text-[#009A60]" /> Export Report
           </Button>
         </div>
       </div>
@@ -269,11 +269,11 @@ export default function AnalyticsPage() {
       {/* Middle Section: Registrations Over Time & Registrations by Source */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 w-full">
         {/* Registrations Over Time (xl:col-span-7) */}
-        <div className="p-7 bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col gap-2.5 overflow-x-auto w-full xl:col-span-7">
+        <div className="p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col gap-2.5 overflow-x-auto w-full xl:col-span-7">
           <div className="min-w-[500px] relative font-sans w-full flex flex-col h-full">
             <div className="w-full flex justify-between items-center mb-6">
               <div className="flex items-center gap-2">
-                <div className="text-zinc-700 text-xl font-medium">Registrations Over Time</div>
+                <div className="text-zinc-700 text-xl font-semibold">Registrations Over Time</div>
                 <div className="relative group flex items-center justify-center">
                   <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
                   <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">
@@ -282,16 +282,16 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1 bg-[#f5faf6] border border-[#e1efe5] rounded-lg p-1">
+              <div className="flex items-center gap-1 bg-[#f5faf6] border border-[#e1efe5] rounded-xl p-1">
                 {(["Daily", "Weekly", "Monthly"] as const).map((range) => (
                   <button
                     key={range}
                     onClick={() => setRegistrationFrequency(range)}
                     className={cn(
-                      "px-3 py-1 text-sm transition-all rounded-md",
+                      "px-3 py-1 text-sm transition-all rounded-lg",
                       registrationFrequency === range
-                        ? "bg-white text-openclub-700 font-medium shadow-sm border border-[#e1efe5]"
-                        : "text-zinc-500 font-normal hover:text-zinc-700 hover:bg-slate-100/50"
+                        ? "bg-white text-openclub-700 font-semibold shadow-2xs border border-[#e1efe5]"
+                        : "text-zinc-500 font-medium hover:text-zinc-700 hover:bg-slate-100/50"
                     )}
                   >
                     {range}
@@ -354,10 +354,10 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Registrations by Source (xl:col-span-5) */}
-        <div className="p-7 bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col justify-between w-full xl:col-span-5 font-sans">
+        <div className="p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between w-full xl:col-span-5 font-sans">
           <div className="w-full flex justify-between items-center mb-6">
             <div className="flex items-center gap-2">
-              <div className="text-zinc-700 text-xl font-medium">Registrations by Source</div>
+              <div className="text-zinc-700 text-xl font-semibold">Registrations by Source</div>
               <div className="relative group flex items-center justify-center">
                 <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
                 <div className="absolute top-full right-0 translate-x-1/4 mt-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">
@@ -371,7 +371,7 @@ export default function AnalyticsPage() {
               onValueChange={setSourceTournamentFilter}
               options={tournamentFilterOptions}
               className="w-[160px]"
-              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-medium text-zinc-700 rounded-lg"
+              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-semibold text-zinc-700 rounded-lg shadow-2xs"
             />
           </div>
 
@@ -428,10 +428,10 @@ export default function AnalyticsPage() {
       {/* Lower Section Grid (3 Columns: Player Demographics | Top Performing Tournaments | Revenue Overview) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 w-full">
         {/* Card 1: Player Demographics (xl:col-span-4) */}
-        <div className="p-7 bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col justify-between w-full xl:col-span-4 font-sans">
+        <div className="p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between w-full xl:col-span-4 font-sans">
           <div className="flex justify-between items-center w-full mb-6">
             <div className="flex items-center gap-2">
-              <div className="text-zinc-700 text-xl font-medium">Player Demographics</div>
+              <div className="text-zinc-700 text-xl font-semibold">Player Demographics</div>
               <div className="relative group flex items-center justify-center">
                 <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
                 <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">
@@ -445,7 +445,7 @@ export default function AnalyticsPage() {
               onValueChange={setDemographicsTournamentFilter}
               options={tournamentFilterOptions}
               className="w-[160px]"
-              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-medium text-zinc-700 rounded-lg"
+              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-semibold text-zinc-700 rounded-lg shadow-2xs"
             />
           </div>
 
@@ -507,10 +507,10 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Card 2: Top Performing Tournaments (xl:col-span-4) */}
-        <div className="p-7 bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col justify-between w-full xl:col-span-4 font-sans">
+        <div className="p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between w-full xl:col-span-4 font-sans">
           <div className="flex justify-between items-center w-full mb-6">
             <div className="flex items-center gap-2">
-              <div className="text-zinc-700 text-xl font-medium">Top Performing Tournaments</div>
+              <div className="text-zinc-700 text-xl font-semibold">Top Performing Tournaments</div>
               <div className="relative group flex items-center justify-center">
                 <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
                 <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">
@@ -527,7 +527,7 @@ export default function AnalyticsPage() {
                 { value: "REVENUE", label: "By Revenue" },
               ]}
               className="w-[140px]"
-              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-medium text-zinc-700 rounded-lg"
+              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-semibold text-zinc-700 rounded-lg shadow-2xs"
             />
           </div>
 
@@ -543,7 +543,7 @@ export default function AnalyticsPage() {
                       className="size-10 rounded-full object-cover bg-gray-100 border border-[#efefef] shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-slate-900 text-sm font-medium truncate">{t.name}</div>
+                      <div className="text-slate-900 text-sm font-semibold truncate">{t.name}</div>
                       <div className="text-gray-500 text-xs font-normal truncate mt-0.5">{t.dates}</div>
                     </div>
                   </div>
@@ -571,10 +571,10 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Card 3: Revenue Overview (xl:col-span-4) */}
-        <div className="p-7 bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col justify-between w-full xl:col-span-4 font-sans">
+        <div className="p-7 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between w-full xl:col-span-4 font-sans">
           <div className="flex justify-between items-center w-full mb-4">
             <div className="flex items-center gap-2">
-              <div className="text-zinc-700 text-xl font-medium">Revenue Overview</div>
+              <div className="text-zinc-700 text-xl font-semibold">Revenue Overview</div>
               <div className="relative group flex items-center justify-center">
                 <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
                 <div className="absolute top-full right-0 translate-x-1/4 mt-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">
@@ -592,7 +592,7 @@ export default function AnalyticsPage() {
                 { value: "Annually", label: "Annually" },
               ]}
               className="w-[110px]"
-              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-medium text-zinc-700 rounded-lg"
+              triggerClassName="h-8 bg-white border border-[#e1efe5] text-xs font-semibold text-zinc-700 rounded-lg shadow-2xs"
             />
           </div>
 
@@ -642,11 +642,11 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Bottom Consolidated Strip: Key Engagement Metrics */}
-      <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] px-7 py-5 overflow-x-auto overflow-y-hidden font-sans">
+      <div className="w-full bg-white rounded-2xl border border-slate-200/80 shadow-2xs px-7 py-5 overflow-x-auto overflow-y-hidden font-sans">
         <div className="flex items-center justify-between min-w-[950px] gap-6 divide-x divide-[#e1efe5]">
           {/* Label Title */}
           <div className="flex items-center gap-2 pr-6 shrink-0">
-            <div className="text-zinc-700 text-base font-medium whitespace-nowrap">Key Engagement<br />Metrics</div>
+            <div className="text-zinc-700 text-base font-semibold whitespace-nowrap">Key Engagement<br />Metrics</div>
             <div className="relative group flex items-center justify-center">
               <div className="w-4 h-4 bg-zinc-400 rounded-full text-white text-[10px] font-bold flex items-center justify-center cursor-help">?</div>
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-[220px] p-2.5 bg-[#0a2316] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-lg text-center leading-relaxed">

@@ -247,7 +247,7 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Stat 1: Total Courses */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Courses</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Courses</div>
               </div>
               <div className="text-[#15803D] text-3xl font-bold">{stats?.totalCourses ?? totalCourses}</div>
               <div className="text-zinc-500 text-sm font-normal">All Time</div>
@@ -258,7 +258,7 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Stat 2: Active Courses */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Active Courses</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Active Courses</div>
                 <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <TrendingUp className="w-3.5 h-3.5 text-[#15803D]" />
                   <div className="text-[#15803D] text-xs font-medium">{stats && stats.totalCourses > 0 ? Math.round((stats.activeCourses / stats.totalCourses) * 100) : 0}% of total</div>
@@ -273,7 +273,7 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Stat 3: Inactive Courses */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Inactive Courses</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Inactive Courses</div>
                 <div className="px-2 py-1 bg-red-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-red-600 text-xs font-medium">{stats && stats.totalCourses > 0 ? Math.round((stats.inactiveCourses / stats.totalCourses) * 100) : 0}% of total</div>
                 </div>
@@ -287,7 +287,7 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Stat 4: Countries */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Countries</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Countries</div>
               </div>
               <div className="text-[#15803D] text-3xl font-bold">{stats?.countries ?? 0}</div>
               <div className="text-zinc-500 text-sm font-normal">Active Locations</div>
@@ -298,7 +298,7 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Stat 5: LGAs / Cities */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">LGAs</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">LGAs</div>
               </div>
               <div className="text-[#15803D] text-3xl font-bold">{stats?.cities ?? 0}</div>
               <div className="text-zinc-500 text-sm font-normal">Across Regions</div>
@@ -312,7 +312,7 @@ export default function SuperAdminGolfCoursesPage() {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
         {/* Top Header Row with Segmented Tabs & Action Buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
-          <div className="inline-flex items-center bg-[#F1F5F9]/80 p-1 rounded-xl gap-1 border border-slate-200/60">
+          <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => {
@@ -320,14 +320,14 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2",
                 statusFilter === "All Status"
                   ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
                   : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
               )}
             >
               <span>All Courses</span>
-              <span className="text-[11px] font-medium text-slate-400 ml-0.5">
+              <span className="text-[12px] font-medium text-slate-400 ml-0.5">
                 {stats?.totalCourses ?? totalCourses}
               </span>
             </button>
@@ -338,7 +338,7 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
                 statusFilter === "ACTIVE"
                   ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
                   : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
@@ -353,7 +353,7 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
                 statusFilter === "INACTIVE"
                   ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
                   : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
@@ -367,7 +367,7 @@ export default function SuperAdminGolfCoursesPage() {
             <button
               type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
             >
               <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
               <span>Export</span>
@@ -429,7 +429,7 @@ export default function SuperAdminGolfCoursesPage() {
             <button
               type="button"
               onClick={() => router.push("/super-admin/golf-courses/create")}
-              className="h-10 px-4.5 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
+              className="h-10 px-4.5 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white font-semibold text-[14px] flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add Golf Course</span>
@@ -438,12 +438,12 @@ export default function SuperAdminGolfCoursesPage() {
         </div>
 
         {/* Filter & Search Controls Row */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
             <Input
               placeholder="Search golf courses..."
-              className="pl-10 h-10.5 rounded-xl text-sm border-slate-200 bg-slate-50/50 text-slate-900 focus:bg-white placeholder:text-slate-400 focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+              className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -459,8 +459,8 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               options={countries}
-              className="min-w-[150px]"
-              triggerClassName="h-10.5 rounded-xl bg-white border-slate-200 text-slate-700 font-medium text-sm"
+              className="min-w-[160px]"
+              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
               placeholder="All Countries"
             />
             <SearchableSelect
@@ -470,8 +470,8 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               options={courseTypes}
-              className="min-w-[140px]"
-              triggerClassName="h-10.5 rounded-xl bg-white border-slate-200 text-slate-700 font-medium text-sm"
+              className="min-w-[150px]"
+              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
               placeholder="All Types"
             />
           </div>

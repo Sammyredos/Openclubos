@@ -175,6 +175,8 @@ function ViewTournamentPageInner() {
     "All Status" | "PENDING" | "APPROVED" | "REJECTED" | "WAITLISTED" | "DISQUALIFIED"
   >("All Status");
   const [registrationsPaymentFilter, setRegistrationsPaymentFilter] = useState<"All Payments" | "PAID" | "UNPAID" | "REFUNDED">("All Payments");
+  const [registrationsGenderFilter, setRegistrationsGenderFilter] = useState<"All Genders" | "MALE" | "FEMALE">("All Genders");
+  const [viewingRegistration, setViewingRegistration] = useState<RegistrationListItem | null>(null);
   const [registrationsDisqualifiedFilter, setRegistrationsDisqualifiedFilter] = useState<
     "All Players" | "Enabled Players" | "Disqualified Players"
   >("All Players");
@@ -1159,9 +1161,51 @@ function ViewTournamentPageInner() {
           (registrationsDisqualifiedFilter === "Disqualified Players"
             ? r.status === "DISQUALIFIED"
             : r.status !== "DISQUALIFIED");
-        return matchesSearch && matchesStatus && matchesPayment && matchesDisqualified;
+        const matchesGender =
+          registrationsGenderFilter === "All Genders" ||
+          (r.user?.gender && r.user.gender.toUpperCase() === registrationsGenderFilter);
+        return matchesSearch && matchesStatus && matchesPayment && matchesDisqualified && matchesGender;
       })
       : [];
+
+  const statusCounts = useMemo(() => {
+    const items = registrationsMode === "client" ? registrationsAll : (registrations.length > 0 ? registrations : []);
+    return {
+      all: registrationsTournamentTotal || items.length,
+      approved: items.filter(r => r.status === "APPROVED").length,
+      pending: items.filter(r => r.status === "PENDING").length,
+      waitlisted: items.filter(r => r.status === "WAITLISTED").length,
+      rejected: items.filter(r => r.status === "REJECTED").length,
+      disqualified: items.filter(r => r.status === "DISQUALIFIED").length,
+    };
+  }, [registrationsMode, registrationsAll, registrations, registrationsTournamentTotal]);
+
+  const handleExportCSV = () => {
+    const items = registrationsMode === "client" ? filteredRegistrationsAll : registrations;
+    if (!items || items.length === 0) {
+      toast.error("No player registrations to export");
+      return;
+    }
+    const headers = ["Player Name", "Email", "Status", "Payment Status", "Gender", "Handicap", "Extra Strokes"];
+    const rows = items.map(r => [
+      `"${fullName(r.user?.firstName ?? null, r.user?.lastName ?? null)}"`,
+      `"${r.user?.email || ""}"`,
+      `"${r.status}"`,
+      `"${r.paymentStatus}"`,
+      `"${r.user?.gender || ""}"`,
+      `"${r.user?.handicap ?? 0}"`,
+      `"${r.extraStrokes ?? 0}"`,
+    ]);
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `${(selectedTournament?.name || "tournament").toLowerCase().replace(/\s+/g, "-")}-registrations.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Player registrations exported to CSV");
+  };
 
   const registrationsFilteredTotal = registrationsMode === "client" ? filteredRegistrationsAll.length : registrationsTotal;
   const registrationsPageItems =
@@ -1542,119 +1586,77 @@ function ViewTournamentPageInner() {
   if (loading) {
     return (
       <div className="w-full max-w-full font-sans space-y-6">
-        {/* Premium Header Skeleton */}
-        <div className="relative overflow-hidden rounded-[20px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] mb-2 border border-gray-100 bg-white">
-          <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-6">
-            <div className="flex items-start md:items-center gap-5">
-              <Skeleton className="w-11 h-11 rounded-full flex-shrink-0" />
-              <div className="flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Skeleton className="h-8 w-64 rounded-md" />
-                  <Skeleton className="h-6 w-24 rounded-full" />
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Skeleton className="h-8 w-36 rounded-lg" />
-                  <Skeleton className="h-8 w-36 rounded-lg" />
-                  <Skeleton className="h-8 w-36 rounded-lg" />
-                  <Skeleton className="h-8 w-36 rounded-lg" />
-                </div>
+        {/* Hero Card Skeleton */}
+        <div className="bg-white rounded-3xl border border-[#E1EFE5] p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Skeleton className="w-10 h-10 rounded-xl" />
+            <Skeleton className="w-10 h-10 rounded-xl" />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-7 w-64 rounded-lg" />
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-4 w-36 rounded" />
+                <Skeleton className="h-4 w-32 rounded" />
+                <Skeleton className="h-5 w-20 rounded-md" />
               </div>
             </div>
-            <div className="flex items-center gap-3 xl:pl-6 xl:border-l border-gray-100">
-              <Skeleton className="h-11 w-36 rounded-xl" />
-              <Skeleton className="h-11 w-36 rounded-xl" />
-              <Skeleton className="h-11 w-11 rounded-xl" />
-            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-24 rounded-xl" />
+            <Skeleton className="h-10 w-44 rounded-xl" />
           </div>
         </div>
 
-        {/* Main Layout Grid Skeleton */}
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Left Column - Navigation Tabs Skeleton */}
-          <div className="w-full lg:w-[280px] shrink-0">
-            <div className="bg-[#fafafa] border border-[#e1efe5] rounded-xl p-3 shadow-sm space-y-2">
-              {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-                <div key={i} className="flex items-center justify-between px-4 py-3.5 bg-white border border-[#e1efe5] rounded-xl">
-                  <div className="flex items-center gap-3.5">
-                    <Skeleton className="w-[18px] h-[18px] rounded" />
-                    <Skeleton className="h-4 w-32 rounded" />
-                  </div>
-                  <Skeleton className="w-4 h-4 rounded" />
-                </div>
-              ))}
+        {/* Tab Navigation Skeleton */}
+        <div className="border-b border-[#E1EFE5] pb-px overflow-x-auto">
+          <div className="flex items-center gap-3 min-w-max pb-2">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="flex items-center gap-2 py-2 px-3">
+                <Skeleton className="w-6 h-6 rounded-full" />
+                <Skeleton className="h-4 w-28 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Table Card Skeleton */}
+        <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden space-y-4">
+          <div className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+            <Skeleton className="h-10 w-96 rounded-xl" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-10 w-32 rounded-xl" />
+              <Skeleton className="h-10 w-32 rounded-xl" />
             </div>
           </div>
-
-          {/* Right Column - Active Panel Skeleton */}
-          <div className="flex-1 min-w-0 space-y-6">
-            <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden min-h-[600px] p-6 sm:p-8 space-y-6">
-              {/* Tab Header & Action Bar Skeleton */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e1efe5] pb-4">
-                <div className="space-y-1.5">
-                  <Skeleton className="h-5 w-48 rounded-md" />
-                  <Skeleton className="h-4 w-72 rounded-md" />
+          <div className="p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex items-center gap-4">
+            <Skeleton className="h-10 flex-1 rounded-xl" />
+            <Skeleton className="h-10 w-36 rounded-xl" />
+            <Skeleton className="h-10 w-36 rounded-xl" />
+          </div>
+          <div className="divide-y divide-[#E1EFE5]/60">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="px-6 py-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 w-1/4">
+                  <Skeleton className="w-9 h-9 rounded-full" />
+                  <div className="space-y-1.5 flex-1">
+                    <Skeleton className="h-4 w-32 rounded" />
+                    <Skeleton className="h-3 w-44 rounded" />
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-9 w-32 rounded-md" />
-                  <Skeleton className="h-9 w-36 rounded-md" />
-                </div>
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-4 w-20 rounded" />
+                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="h-4 w-16 rounded" />
+                <Skeleton className="h-4 w-8 rounded" />
+                <Skeleton className="w-8 h-8 rounded-full" />
               </div>
-
-              {/* Tab Filters Bar Skeleton */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="relative flex-1">
-                  <Skeleton className="h-11 w-full rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
-                </div>
-                <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
-                <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
-              </div>
-
-              {/* Tab Table Content Skeleton */}
-              <div className="border border-[#e1efe5] rounded-xl overflow-hidden bg-white">
-                <div className="bg-[#f5faf6] border-b border-[#e1efe5] p-4 flex items-center justify-between">
-                  <Skeleton className="h-4 w-24 rounded" />
-                  <Skeleton className="h-4 w-32 rounded" />
-                  <Skeleton className="h-4 w-20 rounded" />
-                  <Skeleton className="h-4 w-28 rounded" />
-                  <Skeleton className="h-4 w-16 rounded" />
-                </div>
-                <div className="divide-y divide-[#e1efe5]">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="flex items-center justify-between p-4">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-4 w-36 rounded" />
-                          <Skeleton className="h-3 w-48 rounded" />
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 hidden sm:flex">
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                      </div>
-                      <div className="hidden md:flex items-center gap-2">
-                        <Skeleton className="h-5 w-14 rounded-lg" />
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Skeleton className="h-8 w-24 rounded-lg" />
-                        <Skeleton className="h-8 w-8 rounded-lg" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tab Footer Pagination Skeleton */}
-              <div className="pt-2 flex items-center justify-between gap-4">
-                <Skeleton className="h-4 w-48 rounded" />
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-8 w-8 rounded" />
-                  <Skeleton className="h-8 w-8 rounded" />
-                  <Skeleton className="h-8 w-8 rounded" />
-                </div>
-              </div>
-            </div>
+            ))}
+          </div>
+          <div className="px-6 py-4 border-t border-[#E1EFE5] flex items-center justify-between">
+            <Skeleton className="h-4 w-44 rounded" />
+            <Skeleton className="h-8 w-48 rounded-lg" />
           </div>
         </div>
       </div>
@@ -1666,7 +1668,7 @@ function ViewTournamentPageInner() {
       <div className="p-8 text-center text-red-500 font-sans">
         <p className="font-normal text-[14px]">Error loading tournament</p>
         <p className="text-[12px] mt-1">{error || "Tournament not found"}</p>
-        <Button onClick={() => router.push("/super-admin/tournaments")} className="mt-4 bg-[#15803D] hover:bg-[#166534] text-white">
+        <Button onClick={() => router.push("/super-admin/tournaments")} className="mt-4 bg-[#009A60] hover:bg-[#008754] text-white">
           Back to Tournaments
         </Button>
       </div>
@@ -1675,489 +1677,605 @@ function ViewTournamentPageInner() {
 
   return (
     <div className="w-full max-w-full font-sans space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between bg-white border-none rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] gap-4">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => router.push("/super-admin/tournaments")}
-            className="w-10 h-10 shrink-0 border border-[#e1efe5] hover:border-openclub-700 hover:bg-emerald-50/20 text-gray-500 hover:text-openclub-800 rounded-xl flex items-center justify-center transition-all"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-3">
-              <h1 className="text-[16px] font-medium text-gray-900">{formatTitleCase(selectedTournament.name)}</h1>
-              <span className={cn(
-                "px-3 py-1 rounded-full text-[10px] font-normal uppercase tracking-widest border shadow-sm",
-                STATUS_META[selectedTournament.statusKey]?.badge || "bg-gray-100 text-gray-600 border-gray-200"
-              )}>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70 animate-pulse" />
+      {/* Tournament Header Card containing Details + Horizontal Navigation Bar */}
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+        {/* Top Details Row */}
+        <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+          <div className="flex items-start md:items-center gap-4">
+            <NextLink
+              href="/super-admin/tournaments"
+              className="w-10 h-10 shrink-0 border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all shadow-xs"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </NextLink>
+            <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
+              <Flag className="w-5 h-5 text-[#009A60]" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+                  {formatTitleCase(selectedTournament.name)}
+                </h1>
+                <span className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
+                  (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-50 text-sky-700" :
+                  selectedTournament.statusKey === "ONGOING" ? "bg-[#E8F5ED] text-[#009A60]" :
+                  selectedTournament.statusKey === "COMPLETED" ? "bg-gray-100 text-[#64748B]" :
+                  "bg-rose-50 text-rose-600"
+                )}>
+                  <span className={cn(
+                    "w-1.5 h-1.5 rounded-full",
+                    (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-500" :
+                    selectedTournament.statusKey === "ONGOING" ? "bg-[#009A60] animate-pulse" :
+                    selectedTournament.statusKey === "COMPLETED" ? "bg-gray-400" :
+                    "bg-rose-500"
+                  )} />
                   {selectedTournament.status}
                 </span>
-              </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#64748B]">
+                <span className="flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  {selectedTournament.clubName || courseDetails?.name || "Golf Course"}
+                </span>
+                <span className="text-[#94A3B8]">•</span>
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  {selectedTournament.dates}
+                </span>
+                <span className="text-[#94A3B8]">•</span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] border border-[#E1EFE5] uppercase tracking-wide flex items-center gap-1">
+                  <Globe className="w-3 h-3 text-[#009A60]" />
+                  {selectedTournament.visibility}
+                </span>
+              </div>
             </div>
-            <p className="text-[13px] text-gray-500 font-normal">Manage tournament details, registrations, tee times and scores</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {selectedTournament.statusKey === "DRAFT" && (
+              <Button
+                onClick={async () => {
+                  try {
+                    setMutating(true);
+                    await updateTournament(selectedTournament.id, { publishImmediately: true });
+                    toast.success("Tournament published successfully!");
+                    await reloadSingleTournament();
+                  } catch (e: any) {
+                    toast.error(e.message || "Failed to publish tournament");
+                  } finally {
+                    setMutating(false);
+                  }
+                }}
+                disabled={mutating}
+                className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                Publish Now
+              </Button>
+            )}
+
+            <button
+              onClick={handleExportCSV}
+              className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export
+            </button>
+
+            <button
+              onClick={() => {
+                const baseUrl = window.location.origin.replace("admin.", "app.");
+                const link = `${baseUrl}/tournaments/${selectedTournament.id}`;
+                navigator.clipboard.writeText(link);
+                toast.success("Tournament link copied to clipboard");
+              }}
+              className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer"
+            >
+              <Link className="w-3.5 h-3.5" />
+              Copy Tournament Link
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 ml-14 lg:ml-0">
-          {selectedTournament.statusKey === "DRAFT" && (
-            <Button
-              onClick={async () => {
-                try {
-                  setMutating(true);
-                  await updateTournament(selectedTournament.id, { publishImmediately: true });
-                  toast.success("Tournament published successfully!");
-                  await reloadSingleTournament();
-                } catch (e: any) {
-                  toast.error(e.message || "Failed to publish tournament");
-                } finally {
-                  setMutating(false);
-                }
-              }}
-              disabled={mutating}
-              className="h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-normal text-[13px] flex items-center gap-2 rounded-[12px] px-6 shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02]"
-            >
-              <Send className="w-4 h-4" />
-              Publish Now
-            </Button>
-          )}
-
-          <Button
-            onClick={() => {
-              const baseUrl = window.location.origin.replace("admin.", "app.");
-              const link = `${baseUrl}/tournaments/${selectedTournament.id}`;
-              navigator.clipboard.writeText(link);
-              toast.success("Tournament link copied to clipboard");
-            }}
-            className="bg-openclub-600 hover:bg-openclub-700 text-white h-11 font-normal text-[13px] flex items-center gap-2 rounded-[12px] px-5 shadow-sm transition-all"
-          >
-            <Link className="w-4 h-4" />
-            Copy Tournament Link
-          </Button>
-
-
-        </div>
+        {/* Bottom: 6-Step Navigation Tab Bar (HORIZONTAL ROW INSIDE CARD) */}
+        <nav className="flex items-center gap-6 px-6 pt-3 overflow-x-auto scrollbar-hide">
+          {TABS.map((tab, index) => {
+            const isActive = activeTab === tab.id;
+            const isShotgun = selectedTournament?.startType === "SHOTGUN";
+            const label = tab.id === "groupings"
+              ? (isShotgun ? "Holes & Start Times" : "Flights & Tee Times")
+              : tab.label;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex items-center gap-2 pb-3 border-b-2 text-sm transition-all relative cursor-pointer min-w-max",
+                  isActive
+                    ? "border-[#009A60] text-[#009A60] font-semibold -mb-[1px]"
+                    : "border-transparent text-[#64748B] hover:text-[#0F172A] font-medium"
+                )}
+              >
+                <span className={cn(
+                  "w-6 h-6 rounded-md flex items-center justify-center text-xs transition-all",
+                  isActive
+                    ? "bg-[#009A60] text-white font-bold"
+                    : "bg-slate-100 text-slate-500 font-medium"
+                )}>
+                  {index + 1}
+                </span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
-      {/* Main Layout Grid */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Left Column - Navigation */}
-        <div className="w-full lg:w-[280px] shrink-0">
-          <div className="bg-[#fafafa] border-none rounded-xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] space-y-2 sticky top-6">
-            {TABS.map((tab, index) => {
-              const isActive = activeTab === tab.id;
-              const isShotgun = selectedTournament?.startType === "SHOTGUN";
-              const label = tab.id === "groupings"
-                ? (isShotgun ? "Holes & Start Times" : "Flights & Tee Times")
-                : tab.label;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200",
-                    isActive
-                      ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                      : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-background"
-                  )}
-                >
-                  <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
-                    <div className={cn(
-                      "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
-                      isActive
-                        ? "bg-[#15803D] text-white"
-                        : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
-                    )}>
-                      {index + 1}
-                    </div>
-                    <span className="text-[13px] font-normal leading-tight">
-                      {label}
-                    </span>
-                  </div>
-                  {isActive && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
-                </button>
-              );
-            })}
+      {/* Notice / Alert Banners */}
+      {selectedTournament.statusKey === "COMPLETED" && (
+        <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-[#009A60] text-white flex items-center justify-center shrink-0">
+              <Check className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-emerald-950">Tournament completed</p>
+              <p className="text-[11px] text-emerald-800 font-medium mt-0.5">This tournament has concluded. Registrations are locked and the roster is read-only.</p>
+            </div>
           </div>
+          <span className="px-3 py-1 rounded-full bg-white border border-[#E1EFE5] text-[#64748B] text-xs font-semibold shadow-xs flex items-center gap-1.5 self-start sm:self-auto">
+            <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
+            Read-only
+          </span>
         </div>
+      )}
 
-        {/* Right Column - Active Panel */}
-        <div className="flex-1 min-w-0 space-y-6">
-          {/* Status Alert Banners */}
-          {selectedTournament.statusKey === "CANCELLED" && (
-            <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-center gap-4 text-red-700">
-              <Ban className="w-5 h-5 flex-shrink-0" />
-              <div>
-                <p className="text-[16px] font-normal">Tournament Cancelled</p>
-                <p className="text-[12px] text-red-650/80 font-normal">This tournament has been cancelled and modifications are locked.</p>
-              </div>
+      {selectedTournament.statusKey === "CANCELLED" && (
+        <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <Ban className="w-4 h-4 text-white" />
             </div>
-          )}
-          {selectedTournament.statusKey === "COMPLETED" && (
-            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-center gap-4 text-emerald-700">
-              <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-              <div>
-                <p className="text-[16px] font-normal">Tournament Completed</p>
-                <p className="text-[12px] text-emerald-650/80 font-normal">This tournament has concluded and is read-only.</p>
-              </div>
+            <div>
+              <p className="text-xs font-bold text-rose-950">Tournament Cancelled</p>
+              <p className="text-[11px] text-rose-800 font-medium mt-0.5">This tournament has been cancelled and modifications are locked.</p>
             </div>
-          )}
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white border border-rose-200 text-rose-700 text-xs font-semibold shadow-xs flex items-center gap-1.5 self-start sm:self-auto">
+            <Lock className="w-3.5 h-3.5 text-rose-500" />
+            Cancelled
+          </span>
+        </div>
+      )}
 
-          <div className="rounded-xl border-none bg-white shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden min-h-[600px] p-6 sm:p-8">
-            {/* TABS 1: Registered Players */}
-            {activeTab === "players" && (
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e1efe5] pb-4">
-                  <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
-                    {["All Players", "Approved", "Pending", "Waitlisted", "Rejected", "Disqualified"].map((label) => {
-                      const val = label === "All Players" ? "All Status" : label.toUpperCase();
-                      const isSelected = registrationsStatusFilter === val;
-                      return (
-                        <button
-                          key={label}
-                          type="button"
-                          onClick={() => {
-                            setRegistrationsPage(1);
-                            if (registrationsMode === "server") setRegistrationsLoading(true);
-                            setRegistrationsStatusFilter(val as any);
-                          }}
-                          className={cn(
-                            "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
-                            isSelected
-                              ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                              : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                          )}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      onClick={() => setActiveTab("waitlist")}
-                      variant="outline"
-                      className="h-9 bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900 gap-1.5 rounded-md px-4 text-[12px] font-normal.
-                       capitalize tracking-wider transition-all shadow-sm"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-openclub-800" /> Waitlist Queue
-                      {pendingWaitlistTotal > 0 && (
-                        <span className="flex items-center justify-center bg-emerald-100 text-emerald-700 text-[10px] font-medium px-1.5 h-4 min-w-[16px] rounded-full ml-1">
-                          {pendingWaitlistTotal}
-                        </span>
+      {/* Main Tab Panels */}
+      <div className="w-full">
+        {/* TABS 1: Registered Players */}
+        {activeTab === "players" && (
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+            {/* Filtered Tabs & Actions Header Row */}
+            <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+                {[
+                  { label: "All Players", val: "All Status", count: statusCounts.all },
+                  { label: "Approved", val: "APPROVED", count: statusCounts.approved },
+                  { label: "Pending", val: "PENDING", count: statusCounts.pending },
+                  { label: "Waitlisted", val: "WAITLISTED", count: statusCounts.waitlisted },
+                  { label: "Rejected", val: "REJECTED", count: statusCounts.rejected },
+                  { label: "Disqualified", val: "DISQUALIFIED", count: statusCounts.disqualified },
+                ].map((tab) => {
+                  const isSelected = registrationsStatusFilter === tab.val;
+                  return (
+                    <button
+                      key={tab.label}
+                      type="button"
+                      onClick={() => {
+                        setRegistrationsPage(1);
+                        if (registrationsMode === "server") setRegistrationsLoading(true);
+                        setRegistrationsStatusFilter(tab.val as any);
+                      }}
+                      className={cn(
+                        "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                        isSelected
+                          ? "bg-white text-[#009A60] shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
                       )}
-                    </Button>
-                    <Button
-                      disabled={selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED"}
-                      onClick={() => setActiveTab("invite")}
-                      className="h-9 bg-[#15803D] hover:bg-[#166534] border border-[#166534] text-white gap-1.5 rounded-md px-4 text-[12px] font-normal capitalize tracking-wider transition-all shadow-sm"
                     >
-                      <UserPlus className="w-3.5 h-3.5" /> Invite a Player
-                    </Button>
-                  </div>
-                </div>
+                      <span>{tab.label}</span>
+                      <span className={cn(
+                        "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                        isSelected ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                      )}>
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                <div className="rounded-xl border border-[#e1efe5] bg-[#f5faf6] overflow-hidden">
-                  {/* Search/Filters Top Bar */}
-                  <div className="p-5">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="relative flex-1">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                        <Input
-                          value={registrationsSearch}
-                          onChange={(e) => {
-                            setRegistrationsPage(1);
-                            if (registrationsMode === "server") setRegistrationsLoading(true);
-                            setRegistrationsSearch(e.target.value);
-                          }}
-                          placeholder="Search name or email..."
-                          className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                        />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-4 ml-auto">
-                        <SearchableSelect
-                          value={registrationsPaymentFilter}
-                          onValueChange={(v: any) => {
-                            setRegistrationsPage(1);
-                            if (registrationsMode === "server") setRegistrationsLoading(true);
-                            setRegistrationsPaymentFilter(v);
-                          }}
-                          options={[
-                            { value: "All Payments", label: "All Payments" },
-                            { value: "PAID", label: "Paid" },
-                            { value: "UNPAID", label: "Unpaid" },
-                            { value: "REFUNDED", label: "Refunded" },
-                          ]}
-                          className="min-w-[150px]"
-                          triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                          placeholder="All Payments"
-                        />
-                      </div>
-                    </div>
-                  </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("waitlist")}
+                  className="border border-[#E1EFE5] bg-white rounded-xl text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] px-4 py-2.5 flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                >
+                  <Clock className="w-3.5 h-3.5 text-[#009A60]" />
+                  <span>Waitlist Queue</span>
+                  {pendingWaitlistTotal > 0 && (
+                    <span className="w-5 h-5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-bold flex items-center justify-center">
+                      {pendingWaitlistTotal}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED"}
+                  onClick={() => setActiveTab("invite")}
+                  className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-xs font-bold px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  title={selectedTournament.statusKey === "COMPLETED" ? "Tournament is completed" : undefined}
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Invite Player</span>
+                </button>
+              </div>
+            </div>
 
-                  {/* Table Area */}
-                  <div className="bg-white">
-                    {registrationsLoading ? (
-                      <div className="border-y border-[#e1efe5] bg-white">
-                        <div className="flex flex-col">
-                          {[1, 2, 3, 4, 5].map((i) => (
-                            <div key={i} className="flex items-center justify-between p-4 border-b border-[#e1efe5] last:border-0">
-                              <div className="flex items-center gap-4 w-1/3">
-                                <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
-                                <div className="space-y-2 flex-1">
-                                  <Skeleton className="h-4 w-3/4" />
-                                  <Skeleton className="h-3 w-1/2" />
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 w-1/4 hidden sm:flex">
-                                <Skeleton className="h-5 w-16 rounded-full" />
-                                <Skeleton className="h-5 w-16 rounded-full" />
-                              </div>
-                              <div className="flex items-center justify-end gap-2 w-1/4 text-right">
-                                <Skeleton className="h-9 w-9 rounded-lg" />
-                                <Skeleton className="h-9 w-9 rounded-lg" />
-                              </div>
-                            </div>
-                          ))}
+            {/* Horizontal Line Divider */}
+            <div className="border-b border-[#E1EFE5]" />
+
+            {/* Search & Filter Bar */}
+            <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={registrationsSearch}
+                  onChange={(e) => {
+                    setRegistrationsPage(1);
+                    if (registrationsMode === "server") setRegistrationsLoading(true);
+                    setRegistrationsSearch(e.target.value);
+                  }}
+                  placeholder="Search player name or email..."
+                  className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <SearchableSelect
+                  value={registrationsPaymentFilter}
+                  onValueChange={(v: string) => {
+                    setRegistrationsPage(1);
+                    if (registrationsMode === "server") setRegistrationsLoading(true);
+                    setRegistrationsPaymentFilter(v as any);
+                  }}
+                  searchable={false}
+                  options={[
+                    { value: "All Payments", label: "All Payments" },
+                    { value: "PAID", label: "Paid" },
+                    { value: "UNPAID", label: "Unpaid" },
+                    { value: "REFUNDED", label: "Refunded" },
+                  ]}
+                  triggerClassName="h-10 text-xs font-semibold rounded-xl border-[#E1EFE5]"
+                  className="w-40"
+                />
+                <SearchableSelect
+                  value={registrationsGenderFilter}
+                  onValueChange={(v: string) => {
+                    setRegistrationsPage(1);
+                    setRegistrationsGenderFilter(v as any);
+                  }}
+                  searchable={false}
+                  options={[
+                    { value: "All Genders", label: "All Genders" },
+                    { value: "MALE", label: "Male" },
+                    { value: "FEMALE", label: "Female" },
+                  ]}
+                  triggerClassName="h-10 text-xs font-semibold rounded-xl border-[#E1EFE5]"
+                  className="w-36"
+                />
+              </div>
+            </div>
+
+            {/* Table Area */}
+            <div className="bg-white">
+              {registrationsLoading ? (
+                <div className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <div key={i} className="px-6 py-4 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 w-1/4">
+                        <Skeleton className="w-9 h-9 rounded-full" />
+                        <div className="space-y-1.5 flex-1">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-44 rounded" />
                         </div>
                       </div>
-                    ) : registrationsPageItems.length > 0 ? (
-                      <div className="overflow-x-auto relative border-y border-[#e1efe5] bg-white">
-                        <table className="w-full text-left border-collapse min-w-[800px]">
-                          <thead>
-                            <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                              <th className="px-4 py-4">PLAYER</th>
-                              <th className="px-4 py-4">STATUS & PAYMENT</th>
-                              <th className="px-4 py-4">DETAILS</th>
-                              <th className="px-4 py-4 text-center">HANDICAP / PENALTY</th>
-                              <th className="px-4 py-4 text-right">ACTIONS</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#efefef] bg-white">
-                            {registrationsPageItems.map((r) => {
-                              const isDisqualified = r.status === "DISQUALIFIED";
-                              const isPaid = r.paymentStatus === "PAID";
-                              return (
-                                <tr
-                                  key={r.id}
-                                  className={cn(
-                                    "transition-all hover:bg-background/50",
-                                    isDisqualified ? "bg-red-50/10 opacity-75" : ""
-                                  )}
-                                >
-                                  <td className="px-4 py-3">
-                                    <div className="flex items-center gap-3">
-                                      <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 border border-[#e1efe5]">
-                                        <img
-                                          src={r.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(r.user?.email || r.id)}`}
-                                          alt=""
-                                          className="w-full h-full object-cover"
-                                        />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <p className="text-[14px] font-medium text-gray-900 truncate">
-                                          {fullName(r.user?.firstName ?? null, r.user?.lastName ?? null)}
-                                        </p>
-                                        <p className="text-[12px] text-gray-500 truncate mt-0.5">{r.user?.email}</p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className={cn(
-                                        "text-[10px] font-normal px-2 py-0.5 rounded-lg uppercase tracking-wider",
-                                        (r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "bg-blue-50 text-blue-700 border border-blue-100" :
-                                          r.status === "APPROVED" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" :
-                                            r.status === "PENDING" ? "bg-blue-50 text-blue-700 border border-blue-100" :
-                                              r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700 border border-amber-100" :
-                                                ((r as any).status === "FORFEITED" || (r as any).status === "WITHDRAWN") ? "bg-rose-50 text-rose-700 border border-rose-100" :
-                                                  (r as any).status === "INACTIVE" ? "bg-amber-50 text-amber-700 border border-amber-100" :
-                                                    r.status === "DISQUALIFIED" ? "bg-red-50 text-red-700 border border-red-100" :
-                                                      "bg-background text-gray-600 border border-gray-200"
-                                      )}>
-                                        {(r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "PENDING" : (r as any).status === "FORFEITED" ? "WITHDRAWN" : r.status}
-                                      </span>
-                                      <span className={cn(
-                                        "text-[10px] font-normal px-2 py-0.5 rounded-lg uppercase tracking-wider",
-                                        isPaid ? "bg-emerald-50 text-emerald-700 border border-emerald-100" :
-                                          "bg-background text-gray-600 border border-gray-250"
-                                      )}>
-                                        {r.paymentStatus}
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <div className="flex items-center gap-1.5">
-                                      {r.user?.gender && (
-                                        <span className={cn(
-                                          "text-[10px] font-normal px-2 py-0.5 rounded-lg uppercase tracking-wider border",
-                                          r.user.gender.toUpperCase() === 'MALE' ? "bg-blue-50 text-blue-700 border-blue-100" : "bg-pink-50 text-pink-700 border-pink-100"
-                                        )}>
-                                          {r.user.gender}
-                                        </span>
-                                      )}
-                                      {r.user?.dob && (
-                                        <span className="text-[10px] font-normal px-2 py-0.5 rounded-lg uppercase tracking-wider bg-orange-50 text-orange-700 border border-orange-100">
-                                          {(() => {
-                                            const birthDate = new Date(r.user.dob);
-                                            const today = new Date();
-                                            let age = today.getFullYear() - birthDate.getFullYear();
-                                            const m = today.getMonth() - birthDate.getMonth();
-                                            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                            return `${age} YRS`;
-                                          })()}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3 text-center">
-                                    <div className="flex items-center justify-center gap-1.5">
-                                      <span className="text-[10px] font-normal px-2 py-0.5 rounded-lg uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                        HCP {r.user?.handicap ?? 0}
-                                      </span>
-                                      {typeof r.extraStrokes === "number" && r.extraStrokes > 0 && (
-                                        <span className="text-[10px] font-normal px-2 py-0.5 rounded-lg bg-red-50 text-red-700 border border-red-100 uppercase tracking-wider">
-                                          +{r.extraStrokes} Penalty
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3 text-right">
-                                    {selectedTournament.statusKey !== "CANCELLED" && selectedTournament.statusKey !== "COMPLETED" && (
-                                      <div className="flex items-center justify-end gap-2">
-                                        {selectedTournament.entryFee !== null && !isPaid && new Date(selectedTournament.startDate).setHours(0, 0, 0, 0) >= new Date().setHours(0, 0, 0, 0) && (() => {
-                                          const isUnaccepted = (!r.user?.firstName?.trim() && !r.user?.lastName?.trim()) || fullName(r.user?.firstName ?? null, r.user?.lastName ?? null) === "—";
-                                          return (
-                                            <div className="inline-flex rounded-md shadow-sm h-8">
-                                              <button
-                                                onClick={(e) => {
-                                                  if (isUnaccepted) return;
-                                                  if (activeMarkPaidDropdown === r.id) {
-                                                    closeMarkPaidDropdown();
-                                                  } else {
-                                                    setActiveMarkPaidDropdown(r.id);
-                                                    setMarkPaidDropdownAnchorEl(e.currentTarget);
-                                                  }
-                                                }}
-                                                disabled={markingPaidId === r.id || isUnaccepted}
-                                                className={cn(
-                                                  "h-8 pl-3 pr-2.5 inline-flex items-center justify-center gap-1.5 rounded-l-md bg-[#15803D] text-white transition-colors border border-[#15803D] border-r-[rgba(255,255,255,0.2)]",
-                                                  isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-openclub-800",
-                                                  markingPaidId === r.id && "opacity-50"
-                                                )}
-                                                title={isUnaccepted ? "Cannot mark as paid until player accepts invitation" : "Mark as Paid"}
-                                              >
-                                                {markingPaidId === r.id ? (
-                                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                                                ) : (
-                                                  <Wallet className="w-3.5 h-3.5" />
-                                                )}
-                                                <span className="text-[12px] font-normal leading-none whitespace-nowrap">Mark Paid</span>
-                                              </button>
-                                              <button
-                                                onClick={(e) => {
-                                                  if (isUnaccepted) return;
-                                                  if (activeMarkPaidDropdown === r.id) {
-                                                    closeMarkPaidDropdown();
-                                                  } else {
-                                                    setActiveMarkPaidDropdown(r.id);
-                                                    setMarkPaidDropdownAnchorEl(e.currentTarget);
-                                                  }
-                                                }}
-                                                disabled={markingPaidId === r.id || isUnaccepted}
-                                                className={cn(
-                                                  "h-8 px-1.5 inline-flex items-center justify-center rounded-r-md bg-[#15803D] text-white transition-colors border border-[#15803D] border-l-0",
-                                                  isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-openclub-800",
-                                                  markingPaidId === r.id && "opacity-50"
-                                                )}
-                                                title={isUnaccepted ? "Cannot mark as paid until player accepts invitation" : "Payment Options"}
-                                              >
-                                                <ChevronDown className="w-3.5 h-3.5" />
-                                              </button>
-                                              <FloatingMenu
-                                                open={activeMarkPaidDropdown === r.id}
-                                                anchorEl={markPaidDropdownAnchorEl}
-                                                onClose={closeMarkPaidDropdown}
-                                                placement="bottom-end"
-                                              >
-                                                <div className="w-40 py-1 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.1)] border border-gray-200 flex flex-col">
-                                                  <button
-                                                    className="w-full px-3 py-2 flex items-center gap-2 text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                                    onClick={() => {
-                                                      handleMarkPaid(r.id, "CASH");
-                                                      closeMarkPaidDropdown();
-                                                    }}
-                                                  >
-                                                    <Banknote className="w-4 h-4 text-emerald-600" />
-                                                    Cash Payment
-                                                  </button>
-                                                  <button
-                                                    className="w-full px-3 py-2 flex items-center gap-2 text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-                                                    onClick={() => {
-                                                      handleMarkPaid(r.id, "BANK_TRANSFER");
-                                                      closeMarkPaidDropdown();
-                                                    }}
-                                                  >
-                                                    <Landmark className="w-4 h-4 text-blue-500" />
-                                                    Bank Transfer
-                                                  </button>
-                                                </div>
-                                              </FloatingMenu>
-                                            </div>
-                                          );
-                                        })()}
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          onClick={() => openRemovePlayer(r)}
-                                          disabled={registrationActionId === r.id}
-                                          title="Remove Player"
-                                          className="h-9 w-9 p-0 bg-white rounded-lg border-red-100 text-red-650 hover:bg-red-50 flex items-center justify-center"
-                                        >
-                                          <UserMinus className="w-4 h-4" />
-                                        </Button>
-                                      </div>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="border-y border-[#e1efe5] bg-white">
-                        <EmptyState
-                          title="No registrations found"
-                          description="Try adjusting your filters or search query to find what you're looking for."
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {!registrationsLoading && registrationsFilteredTotal > 0 && (
-                    <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <p className="text-[13px] text-gray-500 font-normal">
-                        Showing {(registrationsPage - 1) * registrationsPerPage + 1} to{" "}
-                        {Math.min(registrationsPage * registrationsPerPage, registrationsFilteredTotal)} of{" "}
-                        {formatWithCommas(registrationsFilteredTotal)} registrations
-                      </p>
-                      <Pagination
-                        currentPage={registrationsPage}
-                        totalPages={Math.max(1, Math.ceil(registrationsFilteredTotal / registrationsPerPage))}
-                        onPageChange={(p) => {
-                          if (registrationsMode === "server") setRegistrationsLoading(true);
-                          setRegistrationsPage(p);
-                        }}
-                      />
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                      <Skeleton className="h-4 w-20 rounded" />
+                      <Skeleton className="h-4 w-24 rounded" />
+                      <Skeleton className="h-4 w-16 rounded" />
+                      <Skeleton className="h-4 w-8 rounded" />
+                      <Skeleton className="w-8 h-8 rounded-full" />
                     </div>
-                  )}
+                  ))}
                 </div>
+              ) : registrationsPageItems.length > 0 ? (
+                <div className="overflow-x-auto relative bg-white">
+                  <table className="w-full text-left border-collapse min-w-[900px]">
+                    <thead>
+                      <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5]/70 text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
+                        <th className="px-6 py-4 font-bold">PLAYER</th>
+                        <th className="px-6 py-4 font-bold">STATUS</th>
+                        <th className="px-6 py-4 font-bold">PAYMENT</th>
+                        <th className="px-6 py-4 font-bold">GENDER & AGE</th>
+                        <th className="px-6 py-4 font-bold">HANDICAP</th>
+                        <th className="px-6 py-4 font-bold">PENALTY</th>
+                        <th className="px-6 py-4 font-bold text-right">ACTIONS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                      {registrationsPageItems.map((r) => {
+                        const isPaid = r.paymentStatus === "PAID";
+                        return (
+                          <tr
+                            key={r.id}
+                            className={cn(
+                              "hover:bg-[#F8FBF9] transition-colors border-b border-[#E1EFE5]/60 last:border-0",
+                              r.status === "DISQUALIFIED" ? "bg-red-50/10 opacity-75" : ""
+                            )}
+                          >
+                            {/* PLAYER */}
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E1EFE5] shrink-0 bg-gray-50">
+                                  <img
+                                    src={r.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(r.user?.email || r.id)}`}
+                                    alt=""
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-sm font-bold text-[#0F172A] truncate">
+                                      {fullName(r.user?.firstName ?? null, r.user?.lastName ?? null)}
+                                    </span>
+                                    {((r.user as any)?.role === "CLUB_ADMIN" || (r.user as any)?.role === "MANAGER") && (
+                                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-purple-100 text-purple-700">
+                                        STAFF
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-[#94A3B8] truncate mt-0.5">{r.user?.email}</p>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* STATUS */}
+                            <td className="px-6 py-4">
+                              <span className={cn(
+                                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
+                                r.status === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60]" :
+                                r.status === "PENDING" ? "bg-sky-50 text-sky-700" :
+                                r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700" :
+                                r.status === "REJECTED" ? "bg-rose-50 text-rose-600" :
+                                "bg-slate-100 text-slate-700"
+                              )}>
+                                <span className={cn(
+                                  "w-1.5 h-1.5 rounded-full",
+                                  r.status === "APPROVED" ? "bg-[#009A60]" :
+                                  r.status === "PENDING" ? "bg-sky-500" :
+                                  r.status === "WAITLISTED" ? "bg-amber-500" :
+                                  r.status === "REJECTED" ? "bg-rose-500" :
+                                  "bg-slate-500"
+                                )} />
+                                {r.status}
+                              </span>
+                            </td>
+
+                            {/* PAYMENT */}
+                            <td className="px-6 py-4">
+                              <div>
+                                <p className="text-sm font-bold text-[#0F172A] whitespace-nowrap">
+                                  {selectedTournament.entryFee !== null ? formatNaira(selectedTournament.entryFee) : "Free"}
+                                </p>
+                                <p className={cn(
+                                  "text-xs font-semibold mt-0.5",
+                                  isPaid ? "text-[#009A60]" : "text-rose-500"
+                                )}>
+                                  {isPaid ? "Paid" : "Unpaid"}
+                                </p>
+                              </div>
+                            </td>
+
+                            {/* GENDER & AGE */}
+                            <td className="px-6 py-4">
+                              <div>
+                                <p className="text-sm font-semibold text-[#0F172A]">
+                                  {r.user?.gender ? formatTitleCase(r.user.gender) : "—"}
+                                </p>
+                                <p className="text-xs text-[#94A3B8] mt-0.5">
+                                  {r.user?.dob ? (() => {
+                                    const birthDate = new Date(r.user.dob);
+                                    const today = new Date();
+                                    let age = today.getFullYear() - birthDate.getFullYear();
+                                    const m = today.getMonth() - birthDate.getMonth();
+                                    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                    return `${age} years`;
+                                  })() : "—"}
+                                </p>
+                              </div>
+                            </td>
+
+                            {/* HANDICAP */}
+                            <td className="px-6 py-4">
+                              <div>
+                                <p className="text-sm font-bold text-[#0F172A]">
+                                  {r.user?.handicap !== undefined && r.user?.handicap !== null ? r.user.handicap.toFixed(1) : "0.0"}
+                                </p>
+                                <p className={cn(
+                                  "text-xs font-bold mt-0.5",
+                                  (r.user?.handicap ?? 0) === 0 ? "text-[#009A60]" : "text-[#94A3B8]"
+                                )}>
+                                  {(r.user?.handicap ?? 0) === 0 ? "Scratch" : "HCP"}
+                                </p>
+                              </div>
+                            </td>
+
+                            {/* PENALTY */}
+                            <td className="px-6 py-4">
+                              {typeof r.extraStrokes === "number" && r.extraStrokes > 0 ? (
+                                <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                                  +{r.extraStrokes} STROKES
+                                </span>
+                              ) : (
+                                <span className="text-[#94A3B8]">—</span>
+                              )}
+                            </td>
+
+                            {/* ACTIONS */}
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingRegistration(r)}
+                                  title="View player"
+                                  className="w-8 h-8 rounded-full bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center transition-colors shadow-xs cursor-pointer"
+                                >
+                                  <Eye className="w-4 h-4 text-white" />
+                                </button>
+
+                                {selectedTournament.statusKey !== "CANCELLED" && selectedTournament.statusKey !== "COMPLETED" && (
+                                  <>
+                                    {selectedTournament.entryFee !== null && !isPaid && new Date(selectedTournament.startDate).setHours(0, 0, 0, 0) >= new Date().setHours(0, 0, 0, 0) && (() => {
+                                      const isUnaccepted = (!r.user?.firstName?.trim() && !r.user?.lastName?.trim()) || fullName(r.user?.firstName ?? null, r.user?.lastName ?? null) === "—";
+                                      return (
+                                        <div className="inline-flex rounded-md shadow-sm h-8">
+                                          <button
+                                            onClick={(e) => {
+                                              if (isUnaccepted) return;
+                                              if (activeMarkPaidDropdown === r.id) {
+                                                closeMarkPaidDropdown();
+                                              } else {
+                                                setActiveMarkPaidDropdown(r.id);
+                                                setMarkPaidDropdownAnchorEl(e.currentTarget);
+                                              }
+                                            }}
+                                            disabled={markingPaidId === r.id || isUnaccepted}
+                                            className={cn(
+                                              "h-8 pl-3 pr-2.5 inline-flex items-center justify-center gap-1.5 rounded-l-md bg-[#009A60] text-white transition-colors border border-[#009A60] border-r-[rgba(255,255,255,0.2)]",
+                                              isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754]",
+                                              markingPaidId === r.id && "opacity-50"
+                                            )}
+                                            title={isUnaccepted ? "Cannot mark as paid until player accepts invitation" : "Mark as Paid"}
+                                          >
+                                            {markingPaidId === r.id ? (
+                                              <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                                            ) : (
+                                              <Wallet className="w-3.5 h-3.5" />
+                                            )}
+                                            <span className="text-[12px] font-bold leading-none whitespace-nowrap">Mark Paid</span>
+                                          </button>
+                                          <button
+                                            onClick={(e) => {
+                                              if (isUnaccepted) return;
+                                              if (activeMarkPaidDropdown === r.id) {
+                                                closeMarkPaidDropdown();
+                                              } else {
+                                                setActiveMarkPaidDropdown(r.id);
+                                                setMarkPaidDropdownAnchorEl(e.currentTarget);
+                                              }
+                                            }}
+                                            disabled={markingPaidId === r.id || isUnaccepted}
+                                            className={cn(
+                                              "h-8 px-1.5 inline-flex items-center justify-center rounded-r-md bg-[#009A60] text-white transition-colors border border-[#009A60] border-l-0",
+                                              isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754]",
+                                              markingPaidId === r.id && "opacity-50"
+                                            )}
+                                            title={isUnaccepted ? "Payment Options" : "Payment Options"}
+                                          >
+                                            <ChevronDown className="w-3.5 h-3.5" />
+                                          </button>
+                                          <FloatingMenu
+                                            open={activeMarkPaidDropdown === r.id}
+                                            anchorEl={markPaidDropdownAnchorEl}
+                                            onClose={closeMarkPaidDropdown}
+                                            placement="bottom-end"
+                                          >
+                                            <div className="w-40 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
+                                              <button
+                                                className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-lg transition-colors cursor-pointer"
+                                                onClick={() => {
+                                                  handleMarkPaid(r.id, "CASH");
+                                                  closeMarkPaidDropdown();
+                                                }}
+                                              >
+                                                <Banknote className="w-4 h-4 text-[#009A60]" />
+                                                Cash Payment
+                                              </button>
+                                              <button
+                                                className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-lg transition-colors cursor-pointer"
+                                                onClick={() => {
+                                                  handleMarkPaid(r.id, "BANK_TRANSFER");
+                                                  closeMarkPaidDropdown();
+                                                }}
+                                              >
+                                                <Landmark className="w-4 h-4 text-blue-500" />
+                                                Bank Transfer
+                                              </button>
+                                            </div>
+                                          </FloatingMenu>
+                                        </div>
+                                      );
+                                    })()}
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => openRemovePlayer(r)}
+                                      disabled={registrationActionId === r.id}
+                                      title="Remove Player"
+                                      className="h-8 w-8 p-0 bg-white rounded-lg border-red-100 text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                                    >
+                                      <UserMinus className="w-4 h-4" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="border-y border-[#E1EFE5] bg-white py-12">
+                  <EmptyState
+                    title="No registrations found"
+                    description="Try adjusting your filters or search query to find what you're looking for."
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Pagination Footer */}
+            {!registrationsLoading && registrationsFilteredTotal > 0 && (
+              <div className="px-6 py-4 border-t border-[#E1EFE5]/70 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs font-semibold text-[#64748B]">
+                  Showing <span className="font-bold text-[#0F172A]">{(registrationsPage - 1) * registrationsPerPage + 1}–{Math.min(registrationsPage * registrationsPerPage, registrationsFilteredTotal)}</span> of{" "}
+                  <span className="font-bold text-[#0F172A]">{formatWithCommas(registrationsFilteredTotal)}</span> registrations
+                </p>
+                <Pagination
+                  currentPage={registrationsPage}
+                  totalPages={Math.max(1, Math.ceil(registrationsFilteredTotal / registrationsPerPage))}
+                  onPageChange={(p) => {
+                    if (registrationsMode === "server") setRegistrationsLoading(true);
+                    setRegistrationsPage(p);
+                  }}
+                />
               </div>
             )}
+          </div>
+        )}
 
             {/* TABS: Invite Player */}
             {activeTab === "invite" && selectedTournament && (() => {
@@ -3629,8 +3747,97 @@ function ViewTournamentPageInner() {
               </div>
             )}
           </div>
-        </div>
-      </div>
+
+      {/* View Player Modal */}
+      <Modal
+        isOpen={!!viewingRegistration}
+        onClose={() => setViewingRegistration(null)}
+        title="Player Details"
+        className="max-w-md"
+      >
+        {viewingRegistration && (
+          <div className="space-y-5 pt-2">
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F8FBF9] border border-[#E1EFE5]">
+              <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-white shadow-xs shrink-0">
+                <img
+                  src={viewingRegistration.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewingRegistration.user?.email || viewingRegistration.id)}`}
+                  alt=""
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-[#0F172A] truncate">
+                    {fullName(viewingRegistration.user?.firstName ?? null, viewingRegistration.user?.lastName ?? null)}
+                  </h3>
+                  {((viewingRegistration.user as any)?.role === "CLUB_ADMIN" || (viewingRegistration.user as any)?.role === "MANAGER") && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
+                      STAFF
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#64748B] mt-0.5 truncate">{viewingRegistration.user?.email}</p>
+                {(viewingRegistration.user as any)?.phone && (
+                  <p className="text-xs text-[#94A3B8] mt-0.5">{(viewingRegistration.user as any).phone}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Registration Status</span>
+                <p className="text-sm font-bold text-[#0F172A] mt-1">{viewingRegistration.status}</p>
+              </div>
+              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Payment Status</span>
+                <p className={cn("text-sm font-bold mt-1", viewingRegistration.paymentStatus === "PAID" ? "text-[#009A60]" : "text-rose-500")}>
+                  {viewingRegistration.paymentStatus}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
+                <p className="text-sm font-bold text-[#0F172A] mt-1">
+                  {viewingRegistration.user?.handicap !== undefined && viewingRegistration.user?.handicap !== null
+                    ? `${viewingRegistration.user.handicap.toFixed(1)} HCP`
+                    : "0.0 Scratch"}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Gender & Age</span>
+                <p className="text-sm font-bold text-[#0F172A] mt-1">
+                  {viewingRegistration.user?.gender ? formatTitleCase(viewingRegistration.user.gender) : "—"}
+                  {viewingRegistration.user?.dob ? (() => {
+                    const birthDate = new Date(viewingRegistration.user.dob);
+                    const today = new Date();
+                    let age = today.getFullYear() - birthDate.getFullYear();
+                    const m = today.getMonth() - birthDate.getMonth();
+                    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                    return ` • ${age} yrs`;
+                  })() : ""}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Penalties / Extra Strokes</span>
+                <p className="text-sm font-bold text-[#0F172A] mt-1">
+                  {typeof viewingRegistration.extraStrokes === "number" && viewingRegistration.extraStrokes > 0
+                    ? `+${viewingRegistration.extraStrokes} STROKES`
+                    : "— (None)"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-[#E1EFE5]">
+              <Button
+                variant="outline"
+                onClick={() => setViewingRegistration(null)}
+                className="px-5 rounded-xl font-bold text-xs"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Helper Modals */}
       <Modal

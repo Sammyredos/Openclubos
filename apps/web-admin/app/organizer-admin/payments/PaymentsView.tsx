@@ -598,7 +598,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 1: Gross Revenue */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Gross Revenue</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Gross Revenue</div>
                   {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
@@ -610,7 +610,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 2: Total Transactions */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Transactions</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Transactions</div>
                   {stats.transactionsChange !== 0 && <TrendBadge value={stats.transactionsChange} />}
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatNumber(stats.totalTransactions)}</div>
@@ -622,7 +622,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 3: Pending Payments */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Pending Payments</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Pending Payments</div>
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.pendingAmount)}</div>
                 <div className="text-zinc-500 text-sm font-normal">Awaiting confirmation</div>
@@ -633,7 +633,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 4: Refunded Entries */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Refunded Entries</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Refunded Entries</div>
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.refundsAmount)}</div>
                 <div className="text-zinc-500 text-sm font-normal">Cancelled / Reversed</div>
@@ -644,7 +644,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 1: Available Balance */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Available for Withdrawal</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Available for Withdrawal</div>
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(wallet?.availableBalance || 0)}</div>
                 <div className="text-zinc-500 text-sm font-normal">Ready for instant payout</div>
@@ -655,7 +655,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 2: Locked Balance */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">In-Flight / Locked</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">In-Flight / Locked</div>
                   {wallet?.lockedBalance && wallet.lockedBalance > 0 ? (
                     <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                       <Clock className="w-3.5 h-3.5 text-[#15803D]" />
@@ -672,7 +672,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 3: Total Withdrawn */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Paid Out</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Paid Out</div>
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(wallet?.totalWithdrawn || 0)}</div>
                 <div className="text-zinc-500 text-sm font-normal">Settled to bank</div>
@@ -683,7 +683,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               {/* Card 4: Gross Revenue */}
               <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
                 <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Gross Revenue</div>
+                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Gross Revenue</div>
                 </div>
                 <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
                 <div className="text-zinc-500 text-sm font-normal">All Time</div>

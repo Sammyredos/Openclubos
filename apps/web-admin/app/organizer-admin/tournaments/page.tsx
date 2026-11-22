@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useSyncExternalStore, useMemo } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter } from "next/navigation";
+import NextLink from "next/link";
 import {
   Trophy,
   Users,
@@ -12,6 +13,7 @@ import {
   Search,
   Plus,
   Download,
+  Upload,
   Filter,
   Eye,
   Settings,
@@ -970,439 +972,472 @@ export default function TournamentsPage() {
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
       {/* Stat Cards */}
       {loading ? (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-            {[1, 2, 3, 4, 5].map((i, idx) => (
-              <div key={i} className="flex items-center gap-12 flex-1">
-                <div className="flex flex-col justify-start items-start gap-3.5 w-full">
-                  <div className="flex justify-start items-center gap-3.5">
-                    <Skeleton className="h-[22px] w-32" />
-                    {i === 2 && <Skeleton className="h-6 w-24 rounded-lg" />}
-                  </div>
-                  <Skeleton className="h-9 w-16" />
-                  <Skeleton className="h-5 w-24" />
-                </div>
-                {idx < 4 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
-              </div>
-            ))}
-          </div>
-        </div>
+        <section className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 xl:grid-cols-5 overflow-hidden animate-pulse">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between space-y-3">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          ))}
+        </section>
       ) : (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-
-            {/* Stat 1: Total Tournaments */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Tournaments</div>
-              </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatWithCommas(totalTournaments)}</div>
-              <div className="text-zinc-500 text-sm font-normal">All Time</div>
+        <section className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 xl:grid-cols-5 overflow-hidden font-sans">
+          {/* Stat 1: Total Tournaments */}
+          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
+            <span className="text-[11px] font-semibold text-[#64748B]">Total Tournaments</span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight mt-2 mb-1">
+              {formatWithCommas(totalTournaments)}
             </div>
-
-            <div className="w-px h-16 bg-slate-200" />
-
-            {/* Stat 2: Active Tournaments */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Active Tournaments</div>
-                <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <Activity className="w-3.5 h-3.5 text-[#15803D]" />
-                  <div className="text-[#15803D] text-xs font-medium">Across {formatWithCommas(activeClubs)} organizers</div>
-                </div>
-              </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatWithCommas(activeTournaments.length)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Active</div>
-            </div>
-
-            <div className="w-px h-16 bg-slate-200" />
-
-            {/* Stat 3: Completed This Month */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Completed</div>
-              </div>
-              <div className="text-[#15803D] text-3xl font-bold">{completedThisMonth.length}</div>
-              <div className="text-zinc-500 text-sm font-normal">This Month</div>
-            </div>
-
-            <div className="w-px h-16 bg-slate-200" />
-
-            {/* Stat 4: Total Participants */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Participants</div>
-              </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatWithCommas(totalParticipants)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Across all</div>
-            </div>
-
-            <div className="w-px h-16 bg-slate-200" />
-
-            {/* Stat 5: Total Entry Fees */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Entry Fees</div>
-              </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(totalEntryFeesThisMonth)}</div>
-              <div className="text-zinc-500 text-sm font-normal">This Month</div>
-            </div>
-
+            <span className="text-[11px] text-[#94A3B8]">All time</span>
           </div>
-        </div>
+
+          {/* Stat 2: Active Tournaments */}
+          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#64748B]">Active Tournaments</span>
+              <span className="text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] px-2 py-0.5 rounded-full whitespace-nowrap">
+                ⚡ Across {formatWithCommas(activeClubs)} organizers
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
+              {formatWithCommas(activeTournaments.length)}
+            </div>
+            <span className="text-[11px] text-[#94A3B8]">Active</span>
+          </div>
+
+          {/* Stat 3: Completed */}
+          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
+            <span className="text-[11px] font-semibold text-[#64748B]">Completed</span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
+              {completedThisMonth.length}
+            </div>
+            <span className="text-[11px] text-[#94A3B8]">This month</span>
+          </div>
+
+          {/* Stat 4: Total Participants */}
+          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
+            <span className="text-[11px] font-semibold text-[#64748B]">Total Participants</span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
+              {formatWithCommas(totalParticipants)}
+            </div>
+            <span className="text-[11px] text-[#94A3B8]">Across all</span>
+          </div>
+
+          {/* Stat 5: Entry Fees */}
+          <div className="p-5 flex flex-col justify-between">
+            <span className="text-[11px] font-semibold text-[#64748B]">Entry Fees</span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
+              {formatCurrency(totalEntryFeesThisMonth)}
+            </div>
+            <span className="text-[11px] text-[#94A3B8]">This month</span>
+          </div>
+        </section>
       )}
 
-      <div className="w-full space-y-6">
-        {/* Main Content - Table Area */}
-        <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
-            <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
-              {["All Tournaments", "Upcoming", "Ongoing", "Completed", "Cancelled"].map((status) => {
-                const isSelected = statusFilter === (status === "All Tournaments" ? "All Status" : status);
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter(status === "All Tournaments" ? "All Status" : status);
-                      setCurrentPage(1);
-                    }}
-                    className={cn(
-                      "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
-                      isSelected
-                        ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                        : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                    )}
-                  >
-                    {status}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={(e) => setExportAnchorEl(e.currentTarget)}
-                className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
-              >
-                <Download className="w-4 h-4" /> Export
-              </Button>
-              <FloatingMenu
-                open={exportAnchorEl != null}
-                anchorEl={exportAnchorEl}
-                onClose={() => setExportAnchorEl(null)}
-                placement="bottom-end"
-                className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
-              >
+      {/* Main Table Card */}
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+            {["All Tournaments", "Upcoming", "Ongoing", "Completed", "Cancelled"].map((status) => {
+              const isSelected = statusFilter === (status === "All Tournaments" ? "All Status" : status);
+              return (
                 <button
+                  key={status}
+                  type="button"
                   onClick={() => {
-                    setExportAnchorEl(null);
-                    exportToCsv(
-                      filteredTournaments,
-                      [
-                        { header: "Name", key: "name" },
-                        { header: "Organizer", key: "clubName" },
-                        { header: "Visibility", key: "visibility" },
-                        { header: "Dates", key: "dates" },
-                        { header: "Days", key: "days" },
-                        { header: "Registered Players", key: "players" },
-                        { header: "Status", key: "status" },
-                        { header: "Entry Fee", key: "entryFee" },
-                      ],
-                      "tournaments-export.csv"
-                    );
+                    setStatusFilter(status === "All Tournaments" ? "All Status" : status);
+                    setCurrentPage(1);
                   }}
-                  className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
-                  Export CSV
-                </button>
-                <button
-                  onClick={() => {
-                    setExportAnchorEl(null);
-                    exportToPdf(
-                      filteredTournaments,
-                      [
-                        { header: "Name", key: "name" },
-                        { header: "Organizer", key: "clubName" },
-                        { header: "Dates", key: "dates" },
-                        { header: "Players", key: "players" },
-                        { header: "Status", key: "status" },
-                      ],
-                      "tournaments-export.pdf",
-                      "Tournaments Export"
-                    );
-                  }}
-                  className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
-                >
-                  <FileText className="w-4 h-4 text-rose-600" />
-                  Export PDF
-                </button>
-              </FloatingMenu>
-              <Button
-                onClick={() => router.push("/organizer-admin/tournaments/create")}
-                className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-medium"
-              >
-                <Plus className="w-4 h-4" /> Add Tournament
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {/* Main Container */}
-            <div className="px-6 pb-6">
-              <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-                <div className="p-5 border-b border-[#e1efe5]">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                    <Input
-                      placeholder="Search tournament name, organizer..."
-                      className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 ml-auto">
-                    <SearchableSelect
-                      value={monthFilter}
-                      onValueChange={(v) => setMonthFilter(v)}
-                      options={["All Months", ...uniqueMonths].map((v) => ({ value: v, label: v }))}
-                      className="min-w-[160px]"
-                      triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                      placeholder="All Months"
-                    />
-                    <SearchableSelect
-                      value={yearFilter}
-                      onValueChange={(v) => setYearFilter(v)}
-                      options={["All Years", ...uniqueYears].map((v) => ({ value: v, label: v }))}
-                      className="min-w-[160px]"
-                      triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                      placeholder="All Years"
-                    />
-                  </div>
-                </div>
-              </div>
-
-                {/* Table */}
-                <div className="w-full overflow-x-auto min-h-[400px]">
-              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
-                <thead>
-                  <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                    <th className="px-6 py-4">TOURNAMENT</th>
-                    <th className="px-6 py-4">ORGANIZER & VISIBILITY</th>
-                    <th className="px-6 py-4">DATES</th>
-                    <th className="px-6 py-4">PLAYERS</th>
-                    <th className="px-6 py-4">STATUS</th>
-                    <th className="px-6 py-4">ENTRY FEE</th>
-                    <th className="px-6 py-4 text-center">ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#e1efe5]">
-                  {error ? (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center text-red-500 font-normal text-[13px]">
-                        {error}
-                      </td>
-                    </tr>
-                  ) : loading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i} className="hover:bg-background/50 transition-colors">
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-3">
-                            <Skeleton className="w-12 h-12 rounded-full flex-shrink-0" />
-                            <div className="flex flex-col gap-1.5">
-                              <Skeleton className="h-4 w-32 rounded-md" />
-                              <Skeleton className="h-3 w-24 rounded-md" />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-3">
-                            <Skeleton className="w-8 h-8 rounded-full shrink-0" />
-                            <div className="flex flex-col gap-1.5">
-                              <Skeleton className="h-4 w-28 rounded-md" />
-                              <Skeleton className="h-3 w-16 rounded-md" />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <Skeleton className="h-4 w-12 rounded-md" />
-                        </td>
-                        <td className="px-6 py-5">
-                          <Skeleton className="h-5.5 w-16 rounded-full" />
-                        </td>
-                        <td className="px-6 py-5">
-                          <Skeleton className="h-4 w-20 rounded-md" />
-                        </td>
-                        <td className="px-6 py-5">
-                          <Skeleton className="h-4 w-16 rounded-md ml-auto" />
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center justify-center gap-2">
-                            <Skeleton className="h-7 w-12 rounded-md" />
-                            <Skeleton className="h-7 w-12 rounded-md" />
-                            <Skeleton className="h-7 w-7 rounded-md" />
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : paginatedTournaments.length > 0 ? (
-                    paginatedTournaments.map((t) => (
-                      <tr key={t.id} className="hover:bg-background/50 transition-colors group">
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-3 min-w-[220px]">
-                            {t.courseCoverImage ? (
-                              <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5]" />
-                            ) : t.clubLogo ? (
-                              <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5]" />
-                            ) : (
-                              <div className="w-10 h-10 rounded-full bg-emerald-50 text-openclub-800 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5] font-semibold text-[13px]">
-                                {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}
-                              </div>
-                            )}
-                            <div className="flex flex-col min-w-0 gap-0.5">
-                              <span className="text-slate-900 text-[14px] font-medium truncate leading-tight" title={t.name}>{t.name}</span>
-                              <span className="text-gray-500 text-[12px] font-normal truncate mt-0.5" title={t.courseName || t.clubName}>{t.courseName || t.clubName}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-3">
-                            {t.clubLogo ? (
-                              <img src={t.clubLogo} alt={t.clubName} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#e1efe5]" />
-                            ) : (
-                              <div className="w-10 h-10 rounded-full bg-[#f5faf6] text-[#15803D] flex items-center justify-center text-xs font-semibold border border-[#e1efe5] flex-shrink-0 uppercase">
-                                {t.clubName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
-                              </div>
-                            )}
-                            <div className="flex flex-col min-w-0 gap-1.5">
-                              <span className="text-[13px] text-gray-600 font-medium truncate leading-tight">{t.clubName}</span>
-                              <div className={cn("inline-flex items-center w-fit px-2 py-0.5 rounded border gap-1.5 text-[11px] font-medium uppercase", VISIBILITY_META[t.visibilityKey]?.badge || "text-gray-400 border-gray-200")}>
-                                {React.createElement(VISIBILITY_META[t.visibilityKey]?.icon || Globe, { className: "w-3 h-3 flex-shrink-0" })}
-                                <span>{t.visibility}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-[13px] text-gray-600 font-medium truncate leading-tight">{t.dates}</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex flex-col items-start gap-0.5">
-                            <span className="text-slate-900 text-[13px] font-medium leading-tight">{t.players}</span>
-                            <span className="text-gray-500 text-[12px] font-normal mt-0.5">Registered</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5">
-                          <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap uppercase border", t.badge)}>
-                            <span className={cn("w-1.5 h-1.5 rounded-full",
-                              t.statusKey === "ONGOING" ? "bg-[#15803D]" :
-                                t.statusKey === "REGISTRATION_OPEN" ? "bg-[#15803D]" :
-                                  t.statusKey === "COMPLETED" ? "bg-blue-500" :
-                                    t.statusKey === "CANCELLED" ? "bg-red-500" :
-                                      "bg-gray-400")} />
-                            {t.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5 text-right">
-                          <span className="text-slate-900 text-[13px] font-medium whitespace-nowrap">{t.entryFee && t.entryFee > 0 ? formatTournamentFee(t.entryFee, t.currency) : "Free"}</span>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center justify-center gap-2">
-                            <div className="inline-flex rounded-md shadow-sm h-8">
-                              <button
-                                onClick={() => openView(t)}
-                                className="h-8 pl-3 pr-2.5 inline-flex items-center justify-center gap-1.5 rounded-l-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] border-r-[rgba(255,255,255,0.2)]"
-                                title="Manage Tournament"
-                              >
-                                <Settings className="w-3.5 h-3.5" />
-                                <span className="text-[12px] font-medium leading-none whitespace-nowrap">Manage Tournament</span>
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  if (activeManageDropdown === t.id) {
-                                    closeManageDropdown();
-                                  } else {
-                                    setActiveManageDropdown(t.id);
-                                    setManageDropdownAnchorEl(e.currentTarget);
-                                    setManageDropdownTournament(t);
-                                  }
-                                }}
-                                className="h-8 px-1.5 inline-flex items-center justify-center rounded-r-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] border-l-0"
-                                title="Manage Options"
-                              >
-                                <ChevronDown className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <div className="relative">
-                              <button
-                                onClick={(e) => {
-                                  if (activeDropdown === t.id) {
-                                    closeDropdown();
-                                  } else {
-                                    if (closeTimeoutRef.current != null) {
-                                      window.clearTimeout(closeTimeoutRef.current);
-                                      closeTimeoutRef.current = null;
-                                    }
-                                    setActiveDropdown(t.id);
-                                    setDropdownAnchorEl(e.currentTarget);
-                                    setDropdownTournament(t);
-                                  }
-                                }}
-                                className="h-8 px-2.5 inline-flex items-center justify-center rounded-md bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors border border-gray-200"
-                                title="More Actions"
-                              >
-                                <MoreHorizontal className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={6} className="px-6 py-20 text-center">
-                        <EmptyState
-                          icon={Trophy}
-                          title="No tournaments found"
-                          description="Try adjusting your filters or search query to find what you're looking for."
-                        />
-                      </td>
-                    </tr>
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    isSelected
+                      ? "bg-white text-[#009A60] shadow-xs"
+                      : "text-[#64748B] hover:text-[#0F172A]"
                   )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            <div className="px-6 py-6 border-t border-gray-50 flex items-center justify-between">
-              <p className="text-[13px] text-gray-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredTournaments.length)} of {filteredTournaments.length} tournaments
-              </p>
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-              />
-            </div>
+                >
+                  {status}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={(e) => setExportAnchorEl(e.currentTarget)}
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
+            >
+              <Upload className="w-3.5 h-3.5 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
+            <FloatingMenu
+              open={exportAnchorEl != null}
+              anchorEl={exportAnchorEl}
+              onClose={() => setExportAnchorEl(null)}
+              placement="bottom-end"
+              className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
+            >
+              <button
+                onClick={() => {
+                  setExportAnchorEl(null);
+                  exportToCsv(
+                    filteredTournaments,
+                    [
+                      { header: "Name", key: "name" },
+                      { header: "Organizer", key: "clubName" },
+                      { header: "Visibility", key: "visibility" },
+                      { header: "Dates", key: "dates" },
+                      { header: "Days", key: "days" },
+                      { header: "Registered Players", key: "players" },
+                      { header: "Status", key: "status" },
+                      { header: "Entry Fee", key: "entryFee" },
+                    ],
+                    "tournaments-export.csv"
+                  );
+                }}
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
+                Export CSV
+              </button>
+              <button
+                onClick={() => {
+                  setExportAnchorEl(null);
+                  exportToPdf(
+                    filteredTournaments,
+                    [
+                      { header: "Name", key: "name" },
+                      { header: "Organizer", key: "clubName" },
+                      { header: "Dates", key: "dates" },
+                      { header: "Players", key: "players" },
+                      { header: "Status", key: "status" },
+                    ],
+                    "tournaments-export.pdf",
+                    "Tournaments Export"
+                  );
+                }}
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
+              >
+                <FileText className="w-4 h-4 text-rose-600" />
+                Export PDF
+              </button>
+            </FloatingMenu>
+            <NextLink
+              href="/organizer-admin/tournaments/create"
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95 no-underline"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Add Tournament</span>
+            </NextLink>
           </div>
         </div>
-          </CardContent>
-        </Card>
+
+        {/* Horizontal Divider Line */}
+        <div className="border-b border-[#E1EFE5]" />
+
+        {/* Filter & Search Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+            <Input
+              placeholder="Search tournament name, organizer..."
+              className="pl-10 h-10 rounded-xl text-xs font-semibold border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchableSelect
+              value={monthFilter}
+              onValueChange={(v) => {
+                setMonthFilter(v);
+                setCurrentPage(1);
+              }}
+              options={["All Months", ...uniqueMonths].map((v) => ({ value: v, label: v }))}
+              className="min-w-[160px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#0F172A] font-bold text-xs shadow-xs hover:border-[#009A60]"
+              placeholder="All Months"
+            />
+            <SearchableSelect
+              value={yearFilter}
+              onValueChange={(v) => {
+                setYearFilter(v);
+                setCurrentPage(1);
+              }}
+              options={["All Years", ...uniqueYears].map((v) => ({ value: v, label: v }))}
+              className="min-w-[150px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#0F172A] font-bold text-xs shadow-xs hover:border-[#009A60]"
+              placeholder="All Years"
+            />
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="overflow-x-auto relative min-h-[400px]">
+          <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+            <thead>
+              <tr className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4">Tournament</th>
+                <th className="px-4 py-4">Organizer & Visibility</th>
+                <th className="px-4 py-4">Dates</th>
+                <th className="px-4 py-4">Players</th>
+                <th className="px-4 py-4">Status</th>
+                <th className="px-4 py-4">Entry Fee</th>
+                <th className="px-4 py-4 text-right pr-6">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E1EFE5]/60">
+              {error ? (
+                <tr>
+                  <td colSpan={7} className="px-6 py-12 text-center text-red-500 font-semibold text-xs">
+                    {error}
+                  </td>
+                </tr>
+              ) : loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className="hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-24 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-28 rounded" />
+                          <Skeleton className="h-3 w-16 rounded" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-24 rounded" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-16 rounded" />
+                        <Skeleton className="h-3 w-12 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-4 w-16 rounded" />
+                    </td>
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-9 w-36 rounded-xl" />
+                        <Skeleton className="h-9 w-9 rounded-xl" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : paginatedTournaments.length > 0 ? (
+                paginatedTournaments.map((t) => (
+                  <tr key={t.id} className="hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors group">
+                    {/* Tournament Info */}
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5 min-w-[220px]">
+                        {t.courseCoverImage ? (
+                          <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                        ) : t.clubLogo ? (
+                          <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-extrabold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
+                            {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}
+                          </div>
+                        )}
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-bold text-[#0F172A] leading-snug truncate" title={t.name}>
+                            {t.name}
+                          </span>
+                          <span className="text-[11px] text-[#94A3B8] font-normal mt-0.5 truncate" title={t.courseName || t.clubName}>
+                            {t.courseName || t.clubName}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Organizer & Visibility */}
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        {t.clubLogo ? (
+                          <img src={t.clubLogo} alt={t.clubName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E1EFE5]" />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center text-[11px] font-extrabold border border-[#E1EFE5] shrink-0 uppercase">
+                            {t.clubName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="flex flex-col min-w-0 gap-1">
+                          <span className="text-[13px] font-bold text-[#0F172A] leading-snug truncate" title={t.clubName}>
+                            {t.clubName}
+                          </span>
+                          <div className={cn(
+                            "inline-flex items-center w-fit px-2 py-0.5 rounded border gap-1.5 text-[10px] font-bold uppercase tracking-wide",
+                            t.visibilityKey === "PUBLIC"
+                              ? "bg-[#E8F5ED] text-[#009A60] border-[#E1EFE5]"
+                              : VISIBILITY_META[t.visibilityKey]?.badge || "text-[#64748B] bg-slate-50 border-[#E1EFE5]"
+                          )}>
+                            {React.createElement(VISIBILITY_META[t.visibilityKey]?.icon || Globe, { className: "w-3 h-3 flex-shrink-0" })}
+                            <span>{t.visibility}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Dates */}
+                    <td className="px-4 py-4">
+                      <span className="text-[13px] font-semibold text-[#64748B] whitespace-nowrap">
+                        {t.dates}
+                      </span>
+                    </td>
+
+                    {/* Players */}
+                    <td className="px-4 py-4">
+                      <div className="flex flex-col items-start min-w-0">
+                        <span className="text-sm font-bold text-[#0F172A] leading-snug">
+                          {t.players}
+                        </span>
+                        <span className="text-[11px] text-[#94A3B8] font-normal mt-0.5">
+                          Registered
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Status */}
+                    <td className="px-4 py-4">
+                      <span className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide whitespace-nowrap",
+                        t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
+                          ? "bg-[#E8F5ED] text-[#009A60]"
+                          : t.statusKey === "COMPLETED"
+                            ? "bg-slate-100 text-[#64748B]"
+                            : t.statusKey === "CANCELLED"
+                              ? "bg-rose-50 text-rose-600"
+                              : "bg-sky-50 text-sky-700"
+                      )}>
+                        <span className={cn(
+                          "w-1.5 h-1.5 rounded-full",
+                          t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
+                            ? "bg-[#009A60] animate-pulse"
+                            : t.statusKey === "COMPLETED"
+                              ? "bg-[#94A3B8]"
+                              : t.statusKey === "CANCELLED"
+                                ? "bg-rose-500"
+                                : "bg-sky-500"
+                        )} />
+                        {t.status}
+                      </span>
+                    </td>
+
+                    {/* Entry Fee */}
+                    <td className="px-4 py-4">
+                      <span className="text-sm font-bold text-[#0F172A] whitespace-nowrap">
+                        {t.entryFee && t.entryFee > 0 ? formatTournamentFee(t.entryFee, t.currency) : "Free"}
+                      </span>
+                    </td>
+
+                    {/* Actions */}
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        {/* Split Manage Tournament Button */}
+                        <div className="inline-flex rounded-xl shadow-md shadow-[#009A60]/20 overflow-hidden bg-[#009A60]">
+                          <NextLink
+                            href={`/organizer-admin/tournaments/${t.id}`}
+                            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold leading-none whitespace-nowrap transition-colors cursor-pointer no-underline"
+                            title="Manage Tournament"
+                          >
+                            <Settings className="w-3.5 h-3.5" />
+                            <span>Manage Tournament</span>
+                          </NextLink>
+                          <div className="w-px h-4 bg-white/30 self-center" />
+                          <button
+                            onClick={(e) => {
+                              if (activeManageDropdown === t.id) {
+                                closeManageDropdown();
+                              } else {
+                                setActiveManageDropdown(t.id);
+                                setManageDropdownAnchorEl(e.currentTarget);
+                                setManageDropdownTournament(t);
+                              }
+                            }}
+                            className="h-9 px-2 inline-flex items-center justify-center bg-[#009A60] hover:bg-[#008754] text-white transition-colors cursor-pointer"
+                            title="Manage Options"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* More Button (...) */}
+                        <button
+                          onClick={(e) => {
+                            if (activeDropdown === t.id) {
+                              closeDropdown();
+                            } else {
+                              if (closeTimeoutRef.current != null) {
+                                window.clearTimeout(closeTimeoutRef.current);
+                                closeTimeoutRef.current = null;
+                              }
+                              setActiveDropdown(t.id);
+                              setDropdownAnchorEl(e.currentTarget);
+                              setDropdownTournament(t);
+                            }
+                          }}
+                          className="h-9 w-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                          title="More Actions"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="px-6 py-20 text-center">
+                    <EmptyState
+                      icon={Trophy}
+                      title="No tournaments found"
+                      description="Try adjusting your filters or search query to find what you're looking for."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          <p className="text-xs sm:text-sm text-[#64748B] font-semibold">
+            Showing <strong className="text-[#0F172A] font-extrabold">{paginatedTournaments.length}</strong> of <strong className="text-[#0F172A] font-extrabold">{filteredTournaments.length}</strong> tournaments
+          </p>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </div>
       </div>
 
 
-      <FloatingMenu open={activeManageDropdown != null} anchorEl={manageDropdownAnchorEl} onClose={closeManageDropdown} placement="bottom-end" className="w-56 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.1)] border border-gray-100 py-2">
+      <FloatingMenu open={activeManageDropdown != null} anchorEl={manageDropdownAnchorEl} onClose={closeManageDropdown} placement="bottom-end" className="w-56 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50">
         {manageDropdownTournament && [
           { id: "players", label: "Players & Registrations", icon: Users, color: "text-blue-500" },
-          { id: "invite", label: "Invite a Player", icon: UserPlus, color: "text-emerald-600" },
-          { id: "register", label: "Register a Player", icon: UserPlus, color: "text-emerald-500" },
-          { id: "waitlist", label: "Waitlisted Players", icon: Clock, color: "text-orange-500" },
+          { id: "invite", label: "Invite a Player", icon: UserPlus, color: "text-[#009A60]" },
+          { id: "register", label: "Register a Player", icon: UserPlus, color: "text-[#009A60]" },
+          { id: "waitlist", label: "Waitlisted Players", icon: Clock, color: "text-amber-500" },
           { id: "groupings", label: "Flights & Tee Times", icon: Calendar, color: "text-indigo-500" },
-          { id: "penalize", label: "Penalize a Player", icon: AlertTriangle, color: "text-red-500" },
+          { id: "penalize", label: "Penalize a Player", icon: AlertTriangle, color: "text-rose-500" },
         ].map(tab => (
           <button
             key={tab.id}
@@ -1411,7 +1446,7 @@ export default function TournamentsPage() {
               router.push(`/${prefix}/tournaments/${manageDropdownTournament.id}?tab=${tab.id}`);
               closeManageDropdown();
             }}
-            className="w-full text-left px-4 py-2.5 text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-3 transition-colors"
+            className="w-full text-left px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <tab.icon className={cn("w-4 h-4", tab.color)} />
             {tab.label}
@@ -1419,44 +1454,44 @@ export default function TournamentsPage() {
         ))}
       </FloatingMenu>
 
-      <FloatingMenu open={activeDropdown != null} anchorEl={dropdownAnchorEl} onClose={closeDropdown} placement="top-end" className="w-60 bg-white rounded-xl shadow-sm border border-[#efefef] py-2">
+      <FloatingMenu open={activeDropdown != null} anchorEl={dropdownAnchorEl} onClose={closeDropdown} placement="top-end" className="w-60 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50">
         {dropdownTournament ? (
           <>
             <button
               onClick={() => handleMoreAction("edit", dropdownTournament)}
               className={cn(
-                "w-full text-left px-4 py-2 text-[13px] flex items-center gap-3 transition-colors",
+                "w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-3 transition-colors cursor-pointer",
                 dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.statusKey === "COMPLETED"
-                  ? "text-gray-300 cursor-not-allowed"
-                  : "text-gray-700 hover:bg-background"
+                  ? "text-[#94A3B8] cursor-not-allowed"
+                  : "text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60]"
               )}
               disabled={dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.statusKey === "COMPLETED"}
             >
-              <Edit2 className={cn("w-4 h-4", dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.statusKey === "COMPLETED" ? "text-gray-300" : "text-blue-500")} />
+              <Edit2 className={cn("w-4 h-4", dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.statusKey === "COMPLETED" ? "text-[#94A3B8]" : "text-blue-500")} />
               Edit Tournament
             </button>
             <button
               onClick={() => handleMoreAction("export", dropdownTournament)}
-              className="w-full text-left px-4 py-2 text-[13px] text-gray-700 hover:text-gray-900 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4 text-gray-400" />
+              <Download className="w-4 h-4 text-[#94A3B8]" />
               Export Tournament Data
             </button>
             <button
               onClick={() => handleMoreAction("copy-link", dropdownTournament)}
-              className="w-full text-left px-4 py-2 text-[13px] text-gray-700 hover:text-gray-900 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
             >
-              <Link className="w-4 h-4 text-openclub-700" />
+              <Link className="w-4 h-4 text-[#009A60]" />
               Copy Tournament Link
             </button>
 
             <button
               onClick={() => handleMoreAction("cancel", dropdownTournament)}
               className={cn(
-                "w-full text-left px-4 py-2 text-[13px] font-normal transition-colors hover:bg-red-50 flex items-center gap-3",
+                "w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors flex items-center gap-3 cursor-pointer",
                 dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
-                  ? "text-gray-300 cursor-not-allowed"
-                  : "text-gray-700",
+                  ? "text-[#94A3B8] cursor-not-allowed"
+                  : "text-rose-600 hover:bg-rose-50",
               )}
               disabled={dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0}
             >
@@ -1464,17 +1499,17 @@ export default function TournamentsPage() {
                 className={cn(
                   "w-4 h-4",
                   dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
-                    ? "text-gray-300"
-                    : "text-red-500",
+                    ? "text-[#94A3B8]"
+                    : "text-rose-500",
                 )}
               />
               {dropdownTournament.statusKey === "CANCELLED" ? "Cancelled" : "Cancel Tournament"}
             </button>
             <button
               onClick={() => handleMoreAction("delete", dropdownTournament)}
-              className="w-full text-left px-4 py-2 text-[13px] font-normal text-gray-700 hover:bg-red-50 flex items-center gap-3 transition-colors"
+              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
             >
-              <Trash2 className="w-4 h-4 text-red-500" />
+              <Trash2 className="w-4 h-4 text-rose-500" />
               Delete Tournament
             </button>
           </>

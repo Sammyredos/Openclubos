@@ -59,7 +59,7 @@ export function StatCard({
         <div className={cn("w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0", iconBg)}>
           <Icon className={cn("w-6 h-6", iconColor)} />
         </div>
-        
+
         {/* Right Corner Metric */}
         {(!loading && change) && (
           <div className="flex items-center gap-1 shrink-0 bg-gray-50 px-2 py-1 rounded-full">
@@ -78,7 +78,7 @@ export function StatCard({
             </span>
           </div>
         )}
-        
+
         {(!loading && !change && subValue) && (
           <div className="flex items-center gap-1 shrink-0 bg-gray-50 px-2 py-1 rounded-full">
             {SubIcon && <SubIcon className="h-3.5 w-3.5 text-blue-500" />}
@@ -100,7 +100,7 @@ export function StatCard({
             <div className="text-zinc-800 text-[28px] font-medium leading-none truncate" title={value}>
               {formatNumber(value)}
             </div>
-            <div className="text-zinc-500 text-[13px] font-medium truncate">
+            <div className="text-zinc-500 text-[13px] font-semibold truncate">
               {title}
             </div>
           </>

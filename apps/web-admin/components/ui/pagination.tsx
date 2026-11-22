@@ -45,7 +45,7 @@ export function Pagination({
       <Button
         variant="outline"
         size="icon"
-        className="h-9 w-9 rounded-lg border-[#e1efe5] text-gray-500 bg-background hover:bg-gray-100"
+        className="h-9 w-9 rounded-lg border-[#E1EFE5] text-[#64748B] bg-white hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors"
         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         disabled={currentPage === 1}
       >
@@ -59,16 +59,16 @@ export function Pagination({
               <button
                 onClick={() => onPageChange(page)}
                 className={cn(
-                  "w-9 h-9 rounded-lg text-[13px] font-normal flex items-center justify-center transition-colors border",
+                  "w-9 h-9 rounded-lg text-xs font-bold flex items-center justify-center transition-colors border",
                   currentPage === page
-                    ? "bg-[#15803D] text-white border-[#15803D]"
-                    : "bg-white text-gray-500 border-transparent hover:bg-background hover:border-[#e1efe5]"
+                    ? "bg-[#009A60] text-white border-[#009A60] shadow-md shadow-[#009A60]/20"
+                    : "bg-white text-[#64748B] border-[#E1EFE5] hover:text-[#009A60] hover:border-[#009A60]"
                 )}
               >
                 {page}
               </button>
             ) : (
-              <div className="w-9 h-9 flex items-center justify-center text-gray-400">
+              <div className="w-9 h-9 flex items-center justify-center text-[#94A3B8]">
                 <MoreHorizontal className="h-4 w-4" />
               </div>
             )}
@@ -79,7 +79,7 @@ export function Pagination({
       <Button
         variant="outline"
         size="icon"
-        className="h-9 w-9 rounded-lg border-[#e1efe5] text-gray-500 bg-background hover:bg-gray-100"
+        className="h-9 w-9 rounded-lg border-[#E1EFE5] text-[#64748B] bg-white hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors"
         onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         disabled={currentPage === totalPages}
       >

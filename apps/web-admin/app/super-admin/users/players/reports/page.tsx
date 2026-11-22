@@ -7,6 +7,7 @@ import {
   Search,
   RefreshCcw,
   Download,
+  Upload,
   AlertTriangle,
   Ban,
   CheckCircle2,
@@ -88,7 +89,7 @@ function PlayerReportsContent() {
             data = await res.json();
             break;
           }
-        } catch {}
+        } catch { }
       }
 
       if (Array.isArray(data)) {
@@ -97,7 +98,7 @@ function PlayerReportsContent() {
         setReports(realReports);
         try {
           localStorage.setItem("openclub_user_reports", JSON.stringify(realReports));
-        } catch {}
+        } catch { }
         setLoading(false);
         return;
       }
@@ -115,7 +116,7 @@ function PlayerReportsContent() {
       if (stored && stored.includes("Marcus Aurelius")) {
         localStorage.removeItem("openclub_user_reports");
       }
-    } catch {}
+    } catch { }
     fetchReports();
 
     // Auto-refresh reports periodically and on window focus
@@ -152,23 +153,23 @@ function PlayerReportsContent() {
         const updated = local.map((r: any) =>
           r.id === report.id
             ? {
-                ...r,
-                status: action === "DISMISS" ? "DISMISSED" : "RESOLVED",
-                actionTaken: action,
-                actionNotes,
-                resolvedAt: new Date().toISOString(),
-              }
+              ...r,
+              status: action === "DISMISS" ? "DISMISSED" : "RESOLVED",
+              actionTaken: action,
+              actionNotes,
+              resolvedAt: new Date().toISOString(),
+            }
             : r
         );
         localStorage.setItem("openclub_user_reports", JSON.stringify(updated));
-      } catch {}
+      } catch { }
 
       toast.success(
         action === "SUSPEND"
           ? `Player ${report.reportedName} has been suspended.`
           : action === "WARN"
-          ? `Conduct warning sent to ${report.reportedName}.`
-          : "Report dismissed."
+            ? `Conduct warning sent to ${report.reportedName}.`
+            : "Report dismissed."
       );
       setActionModal(null);
       setActionNotes("");
@@ -248,7 +249,7 @@ function PlayerReportsContent() {
             {/* Stat 1: Total Reports */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Reports</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Reports</div>
                 <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-[#15803D] text-xs font-medium">All Time</div>
                 </div>
@@ -262,7 +263,7 @@ function PlayerReportsContent() {
             {/* Stat 2: Pending Review */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Pending Review</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Pending Review</div>
                 <div className="px-2 py-1 bg-amber-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-amber-700 text-xs font-medium">
                     {totalReports ? `${Math.round((pendingReports / totalReports) * 100)}%` : "0%"}
@@ -278,7 +279,7 @@ function PlayerReportsContent() {
             {/* Stat 3: Resolved */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Resolved</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Resolved</div>
                 <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-[#15803D] text-xs font-medium">
                     {totalReports ? `${Math.round((resolvedReports / totalReports) * 100)}%` : "0%"}
@@ -294,7 +295,7 @@ function PlayerReportsContent() {
             {/* Stat 4: Dismissed */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Dismissed</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Dismissed</div>
                 <div className="px-2 py-1 bg-slate-100 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-slate-700 text-xs font-medium">
                     {totalReports ? `${Math.round((dismissedReports / totalReports) * 100)}%` : "0%"}
@@ -309,8 +310,9 @@ function PlayerReportsContent() {
       )}
 
       {/* --- REPORTS TABLE CARD --- */}
-      <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
           <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
             {["All Reports", "Pending", "Resolved", "Dismissed"].map((tab) => {
               const val = tab === "All Reports" ? "ALL" : tab.toUpperCase();
@@ -324,9 +326,9 @@ function PlayerReportsContent() {
                     setCurrentPage(1);
                   }}
                   className={cn(
-                    "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
+                    "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
                     isSelected
-                      ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
+                      ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
                       : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
                   )}
                 >
@@ -336,19 +338,20 @@ function PlayerReportsContent() {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
+            <button
+              type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
             >
-              <Download className="w-4 h-4" /> Export
-            </Button>
+              <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
             <FloatingMenu
               open={exportAnchorEl != null}
               anchorEl={exportAnchorEl}
               onClose={() => setExportAnchorEl(null)}
               placement="bottom-end"
-              className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
+              className="w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2"
             >
               <button
                 onClick={() => {
@@ -391,229 +394,225 @@ function PlayerReportsContent() {
                 }}
                 className="w-full text-left px-4 py-2 text-[13px] text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
               >
-                <FileText className="w-4 h-4 text-red-600" />
+                <FileText className="w-4 h-4 text-rose-600" />
                 Export as PDF
               </button>
             </FloatingMenu>
 
-            <Button
-              variant="outline"
+            <button
+              type="button"
               onClick={fetchReports}
-              className="h-10 border-[#e1efe5] text-gray-600 hover:text-gray-900 gap-2 rounded-lg px-4 text-[14px] font-normal cursor-pointer"
+              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
             >
-              <RefreshCcw className="w-4 h-4" /> Refresh
-            </Button>
+              <RefreshCcw className="w-4 h-4 stroke-[2.2]" />
+              <span>Refresh</span>
+            </button>
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="p-0">
-          <div className="px-6 pb-6">
-            <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-              {/* Filter Toolbar */}
-              <div className="p-5 border-b border-[#e1efe5]">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input
-                      placeholder="Search reports by golfer, reporter, reason, or details..."
-                      className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-gray-800 focus:bg-white placeholder:text-gray-400"
-                      value={reportSearchQuery}
-                      onChange={(e) => {
-                        setReportSearchQuery(e.target.value);
-                        setCurrentPage(1);
-                      }}
+        {/* Filter Toolbar */}
+        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
+            <Input
+              placeholder="Search reports by golfer, reporter, reason, or details..."
+              className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
+              value={reportSearchQuery}
+              onChange={(e) => {
+                setReportSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <th className="pl-6 pr-4 py-4">Reported Golfer</th>
+                <th className="px-4 py-4">Infraction Reason</th>
+                <th className="px-4 py-4">Report Details</th>
+                <th className="px-4 py-4">Reporter</th>
+                <th className="px-4 py-4">Filed Date</th>
+                <th className="px-4 py-4">Status & Action</th>
+                <th className="px-4 py-4 text-right pr-6">Moderation Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                skeletonRows.map((i) => (
+                  <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4.5">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="flex flex-col gap-1.5">
+                          <Skeleton className="h-4 w-32 rounded-md" />
+                          <Skeleton className="h-3 w-24 rounded-md" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-28 rounded-md" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="flex flex-col gap-1">
+                        <Skeleton className="h-3.5 w-44 rounded-md" />
+                        <Skeleton className="h-3 w-28 rounded-md" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="flex flex-col gap-1">
+                        <Skeleton className="h-3.5 w-24 rounded-md" />
+                        <Skeleton className="h-3 w-32 rounded-md" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-3.5 w-28 rounded-md" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4.5 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-8 w-20 rounded-lg" />
+                        <Skeleton className="h-8 w-16 rounded-lg" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : paginatedReports.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-16">
+                    <EmptyState
+                      icon={Flag}
+                      title="No player reports found"
+                      description="No infraction reports match your current filter or search criteria."
                     />
-                  </div>
-                </div>
-              </div>
-
-              {/* Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                      <th className="px-6 py-4">Reported Golfer</th>
-                      <th className="px-6 py-4">Infraction Reason</th>
-                      <th className="px-6 py-4">Report Details</th>
-                      <th className="px-6 py-4">Reporter</th>
-                      <th className="px-6 py-4">Filed Date</th>
-                      <th className="px-6 py-4">Status & Action</th>
-                      <th className="px-6 py-4 text-center">Moderation Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#e1efe5]">
-                    {loading ? (
-                      skeletonRows.map((i) => (
-                        <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-3">
-                              <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                              <div className="flex flex-col gap-1.5">
-                                <Skeleton className="h-4 w-32 rounded-md" />
-                                <Skeleton className="h-3 w-24 rounded-md" />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <Skeleton className="h-4 w-28 rounded-md" />
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex flex-col gap-1">
-                              <Skeleton className="h-3.5 w-44 rounded-md" />
-                              <Skeleton className="h-3 w-28 rounded-md" />
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex flex-col gap-1">
-                              <Skeleton className="h-3.5 w-24 rounded-md" />
-                              <Skeleton className="h-3 w-32 rounded-md" />
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <Skeleton className="h-3.5 w-28 rounded-md" />
-                          </td>
-                          <td className="px-6 py-4">
-                            <Skeleton className="h-5.5 w-20 rounded-full" />
-                          </td>
-                          <td className="px-6 py-4 text-center">
-                            <div className="flex items-center justify-center gap-2">
-                              <Skeleton className="h-7 w-20 rounded-md" />
-                              <Skeleton className="h-7 w-16 rounded-md" />
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : paginatedReports.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="text-center py-12">
-                          <EmptyState
-                            icon={Flag}
-                            title="No player reports found"
-                            description="No infraction reports match your current filter or search criteria."
-                          />
-                        </td>
-                      </tr>
-                    ) : (
-                      paginatedReports.map((rep) => (
-                        <tr key={rep.id} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-[#EAF7EE] text-[#009A60] font-bold flex items-center justify-center border border-[#C6F0DB]">
-                                {rep.reportedPhoto ? (
-                                  <img
-                                    src={rep.reportedPhoto}
-                                    alt=""
-                                    className="w-full h-full rounded-full object-cover"
-                                  />
-                                ) : (
-                                  fullName(
-                                    rep.reportedName?.split(" ")[0],
-                                    rep.reportedName?.split(" ")[1]
-                                  )
-                                    .slice(0, 2)
-                                    .toUpperCase()
-                                )}
-                              </div>
-                              <div>
-                                <p className="text-sm font-bold text-gray-900">{rep.reportedName}</p>
-                                <p className="text-xs text-gray-500">
-                                  {rep.reportedClub || "Golfer"} • HCP {rep.reportedHcp || "0.0"}
-                                </p>
-                                {rep.reportedUserStatus === "SUSPENDED" && (
-                                  <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">
-                                    ACCOUNT SUSPENDED
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-red-50 text-red-700 border border-red-100">
-                              {rep.reason}
+                  </td>
+                </tr>
+              ) : (
+                paginatedReports.map((rep) => (
+                  <tr key={rep.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="pl-6 pr-4 py-4.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-[#EAF7EE] text-[#009A60] font-semibold flex items-center justify-center border border-[#C6F0DB] shrink-0 shadow-2xs">
+                          {rep.reportedPhoto ? (
+                            <img
+                              src={rep.reportedPhoto}
+                              alt=""
+                              className="w-full h-full rounded-full object-cover"
+                            />
+                          ) : (
+                            fullName(
+                              rep.reportedName?.split(" ")[0],
+                              rep.reportedName?.split(" ")[1]
+                            )
+                              .slice(0, 2)
+                              .toUpperCase()
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900 leading-snug">{rep.reportedName}</p>
+                          <p className="text-xs text-slate-400 font-normal mt-0.5">
+                            {rep.reportedClub || "Golfer"} • HCP {rep.reportedHcp || "0.0"}
+                          </p>
+                          {rep.reportedUserStatus === "SUSPENDED" && (
+                            <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700">
+                              ACCOUNT SUSPENDED
                             </span>
-                          </td>
-                          <td className="px-6 py-4 max-w-xs">
-                            <p className="text-xs text-gray-700 line-clamp-2">
-                              {rep.details || rep.comment || rep.description || "No additional description provided."}
-                            </p>
-                          </td>
-                          <td className="px-6 py-4">
-                            <p className="text-xs font-semibold text-gray-800">{rep.reporterName}</p>
-                            <p className="text-[11px] text-gray-500">{rep.reporterEmail}</p>
-                          </td>
-                          <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
-                            {formatReportDate(rep.createdAt)}
-                          </td>
-                          <td className="px-6 py-4">
-                            <span
-                              className={cn(
-                                "px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap",
-                                rep.status === "PENDING"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : rep.status === "RESOLVED"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-gray-100 text-gray-700"
-                              )}
-                            >
-                              {rep.status} {rep.actionTaken && rep.actionTaken !== "NONE" ? `(${rep.actionTaken})` : ""}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setActionModal({ report: rep, action: "SUSPEND" })}
-                                className="h-8 px-2.5 text-xs text-red-700 border-red-200 hover:bg-red-50 font-bold"
-                                title="Suspend Golfer"
-                              >
-                                Suspend
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setActionModal({ report: rep, action: "WARN" })}
-                                className="h-8 px-2.5 text-xs text-amber-700 border-amber-200 hover:bg-amber-50 font-bold"
-                                title="Send Formal Conduct Warning"
-                              >
-                                Warn
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setActionModal({ report: rep, action: "DISMISS" })}
-                                className="h-8 px-2.5 text-xs text-gray-500 hover:bg-gray-100"
-                                title="Dismiss Report"
-                              >
-                                Dismiss
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="p-4 border-t border-[#e1efe5] flex items-center justify-between">
-                  <p className="text-xs text-gray-500">
-                    Showing {(pageSafe - 1) * itemsPerPage + 1} to{" "}
-                    {Math.min(pageSafe * itemsPerPage, totalReportsCount)} of {totalReportsCount} reports
-                  </p>
-                  <Pagination
-                    currentPage={pageSafe}
-                    totalPages={totalPages}
-                    onPageChange={setCurrentPage}
-                  />
-                </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        {rep.reason}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4.5 max-w-xs">
+                      <p className="text-xs text-slate-700 font-medium line-clamp-2">
+                        {rep.details || rep.comment || rep.description || "No additional description provided."}
+                      </p>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <p className="text-sm font-semibold text-slate-800">{rep.reporterName}</p>
+                      <p className="text-xs text-slate-400 font-normal mt-0.5">{rep.reporterEmail}</p>
+                    </td>
+                    <td className="px-4 py-4.5 text-xs sm:text-sm text-slate-600 font-medium whitespace-nowrap">
+                      {formatReportDate(rep.createdAt)}
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <span
+                        className={cn(
+                          "px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider border whitespace-nowrap inline-flex items-center gap-1.5",
+                          rep.status === "PENDING"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : rep.status === "RESOLVED"
+                              ? "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]"
+                              : "bg-slate-50 text-slate-600 border-slate-200"
+                        )}
+                      >
+                        <span className={cn(
+                          "w-1.5 h-1.5 rounded-full",
+                          rep.status === "PENDING"
+                            ? "bg-amber-500"
+                            : rep.status === "RESOLVED"
+                              ? "bg-[#009A60]"
+                              : "bg-slate-400"
+                        )} />
+                        {rep.status} {rep.actionTaken && rep.actionTaken !== "NONE" ? `(${rep.actionTaken})` : ""}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4.5 text-right pr-6">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setActionModal({ report: rep, action: "SUSPEND" })}
+                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-all cursor-pointer active:scale-95"
+                          title="Suspend Golfer"
+                        >
+                          Suspend
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActionModal({ report: rep, action: "WARN" })}
+                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 transition-all cursor-pointer active:scale-95"
+                          title="Send Formal Conduct Warning"
+                        >
+                          Warn
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActionModal({ report: rep, action: "DISMISS" })}
+                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100/80 hover:bg-slate-200 transition-all cursor-pointer active:scale-95"
+                          title="Dismiss Report"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+            Showing <strong className="text-slate-800 font-semibold">{totalReportsCount === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1}</strong> to{" "}
+            <strong className="text-slate-800 font-semibold">{Math.min(pageSafe * itemsPerPage, totalReportsCount)}</strong> of <strong className="text-slate-800 font-semibold">{totalReportsCount}</strong> reports
+          </p>
+          <Pagination
+            currentPage={pageSafe}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      </div>
 
       {/* --- MODERATION ACTION CONFIRMATION MODAL --- */}
       {actionModal && (
@@ -624,8 +623,8 @@ function PlayerReportsContent() {
             actionModal.action === "SUSPEND"
               ? "Suspend Player Account"
               : actionModal.action === "WARN"
-              ? "Send Conduct Warning"
-              : "Dismiss Player Report"
+                ? "Send Conduct Warning"
+                : "Dismiss Player Report"
           }
           className="max-w-md"
         >
@@ -656,8 +655,8 @@ function PlayerReportsContent() {
                   actionModal.action === "SUSPEND"
                     ? "Enter reason for suspension (will be visible in their notification)..."
                     : actionModal.action === "WARN"
-                    ? "Enter specific conduct warning message..."
-                    : "Enter notes explaining dismissal (internal)..."
+                      ? "Enter specific conduct warning message..."
+                      : "Enter notes explaining dismissal (internal)..."
                 }
                 className="w-full bg-[#f5faf6] border border-[#e1efe5] rounded-xl p-3 text-xs text-[#0F172A] placeholder:text-[#8CA0BA] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 focus:outline-hidden resize-none"
               />
@@ -680,17 +679,17 @@ function PlayerReportsContent() {
                   actionModal.action === "SUSPEND"
                     ? "bg-red-600 hover:bg-red-700"
                     : actionModal.action === "WARN"
-                    ? "bg-amber-600 hover:bg-amber-700"
-                    : "bg-gray-800 hover:bg-gray-900"
+                      ? "bg-amber-600 hover:bg-amber-700"
+                      : "bg-gray-800 hover:bg-gray-900"
                 )}
               >
                 {isSubmittingAction
                   ? "Processing..."
                   : actionModal.action === "SUSPEND"
-                  ? "Confirm Suspension"
-                  : actionModal.action === "WARN"
-                  ? "Send Warning"
-                  : "Confirm Dismissal"}
+                    ? "Confirm Suspension"
+                    : actionModal.action === "WARN"
+                      ? "Send Warning"
+                      : "Confirm Dismissal"}
               </Button>
             </div>
           </div>

@@ -359,18 +359,18 @@ export function NotificationDropdown() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Open notifications"
         className={cn(
-          "relative w-10 h-10 rounded-xl border bg-white hover:bg-slate-50 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/20 cursor-pointer shadow-sm",
+          "relative w-11 h-11 rounded-xl border bg-white hover:bg-[#F8FBF9] flex items-center justify-center transition-colors focus:outline-none cursor-pointer shadow-xs",
           pendingWithdrawalCount > 0 && isSuperAdmin
             ? "border-amber-400 text-amber-700 bg-amber-50/40"
-            : "border-[#e1efe5] text-zinc-700"
+            : "border-[#E1EFE5] text-[#0F172A]"
         )}
       >
-        <SolidBell className={cn("w-5 h-5 fill-current", pendingWithdrawalCount > 0 && isSuperAdmin ? "text-amber-700" : "text-[#15803D]")} />
+        <Bell className="w-4 h-4 text-[#0F172A]" />
         {totalCombinedBadge > 0 && (
           <span
             className={cn(
-              "absolute -top-1.5 -right-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold text-white shadow-xs animate-in zoom-in-50",
-              pendingWithdrawalCount > 0 && isSuperAdmin ? "bg-amber-600" : "bg-[#15803D]"
+              "absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white border-2 border-white shadow-xs",
+              pendingWithdrawalCount > 0 && isSuperAdmin ? "bg-amber-600" : "bg-[#009A60]"
             )}
           >
             {totalCombinedBadge > 99 ? "99+" : totalCombinedBadge}

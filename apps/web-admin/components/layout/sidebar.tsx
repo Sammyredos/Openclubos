@@ -13,20 +13,16 @@ import {
   ChartPieIcon as PieChart,
   Cog8ToothIcon as Settings,
   ServerStackIcon as SystemIcon,
-  BuildingOfficeIcon as Building2,
   MapIcon as Flag,
-  ClipboardDocumentCheckIcon as CheckSquare,
   ChartBarIcon as BarChart3,
   DocumentTextIcon as FileText,
-  ClipboardDocumentListIcon as Activity,
   ShieldCheckIcon as ShieldCheck,
   BellIcon as Bell,
   ChevronDownIcon as ChevronDown,
 } from "@heroicons/react/24/solid";
 import { getClub } from "@/lib/api/clubs";
 import { Icons } from "@/components/ui/icons";
-import { Layers, Smartphone } from "lucide-react";
-
+import { Smartphone, LogOut } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type SidebarItem = {
@@ -36,7 +32,8 @@ type SidebarItem = {
   subItems?: { name: string; href: string }[];
 };
 
-type SidebarGroup = {
+type SidebarSection = {
+  title?: string;
   items: SidebarItem[];
 };
 
@@ -44,12 +41,10 @@ function SubItemsAccordion({
   subItems,
   isExpanded,
   pathname,
-  currentTab,
 }: {
   subItems: { name: string; href: string }[];
   isExpanded: boolean;
   pathname: string;
-  currentTab?: string | null;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
@@ -66,30 +61,23 @@ function SubItemsAccordion({
         maxHeight: isExpanded ? `${height}px` : "0px",
         opacity: isExpanded ? 1 : 0,
       }}
-      className="overflow-hidden transition-all duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
+      className="overflow-hidden transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
     >
-      <div ref={contentRef} className="flex flex-col mt-1 ml-[44px] gap-1 relative pb-1">
-        <div className="absolute left-[7px] top-0 bottom-1 w-px bg-slate-200" />
+      <div ref={contentRef} className="flex flex-col mt-1 ml-6 pl-3 border-l border-slate-200/80 gap-1 pb-1">
         {subItems.map((subItem) => {
-          const isSubActive = (() => {
-            if (subItem.href === "/super-admin/users/players/reports") {
-              return pathname === "/super-admin/users/players/reports";
-            }
-            if (subItem.href === "/super-admin/users/players") {
-              return pathname === "/super-admin/users/players";
-            }
-            return pathname === subItem.href || pathname.startsWith(`${subItem.href}/`);
-          })();
+          const isSubActive =
+            pathname === subItem.href ||
+            (subItem.href !== "/super-admin/users" && pathname.startsWith(`${subItem.href}/`));
 
           return (
             <Link
               key={subItem.name}
               href={subItem.href}
               className={cn(
-                "flex items-center h-[34px] px-3 ml-[22px] text-[13px] rounded-lg transition-colors duration-200 w-[140px] relative z-10 no-underline hover:no-underline",
+                "flex items-center h-8 px-2.5 rounded-lg text-xs font-semibold transition-colors duration-150 no-underline",
                 isSubActive
-                  ? "bg-[#e0fbea] text-[#15803D] font-medium"
-                  : "text-zinc-600 hover:bg-background hover:text-zinc-900"
+                  ? "bg-[#E8F5ED] text-[#009A60]"
+                  : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-medium"
               )}
             >
               {subItem.name}
@@ -101,7 +89,7 @@ function SubItemsAccordion({
   );
 }
 
-const SUPER_ADMIN_GROUPS: SidebarGroup[] = [
+const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
   {
     items: [
       { name: "Overview", href: "/super-admin/dashboard", icon: Home },
@@ -126,10 +114,6 @@ const SUPER_ADMIN_GROUPS: SidebarGroup[] = [
           { name: "Players", href: "/super-admin/subscriptions/players" },
         ],
       },
-    ],
-  },
-  {
-    items: [
       { name: "Tournaments", href: "/super-admin/tournaments", icon: Trophy },
       { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
       {
@@ -141,15 +125,12 @@ const SUPER_ADMIN_GROUPS: SidebarGroup[] = [
           { name: "All Transactions", href: "/super-admin/payments/transactions" },
         ],
       },
-    ],
-  },
-  {
-    items: [
       { name: "Analytics", href: "/super-admin/analytics", icon: PieChart },
       { name: "Notifications", href: "/super-admin/notifications", icon: Bell },
     ],
   },
   {
+    title: "PLATFORM",
     items: [
       { name: "System", href: "/super-admin/system", icon: SystemIcon },
       { name: "Mobile App", href: "/mobile-preview", icon: Smartphone },
@@ -158,21 +139,13 @@ const SUPER_ADMIN_GROUPS: SidebarGroup[] = [
   },
 ];
 
-const CLUB_ADMIN_GROUPS: SidebarGroup[] = [
+const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
   {
     items: [
-      { name: "Dashboard", href: "/organizer-admin/dashboard", icon: Home },
+      { name: "Overview", href: "/organizer-admin/dashboard", icon: Home },
       { name: "Users", href: "/organizer-admin/users", icon: User },
-    ],
-  },
-  {
-    items: [
       { name: "Tournaments", href: "/organizer-admin/tournaments", icon: Trophy },
       { name: "Leaderboard", href: "/organizer-admin/leaderboard", icon: BarChart3 },
-    ],
-  },
-  {
-    items: [
       {
         name: "Payments",
         href: "/organizer-admin/payments",
@@ -183,55 +156,36 @@ const CLUB_ADMIN_GROUPS: SidebarGroup[] = [
         ],
       },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
+      { name: "Handicaps", href: "/organizer-admin/handicaps", icon: ShieldCheck },
+      { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
     ],
   },
   {
+    title: "PLATFORM",
     items: [
-      { name: "Handicaps", href: "/organizer-admin/handicaps", icon: ShieldCheck },
-      { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
       { name: "Mobile App", href: "/mobile-preview", icon: Smartphone },
+      { name: "Settings", href: "/organizer-admin/settings", icon: Settings },
     ],
   },
 ];
 
 function SidebarSkeleton() {
   return (
-    <div className="flex flex-col h-full bg-white w-[218px] flex-shrink-0 border-r border-[#e1efe5] relative">
-      <div className="p-8 flex flex-col gap-4">
-        <div className="flex items-center gap-4">
-          <Skeleton className="h-[52px] w-[52px] rounded-full shrink-0" />
-          <Skeleton className="h-5 w-24 shrink-0" />
+    <div className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] relative">
+      <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5]">
+        <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
+        <div className="space-y-1">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-2.5 w-20" />
         </div>
       </div>
-      <div className="flex-1 py-4 flex flex-col gap-4">
-        <div className="flex flex-col gap-4">
-          <div className="space-y-1">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="relative flex items-center h-[40px] w-[206px]">
-                <div className="flex items-center gap-2.5 h-[40px] ml-[21px] px-3 flex-1 rounded-lg">
-                  <Skeleton className="h-4 w-4 shrink-0" />
-                  <Skeleton className="h-4 w-20" />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mx-5 border-t border-[#e1efe5]" />
-        </div>
-        <div className="flex flex-col gap-4">
-          <div className="space-y-1">
-            {[1, 2].map((i) => (
-              <div key={i} className="relative flex items-center h-[40px] w-[206px]">
-                <div className="flex items-center gap-2.5 h-[40px] ml-[21px] px-3 flex-1 rounded-lg">
-                  <Skeleton className="h-4 w-4 shrink-0" />
-                  <Skeleton className="h-4 w-24" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="flex-1 py-4 px-4 space-y-1">
+        {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <Skeleton key={i} className="h-10 w-full rounded-xl" />
+        ))}
       </div>
-      <div className="pb-6 pt-4 flex flex-col items-center justify-center border-t border-[#e1efe5] bg-white">
-        <Skeleton className="w-[178px] h-[55px] rounded-lg" />
+      <div className="p-4 mx-4 mb-4">
+        <Skeleton className="w-full h-14 rounded-2xl" />
       </div>
     </div>
   );
@@ -239,8 +193,6 @@ function SidebarSkeleton() {
 
 function SidebarInner() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const currentTab = searchParams.get("tab");
   const { logout, user, isLoading } = useAuth();
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [fetchedClub, setFetchedClub] = useState<{ name: string; logo?: string | null; type?: string | null } | null>(() => {
@@ -254,12 +206,10 @@ function SidebarInner() {
     return null;
   });
   const [logoFailed, setLogoFailed] = useState(false);
-  const [isFetchingClub, setIsFetchingClub] = useState(false);
 
   useEffect(() => {
     const isOrganizerRole = user?.role === "CLUB_ADMIN" || user?.role === "MANAGER";
     if (isOrganizerRole && user?.clubId) {
-      setIsFetchingClub(true);
       getClub(user.clubId)
         .then((data) => {
           if (data) {
@@ -273,20 +223,18 @@ function SidebarInner() {
         })
         .catch((err) => {
           console.error("Failed to fetch club from database:", err);
-        })
-        .finally(() => setIsFetchingClub(false));
+        });
     }
   }, [user?.role, user?.clubId]);
 
   const clubName = fetchedClub?.name || user?.club?.name || "Golf Club";
-  const clubType = fetchedClub?.type || user?.club?.type || "Golf Club";
   const clubLogo = !logoFailed ? (fetchedClub?.logo || user?.club?.logo) : null;
 
   useEffect(() => {
     const newExpanded: Record<string, boolean> = {};
-    const groups = user?.role === "SUPER_ADMIN" ? SUPER_ADMIN_GROUPS : CLUB_ADMIN_GROUPS;
-    groups.forEach((group) => {
-      group.items.forEach((item) => {
+    const sections = user?.role === "SUPER_ADMIN" ? SUPER_ADMIN_SECTIONS : CLUB_ADMIN_SECTIONS;
+    sections.forEach((section) => {
+      section.items.forEach((item) => {
         if (
           item.subItems &&
           (pathname.startsWith(item.href) ||
@@ -312,15 +260,15 @@ function SidebarInner() {
     return <SidebarSkeleton />;
   }
 
-  const sidebarGroups =
+  const sections =
     user.role === "SUPER_ADMIN"
-      ? SUPER_ADMIN_GROUPS
-      : CLUB_ADMIN_GROUPS.map((group) => ({
-          ...group,
-          items: group.items.filter((item) => {
+      ? SUPER_ADMIN_SECTIONS
+      : CLUB_ADMIN_SECTIONS.map((section) => ({
+          ...section,
+          items: section.items.filter((item) => {
             if (user.managerScope === "TOURNAMENTS") {
               const allowed = [
-                "Dashboard",
+                "Overview",
                 "Tournaments",
                 "Leaderboard",
                 "Reports",
@@ -331,93 +279,108 @@ function SidebarInner() {
               return allowed.includes(item.name);
             }
             if (user.managerScope === "FINANCE") {
-              const allowed = ["Dashboard", "Payments", "Reports", "Notifications"];
+              const allowed = ["Overview", "Payments", "Reports", "Notifications"];
               return allowed.includes(item.name);
             }
             if (user.managerScope && item.name === "Users") return false;
             return true;
           }),
-        })).filter((group) => group.items.length > 0);
+        })).filter((section) => section.items.length > 0);
 
   return (
-    <div className="flex flex-col h-full bg-white w-[218px] flex-shrink-0 border-r border-[#e1efe5] relative select-none">
-      {/* Club Admin Brand Info Header */}
-      <div className="px-3 pt-6 pb-4 flex flex-col items-center border-b border-[#e1efe5]/60 mb-1">
-        {user.role === "CLUB_ADMIN" || user.role === "MANAGER" ? (
-          <div className="flex flex-col items-center text-center gap-2.5 w-full">
-            <div className="h-[60px] w-[60px] rounded-full flex items-center justify-center overflow-hidden border border-[#E1EFE5] shadow-xs bg-[#F5FAF6] shrink-0 mx-auto">
-              {clubLogo ? (
-                <img
-                  src={clubLogo}
-                  alt={clubName}
-                  className="h-full w-full object-cover"
-                  onError={() => setLogoFailed(true)}
-                />
-              ) : (
-                <div className="h-full w-full bg-[#e0fbea] flex items-center justify-center">
-                  <span className="text-[#15803D] font-medium text-xl">
-                    {clubName.charAt(0).toUpperCase()}
-                  </span>
+    <aside className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] sticky top-0 select-none z-30 justify-between hidden lg:flex">
+      {/* Brand Header */}
+      <div>
+        <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5]">
+          {user.role === "CLUB_ADMIN" || user.role === "MANAGER" ? (
+            <div className="flex items-center gap-3 w-full min-w-0">
+              <div className="h-10 w-10 rounded-xl flex items-center justify-center overflow-hidden border border-[#E1EFE5] shadow-xs bg-[#F5FAF6] shrink-0">
+                {clubLogo ? (
+                  <img
+                    src={clubLogo}
+                    alt={clubName}
+                    className="h-full w-full object-cover"
+                    onError={() => setLogoFailed(true)}
+                  />
+                ) : (
+                  <div className="h-full w-full bg-[#E8F5ED] flex items-center justify-center">
+                    <span className="text-[#009A60] font-bold text-sm">
+                      {clubName.charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[15px] font-extrabold text-[#0F172A] tracking-tight truncate leading-none">
+                  {clubName}
+                </span>
+                <span className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase mt-1 leading-none">
+                  ORGANIZER CONSOLE
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3.5">
+              <div className="h-10 w-10 rounded-xl bg-[#009A60] flex items-center justify-center text-white shadow-lg shadow-[#009A60]/25 shrink-0">
+                <Icons.logo className="h-5 w-5 text-white" />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-[15px] font-extrabold tracking-tight text-[#0F172A] leading-none">
+                  Openclub<span className="text-[#009A60]">OS</span>
+                </span>
+                <span className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase mt-1.5 leading-none">
+                  ADMIN CONSOLE
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Sections */}
+        <nav className="py-3 px-4 overflow-y-auto scrollbar-hide flex flex-col space-y-1">
+          {sections.map((section, sIndex) => (
+            <div key={sIndex} className="flex flex-col">
+              {section.title && (
+                <div className="text-[10px] font-bold tracking-widest text-[#94A3B8] uppercase px-3 pt-4 pb-1">
+                  {section.title}
                 </div>
               )}
-            </div>
-            <div className="flex flex-col items-center text-center w-full min-w-0 px-1">
-              <span className="text-[14px] font-semibold text-[#15803D] leading-snug tracking-tight text-center break-words max-w-full">
-                {clubName}
-              </span>
-              <span className="text-xs text-zinc-500 font-normal mt-0.5 text-center">
-                {clubType}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2.5 self-start px-4 py-2">
-            <div className="h-7 w-7 rounded-lg bg-[#009A60] flex items-center justify-center text-white shadow-xs">
-              <Icons.logo className="h-4 w-4" />
-            </div>
-            <span className="text-[17px] font-bold tracking-tight text-gray-900">
-              Openclub<span className="text-[#009A60]">OS</span>
-            </span>
-          </div>
-        )}
-      </div>
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const isActive =
+                    pathname === item.href ||
+                    (item.href !== "/super-admin/dashboard" &&
+                      item.href !== "/organizer-admin/dashboard" &&
+                      item.href !== "/super-admin/users" &&
+                      pathname.startsWith(`${item.href}/`));
+                  const isExpanded = !!expandedGroups[item.name];
 
-      <nav className="flex-1 py-4 overflow-y-auto scrollbar-hide relative flex flex-col">
-        {sidebarGroups.map((group, groupIndex) => (
-          <div key={groupIndex} className="flex flex-col">
-            <div className="space-y-1">
-              {group.items.map((item) => {
-                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                const isExpanded = !!expandedGroups[item.name];
-                return (
-                  <div key={item.name} className="flex flex-col">
-                    <div className="relative flex items-center h-[40px] w-[206px]">
-                      {isActive && !item.subItems && (
-                        <div className="w-1.5 h-10 left-0 absolute bg-[#15803D] rounded-tr-[20px] rounded-br-[20px]" />
-                      )}
+                  return (
+                    <div key={item.name} className="flex flex-col">
                       {item.subItems ? (
                         <button
+                          type="button"
                           onClick={() => toggleGroup(item.name)}
                           className={cn(
-                            "flex items-center justify-between h-[40px] ml-[21px] px-3 flex-1 rounded-lg text-sm font-normal transition-colors duration-200 group",
-                            isActive && !item.subItems
-                              ? "bg-[#e0fbea] text-[#15803D]"
-                              : "text-zinc-700 hover:bg-background hover:text-zinc-900"
+                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group cursor-pointer w-full",
+                            isActive && !isExpanded
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
                           )}
                         >
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-3 min-w-0">
                             <item.icon
                               className={cn(
-                                "h-4 w-4 transition-colors",
-                                isActive && !item.subItems ? "text-[#15803D]" : "text-zinc-700 group-hover:text-zinc-900"
+                                "w-5 h-5 shrink-0 transition-colors",
+                                isActive && !isExpanded ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            {item.name}
+                            <span className="truncate">{item.name}</span>
                           </div>
                           <ChevronDown
                             className={cn(
-                              "h-4 w-4 transition-transform duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)]",
-                              isExpanded ? "rotate-180 text-[#15803D]" : "text-zinc-400"
+                              "w-4 h-4 text-[#94A3B8] group-hover:text-[#64748B] transition-transform duration-200 shrink-0",
+                              isExpanded && "rotate-180 text-[#0F172A]"
                             )}
                           />
                         </button>
@@ -425,63 +388,73 @@ function SidebarInner() {
                         <Link
                           href={item.href}
                           className={cn(
-                            "flex items-center justify-between h-[40px] ml-[21px] px-3 flex-1 rounded-lg text-sm font-normal transition-colors duration-200 group no-underline hover:no-underline",
-                            isActive && !item.subItems
-                              ? "bg-[#e0fbea] text-[#15803D]"
-                              : "text-zinc-700 hover:bg-background hover:text-zinc-900"
+                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group no-underline",
+                            isActive
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
                           )}
                         >
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-3 min-w-0">
                             <item.icon
                               className={cn(
-                                "h-4 w-4 transition-colors",
-                                isActive && !item.subItems ? "text-[#15803D]" : "text-zinc-700 group-hover:text-zinc-900"
+                                "w-5 h-5 shrink-0 transition-colors",
+                                isActive ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            {item.name}
+                            <span className="truncate">{item.name}</span>
                           </div>
+                          {isActive && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] shrink-0" />
+                          )}
                         </Link>
                       )}
-                    </div>
-                    {item.subItems && (
-                      <SubItemsAccordion
-                        subItems={item.subItems}
-                        isExpanded={isExpanded}
-                        pathname={pathname}
-                        currentTab={currentTab}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {groupIndex < sidebarGroups.length - 1 && (
-              <div className="mx-5 my-4 border-t border-[#e1efe5]" />
-            )}
-          </div>
-        ))}
-      </nav>
 
-      <div className="pb-6 pt-4 flex flex-col items-center justify-center border-t border-[#e1efe5] bg-white">
+                      {item.subItems && (
+                        <SubItemsAccordion
+                          subItems={item.subItems}
+                          isExpanded={isExpanded}
+                          pathname={pathname}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      {/* Bottom Profile Card */}
+      <div className="p-4 mx-4 mb-4">
         <div
-          className="w-[178px] h-[55px] bg-[#15803D] rounded-lg overflow-hidden flex items-center justify-between px-[10px] relative group cursor-pointer"
           onClick={logout}
+          className="p-4 rounded-2xl bg-[#0F172A] flex items-center justify-between gap-3 shadow-2xl cursor-pointer hover:bg-[#1E293B] transition-colors group"
           title="Click to Logout"
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
             <img
-              className="w-7 h-7 rounded-full object-cover bg-white"
+              className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0 bg-slate-800"
               src={getAvatarUrl(user || undefined)}
               alt={user?.name || "User Avatar"}
             />
-            <div className="flex flex-col justify-start items-start gap-px overflow-hidden w-[100px]">
-              <div className="text-white text-xs font-medium truncate w-full">{user?.name || "Admin User"}</div>
-              <div className="text-white text-[10px] font-medium truncate w-full">{user?.email || "admin@openclub.os"}</div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-white text-xs font-bold truncate leading-tight">
+                {user?.name || "Samuel Obadina"}
+              </span>
+              <span className="text-white/50 text-[10px] font-semibold truncate leading-tight mt-0.5">
+                {user?.role === "SUPER_ADMIN"
+                  ? "Super Admin"
+                  : user?.role === "CLUB_ADMIN"
+                  ? "Club Admin"
+                  : "Organizer"}
+              </span>
             </div>
           </div>
+          <LogOut className="w-4 h-4 text-white/40 group-hover:text-white transition-colors shrink-0" />
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
 

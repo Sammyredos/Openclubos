@@ -22,6 +22,7 @@ import {
   LogOut,
   Search,
   Download,
+  Upload,
   Eye,
   Edit2,
   MoreHorizontal,
@@ -111,7 +112,7 @@ function RoleBadge({ role, managerScope }: { role: AdminUser["role"]; managerSco
   })();
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("w-1.5 h-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -122,15 +123,15 @@ function StatusPill({ status }: { status: AdminUser["status"] }) {
   const meta = (() => {
     switch (status) {
       case "SUSPENDED":
-        return { label: "Suspended", className: "bg-amber-50 text-amber-700 border-amber-100", dot: "bg-amber-500" };
+        return { label: "Suspended", className: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" };
       case "EXPIRED":
-        return { label: "Expired", className: "bg-red-50 text-red-700 border-red-100", dot: "bg-red-500" };
+        return { label: "Expired", className: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" };
       default:
-        return { label: "Active", className: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-openclub-700" };
+        return { label: "Active", className: "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]", dot: "bg-[#009A60]" };
     }
   })();
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -231,7 +232,7 @@ function SuperAdminUsersContent() {
   const paginatedUsers = allUsers;
 
   async function reload() {
-    
+
 
     setLoading(true);
     setError(null);
@@ -586,7 +587,7 @@ function SuperAdminUsersContent() {
             {/* Stat 1: Total Users */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Players</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Players</div>
               </div>
               <div className="text-[#15803D] text-3xl font-bold">{formatNumber(stats.totalUsers)}</div>
               <div className="text-zinc-500 text-sm font-normal">All Time</div>
@@ -597,7 +598,7 @@ function SuperAdminUsersContent() {
             {/* Stat 2: Active Users */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Active Players</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Active Players</div>
                 <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-[#15803D] text-xs font-medium">
                     {stats.totalUsers ? `${Math.round((stats.activeUsers / stats.totalUsers) * 100)}% of total` : "0%"}
@@ -613,7 +614,7 @@ function SuperAdminUsersContent() {
             {/* Stat 3: New This Month */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">New This Month</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">New This Month</div>
               </div>
               <div className="text-[#15803D] text-3xl font-bold">{formatNumber(stats.newThisMonth)}</div>
               <div className="text-zinc-500 text-sm font-normal">Recent Signups</div>
@@ -624,7 +625,7 @@ function SuperAdminUsersContent() {
             {/* Stat 4: Markers */}
             <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
               <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Markers</div>
+                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Markers</div>
                 <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
                   <div className="text-[#15803D] text-xs font-medium">
                     {stats.totalUsers ? `${Math.round(((stats.roles?.MARKER || 0) / stats.totalUsers) * 100)}% of total` : "0%"}
@@ -639,8 +640,10 @@ function SuperAdminUsersContent() {
         </div>
       )}
 
-      <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
+      {/* Main Table Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
           <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
             {["All Players", "Active", "Suspended", "Expired"].map((tab) => {
               const val = tab === "All Players" ? "All Status" : tab.toUpperCase();
@@ -654,9 +657,9 @@ function SuperAdminUsersContent() {
                     setCurrentPage(1);
                   }}
                   className={cn(
-                    "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
+                    "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
                     isSelected
-                      ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
+                      ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
                       : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
                   )}
                 >
@@ -666,19 +669,20 @@ function SuperAdminUsersContent() {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
+            <button
+              type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
             >
-              <Download className="w-4 h-4" /> Export
-            </Button>
+              <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
             <FloatingMenu
               open={exportAnchorEl != null}
               anchorEl={exportAnchorEl}
               onClose={() => setExportAnchorEl(null)}
               placement="bottom-end"
-              className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
+              className="w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2"
             >
               <button
                 onClick={() => {
@@ -724,31 +728,32 @@ function SuperAdminUsersContent() {
                 Export PDF
               </button>
             </FloatingMenu>
-            <Button
+            <button
+              type="button"
               onClick={() => router.push("/super-admin/users/create")}
-              className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-medium"
+              className="h-10 px-4.5 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white font-semibold text-[14px] flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
             >
-              <UserPlus className="w-4 h-4" /> Add User
-            </Button>
+              <UserPlus className="w-4 h-4 stroke-[2.5]" />
+              <span>Add User</span>
+            </button>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="px-6 pb-6">
-              <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-                <div className="p-5 border-b border-[#e1efe5]">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Search users by name or email..."
-                className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
+        </div>
+
+        {/* Filter & Search Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
+            <Input
+              placeholder="Search users by name or email..."
+              className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
             <SearchableSelect
               value={roleFilter}
               onValueChange={(v) => {
@@ -757,7 +762,7 @@ function SuperAdminUsersContent() {
               }}
               options={roleSelectOptions}
               className="min-w-[160px]"
-              triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
+              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
               placeholder="All Roles"
             />
             <SearchableSelect
@@ -771,186 +776,182 @@ function SuperAdminUsersContent() {
                 label: v,
               }))}
               className="min-w-[160px]"
-              triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
+              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
               placeholder="All Handicaps"
             />
           </div>
-              </div>
+        </div>
 
-          <div className="overflow-x-auto relative">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                  <th className="px-6 py-4">User Profile</th>
-                  <th className="px-6 py-4">Role</th>
-                  <th className="px-6 py-4 text-center">Handicap</th>
-                  <th className="px-6 py-4">Contact & Location</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Joined Date</th>
-                  <th className="px-6 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e1efe5]">
-                {loading ? (
-                  skeletonRows.map((i) => (
-                    <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="w-12 h-12 rounded-full flex-shrink-0" />
-                          <div className="flex flex-col gap-1.5">
-                            <Skeleton className="h-4 w-32 rounded-md" />
-                            <Skeleton className="h-3 w-28 rounded-md" />
-                          </div>
+        {/* Data Table */}
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <th className="pl-6 pr-4 py-4">User Profile</th>
+                <th className="px-4 py-4">Role</th>
+                <th className="px-4 py-4 text-center">Handicap</th>
+                <th className="px-4 py-4">Contact & Location</th>
+                <th className="px-4 py-4">Status</th>
+                <th className="px-4 py-4">Joined Date</th>
+                <th className="px-4 py-4 text-right pr-6">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                skeletonRows.map((i) => (
+                  <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4.5">
+                      <div className="flex items-center gap-3.5">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-32 rounded" />
+                          <Skeleton className="h-3 w-28 rounded" />
                         </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-5.5 w-16 rounded-full" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-4 w-8 rounded-md mx-auto" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col gap-1.5">
-                          <Skeleton className="h-3.5 w-24 rounded-md" />
-                          <Skeleton className="h-3 w-16 rounded-md" />
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-5 w-24 rounded-lg" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <Skeleton className="h-3.5 w-20 rounded-md" />
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <Skeleton className="h-7 w-16 rounded-md" />
-                          <Skeleton className="h-7 w-16 rounded-md" />
-                          <Skeleton className="h-7 w-8 rounded-md" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : paginatedUsers.length > 0 ? (
-                  paginatedUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-6 py-5">
-                        <div className="inline-flex justify-start items-center gap-3 min-w-[240px]">
-                          <img
-                            src={u.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u.email || u.id)}`}
-                            alt={u.email}
-                            className="size-10 rounded-full object-cover bg-gray-100 border border-[#efefef] flex-shrink-0"
-                          />
-                          <div className="inline-flex flex-col justify-start items-start pr-4 min-w-0">
-                            <div className="text-slate-900 text-sm font-medium truncate max-w-[180px] leading-tight">
-                              {fullName(u.firstName, u.lastName)}
-                            </div>
-                            <div className="text-gray-600 text-xs font-normal mt-0.5 truncate max-w-[180px]">
-                              {u.email}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <RoleBadge role={u.role} managerScope={(u as any).managerScope} />
-                      </td>
-                      <td className="px-6 py-5 text-center">
-                        <span className="text-[14px] text-gray-900 font-normal">
-                          {u.role === "PLAYER"
-                            ? typeof u.handicap === "number"
-                              ? u.handicap.toFixed(1)
-                              : "—"
-                            : "—"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex flex-col min-w-0">
-                          {u.phone ? (
-                            <span className="text-[13px] text-gray-700 font-normal truncate">{u.phone}</span>
-                          ) : (
-                            <span className="text-[13px] text-gray-400 font-normal">—</span>
-                          )}
-                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                            {u.club?.name ? (
-                              <span className="text-[11px] text-emerald-700 font-medium truncate leading-tight">
-                                {u.club.name}
-                              </span>
-                            ) : null}
-                            {u.state || u.city ? (
-                              <span className="text-[11px] text-gray-600 font-normal truncate leading-tight flex items-center gap-1">
-                                <MapPin className="w-3 h-3 text-gray-300 flex-shrink-0" />
-                                <span>{[u.city, u.state].filter(Boolean).join(", ")}</span>
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <StatusPill status={u.status} />
-                      </td>
-                      <td className="px-6 py-5 text-[13px] text-gray-600 font-normal whitespace-nowrap">
-                        {formatJoinedDate(u.createdAt)}
-                      </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => openViewModal(u)}
-                            className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] shadow-sm"
-                            title="View User"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span className="text-[13px] font-normal leading-none">View</span>
-                          </button>
-
-                          <div className="relative">
-                            <button
-                              onClick={(e) => {
-                                if (activeDropdown === u.id) {
-                                  closeDropdown();
-                                } else {
-                                  if (closeTimeoutRef.current != null) {
-                                    window.clearTimeout(closeTimeoutRef.current);
-                                    closeTimeoutRef.current = null;
-                                  }
-                                  setActiveDropdown(u.id);
-                                  setDropdownAnchorEl(e.currentTarget);
-                                  setDropdownUser(u);
-                                }
-                              }}
-                              className="h-8 px-2.5 inline-flex items-center justify-center rounded-md bg-gray-50 text-gray-600 hover:bg-gray-100 transition-colors border border-gray-200"
-                              title="More Actions"
-                            >
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-20 text-center">
-                      <EmptyState
-                        icon={Users}
-                        title="No users found"
-                        description="Try adjusting your filters or search query to find what you're looking for."
-                      />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-16 rounded-md" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-4 w-8 rounded mx-auto" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-24 rounded" />
+                        <Skeleton className="h-3 w-16 rounded" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-6 w-20 rounded-full" />
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <Skeleton className="h-4 w-20 rounded" />
+                    </td>
+                    <td className="px-4 py-4.5 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-8 w-16 rounded-lg" />
+                        <Skeleton className="h-8 w-8 rounded-lg" />
+                      </div>
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              ) : paginatedUsers.length > 0 ? (
+                paginatedUsers.map((u) => (
+                  <tr key={u.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <td className="pl-6 pr-4 py-4.5">
+                      <div className="flex items-center gap-3.5 min-w-[240px]">
+                        <img
+                          src={u.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u.email || u.id)}`}
+                          alt={u.email}
+                          className="w-10 h-10 rounded-full object-cover bg-gray-100 border border-[#e1efe5] shrink-0 shadow-2xs"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-semibold text-slate-900 leading-snug truncate max-w-[200px]">
+                            {fullName(u.firstName, u.lastName)}
+                          </span>
+                          <span className="text-xs text-slate-400 font-normal mt-0.5 truncate max-w-[200px]">
+                            {u.email}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <RoleBadge role={u.role} managerScope={(u as any).managerScope} />
+                    </td>
+                    <td className="px-4 py-4.5 text-center">
+                      <span className="text-sm font-semibold text-slate-900">
+                        {u.role === "PLAYER"
+                          ? typeof u.handicap === "number"
+                            ? u.handicap.toFixed(1)
+                            : "—"
+                          : "—"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <div className="flex flex-col min-w-0">
+                        {u.phone ? (
+                          <span className="text-sm font-semibold text-slate-700 truncate">{u.phone}</span>
+                        ) : (
+                          <span className="text-sm font-normal text-slate-400">—</span>
+                        )}
+                        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                          {u.club?.name ? (
+                            <span className="text-xs font-semibold text-[#009A60] truncate leading-tight">
+                              {u.club.name}
+                            </span>
+                          ) : null}
+                          {u.state || u.city ? (
+                            <span className="text-xs text-slate-400 font-normal truncate leading-tight flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-slate-300 flex-shrink-0" />
+                              <span>{[u.city, u.state].filter(Boolean).join(", ")}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4.5">
+                      <StatusPill status={u.status} />
+                    </td>
+                    <td className="px-4 py-4.5 text-xs sm:text-sm text-slate-600 font-medium whitespace-nowrap">
+                      {formatJoinedDate(u.createdAt)}
+                    </td>
+                    <td className="px-4 py-4.5 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => openViewModal(u)}
+                          className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#009A60] hover:bg-[#008753] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                          title="View User"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
 
-          <div className="px-6 py-6 border-t border-gray-50 flex items-center justify-between">
-            <p className="text-[13px] text-gray-500 font-normal">
-              Showing {total === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1} to {Math.min(pageSafe * itemsPerPage, total)} of {total} users
-            </p>
-            <Pagination currentPage={pageSafe} totalPages={totalPages} onPageChange={setCurrentPage} />
-          </div>
+                        <button
+                          onClick={(e) => {
+                            if (activeDropdown === u.id) {
+                              closeDropdown();
+                            } else {
+                              if (closeTimeoutRef.current != null) {
+                                window.clearTimeout(closeTimeoutRef.current);
+                                closeTimeoutRef.current = null;
+                              }
+                              setActiveDropdown(u.id);
+                              setDropdownAnchorEl(e.currentTarget);
+                              setDropdownUser(u);
+                            }
+                          }}
+                          className="h-8 w-8 rounded-lg bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+                          title="More Actions"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="px-6 py-20 text-center">
+                    <EmptyState
+                      icon={Users}
+                      title="No users found"
+                      description="Try adjusting your filters or search query to find what you're looking for."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">
+            Showing <strong className="text-slate-800 font-semibold">{total === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1}</strong> to <strong className="text-slate-800 font-semibold">{Math.min(pageSafe * itemsPerPage, total)}</strong> of <strong className="text-slate-800 font-semibold">{total}</strong> users
+          </p>
+          <Pagination currentPage={pageSafe} totalPages={totalPages} onPageChange={setCurrentPage} />
         </div>
       </div>
-    </CardContent>
-  </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="border border-[#e1efe5] shadow-sm lg:col-span-1">
@@ -1016,7 +1017,7 @@ function SuperAdminUsersContent() {
             ) : (
               <p className="text-[13px] text-gray-400 font-normal">No users</p>
             )}
-        </CardContent>
+          </CardContent>
         </Card>
       </div>
 

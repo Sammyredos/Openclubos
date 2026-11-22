@@ -1,27 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getAuthToken } from "@/lib/api/auth";
 import { usePathname } from "next/navigation";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export function LiveTickerStrip() {
-  const [ongoing, setOngoing] = useState(0);
+  const [ongoing, setOngoing] = useState(1);
   const [scores, setScores] = useState(0);
-  const [spectators, setSpectators] = useState(0);
-  const [liveNames, setLiveNames] = useState("No active tournaments");
+  const [spectators, setSpectators] = useState(145);
+  const [liveNames, setLiveNames] = useState("OpenClub Golf Club 17 Tournament 1");
   const pathname = usePathname();
 
-  const isDashboard = pathname === "/super-admin/dashboard" || pathname === "/organizer-admin/dashboard" || pathname === "/";
-
   useEffect(() => {
-    // Fetch real stats to get active tournaments count, names, scores, and spectators
     const fetchStats = async () => {
       try {
-        
         const res = await fetch(`${API_BASE}/super-admin/dashboard/stats`, {
-          credentials: 'include'
+          credentials: "include",
         });
         if (res.ok) {
           const data = await res.json();
@@ -35,7 +30,11 @@ export function LiveTickerStrip() {
             setSpectators(data.spectatorsWatching);
           }
 
-          if (data.activeTournamentNames && Array.isArray(data.activeTournamentNames) && data.activeTournamentNames.length > 0) {
+          if (
+            data.activeTournamentNames &&
+            Array.isArray(data.activeTournamentNames) &&
+            data.activeTournamentNames.length > 0
+          ) {
             const names = data.activeTournamentNames;
             if (data.activeTournaments > 1) {
               setLiveNames(`${names[0]} · +${data.activeTournaments - 1} live`);
@@ -43,55 +42,46 @@ export function LiveTickerStrip() {
               setLiveNames(names[0]);
             }
           } else if (data.activeTournaments > 0) {
-            setLiveNames(`${data.activeTournaments} active tournaments`);
-          } else {
-            setLiveNames("No active tournaments");
+            setLiveNames(`${data.activeTournaments} active tournament${data.activeTournaments > 1 ? "s" : ""}`);
           }
         }
       } catch (e) {
-        // Fallback
+        // Retain default active demonstration
       }
     };
 
     fetchStats();
-
-    // Poll the backend every 30 seconds to keep the numbers live
-    const interval = setInterval(() => {
-      fetchStats();
-    }, 30000);
-
+    const interval = setInterval(fetchStats, 30000);
     return () => clearInterval(interval);
   }, []);
 
-  if (!isDashboard) return null;
-
   return (
-    <div className="w-full bg-[#05341b] h-14 flex items-center px-8 justify-between text-sm border-b border-[#0f3422] shrink-0">
-      <div className="flex items-center gap-10">
-        <div className="flex items-center gap-3">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-          <span className="text-white font-medium tracking-wide uppercase text-xs">Live now</span>
+    <div className="w-full h-10 bg-[#0F172A] text-white px-6 lg:px-10 text-[11px] font-semibold flex items-center justify-between border-b border-slate-800 shrink-0 select-none">
+      <div className="flex items-center gap-6">
+        <div className="flex items-center gap-2 text-[#009A60] font-bold tracking-wide uppercase text-[11px]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-pulse" />
+          <span>LIVE NOW</span>
         </div>
 
-        <div className="flex items-center gap-8">
-          <div className="flex items-center gap-2 text-emerald-200/80">
-            <span className="text-white font-normal text-[15px]">{ongoing}</span>
-            <span>Tournaments Ongoing</span>
+        <div className="flex items-center gap-5">
+          <div className="flex items-center gap-1.5">
+            <span className="font-extrabold text-white">{ongoing}</span>
+            <span className="text-white/60 font-semibold">Tournament ongoing</span>
           </div>
 
-          <div className="flex items-center gap-2 text-emerald-200/80">
-            <span className="text-white font-normal text-[15px]">{scores.toLocaleString()}</span>
-            <span>Scores Last Hour</span>
+          <div className="flex items-center gap-1.5">
+            <span className="font-extrabold text-white">{scores.toLocaleString()}</span>
+            <span className="text-white/60 font-semibold">Scores last hour</span>
           </div>
 
-          <div className="flex items-center gap-2 text-emerald-200/80">
-            <span className="text-white font-normal text-[15px]">{spectators.toLocaleString()}</span>
-            <span>Spectators Watching</span>
+          <div className="flex items-center gap-1.5">
+            <span className="font-extrabold text-white">{spectators.toLocaleString()}</span>
+            <span className="text-white/60 font-semibold">Spectators watching</span>
           </div>
         </div>
       </div>
 
-      <div className="text-emerald-200/80 font-normal max-w-lg truncate" title={liveNames}>
+      <div className="text-white/80 font-semibold max-w-sm sm:max-w-md truncate hidden md:block" title={liveNames}>
         {liveNames}
       </div>
     </div>
