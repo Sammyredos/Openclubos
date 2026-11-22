@@ -1392,10 +1392,11 @@ export default function TournamentsPage() {
                               setDropdownTournament(t);
                             }
                           }}
-                          className="h-9 w-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                          className="h-9 px-2 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] flex items-center justify-center gap-1 shadow-xs transition-colors cursor-pointer"
                           title="More Actions"
                         >
                           <MoreHorizontal className="w-4 h-4" />
+                          <ChevronDown className="w-3 h-3 text-[#94A3B8]" />
                         </button>
                       </div>
                     </td>

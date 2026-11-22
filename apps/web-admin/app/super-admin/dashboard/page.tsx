@@ -858,10 +858,11 @@ export default function SuperAdminDashboard() {
                                 setMoreDropdownTournament(t);
                               }
                             }}
-                            className="p-2 rounded-xl bg-slate-50/80 hover:bg-slate-100 border border-slate-200/70 text-[#64748B] hover:text-[#0F172A] transition-colors flex items-center justify-center cursor-pointer shadow-2xs"
+                            className="h-9 px-2 rounded-xl bg-slate-50/80 hover:bg-slate-100 border border-slate-200/70 text-[#64748B] hover:text-[#0F172A] transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
                             title="More Actions"
                           >
                             <MoreHorizontal className="w-4 h-4" />
+                            <ChevronDown className="w-3 h-3 text-[#94A3B8]" />
                           </button>
                         </div>
                       </td>

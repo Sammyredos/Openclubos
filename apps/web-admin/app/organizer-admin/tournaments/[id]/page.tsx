@@ -2891,6 +2891,7 @@ function ViewTournamentPageInner() {
                           >
                             <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
                             <span>More</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
                             {groupingsData && groupingsData.unassigned.length === 0 && groupingsData.groups.length > 0 && (
                               <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -3116,20 +3117,20 @@ function ViewTournamentPageInner() {
                                                 ) : (
                                                   <h3
                                                     onClick={() => { setEditingGroupNameId(group.id); setEditingGroupNameValue(group.name); }}
-                                                    className="text-base font-medium text-white truncate cursor-pointer hover:text-emerald-100 transition-colors"
+                                                    className="text-base font-extrabold text-white tracking-tight truncate cursor-pointer hover:text-emerald-100 transition-colors"
                                                   >
                                                     {group.name}
                                                   </h3>
                                                 )}
-                                                <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5">
+                                                <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5 font-medium">
                                                   <Clock className="w-3.5 h-3.5 text-emerald-200" />
                                                   {group.startTime ? group.startTime.substring(11, 16) : "TBD"}
                                                 </p>
                                               </div>
                                             </div>
                                             <div className="text-right flex flex-col items-end mt-0.5">
-                                              <div className="text-sm font-medium text-white">{occupancy}/{capacity}</div>
-                                              <div className="text-xs text-emerald-200 mt-0.5">Players</div>
+                                              <div className="text-sm font-bold text-white tracking-tight">{occupancy}/{capacity}</div>
+                                              <div className="text-xs font-semibold text-emerald-100 mt-0.5">Players</div>
                                             </div>
                                           </div>
                                           <div className="h-[2px] w-full bg-gray-100">
@@ -3196,9 +3197,9 @@ function ViewTournamentPageInner() {
                                                   </tr>
                                                 ))}
                                                 {Array.from({ length: Math.max(0, capacity - occupancy) }).map((_, i) => (
-                                                  <tr key={`empty-${i}`} className="hover:bg-slate-50/50 transition-colors h-[60px]">
+                                                  <tr key={`empty-${i}`} className="bg-[#F8FBF9]/60 hover:bg-[#F8FBF9] transition-colors h-[60px]">
                                                     <td className="pl-4 py-3 w-[44px] align-middle">
-                                                      <div className="w-9 h-9 rounded-full bg-[#F4F7F5] border border-dashed border-[#E1EFE5] flex items-center justify-center text-[#94A3B8]">
+                                                      <div className="w-9 h-9 rounded-full bg-[#E8F5ED]/60 border border-dashed border-[#009A60]/30 flex items-center justify-center text-[#009A60]">
                                                         <Plus className="w-4 h-4" />
                                                       </div>
                                                     </td>
@@ -3221,7 +3222,7 @@ function ViewTournamentPageInner() {
                                                             value: p.id,
                                                             label: `${p.user?.firstName} ${p.user?.lastName} (HCP ${p.user?.handicap ?? 0} | ${getGolfCategory(p.user?.handicap) || 'Unknown'} | ${p.user?.gender ? p.user.gender.toUpperCase() : 'N/A'})`
                                                           }))}
-                                                          triggerClassName="h-10 text-xs bg-white border-[#E1EFE5] text-[#009A60] font-bold placeholder:text-[#009A60]/70 rounded-xl"
+                                                          triggerClassName="h-10 text-xs bg-[#F4F7F5] hover:bg-white border border-[#E1EFE5] hover:border-[#009A60]/40 text-[#009A60] font-bold placeholder:text-[#009A60] rounded-xl transition-all shadow-2xs"
                                                           className="w-full"
                                                         />
                                                       )}
@@ -3283,6 +3284,12 @@ function ViewTournamentPageInner() {
 
                                     return (
                                       <>
+                                        {(!groupingsData?.groups || groupingsData.groups.length === 0) && (
+                                          <div className="mb-4 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+                                            <Info className="w-4 h-4 text-amber-600 shrink-0" />
+                                            <span>No flights have been created yet. Please ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned.</span>
+                                          </div>
+                                        )}
                                         <div className="bg-white border border-[#E1EFE5] rounded-2xl overflow-hidden shadow-xs">
                                           <div className="overflow-x-auto">
                                             <table className="w-full text-left">

@@ -1478,7 +1478,7 @@ function ViewTournamentPageInner() {
       try {
         const data = await getGroupings(tournamentId, selectedDay || 1);
         setGroupingsData(data);
-      } catch (err) {}
+      } catch (err) { }
     }
     setIsRemovePlayerModalOpen(true);
   };
@@ -1576,7 +1576,7 @@ function ViewTournamentPageInner() {
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem("openclub_active_round_forfeited", "true");
-      } catch {}
+      } catch { }
     }
 
     toast.error(`${playerName} has been forfeited from the tournament`, {
@@ -1740,16 +1740,16 @@ function ViewTournamentPageInner() {
                 <span className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
                   (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-50 text-sky-700" :
-                  selectedTournament.statusKey === "ONGOING" ? "bg-[#E8F5ED] text-[#009A60]" :
-                  selectedTournament.statusKey === "COMPLETED" ? "bg-gray-100 text-[#64748B]" :
-                  "bg-rose-50 text-rose-600"
+                    selectedTournament.statusKey === "ONGOING" ? "bg-[#E8F5ED] text-[#009A60]" :
+                      selectedTournament.statusKey === "COMPLETED" ? "bg-gray-100 text-[#64748B]" :
+                        "bg-rose-50 text-rose-600"
                 )}>
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full",
                     (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-500" :
-                    selectedTournament.statusKey === "ONGOING" ? "bg-[#009A60] animate-pulse" :
-                    selectedTournament.statusKey === "COMPLETED" ? "bg-gray-400" :
-                    "bg-rose-500"
+                      selectedTournament.statusKey === "ONGOING" ? "bg-[#009A60] animate-pulse" :
+                        selectedTournament.statusKey === "COMPLETED" ? "bg-gray-400" :
+                          "bg-rose-500"
                   )} />
                   {selectedTournament.status}
                 </span>
@@ -2103,18 +2103,18 @@ function ViewTournamentPageInner() {
                               <span className={cn(
                                 "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
                                 r.status === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60]" :
-                                r.status === "PENDING" ? "bg-sky-50 text-sky-700" :
-                                r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700" :
-                                r.status === "REJECTED" ? "bg-rose-50 text-rose-600" :
-                                "bg-slate-100 text-slate-700"
+                                  r.status === "PENDING" ? "bg-sky-50 text-sky-700" :
+                                    r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700" :
+                                      r.status === "REJECTED" ? "bg-rose-50 text-rose-600" :
+                                        "bg-slate-100 text-slate-700"
                               )}>
                                 <span className={cn(
                                   "w-1.5 h-1.5 rounded-full",
                                   r.status === "APPROVED" ? "bg-[#009A60]" :
-                                  r.status === "PENDING" ? "bg-sky-500" :
-                                  r.status === "WAITLISTED" ? "bg-amber-500" :
-                                  r.status === "REJECTED" ? "bg-rose-500" :
-                                  "bg-slate-500"
+                                    r.status === "PENDING" ? "bg-sky-500" :
+                                      r.status === "WAITLISTED" ? "bg-amber-500" :
+                                        r.status === "REJECTED" ? "bg-rose-500" :
+                                          "bg-slate-500"
                                 )} />
                                 {r.status}
                               </span>
@@ -2325,436 +2325,1424 @@ function ViewTournamentPageInner() {
           </div>
         )}
 
-            {/* TABS: Invite Player */}
-            {activeTab === "invite" && selectedTournament && (() => {
-              const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
-              return (
-                <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                  <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight">Invite Players</h2>
-                      <p className="text-xs text-[#64748B] mt-0.5">Send direct email invitations with unique registration links for this tournament.</p>
-                    </div>
+        {/* TABS: Invite Player */}
+        {activeTab === "invite" && selectedTournament && (() => {
+          const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
+          return (
+            <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight">Invite Players</h2>
+                  <p className="text-xs text-[#64748B] mt-0.5">Send direct email invitations with unique registration links for this tournament.</p>
+                </div>
 
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Queue:</span>
-                      <span className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]">
-                        {inviteEmails.length} Email{inviteEmails.length === 1 ? "" : "s"} Added
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Queue:</span>
+                  <span className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]">
+                    {inviteEmails.length} Email{inviteEmails.length === 1 ? "" : "s"} Added
+                  </span>
+                </div>
+              </div>
+
+              {/* Input / Control Bar matching Quick Player Registration */}
+              <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5]">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="relative flex-1">
+                    <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      placeholder={isConcluded ? "Invitations closed for concluded tournament" : "Enter player email and press Enter or comma..."}
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      onKeyDown={handleEmailKeyDown}
+                      onPaste={handleEmailPaste}
+                      disabled={isSubmittingInvite || isConcluded}
+                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (emailInput.trim()) {
+                        addEmails(emailInput);
+                      }
+                    }}
+                    disabled={!emailInput.trim() || isSubmittingInvite || isConcluded}
+                    className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white text-[#0F172A] hover:bg-slate-50 text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1.5" />
+                    Add Email
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleSendInvite}
+                    disabled={isSubmittingInvite || isConcluded || (inviteEmails.length === 0 && !emailInput.trim())}
+                    className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {isSubmittingInvite ? "Sending..." : "Send Invitations"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="bg-white">
+                <div className="min-h-[300px]">
+                  {inviteEmails.length > 0 ? (
+                    <div className="overflow-x-auto relative bg-white">
+                      <table className="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                          <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
+                            <th className="px-6 py-4">RECIPIENT</th>
+                            <th className="px-6 py-4">STATUS</th>
+                            <th className="px-6 py-4 text-right">ACTIONS</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                          {inviteEmails.map((email) => (
+                            <tr key={email} className="transition-all hover:bg-[#F8FBF9]">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-slate-50">
+                                    <img
+                                      src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`}
+                                      alt=""
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-bold text-[#0F172A] truncate">
+                                      {email}
+                                    </p>
+                                    <p className="text-xs text-[#94A3B8] truncate mt-0.5">Invited Golfer</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-sky-50 text-sky-700">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+                                  Ready to Send
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => removeEmail(email)}
+                                  disabled={isSubmittingInvite || isConcluded}
+                                  className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition-colors cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="py-16 text-center">
+                      <EmptyState
+                        variant="minimal"
+                        icon={Mail}
+                        title="No Recipients in Queue"
+                        description="Type an email address in the field above or paste a list of emails to send tournament invitations."
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-[#64748B] font-semibold">
+                  Invited players will receive an email invitation containing tournament schedule, format, and personal join link.
+                </p>
+                {inviteEmails.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setInviteEmails([])}
+                    disabled={isSubmittingInvite}
+                    className="text-xs font-bold text-rose-600 hover:text-rose-700 transition-colors self-start sm:self-auto cursor-pointer"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* TABS 2: Register Player Inline */}
+        {activeTab === "register" && (
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight">Quick Player Registration</h2>
+                <p className="text-xs text-[#64748B] mt-0.5">Directly search and enrol members into this tournament.</p>
+              </div>
+
+              {selectedTournament?.requiresPayment && (
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Initial Payment:</span>
+                  <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
+                    <button
+                      type="button"
+                      onClick={() => setManualPaymentType('UNPAID')}
+                      className={cn(
+                        "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                        manualPaymentType === 'UNPAID'
+                          ? "bg-white text-[#009A60] shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
+                      )}
+                    >
+                      Unpaid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManualPaymentType('CASH')}
+                      className={cn(
+                        "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                        manualPaymentType === 'CASH'
+                          ? "bg-white text-[#009A60] shadow-xs"
+                          : "text-[#64748B] hover:text-[#0F172A]"
+                      )}
+                    >
+                      Paid (Cash / Direct)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5]">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Type player name or email to search..."
+                  value={registerPlayerSearch}
+                  onChange={(e) => setRegisterPlayerSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white">
+              <div className="min-h-[300px]">
+                {isSearchingPlayers ? (
+                  <div className="p-12 text-center text-gray-400 space-y-3">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#009A60]" />
+                    <p className="text-xs text-[#64748B] font-semibold">Searching the member registry...</p>
+                  </div>
+                ) : registerPlayerResults.length > 0 ? (
+                  <div className="overflow-x-auto relative bg-white">
+                    <table className="w-full text-left border-collapse min-w-[700px]">
+                      <thead>
+                        <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
+                          <th className="px-6 py-4">PLAYER</th>
+                          <th className="px-6 py-4">DETAILS</th>
+                          <th className="px-6 py-4 text-center">HANDICAP</th>
+                          <th className="px-6 py-4 text-right">ACTIONS</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                        {registerPlayerResults.map((player) => {
+                          const isAlreadyRegistered =
+                            registrationsAll.some(x => x.user?.id === player.id) ||
+                            registrations.some(x => x.user?.id === player.id) ||
+                            registeredUserIdsForSearch.includes(player.id) ||
+                            newlyRegisteredUserIds.includes(player.id);
+                          return (
+                            <tr key={player.id} className="transition-all hover:bg-[#F8FBF9]">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5]">
+                                    <img
+                                      src={player.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.email || player.id)}`}
+                                      alt=""
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-bold text-[#0F172A] truncate">
+                                      {fullName(player.firstName ?? null, player.lastName ?? null)}
+                                    </p>
+                                    <p className="text-xs text-[#64748B] truncate mt-0.5">{player.email}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-2">
+                                  {player.gender && (
+                                    <span className={cn(
+                                      "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
+                                      player.gender.toUpperCase() === 'MALE' ? "bg-blue-50 text-blue-700" : "bg-pink-50 text-pink-700"
+                                    )}>
+                                      {player.gender}
+                                    </span>
+                                  )}
+                                  {player.dob && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-orange-50 text-orange-700">
+                                      {(() => {
+                                        const birthDate = new Date(player.dob);
+                                        const today = new Date();
+                                        let age = today.getFullYear() - birthDate.getFullYear();
+                                        const m = today.getMonth() - birthDate.getMonth();
+                                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                        return `${age} YRS`;
+                                      })()}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <span className="text-xs font-bold text-[#0F172A]">
+                                  {player.handicap != null ? `HCP ${player.handicap}` : "—"}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <Button
+                                  disabled={isAlreadyRegistered || isRegistering}
+                                  size="sm"
+                                  onClick={() => handleRegisterPlayer(player.id)}
+                                  className={cn(
+                                    "rounded-xl font-bold text-xs px-4 h-9 shadow-xs cursor-pointer",
+                                    isAlreadyRegistered
+                                      ? "bg-gray-100 text-[#94A3B8] border border-[#E1EFE5] cursor-not-allowed shadow-none"
+                                      : "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-[#009A60]/20"
+                                  )}
+                                >
+                                  {isRegistering ? "Registering..." : isAlreadyRegistered ? "Registered" : "Enrol Player"}
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : registerPlayerSearch.trim().length >= 2 ? (
+                  <div className="py-12 text-center">
+                    <EmptyState
+                      variant="minimal"
+                      icon={Search}
+                      title="No players found"
+                      description={`We couldn't find anyone in OpenClub matching "${registerPlayerSearch}"`}
+                    />
+                  </div>
+                ) : (
+                  <div className="py-12 text-center">
+                    <EmptyState
+                      variant="minimal"
+                      icon={Users}
+                      title="Start Enrolling"
+                      description="Type 2 or more characters of a member's name or email to retrieve matches."
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TABS 3: Waitlist Management */}
+        {activeTab === "waitlist" && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+              {/* Header Row */}
+              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+                <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaitlistFilter("PENDING");
+                      setWaitlistPage(1);
+                      setSelectedWaitlistIds([]);
+                    }}
+                    className={cn(
+                      "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                      waitlistFilter === "PENDING"
+                        ? "bg-white text-[#009A60] shadow-xs"
+                        : "text-[#64748B] hover:text-[#0F172A]"
+                    )}
+                  >
+                    <span>Pending Queue</span>
+                    <span className={cn(
+                      "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                      waitlistFilter === "PENDING" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                    )}>
+                      {waitlist.filter(w => w.status === "WAITLISTED").length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaitlistFilter("REJECTED");
+                      setWaitlistPage(1);
+                      setSelectedWaitlistIds([]);
+                    }}
+                    className={cn(
+                      "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                      waitlistFilter === "REJECTED"
+                        ? "bg-white text-[#009A60] shadow-xs"
+                        : "text-[#64748B] hover:text-[#0F172A]"
+                    )}
+                  >
+                    <span>Rejected</span>
+                    <span className={cn(
+                      "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                      waitlistFilter === "REJECTED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                    )}>
+                      {waitlist.filter(w => w.status === "REJECTED").length}
+                    </span>
+                  </button>
+                </div>
+
+                {selectedWaitlistIds.length > 0 && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsApproveWaitlistModalOpen(true)}
+                      className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-xs font-bold px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve Selected ({selectedWaitlistIds.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRemoveWaitlistModalOpen(true)}
+                      className="border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-xs font-bold px-4 py-2.5 flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove Selected</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Search & Actions Bar */}
+              <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    placeholder="Search waitlist by player name or email..."
+                    className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
+                    value={waitlistSearch}
+                    onChange={(e) => {
+                      setWaitlistSearch(e.target.value);
+                      setWaitlistPage(1);
+                    }}
+                  />
+                </div>
+
+                {waitlistFilter === "PENDING" && waitlist.length > 0 && (
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#64748B] select-none">
+                    <input
+                      type="checkbox"
+                      id="selectAllWaitlist"
+                      className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
+                      checked={selectedWaitlistIds.length === waitlist.length && waitlist.length > 0}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedWaitlistIds(waitlist.map(i => i.id));
+                        } else {
+                          setSelectedWaitlistIds([]);
+                        }
+                      }}
+                    />
+                    <span>Select All</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="bg-white">
+                {waitlistLoading ? (
+                  <div className="divide-y divide-[#E1EFE5]/60">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="flex items-center justify-between px-6 py-4">
+                        <div className="flex items-center gap-3 w-1/3">
+                          <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+                          <div className="space-y-1.5 flex-1">
+                            <Skeleton className="h-4 w-3/4" />
+                            <Skeleton className="h-3 w-1/2" />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 w-1/4 hidden sm:flex">
+                          <Skeleton className="h-5 w-16 rounded-md" />
+                          <Skeleton className="h-5 w-16 rounded-md" />
+                        </div>
+                        <div className="flex items-center justify-end gap-2 w-1/4">
+                          <Skeleton className="h-9 w-9 rounded-xl" />
+                          <Skeleton className="h-9 w-9 rounded-xl" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : waitlist.length > 0 ? (
+                  <div className="overflow-x-auto relative bg-white">
+                    <table className="w-full text-left border-collapse min-w-[700px]">
+                      <thead>
+                        <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
+                          {waitlistFilter === "PENDING" && (
+                            <th className="w-12 px-6 py-4 text-center"></th>
+                          )}
+                          <th className={cn("px-6 py-4", waitlistFilter !== "PENDING" && "pl-6")}>Player</th>
+                          <th className="px-6 py-4">Details</th>
+                          <th className="px-6 py-4 text-center">Handicap</th>
+                          <th className="px-6 py-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                        {waitlist
+                          .filter(w => waitlistFilter === "PENDING" ? w.status === "WAITLISTED" : w.status === "REJECTED")
+                          .map((item) => (
+                            <tr key={item.id} className={cn("hover:bg-[#F8FBF9] transition-colors", selectedWaitlistIds.includes(item.id) ? "bg-[#E8F5ED]/40" : "")}>
+                              {waitlistFilter === "PENDING" && (
+                                <td className="px-6 py-4 text-center">
+                                  <input
+                                    type="checkbox"
+                                    className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
+                                    checked={selectedWaitlistIds.includes(item.id)}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        setSelectedWaitlistIds(prev => [...prev, item.id]);
+                                      } else {
+                                        setSelectedWaitlistIds(prev => prev.filter(id => id !== item.id));
+                                      }
+                                    }}
+                                  />
+                                </td>
+                              )}
+                              <td className={cn("px-6 py-4", waitlistFilter !== "PENDING" && "pl-6")}>
+                                <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-gray-50">
+                                    <img
+                                      src={item.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.user?.email || item.id)}`}
+                                      alt=""
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <p className="text-sm font-bold text-[#0F172A] truncate">
+                                        {fullName(item.user?.firstName ?? null, item.user?.lastName ?? null)}
+                                      </p>
+                                      {item.status === "REJECTED" && (
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 uppercase tracking-wide">Rejected</span>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-[#94A3B8] truncate mt-0.5">{item.user?.email}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div>
+                                  <p className="text-sm font-semibold text-[#0F172A]">
+                                    {item.user?.gender ? formatTitleCase(item.user.gender) : "—"}
+                                  </p>
+                                  <p className="text-xs text-[#94A3B8] mt-0.5">
+                                    {item.user?.dob ? (() => {
+                                      const birthDate = new Date(item.user.dob);
+                                      const today = new Date();
+                                      let age = today.getFullYear() - birthDate.getFullYear();
+                                      const m = today.getMonth() - birthDate.getMonth();
+                                      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                      return `${age} Years`;
+                                    })() : "—"}
+                                  </p>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div>
+                                  <p className="text-sm font-bold text-[#0F172A]">
+                                    {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(1) : "0.0"}
+                                  </p>
+                                  <p className="text-xs font-bold text-[#009A60] mt-0.5">
+                                    {(item.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(item.user?.handicap) || "HCP"}
+                                  </p>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  {item.status !== "REJECTED" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!selectedWaitlistIds.includes(item.id)) setSelectedWaitlistIds([item.id]);
+                                        setIsApproveWaitlistModalOpen(true);
+                                      }}
+                                      disabled={waitlistActionId === item.id}
+                                      title="Approve"
+                                      className="w-9 h-9 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      {waitlistActionId === item.id ? (
+                                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                                      ) : (
+                                        <CheckCircle2 className="w-4 h-4" />
+                                      )}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!selectedWaitlistIds.includes(item.id)) setSelectedWaitlistIds([item.id]);
+                                      setIsRemoveWaitlistModalOpen(true);
+                                    }}
+                                    disabled={waitlistActionId === item.id || item.status === "REJECTED"}
+                                    title={item.status === "REJECTED" ? "Rejected" : "Reject"}
+                                    className="w-9 h-9 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <UserMinus className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="py-16 text-center">
+                    <EmptyState
+                      icon={Clock}
+                      title={waitlistSearch ? "No waitlisted players found" : "Waitlist is empty"}
+                      description={waitlistSearch ? "Try adjusting your search terms." : "No players currently in the queue for this tournament."}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Pagination Footer */}
+              <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+                <p className="text-xs font-semibold text-[#64748B]">
+                  Showing {waitlist.length > 0 ? (waitlistPage - 1) * waitlistPerPage + 1 : 0} to {Math.min(waitlistPage * waitlistPerPage, waitlistTotal)} of {waitlistTotal} players
+                </p>
+                <Pagination
+                  currentPage={waitlistPage}
+                  totalPages={Math.max(1, Math.ceil(waitlistTotal / waitlistPerPage))}
+                  onPageChange={setWaitlistPage}
+                />
+              </div>
+            </div>
+
+            {/* Important Callout */}
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex items-center gap-3.5">
+              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+              <p className="text-xs text-amber-800 leading-relaxed font-semibold">
+                <span className="font-extrabold text-amber-900">Important Note:</span> Any rejected player cannot be approved again for this tournament. Please be absolutely certain before you reject a player from the waitlist queue.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* TABS 1: Groupings & Tee Times */}
+        {activeTab === "groupings" && (
+          <div className="space-y-8 animate-in fade-in duration-500">
+            {groupingsLoading ? (
+              <div className="space-y-8">
+                {/* Day Selection Linear Flow Skeleton */}
+                <div className="flex items-center justify-between py-3 mb-8 border-b border-[#e1efe5] relative min-h-[56px]">
+                  <div className="w-1/3 flex items-center min-h-[40px]">
+                    <Skeleton className="h-10 w-36 rounded-xl bg-gray-100" />
+                  </div>
+                  <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
+                    <Skeleton className="h-10 w-64 rounded-xl bg-emerald-50/70 border border-emerald-100" />
+                  </div>
+                  <div className="w-1/3 flex justify-end min-h-[40px]">
+                    <Skeleton className="h-10 w-40 rounded-xl bg-emerald-100/70" />
+                  </div>
+                </div>
+
+
+                    {/* Groupings Dashboard Header Skeleton */}
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8 pt-2">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-64 h-7 bg-gray-100 animate-pulse rounded-lg" />
+                        <div className="w-28 h-6 bg-gray-100 animate-pulse rounded-md" />
+                      </div>
+                      <div className="w-96 h-4 bg-gray-100 animate-pulse rounded-md max-w-full" />
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-36 h-11 bg-gray-100 animate-pulse rounded-xl" />
+                      <div className="w-44 h-11 bg-gray-100 animate-pulse rounded-xl" />
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {[1, 2, 3, 4, 5, 6].map((i) => (
+                        <div key={i} className="h-48 rounded-xl bg-gray-50 border border-gray-100 animate-pulse p-4 space-y-3">
+                          <div className="h-6 w-24 bg-gray-200 rounded-md" />
+                          <div className="h-4 w-32 bg-gray-200 rounded-md" />
+                          <div className="h-20 w-full bg-gray-100 rounded-lg mt-4" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div >
+                ) : (
+            <>
+              <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+                {/* Day Selection Linear Flow */}
+                <div className="p-5 sm:p-6 border-b border-[#E1EFE5] bg-white flex items-center justify-between relative min-h-[64px]">
+                  <div className="flex items-center gap-3 z-10 w-1/3 min-h-[40px]">
+                    {selectedDay > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(selectedDay - 1)}
+                        className="px-4 py-2 text-xs font-bold rounded-xl border border-[#E1EFE5] bg-white text-[#0F172A] hover:bg-[#F8FBF9] shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Back to Day {selectedDay - 1}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="absolute inset-0 flex justify-center items-center pointer-events-none z-0">
+                    <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-5 py-2 shadow-xs pointer-events-auto">
+                      <div className="p-1 rounded-lg">
+                        <Calendar className="w-4 h-4 text-[#009A60]" />
+                      </div>
+                      <span className="text-[#009A60] text-xs font-semibold tracking-wide capitalize">{selectedTournament?.startType === 'SHOTGUN' ? 'Holes & Start Times' : 'Flights & Tee Times'} For</span>
+                      <span className="text-[#0F172A] text-xs font-bold tracking-wide bg-white px-2.5 py-0.5 rounded-lg border border-[#E1EFE5] flex items-center gap-1.5">
+                        <span>Day {selectedDay}</span>
+                        {(() => {
+                          const dateStr = getSelectedDayDateFormatted(selectedDay);
+                          return dateStr ? <span className="text-[#64748B] font-semibold text-[11px]">({dateStr})</span> : null;
+                        })()}
                       </span>
                     </div>
                   </div>
 
-                  {/* Input / Control Bar matching Quick Player Registration */}
-                  <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5]">
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                      <div className="relative flex-1">
-                        <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="email"
-                          placeholder={isConcluded ? "Invitations closed for concluded tournament" : "Enter player email and press Enter or comma..."}
-                          value={emailInput}
-                          onChange={(e) => setEmailInput(e.target.value)}
-                          onKeyDown={handleEmailKeyDown}
-                          onPaste={handleEmailPaste}
-                          disabled={isSubmittingInvite || isConcluded}
-                          className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none disabled:cursor-not-allowed"
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          if (emailInput.trim()) {
-                            addEmails(emailInput);
-                          }
-                        }}
-                        disabled={!emailInput.trim() || isSubmittingInvite || isConcluded}
-                        className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white text-[#0F172A] hover:bg-slate-50 text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5 mr-1.5" />
-                        Add Email
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={handleSendInvite}
-                        disabled={isSubmittingInvite || isConcluded || (inviteEmails.length === 0 && !emailInput.trim())}
-                        className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
-                      >
-                        <UserPlus className="w-4 h-4" />
-                        {isSubmittingInvite ? "Sending..." : "Send Invitations"}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="bg-white">
-                    <div className="min-h-[300px]">
-                      {inviteEmails.length > 0 ? (
-                        <div className="overflow-x-auto relative bg-white">
-                          <table className="w-full text-left border-collapse min-w-[700px]">
-                            <thead>
-                              <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
-                                <th className="px-6 py-4">RECIPIENT</th>
-                                <th className="px-6 py-4">STATUS</th>
-                                <th className="px-6 py-4 text-right">ACTIONS</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                              {inviteEmails.map((email) => (
-                                <tr key={email} className="transition-all hover:bg-[#F8FBF9]">
-                                  <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
-                                      <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-slate-50">
-                                        <img
-                                          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`}
-                                          alt=""
-                                          className="w-full h-full object-cover"
-                                        />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <p className="text-sm font-bold text-[#0F172A] truncate">
-                                          {email}
-                                        </p>
-                                        <p className="text-xs text-[#94A3B8] truncate mt-0.5">Invited Golfer</p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-6 py-4">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-sky-50 text-sky-700">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                                      Ready to Send
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 text-right">
-                                    <button
-                                      type="button"
-                                      onClick={() => removeEmail(email)}
-                                      disabled={isSubmittingInvite || isConcluded}
-                                      className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition-colors cursor-pointer"
-                                    >
-                                      Remove
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="py-16 text-center">
-                          <EmptyState
-                            variant="minimal"
-                            icon={Mail}
-                            title="No Recipients in Queue"
-                            description="Type an email address in the field above or paste a list of emails to send tournament invitations."
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-4 sm:p-5 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <p className="text-xs text-[#64748B] font-semibold">
-                      Invited players will receive an email invitation containing tournament schedule, format, and personal join link.
-                    </p>
-                    {inviteEmails.length > 0 && (
+                  <div className="flex items-center justify-end gap-3 z-10 w-1/3 min-h-[40px]">
+                    {selectedDay < getTournamentDays() && (
                       <button
                         type="button"
-                        onClick={() => setInviteEmails([])}
-                        disabled={isSubmittingInvite}
-                        className="text-xs font-bold text-rose-600 hover:text-rose-700 transition-colors self-start sm:self-auto cursor-pointer"
+                        onClick={() => setSelectedDay(selectedDay + 1)}
+                        className="px-4 py-2 text-xs font-bold rounded-xl bg-[#009A60] hover:bg-[#008754] text-white shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
                       >
-                        Clear All
+                        <span>Proceed to Day {selectedDay + 1}</span>
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     )}
                   </div>
                 </div>
-              );
-            })()}
 
-            {/* TABS 2: Register Player Inline */}
-            {activeTab === "register" && (
-              <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight">Quick Player Registration</h2>
-                    <p className="text-xs text-[#64748B] mt-0.5">Directly search and enrol members into this tournament.</p>
+                {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
+                  <div className="bg-amber-50/70 border-b border-amber-200 p-4 flex items-center gap-3 text-amber-800">
+                    <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                    <p className="text-xs font-semibold">
+                      Day {selectedDay} is locked. Groupings can no longer be modified.
+                    </p>
                   </div>
+                )}
 
-                  {selectedTournament?.requiresPayment && (
+                {/* Groupings Dashboard Header */}
+                <div className="p-5 sm:p-6 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Initial Payment:</span>
-                      <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
-                        <button
-                          type="button"
-                          onClick={() => setManualPaymentType('UNPAID')}
-                          className={cn(
-                            "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                            manualPaymentType === 'UNPAID'
-                              ? "bg-white text-[#009A60] shadow-xs"
-                              : "text-[#64748B] hover:text-[#0F172A]"
-                          )}
-                        >
-                          Unpaid
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setManualPaymentType('CASH')}
-                          className={cn(
-                            "px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                            manualPaymentType === 'CASH'
-                              ? "bg-white text-[#009A60] shadow-xs"
-                              : "text-[#64748B] hover:text-[#0F172A]"
-                          )}
-                        >
-                          Paid (Cash / Direct)
-                        </button>
-                      </div>
+                      <h3 className="text-base font-extrabold text-[#0F172A] tracking-tight">
+                        Day {selectedDay} Flights
+                      </h3>
+                      <span className="text-[10px] font-bold text-[#64748B] bg-white px-2.5 py-1 rounded-full border border-[#E1EFE5] shadow-xs flex items-center gap-1.5">
+                        <Calendar className="w-3 h-3 text-[#009A60]" />
+                        {getTournamentDays()} Day Tournament
+                      </span>
                     </div>
-                  )}
-                </div>
+                    <p className="text-xs font-semibold text-[#64748B]">Organize player pairings and start times for this round.</p>
+                  </div>
 
-                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5]">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Type player name or email to search..."
-                      value={registerPlayerSearch}
-                      onChange={(e) => setRegisterPlayerSearch(e.target.value)}
-                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
-                    />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateGroupings('MANUAL_EMPTY')}
+                      disabled={
+                        selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
+                        groupingsGenerating ||
+                        groupingsLoading ||
+                        !groupingsData?.unassigned.length ||
+                        groupingsData.unassigned.length <= groupingsData.groups.reduce((acc, g) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
+                      }
+                      className="bg-white border border-[#E1EFE5] text-[#0F172A] hover:bg-slate-50 rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <Users className="w-3.5 h-3.5 text-[#009A60]" />}
+                      <span>Manually Tee Players</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={
+                        selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
+                        groupingsGenerating ||
+                        groupingsLoading ||
+                        !groupingsData?.unassigned.length
+                      }
+                      onClick={() => setIsGroupingRulesModalOpen(true)}
+                      className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      <span>Auto Tee Players</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleClearGroupings}
+                      disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
+                      className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-xs font-bold gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <RefreshCcw className="w-3.5 h-3.5" />
+                      <span>Reset All</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        if (activeDropdown === "more_actions") {
+                          setActiveDropdown(null);
+                          setDropdownAnchorEl(null);
+                        } else {
+                          setActiveDropdown("more_actions");
+                          setDropdownAnchorEl(e.currentTarget);
+                        }
+                      }}
+                      disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
+                      className="h-10 px-3.5 gap-1.5 inline-flex items-center justify-center rounded-xl bg-white text-[#0F172A] hover:bg-slate-50 transition-colors border border-[#E1EFE5] shadow-xs shrink-0 relative disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer"
+                    >
+                      <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
+                      <span>More</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+                      {groupingsData && groupingsData.unassigned.length === 0 && groupingsData.groups.length > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 border-2 border-white"></span>
+                        </span>
+                      )}
+                    </button>
+
+                    <FloatingMenu
+                      open={activeDropdown === "more_actions"}
+                      anchorEl={dropdownAnchorEl}
+                      onClose={() => {
+                        setActiveDropdown(null);
+                        setDropdownAnchorEl(null);
+                      }}
+                      placement="bottom-end"
+                      className="w-48 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden"
+                    >
+                      <div className="p-1.5 flex flex-col gap-0.5">
+                        <button
+                          onClick={async () => {
+                            setActiveDropdown(null);
+                            setDropdownAnchorEl(null);
+                            if (!selectedTournament || !groupingsData?.groups) return;
+                            try {
+                              const { generateCartSigns } = await import('@/lib/pdf-generator');
+                              await generateCartSigns(selectedTournament, groupingsData.groups);
+                              toast.success("Cart signs downloaded!");
+                            } catch (err) {
+                              toast.error("Failed to generate cart signs");
+                            }
+                          }}
+                          disabled={groupingsLoading || !groupingsData?.groups?.length}
+                          className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                        >
+                          <Download className="w-4 h-4 text-slate-500" />
+                          Print Cart Signs
+                        </button>
+                        <button
+                          onClick={() => {
+                            setActiveDropdown(null);
+                            setDropdownAnchorEl(null);
+                            setJustGrouped(false);
+                            handlePublishGroupingsEmail();
+                          }}
+                          disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
+                          className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                        >
+                          <Mail className="w-4 h-4 text-[#15803D]" />
+                          Send via Mail
+                          {publishClickCount > 0 && (
+                            <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
+                              {publishClickCount}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setActiveDropdown(null);
+                            setDropdownAnchorEl(null);
+                            setJustGrouped(false);
+                            handlePublishGroupingsWhatsApp();
+                          }}
+                          disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
+                          className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                        >
+                          <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                          Send via WhatsApp
+                          {publishWhatsAppClickCount > 0 && (
+                            <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
+                              {publishWhatsAppClickCount}
+                            </span>
+                          )}
+                        </button>
+                        <a
+                          href={`/tv/tournaments/${selectedTournament?.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            setActiveDropdown(null);
+                            setDropdownAnchorEl(null);
+                          }}
+                          className={cn(
+                            "flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal no-underline hover:no-underline",
+                            (groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length) ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
+                          )}
+                        >
+                          <MonitorPlay className="w-4 h-4 text-violet-600" />
+                          Display on TV
+                        </a>
+                      </div>
+                    </FloatingMenu>
                   </div>
                 </div>
-
-                <div className="bg-white">
-                  <div className="min-h-[300px]">
-                    {isSearchingPlayers ? (
-                      <div className="p-12 text-center text-gray-400 space-y-3">
-                        <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#009A60]" />
-                        <p className="text-xs text-[#64748B] font-semibold">Searching the member registry...</p>
-                      </div>
-                    ) : registerPlayerResults.length > 0 ? (
-                      <div className="overflow-x-auto relative bg-white">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
-                          <thead>
-                            <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
-                              <th className="px-6 py-4">PLAYER</th>
-                              <th className="px-6 py-4">DETAILS</th>
-                              <th className="px-6 py-4 text-center">HANDICAP</th>
-                              <th className="px-6 py-4 text-right">ACTIONS</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                            {registerPlayerResults.map((player) => {
-                              const isAlreadyRegistered =
-                                registrationsAll.some(x => x.user?.id === player.id) ||
-                                registrations.some(x => x.user?.id === player.id) ||
-                                registeredUserIdsForSearch.includes(player.id) ||
-                                newlyRegisteredUserIds.includes(player.id);
-                              return (
-                                <tr key={player.id} className="transition-all hover:bg-[#F8FBF9]">
-                                  <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
-                                      <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5]">
-                                        <img
-                                          src={player.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.email || player.id)}`}
-                                          alt=""
-                                          className="w-full h-full object-cover"
-                                        />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <p className="text-sm font-bold text-[#0F172A] truncate">
-                                          {fullName(player.firstName ?? null, player.lastName ?? null)}
-                                        </p>
-                                        <p className="text-xs text-[#64748B] truncate mt-0.5">{player.email}</p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-6 py-4">
-                                    <div className="flex items-center gap-2">
-                                      {player.gender && (
-                                        <span className={cn(
-                                          "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
-                                          player.gender.toUpperCase() === 'MALE' ? "bg-blue-50 text-blue-700" : "bg-pink-50 text-pink-700"
-                                        )}>
-                                          {player.gender}
-                                        </span>
-                                      )}
-                                      {player.dob && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-orange-50 text-orange-700">
-                                          {(() => {
-                                            const birthDate = new Date(player.dob);
-                                            const today = new Date();
-                                            let age = today.getFullYear() - birthDate.getFullYear();
-                                            const m = today.getMonth() - birthDate.getMonth();
-                                            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                            return `${age} YRS`;
-                                          })()}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-6 py-4 text-center">
-                                    <span className="text-xs font-bold text-[#0F172A]">
-                                      {player.handicap != null ? `HCP ${player.handicap}` : "—"}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 text-right">
-                                    <Button
-                                      disabled={isAlreadyRegistered || isRegistering}
-                                      size="sm"
-                                      onClick={() => handleRegisterPlayer(player.id)}
-                                      className={cn(
-                                        "rounded-xl font-bold text-xs px-4 h-9 shadow-xs cursor-pointer",
-                                        isAlreadyRegistered
-                                          ? "bg-gray-100 text-[#94A3B8] border border-[#E1EFE5] cursor-not-allowed shadow-none"
-                                          : "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-[#009A60]/20"
-                                      )}
-                                    >
-                                      {isRegistering ? "Registering..." : isAlreadyRegistered ? "Registered" : "Enrol Player"}
-                                    </Button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : registerPlayerSearch.trim().length >= 2 ? (
-                      <div className="py-12 text-center">
-                        <EmptyState
-                          variant="minimal"
-                          icon={Search}
-                          title="No players found"
-                          description={`We couldn't find anyone in OpenClub matching "${registerPlayerSearch}"`}
-                        />
-                      </div>
-                    ) : (
-                      <div className="py-12 text-center">
-                        <EmptyState
-                          variant="minimal"
-                          icon={Users}
-                          title="Start Enrolling"
-                          description="Type 2 or more characters of a member's name or email to retrieve matches."
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TABS 3: Waitlist Management */}
-            {activeTab === "waitlist" && (
-              <div className="space-y-6">
-                <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                {/* Header Row */}
-                <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+                {/* Sub-tabs and Search Bar */}
+                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
                     <button
                       type="button"
                       onClick={() => {
-                        setWaitlistFilter("PENDING");
-                        setWaitlistPage(1);
-                        setSelectedWaitlistIds([]);
+                        setGroupingsSubTab("grouped");
+                        setGroupsPage(1);
                       }}
                       className={cn(
                         "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                        waitlistFilter === "PENDING"
+                        groupingsSubTab === "grouped"
                           ? "bg-white text-[#009A60] shadow-xs"
                           : "text-[#64748B] hover:text-[#0F172A]"
                       )}
                     >
-                      <span>Pending Queue</span>
+                      <span>Assigned Tee Flights</span>
                       <span className={cn(
                         "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                        waitlistFilter === "PENDING" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                        groupingsSubTab === "grouped" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
                       )}>
-                        {waitlist.filter(w => w.status === "WAITLISTED").length}
+                        {groupingsData?.groups.length || 0}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        setWaitlistFilter("REJECTED");
-                        setWaitlistPage(1);
-                        setSelectedWaitlistIds([]);
+                        setGroupingsSubTab("unassigned");
+                        setUnassignedPage(1);
                       }}
                       className={cn(
                         "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                        waitlistFilter === "REJECTED"
+                        groupingsSubTab === "unassigned"
                           ? "bg-white text-[#009A60] shadow-xs"
                           : "text-[#64748B] hover:text-[#0F172A]"
                       )}
                     >
-                      <span>Rejected</span>
+                      <span>Unassigned Players</span>
                       <span className={cn(
                         "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                        waitlistFilter === "REJECTED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                        groupingsSubTab === "unassigned" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
                       )}>
-                        {waitlist.filter(w => w.status === "REJECTED").length}
+                        {groupingsData?.unassigned.length || 0}
                       </span>
                     </button>
                   </div>
 
-                  {selectedWaitlistIds.length > 0 && (
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsApproveWaitlistModalOpen(true)}
-                        className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-xs font-bold px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Approve Selected ({selectedWaitlistIds.length})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsRemoveWaitlistModalOpen(true)}
-                        className="border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-xs font-bold px-4 py-2.5 flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove Selected</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Search & Actions Bar */}
-                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 md:max-w-xs">
                     <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      placeholder="Search waitlist by player name or email..."
-                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
-                      value={waitlistSearch}
+                      placeholder="Search flights or players..."
+                      value={groupingsSearch}
                       onChange={(e) => {
-                        setWaitlistSearch(e.target.value);
-                        setWaitlistPage(1);
+                        setGroupingsSearch(e.target.value);
+                        setGroupsPage(1);
+                        setUnassignedPage(1);
                       }}
+                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
                     />
                   </div>
-
-                  {waitlistFilter === "PENDING" && waitlist.length > 0 && (
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#64748B] select-none">
-                      <input
-                        type="checkbox"
-                        id="selectAllWaitlist"
-                        className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
-                        checked={selectedWaitlistIds.length === waitlist.length && waitlist.length > 0}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedWaitlistIds(waitlist.map(i => i.id));
-                          } else {
-                            setSelectedWaitlistIds([]);
-                          }
-                        }}
-                      />
-                      <span>Select All</span>
-                    </label>
-                  )}
                 </div>
 
+                {groupingsData && (groupingsData.groups.length > 0 || groupingsData.unassigned.length > 0) ? (
+                  <div className="space-y-6 relative">
+                    <AnimatePresence mode="wait">
+                      {groupingsSubTab === "grouped" && (
+                        <motion.div
+                          key="grouped"
+                          initial={{ opacity: 0, x: 20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -20 }}
+                          transition={{ duration: 0.2 }}
+                          className="space-y-6 px-5 pb-5"
+                        >
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {[...groupingsData.groups].reverse()
+                              .filter(group => {
+                                const query = debouncedGroupingsSearch.trim().toLowerCase();
+                                if (!query) return true;
+                                const tokens = query.split(/[\s-]+/).filter(Boolean);
+
+                                const matchesGroupName = tokens.every(token =>
+                                  group.name.toLowerCase().includes(token)
+                                );
+
+                                const matchesPlayer = group.registrations.some(p => {
+                                  const searchableFields = [
+                                    p.user?.firstName,
+                                    p.user?.lastName,
+                                    p.user?.email,
+                                    `${p.user?.firstName} ${p.user?.lastName}`,
+                                    `${p.user?.lastName} ${p.user?.firstName}`
+                                  ];
+                                  return tokens.every(token =>
+                                    searchableFields.some(field => field?.toLowerCase().includes(token))
+                                  );
+                                });
+
+                                return matchesGroupName || matchesPlayer;
+                              })
+                              .slice((groupsPage - 1) * groupsPerPage, groupsPage * groupsPerPage)
+                              .map((group: GroupingItem) => {
+                                const occupancy = group.registrations.length;
+                                const capacity = selectedTournament?.maxPlayersPerGroup || 4;
+                                const isFull = occupancy >= capacity;
+
+                                return (
+                                  <div
+                                    key={group.id}
+                                    className={cn(
+                                      "group bg-white rounded-2xl border border-[#E1EFE5] transition-all duration-300 overflow-visible flex flex-col shadow-xs hover:border-[#009A60]/40 hover:shadow-md"
+                                    )}
+                                  >
+                                    <div className="p-5 flex items-start justify-between bg-[#009A60] rounded-t-2xl border-b border-[#008754]">
+                                      <div className="flex items-start gap-4 min-w-0">
+                                        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[#008754] text-white">
+                                          <Flag className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0 mt-0.5">
+                                          {editingGroupNameId === group.id ? (
+                                            <Input
+                                              autoFocus
+                                              value={editingGroupNameValue}
+                                              onChange={(e) => setEditingGroupNameValue(e.target.value)}
+                                              onBlur={() => handleUpdateGroupDetails(group.id, { name: editingGroupNameValue })}
+                                              className="h-8 py-0 px-2 text-base font-medium rounded-md border-gray-300 w-full bg-white text-gray-900"
+                                            />
+                                          ) : (
+                                            <h3
+                                              onClick={() => { setEditingGroupNameId(group.id); setEditingGroupNameValue(group.name); }}
+                                              className="text-base font-extrabold text-white tracking-tight truncate cursor-pointer hover:text-emerald-100 transition-colors"
+                                            >
+                                              {group.name}
+                                            </h3>
+                                          )}
+                                          <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5 font-medium">
+                                            <Clock className="w-3.5 h-3.5 text-emerald-200" />
+                                            {group.startTime ? group.startTime.substring(11, 16) : "TBD"}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <div className="text-right flex flex-col items-end mt-0.5">
+                                        <div className="text-sm font-bold text-white tracking-tight">{occupancy}/{capacity}</div>
+                                        <div className="text-xs font-semibold text-emerald-100 mt-0.5">Players</div>
+                                      </div>
+                                    </div>
+                                    <div className="h-[2px] w-full bg-gray-100">
+                                      <div
+                                        className={cn("h-full transition-all duration-500", isFull ? "bg-emerald-500" : "bg-gray-300")}
+                                        style={{ width: `${(occupancy / capacity) * 100}%` }}
+                                      />
+                                    </div>
+                                    {/* Group Players (Tabular) */}
+                                    <div className="flex-1 overflow-visible">
+                                      <table className="w-full text-left">
+                                        <tbody className="divide-y divide-[#efefef]">
+                                          {group.registrations.map((player: GroupingPlayer) => (
+                                            <tr key={player.id} className="hover:bg-emerald-50/20 transition-colors group/player h-[60px]">
+                                              <td className="pl-4 py-3 w-[44px] align-middle">
+                                                <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-xs shrink-0">
+                                                  <img
+                                                    src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
+                                                    alt=""
+                                                    className="w-full h-full object-cover"
+                                                  />
+                                                </div>
+                                              </td>
+                                              <td className="py-3 px-3 align-middle">
+                                                <div className="min-w-0">
+                                                  <p className="text-sm font-bold text-[#0F172A] truncate">
+                                                    {player.user?.firstName} {player.user?.lastName}
+                                                  </p>
+                                                  <p className="text-xs text-[#94A3B8] truncate mt-0.5">
+                                                    {player.user?.gender ? formatTitleCase(player.user.gender) : "Golfer"}
+                                                    {player.user?.dob ? (() => {
+                                                      const birthDate = new Date(player.user.dob);
+                                                      const today = new Date();
+                                                      let age = today.getFullYear() - birthDate.getFullYear();
+                                                      const m = today.getMonth() - birthDate.getMonth();
+                                                      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                                      return ` • ${age} Yrs`;
+                                                    })() : ""}
+                                                  </p>
+                                                </div>
+                                              </td>
+                                              <td className="py-3 px-3 align-middle text-right">
+                                                <div>
+                                                  <p className="text-sm font-bold text-[#0F172A]">
+                                                    {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
+                                                  </p>
+                                                  <p className="text-xs font-bold text-[#009A60] mt-0.5 whitespace-nowrap">
+                                                    {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
+                                                  </p>
+                                                </div>
+                                              </td>
+                                              <td className="pr-4 py-3 align-middle text-right w-[44px]">
+                                                {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
+                                                  <PlayerActionDropdown
+                                                    player={player}
+                                                    group={group}
+                                                    groupingsData={groupingsData}
+                                                    disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
+                                                    onMovePlayer={handleMovePlayer}
+                                                    capacity={selectedTournament?.maxPlayersPerGroup || 4}
+                                                  />
+                                                )}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                          {Array.from({ length: Math.max(0, capacity - occupancy) }).map((_, i) => (
+                                            <tr key={`empty-${i}`} className="bg-[#F8FBF9]/60 hover:bg-[#F8FBF9] transition-colors h-[60px]">
+                                              <td className="pl-4 py-3 w-[44px] align-middle">
+                                                <div className="w-9 h-9 rounded-full bg-[#E8F5ED]/60 border border-dashed border-[#009A60]/30 flex items-center justify-center text-[#009A60]">
+                                                  <Plus className="w-4 h-4" />
+                                                </div>
+                                              </td>
+                                              <td className="py-3 px-3 pr-4 align-middle" colSpan={3}>
+                                                {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? (
+                                                  <div className="text-xs text-[#94A3B8] italic flex items-center h-10 font-semibold">
+                                                    Empty Slot (Locked)
+                                                  </div>
+                                                ) : (
+                                                  <SearchableSelect
+                                                    value=""
+                                                    onValueChange={(playerId) => {
+                                                      if (playerId) {
+                                                        handleMovePlayer(playerId, group.id);
+                                                      }
+                                                    }}
+                                                    disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
+                                                    placeholder="Available Space (click to assign)"
+                                                    options={groupingsData.unassigned.map((p: any) => ({
+                                                      value: p.id,
+                                                      label: `${p.user?.firstName} ${p.user?.lastName} (HCP ${p.user?.handicap ?? 0} | ${getGolfCategory(p.user?.handicap) || 'Unknown'} | ${p.user?.gender ? p.user.gender.toUpperCase() : 'N/A'})`
+                                                    }))}
+                                                    triggerClassName="h-10 text-xs bg-[#F4F7F5] hover:bg-white border border-[#E1EFE5] hover:border-[#009A60]/40 text-[#009A60] font-bold placeholder:text-[#009A60] rounded-xl transition-all shadow-2xs"
+                                                    className="w-full"
+                                                  />
+                                                )}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                          {groupingsData.groups.length > groupsPerPage && (
+                            <div className="pt-4 flex items-center justify-between bg-white p-4 rounded-xl border border-[#e1efe5]">
+                              <p className="text-[13px] text-gray-500 font-normal">
+                                Showing {(groupsPage - 1) * groupsPerPage + 1} to {Math.min(groupsPage * groupsPerPage, groupingsData.groups.length)} of {groupingsData.groups.length} groups
+                              </p>
+                              <Pagination
+                                currentPage={groupsPage}
+                                totalPages={Math.ceil(groupingsData.groups.length / groupsPerPage)}
+                                onPageChange={setGroupsPage}
+                              />
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+
+                      {groupingsSubTab === "unassigned" && (
+                        <motion.div
+                          key="unassigned"
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 20 }}
+                          transition={{ duration: 0.2 }}
+                          className="bg-white border border-[#e1efe5] rounded-xl shadow-sm overflow-hidden"
+                        >
+
+                          <div className="p-6">
+                            {(() => {
+                              const filtered = groupingsData.unassigned.filter(p => {
+                                const query = debouncedGroupingsSearch.trim().toLowerCase();
+                                if (!query) return true;
+                                const tokens = query.split(/[\s-]+/).filter(Boolean);
+                                const searchableFields = [
+                                  p.user?.firstName,
+                                  p.user?.lastName,
+                                  p.user?.email,
+                                  `${p.user?.firstName} ${p.user?.lastName}`,
+                                  `${p.user?.lastName} ${p.user?.firstName}`
+                                ];
+
+                                return tokens.every(token =>
+                                  searchableFields.some(field => field?.toLowerCase().includes(token))
+                                );
+                              });
+
+                              const paginated = filtered.slice((unassignedPage - 1) * unassignedPerPage, unassignedPage * unassignedPerPage);
+
+                              return (
+                                <>
+                                  {(!groupingsData?.groups || groupingsData.groups.length === 0) && (
+                                    <div className="mb-4 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+                                      <Info className="w-4 h-4 text-amber-600 shrink-0" />
+                                      <span>No flights have been created yet. Please ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned.</span>
+                                    </div>
+                                  )}
+                                  <div className="bg-white border border-[#E1EFE5] rounded-2xl overflow-hidden shadow-xs">
+                                    <div className="overflow-x-auto">
+                                      <table className="w-full text-left">
+                                        <thead>
+                                          <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
+                                            <th className="px-6 py-4">Player</th>
+                                            <th className="px-6 py-4">Gender & Age</th>
+                                            <th className="px-6 py-4">Handicap</th>
+                                            {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
+                                              <th className="px-6 py-4 text-right">Actions</th>
+                                            )}
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E1EFE5]/60">
+                                          {paginated.length > 0 ? (
+                                            paginated.map((player: GroupingPlayer) => (
+                                              <tr key={player.id} className="hover:bg-[#F8FBF9] transition-colors group/row">
+                                                <td className="px-6 py-4 align-middle">
+                                                  <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-[#E1EFE5] bg-gray-50">
+                                                      <img
+                                                        src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
+                                                        alt=""
+                                                        className="w-full h-full object-cover"
+                                                      />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                      <p className="text-sm font-bold text-[#0F172A] truncate">
+                                                        {player.user?.firstName} {player.user?.lastName}
+                                                      </p>
+                                                      <p className="text-xs text-[#94A3B8] truncate mt-0.5">{player.user?.email}</p>
+                                                    </div>
+                                                  </div>
+                                                </td>
+                                                <td className="px-6 py-4 align-middle">
+                                                  <div>
+                                                    <p className="text-sm font-semibold text-[#0F172A]">
+                                                      {player.user?.gender ? formatTitleCase(player.user.gender) : "—"}
+                                                    </p>
+                                                    <p className="text-xs text-[#94A3B8] mt-0.5">
+                                                      {player.user?.dob ? (() => {
+                                                        const birthDate = new Date(player.user.dob);
+                                                        const today = new Date();
+                                                        let age = today.getFullYear() - birthDate.getFullYear();
+                                                        const m = today.getMonth() - birthDate.getMonth();
+                                                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                                        return `${age} Years`;
+                                                      })() : "—"}
+                                                    </p>
+                                                  </div>
+                                                </td>
+                                                <td className="px-6 py-4 align-middle">
+                                                  <div>
+                                                    <p className="text-sm font-bold text-[#0F172A]">
+                                                      {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
+                                                    </p>
+                                                    <p className="text-xs font-bold text-[#009A60] mt-0.5">
+                                                      {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
+                                                    </p>
+                                                  </div>
+                                                </td>
+                                                {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
+                                                  <td className="px-6 py-4 align-middle text-right">
+                                                    <div className="flex justify-end">
+                                                      <PlayerActionDropdown
+                                                        player={player}
+                                                        groupingsData={groupingsData}
+                                                        disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || !groupingsData?.groups?.length}
+                                                        onMovePlayer={handleMovePlayer}
+                                                        variant="assign"
+                                                        capacity={selectedTournament?.maxPlayersPerGroup || 4}
+                                                      />
+                                                    </div>
+                                                  </td>
+                                                )}
+                                              </tr>
+                                            ))
+                                          ) : (
+                                            <tr>
+                                              <td colSpan={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? 3 : 4} className="px-4 py-12">
+                                                <EmptyState
+                                                  variant="minimal"
+                                                  title="No players found"
+                                                  description="No unassigned players matching your search query."
+                                                />
+                                              </td>
+                                            </tr>
+                                          )}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                  {filtered.length > unassignedPerPage && (
+                                    <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+                                      <p className="text-xs font-semibold text-[#64748B]">
+                                        Showing {(unassignedPage - 1) * unassignedPerPage + 1} to {Math.min(unassignedPage * unassignedPerPage, filtered.length)} of {filtered.length} players
+                                      </p>
+                                      <Pagination
+                                        currentPage={unassignedPage}
+                                        totalPages={Math.ceil(filtered.length / unassignedPerPage)}
+                                        onPageChange={setUnassignedPage}
+                                      />
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={Users}
+                    title="No Flights Assigned"
+                    description={`Use Auto Tee Players to distribute players into flights for Day ${selectedDay}.`}
+                  />
+                )}
+              </div>
+            </>
+                )}
+          </div>
+        )}
+
+        {activeTab === "penalize" && (
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+            {/* Header Row */}
+            <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+              <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPenalizeFilter("APPROVED");
+                    setRegistrationsPage(1);
+                  }}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                    penalizeFilter === "APPROVED"
+                      ? "bg-white text-[#009A60] shadow-xs"
+                      : "text-[#64748B] hover:text-[#0F172A]"
+                  )}
+                >
+                  <span>Active Players</span>
+                  <span className={cn(
+                    "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                    penalizeFilter === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                  )}>
+                    {registrationsAll.filter(r => r.status === "APPROVED").length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPenalizeFilter("DISQUALIFIED");
+                    setRegistrationsPage(1);
+                  }}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                    penalizeFilter === "DISQUALIFIED"
+                      ? "bg-white text-[#009A60] shadow-xs"
+                      : "text-[#64748B] hover:text-[#0F172A]"
+                  )}
+                >
+                  <span>Disqualified Players</span>
+                  <span className={cn(
+                    "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                    penalizeFilter === "DISQUALIFIED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+                  )}>
+                    {registrationsAll.filter(r => r.status === "DISQUALIFIED").length}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Search & Filter Bar */}
+            <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  value={registrationsSearch}
+                  onChange={(e) => {
+                    setRegistrationsPage(1);
+                    if (registrationsMode === "server") setRegistrationsLoading(true);
+                    setRegistrationsSearch(e.target.value);
+                  }}
+                  placeholder="Search players by name or email..."
+                  className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <SearchableSelect
+                  value={penalizeStrokesFilter}
+                  onValueChange={(v: any) => {
+                    setRegistrationsPage(1);
+                    setPenalizeStrokesFilter(v);
+                  }}
+                  options={[
+                    { value: "ALL", label: "All Players" },
+                    { value: "WITH_STROKES", label: "With Strokes" },
+                  ]}
+                  className="min-w-[150px]"
+                  triggerClassName="h-10 bg-white border-[#E1EFE5] text-[#0F172A] font-bold rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            {(() => {
+              const penalizeSearchQuery = registrationsSearch.trim().toLowerCase();
+              const penalizeListAll = registrationsMode === "client" ? registrationsAll.filter(r => {
+                const matchesStatus = r.status === penalizeFilter;
+                const matchesStrokes = penalizeStrokesFilter === "WITH_STROKES" ? (r.extraStrokes ?? 0) > 0 : true;
+                const tokens = penalizeSearchQuery.split(/[\s-]+/).filter(Boolean);
+                const searchableFields = [r.user?.firstName, r.user?.lastName, r.user?.email, `${r.user?.firstName} ${r.user?.lastName}`, `${r.user?.lastName} ${r.user?.firstName}`];
+                const matchesSearch = tokens.length === 0 || tokens.every(token => searchableFields.some(field => field?.toLowerCase().includes(token)));
+                return matchesStatus && matchesSearch && matchesStrokes;
+              }) : registrationsPageItems.filter(r => {
+                const matchesStatus = r.status === penalizeFilter;
+                const matchesStrokes = penalizeStrokesFilter === "WITH_STROKES" ? (r.extraStrokes ?? 0) > 0 : true;
+                return matchesStatus && matchesStrokes;
+              });
+
+              const penalizePageItems = registrationsMode === "client"
+                ? penalizeListAll.slice((registrationsPage - 1) * registrationsPerPage, registrationsPage * registrationsPerPage)
+                : penalizeListAll;
+
+              const penalizeTotalPages = registrationsMode === "client"
+                ? Math.max(1, Math.ceil(penalizeListAll.length / registrationsPerPage))
+                : Math.max(1, Math.ceil(registrationsFilteredTotal / registrationsPerPage));
+
+              return (
+                <>
                   <div className="bg-white">
-                    {waitlistLoading ? (
+                    {registrationsLoading ? (
                       <div className="divide-y divide-[#E1EFE5]/60">
                         {[1, 2, 3, 4, 5].map((i) => (
                           <div key={i} className="flex items-center justify-between px-6 py-4">
@@ -2771,76 +3759,82 @@ function ViewTournamentPageInner() {
                             </div>
                             <div className="flex items-center justify-end gap-2 w-1/4">
                               <Skeleton className="h-9 w-9 rounded-xl" />
-                              <Skeleton className="h-9 w-9 rounded-xl" />
                             </div>
                           </div>
                         ))}
                       </div>
-                    ) : waitlist.length > 0 ? (
+                    ) : penalizePageItems.length > 0 ? (
                       <div className="overflow-x-auto relative bg-white">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
+                        <table className="w-full text-left border-collapse min-w-[800px]">
                           <thead>
                             <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
-                              {waitlistFilter === "PENDING" && (
-                                <th className="w-12 px-6 py-4 text-center"></th>
-                              )}
-                              <th className={cn("px-6 py-4", waitlistFilter !== "PENDING" && "pl-6")}>Player</th>
+                              <th className="px-6 py-4">Player</th>
+                              <th className="px-6 py-4">Status & Payment</th>
                               <th className="px-6 py-4">Details</th>
-                              <th className="px-6 py-4 text-center">Handicap</th>
+                              <th className="px-6 py-4 text-center">Handicap / Penalty</th>
                               <th className="px-6 py-4 text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                            {waitlist
-                              .filter(w => waitlistFilter === "PENDING" ? w.status === "WAITLISTED" : w.status === "REJECTED")
-                              .map((item) => (
-                                <tr key={item.id} className={cn("hover:bg-[#F8FBF9] transition-colors", selectedWaitlistIds.includes(item.id) ? "bg-[#E8F5ED]/40" : "")}>
-                                  {waitlistFilter === "PENDING" && (
-                                    <td className="px-6 py-4 text-center">
-                                      <input
-                                        type="checkbox"
-                                        className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
-                                        checked={selectedWaitlistIds.includes(item.id)}
-                                        onChange={(e) => {
-                                          if (e.target.checked) {
-                                            setSelectedWaitlistIds(prev => [...prev, item.id]);
-                                          } else {
-                                            setSelectedWaitlistIds(prev => prev.filter(id => id !== item.id));
-                                          }
-                                        }}
-                                      />
-                                    </td>
+                            {penalizePageItems.map((r) => {
+                              const isDisqualified = r.status === "DISQUALIFIED";
+                              return (
+                                <tr
+                                  key={r.id}
+                                  className={cn(
+                                    "hover:bg-[#F8FBF9] transition-colors",
+                                    isDisqualified ? "bg-rose-50/20" : ""
                                   )}
-                                  <td className={cn("px-6 py-4", waitlistFilter !== "PENDING" && "pl-6")}>
+                                >
+                                  <td className="px-6 py-4">
                                     <div className="flex items-center gap-3">
                                       <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-gray-50">
                                         <img
-                                          src={item.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.user?.email || item.id)}`}
+                                          src={r.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(r.user?.email || r.id)}`}
                                           alt=""
                                           className="w-full h-full object-cover"
                                         />
                                       </div>
                                       <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                          <p className="text-sm font-bold text-[#0F172A] truncate">
-                                            {fullName(item.user?.firstName ?? null, item.user?.lastName ?? null)}
+                                        <NextLink href={`/super-admin/users/${r.user?.id}`} className="block no-underline hover:no-underline">
+                                          <p className="text-sm font-bold text-[#0F172A] truncate hover:text-[#009A60] transition-colors no-underline">
+                                            {r.user?.firstName} {r.user?.lastName}
                                           </p>
-                                          {item.status === "REJECTED" && (
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 uppercase tracking-wide">Rejected</span>
-                                          )}
-                                        </div>
-                                        <p className="text-xs text-[#94A3B8] truncate mt-0.5">{item.user?.email}</p>
+                                        </NextLink>
+                                        <p className="text-xs text-[#94A3B8] truncate mt-0.5">{r.user?.email}</p>
                                       </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className={cn(
+                                        "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
+                                        (r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "bg-sky-50 text-sky-700 border border-sky-100" :
+                                          r.status === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]" :
+                                            r.status === "PENDING" ? "bg-sky-50 text-sky-700 border border-sky-100" :
+                                              r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700 border border-amber-100" :
+                                                r.status === "DISQUALIFIED" ? "bg-rose-50 text-rose-600 border border-rose-100" :
+                                                  "bg-slate-50 text-slate-600 border border-slate-200"
+                                      )}>
+                                        {(r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "PENDING" : r.status}
+                                      </span>
+                                      <span className={cn(
+                                        "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
+                                        r.paymentStatus === "PAID" ? "bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]" :
+                                          "bg-slate-50 text-slate-600 border border-slate-200"
+                                      )}>
+                                        {r.paymentStatus || "UNPAID"}
+                                      </span>
                                     </div>
                                   </td>
                                   <td className="px-6 py-4">
                                     <div>
                                       <p className="text-sm font-semibold text-[#0F172A]">
-                                        {item.user?.gender ? formatTitleCase(item.user.gender) : "—"}
+                                        {r.user?.gender ? formatTitleCase(r.user.gender) : "—"}
                                       </p>
                                       <p className="text-xs text-[#94A3B8] mt-0.5">
-                                        {item.user?.dob ? (() => {
-                                          const birthDate = new Date(item.user.dob);
+                                        {r.user?.dob ? (() => {
+                                          const birthDate = new Date(r.user.dob);
                                           const today = new Date();
                                           let age = today.getFullYear() - birthDate.getFullYear();
                                           const m = today.getMonth() - birthDate.getMonth();
@@ -2850,1151 +3844,165 @@ function ViewTournamentPageInner() {
                                       </p>
                                     </div>
                                   </td>
-                                  <td className="px-6 py-4">
+                                  <td className="px-6 py-4 text-center">
                                     <div>
                                       <p className="text-sm font-bold text-[#0F172A]">
-                                        {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(1) : "0.0"}
+                                        {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(1) : "0.0"}
                                       </p>
-                                      <p className="text-xs font-bold text-[#009A60] mt-0.5">
-                                        {(item.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(item.user?.handicap) || "HCP"}
-                                      </p>
+                                      {typeof r.extraStrokes === "number" && r.extraStrokes > 0 ? (
+                                        <p className="text-xs font-bold text-rose-600 mt-0.5">
+                                          +{r.extraStrokes} Penalty
+                                        </p>
+                                      ) : (
+                                        <p className="text-xs font-bold text-[#009A60] mt-0.5">
+                                          {(r.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(r.user?.handicap) || "HCP"}
+                                        </p>
+                                      )}
                                     </div>
                                   </td>
                                   <td className="px-6 py-4 text-right">
-                                    <div className="flex items-center justify-end gap-2">
-                                      {item.status !== "REJECTED" && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            if (!selectedWaitlistIds.includes(item.id)) setSelectedWaitlistIds([item.id]);
-                                            setIsApproveWaitlistModalOpen(true);
-                                          }}
-                                          disabled={waitlistActionId === item.id}
-                                          title="Approve"
-                                          className="w-9 h-9 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                                        >
-                                          {waitlistActionId === item.id ? (
-                                            <Loader2 className="w-4 h-4 animate-spin text-white" />
-                                          ) : (
-                                            <CheckCircle2 className="w-4 h-4" />
-                                          )}
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (!selectedWaitlistIds.includes(item.id)) setSelectedWaitlistIds([item.id]);
-                                          setIsRemoveWaitlistModalOpen(true);
-                                        }}
-                                        disabled={waitlistActionId === item.id || item.status === "REJECTED"}
-                                        title={item.status === "REJECTED" ? "Rejected" : "Reject"}
-                                        className="w-9 h-9 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                                      >
-                                        <UserMinus className="w-4 h-4" />
-                                      </button>
+                                    <div className="flex items-center justify-end">
+                                      <PenalizeActionDropdown
+                                        player={r}
+                                        selectedTournament={selectedTournament}
+                                        openStrokeModal={openStrokeModal}
+                                        openDisqualify={openDisqualify}
+                                        openEnablePlayer={openEnablePlayer}
+                                        openForfeitPlayer={openForfeitPlayer}
+                                      />
                                     </div>
                                   </td>
                                 </tr>
-                              ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
                     ) : (
                       <div className="py-16 text-center">
                         <EmptyState
-                          icon={Clock}
-                          title={waitlistSearch ? "No waitlisted players found" : "Waitlist is empty"}
-                          description={waitlistSearch ? "Try adjusting your search terms." : "No players currently in the queue for this tournament."}
+                          icon={AlertTriangle}
+                          title={penalizeFilter === "APPROVED" ? "No Active Players" : "No Disqualified Players"}
+                          description={penalizeFilter === "APPROVED" ? "There are currently no active players matching your search." : "There are currently no disqualified players matching your search."}
                         />
                       </div>
                     )}
                   </div>
 
                   {/* Pagination Footer */}
-                  <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-                    <p className="text-xs font-semibold text-[#64748B]">
-                      Showing {waitlist.length > 0 ? (waitlistPage - 1) * waitlistPerPage + 1 : 0} to {Math.min(waitlistPage * waitlistPerPage, waitlistTotal)} of {waitlistTotal} players
-                    </p>
-                    <Pagination
-                      currentPage={waitlistPage}
-                      totalPages={Math.max(1, Math.ceil(waitlistTotal / waitlistPerPage))}
-                      onPageChange={setWaitlistPage}
-                    />
-                  </div>
-                </div>
-
-                {/* Important Callout */}
-                <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex items-center gap-3.5">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
-                  <p className="text-xs text-amber-800 leading-relaxed font-semibold">
-                    <span className="font-extrabold text-amber-900">Important Note:</span> Any rejected player cannot be approved again for this tournament. Please be absolutely certain before you reject a player from the waitlist queue.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* TABS 1: Groupings & Tee Times */}
-            {activeTab === "groupings" && (
-              <div className="space-y-8 animate-in fade-in duration-500">
-                {groupingsLoading ? (
-                  <div className="space-y-8">
-                    {/* Day Selection Linear Flow Skeleton */}
-                    <div className="flex items-center justify-between py-3 mb-8 border-b border-[#e1efe5] relative min-h-[56px]">
-                      <div className="w-1/3 flex items-center min-h-[40px]">
-                        <Skeleton className="h-10 w-36 rounded-xl bg-gray-100" />
-                      </div>
-                      <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
-                        <Skeleton className="h-10 w-64 rounded-xl bg-emerald-50/70 border border-emerald-100" />
-                      </div>
-                      <div className="w-1/3 flex justify-end min-h-[40px]">
-                        <Skeleton className="h-10 w-40 rounded-xl bg-emerald-100/70" />
-                      </div>
+                  {!registrationsLoading && (registrationsMode === "client" ? penalizeListAll.length > 0 : registrationsTotal > 0) && (
+                    <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+                      <p className="text-xs font-semibold text-[#64748B]">
+                        Showing {(registrationsPage - 1) * registrationsPerPage + 1} to{" "}
+                        {registrationsMode === "client" ? Math.min(registrationsPage * registrationsPerPage, penalizeListAll.length) : Math.min(registrationsPage * registrationsPerPage, registrationsTotal)} of{" "}
+                        {registrationsMode === "client" ? penalizeListAll.length : registrationsTotal} registrations
+                      </p>
+                      <Pagination
+                        currentPage={registrationsPage}
+                        totalPages={penalizeTotalPages}
+                        onPageChange={setRegistrationsPage}
+                      />
                     </div>
-
-                    {/* Groupings Dashboard Header Skeleton */}
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8 pt-2">
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-64 h-7 bg-gray-100 animate-pulse rounded-lg" />
-                          <div className="w-28 h-6 bg-gray-100 animate-pulse rounded-md" />
-                        </div>
-                        <div className="w-96 h-4 bg-gray-100 animate-pulse rounded-md max-w-full" />
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="w-36 h-11 bg-gray-100 animate-pulse rounded-xl" />
-                        <div className="w-44 h-11 bg-gray-100 animate-pulse rounded-xl" />
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {[1, 2, 3, 4, 5, 6].map((i) => (
-                          <div key={i} className="h-48 rounded-xl bg-gray-50 border border-gray-100 animate-pulse p-4 space-y-3">
-                            <div className="h-6 w-24 bg-gray-200 rounded-md" />
-                            <div className="h-4 w-32 bg-gray-200 rounded-md" />
-                            <div className="h-20 w-full bg-gray-100 rounded-lg mt-4" />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                      {/* Day Selection Linear Flow */}
-                      <div className="p-5 sm:p-6 border-b border-[#E1EFE5] bg-white flex items-center justify-between relative min-h-[64px]">
-                        <div className="flex items-center gap-3 z-10 w-1/3 min-h-[40px]">
-                          {selectedDay > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedDay(selectedDay - 1)}
-                              className="px-4 py-2 text-xs font-bold rounded-xl border border-[#E1EFE5] bg-white text-[#0F172A] hover:bg-[#F8FBF9] shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
-                            >
-                              <ArrowLeft className="w-4 h-4" />
-                              <span>Back to Day {selectedDay - 1}</span>
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="absolute inset-0 flex justify-center items-center pointer-events-none z-0">
-                          <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-5 py-2 shadow-xs pointer-events-auto">
-                            <div className="p-1 rounded-lg">
-                              <Calendar className="w-4 h-4 text-[#009A60]" />
-                            </div>
-                            <span className="text-[#009A60] text-xs font-semibold tracking-wide capitalize">{selectedTournament?.startType === 'SHOTGUN' ? 'Holes & Start Times' : 'Flights & Tee Times'} For</span>
-                            <span className="text-[#0F172A] text-xs font-bold tracking-wide bg-white px-2.5 py-0.5 rounded-lg border border-[#E1EFE5] flex items-center gap-1.5">
-                              <span>Day {selectedDay}</span>
-                              {(() => {
-                                const dateStr = getSelectedDayDateFormatted(selectedDay);
-                                return dateStr ? <span className="text-[#64748B] font-semibold text-[11px]">({dateStr})</span> : null;
-                              })()}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-3 z-10 w-1/3 min-h-[40px]">
-                          {selectedDay < getTournamentDays() && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedDay(selectedDay + 1)}
-                              className="px-4 py-2 text-xs font-bold rounded-xl bg-[#009A60] hover:bg-[#008754] text-white shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
-                            >
-                              <span>Proceed to Day {selectedDay + 1}</span>
-                              <ArrowRight className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                        <div className="bg-amber-50/70 border-b border-amber-200 p-4 flex items-center gap-3 text-amber-800">
-                          <Lock className="w-4 h-4 shrink-0 text-amber-600" />
-                          <p className="text-xs font-semibold">
-                            Day {selectedDay} is locked. Groupings can no longer be modified.
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Groupings Dashboard Header */}
-                      <div className="p-5 sm:p-6 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2.5">
-                            <h3 className="text-base font-extrabold text-[#0F172A] tracking-tight">
-                              Day {selectedDay} Flights
-                            </h3>
-                            <span className="text-[10px] font-bold text-[#64748B] bg-white px-2.5 py-1 rounded-full border border-[#E1EFE5] shadow-xs flex items-center gap-1.5">
-                              <Calendar className="w-3 h-3 text-[#009A60]" />
-                              {getTournamentDays()} Day Tournament
-                            </span>
-                          </div>
-                          <p className="text-xs font-semibold text-[#64748B]">Organize player pairings and start times for this round.</p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => handleGenerateGroupings('MANUAL_EMPTY')}
-                            disabled={
-                              selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
-                              groupingsGenerating ||
-                              groupingsLoading ||
-                              !groupingsData?.unassigned.length ||
-                              groupingsData.unassigned.length <= groupingsData.groups.reduce((acc, g) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
-                            }
-                            className="bg-white border border-[#E1EFE5] text-[#0F172A] hover:bg-slate-50 rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <Users className="w-3.5 h-3.5 text-[#009A60]" />}
-                            <span>Manually Tee Players</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={
-                              selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
-                              groupingsGenerating ||
-                              groupingsLoading ||
-                              !groupingsData?.unassigned.length
-                            }
-                            onClick={() => setIsGroupingRulesModalOpen(true)}
-                            className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Sparkles className="w-3.5 h-3.5" />}
-                            <span>Auto Tee Players</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleClearGroupings}
-                            disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
-                            className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-xs font-bold gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <RefreshCcw className="w-3.5 h-3.5" />
-                            <span>Reset All</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              if (activeDropdown === "more_actions") {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                              } else {
-                                setActiveDropdown("more_actions");
-                                setDropdownAnchorEl(e.currentTarget);
-                              }
-                            }}
-                            disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
-                            className="h-10 px-3.5 gap-1.5 inline-flex items-center justify-center rounded-xl bg-white text-[#0F172A] hover:bg-slate-50 transition-colors border border-[#E1EFE5] shadow-xs shrink-0 relative disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer"
-                          >
-                            <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
-                            <span>More</span>
-                            {groupingsData && groupingsData.unassigned.length === 0 && groupingsData.groups.length > 0 && (
-                              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 border-2 border-white"></span>
-                              </span>
-                            )}
-                          </button>
-
-                          <FloatingMenu
-                              open={activeDropdown === "more_actions"}
-                              anchorEl={dropdownAnchorEl}
-                              onClose={() => {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                              }}
-                              placement="bottom-end"
-                              className="w-48 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden"
-                            >
-                              <div className="p-1.5 flex flex-col gap-0.5">
-                                <button
-                                  onClick={async () => {
-                                    setActiveDropdown(null);
-                                    setDropdownAnchorEl(null);
-                                    if (!selectedTournament || !groupingsData?.groups) return;
-                                    try {
-                                      const { generateCartSigns } = await import('@/lib/pdf-generator');
-                                      await generateCartSigns(selectedTournament, groupingsData.groups);
-                                      toast.success("Cart signs downloaded!");
-                                    } catch (err) {
-                                      toast.error("Failed to generate cart signs");
-                                    }
-                                  }}
-                                  disabled={groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                                >
-                                  <Download className="w-4 h-4 text-slate-500" />
-                                  Print Cart Signs
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setActiveDropdown(null);
-                                    setDropdownAnchorEl(null);
-                                    setJustGrouped(false);
-                                    handlePublishGroupingsEmail();
-                                  }}
-                                  disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                                >
-                                  <Mail className="w-4 h-4 text-[#15803D]" />
-                                  Send via Mail
-                                  {publishClickCount > 0 && (
-                                    <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
-                                      {publishClickCount}
-                                    </span>
-                                  )}
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setActiveDropdown(null);
-                                    setDropdownAnchorEl(null);
-                                    setJustGrouped(false);
-                                    handlePublishGroupingsWhatsApp();
-                                  }}
-                                  disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                                >
-                                  <MessageCircle className="w-4 h-4 text-[#25D366]" />
-                                  Send via WhatsApp
-                                  {publishWhatsAppClickCount > 0 && (
-                                    <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
-                                      {publishWhatsAppClickCount}
-                                    </span>
-                                  )}
-                                </button>
-                                <a
-                                  href={`/tv/tournaments/${selectedTournament?.id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => {
-                                    setActiveDropdown(null);
-                                    setDropdownAnchorEl(null);
-                                  }}
-                                  className={cn(
-                                    "flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal no-underline hover:no-underline",
-                                    (groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length) ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
-                                  )}
-                                >
-                                  <MonitorPlay className="w-4 h-4 text-violet-600" />
-                                  Display on TV
-                                </a>
-                              </div>
-                            </FloatingMenu>
-                          </div>
-                        </div>
-                        {/* Sub-tabs and Search Bar */}
-                        <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                          <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGroupingsSubTab("grouped");
-                                setGroupsPage(1);
-                              }}
-                              className={cn(
-                                "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                                groupingsSubTab === "grouped"
-                                  ? "bg-white text-[#009A60] shadow-xs"
-                                  : "text-[#64748B] hover:text-[#0F172A]"
-                              )}
-                            >
-                              <span>Assigned Tee Flights</span>
-                              <span className={cn(
-                                "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                                groupingsSubTab === "grouped" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
-                              )}>
-                                {groupingsData?.groups.length || 0}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGroupingsSubTab("unassigned");
-                                setUnassignedPage(1);
-                              }}
-                              className={cn(
-                                "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                                groupingsSubTab === "unassigned"
-                                  ? "bg-white text-[#009A60] shadow-xs"
-                                  : "text-[#64748B] hover:text-[#0F172A]"
-                              )}
-                            >
-                              <span>Unassigned Players</span>
-                              <span className={cn(
-                                "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                                groupingsSubTab === "unassigned" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
-                              )}>
-                                {groupingsData?.unassigned.length || 0}
-                              </span>
-                            </button>
-                          </div>
-
-                          <div className="relative flex-1 md:max-w-xs">
-                            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                            <input
-                              placeholder="Search flights or players..."
-                              value={groupingsSearch}
-                              onChange={(e) => {
-                                setGroupingsSearch(e.target.value);
-                                setGroupsPage(1);
-                                setUnassignedPage(1);
-                              }}
-                              className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        {groupingsData && (groupingsData.groups.length > 0 || groupingsData.unassigned.length > 0) ? (
-                        <div className="space-y-6 relative">
-                          <AnimatePresence mode="wait">
-                            {groupingsSubTab === "grouped" && (
-                              <motion.div
-                                key="grouped"
-                                initial={{ opacity: 0, x: 20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={{ opacity: 0, x: -20 }}
-                                transition={{ duration: 0.2 }}
-                                className="space-y-6 px-5 pb-5"
-                              >
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                  {[...groupingsData.groups].reverse()
-                                    .filter(group => {
-                                      const query = debouncedGroupingsSearch.trim().toLowerCase();
-                                      if (!query) return true;
-                                      const tokens = query.split(/[\s-]+/).filter(Boolean);
-
-                                      const matchesGroupName = tokens.every(token =>
-                                        group.name.toLowerCase().includes(token)
-                                      );
-
-                                      const matchesPlayer = group.registrations.some(p => {
-                                        const searchableFields = [
-                                          p.user?.firstName,
-                                          p.user?.lastName,
-                                          p.user?.email,
-                                          `${p.user?.firstName} ${p.user?.lastName}`,
-                                          `${p.user?.lastName} ${p.user?.firstName}`
-                                        ];
-                                        return tokens.every(token =>
-                                          searchableFields.some(field => field?.toLowerCase().includes(token))
-                                        );
-                                      });
-
-                                      return matchesGroupName || matchesPlayer;
-                                    })
-                                    .slice((groupsPage - 1) * groupsPerPage, groupsPage * groupsPerPage)
-                                    .map((group: GroupingItem) => {
-                                      const occupancy = group.registrations.length;
-                                      const capacity = selectedTournament?.maxPlayersPerGroup || 4;
-                                      const isFull = occupancy >= capacity;
-
-                                      return (
-                                        <div
-                                          key={group.id}
-                                          className={cn(
-                                            "group bg-white rounded-2xl border border-[#E1EFE5] transition-all duration-300 overflow-visible flex flex-col shadow-xs hover:border-[#009A60]/40 hover:shadow-md"
-                                          )}
-                                        >
-                                          <div className="p-5 flex items-start justify-between bg-[#009A60] rounded-t-2xl border-b border-[#008754]">
-                                            <div className="flex items-start gap-4 min-w-0">
-                                              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[#008754] text-white">
-                                                <Flag className="w-5 h-5" />
-                                              </div>
-                                              <div className="min-w-0 mt-0.5">
-                                                {editingGroupNameId === group.id ? (
-                                                  <Input
-                                                    autoFocus
-                                                    value={editingGroupNameValue}
-                                                    onChange={(e) => setEditingGroupNameValue(e.target.value)}
-                                                    onBlur={() => handleUpdateGroupDetails(group.id, { name: editingGroupNameValue })}
-                                                    className="h-8 py-0 px-2 text-base font-medium rounded-md border-gray-300 w-full bg-white text-gray-900"
-                                                  />
-                                                ) : (
-                                                  <h3
-                                                    onClick={() => { setEditingGroupNameId(group.id); setEditingGroupNameValue(group.name); }}
-                                                    className="text-base font-medium text-white truncate cursor-pointer hover:text-emerald-100 transition-colors"
-                                                  >
-                                                    {group.name}
-                                                  </h3>
-                                                )}
-                                                <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5">
-                                                  <Clock className="w-3.5 h-3.5 text-emerald-200" />
-                                                  {group.startTime ? group.startTime.substring(11, 16) : "TBD"}
-                                                </p>
-                                              </div>
-                                            </div>
-                                            <div className="text-right flex flex-col items-end mt-0.5">
-                                              <div className="text-sm font-medium text-white">{occupancy}/{capacity}</div>
-                                              <div className="text-xs text-emerald-200 mt-0.5">Players</div>
-                                            </div>
-                                          </div>
-                                          <div className="h-[2px] w-full bg-gray-100">
-                                            <div
-                                              className={cn("h-full transition-all duration-500", isFull ? "bg-emerald-500" : "bg-gray-300")}
-                                              style={{ width: `${(occupancy / capacity) * 100}%` }}
-                                            />
-                                          </div>
-                                          {/* Group Players (Tabular) */}
-                                          <div className="flex-1 overflow-visible">
-                                            <table className="w-full text-left">
-                                              <tbody className="divide-y divide-[#efefef]">
-                                                {group.registrations.map((player: GroupingPlayer) => (
-                                                  <tr key={player.id} className="hover:bg-emerald-50/20 transition-colors group/player h-[60px]">
-                                                    <td className="pl-4 py-3 w-[44px] align-middle">
-                                                      <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-xs shrink-0">
-                                                        <img
-                                                          src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
-                                                          alt=""
-                                                          className="w-full h-full object-cover"
-                                                        />
-                                                      </div>
-                                                    </td>
-                                                    <td className="py-3 px-3 align-middle">
-                                                      <div className="min-w-0">
-                                                        <p className="text-sm font-bold text-[#0F172A] truncate">
-                                                          {player.user?.firstName} {player.user?.lastName}
-                                                        </p>
-                                                        <p className="text-xs text-[#94A3B8] truncate mt-0.5">
-                                                          {player.user?.gender ? formatTitleCase(player.user.gender) : "Golfer"}
-                                                          {player.user?.dob ? (() => {
-                                                            const birthDate = new Date(player.user.dob);
-                                                            const today = new Date();
-                                                            let age = today.getFullYear() - birthDate.getFullYear();
-                                                            const m = today.getMonth() - birthDate.getMonth();
-                                                            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                                            return ` • ${age} Yrs`;
-                                                          })() : ""}
-                                                        </p>
-                                                      </div>
-                                                    </td>
-                                                    <td className="py-3 px-3 align-middle text-right">
-                                                      <div>
-                                                        <p className="text-sm font-bold text-[#0F172A]">
-                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
-                                                        </p>
-                                                        <p className="text-xs font-bold text-[#009A60] mt-0.5 whitespace-nowrap">
-                                                          {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
-                                                        </p>
-                                                      </div>
-                                                    </td>
-                                                    <td className="pr-4 py-3 align-middle text-right w-[44px]">
-                                                      {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                                                        <PlayerActionDropdown
-                                                          player={player}
-                                                          group={group}
-                                                          groupingsData={groupingsData}
-                                                          disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
-                                                          onMovePlayer={handleMovePlayer}
-                                                          capacity={selectedTournament?.maxPlayersPerGroup || 4}
-                                                        />
-                                                      )}
-                                                    </td>
-                                                  </tr>
-                                                ))}
-                                                {Array.from({ length: Math.max(0, capacity - occupancy) }).map((_, i) => (
-                                                  <tr key={`empty-${i}`} className="hover:bg-slate-50/50 transition-colors h-[60px]">
-                                                    <td className="pl-4 py-3 w-[44px] align-middle">
-                                                      <div className="w-9 h-9 rounded-full bg-[#F4F7F5] border border-dashed border-[#E1EFE5] flex items-center justify-center text-[#94A3B8]">
-                                                        <Plus className="w-4 h-4" />
-                                                      </div>
-                                                    </td>
-                                                    <td className="py-3 px-3 pr-4 align-middle" colSpan={3}>
-                                                      {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? (
-                                                        <div className="text-xs text-[#94A3B8] italic flex items-center h-10 font-semibold">
-                                                          Empty Slot (Locked)
-                                                        </div>
-                                                      ) : (
-                                                        <SearchableSelect
-                                                          value=""
-                                                          onValueChange={(playerId) => {
-                                                            if (playerId) {
-                                                              handleMovePlayer(playerId, group.id);
-                                                            }
-                                                          }}
-                                                          disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
-                                                          placeholder="Available Space (click to assign)"
-                                                          options={groupingsData.unassigned.map((p: any) => ({
-                                                            value: p.id,
-                                                            label: `${p.user?.firstName} ${p.user?.lastName} (HCP ${p.user?.handicap ?? 0} | ${getGolfCategory(p.user?.handicap) || 'Unknown'} | ${p.user?.gender ? p.user.gender.toUpperCase() : 'N/A'})`
-                                                          }))}
-                                                          triggerClassName="h-10 text-xs bg-white border-[#E1EFE5] text-[#009A60] font-bold placeholder:text-[#009A60]/70 rounded-xl"
-                                                          className="w-full"
-                                                        />
-                                                      )}
-                                                    </td>
-                                                  </tr>
-                                                ))}
-                                              </tbody>
-                                            </table>
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-                                </div>
-                                {groupingsData.groups.length > groupsPerPage && (
-                                  <div className="pt-4 flex items-center justify-between bg-white p-4 rounded-xl border border-[#e1efe5]">
-                                    <p className="text-[13px] text-gray-500 font-normal">
-                                      Showing {(groupsPage - 1) * groupsPerPage + 1} to {Math.min(groupsPage * groupsPerPage, groupingsData.groups.length)} of {groupingsData.groups.length} groups
-                                    </p>
-                                    <Pagination
-                                      currentPage={groupsPage}
-                                      totalPages={Math.ceil(groupingsData.groups.length / groupsPerPage)}
-                                      onPageChange={setGroupsPage}
-                                    />
-                                  </div>
-                                )}
-                              </motion.div>
-                            )}
-
-                            {groupingsSubTab === "unassigned" && (
-                              <motion.div
-                                key="unassigned"
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={{ opacity: 0, x: 20 }}
-                                transition={{ duration: 0.2 }}
-                                className="bg-white border border-[#e1efe5] rounded-xl shadow-sm overflow-hidden"
-                              >
-
-                                <div className="p-6">
-                                  {(() => {
-                                    const filtered = groupingsData.unassigned.filter(p => {
-                                      const query = debouncedGroupingsSearch.trim().toLowerCase();
-                                      if (!query) return true;
-                                      const tokens = query.split(/[\s-]+/).filter(Boolean);
-                                      const searchableFields = [
-                                        p.user?.firstName,
-                                        p.user?.lastName,
-                                        p.user?.email,
-                                        `${p.user?.firstName} ${p.user?.lastName}`,
-                                        `${p.user?.lastName} ${p.user?.firstName}`
-                                      ];
-
-                                      return tokens.every(token =>
-                                        searchableFields.some(field => field?.toLowerCase().includes(token))
-                                      );
-                                    });
-
-                                    const paginated = filtered.slice((unassignedPage - 1) * unassignedPerPage, unassignedPage * unassignedPerPage);
-
-                                    return (
-                                      <>
-                                        <div className="bg-white border border-[#E1EFE5] rounded-2xl overflow-hidden shadow-xs">
-                                          <div className="overflow-x-auto">
-                                            <table className="w-full text-left">
-                                              <thead>
-                                                <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
-                                                  <th className="px-6 py-4">Player</th>
-                                                  <th className="px-6 py-4">Gender & Age</th>
-                                                  <th className="px-6 py-4">Handicap</th>
-                                                  {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                                                    <th className="px-6 py-4 text-right">Actions</th>
-                                                  )}
-                                                </tr>
-                                              </thead>
-                                              <tbody className="divide-y divide-[#E1EFE5]/60">
-                                                {paginated.length > 0 ? (
-                                                  paginated.map((player: GroupingPlayer) => (
-                                                    <tr key={player.id} className="hover:bg-[#F8FBF9] transition-colors group/row">
-                                                      <td className="px-6 py-4 align-middle">
-                                                        <div className="flex items-center gap-3 min-w-0">
-                                                          <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-[#E1EFE5] bg-gray-50">
-                                                            <img
-                                                              src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
-                                                              alt=""
-                                                              className="w-full h-full object-cover"
-                                                            />
-                                                          </div>
-                                                          <div className="min-w-0">
-                                                            <p className="text-sm font-bold text-[#0F172A] truncate">
-                                                              {player.user?.firstName} {player.user?.lastName}
-                                                            </p>
-                                                            <p className="text-xs text-[#94A3B8] truncate mt-0.5">{player.user?.email}</p>
-                                                          </div>
-                                                        </div>
-                                                      </td>
-                                                      <td className="px-6 py-4 align-middle">
-                                                        <div>
-                                                          <p className="text-sm font-semibold text-[#0F172A]">
-                                                            {player.user?.gender ? formatTitleCase(player.user.gender) : "—"}
-                                                          </p>
-                                                          <p className="text-xs text-[#94A3B8] mt-0.5">
-                                                            {player.user?.dob ? (() => {
-                                                              const birthDate = new Date(player.user.dob);
-                                                              const today = new Date();
-                                                              let age = today.getFullYear() - birthDate.getFullYear();
-                                                              const m = today.getMonth() - birthDate.getMonth();
-                                                              if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                                              return `${age} Years`;
-                                                            })() : "—"}
-                                                          </p>
-                                                        </div>
-                                                      </td>
-                                                      <td className="px-6 py-4 align-middle">
-                                                        <div>
-                                                          <p className="text-sm font-bold text-[#0F172A]">
-                                                            {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
-                                                          </p>
-                                                          <p className="text-xs font-bold text-[#009A60] mt-0.5">
-                                                            {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
-                                                          </p>
-                                                        </div>
-                                                      </td>
-                                                      {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                                                        <td className="px-6 py-4 align-middle text-right">
-                                                          <div className="flex justify-end">
-                                                            <PlayerActionDropdown
-                                                              player={player}
-                                                              groupingsData={groupingsData}
-                                                              disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || !groupingsData?.groups?.length}
-                                                              onMovePlayer={handleMovePlayer}
-                                                              variant="assign"
-                                                              capacity={selectedTournament?.maxPlayersPerGroup || 4}
-                                                            />
-                                                          </div>
-                                                        </td>
-                                                      )}
-                                                    </tr>
-                                                  ))
-                                                ) : (
-                                                  <tr>
-                                                    <td colSpan={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? 3 : 4} className="px-4 py-12">
-                                                      <EmptyState
-                                                        variant="minimal"
-                                                        title="No players found"
-                                                        description="No unassigned players matching your search query."
-                                                      />
-                                                    </td>
-                                                  </tr>
-                                                )}
-                                              </tbody>
-                                            </table>
-                                          </div>
-                                        </div>
-                                        {filtered.length > unassignedPerPage && (
-                                          <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-                                            <p className="text-xs font-semibold text-[#64748B]">
-                                              Showing {(unassignedPage - 1) * unassignedPerPage + 1} to {Math.min(unassignedPage * unassignedPerPage, filtered.length)} of {filtered.length} players
-                                            </p>
-                                            <Pagination
-                                              currentPage={unassignedPage}
-                                              totalPages={Math.ceil(filtered.length / unassignedPerPage)}
-                                              onPageChange={setUnassignedPage}
-                                            />
-                                          </div>
-                                        )}
-                                      </>
-                                    );
-                                  })()}
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      ) : (
-                        <EmptyState
-                          icon={Users}
-                          title="No Flights Assigned"
-                          description={`Use Auto Tee Players to distribute players into flights for Day ${selectedDay}.`}
-                        />
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {activeTab === "penalize" && (
-              <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                {/* Header Row */}
-                <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
-                  <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPenalizeFilter("APPROVED");
-                        setRegistrationsPage(1);
-                      }}
-                      className={cn(
-                        "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                        penalizeFilter === "APPROVED"
-                          ? "bg-white text-[#009A60] shadow-xs"
-                          : "text-[#64748B] hover:text-[#0F172A]"
-                      )}
-                    >
-                      <span>Active Players</span>
-                      <span className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                        penalizeFilter === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
-                      )}>
-                        {registrationsAll.filter(r => r.status === "APPROVED").length}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPenalizeFilter("DISQUALIFIED");
-                        setRegistrationsPage(1);
-                      }}
-                      className={cn(
-                        "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-                        penalizeFilter === "DISQUALIFIED"
-                          ? "bg-white text-[#009A60] shadow-xs"
-                          : "text-[#64748B] hover:text-[#0F172A]"
-                      )}
-                    >
-                      <span>Disqualified Players</span>
-                      <span className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                        penalizeFilter === "DISQUALIFIED" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
-                      )}>
-                        {registrationsAll.filter(r => r.status === "DISQUALIFIED").length}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Search & Filter Bar */}
-                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      value={registrationsSearch}
-                      onChange={(e) => {
-                        setRegistrationsPage(1);
-                        if (registrationsMode === "server") setRegistrationsLoading(true);
-                        setRegistrationsSearch(e.target.value);
-                      }}
-                      placeholder="Search players by name or email..."
-                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-xs font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <SearchableSelect
-                      value={penalizeStrokesFilter}
-                      onValueChange={(v: any) => {
-                        setRegistrationsPage(1);
-                        setPenalizeStrokesFilter(v);
-                      }}
-                      options={[
-                        { value: "ALL", label: "All Players" },
-                        { value: "WITH_STROKES", label: "With Strokes" },
-                      ]}
-                      className="min-w-[150px]"
-                      triggerClassName="h-10 bg-white border-[#E1EFE5] text-[#0F172A] font-bold rounded-xl text-xs"
-                    />
-                  </div>
-                </div>
-
-                {(() => {
-                  const penalizeSearchQuery = registrationsSearch.trim().toLowerCase();
-                  const penalizeListAll = registrationsMode === "client" ? registrationsAll.filter(r => {
-                    const matchesStatus = r.status === penalizeFilter;
-                    const matchesStrokes = penalizeStrokesFilter === "WITH_STROKES" ? (r.extraStrokes ?? 0) > 0 : true;
-                    const tokens = penalizeSearchQuery.split(/[\s-]+/).filter(Boolean);
-                    const searchableFields = [r.user?.firstName, r.user?.lastName, r.user?.email, `${r.user?.firstName} ${r.user?.lastName}`, `${r.user?.lastName} ${r.user?.firstName}`];
-                    const matchesSearch = tokens.length === 0 || tokens.every(token => searchableFields.some(field => field?.toLowerCase().includes(token)));
-                    return matchesStatus && matchesSearch && matchesStrokes;
-                  }) : registrationsPageItems.filter(r => {
-                    const matchesStatus = r.status === penalizeFilter;
-                    const matchesStrokes = penalizeStrokesFilter === "WITH_STROKES" ? (r.extraStrokes ?? 0) > 0 : true;
-                    return matchesStatus && matchesStrokes;
-                  });
-
-                  const penalizePageItems = registrationsMode === "client"
-                    ? penalizeListAll.slice((registrationsPage - 1) * registrationsPerPage, registrationsPage * registrationsPerPage)
-                    : penalizeListAll;
-
-                  const penalizeTotalPages = registrationsMode === "client"
-                    ? Math.max(1, Math.ceil(penalizeListAll.length / registrationsPerPage))
-                    : Math.max(1, Math.ceil(registrationsFilteredTotal / registrationsPerPage));
-
-                  return (
-                    <>
-                      <div className="bg-white">
-                        {registrationsLoading ? (
-                          <div className="divide-y divide-[#E1EFE5]/60">
-                            {[1, 2, 3, 4, 5].map((i) => (
-                              <div key={i} className="flex items-center justify-between px-6 py-4">
-                                <div className="flex items-center gap-3 w-1/3">
-                                  <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
-                                  <div className="space-y-1.5 flex-1">
-                                    <Skeleton className="h-4 w-3/4" />
-                                    <Skeleton className="h-3 w-1/2" />
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 w-1/4 hidden sm:flex">
-                                  <Skeleton className="h-5 w-16 rounded-md" />
-                                  <Skeleton className="h-5 w-16 rounded-md" />
-                                </div>
-                                <div className="flex items-center justify-end gap-2 w-1/4">
-                                  <Skeleton className="h-9 w-9 rounded-xl" />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : penalizePageItems.length > 0 ? (
-                          <div className="overflow-x-auto relative bg-white">
-                            <table className="w-full text-left border-collapse min-w-[800px]">
-                              <thead>
-                                <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest">
-                                  <th className="px-6 py-4">Player</th>
-                                  <th className="px-6 py-4">Status & Payment</th>
-                                  <th className="px-6 py-4">Details</th>
-                                  <th className="px-6 py-4 text-center">Handicap / Penalty</th>
-                                  <th className="px-6 py-4 text-right">Actions</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                                {penalizePageItems.map((r) => {
-                                  const isDisqualified = r.status === "DISQUALIFIED";
-                                  return (
-                                    <tr
-                                      key={r.id}
-                                      className={cn(
-                                        "hover:bg-[#F8FBF9] transition-colors",
-                                        isDisqualified ? "bg-rose-50/20" : ""
-                                      )}
-                                    >
-                                      <td className="px-6 py-4">
-                                        <div className="flex items-center gap-3">
-                                          <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-gray-50">
-                                            <img
-                                              src={r.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(r.user?.email || r.id)}`}
-                                              alt=""
-                                              className="w-full h-full object-cover"
-                                            />
-                                          </div>
-                                          <div className="min-w-0">
-                                            <NextLink href={`/super-admin/users/${r.user?.id}`} className="block no-underline hover:no-underline">
-                                              <p className="text-sm font-bold text-[#0F172A] truncate hover:text-[#009A60] transition-colors no-underline">
-                                                {r.user?.firstName} {r.user?.lastName}
-                                              </p>
-                                            </NextLink>
-                                            <p className="text-xs text-[#94A3B8] truncate mt-0.5">{r.user?.email}</p>
-                                          </div>
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className={cn(
-                                            "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
-                                            (r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "bg-sky-50 text-sky-700 border border-sky-100" :
-                                              r.status === "APPROVED" ? "bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]" :
-                                                r.status === "PENDING" ? "bg-sky-50 text-sky-700 border border-sky-100" :
-                                                  r.status === "WAITLISTED" ? "bg-amber-50 text-amber-700 border border-amber-100" :
-                                                    r.status === "DISQUALIFIED" ? "bg-rose-50 text-rose-600 border border-rose-100" :
-                                                      "bg-slate-50 text-slate-600 border border-slate-200"
-                                          )}>
-                                            {(r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "PENDING" : r.status}
-                                          </span>
-                                          <span className={cn(
-                                            "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
-                                            r.paymentStatus === "PAID" ? "bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]" :
-                                              "bg-slate-50 text-slate-600 border border-slate-200"
-                                          )}>
-                                            {r.paymentStatus || "UNPAID"}
-                                          </span>
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4">
-                                        <div>
-                                          <p className="text-sm font-semibold text-[#0F172A]">
-                                            {r.user?.gender ? formatTitleCase(r.user.gender) : "—"}
-                                          </p>
-                                          <p className="text-xs text-[#94A3B8] mt-0.5">
-                                            {r.user?.dob ? (() => {
-                                              const birthDate = new Date(r.user.dob);
-                                              const today = new Date();
-                                              let age = today.getFullYear() - birthDate.getFullYear();
-                                              const m = today.getMonth() - birthDate.getMonth();
-                                              if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                              return `${age} Years`;
-                                            })() : "—"}
-                                          </p>
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4 text-center">
-                                        <div>
-                                          <p className="text-sm font-bold text-[#0F172A]">
-                                            {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(1) : "0.0"}
-                                          </p>
-                                          {typeof r.extraStrokes === "number" && r.extraStrokes > 0 ? (
-                                            <p className="text-xs font-bold text-rose-600 mt-0.5">
-                                              +{r.extraStrokes} Penalty
-                                            </p>
-                                          ) : (
-                                            <p className="text-xs font-bold text-[#009A60] mt-0.5">
-                                              {(r.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(r.user?.handicap) || "HCP"}
-                                            </p>
-                                          )}
-                                        </div>
-                                      </td>
-                                      <td className="px-6 py-4 text-right">
-                                        <div className="flex items-center justify-end">
-                                          <PenalizeActionDropdown
-                                            player={r}
-                                            selectedTournament={selectedTournament}
-                                            openStrokeModal={openStrokeModal}
-                                            openDisqualify={openDisqualify}
-                                            openEnablePlayer={openEnablePlayer}
-                                            openForfeitPlayer={openForfeitPlayer}
-                                          />
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                          <div className="py-16 text-center">
-                            <EmptyState
-                              icon={AlertTriangle}
-                              title={penalizeFilter === "APPROVED" ? "No Active Players" : "No Disqualified Players"}
-                              description={penalizeFilter === "APPROVED" ? "There are currently no active players matching your search." : "There are currently no disqualified players matching your search."}
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Pagination Footer */}
-                      {!registrationsLoading && (registrationsMode === "client" ? penalizeListAll.length > 0 : registrationsTotal > 0) && (
-                        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-                          <p className="text-xs font-semibold text-[#64748B]">
-                            Showing {(registrationsPage - 1) * registrationsPerPage + 1} to{" "}
-                            {registrationsMode === "client" ? Math.min(registrationsPage * registrationsPerPage, penalizeListAll.length) : Math.min(registrationsPage * registrationsPerPage, registrationsTotal)} of{" "}
-                            {registrationsMode === "client" ? penalizeListAll.length : registrationsTotal} registrations
-                          </p>
-                          <Pagination
-                            currentPage={registrationsPage}
-                            totalPages={penalizeTotalPages}
-                            onPageChange={setRegistrationsPage}
-                          />
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            )}
-          </div>
-
-      {/* View Player Modal */}
-      <Modal
-        isOpen={!!viewingRegistration}
-        onClose={() => setViewingRegistration(null)}
-        title="Player Details"
-        className="max-w-md"
-      >
-        {viewingRegistration && (
-          <div className="space-y-5 pt-2">
-            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F8FBF9] border border-[#E1EFE5]">
-              <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-white shadow-xs shrink-0">
-                <img
-                  src={viewingRegistration.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewingRegistration.user?.email || viewingRegistration.id)}`}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold text-[#0F172A] truncate">
-                    {fullName(viewingRegistration.user?.firstName ?? null, viewingRegistration.user?.lastName ?? null)}
-                  </h3>
-                  {((viewingRegistration.user as any)?.role === "CLUB_ADMIN" || (viewingRegistration.user as any)?.role === "MANAGER") && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
-                      STAFF
-                    </span>
                   )}
-                </div>
-                <p className="text-xs text-[#64748B] mt-0.5 truncate">{viewingRegistration.user?.email}</p>
-                {(viewingRegistration.user as any)?.phone && (
-                  <p className="text-xs text-[#94A3B8] mt-0.5">{(viewingRegistration.user as any).phone}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Registration Status</span>
-                <p className="text-sm font-bold text-[#0F172A] mt-1">{viewingRegistration.status}</p>
-              </div>
-              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Payment Status</span>
-                <p className={cn("text-sm font-bold mt-1", viewingRegistration.paymentStatus === "PAID" ? "text-[#009A60]" : "text-rose-500")}>
-                  {viewingRegistration.paymentStatus}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
-                <p className="text-sm font-bold text-[#0F172A] mt-1">
-                  {viewingRegistration.user?.handicap !== undefined && viewingRegistration.user?.handicap !== null
-                    ? `${viewingRegistration.user.handicap.toFixed(1)} HCP`
-                    : "0.0 Scratch"}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Gender & Age</span>
-                <p className="text-sm font-bold text-[#0F172A] mt-1">
-                  {viewingRegistration.user?.gender ? formatTitleCase(viewingRegistration.user.gender) : "—"}
-                  {viewingRegistration.user?.dob ? (() => {
-                    const birthDate = new Date(viewingRegistration.user.dob);
-                    const today = new Date();
-                    let age = today.getFullYear() - birthDate.getFullYear();
-                    const m = today.getMonth() - birthDate.getMonth();
-                    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                    return ` • ${age} yrs`;
-                  })() : ""}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Penalties / Extra Strokes</span>
-                <p className="text-sm font-bold text-[#0F172A] mt-1">
-                  {typeof viewingRegistration.extraStrokes === "number" && viewingRegistration.extraStrokes > 0
-                    ? `+${viewingRegistration.extraStrokes} STROKES`
-                    : "— (None)"}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-3 border-t border-[#E1EFE5]">
-              <Button
-                variant="outline"
-                onClick={() => setViewingRegistration(null)}
-                className="px-5 rounded-xl font-bold text-xs"
-              >
-                Close
-              </Button>
-            </div>
+                </>
+              );
+            })()}
           </div>
         )}
-      </Modal>
+      </div>
 
-      {/* Helper Modals */}
+      {/* View Player Modal */ }
+  <Modal
+    isOpen={!!viewingRegistration}
+    onClose={() => setViewingRegistration(null)}
+    title="Player Details"
+    className="max-w-md"
+  >
+    {viewingRegistration && (
+      <div className="space-y-5 pt-2">
+        <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F8FBF9] border border-[#E1EFE5]">
+          <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-white shadow-xs shrink-0">
+            <img
+              src={viewingRegistration.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewingRegistration.user?.email || viewingRegistration.id)}`}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base font-bold text-[#0F172A] truncate">
+                {fullName(viewingRegistration.user?.firstName ?? null, viewingRegistration.user?.lastName ?? null)}
+              </h3>
+              {((viewingRegistration.user as any)?.role === "CLUB_ADMIN" || (viewingRegistration.user as any)?.role === "MANAGER") && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
+                  STAFF
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#64748B] mt-0.5 truncate">{viewingRegistration.user?.email}</p>
+            {(viewingRegistration.user as any)?.phone && (
+              <p className="text-xs text-[#94A3B8] mt-0.5">{(viewingRegistration.user as any).phone}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Registration Status</span>
+            <p className="text-sm font-bold text-[#0F172A] mt-1">{viewingRegistration.status}</p>
+          </div>
+          <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Payment Status</span>
+            <p className={cn("text-sm font-bold mt-1", viewingRegistration.paymentStatus === "PAID" ? "text-[#009A60]" : "text-rose-500")}>
+              {viewingRegistration.paymentStatus}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
+            <p className="text-sm font-bold text-[#0F172A] mt-1">
+              {viewingRegistration.user?.handicap !== undefined && viewingRegistration.user?.handicap !== null
+                ? `${viewingRegistration.user.handicap.toFixed(1)} HCP`
+                : "0.0 Scratch"}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Gender & Age</span>
+            <p className="text-sm font-bold text-[#0F172A] mt-1">
+              {viewingRegistration.user?.gender ? formatTitleCase(viewingRegistration.user.gender) : "—"}
+              {viewingRegistration.user?.dob ? (() => {
+                const birthDate = new Date(viewingRegistration.user.dob);
+                const today = new Date();
+                let age = today.getFullYear() - birthDate.getFullYear();
+                const m = today.getMonth() - birthDate.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                return ` • ${age} yrs`;
+              })() : ""}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white col-span-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Penalties / Extra Strokes</span>
+            <p className="text-sm font-bold text-[#0F172A] mt-1">
+              {typeof viewingRegistration.extraStrokes === "number" && viewingRegistration.extraStrokes > 0
+                ? `+${viewingRegistration.extraStrokes} STROKES`
+                : "— (None)"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-3 border-t border-[#E1EFE5]">
+          <Button
+            variant="outline"
+            onClick={() => setViewingRegistration(null)}
+            className="px-5 rounded-xl font-bold text-xs"
+          >
+            Close
+          </Button>
+        </div>
+      </div>
+    )}
+  </Modal>
+
+  {/* Helper Modals */ }
       <Modal
         isOpen={strokeModalRegistration !== null && strokeModalAction !== null}
         onClose={() => { setStrokeModalRegistration(null); setStrokeModalAction(null); }}
@@ -4216,13 +4224,12 @@ function ViewTournamentPageInner() {
         }
       >
         <div className="flex flex-col items-center text-center py-4">
-          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${
-            (selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
-              ? "bg-amber-50 text-amber-500 border border-amber-100"
-              : assignedFlight
+          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
+            ? "bg-amber-50 text-amber-500 border border-amber-100"
+            : assignedFlight
               ? "bg-amber-50 text-amber-600 border border-amber-200"
               : "bg-red-50 text-red-500 border border-red-100"
-          }`}>
+            }`}>
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
               <Ban className="h-10 w-10 text-amber-500" />
             ) : assignedFlight ? (
@@ -4235,8 +4242,8 @@ function ViewTournamentPageInner() {
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
               ? "Cannot Remove Player"
               : assignedFlight
-              ? `Player Assigned to ${assignedFlight.name}`
-              : "Remove Player?"}
+                ? `Player Assigned to ${assignedFlight.name}`
+                : "Remove Player?"}
           </h4>
           <p className="text-sm text-gray-600 max-w-sm">
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
@@ -4319,513 +4326,513 @@ function ViewTournamentPageInner() {
         </div>
       </Modal>
 
-      {/* Waitlist Approve Modal */}
-      <Modal
-        isOpen={isApproveWaitlistModalOpen}
-        onClose={() => setIsApproveWaitlistModalOpen(false)}
-        title={(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? "Action Restricted" : (selectedWaitlistIds.length > 1 ? "Approve Players?" : "Approve Player?")}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsApproveWaitlistModalOpen(false)} className="rounded-lg font-normal">
-              {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? "Close" : "Cancel"}
-            </Button>
-            {!(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) && (
-              <Button
-                className="rounded-lg font-normal px-8 text-white border bg-openclub-700 hover:bg-openclub-800 border-openclub-800/30"
-                onClick={() => handleApproveWaitlist(selectedWaitlistIds)}
-                disabled={waitlistActionId === "processing"}
-              >
-                {waitlistActionId === "processing" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                Approve
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
-            <>
-              <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500 border border-red-100">
-                <Ban className="h-10 w-10" />
-              </div>
-              <h4 className="text-[14px] font-normal text-gray-900 mb-2">Tournament In Progress</h4>
-              <p className="text-gray-500 max-w-sm">
-                Cannot approve waitlist. The tournament has already started.
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-emerald-50 text-openclub-700 border border-emerald-100">
-                <CheckCircle2 className="h-10 w-10" />
-              </div>
-              <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-                Approve {selectedWaitlistIds.length > 1 ? `${selectedWaitlistIds.length} Players` : "Player"}?
-              </h4>
-              <p className="text-gray-500 max-w-sm">
-                Are you sure you want to approve {selectedWaitlistIds.length > 1 ? "these players" : "this player"} from the waitlist? This will move them to the registered players list.
-              </p>
-            </>
-          )}
-        </div>
-      </Modal>
-
-      {/* Waitlist Remove Modal */}
-      <Modal
-        isOpen={isRemoveWaitlistModalOpen}
-        onClose={() => setIsRemoveWaitlistModalOpen(false)}
-        title={selectedWaitlistIds.length > 1 ? "Remove Players?" : "Remove Player?"}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsRemoveWaitlistModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="rounded-lg font-normal px-8 text-white border bg-red-500 hover:bg-red-600 border-red-600/30"
-              onClick={() => handleRemoveWaitlist(selectedWaitlistIds)}
-              disabled={waitlistActionId === "processing"}
-            >
-              {waitlistActionId === "processing" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Remove
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col items-center text-center py-4">
+  {/* Waitlist Approve Modal */ }
+  <Modal
+    isOpen={isApproveWaitlistModalOpen}
+    onClose={() => setIsApproveWaitlistModalOpen(false)}
+    title={(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? "Action Restricted" : (selectedWaitlistIds.length > 1 ? "Approve Players?" : "Approve Player?")}
+    footer={
+      <>
+        <Button variant="outline" onClick={() => setIsApproveWaitlistModalOpen(false)} className="rounded-lg font-normal">
+          {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? "Close" : "Cancel"}
+        </Button>
+        {!(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) && (
+          <Button
+            className="rounded-lg font-normal px-8 text-white border bg-openclub-700 hover:bg-openclub-800 border-openclub-800/30"
+            onClick={() => handleApproveWaitlist(selectedWaitlistIds)}
+            disabled={waitlistActionId === "processing"}
+          >
+            {waitlistActionId === "processing" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Approve
+          </Button>
+        )}
+      </>
+    }
+  >
+    <div className="flex flex-col items-center text-center py-4">
+      {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
+        <>
           <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500 border border-red-100">
-            <Trash2 className="h-10 w-10" />
+            <Ban className="h-10 w-10" />
+          </div>
+          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Tournament In Progress</h4>
+          <p className="text-gray-500 max-w-sm">
+            Cannot approve waitlist. The tournament has already started.
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-emerald-50 text-openclub-700 border border-emerald-100">
+            <CheckCircle2 className="h-10 w-10" />
           </div>
           <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-            Remove {selectedWaitlistIds.length > 1 ? `${selectedWaitlistIds.length} Players` : "Player"}?
+            Approve {selectedWaitlistIds.length > 1 ? `${selectedWaitlistIds.length} Players` : "Player"}?
           </h4>
           <p className="text-gray-500 max-w-sm">
-            Are you sure you want to remove {selectedWaitlistIds.length > 1 ? "these players" : "this player"} from the waitlist? This action cannot be undone.
+            Are you sure you want to approve {selectedWaitlistIds.length > 1 ? "these players" : "this player"} from the waitlist? This will move them to the registered players list.
           </p>
-        </div>
-      </Modal>
+        </>
+      )}
+    </div>
+  </Modal>
 
-      {/* Auto Tee Rule Selection Modal */}
-      <Modal
-        isOpen={isGroupingRulesModalOpen}
-        onClose={() => setIsGroupingRulesModalOpen(false)}
-        title="Select Auto Tee Rule"
-        className="max-w-2xl"
-      >
-        <div className="space-y-4 pt-2">
-          {/* Encapsulated Grouping Rules Card */}
-          <div className="bg-[#f5faf6] rounded-xl border border-[#e1efe5] p-4 space-y-3">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#e1efe5]">
-              <div className="w-8 h-8 rounded-full bg-emerald-100/80 text-[#15803D] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-base font-semibold text-gray-900 leading-snug">Grouping & Flight Rules</h4>
-                <p className="text-xs text-gray-500 font-normal">Choose the algorithm to automatically distribute players into flights</p>
-              </div>
-            </div>
+  {/* Waitlist Remove Modal */ }
+  <Modal
+    isOpen={isRemoveWaitlistModalOpen}
+    onClose={() => setIsRemoveWaitlistModalOpen(false)}
+    title={selectedWaitlistIds.length > 1 ? "Remove Players?" : "Remove Player?"}
+    footer={
+      <>
+        <Button variant="outline" onClick={() => setIsRemoveWaitlistModalOpen(false)} className="rounded-lg font-normal">
+          Cancel
+        </Button>
+        <Button
+          className="rounded-lg font-normal px-8 text-white border bg-red-500 hover:bg-red-600 border-red-600/30"
+          onClick={() => handleRemoveWaitlist(selectedWaitlistIds)}
+          disabled={waitlistActionId === "processing"}
+        >
+          {waitlistActionId === "processing" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+          Remove
+        </Button>
+      </>
+    }
+  >
+    <div className="flex flex-col items-center text-center py-4">
+      <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500 border border-red-100">
+        <Trash2 className="h-10 w-10" />
+      </div>
+      <h4 className="text-[14px] font-normal text-gray-900 mb-2">
+        Remove {selectedWaitlistIds.length > 1 ? `${selectedWaitlistIds.length} Players` : "Player"}?
+      </h4>
+      <p className="text-gray-500 max-w-sm">
+        Are you sure you want to remove {selectedWaitlistIds.length > 1 ? "these players" : "this player"} from the waitlist? This action cannot be undone.
+      </p>
+    </div>
+  </Modal>
 
-            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
-              {[
-                { value: "RANDOM", label: "Random Grouping", desc: "Mixes all players randomly. Great for fun and social games.", icon: Shuffle },
-                { value: "CATEGORY_RANDOM", label: "Category Balanced", desc: "Evenly spreads top players and amateurs across flights so every group has a fair, balanced mix of skill levels.", icon: SlidersHorizontal },
-                { value: "LEADERBOARD_REVERSE_GROSS", label: "Leaderboard Reversed", desc: "Leaders tee off last: Best performers from previous rounds play in the final flights so the champions finish last. (Day 2+ only).", disabled: selectedDay === 1, icon: ArrowUp },
-              ].map((rule) => {
-                const Icon = rule.icon;
-                return (
-                  <button
-                    key={rule.value}
-                    disabled={rule.disabled}
-                    onClick={() => setSelectedAutoTeeRule(rule.value)}
-                    className={`relative w-full text-left p-3.5 rounded-xl border-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${selectedAutoTeeRule === rule.value
-                      ? "border-[#15803D] bg-white shadow-sm"
-                      : "border-[#e1efe5] bg-white/70 hover:bg-white"
-                      }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 p-1.5 flex-shrink-0 rounded-lg ${selectedAutoTeeRule === rule.value ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h5 className={`text-[14px] font-medium ${selectedAutoTeeRule === rule.value ? "text-zinc-900" : "text-zinc-800"}`}>{rule.label}</h5>
-                        <p className="text-[12px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
-                          {rule.desc}
-                        </p>
-                      </div>
-                    </div>
-                    {selectedAutoTeeRule === rule.value && (
-                      <div className="absolute top-3.5 right-3.5">
-                        <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+  {/* Auto Tee Rule Selection Modal */ }
+  <Modal
+    isOpen={isGroupingRulesModalOpen}
+    onClose={() => setIsGroupingRulesModalOpen(false)}
+    title="Select Auto Tee Rule"
+    className="max-w-2xl"
+  >
+    <div className="space-y-4 pt-2">
+      {/* Encapsulated Grouping Rules Card */}
+      <div className="bg-[#f5faf6] rounded-xl border border-[#e1efe5] p-4 space-y-3">
+        <div className="flex items-center gap-3 pb-3 border-b border-[#e1efe5]">
+          <div className="w-8 h-8 rounded-full bg-emerald-100/80 text-[#15803D] flex items-center justify-center shrink-0">
+            <SlidersHorizontal className="w-4 h-4" />
           </div>
-
-          <div className="flex justify-end items-center gap-3 pt-3 border-t border-gray-100">
-            <Button
-              variant="outline"
-              onClick={() => setIsGroupingRulesModalOpen(false)}
-              className="h-10 rounded-xl text-xs font-medium px-4"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={!selectedAutoTeeRule}
-              onClick={async () => {
-                const val = selectedAutoTeeRule as any;
-                if (!val) return;
-                setIsGroupingRulesModalOpen(false);
-                if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
-                  if (tournamentId) {
-                    setIsCheckingPreviousDay(true);
-                    try {
-                      const prevData = await getGroupings(tournamentId, selectedDay - 1);
-                      if (prevData && prevData.unassigned.length > 0) {
-                        setIsUngroupedPlayersModalOpen(true);
-                        return;
-                      }
-                    } catch (err) {
-                      toast.error("Failed to verify previous day's groupings");
-                      return;
-                    } finally {
-                      setIsCheckingPreviousDay(false);
-                    }
-                  }
-                  setPendingGroupingRule(val);
-                  setIsDayLockModalOpen(true);
-                } else {
-                  if (groupingsData?.groups && groupingsData.groups.length > 0 && groupingsData.rule && groupingsData.rule !== 'MANUAL_EMPTY' && groupingsData.rule !== val) {
-                    setPendingGroupingRule(val);
-                    setIsAppendGroupingsModalOpen(true);
-                  } else {
-                    handleGenerateGroupings(val);
-                  }
-                }
-              }}
-              className="h-10 rounded-xl bg-[#15803D] hover:bg-[#116731] text-white text-xs font-medium px-5 shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-            >
-              Confirm Selection
-            </Button>
+          <div>
+            <h4 className="text-base font-semibold text-gray-900 leading-snug">Grouping & Flight Rules</h4>
+            <p className="text-xs text-gray-500 font-normal">Choose the algorithm to automatically distribute players into flights</p>
           </div>
         </div>
-      </Modal>
 
-      {/* Publish Email Prototype Modal */}
-      <Modal
-        isOpen={isPublishEmailModalOpen}
-        onClose={() => !groupingsGenerating && setIsPublishEmailModalOpen(false)}
-        title={selectedTournament?.startType === 'SHOTGUN' ? `Send Day ${selectedDay} Hole Assignments` : `Send Day ${selectedDay} Flights & Tee Times`}
-        className="max-w-2xl"
-      >
-        {(() => {
-          const scheduledDate = (() => {
-            if (!selectedTournament?.startDate) return '';
-            const d = new Date(selectedTournament.startDate);
-            if (isNaN(d.getTime())) return '';
-            d.setDate(d.getDate() + (selectedDay - 1));
-            return d.toLocaleDateString('en-GB', {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            });
-          })();
-
-          return (
-            <div className="space-y-6 pt-4">
-              <p className="text-[14px] text-gray-600">
-                This will send an official email notification to all assigned players with their specific grouping, tee time, and date information. Review the email prototype below before publishing.
-              </p>
-
-              <div className="bg-[#fafafa] border border-[#e1efe5] rounded-xl p-5 shadow-sm space-y-4">
-                <div className="border-b border-[#e1efe5] pb-3 mb-3">
-                  <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900 font-medium">OpenClubOS &lt;no-reply@openclubos.com&gt;</span></p>
-                  <p className="text-[12px] text-gray-500 font-normal mt-1">Subject: <span className="text-gray-900 font-medium">Your Tee Time for Day {selectedDay}{scheduledDate ? ` (${scheduledDate})` : ''} - {selectedTournament?.name}</span></p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-gray-100 pb-2">
-                    <h2 className="text-[17px] font-medium text-gray-900">{selectedTournament?.name}</h2>
-                    {scheduledDate && (
-                      <span className="text-[12px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md w-fit">
-                        📅 Day {selectedDay} • {scheduledDate}
-                      </span>
-                    )}
+        <div className="space-y-2.5 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
+          {[
+            { value: "RANDOM", label: "Random Grouping", desc: "Mixes all players randomly. Great for fun and social games.", icon: Shuffle },
+            { value: "CATEGORY_RANDOM", label: "Category Balanced", desc: "Evenly spreads top players and amateurs across flights so every group has a fair, balanced mix of skill levels.", icon: SlidersHorizontal },
+            { value: "LEADERBOARD_REVERSE_GROSS", label: "Leaderboard Reversed", desc: "Leaders tee off last: Best performers from previous rounds play in the final flights so the champions finish last. (Day 2+ only).", disabled: selectedDay === 1, icon: ArrowUp },
+          ].map((rule) => {
+            const Icon = rule.icon;
+            return (
+              <button
+                key={rule.value}
+                disabled={rule.disabled}
+                onClick={() => setSelectedAutoTeeRule(rule.value)}
+                className={`relative w-full text-left p-3.5 rounded-xl border-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${selectedAutoTeeRule === rule.value
+                  ? "border-[#15803D] bg-white shadow-sm"
+                  : "border-[#e1efe5] bg-white/70 hover:bg-white"
+                  }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className={`mt-0.5 p-1.5 flex-shrink-0 rounded-lg ${selectedAutoTeeRule === rule.value ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
+                    <Icon className="w-4 h-4" />
                   </div>
-                  <p className="text-[14px] text-gray-700">Hi <span className="text-gray-900 font-medium">[Player First Name]</span>,</p>
-                  <p className="text-[14px] text-gray-700">
-                    Your tee time and flight grouping for Day {selectedDay} have been assigned. Please review your schedule below:
-                  </p>
-
-                  <div className="bg-[#f4fdf8] border border-[#e1efe5] rounded-lg p-4 my-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div>
-                        <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">Scheduled Date</p>
-                        <p className="text-[15px] font-medium text-gray-900 mt-0.5">{scheduledDate || `Day ${selectedDay}`}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">Tee Time</p>
-                        <p className="text-[15px] font-medium text-openclub-800 mt-0.5">[Player Tee Time]</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">{selectedTournament?.startType === 'SHOTGUN' ? 'Starting Hole' : 'Flight'}</p>
-                        <p className="text-[15px] font-medium text-gray-900 mt-0.5">[Player Flight Name]</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-[14px] text-gray-700">
-                    Please ensure you arrive at the clubhouse at least 30 minutes before your scheduled tee time.
-                  </p>
-
-                  <div className="pt-4 mt-4 border-t border-[#e1efe5]">
-                    <p className="text-[12px] text-gray-500">
-                      Powered by OpenClubOS
+                  <div>
+                    <h5 className={`text-[14px] font-medium ${selectedAutoTeeRule === rule.value ? "text-zinc-900" : "text-zinc-800"}`}>{rule.label}</h5>
+                    <p className="text-[12px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
+                      {rule.desc}
                     </p>
                   </div>
                 </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-[#e1efe5]">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsPublishEmailModalOpen(false)}
-                  disabled={groupingsGenerating}
-                  className="rounded-xl font-medium"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={confirmPublishGroupingsEmail}
-                  disabled={groupingsGenerating || (groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0) === 0}
-                  className="bg-openclub-800 hover:bg-emerald-700 text-white rounded-xl gap-2 font-medium shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-                >
-                  {groupingsGenerating && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Send Emails to {groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0)} Players
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
-      </Modal>
-
-      {/* WhatsApp Flight Dispatch Modal */}
-      <Modal
-        isOpen={isPublishWhatsAppModalOpen}
-        onClose={() => !groupingsGenerating && setIsPublishWhatsAppModalOpen(false)}
-        title={selectedTournament?.startType === 'SHOTGUN' ? `Send Day ${selectedDay} Hole Assignments via WhatsApp` : `Send Day ${selectedDay} Flights via WhatsApp`}
-        className="max-w-2xl"
-      >
-        {(() => {
-          const scheduledDate = (() => {
-            if (!selectedTournament?.startDate) return '';
-            const d = new Date(selectedTournament.startDate);
-            if (isNaN(d.getTime())) return '';
-            d.setDate(d.getDate() + (selectedDay - 1));
-            return d.toLocaleDateString('en-GB', {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            });
-          })();
-
-          return (
-            <div className="space-y-6 pt-4">
-              <p className="text-[14px] text-gray-600">
-                Dispatch official tee times and flight assignments directly to registered players via WhatsApp. You can also copy the formatted flight roster with scheduled dates to share into a WhatsApp group chat.
-              </p>
-
-              {/* WhatsApp Message Preview Bubble */}
-              <div className="bg-[#e5ddd5] dark:bg-slate-900 border border-[#d1c7bc] dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-[#25D366] flex items-center justify-center text-white">
-                      <MessageCircle className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-medium text-gray-900 dark:text-gray-100">Sendchamp WhatsApp Gateway</p>
-                      <p className="text-[10px] text-gray-500">Official OpenClubOS Verified Sender</p>
-                    </div>
+                {selectedAutoTeeRule === rule.value && (
+                  <div className="absolute top-3.5 right-3.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
                   </div>
-                  <span className="text-[11px] bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-medium px-2.5 py-0.5 rounded-full">
-                    Live Preview
-                  </span>
-                </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-                <div className="bg-white dark:bg-slate-800 rounded-xl rounded-tl-none p-4 shadow-sm max-w-lg space-y-2 border border-black/5">
-                  <p className="text-[13px] text-gray-900 dark:text-gray-100 font-medium">
-                    ⛳ {selectedTournament?.name || 'Tournament'}
-                  </p>
-                  <p className="text-[12px] text-emerald-800 dark:text-emerald-300 font-medium">
-                    📅 Schedule: Day {selectedDay}{scheduledDate ? ` (${scheduledDate})` : ''}
-                  </p>
-                  <p className="text-[12px] text-gray-700 dark:text-gray-300">
-                    Hi <span className="font-medium text-gray-900 dark:text-white">[Player Name]</span>, your tournament grouping has been confirmed:
-                  </p>
-                  <div className="bg-[#f0fdf4] dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-lg p-3 text-[12px] space-y-1.5 text-gray-800 dark:text-gray-200">
-                    {scheduledDate && (
-                      <p>• Date: <span className="font-medium text-gray-900 dark:text-white">{scheduledDate}</span></p>
-                    )}
-                    <p>• {selectedTournament?.startType === 'SHOTGUN' ? 'Starting Hole' : 'Flight / Group'}: <span className="font-medium text-emerald-800 dark:text-emerald-300">[Assigned Flight]</span></p>
-                    <p>• Tee Time: <span className="font-medium text-emerald-800 dark:text-emerald-300">[Start Time]</span></p>
-                    <p>• Playing Partners: <span className="font-normal text-gray-700 dark:text-gray-300">[Group Members]</span></p>
-                  </div>
-                  <p className="text-[11px] text-gray-500 pt-1">
-                    Please arrive at least 30 minutes before your tee time. Best of luck on the course!
-                  </p>
-                  <div className="flex justify-end pt-1">
-                    <span className="text-[10px] text-gray-400">Just now ✓✓</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Recipient summary & Group Copy action */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
-                <div>
-                  <p className="text-[13px] font-medium text-gray-900 dark:text-gray-100">
-                    Total Assigned Players: <span className="text-emerald-600 font-medium">{groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0}</span>
-                  </p>
-                  <p className="text-[11px] text-gray-500">
-                    Messages will include tournament dates and individual flight schedules.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCopyFlightRoster}
-                  className="rounded-lg gap-1.5 text-[12px] font-medium border-slate-300 hover:bg-slate-100"
-                >
-                  <Copy className="w-3.5 h-3.5 text-slate-600" />
-                  Copy Roster for Group Chat
-                </Button>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-[#e1efe5]">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsPublishWhatsAppModalOpen(false)}
-                  disabled={groupingsGenerating}
-                  className="rounded-xl font-medium"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={confirmPublishGroupingsWhatsApp}
-                  disabled={groupingsGenerating || (groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0) === 0}
-                  className="bg-[#25D366] hover:bg-[#1EBE5D] text-white rounded-xl gap-2 font-medium shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-                >
-                  {groupingsGenerating && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Send WhatsApp via Sendchamp ({groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0)} Players)
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
-      </Modal>
-
-      {/* Day Lock Modal */}
-      <Modal
-        isOpen={isDayLockModalOpen}
-        onClose={() => setIsDayLockModalOpen(false)}
-        title={selectedTournament?.startType === 'SHOTGUN' ? "Holes & Start Times Not Locked" : "Flights & Tee Times Not Locked"}
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setIsDayLockModalOpen(false)}
-              className="rounded-lg font-semibold"
-              disabled={mutating}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={async () => {
-                if (!selectedTournament) return;
-                setMutating(true);
-                const prevDay = selectedDay > 1 ? selectedDay - 1 : 1;
-                const currentLocks = selectedTournament.lockedGroupingsDays || [];
-                const newLocks = Array.from(new Set([...currentLocks, prevDay]));
+      <div className="flex justify-end items-center gap-3 pt-3 border-t border-gray-100">
+        <Button
+          variant="outline"
+          onClick={() => setIsGroupingRulesModalOpen(false)}
+          className="h-10 rounded-xl text-xs font-medium px-4"
+        >
+          Cancel
+        </Button>
+        <Button
+          disabled={!selectedAutoTeeRule}
+          onClick={async () => {
+            const val = selectedAutoTeeRule as any;
+            if (!val) return;
+            setIsGroupingRulesModalOpen(false);
+            if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
+              if (tournamentId) {
+                setIsCheckingPreviousDay(true);
                 try {
-                  const data = await updateTournament(selectedTournament.id, { lockedGroupingsDays: newLocks });
-                  setSelectedTournament(data);
-                  toast.success(`Day ${prevDay} groupings irreversibly locked`);
-                  setIsDayLockModalOpen(false);
-                  if (pendingGroupingRule) {
-                    handleGenerateGroupings(pendingGroupingRule);
-                    setPendingGroupingRule(null);
+                  const prevData = await getGroupings(tournamentId, selectedDay - 1);
+                  if (prevData && prevData.unassigned.length > 0) {
+                    setIsUngroupedPlayersModalOpen(true);
+                    return;
                   }
                 } catch (err) {
-                  toast.error("Failed to lock groupings");
+                  toast.error("Failed to verify previous day's groupings");
+                  return;
                 } finally {
-                  setMutating(false);
+                  setIsCheckingPreviousDay(false);
                 }
-              }}
-              className="rounded-lg font-semibold px-8 text-white border bg-amber-500 hover:bg-amber-600 border-amber-600"
-              disabled={mutating}
-            >
-              {mutating ? "Locking..." : `Lock Day ${selectedDay > 1 ? selectedDay - 1 : 1}`}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col items-center text-center py-6">
-          <div className="w-16 h-16 rounded-full flex items-center justify-center mb-5 bg-amber-50 text-amber-500 border border-amber-100 shadow-sm">
-            <Lock className="h-8 w-8" />
-          </div>
-          <h4 className="text-base font-semibold text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not locked</h4>
-          <p className="text-sm text-gray-500 max-w-sm leading-relaxed">
-            You must <span className="font-semibold text-gray-900">Finalize</span> and <span className="font-bold text-gray-900">IRREVERSIBLY LOCK</span> groupings for Day {selectedDay > 1 ? selectedDay - 1 : 1} before generating Day {selectedDay} groupings.
-          </p>
-        </div>
-      </Modal>
+              }
+              setPendingGroupingRule(val);
+              setIsDayLockModalOpen(true);
+            } else {
+              if (groupingsData?.groups && groupingsData.groups.length > 0 && groupingsData.rule && groupingsData.rule !== 'MANUAL_EMPTY' && groupingsData.rule !== val) {
+                setPendingGroupingRule(val);
+                setIsAppendGroupingsModalOpen(true);
+              } else {
+                handleGenerateGroupings(val);
+              }
+            }
+          }}
+          className="h-10 rounded-xl bg-[#15803D] hover:bg-[#116731] text-white text-xs font-medium px-5 shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+        >
+          Confirm Selection
+        </Button>
+      </div>
+    </div>
+  </Modal>
 
-      {/* Append Groupings Modal */}
-      <Modal
-        isOpen={isAppendGroupingsModalOpen}
-        onClose={() => setIsAppendGroupingsModalOpen(false)}
-        title="Group Remaining Players"
-        footer={
-          <>
+  {/* Publish Email Prototype Modal */ }
+  <Modal
+    isOpen={isPublishEmailModalOpen}
+    onClose={() => !groupingsGenerating && setIsPublishEmailModalOpen(false)}
+    title={selectedTournament?.startType === 'SHOTGUN' ? `Send Day ${selectedDay} Hole Assignments` : `Send Day ${selectedDay} Flights & Tee Times`}
+    className="max-w-2xl"
+  >
+    {(() => {
+      const scheduledDate = (() => {
+        if (!selectedTournament?.startDate) return '';
+        const d = new Date(selectedTournament.startDate);
+        if (isNaN(d.getTime())) return '';
+        d.setDate(d.getDate() + (selectedDay - 1));
+        return d.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      })();
+
+      return (
+        <div className="space-y-6 pt-4">
+          <p className="text-[14px] text-gray-600">
+            This will send an official email notification to all assigned players with their specific grouping, tee time, and date information. Review the email prototype below before publishing.
+          </p>
+
+          <div className="bg-[#fafafa] border border-[#e1efe5] rounded-xl p-5 shadow-sm space-y-4">
+            <div className="border-b border-[#e1efe5] pb-3 mb-3">
+              <p className="text-[12px] text-gray-500 font-normal">From: <span className="text-gray-900 font-medium">OpenClubOS &lt;no-reply@openclubos.com&gt;</span></p>
+              <p className="text-[12px] text-gray-500 font-normal mt-1">Subject: <span className="text-gray-900 font-medium">Your Tee Time for Day {selectedDay}{scheduledDate ? ` (${scheduledDate})` : ''} - {selectedTournament?.name}</span></p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-gray-100 pb-2">
+                <h2 className="text-[17px] font-medium text-gray-900">{selectedTournament?.name}</h2>
+                {scheduledDate && (
+                  <span className="text-[12px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md w-fit">
+                    📅 Day {selectedDay} • {scheduledDate}
+                  </span>
+                )}
+              </div>
+              <p className="text-[14px] text-gray-700">Hi <span className="text-gray-900 font-medium">[Player First Name]</span>,</p>
+              <p className="text-[14px] text-gray-700">
+                Your tee time and flight grouping for Day {selectedDay} have been assigned. Please review your schedule below:
+              </p>
+
+              <div className="bg-[#f4fdf8] border border-[#e1efe5] rounded-lg p-4 my-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">Scheduled Date</p>
+                    <p className="text-[15px] font-medium text-gray-900 mt-0.5">{scheduledDate || `Day ${selectedDay}`}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">Tee Time</p>
+                    <p className="text-[15px] font-medium text-openclub-800 mt-0.5">[Player Tee Time]</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">{selectedTournament?.startType === 'SHOTGUN' ? 'Starting Hole' : 'Flight'}</p>
+                    <p className="text-[15px] font-medium text-gray-900 mt-0.5">[Player Flight Name]</p>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[14px] text-gray-700">
+                Please ensure you arrive at the clubhouse at least 30 minutes before your scheduled tee time.
+              </p>
+
+              <div className="pt-4 mt-4 border-t border-[#e1efe5]">
+                <p className="text-[12px] text-gray-500">
+                  Powered by OpenClubOS
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-[#e1efe5]">
             <Button
               variant="outline"
-              onClick={() => {
-                setIsAppendGroupingsModalOpen(false);
-                setPendingGroupingRule(null);
-              }}
-              className="rounded-lg font-normal"
+              onClick={() => setIsPublishEmailModalOpen(false)}
+              disabled={groupingsGenerating}
+              className="rounded-xl font-medium"
             >
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                if (pendingGroupingRule) {
-                  handleGenerateGroupings(pendingGroupingRule);
-                }
-                setIsAppendGroupingsModalOpen(false);
-                setPendingGroupingRule(null);
-              }}
-              className="rounded-lg font-normal px-8 text-white bg-openclub-800 hover:bg-emerald-700 shadow-sm"
+              onClick={confirmPublishGroupingsEmail}
+              disabled={groupingsGenerating || (groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0) === 0}
+              className="bg-openclub-800 hover:bg-emerald-700 text-white rounded-xl gap-2 font-medium shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
             >
-              Proceed
+              {groupingsGenerating && <Loader2 className="w-4 h-4 animate-spin" />}
+              Send Emails to {groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0)} Players
             </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-blue-50 text-blue-500 border border-blue-100">
-            <Users className="h-10 w-10" />
           </div>
-          <h4 className="text-[14px] font-medium text-gray-900 mb-2">Append to Existing Flights</h4>
-          <p className="text-gray-500 max-w-sm">
-            You already have existing flights. This action will only apply the selected rule to the <span className="font-semibold text-gray-900">{groupingsData?.unassigned?.length || 0}</span> unassigned players and append them as new flights, preserving your existing groupings.
-          </p>
         </div>
-      </Modal>
+      );
+    })()}
+  </Modal>
 
-      {/* Ungrouped Players Modal */}
+  {/* WhatsApp Flight Dispatch Modal */ }
+  <Modal
+    isOpen={isPublishWhatsAppModalOpen}
+    onClose={() => !groupingsGenerating && setIsPublishWhatsAppModalOpen(false)}
+    title={selectedTournament?.startType === 'SHOTGUN' ? `Send Day ${selectedDay} Hole Assignments via WhatsApp` : `Send Day ${selectedDay} Flights via WhatsApp`}
+    className="max-w-2xl"
+  >
+    {(() => {
+      const scheduledDate = (() => {
+        if (!selectedTournament?.startDate) return '';
+        const d = new Date(selectedTournament.startDate);
+        if (isNaN(d.getTime())) return '';
+        d.setDate(d.getDate() + (selectedDay - 1));
+        return d.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      })();
+
+      return (
+        <div className="space-y-6 pt-4">
+          <p className="text-[14px] text-gray-600">
+            Dispatch official tee times and flight assignments directly to registered players via WhatsApp. You can also copy the formatted flight roster with scheduled dates to share into a WhatsApp group chat.
+          </p>
+
+          {/* WhatsApp Message Preview Bubble */}
+          <div className="bg-[#e5ddd5] dark:bg-slate-900 border border-[#d1c7bc] dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-[#25D366] flex items-center justify-center text-white">
+                  <MessageCircle className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-[12px] font-medium text-gray-900 dark:text-gray-100">Sendchamp WhatsApp Gateway</p>
+                  <p className="text-[10px] text-gray-500">Official OpenClubOS Verified Sender</p>
+                </div>
+              </div>
+              <span className="text-[11px] bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-medium px-2.5 py-0.5 rounded-full">
+                Live Preview
+              </span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-800 rounded-xl rounded-tl-none p-4 shadow-sm max-w-lg space-y-2 border border-black/5">
+              <p className="text-[13px] text-gray-900 dark:text-gray-100 font-medium">
+                ⛳ {selectedTournament?.name || 'Tournament'}
+              </p>
+              <p className="text-[12px] text-emerald-800 dark:text-emerald-300 font-medium">
+                📅 Schedule: Day {selectedDay}{scheduledDate ? ` (${scheduledDate})` : ''}
+              </p>
+              <p className="text-[12px] text-gray-700 dark:text-gray-300">
+                Hi <span className="font-medium text-gray-900 dark:text-white">[Player Name]</span>, your tournament grouping has been confirmed:
+              </p>
+              <div className="bg-[#f0fdf4] dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-lg p-3 text-[12px] space-y-1.5 text-gray-800 dark:text-gray-200">
+                {scheduledDate && (
+                  <p>• Date: <span className="font-medium text-gray-900 dark:text-white">{scheduledDate}</span></p>
+                )}
+                <p>• {selectedTournament?.startType === 'SHOTGUN' ? 'Starting Hole' : 'Flight / Group'}: <span className="font-medium text-emerald-800 dark:text-emerald-300">[Assigned Flight]</span></p>
+                <p>• Tee Time: <span className="font-medium text-emerald-800 dark:text-emerald-300">[Start Time]</span></p>
+                <p>• Playing Partners: <span className="font-normal text-gray-700 dark:text-gray-300">[Group Members]</span></p>
+              </div>
+              <p className="text-[11px] text-gray-500 pt-1">
+                Please arrive at least 30 minutes before your tee time. Best of luck on the course!
+              </p>
+              <div className="flex justify-end pt-1">
+                <span className="text-[10px] text-gray-400">Just now ✓✓</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Recipient summary & Group Copy action */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
+            <div>
+              <p className="text-[13px] font-medium text-gray-900 dark:text-gray-100">
+                Total Assigned Players: <span className="text-emerald-600 font-medium">{groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0}</span>
+              </p>
+              <p className="text-[11px] text-gray-500">
+                Messages will include tournament dates and individual flight schedules.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCopyFlightRoster}
+              className="rounded-lg gap-1.5 text-[12px] font-medium border-slate-300 hover:bg-slate-100"
+            >
+              <Copy className="w-3.5 h-3.5 text-slate-600" />
+              Copy Roster for Group Chat
+            </Button>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-[#e1efe5]">
+            <Button
+              variant="outline"
+              onClick={() => setIsPublishWhatsAppModalOpen(false)}
+              disabled={groupingsGenerating}
+              className="rounded-xl font-medium"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmPublishGroupingsWhatsApp}
+              disabled={groupingsGenerating || (groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0) || 0) === 0}
+              className="bg-[#25D366] hover:bg-[#1EBE5D] text-white rounded-xl gap-2 font-medium shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+            >
+              {groupingsGenerating && <Loader2 className="w-4 h-4 animate-spin" />}
+              Send WhatsApp via Sendchamp ({groupingsData?.groups.reduce((acc, g) => acc + g.registrations.length, 0)} Players)
+            </Button>
+          </div>
+        </div>
+      );
+    })()}
+  </Modal>
+
+  {/* Day Lock Modal */ }
+  <Modal
+    isOpen={isDayLockModalOpen}
+    onClose={() => setIsDayLockModalOpen(false)}
+    title={selectedTournament?.startType === 'SHOTGUN' ? "Holes & Start Times Not Locked" : "Flights & Tee Times Not Locked"}
+    footer={
+      <>
+        <Button
+          variant="outline"
+          onClick={() => setIsDayLockModalOpen(false)}
+          className="rounded-lg font-semibold"
+          disabled={mutating}
+        >
+          Cancel
+        </Button>
+        <Button
+          onClick={async () => {
+            if (!selectedTournament) return;
+            setMutating(true);
+            const prevDay = selectedDay > 1 ? selectedDay - 1 : 1;
+            const currentLocks = selectedTournament.lockedGroupingsDays || [];
+            const newLocks = Array.from(new Set([...currentLocks, prevDay]));
+            try {
+              const data = await updateTournament(selectedTournament.id, { lockedGroupingsDays: newLocks });
+              setSelectedTournament(data);
+              toast.success(`Day ${prevDay} groupings irreversibly locked`);
+              setIsDayLockModalOpen(false);
+              if (pendingGroupingRule) {
+                handleGenerateGroupings(pendingGroupingRule);
+                setPendingGroupingRule(null);
+              }
+            } catch (err) {
+              toast.error("Failed to lock groupings");
+            } finally {
+              setMutating(false);
+            }
+          }}
+          className="rounded-lg font-semibold px-8 text-white border bg-amber-500 hover:bg-amber-600 border-amber-600"
+          disabled={mutating}
+        >
+          {mutating ? "Locking..." : `Lock Day ${selectedDay > 1 ? selectedDay - 1 : 1}`}
+        </Button>
+      </>
+    }
+  >
+    <div className="flex flex-col items-center text-center py-6">
+      <div className="w-16 h-16 rounded-full flex items-center justify-center mb-5 bg-amber-50 text-amber-500 border border-amber-100 shadow-sm">
+        <Lock className="h-8 w-8" />
+      </div>
+      <h4 className="text-base font-semibold text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not locked</h4>
+      <p className="text-sm text-gray-500 max-w-sm leading-relaxed">
+        You must <span className="font-semibold text-gray-900">Finalize</span> and <span className="font-bold text-gray-900">IRREVERSIBLY LOCK</span> groupings for Day {selectedDay > 1 ? selectedDay - 1 : 1} before generating Day {selectedDay} groupings.
+      </p>
+    </div>
+  </Modal>
+
+  {/* Append Groupings Modal */ }
+  <Modal
+    isOpen={isAppendGroupingsModalOpen}
+    onClose={() => setIsAppendGroupingsModalOpen(false)}
+    title="Group Remaining Players"
+    footer={
+      <>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setIsAppendGroupingsModalOpen(false);
+            setPendingGroupingRule(null);
+          }}
+          className="rounded-lg font-normal"
+        >
+          Cancel
+        </Button>
+        <Button
+          onClick={() => {
+            if (pendingGroupingRule) {
+              handleGenerateGroupings(pendingGroupingRule);
+            }
+            setIsAppendGroupingsModalOpen(false);
+            setPendingGroupingRule(null);
+          }}
+          className="rounded-lg font-normal px-8 text-white bg-openclub-800 hover:bg-emerald-700 shadow-sm"
+        >
+          Proceed
+        </Button>
+      </>
+    }
+  >
+    <div className="flex flex-col items-center text-center py-4">
+      <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-blue-50 text-blue-500 border border-blue-100">
+        <Users className="h-10 w-10" />
+      </div>
+      <h4 className="text-[14px] font-medium text-gray-900 mb-2">Append to Existing Flights</h4>
+      <p className="text-gray-500 max-w-sm">
+        You already have existing flights. This action will only apply the selected rule to the <span className="font-semibold text-gray-900">{groupingsData?.unassigned?.length || 0}</span> unassigned players and append them as new flights, preserving your existing groupings.
+      </p>
+    </div>
+  </Modal>
+
+  {/* Ungrouped Players Modal */ }
       <Modal
         isOpen={isUngroupedPlayersModalOpen}
         onClose={() => setIsUngroupedPlayersModalOpen(false)}
@@ -4894,18 +4901,7 @@ function ViewTournamentPageInner() {
           </p>
         </div>
       </Modal>
-
-      {/* Handicap Ineligibility Modal */}
-      <HandicapIneligibleModal
-        isOpen={handicapModalData.isOpen}
-        onClose={() => setHandicapModalData(prev => ({ ...prev, isOpen: false }))}
-        playerName={handicapModalData.playerName}
-        userHandicap={handicapModalData.userHandicap}
-        maxHandicap={handicapModalData.maxHandicap}
-        minHandicap={handicapModalData.minHandicap}
-        message={handicapModalData.message}
-      />
-    </div>
+    </div >
   );
 }
 

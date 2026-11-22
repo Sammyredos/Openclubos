@@ -31,7 +31,7 @@ export function PlayerActionDropdown({
     if (disabled) {
       e.stopPropagation();
       if (!hasGroups) {
-        toast.info("Please create or generate flights using Manual Tee or Auto Tee before players can be assigned.");
+        toast.info("Please ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned.");
       } else {
         toast.info("Flight assignments are currently locked for this tournament day.");
       }
@@ -45,7 +45,7 @@ export function PlayerActionDropdown({
         onClick={handleDisabledClick}
         title={
           disabled && !hasGroups
-            ? "Create or generate flights using Manual Tee or Auto Tee before players can be assigned."
+            ? "Ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned."
             : undefined
         }
       >

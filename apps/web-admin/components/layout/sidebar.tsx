@@ -77,10 +77,10 @@ function SubItemsAccordion({
                 "flex items-center h-8 px-2.5 rounded-lg text-xs font-semibold transition-colors duration-150 no-underline",
                 isSubActive
                   ? "bg-[#E8F5ED] text-[#009A60]"
-                  : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-medium"
+                  : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
               )}
             >
-              {subItem.name}
+              <span className="font-semibold">{subItem.name}</span>
             </Link>
           );
         })}
@@ -341,7 +341,7 @@ function SidebarInner() {
           {sections.map((section, sIndex) => (
             <div key={sIndex} className="flex flex-col">
               {section.title && (
-                <div className="text-[10px] font-bold tracking-widest text-[#94A3B8] uppercase px-3 pt-4 pb-1">
+                <div className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase px-3 pt-4 pb-1">
                   {section.title}
                 </div>
               )}
@@ -375,7 +375,7 @@ function SidebarInner() {
                                 isActive && !isExpanded ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            <span className="truncate">{item.name}</span>
+                            <span className="truncate font-semibold">{item.name}</span>
                           </div>
                           <ChevronDown
                             className={cn(
@@ -401,7 +401,7 @@ function SidebarInner() {
                                 isActive ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            <span className="truncate">{item.name}</span>
+                            <span className="truncate font-semibold">{item.name}</span>
                           </div>
                           {isActive && (
                             <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] shrink-0" />
