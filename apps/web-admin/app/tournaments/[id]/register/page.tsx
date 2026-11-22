@@ -15,6 +15,7 @@ import { Icons } from "@/components/ui/icons"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { registerForTournament } from "@/lib/api/registrations"
+import { HandicapIneligibleModal } from "@/components/handicap-ineligible-modal"
 import { Tournament, getTournament } from "@/lib/api/tournaments"
 import { useAuth } from "@/lib/auth/AuthContext"
 import { getGolfCategory, formatTitleCase, formatCurrency, formatTournamentFee, broadcastAdminEvent } from "@/lib/utils"
@@ -38,6 +39,17 @@ export default function TournamentRegistrationPage() {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [paymentRef, setPaymentRef] = React.useState("")
+  const [handicapModalData, setHandicapModalData] = React.useState<{
+    isOpen: boolean;
+    userHandicap?: number;
+    maxHandicap?: number;
+    minHandicap?: number;
+    message?: string;
+  }>({
+    isOpen: false,
+    userHandicap: 36,
+    maxHandicap: 15,
+  })
   const { user } = useAuth()
   
   const playerCategory = getGolfCategory(user?.handicap)
@@ -79,7 +91,21 @@ export default function TournamentRegistrationPage() {
       broadcastAdminEvent("payment-received", { tournamentId: tournament!.id, entryFee: tournament!.entryFee });
       setStep("success")
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error) || "Registration failed")
+      const msg = getErrorMessage(error) || "Registration failed";
+      const isHandicapError = msg.toLowerCase().includes("handicap") &&
+        (msg.toLowerCase().includes("exceed") || msg.toLowerCase().includes("maximum") || msg.toLowerCase().includes("below") || msg.toLowerCase().includes("required"));
+
+      if (isHandicapError) {
+        setHandicapModalData({
+          isOpen: true,
+          userHandicap: user?.handicap ?? 36,
+          maxHandicap: tournament?.maxHandicap ?? 15,
+          minHandicap: tournament?.minHandicap ?? undefined,
+          message: msg,
+        });
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -372,6 +398,15 @@ export default function TournamentRegistrationPage() {
           </div>
         )}
 
+        {/* Handicap Ineligibility Modal */}
+        <HandicapIneligibleModal
+          isOpen={handicapModalData.isOpen}
+          onClose={() => setHandicapModalData(prev => ({ ...prev, isOpen: false }))}
+          userHandicap={handicapModalData.userHandicap}
+          maxHandicap={handicapModalData.maxHandicap}
+          minHandicap={handicapModalData.minHandicap}
+          message={handicapModalData.message}
+        />
       </div>
     </div>
   )

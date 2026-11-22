@@ -2,8 +2,8 @@
 
 import { useState, useRef } from "react";
 import { FloatingMenu } from "@/components/ui/floating-menu";
-
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
 
 export function PlayerActionDropdown({
   player,
@@ -25,27 +25,52 @@ export function PlayerActionDropdown({
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
 
+  const hasGroups = (groupingsData?.groups?.length || 0) > 0;
+
+  const handleDisabledClick = (e: React.MouseEvent) => {
+    if (disabled) {
+      e.stopPropagation();
+      if (!hasGroups) {
+        toast.info("Please create or generate flights using Manual Tee or Auto Tee before players can be assigned.");
+      } else {
+        toast.info("Flight assignments are currently locked for this tournament day.");
+      }
+    }
+  };
+
   return (
     <>
-      <button
-        ref={anchorRef}
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((prev) => !prev);
-        }}
-        className={
-          variant === "hamburger"
-            ? "bg-emerald-50 text-openclub-800 border border-emerald-100 text-sm font-bold rounded-md cursor-pointer focus:ring-0 opacity-0 group-hover/player:opacity-100 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-100 flex items-center justify-center w-[24px] h-[24px]"
-            : "bg-[#f5faf6] text-[#15803D] border border-[#e1efe5] text-[11px] font-medium rounded-md px-2 py-1.5 cursor-pointer focus:ring-0 hover:bg-[#e1efe5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm flex items-center gap-1"
+      <div
+        className="relative inline-block"
+        onClick={handleDisabledClick}
+        title={
+          disabled && !hasGroups
+            ? "Create or generate flights using Manual Tee or Auto Tee before players can be assigned."
+            : undefined
         }
       >
-        {variant === "hamburger" ? "☰" : (
-          <>
-            Assign To... <ChevronDown className="w-3 h-3 opacity-50" />
-          </>
-        )}
-      </button>
+        <button
+          ref={anchorRef}
+          disabled={disabled}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (disabled) return;
+            setOpen((prev) => !prev);
+          }}
+          className={
+            variant === "hamburger"
+              ? "bg-emerald-50 text-openclub-800 border border-emerald-100 text-sm font-bold rounded-md cursor-pointer focus:ring-0 opacity-0 group-hover/player:opacity-100 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-100 flex items-center justify-center w-[24px] h-[24px]"
+              : "bg-[#E8F5ED] hover:bg-[#d5edd9] text-[#009A60] border border-[#E1EFE5] text-xs font-extrabold rounded-xl px-3.5 py-2 cursor-pointer focus:ring-0 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs flex items-center gap-1.5"
+          }
+        >
+          {variant === "hamburger" ? "☰" : (
+            <>
+              <span>Assign To...</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#009A60]" />
+            </>
+          )}
+        </button>
+      </div>
       <FloatingMenu
         open={open}
         anchorEl={anchorRef.current}

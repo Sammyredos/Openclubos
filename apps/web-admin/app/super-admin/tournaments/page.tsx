@@ -1152,7 +1152,7 @@ export default function TournamentsPage() {
               className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95 no-underline"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Add Tournament</span>
+              <span>New Tournament</span>
             </NextLink>
           </div>
         </div>

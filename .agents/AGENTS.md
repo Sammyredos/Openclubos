@@ -73,7 +73,7 @@
   - Value: `text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]`.
   - Caption: `text-[11px] text-[#94A3B8] mt-1 font-normal`.
 - **Tournament Action Button Group**:
-  - Create / Add Tournament: Navigates directly to `/{prefix}/tournaments/create` (`px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25`).
+  - Create / New Tournament: Navigates directly to `/{prefix}/tournaments/create` (`px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25`).
   - Split Manage Tournament Button:
     - Primary button (`Settings` + "Manage Tournament"): Navigates directly to `/{prefix}/tournaments/{id}`.
     - Chevron trigger (`ChevronDown` separated by `w-px h-4 bg-white/30`): Opens management dropdown (`Players & Registrations`, `Leaderboard & Scoring`, `Flights & Tee Times`, `Edit Tournament`, `Cancel Tournament`).

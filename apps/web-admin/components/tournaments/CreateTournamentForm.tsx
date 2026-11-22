@@ -1898,7 +1898,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-[16px] font-medium text-gray-900">{tournamentId ? "Edit Tournament" : "Add Tournament"}</h1>
+            <h1 className="text-[16px] font-medium text-gray-900">{tournamentId ? "Edit Tournament" : "New Tournament"}</h1>
             <p className="text-[13px] text-gray-500 mt-0.5">
               {tournamentId ? "Update and configure the tournament details step by step" : "Setup and configure a new golf tournament step by step"}
             </p>
