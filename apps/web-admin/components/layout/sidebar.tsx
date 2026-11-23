@@ -19,10 +19,11 @@ import {
   ShieldCheckIcon as ShieldCheck,
   BellIcon as Bell,
   ChevronDownIcon as ChevronDown,
+  DevicePhoneMobileIcon as Smartphone,
+  ArrowRightOnRectangleIcon as LogOut,
 } from "@heroicons/react/24/solid";
 import { getClub } from "@/lib/api/clubs";
 import { Icons } from "@/components/ui/icons";
-import { Smartphone, LogOut } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type SidebarItem = {

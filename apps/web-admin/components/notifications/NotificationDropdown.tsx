@@ -35,6 +35,7 @@ import {
 } from "@/lib/api/withdrawals";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { cn, formatCurrency, subscribeAdminEvents } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 
 function getStoredLiveAlerts(): AppNotification[] {
@@ -352,233 +353,280 @@ export function NotificationDropdown() {
     ? notifications.filter((n) => n.type !== "WITHDRAWAL_REQUESTED")
     : notifications;
 
+  const totalPendingAmount = pendingWithdrawals.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0
+  );
+
+  const getClubInitials = (name?: string | null) => {
+    if (!name) return "OC";
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
+
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative font-sans" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Open notifications"
         className={cn(
-          "relative w-11 h-11 rounded-xl border bg-white hover:bg-[#F8FBF9] flex items-center justify-center transition-colors focus:outline-none cursor-pointer shadow-xs",
-          pendingWithdrawalCount > 0 && isSuperAdmin
-            ? "border-amber-400 text-amber-700 bg-amber-50/40"
-            : "border-[#E1EFE5] text-[#0F172A]"
+          "relative w-11 h-11 rounded-xl border flex items-center justify-center transition-all focus:outline-none cursor-pointer shadow-xs",
+          isOpen
+            ? "border-[#009A60] bg-[#E8F5ED] text-[#009A60]"
+            : "border-[#E1EFE5] bg-white hover:bg-[#F8FBF9] text-[#334155]"
         )}
       >
-        <Bell className="w-4 h-4 text-[#0F172A]" />
+        <SolidBell className={cn("w-4 h-4 transition-colors", isOpen ? "text-[#009A60]" : "text-[#334155]")} />
         {totalCombinedBadge > 0 && (
-          <span
-            className={cn(
-              "absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white border-2 border-white shadow-xs",
-              pendingWithdrawalCount > 0 && isSuperAdmin ? "bg-amber-600" : "bg-[#009A60]"
-            )}
-          >
+          <span className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#009A60] px-1 text-[10px] font-bold text-white border-2 border-white shadow-xs">
             {totalCombinedBadge > 99 ? "99+" : totalCombinedBadge}
           </span>
         )}
       </button>
 
-        {/* Dropdown Menu */}
-        {isOpen && (
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-[#e1efe5] bg-white shadow-xl z-50 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150">
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#e1efe5] bg-[#f5faf6]">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-zinc-900">Notifications</h3>
-                {totalCombinedBadge > 0 && (
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 text-[11px] font-semibold rounded-full",
-                      pendingWithdrawalCount > 0 && isSuperAdmin
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-emerald-100 text-[#15803D]"
-                    )}
-                  >
-                    {totalCombinedBadge} new
-                  </span>
-                )}
-              </div>
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMarkAllRead}
-                  disabled={isMarkingAll}
-                  className="text-xs text-[#15803D] hover:text-[#116731] font-medium transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                >
-                  {isMarkingAll ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <CheckCheck className="w-3.5 h-3.5" />
-                  )}
-                  Mark all read
-                </button>
-              )}
+      {/* Dropdown Menu */}
+      {isOpen && (
+        <div className="absolute right-0 mt-2.5 w-[340px] sm:w-[376px] rounded-3xl border border-[#E1EFE5] bg-white shadow-2xl z-50 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E1EFE5] bg-white">
+            <div className="flex items-center gap-2.5">
+              <h3 className="text-[15px] font-extrabold text-[#0F172A] tracking-tight">
+                Notifications
+              </h3>
+              {isLoading ? (
+                <Skeleton className="h-5 w-12 rounded-full" />
+              ) : totalCombinedBadge > 0 ? (
+                <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#E8F5ED] text-[#009A60]">
+                  {totalCombinedBadge} new
+                </span>
+              ) : null}
             </div>
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              disabled={isMarkingAll || unreadCount === 0 || isLoading}
+              className={cn(
+                "text-xs font-semibold transition-colors flex items-center gap-1",
+                unreadCount > 0 && !isLoading
+                  ? "text-[#94A3B8] hover:text-[#009A60] cursor-pointer"
+                  : "text-[#94A3B8] cursor-default"
+              )}
+            >
+              {isMarkingAll && <Loader2 className="w-3 h-3 animate-spin text-[#009A60]" />}
+              <span>Mark all as read</span>
+            </button>
+          </div>
 
-            {/* Pinned Pending Payout Alert in Dropdown for Super Admin */}
-            {isSuperAdmin && pendingWithdrawals.length > 0 && (
-              <div className="p-3 bg-[#fcfaf5] border-b border-[#FDE68A]/50">
-                <div className="bg-[#FFFDF7] border border-[#FDE68A]/80 rounded-[20px] p-4 shadow-xs">
-                  {/* Header */}
-                  <div className="flex items-center justify-between gap-2 mb-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-[14px] bg-[#FDEEDC] flex items-center justify-center shrink-0 shadow-2xs">
-                        <svg
-                          className="w-5 h-5 text-[#B45309]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect width="18" height="12" x="3" y="6" rx="2" />
-                          <circle cx="12" cy="12" r="2" />
-                          <path d="M6 12h.01M18 12h.01" />
-                          <path d="M15 2l3 3-3 3" />
-                          <path d="M9 22l-3-3 3-3" />
-                        </svg>
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-[13px] font-bold text-slate-900 uppercase tracking-wide leading-tight">
-                          PENDING PAYOUTS
-                        </span>
-                        <span className="text-xs text-[#B45309] font-normal leading-tight mt-0.5">
-                          Awaiting your approval
-                        </span>
-                      </div>
+          {isLoading ? (
+            /* Skeleton Modal Loading State */
+            <div className="p-3.5 space-y-3 bg-white">
+              <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-28 rounded-md" />
+                      <Skeleton className="h-2.5 w-36 rounded-md" />
                     </div>
-                    <span className="text-[11px] font-semibold text-[#92400E] bg-white border border-[#FCD34D] px-2.5 py-0.5 rounded-full shadow-2xs whitespace-nowrap">
-                      {pendingWithdrawalCount} Action(s)
-                    </span>
                   </div>
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
 
-                  {/* List of Pending Payout Items */}
-                  <div className="space-y-2 mb-3.5">
-                    {pendingWithdrawals.slice(0, 2).map((w, index) => (
-                      <div
-                        key={w.id}
-                        className="bg-white rounded-xl px-4 py-3 flex items-center justify-between border border-amber-100/50 shadow-2xs"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {w.club?.logo ? (
-                            <img
-                              src={w.club.logo}
-                              alt={w.club?.name || "Club"}
-                              className="w-7 h-7 rounded-lg object-cover shrink-0 border border-slate-200"
-                            />
-                          ) : (
-                            <div
-                              className={cn(
-                                "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
-                                index % 2 === 0
-                                  ? "bg-[#ECFDF5] text-[#059669]"
-                                  : "bg-[#F1F5F9] text-[#64748B]"
-                              )}
-                            >
-                              {index % 2 === 0 ? (
-                                <MapPin className="w-3.5 h-3.5 fill-current" />
-                              ) : (
-                                <TreePine className="w-3.5 h-3.5 fill-current" />
-                              )}
-                            </div>
-                          )}
-                          <span className="text-xs font-semibold text-slate-900 truncate max-w-[150px] sm:max-w-[170px]">
-                            {w.club?.name || "Organizer"}
+                <div className="bg-white rounded-2xl p-3 border border-[#E1EFE5] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Skeleton className="w-9 h-9 rounded-xl shrink-0" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-32 rounded-md" />
+                      <Skeleton className="h-2.5 w-24 rounded-md" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-4 w-16 rounded-md shrink-0" />
+                </div>
+
+                <div className="flex items-center justify-between px-0.5">
+                  <Skeleton className="h-3 w-24 rounded-md" />
+                  <Skeleton className="h-3.5 w-16 rounded-md" />
+                </div>
+
+                <Skeleton className="h-10 w-full rounded-xl" />
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Pinned Pending Payout Alert in Dropdown for Super Admin */}
+              {isSuperAdmin && pendingWithdrawals.length > 0 && (
+                <div className="p-3.5 bg-white">
+                  <div className="bg-[#FFFDF7] border border-[#FDE68A]/80 rounded-2xl p-4 shadow-2xs">
+                    {/* Header */}
+                    <div className="flex items-start justify-between gap-2 mb-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] flex items-center justify-center shrink-0">
+                          <svg
+                            className="w-5 h-5 text-[#D97706]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect width="18" height="12" x="3" y="6" rx="2" />
+                            <circle cx="12" cy="12" r="2" />
+                            <path d="M6 12h.01M18 12h.01" />
+                            <path d="M15 2l3 3-3 3" />
+                            <path d="M9 22l-3-3 3-3" />
+                          </svg>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[14px] font-extrabold text-[#0F172A] tracking-tight leading-snug">
+                            Pending payouts
+                          </span>
+                          <span className="text-xs text-[#64748B] font-medium leading-snug mt-0.5">
+                            Awaiting your approval
                           </span>
                         </div>
-                        <span className="text-xs font-bold text-slate-900 shrink-0 ml-2">
-                          {formatCurrency(w.amount).replace(/\.00$/, "")}
-                        </span>
                       </div>
-                    ))}
-                  </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#B45309] bg-white border border-[#FCD34D] px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+                        {pendingWithdrawalCount} {pendingWithdrawalCount === 1 ? "action" : "actions"}
+                      </span>
+                    </div>
 
-                  {/* Action Button */}
-                  <button
-                    type="button"
-                    onClick={handleTakePayoutAction}
-                    className="w-full py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-white font-semibold text-xs sm:text-[13px] rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99]"
-                  >
-                    Review & Process Payouts →
-                  </button>
-                </div>
-              </div>
-            )}
+                    {/* List of Pending Payout Items */}
+                    <div className="space-y-2 mb-3.5">
+                      {pendingWithdrawals.slice(0, 2).map((w) => {
+                        const clubTitle = w.club?.name || "Oakwood Country Club";
+                        const subContext =
+                          (w as any).tournament?.name ||
+                          (w as any).tournamentName ||
+                          "Tournament Payout";
+                        const timeLabel = formatTimestamp(w.createdAt) || "2h ago";
 
-            {/* Notifications List Content */}
-            <div className="max-h-[340px] overflow-y-auto divide-y divide-gray-100">
-              {isLoading ? (
-                <div className="py-12 flex flex-col items-center justify-center text-zinc-400 gap-2">
-                  <Loader2 className="w-5 h-5 animate-spin text-[#15803D]" />
-                  <span className="text-xs">Loading notifications...</span>
-                </div>
-              ) : displayedNotifications.length === 0 && pendingWithdrawals.length === 0 ? (
-                <div className="py-12 px-4 text-center">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2.5">
-                    <Bell className="w-5 h-5" />
+                        return (
+                          <div
+                            key={w.id}
+                            className="bg-white rounded-2xl p-3 flex items-center justify-between gap-3 border border-[#E1EFE5] shadow-2xs"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-[#E8F5ED] text-[#009A60] text-xs font-extrabold flex items-center justify-center shrink-0">
+                                {getClubInitials(clubTitle)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-[13px] font-bold text-[#0F172A] truncate leading-snug">
+                                  {clubTitle}
+                                </p>
+                                <p className="text-[11px] font-medium text-[#94A3B8] truncate mt-0.5">
+                                  {subContext} · {timeLabel}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-sm font-extrabold text-[#0F172A] shrink-0">
+                              {formatCurrency(w.amount).replace(/\.00$/, "")}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Total to process */}
+                    <div className="flex items-center justify-between px-0.5 mb-3.5">
+                      <span className="text-xs font-medium text-[#64748B]">
+                        Total to process
+                      </span>
+                      <span className="text-xs font-extrabold text-[#0F172A]">
+                        {formatCurrency(totalPendingAmount).replace(/\.00$/, "")}
+                      </span>
+                    </div>
+
+                    {/* Action Button */}
+                    <button
+                      type="button"
+                      onClick={handleTakePayoutAction}
+                      className="w-full py-3 bg-[#009A60] hover:bg-[#008754] text-white font-bold text-xs sm:text-[13px] rounded-xl transition-all shadow-md shadow-[#009A60]/20 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                    >
+                      <span>Review &amp; process payouts</span>
+                      <i className="fa-solid fa-arrow-right text-xs" />
+                    </button>
                   </div>
-                  <p className="text-xs font-medium text-zinc-800">No notifications</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    You're all caught up! Real-time alerts will appear here.
-                  </p>
                 </div>
-              ) : (
-                displayedNotifications.map((notif) => {
-                  const isFriend = (notif.type as string) === "FRIEND_REQUEST" || (notif as any).data?.type === "FRIEND_REQUEST";
-                  return (
-                  <div
-                    key={notif.id}
-                    onClick={() => handleNotificationClick(notif)}
-                    className={cn(
-                      "p-3.5 flex items-start gap-3 transition-colors cursor-pointer hover:bg-slate-50/80 text-left",
-                      !notif.isRead && "bg-emerald-50/30"
-                    )}
-                  >
-                    {getNotificationIcon(notif.type)}
-                    <div className={cn("flex-1 min-w-0 transition-opacity duration-200", notif.isRead && !isFriend && "opacity-60")}>
-                      <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <p
-                          className={cn(
-                            "text-xs leading-snug truncate",
-                            !notif.isRead ? "font-semibold text-zinc-900" : "font-medium text-zinc-800"
-                          )}
-                        >
-                          {notif.title}
-                        </p>
-                        <span className="text-[10px] text-zinc-400 whitespace-nowrap shrink-0">
-                          {formatTimestamp(notif.createdAt)}
-                        </span>
+              )}
+
+              {/* Notifications List Content */}
+              {(displayedNotifications.length > 0 || (!isSuperAdmin || pendingWithdrawals.length === 0)) && (
+                <div className={cn("max-h-[300px] overflow-y-auto divide-y divide-[#E1EFE5]/60", isSuperAdmin && pendingWithdrawals.length > 0 && displayedNotifications.length > 0 && "border-t border-[#E1EFE5]")}>
+                  {displayedNotifications.length === 0 && pendingWithdrawals.length === 0 ? (
+                    <div className="py-12 px-4 text-center">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center mx-auto mb-2.5">
+                        <SolidBell className="w-5 h-5" />
                       </div>
-                      <p className="text-[11px] text-zinc-600 leading-normal line-clamp-2">
-                        {notif.body}
+                      <p className="text-xs font-bold text-[#0F172A]">No notifications</p>
+                      <p className="text-[11px] font-medium text-[#94A3B8] mt-0.5">
+                        You&apos;re all caught up! Real-time alerts will appear here.
                       </p>
                     </div>
-                    {!notif.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-[#15803D] shrink-0 mt-1.5" />
-                    )}
-                  </div>
-                );
-              })
+                  ) : (
+                    displayedNotifications.map((notif) => {
+                      const isFriend = (notif.type as string) === "FRIEND_REQUEST" || (notif as any).data?.type === "FRIEND_REQUEST";
+                      return (
+                        <div
+                          key={notif.id}
+                          onClick={() => handleNotificationClick(notif)}
+                          className={cn(
+                            "p-3.5 flex items-start gap-3 transition-colors cursor-pointer hover:bg-[#F8FBF9] text-left",
+                            !notif.isRead && "bg-[#F5FAF6]"
+                          )}
+                        >
+                          {getNotificationIcon(notif.type)}
+                          <div className={cn("flex-1 min-w-0 transition-opacity duration-200", notif.isRead && !isFriend && "opacity-60")}>
+                            <div className="flex items-center justify-between gap-1 mb-0.5">
+                              <p
+                                className={cn(
+                                  "text-xs leading-snug truncate",
+                                  !notif.isRead ? "font-bold text-[#0F172A]" : "font-semibold text-[#64748B]"
+                                )}
+                              >
+                                {notif.title}
+                              </p>
+                              <span className="text-[10px] font-medium text-[#94A3B8] whitespace-nowrap shrink-0">
+                                {formatTimestamp(notif.createdAt)}
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-medium text-[#64748B] leading-normal line-clamp-2">
+                              {notif.body}
+                            </p>
+                          </div>
+                          {!notif.isRead && (
+                            <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0 mt-1.5" />
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               )}
-            </div>
+            </>
+          )}
 
-            {/* Footer View All Link with signature off-green styling */}
-            <div className="border-t border-[#e1efe5] bg-[#f5faf6] p-2 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  router.push(notificationsUrl);
-                }}
-                className="w-full py-2 text-xs font-semibold text-[#15803D] hover:text-[#166534] hover:bg-[#eaf4ed] rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                View all notifications
-                <ExternalLink className="w-3.5 h-3.5 text-[#15803D]" />
-              </button>
-            </div>
+          {/* Footer View All Link */}
+          <div className="border-t border-[#E1EFE5] bg-white px-4 py-3 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                router.push(notificationsUrl);
+              }}
+              className="w-full py-1.5 text-xs font-bold text-[#009A60] hover:text-[#008754] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>View all notifications</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#009A60]" />
+            </button>
           </div>
-        )}
+        </div>
+      )}
     </div>
   );
 }

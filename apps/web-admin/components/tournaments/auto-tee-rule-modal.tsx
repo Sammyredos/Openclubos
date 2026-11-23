@@ -27,21 +27,21 @@ const RULES = [
     value: "RANDOM",
     label: "Random Grouping",
     desc: "Mixes all players randomly. Great for fun and social games.",
-    icon: Shuffle,
+    iconClass: "fa-solid fa-shuffle",
     day2Only: false,
   },
   {
     value: "CATEGORY_RANDOM",
     label: "Category Balanced",
     desc: "Evenly spreads top players and amateurs across flights so every group has a fair, balanced mix of skill levels.",
-    icon: Scale,
+    iconClass: "fa-solid fa-scale-balanced",
     day2Only: false,
   },
   {
     value: "LEADERBOARD_REVERSE_GROSS",
     label: "Leaderboard Reversed",
     desc: "Leaders tee off last: best performers from previous rounds play in the final flights so the champions finish last.",
-    icon: ArrowUpDown,
+    iconClass: "fa-solid fa-arrow-up-wide-short",
     day2Only: true,
   },
 ] as const;
@@ -111,7 +111,7 @@ export function AutoTeeRuleModal({
             {/* Inner Header */}
             <div className="flex items-center gap-3.5 pb-4 border-b border-[#E1EFE5]">
               <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-5 h-5" />
+                <i className="fa-solid fa-sliders text-base" />
               </div>
               <div className="min-w-0">
                 <h4 className="text-sm font-extrabold text-[#0F172A] tracking-tight">
@@ -126,7 +126,6 @@ export function AutoTeeRuleModal({
             {/* Rule Option Cards */}
             <div className="space-y-3">
               {RULES.map((rule) => {
-                const Icon = rule.icon;
                 const isDisabled = rule.day2Only && selectedDay === 1;
                 const isSelected = selectedRule === rule.value && !isDisabled;
 
@@ -155,7 +154,7 @@ export function AutoTeeRuleModal({
                           : "bg-[#E8F5ED] text-[#009A60]"
                       )}
                     >
-                      <Icon className="w-5 h-5" />
+                      <i className={cn(rule.iconClass, "text-base")} />
                     </div>
 
                     <div className="min-w-0 flex-1 pr-6">
@@ -177,7 +176,7 @@ export function AutoTeeRuleModal({
                                 : "bg-[#E8F5ED] text-[#009A60]"
                             )}
                           >
-                            <Lock className="w-2.5 h-2.5" />
+                            <i className="fa-solid fa-lock text-[9px]" />
                             DAY 2+ ONLY
                           </span>
                         )}
@@ -194,7 +193,7 @@ export function AutoTeeRuleModal({
 
                     {isSelected && (
                       <div className="absolute top-4 right-4">
-                        <CheckCircle2 className="w-5 h-5 text-[#009A60]" />
+                        <i className="fa-solid fa-circle-check text-lg text-[#009A60]" />
                       </div>
                     )}
                   </button>
@@ -204,9 +203,7 @@ export function AutoTeeRuleModal({
 
             {/* Helper Callout */}
             <div className="flex items-center gap-2 pt-1">
-              <span className="w-4 h-4 rounded-full bg-[#009A60] text-white inline-flex items-center justify-center text-[10px] font-extrabold shrink-0">
-                i
-              </span>
+              <i className="fa-solid fa-circle-info text-sm text-[#009A60] shrink-0" />
               <p className="text-xs font-semibold text-[#64748B]">
                 {activeRuleObj
                   ? `${activeRuleObj.label} selected. Click Confirm Selection to generate flights.`
@@ -236,7 +233,7 @@ export function AutoTeeRuleModal({
                 : "bg-[#009A60] hover:bg-[#008754] text-white shadow-lg shadow-[#009A60]/25 cursor-pointer"
             )}
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <i className="fa-solid fa-circle-check text-xs" />
             <span>{isLoading ? "Processing..." : "Confirm Selection"}</span>
           </button>
         </div>

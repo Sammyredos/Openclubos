@@ -33,7 +33,7 @@ export function HandicapIneligibleModal({
       title={
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-4 h-4" />
+            <i className="fa-solid fa-shield-halved text-sm" />
           </div>
           <div>
             <h3 className="text-base font-extrabold text-[#0F172A] tracking-tight">Handicap Eligibility Restriction</h3>
@@ -46,7 +46,7 @@ export function HandicapIneligibleModal({
       <div className="space-y-5 p-1 font-sans">
         {/* Prominent Error Highlight Banner */}
         <div className="p-4 rounded-2xl bg-rose-50/80 border border-rose-200/80 flex items-start gap-3.5">
-          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <i className="fa-solid fa-triangle-exclamation text-base text-rose-600 shrink-0 mt-0.5" />
           <div>
             <h4 className="text-sm font-bold text-rose-950">
               {playerName ? `${playerName}'s Handicap Exceeds Limit` : "Handicap Exceeds Maximum Limit"}

@@ -77,8 +77,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PlayerActionDropdown } from "@/components/player-action-dropdown";
 import { HandicapIneligibleModal } from "@/components/handicap-ineligible-modal";
 import { AutoTeeRuleModal } from "@/components/tournaments/auto-tee-rule-modal";
-import { setDynamicTopNav } from "@/lib/breadcrumb-store";
-import { AutoTeeRuleModal } from "@/components/tournaments/auto-tee-rule-modal";
 import {
   cancelTournament,
   deleteTournament,
@@ -153,38 +151,6 @@ function ViewTournamentPageInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTournament, setSelectedTournament] = useState<TournamentRow | null>(null);
-
-  // Sync dynamic breadcrumb & title into TopNav
-  useEffect(() => {
-    if (!selectedTournament?.name) return;
-    const isShotgun = selectedTournament.startType === "SHOTGUN";
-    const tabTitle =
-      activeTab === "players"
-        ? "Registrations"
-        : activeTab === "register"
-        ? "Quick Player Registration"
-        : activeTab === "invite"
-        ? "Invite a Player"
-        : activeTab === "waitlist"
-        ? "Waitlisted Players"
-        : activeTab === "groupings"
-        ? isShotgun
-          ? "Holes & Start Times"
-          : "Flights & Tee Times"
-        : activeTab === "penalize"
-        ? "Committee Actions"
-        : "Registrations";
-
-    setDynamicTopNav({
-      path: pathname,
-      breadcrumbTail: selectedTournament.name,
-      pageTitle: tabTitle,
-    });
-
-    return () => {
-      setDynamicTopNav(null);
-    };
-  }, [pathname, selectedTournament?.name, selectedTournament?.startType, activeTab]);
   const [courseDetails, setCourseDetails] = useState<Course | null>(null);
   const [clubDetails, setClubDetails] = useState<Club | null>(null);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -1542,6 +1508,19 @@ function ViewTournamentPageInner() {
       .finally(() => setMutating(false));
   };
 
+  useEffect(() => {
+    if (selectedTournament?.id && selectedTournament?.name && typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(`openclub_breadcrumb_tournament_${selectedTournament.id}`, selectedTournament.name);
+        window.dispatchEvent(
+          new CustomEvent("openclub:breadcrumb-tournament", {
+            detail: { id: selectedTournament.id, name: selectedTournament.name },
+          })
+        );
+      } catch {}
+    }
+  }, [selectedTournament?.id, selectedTournament?.name]);
+
   const confirmDisqualify = () => {
     if (!actionRegistration) return;
     setIsDisqualifyModalOpen(false);
@@ -2821,7 +2800,7 @@ function ViewTournamentPageInner() {
                         <div className="absolute inset-0 flex justify-center items-center pointer-events-none z-0">
                           <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-5 py-2 shadow-xs pointer-events-auto">
                             <div className="p-1 rounded-lg">
-                              <Calendar className="w-4 h-4 text-[#009A60]" />
+                              <i className="fa-solid fa-calendar-days text-sm text-[#009A60]" />
                             </div>
                             <span className="text-[#009A60] text-xs font-semibold tracking-wide capitalize">{selectedTournament?.startType === 'SHOTGUN' ? 'Holes & Start Times' : 'Flights & Tee Times'} For</span>
                             <span className="text-[#0F172A] text-xs font-bold tracking-wide bg-white px-2.5 py-0.5 rounded-lg border border-[#E1EFE5] flex items-center gap-1.5">
@@ -2850,7 +2829,7 @@ function ViewTournamentPageInner() {
 
                       {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
                         <div className="bg-amber-50/70 border-b border-amber-200 p-4 flex items-center gap-3 text-amber-800">
-                          <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                          <i className="fa-solid fa-lock text-xs shrink-0 text-amber-600" />
                           <p className="text-xs font-semibold">
                             Day {selectedDay} is locked. Groupings can no longer be modified.
                           </p>
@@ -2865,7 +2844,7 @@ function ViewTournamentPageInner() {
                               Day {selectedDay} Flights
                             </h3>
                             <span className="text-[10px] font-bold text-[#64748B] bg-white px-2.5 py-1 rounded-full border border-[#E1EFE5] shadow-xs flex items-center gap-1.5">
-                              <Calendar className="w-3 h-3 text-[#009A60]" />
+                              <i className="fa-solid fa-calendar-days text-[11px] text-[#009A60]" />
                               {getTournamentDays()} Day Tournament
                             </span>
                           </div>
@@ -3142,7 +3121,7 @@ function ViewTournamentPageInner() {
                                           <div className="p-5 flex items-start justify-between bg-[#009A60] rounded-t-2xl border-b border-[#008754]">
                                             <div className="flex items-start gap-4 min-w-0">
                                               <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[#008754] text-white">
-                                                <Flag className="w-5 h-5" />
+                                                <i className="fa-solid fa-flag text-sm" />
                                               </div>
                                               <div className="min-w-0 mt-0.5">
                                                 {editingGroupNameId === group.id ? (
@@ -3162,7 +3141,7 @@ function ViewTournamentPageInner() {
                                                   </h3>
                                                 )}
                                                 <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5 font-medium">
-                                                  <Clock className="w-3.5 h-3.5 text-emerald-200" />
+                                                  <i className="fa-solid fa-clock text-xs text-emerald-200" />
                                                   {group.startTime ? group.startTime.substring(11, 16) : "TBD"}
                                                 </p>
                                               </div>

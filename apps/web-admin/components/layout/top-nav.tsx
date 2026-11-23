@@ -2,11 +2,17 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Search, ArrowUpRight, Bell } from "lucide-react";
+import { Search, ArrowUpRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { getClubWallet } from "@/lib/api/withdrawals";
+import { getTournament } from "@/lib/api/tournaments";
+
+type BreadcrumbSegment = {
+  label: string;
+  href?: string;
+};
 
 export function TopNav() {
   const { user } = useAuth();
@@ -17,6 +23,7 @@ export function TopNav() {
   const showWithdrawButton = isOrganizer && isDashboard;
 
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [dynamicTournamentName, setDynamicTournamentName] = useState<string | null>(null);
 
   useEffect(() => {
     if (showWithdrawButton) {
@@ -31,134 +38,230 @@ export function TopNav() {
     }
   }, [showWithdrawButton, user?.clubId]);
 
+  // Resolve tournament ID from pathname for dynamic breadcrumb (e.g. ADMIN / TOURNAMENTS / CLUB 19 TOURNAMENT 2)
+  useEffect(() => {
+    const match = pathname.match(/^\/(?:super-admin|organizer-admin)\/(?:tournaments|leaderboard)\/([^/]+)/);
+    const entityId = match?.[1];
+
+    if (!entityId || entityId === "create") {
+      setDynamicTournamentName(null);
+      return;
+    }
+
+    const cacheKey = `openclub_breadcrumb_tournament_${entityId}`;
+    const cached = typeof window !== "undefined" ? sessionStorage.getItem(cacheKey) : null;
+    if (cached) {
+      setDynamicTournamentName(cached);
+    }
+
+    let cancelled = false;
+    getTournament(entityId)
+      .then((t) => {
+        if (!cancelled && t?.name) {
+          setDynamicTournamentName(t.name);
+          try {
+            sessionStorage.setItem(cacheKey, t.name);
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
+    const handleCustomBreadcrumb = (e: Event) => {
+      const detail = (e as CustomEvent<{ id?: string; name?: string }>).detail;
+      if (detail?.id === entityId && detail?.name) {
+        setDynamicTournamentName(detail.name);
+        try {
+          sessionStorage.setItem(cacheKey, detail.name);
+        } catch {}
+      }
+    };
+
+    window.addEventListener("openclub:breadcrumb-tournament", handleCustomBreadcrumb);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("openclub:breadcrumb-tournament", handleCustomBreadcrumb);
+    };
+  }, [pathname]);
+
   const hasFunds = (walletBalance ?? 0) > 0;
 
-  const { breadcrumb, pageTitle } = (() => {
+  const { segments, pageTitle } = (() => {
     if (pathname.startsWith("/organizer-admin")) {
+      const root: BreadcrumbSegment = { label: "ORGANIZER", href: "/organizer-admin/dashboard" };
       if (pathname === "/organizer-admin/dashboard") {
-        return { breadcrumb: "ORGANIZER / OVERVIEW", pageTitle: "Dashboard" };
+        return { segments: [root, { label: "OVERVIEW" }], pageTitle: "Dashboard" };
       }
       if (pathname === "/organizer-admin/users") {
-        return { breadcrumb: "ORGANIZER / USERS", pageTitle: "Users" };
+        return { segments: [root, { label: "USERS" }], pageTitle: "Users" };
       }
       if (pathname.startsWith("/organizer-admin/users/")) {
-        return { breadcrumb: "ORGANIZER / USERS", pageTitle: "User Details" };
+        return {
+          segments: [root, { label: "USERS", href: "/organizer-admin/users" }, { label: "DETAILS" }],
+          pageTitle: "User Details",
+        };
       }
       if (pathname === "/organizer-admin/tournaments") {
-        return { breadcrumb: "ORGANIZER / TOURNAMENTS", pageTitle: "Tournaments" };
+        return { segments: [root, { label: "TOURNAMENTS" }], pageTitle: "Tournaments" };
+      }
+      if (pathname === "/organizer-admin/tournaments/create") {
+        return {
+          segments: [root, { label: "TOURNAMENTS", href: "/organizer-admin/tournaments" }, { label: "CREATE" }],
+          pageTitle: "Create Tournament",
+        };
+      }
+      if (pathname.startsWith("/organizer-admin/tournaments/") && pathname.endsWith("/edit")) {
+        const items: BreadcrumbSegment[] = [root, { label: "TOURNAMENTS", href: "/organizer-admin/tournaments" }];
+        if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+        items.push({ label: "EDIT" });
+        return { segments: items, pageTitle: "Edit Tournament" };
       }
       if (pathname.startsWith("/organizer-admin/tournaments/")) {
-        return { breadcrumb: "ORGANIZER / TOURNAMENTS", pageTitle: "Registrations" };
+        const items: BreadcrumbSegment[] = [root, { label: "TOURNAMENTS", href: "/organizer-admin/tournaments" }];
+        if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+        return { segments: items, pageTitle: "Registrations" };
       }
       if (pathname === "/organizer-admin/leaderboard") {
-        return { breadcrumb: "ORGANIZER / LEADERBOARD", pageTitle: "Leaderboard" };
+        return { segments: [root, { label: "LEADERBOARD" }], pageTitle: "Leaderboard" };
       }
       if (pathname.startsWith("/organizer-admin/leaderboard/")) {
-        return { breadcrumb: "ORGANIZER / LEADERBOARD", pageTitle: "Tournament Leaderboard" };
+        const items: BreadcrumbSegment[] = [root, { label: "LEADERBOARD", href: "/organizer-admin/leaderboard" }];
+        if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+        return { segments: items, pageTitle: "Tournament Leaderboard" };
       }
       if (pathname === "/organizer-admin/payments/withdrawals") {
-        return { breadcrumb: "ORGANIZER / PAYMENTS", pageTitle: "Withdrawals" };
+        return { segments: [root, { label: "PAYMENTS", href: "/organizer-admin/payments" }, { label: "WITHDRAWALS" }], pageTitle: "Withdrawals" };
       }
       if (pathname === "/organizer-admin/payments/transactions") {
-        return { breadcrumb: "ORGANIZER / PAYMENTS", pageTitle: "Transactions" };
+        return { segments: [root, { label: "PAYMENTS", href: "/organizer-admin/payments" }, { label: "TRANSACTIONS" }], pageTitle: "Transactions" };
       }
       if (pathname === "/organizer-admin/payments" || pathname.startsWith("/organizer-admin/payments/")) {
-        return { breadcrumb: "ORGANIZER / PAYMENTS", pageTitle: "Payments" };
+        return { segments: [root, { label: "PAYMENTS" }], pageTitle: "Payments" };
       }
       if (pathname === "/organizer-admin/reports") {
-        return { breadcrumb: "ORGANIZER / REPORTS", pageTitle: "Reports" };
+        return { segments: [root, { label: "REPORTS" }], pageTitle: "Reports" };
       }
       if (pathname === "/organizer-admin/handicaps") {
-        return { breadcrumb: "ORGANIZER / HANDICAPS", pageTitle: "Handicaps" };
+        return { segments: [root, { label: "HANDICAPS" }], pageTitle: "Handicaps" };
       }
       if (pathname === "/organizer-admin/notifications") {
-        return { breadcrumb: "ORGANIZER / NOTIFICATIONS", pageTitle: "Notifications" };
+        return { segments: [root, { label: "NOTIFICATIONS" }], pageTitle: "Notifications" };
       }
       if (pathname === "/organizer-admin/settings") {
-        return { breadcrumb: "ORGANIZER / SETTINGS", pageTitle: "Settings" };
+        return { segments: [root, { label: "SETTINGS" }], pageTitle: "Settings" };
       }
-      return { breadcrumb: "ORGANIZER / OVERVIEW", pageTitle: "Dashboard" };
+      return { segments: [root, { label: "OVERVIEW" }], pageTitle: "Dashboard" };
     }
 
+    const adminRoot: BreadcrumbSegment = { label: "ADMIN", href: "/super-admin/dashboard" };
     if (pathname === "/" || pathname === "/super-admin/dashboard") {
-      return { breadcrumb: "ADMIN / OVERVIEW", pageTitle: "Dashboard" };
+      return { segments: [adminRoot, { label: "OVERVIEW" }], pageTitle: "Dashboard" };
     }
     if (pathname === "/super-admin/users/players/reports") {
-      return { breadcrumb: "ADMIN / USERS", pageTitle: "Player Reports" };
+      return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "PLAYER REPORTS" }], pageTitle: "Player Reports" };
     }
     if (pathname === "/super-admin/users/players") {
-      return { breadcrumb: "ADMIN / USERS", pageTitle: "Players" };
+      return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "PLAYERS" }], pageTitle: "Players" };
     }
     if (pathname === "/super-admin/users/organizers") {
-      return { breadcrumb: "ADMIN / USERS", pageTitle: "Organizers" };
+      return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "ORGANIZERS" }], pageTitle: "Organizers" };
     }
     if (pathname === "/super-admin/users") {
-      return { breadcrumb: "ADMIN / USERS", pageTitle: "Users" };
+      return { segments: [adminRoot, { label: "USERS" }], pageTitle: "Users" };
     }
     if (pathname.startsWith("/super-admin/users/")) {
-      return { breadcrumb: "ADMIN / USERS", pageTitle: "User Details" };
+      return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "DETAILS" }], pageTitle: "User Details" };
     }
     if (pathname === "/super-admin/golf-courses") {
-      return { breadcrumb: "CATALOGUE / GOLF COURSES", pageTitle: "Golf Courses" };
+      return { segments: [{ label: "CATALOGUE", href: "/super-admin/golf-courses" }, { label: "GOLF COURSES" }], pageTitle: "Golf Courses" };
     }
     if (pathname.startsWith("/super-admin/golf-courses/")) {
-      return { breadcrumb: "CATALOGUE / GOLF COURSES", pageTitle: "Course Details" };
+      return { segments: [{ label: "CATALOGUE", href: "/super-admin/golf-courses" }, { label: "GOLF COURSES", href: "/super-admin/golf-courses" }, { label: "DETAILS" }], pageTitle: "Course Details" };
     }
     if (pathname === "/super-admin/subscriptions/plans") {
-      return { breadcrumb: "ADMIN / SUBSCRIPTIONS", pageTitle: "Subscription Plans" };
+      return { segments: [adminRoot, { label: "SUBSCRIPTIONS", href: "/super-admin/subscriptions" }, { label: "PLANS" }], pageTitle: "Subscription Plans" };
     }
     if (pathname === "/super-admin/subscriptions/organizers") {
-      return { breadcrumb: "ADMIN / SUBSCRIPTIONS", pageTitle: "Subscribed Organizers" };
+      return { segments: [adminRoot, { label: "SUBSCRIPTIONS", href: "/super-admin/subscriptions" }, { label: "ORGANIZERS" }], pageTitle: "Subscribed Organizers" };
     }
     if (pathname === "/super-admin/subscriptions/players") {
-      return { breadcrumb: "ADMIN / SUBSCRIPTIONS", pageTitle: "Subscribed Players" };
+      return { segments: [adminRoot, { label: "SUBSCRIPTIONS", href: "/super-admin/subscriptions" }, { label: "PLAYERS" }], pageTitle: "Subscribed Players" };
     }
     if (pathname === "/super-admin/subscriptions") {
-      return { breadcrumb: "ADMIN / SUBSCRIPTIONS", pageTitle: "Subscriptions" };
+      return { segments: [adminRoot, { label: "SUBSCRIPTIONS" }], pageTitle: "Subscriptions" };
     }
     if (pathname === "/super-admin/tournaments") {
-      return { breadcrumb: "ADMIN / TOURNAMENTS", pageTitle: "Tournaments" };
+      return { segments: [adminRoot, { label: "TOURNAMENTS" }], pageTitle: "Tournaments" };
+    }
+    if (pathname === "/super-admin/tournaments/create") {
+      return {
+        segments: [adminRoot, { label: "TOURNAMENTS", href: "/super-admin/tournaments" }, { label: "CREATE" }],
+        pageTitle: "Create Tournament",
+      };
+    }
+    if (pathname.startsWith("/super-admin/tournaments/") && pathname.endsWith("/edit")) {
+      const items: BreadcrumbSegment[] = [adminRoot, { label: "TOURNAMENTS", href: "/super-admin/tournaments" }];
+      if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+      items.push({ label: "EDIT" });
+      return { segments: items, pageTitle: "Edit Tournament" };
     }
     if (pathname.startsWith("/super-admin/tournaments/")) {
-      return { breadcrumb: "ADMIN / TOURNAMENTS", pageTitle: "Registrations" };
+      const items: BreadcrumbSegment[] = [adminRoot, { label: "TOURNAMENTS", href: "/super-admin/tournaments" }];
+      if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+      return { segments: items, pageTitle: "Registrations" };
     }
     if (pathname === "/super-admin/leaderboard") {
-      return { breadcrumb: "ADMIN / LEADERBOARD", pageTitle: "Leaderboard" };
+      return { segments: [adminRoot, { label: "LEADERBOARD" }], pageTitle: "Leaderboard" };
     }
     if (pathname.startsWith("/super-admin/leaderboard/")) {
-      return { breadcrumb: "ADMIN / LEADERBOARD", pageTitle: "Tournament Leaderboard" };
+      const items: BreadcrumbSegment[] = [adminRoot, { label: "LEADERBOARD", href: "/super-admin/leaderboard" }];
+      if (dynamicTournamentName) items.push({ label: dynamicTournamentName.toUpperCase() });
+      return { segments: items, pageTitle: "Tournament Leaderboard" };
     }
     if (pathname === "/super-admin/payments/withdrawals") {
-      return { breadcrumb: "ADMIN / PAYMENTS", pageTitle: "Withdrawals" };
+      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "WITHDRAWALS" }], pageTitle: "Withdrawals" };
     }
     if (pathname === "/super-admin/payments/transactions") {
-      return { breadcrumb: "ADMIN / PAYMENTS", pageTitle: "Transactions" };
+      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "TRANSACTIONS" }], pageTitle: "Transactions" };
     }
     if (pathname === "/super-admin/payments") {
-      return { breadcrumb: "ADMIN / PAYMENTS", pageTitle: "Payments" };
+      return { segments: [adminRoot, { label: "PAYMENTS" }], pageTitle: "Payments" };
     }
     if (pathname === "/super-admin/analytics") {
-      return { breadcrumb: "ADMIN / ANALYTICS", pageTitle: "Analytics" };
+      return { segments: [adminRoot, { label: "ANALYTICS" }], pageTitle: "Analytics" };
     }
     if (pathname === "/super-admin/notifications") {
-      return { breadcrumb: "ADMIN / NOTIFICATIONS", pageTitle: "Notifications" };
+      return { segments: [adminRoot, { label: "NOTIFICATIONS" }], pageTitle: "Notifications" };
     }
     if (pathname === "/super-admin/system") {
-      return { breadcrumb: "PLATFORM / SYSTEM", pageTitle: "System" };
+      return { segments: [{ label: "PLATFORM", href: "/super-admin/system" }, { label: "SYSTEM" }], pageTitle: "System" };
     }
     if (pathname === "/super-admin/settings") {
-      return { breadcrumb: "PLATFORM / SETTINGS", pageTitle: "Settings" };
+      return { segments: [{ label: "PLATFORM", href: "/super-admin/settings" }, { label: "SETTINGS" }], pageTitle: "Settings" };
     }
 
-    return { breadcrumb: "ADMIN / OVERVIEW", pageTitle: "Dashboard" };
+    return { segments: [adminRoot, { label: "OVERVIEW" }], pageTitle: "Dashboard" };
   })();
 
   return (
     <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-[#E1EFE5] h-20 px-6 lg:px-10 flex items-center justify-between shrink-0 select-none">
-      <div className="flex flex-col">
-        <div className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-0.5">
-          {breadcrumb}
-        </div>
+      <div className="flex flex-col min-w-0">
+        <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-0.5">
+          {segments.map((seg, idx) => (
+            <span key={idx} className="inline-flex items-center gap-1.5 min-w-0">
+              {idx > 0 && <span className="text-[#94A3B8]/80">/</span>}
+              {seg.href && idx < segments.length - 1 ? (
+                <Link
+                  href={seg.href}
+                  className="text-[#94A3B8] hover:text-[#009A60] transition-colors no-underline truncate max-w-[240px]"
+                >
+                  {seg.label}
+                </Link>
+              ) : (
+                <span className="text-[#94A3B8] truncate max-w-[280px]">{seg.label}</span>
+              )}
+            </span>
+          ))}
+        </nav>
         <h1 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
           {pageTitle}
         </h1>

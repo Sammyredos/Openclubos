@@ -1552,6 +1552,19 @@ function ViewTournamentPageInner() {
       .finally(() => setMutating(false));
   };
 
+  useEffect(() => {
+    if (selectedTournament?.id && selectedTournament?.name && typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(`openclub_breadcrumb_tournament_${selectedTournament.id}`, selectedTournament.name);
+        window.dispatchEvent(
+          new CustomEvent("openclub:breadcrumb-tournament", {
+            detail: { id: selectedTournament.id, name: selectedTournament.name },
+          })
+        );
+      } catch {}
+    }
+  }, [selectedTournament?.id, selectedTournament?.name]);
+
   const confirmDisqualify = () => {
     if (!actionRegistration) return;
     setIsDisqualifyModalOpen(false);
@@ -1728,10 +1741,10 @@ function ViewTournamentPageInner() {
               href="/super-admin/tournaments"
               className="w-10 h-10 shrink-0 border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all shadow-xs"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <i className="fa-solid fa-arrow-left text-xs" />
             </NextLink>
             <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-              <Flag className="w-5 h-5 text-[#009A60]" />
+              <i className="fa-solid fa-flag text-[#009A60] text-sm" />
             </div>
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-3">
@@ -1757,17 +1770,17 @@ function ViewTournamentPageInner() {
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#64748B]">
                 <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <i className="fa-solid fa-location-dot text-[#94A3B8] text-xs" />
                   {selectedTournament.clubName || courseDetails?.name || "Golf Course"}
                 </span>
                 <span className="text-[#94A3B8]">•</span>
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <i className="fa-solid fa-calendar-days text-[#94A3B8] text-xs" />
                   {selectedTournament.dates}
                 </span>
                 <span className="text-[#94A3B8]">•</span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] border border-[#E1EFE5] uppercase tracking-wide flex items-center gap-1">
-                  <Globe className="w-3 h-3 text-[#009A60]" />
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] border border-[#E1EFE5] uppercase tracking-wide flex items-center gap-1.5">
+                  <i className="fa-solid fa-globe text-[#009A60] text-[10px]" />
                   {selectedTournament.visibility}
                 </span>
               </div>
@@ -1792,7 +1805,7 @@ function ViewTournamentPageInner() {
                 disabled={mutating}
                 className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
+                <i className="fa-solid fa-paper-plane text-xs" />
                 Publish Now
               </Button>
             )}
@@ -1801,7 +1814,7 @@ function ViewTournamentPageInner() {
               onClick={handleExportCSV}
               className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <i className="fa-solid fa-download text-xs" />
               Export
             </button>
 
@@ -1814,7 +1827,7 @@ function ViewTournamentPageInner() {
               }}
               className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer"
             >
-              <Link className="w-3.5 h-3.5" />
+              <i className="fa-solid fa-link text-xs" />
               Copy Tournament Link
             </button>
           </div>
@@ -1949,7 +1962,7 @@ function ViewTournamentPageInner() {
                   onClick={() => setActiveTab("waitlist")}
                   className="border border-[#E1EFE5] bg-white rounded-xl text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] px-4 py-2.5 flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                 >
-                  <Clock className="w-3.5 h-3.5 text-[#009A60]" />
+                  <i className="fa-solid fa-clock text-[#009A60] text-xs" />
                   <span>Waitlist Queue</span>
                   {pendingWaitlistTotal > 0 && (
                     <span className="w-5 h-5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-bold flex items-center justify-center">
@@ -1964,7 +1977,7 @@ function ViewTournamentPageInner() {
                   className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-xs font-bold px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   title={selectedTournament.statusKey === "COMPLETED" ? "Tournament is completed" : undefined}
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <i className="fa-solid fa-user-plus text-xs" />
                   <span>Invite Player</span>
                 </button>
               </div>
@@ -3021,7 +3034,7 @@ function ViewTournamentPageInner() {
                     <div className="absolute inset-0 flex justify-center items-center pointer-events-none z-0">
                       <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-5 py-2 shadow-xs pointer-events-auto">
                         <div className="p-1 rounded-lg">
-                          <Calendar className="w-4 h-4 text-[#009A60]" />
+                          <i className="fa-solid fa-calendar-days text-sm text-[#009A60]" />
                         </div>
                         <span className="text-[#009A60] text-xs font-semibold tracking-wide capitalize">{selectedTournament?.startType === 'SHOTGUN' ? 'Holes & Start Times' : 'Flights & Tee Times'} For</span>
                         <span className="text-[#0F172A] text-xs font-bold tracking-wide bg-white px-2.5 py-0.5 rounded-lg border border-[#E1EFE5] flex items-center gap-1.5">
@@ -3050,7 +3063,7 @@ function ViewTournamentPageInner() {
 
                   {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
                     <div className="bg-amber-50/70 border-b border-amber-200 p-4 flex items-center gap-3 text-amber-800">
-                      <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                      <i className="fa-solid fa-lock text-xs shrink-0 text-amber-600" />
                       <p className="text-xs font-semibold">
                         Day {selectedDay} is locked. Groupings can no longer be modified.
                       </p>
@@ -3065,7 +3078,7 @@ function ViewTournamentPageInner() {
                           Day {selectedDay} Flights
                         </h3>
                         <span className="text-[10px] font-bold text-[#64748B] bg-white px-2.5 py-1 rounded-full border border-[#E1EFE5] shadow-xs flex items-center gap-1.5">
-                          <Calendar className="w-3 h-3 text-[#009A60]" />
+                          <i className="fa-solid fa-calendar-days text-[11px] text-[#009A60]" />
                           {getTournamentDays()} Day Tournament
                         </span>
                       </div>
@@ -3085,7 +3098,7 @@ function ViewTournamentPageInner() {
                         }
                         className="bg-white border border-[#E1EFE5] text-[#0F172A] hover:bg-slate-50 rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <Users className="w-3.5 h-3.5 text-[#009A60]" />}
+                        {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <i className="fa-solid fa-users text-xs text-[#009A60]" />}
                         <span>Manually Tee Players</span>
                       </button>
 
@@ -3100,7 +3113,7 @@ function ViewTournamentPageInner() {
                         onClick={() => setIsGroupingRulesModalOpen(true)}
                         className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Sparkles className="w-3.5 h-3.5" />}
+                        {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <i className="fa-solid fa-wand-magic-sparkles text-xs text-white" />}
                         <span>Auto Tee Players</span>
                       </button>
 
@@ -3110,7 +3123,7 @@ function ViewTournamentPageInner() {
                         disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
                         className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-xs font-bold gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <RefreshCcw className="w-3.5 h-3.5" />
+                        <i className="fa-solid fa-rotate-left text-xs" />
                         <span>Reset All</span>
                       </button>
 
@@ -3342,7 +3355,7 @@ function ViewTournamentPageInner() {
                                       <div className="p-5 flex items-start justify-between bg-[#009A60] rounded-t-2xl border-b border-[#008754]">
                                         <div className="flex items-start gap-4 min-w-0">
                                           <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[#008754] text-white">
-                                            <Flag className="w-5 h-5" />
+                                            <i className="fa-solid fa-flag text-sm" />
                                           </div>
                                           <div className="min-w-0 mt-0.5">
                                             {editingGroupNameId === group.id ? (
@@ -3362,7 +3375,7 @@ function ViewTournamentPageInner() {
                                               </h3>
                                             )}
                                             <p className="text-xs text-emerald-100 mt-0.5 flex items-center gap-1.5 font-medium">
-                                              <Clock className="w-3.5 h-3.5 text-emerald-200" />
+                                              <i className="fa-solid fa-clock text-xs text-emerald-200" />
                                               {group.startTime ? group.startTime.substring(11, 16) : "TBD"}
                                             </p>
                                           </div>
