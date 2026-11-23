@@ -76,6 +76,9 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlayerActionDropdown } from "@/components/player-action-dropdown";
 import { HandicapIneligibleModal } from "@/components/handicap-ineligible-modal";
+import { AutoTeeRuleModal } from "@/components/tournaments/auto-tee-rule-modal";
+import { setDynamicTopNav } from "@/lib/breadcrumb-store";
+import { AutoTeeRuleModal } from "@/components/tournaments/auto-tee-rule-modal";
 import {
   cancelTournament,
   deleteTournament,
@@ -150,6 +153,38 @@ function ViewTournamentPageInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTournament, setSelectedTournament] = useState<TournamentRow | null>(null);
+
+  // Sync dynamic breadcrumb & title into TopNav
+  useEffect(() => {
+    if (!selectedTournament?.name) return;
+    const isShotgun = selectedTournament.startType === "SHOTGUN";
+    const tabTitle =
+      activeTab === "players"
+        ? "Registrations"
+        : activeTab === "register"
+        ? "Quick Player Registration"
+        : activeTab === "invite"
+        ? "Invite a Player"
+        : activeTab === "waitlist"
+        ? "Waitlisted Players"
+        : activeTab === "groupings"
+        ? isShotgun
+          ? "Holes & Start Times"
+          : "Flights & Tee Times"
+        : activeTab === "penalize"
+        ? "Committee Actions"
+        : "Registrations";
+
+    setDynamicTopNav({
+      path: pathname,
+      breadcrumbTail: selectedTournament.name,
+      pageTitle: tabTitle,
+    });
+
+    return () => {
+      setDynamicTopNav(null);
+    };
+  }, [pathname, selectedTournament?.name, selectedTournament?.startType, activeTab]);
   const [courseDetails, setCourseDetails] = useState<Course | null>(null);
   const [clubDetails, setClubDetails] = useState<Club | null>(null);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -1672,20 +1707,20 @@ function ViewTournamentPageInner() {
   }
 
   return (
-    <div className="w-full max-w-full font-sans space-y-6">
-      {/* Tournament Header Card containing Details + Horizontal Navigation Bar */}
-      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+    <div className="w-full max-w-full font-sans">
+      {/* Tournament Header Card seamlessly merged with Sticky Navigation Bar */}
+      <div className="bg-white rounded-t-3xl border border-b-0 border-[#E1EFE5]">
         {/* Top Details Row */}
-        <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E1EFE5]">
+        <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start md:items-center gap-4">
             <NextLink
               href="/organizer-admin/tournaments"
               className="w-10 h-10 shrink-0 border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all shadow-xs"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <i className="fa-solid fa-arrow-left text-xs" />
             </NextLink>
             <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-              <Flag className="w-5 h-5 text-[#009A60]" />
+              <i className="fa-solid fa-flag text-sm text-[#009A60]" />
             </div>
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-3">
@@ -1711,17 +1746,17 @@ function ViewTournamentPageInner() {
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#64748B]">
                 <span className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <i className="fa-solid fa-location-dot text-[11px] text-[#94A3B8]" />
                   {selectedTournament.clubName || courseDetails?.name || "Golf Course"}
                 </span>
                 <span className="text-[#94A3B8]">•</span>
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <i className="fa-solid fa-calendar text-[11px] text-[#94A3B8]" />
                   {selectedTournament.dates}
                 </span>
                 <span className="text-[#94A3B8]">•</span>
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] border border-[#E1EFE5] uppercase tracking-wide flex items-center gap-1">
-                  <Globe className="w-3 h-3 text-[#009A60]" />
+                  <i className="fa-solid fa-globe text-[10px] text-[#009A60]" />
                   {selectedTournament.visibility}
                 </span>
               </div>
@@ -1746,7 +1781,7 @@ function ViewTournamentPageInner() {
                 disabled={mutating}
                 className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
+                <i className="fa-solid fa-paper-plane text-xs" />
                 Publish Now
               </Button>
             )}
@@ -1755,7 +1790,7 @@ function ViewTournamentPageInner() {
               onClick={handleExportCSV}
               className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <i className="fa-solid fa-download text-xs" />
               Export
             </button>
 
@@ -1768,16 +1803,16 @@ function ViewTournamentPageInner() {
               }}
               className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer"
             >
-              <Link className="w-3.5 h-3.5" />
+              <i className="fa-solid fa-link text-xs" />
               Copy Tournament Link
             </button>
           </div>
         </div>
       </div>
 
-      {/* 6-Step Navigation Tab Bar (Sticky on vertical scroll) */}
-      <div className="sticky top-20 z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-[#E1EFE5] shadow-xs px-4 sm:px-6">
-        <nav className="flex items-center gap-2 sm:gap-3 overflow-x-auto scrollbar-hide border-b border-[#E1EFE5]/50">
+      {/* 6-Step Navigation Tab Bar (Merged seamlessly & Sticky on vertical scroll) */}
+      <div className="sticky top-20 z-20 bg-white/95 backdrop-blur-xl rounded-b-3xl border border-[#E1EFE5] shadow-xs px-4 sm:px-6 mb-6">
+        <nav className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-hide">
           {TABS.map((tab, index) => {
             const isActive = activeTab === tab.id;
             const isShotgun = selectedTournament?.startType === "SHOTGUN";
@@ -1789,17 +1824,17 @@ function ViewTournamentPageInner() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-3 px-4 py-4 sm:py-5 border-b-[3.5px] text-sm sm:text-[15px] transition-all relative cursor-pointer min-w-max rounded-t-xl",
+                  "flex items-center gap-2 px-3.5 py-3 border-b-[3px] text-xs sm:text-[13px] transition-all relative cursor-pointer min-w-max",
                   isActive
-                    ? "border-[#009A60] text-[#009A60] font-extrabold bg-[#E8F5ED]/50 -mb-[2px]"
-                    : "border-transparent text-[#64748B] hover:text-[#0F172A] hover:bg-slate-50/80 font-bold -mb-[2px]"
+                    ? "border-[#009A60] text-[#009A60] font-extrabold bg-[#E8F5ED]/45"
+                    : "border-transparent text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-bold"
                 )}
               >
                 <span className={cn(
-                  "w-7 h-7 rounded-full flex items-center justify-center text-xs sm:text-[13px] transition-all shrink-0",
+                  "w-5 h-5 rounded-full flex items-center justify-center text-[11px] transition-all shrink-0",
                   isActive
-                    ? "bg-[#009A60] text-white font-extrabold shadow-md shadow-[#009A60]/30"
-                    : "bg-slate-100 text-[#64748B] font-bold border border-slate-200/80"
+                    ? "bg-[#009A60] text-white font-extrabold shadow-xs shadow-[#009A60]/30"
+                    : "bg-slate-100 text-[#64748B] font-bold border border-[#E1EFE5]"
                 )}>
                   {index + 1}
                 </span>
@@ -1817,7 +1852,7 @@ function ViewTournamentPageInner() {
 
       {/* Notice / Alert Banners */}
       {selectedTournament.statusKey === "COMPLETED" && (
-        <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="mb-6 bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-[#009A60] text-white flex items-center justify-center shrink-0">
               <Check className="w-4 h-4 text-white" />
@@ -1835,7 +1870,7 @@ function ViewTournamentPageInner() {
       )}
 
       {selectedTournament.statusKey === "CANCELLED" && (
-        <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="mb-6 bg-rose-50 border border-rose-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center shrink-0">
               <Ban className="w-4 h-4 text-white" />
@@ -1903,7 +1938,7 @@ function ViewTournamentPageInner() {
                   onClick={() => setActiveTab("waitlist")}
                   className="border border-[#E1EFE5] bg-white rounded-xl text-xs font-bold text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] px-4 py-2.5 flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                 >
-                  <Clock className="w-3.5 h-3.5 text-[#009A60]" />
+                  <i className="fa-solid fa-clock text-xs text-[#009A60]" />
                   <span>Waitlist Queue</span>
                   {pendingWaitlistTotal > 0 && (
                     <span className="w-5 h-5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-bold flex items-center justify-center">
@@ -1918,7 +1953,7 @@ function ViewTournamentPageInner() {
                   className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-xs font-bold px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   title={selectedTournament.statusKey === "COMPLETED" ? "Tournament is completed" : undefined}
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <i className="fa-solid fa-user-plus text-xs" />
                   <span>Invite Player</span>
                 </button>
               </div>
@@ -2077,16 +2112,19 @@ function ViewTournamentPageInner() {
 
                             {/* PAYMENT */}
                             <td className="px-6 py-4">
-                              <div>
+                              <div className="flex flex-col items-start gap-1">
                                 <p className="text-sm font-bold text-[#0F172A] whitespace-nowrap">
                                   {selectedTournament.entryFee !== null ? formatNaira(selectedTournament.entryFee) : "Free"}
                                 </p>
-                                <p className={cn(
-                                  "text-xs font-semibold mt-0.5",
-                                  isPaid ? "text-[#009A60]" : "text-rose-500"
+                                <span className={cn(
+                                  "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border",
+                                  isPaid
+                                    ? "bg-[#E8F5ED] text-[#009A60] border-emerald-200/70"
+                                    : "bg-rose-50 text-rose-600 border-rose-200/70"
                                 )}>
+                                  <span className={cn("w-1.5 h-1.5 rounded-full", isPaid ? "bg-[#009A60]" : "bg-rose-500")} />
                                   {isPaid ? "Paid" : "Unpaid"}
-                                </p>
+                                </span>
                               </div>
                             </td>
 
@@ -2144,7 +2182,7 @@ function ViewTournamentPageInner() {
                                   title="View player"
                                   className="w-8 h-8 rounded-full bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center transition-colors shadow-xs cursor-pointer"
                                 >
-                                  <Eye className="w-4 h-4 text-white" />
+                                  <i className="fa-solid fa-eye text-xs text-white" />
                                 </button>
 
                                 {selectedTournament.statusKey !== "CANCELLED" && selectedTournament.statusKey !== "COMPLETED" && (
@@ -2174,7 +2212,7 @@ function ViewTournamentPageInner() {
                                             {markingPaidId === r.id ? (
                                               <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                                             ) : (
-                                              <Wallet className="w-3.5 h-3.5" />
+                                              <i className="fa-solid fa-wallet text-xs text-white" />
                                             )}
                                             <span className="text-[12px] font-bold leading-none whitespace-nowrap">Mark Paid</span>
                                           </button>
@@ -2196,7 +2234,7 @@ function ViewTournamentPageInner() {
                                             )}
                                             title={isUnaccepted ? "Payment Options" : "Payment Options"}
                                           >
-                                            <ChevronDown className="w-3.5 h-3.5" />
+                                            <i className="fa-solid fa-chevron-down text-[10px]" />
                                           </button>
                                           <FloatingMenu
                                             open={activeMarkPaidDropdown === r.id}
@@ -2204,25 +2242,25 @@ function ViewTournamentPageInner() {
                                             onClose={closeMarkPaidDropdown}
                                             placement="bottom-end"
                                           >
-                                            <div className="w-40 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
+                                            <div className="w-44 py-1 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
                                               <button
-                                                className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-lg transition-colors cursor-pointer"
+                                                className="w-full px-3 py-2 flex items-center gap-2.5 text-left text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-xl transition-colors cursor-pointer"
                                                 onClick={() => {
                                                   handleMarkPaid(r.id, "CASH");
                                                   closeMarkPaidDropdown();
                                                 }}
                                               >
-                                                <Banknote className="w-4 h-4 text-[#009A60]" />
+                                                <i className="fa-solid fa-money-bill-wave text-xs text-[#009A60]" />
                                                 Cash Payment
                                               </button>
                                               <button
-                                                className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-lg transition-colors cursor-pointer"
+                                                className="w-full px-3 py-2 flex items-center gap-2.5 text-left text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-xl transition-colors cursor-pointer"
                                                 onClick={() => {
                                                   handleMarkPaid(r.id, "BANK_TRANSFER");
                                                   closeMarkPaidDropdown();
                                                 }}
                                               >
-                                                <Landmark className="w-4 h-4 text-blue-500" />
+                                                <i className="fa-solid fa-building-columns text-xs text-[#009A60]" />
                                                 Bank Transfer
                                               </button>
                                             </div>
@@ -2238,7 +2276,7 @@ function ViewTournamentPageInner() {
                                       title="Remove Player"
                                       className="h-8 w-8 p-0 bg-white rounded-lg border-red-100 text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
                                     >
-                                      <UserMinus className="w-4 h-4" />
+                                      <i className="fa-solid fa-user-minus text-xs" />
                                     </Button>
                                   </>
                                 )}
@@ -2262,7 +2300,7 @@ function ViewTournamentPageInner() {
 
             {/* Pagination Footer */}
             {!registrationsLoading && registrationsFilteredTotal > 0 && (
-              <div className="px-6 py-4 border-t border-[#E1EFE5]/70 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
                 <p className="text-xs font-semibold text-[#64748B]">
                   Showing <span className="font-bold text-[#0F172A]">{(registrationsPage - 1) * registrationsPerPage + 1}–{Math.min(registrationsPage * registrationsPerPage, registrationsFilteredTotal)}</span> of{" "}
                   <span className="font-bold text-[#0F172A]">{formatWithCommas(registrationsFilteredTotal)}</span> registrations
@@ -2694,9 +2732,10 @@ function ViewTournamentPageInner() {
                   </div>
 
                   {/* Pagination Footer */}
-                  <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+                  <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
                     <p className="text-xs font-semibold text-[#64748B]">
-                      Showing {waitlist.length > 0 ? (waitlistPage - 1) * waitlistPerPage + 1 : 0} to {Math.min(waitlistPage * waitlistPerPage, waitlistTotal)} of {waitlistTotal} players
+                      Showing <span className="font-bold text-[#0F172A]">{waitlist.length > 0 ? (waitlistPage - 1) * waitlistPerPage + 1 : 0}–{Math.min(waitlistPage * waitlistPerPage, waitlistTotal)}</span> of{" "}
+                      <span className="font-bold text-[#0F172A]">{formatWithCommas(waitlistTotal)}</span> players
                     </p>
                     <Pagination
                       currentPage={waitlistPage}
@@ -2834,7 +2873,7 @@ function ViewTournamentPageInner() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <button
+                            <button
                             type="button"
                             onClick={() => handleGenerateGroupings('MANUAL_EMPTY')}
                             disabled={
@@ -2846,7 +2885,7 @@ function ViewTournamentPageInner() {
                             }
                             className="bg-white border border-[#E1EFE5] text-[#0F172A] hover:bg-slate-50 rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <Users className="w-3.5 h-3.5 text-[#009A60]" />}
+                            {isManualGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#009A60]" /> : <i className="fa-solid fa-users text-xs text-[#009A60]" />}
                             <span>Manually Tee Players</span>
                           </button>
 
@@ -2861,7 +2900,7 @@ function ViewTournamentPageInner() {
                             onClick={() => setIsGroupingRulesModalOpen(true)}
                             className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-xs font-bold gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Sparkles className="w-3.5 h-3.5" />}
+                            {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <i className="fa-solid fa-wand-magic-sparkles text-xs text-white" />}
                             <span>Auto Tee Players</span>
                           </button>
 
@@ -2871,7 +2910,7 @@ function ViewTournamentPageInner() {
                             disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
                             className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-xs font-bold gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            <RefreshCcw className="w-3.5 h-3.5" />
+                            <i className="fa-solid fa-rotate-left text-xs" />
                             <span>Reset All</span>
                           </button>
 
@@ -2889,9 +2928,9 @@ function ViewTournamentPageInner() {
                             disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
                             className="h-10 px-3.5 gap-1.5 inline-flex items-center justify-center rounded-xl bg-white text-[#0F172A] hover:bg-slate-50 transition-colors border border-[#E1EFE5] shadow-xs shrink-0 relative disabled:opacity-50 disabled:cursor-not-allowed font-bold text-xs cursor-pointer"
                           >
-                            <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
+                            <i className="fa-solid fa-ellipsis text-xs text-[#64748B]" />
                             <span>More</span>
-                            <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+                            <i className="fa-solid fa-chevron-down text-[10px] text-[#64748B]" />
                             {groupingsData && groupingsData.unassigned.length === 0 && groupingsData.groups.length > 0 && (
                               <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -2908,7 +2947,7 @@ function ViewTournamentPageInner() {
                                 setDropdownAnchorEl(null);
                               }}
                               placement="bottom-end"
-                              className="w-48 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden"
+                              className="w-52 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] overflow-hidden"
                             >
                               <div className="p-1.5 flex flex-col gap-0.5">
                                 <button
@@ -2925,9 +2964,9 @@ function ViewTournamentPageInner() {
                                     }
                                   }}
                                   disabled={groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                                  className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-bold cursor-pointer"
                                 >
-                                  <Download className="w-4 h-4 text-slate-500" />
+                                  <i className="fa-solid fa-print text-xs text-[#009A60] w-4 text-center" />
                                   Print Cart Signs
                                 </button>
                                 <button
@@ -2938,12 +2977,12 @@ function ViewTournamentPageInner() {
                                     handlePublishGroupingsEmail();
                                   }}
                                   disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                                  className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-bold cursor-pointer"
                                 >
-                                  <Mail className="w-4 h-4 text-[#15803D]" />
+                                  <i className="fa-solid fa-envelope text-xs text-[#009A60] w-4 text-center" />
                                   Send via Mail
                                   {publishClickCount > 0 && (
-                                    <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
+                                    <span className="ml-auto bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5] px-1.5 py-0.5 rounded-md text-[10px] font-bold">
                                       {publishClickCount}
                                     </span>
                                   )}
@@ -2956,12 +2995,12 @@ function ViewTournamentPageInner() {
                                     handlePublishGroupingsWhatsApp();
                                   }}
                                   disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                                  className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
+                                  className="flex items-center gap-2.5 px-3 py-2 text-xs text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-bold cursor-pointer"
                                 >
-                                  <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                                  <i className="fa-solid fa-comment-dots text-xs text-[#009A60] w-4 text-center" />
                                   Send via WhatsApp
                                   {publishWhatsAppClickCount > 0 && (
-                                    <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
+                                    <span className="ml-auto bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5] px-1.5 py-0.5 rounded-md text-[10px] font-bold">
                                       {publishWhatsAppClickCount}
                                     </span>
                                   )}
@@ -2975,11 +3014,11 @@ function ViewTournamentPageInner() {
                                     setDropdownAnchorEl(null);
                                   }}
                                   className={cn(
-                                    "flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal no-underline hover:no-underline",
+                                    "flex items-center gap-2.5 px-3 py-2 text-xs text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl text-left transition-colors font-bold no-underline hover:no-underline",
                                     (groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length) ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
                                   )}
                                 >
-                                  <MonitorPlay className="w-4 h-4 text-violet-600" />
+                                  <i className="fa-solid fa-tv text-xs text-[#009A60] w-4 text-center" />
                                   Display on TV
                                 </a>
                               </div>
@@ -3218,11 +3257,37 @@ function ViewTournamentPageInner() {
                                                           }}
                                                           disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
                                                           placeholder="Available Space (click to assign)"
-                                                          options={groupingsData.unassigned.map((p: any) => ({
-                                                            value: p.id,
-                                                            label: `${p.user?.firstName} ${p.user?.lastName} (HCP ${p.user?.handicap ?? 0} | ${getGolfCategory(p.user?.handicap) || 'Unknown'} | ${p.user?.gender ? p.user.gender.toUpperCase() : 'N/A'})`
-                                                          }))}
-                                                          triggerClassName="h-10 text-xs bg-[#F4F7F5] hover:bg-white border border-[#E1EFE5] hover:border-[#009A60]/40 text-[#009A60] font-bold placeholder:text-[#009A60] rounded-xl transition-all shadow-2xs"
+                                                          searchPlaceholder="Search unassigned players..."
+                                                          emptyMessage="No unassigned players found"
+                                                          options={groupingsData.unassigned.map((p: any) => {
+                                                            const name = `${p.user?.firstName || ""} ${p.user?.lastName || ""}`.trim() || "Golfer";
+                                                            const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(1) : "0.0";
+                                                            const cat = getGolfCategory(p.user?.handicap) || "Category 1";
+                                                            const gender = p.user?.gender ? p.user.gender.toUpperCase() : undefined;
+                                                            let age: string | undefined;
+                                                            if (p.user?.dob) {
+                                                              const birthDate = new Date(p.user.dob);
+                                                              const today = new Date();
+                                                              let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+                                                              const m = today.getMonth() - birthDate.getMonth();
+                                                              if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) calculatedAge--;
+                                                              age = `${calculatedAge}Y`;
+                                                            }
+                                                            const photo = p.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.user?.email || p.id)}`;
+
+                                                            return {
+                                                              value: p.id,
+                                                              label: `${name} (HCP ${hcp} | ${cat} | ${gender || "N/A"})`,
+                                                              playerName: name,
+                                                              handicap: hcp,
+                                                              category: cat,
+                                                              gender,
+                                                              age,
+                                                              image: photo,
+                                                            };
+                                                          })}
+                                                          placeholderClassName="text-[#009A60] font-bold text-xs"
+                                                          triggerClassName="h-10 text-xs bg-[#F4F7F5] hover:bg-white border border-[#E1EFE5] hover:border-[#009A60]/40 text-[#009A60] font-bold rounded-xl transition-all shadow-2xs"
                                                           className="w-full"
                                                         />
                                                       )}
@@ -3236,14 +3301,15 @@ function ViewTournamentPageInner() {
                                       );
                                     })}
                                 </div>
-                                {groupingsData.groups.length > groupsPerPage && (
-                                  <div className="pt-4 flex items-center justify-between bg-white p-4 rounded-xl border border-[#e1efe5]">
-                                    <p className="text-[13px] text-gray-500 font-normal">
-                                      Showing {(groupsPage - 1) * groupsPerPage + 1} to {Math.min(groupsPage * groupsPerPage, groupingsData.groups.length)} of {groupingsData.groups.length} groups
+                                {groupingsData.groups.length > 0 && (
+                                  <div className="-mx-5 -mb-5 mt-6 px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
+                                    <p className="text-xs font-semibold text-[#64748B]">
+                                      Showing <span className="font-bold text-[#0F172A]">{(groupsPage - 1) * groupsPerPage + 1}–{Math.min(groupsPage * groupsPerPage, groupingsData.groups.length)}</span> of{" "}
+                                      <span className="font-bold text-[#0F172A]">{formatWithCommas(groupingsData.groups.length)}</span> flights
                                     </p>
                                     <Pagination
                                       currentPage={groupsPage}
-                                      totalPages={Math.ceil(groupingsData.groups.length / groupsPerPage)}
+                                      totalPages={Math.max(1, Math.ceil(groupingsData.groups.length / groupsPerPage))}
                                       onPageChange={setGroupsPage}
                                     />
                                   </div>
@@ -3381,19 +3447,20 @@ function ViewTournamentPageInner() {
                                               </tbody>
                                             </table>
                                           </div>
+                                          {filtered.length > 0 && (
+                                            <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
+                                              <p className="text-xs font-semibold text-[#64748B]">
+                                                Showing <span className="font-bold text-[#0F172A]">{(unassignedPage - 1) * unassignedPerPage + 1}–{Math.min(unassignedPage * unassignedPerPage, filtered.length)}</span> of{" "}
+                                                <span className="font-bold text-[#0F172A]">{formatWithCommas(filtered.length)}</span> players
+                                              </p>
+                                              <Pagination
+                                                currentPage={unassignedPage}
+                                                totalPages={Math.max(1, Math.ceil(filtered.length / unassignedPerPage))}
+                                                onPageChange={setUnassignedPage}
+                                              />
+                                            </div>
+                                          )}
                                         </div>
-                                        {filtered.length > unassignedPerPage && (
-                                          <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-                                            <p className="text-xs font-semibold text-[#64748B]">
-                                              Showing {(unassignedPage - 1) * unassignedPerPage + 1} to {Math.min(unassignedPage * unassignedPerPage, filtered.length)} of {filtered.length} players
-                                            </p>
-                                            <Pagination
-                                              currentPage={unassignedPage}
-                                              totalPages={Math.ceil(filtered.length / unassignedPerPage)}
-                                              onPageChange={setUnassignedPage}
-                                            />
-                                          </div>
-                                        )}
                                       </>
                                     );
                                   })()}
@@ -3601,11 +3668,13 @@ function ViewTournamentPageInner() {
                                             {(r.status === "APPROVED" && r.paymentStatus !== "PAID") ? "PENDING" : r.status}
                                           </span>
                                           <span className={cn(
-                                            "text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider",
-                                            r.paymentStatus === "PAID" ? "bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]" :
-                                              "bg-slate-50 text-slate-600 border border-slate-200"
+                                            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border",
+                                            r.paymentStatus === "PAID"
+                                              ? "bg-[#E8F5ED] text-[#009A60] border-emerald-200/70"
+                                              : "bg-rose-50 text-rose-600 border-rose-200/70"
                                           )}>
-                                            {r.paymentStatus || "UNPAID"}
+                                            <span className={cn("w-1.5 h-1.5 rounded-full", r.paymentStatus === "PAID" ? "bg-[#009A60]" : "bg-rose-500")} />
+                                            {r.paymentStatus === "PAID" ? "Paid" : (r.paymentStatus || "Unpaid")}
                                           </span>
                                         </div>
                                       </td>
@@ -3673,15 +3742,14 @@ function ViewTournamentPageInner() {
 
                       {/* Pagination Footer */}
                       {!registrationsLoading && (registrationsMode === "client" ? penalizeListAll.length > 0 : registrationsTotal > 0) && (
-                        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+                        <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
                           <p className="text-xs font-semibold text-[#64748B]">
-                            Showing {(registrationsPage - 1) * registrationsPerPage + 1} to{" "}
-                            {registrationsMode === "client" ? Math.min(registrationsPage * registrationsPerPage, penalizeListAll.length) : Math.min(registrationsPage * registrationsPerPage, registrationsTotal)} of{" "}
-                            {registrationsMode === "client" ? penalizeListAll.length : registrationsTotal} registrations
+                            Showing <span className="font-bold text-[#0F172A]">{(registrationsPage - 1) * registrationsPerPage + 1}–{registrationsMode === "client" ? Math.min(registrationsPage * registrationsPerPage, penalizeListAll.length) : Math.min(registrationsPage * registrationsPerPage, registrationsTotal)}</span> of{" "}
+                            <span className="font-bold text-[#0F172A]">{formatWithCommas(registrationsMode === "client" ? penalizeListAll.length : registrationsTotal)}</span> registrations
                           </p>
                           <Pagination
                             currentPage={registrationsPage}
-                            totalPages={penalizeTotalPages}
+                            totalPages={Math.max(1, penalizeTotalPages)}
                             onPageChange={setRegistrationsPage}
                           />
                         </div>
@@ -3735,9 +3803,17 @@ function ViewTournamentPageInner() {
               </div>
               <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Payment Status</span>
-                <p className={cn("text-sm font-bold mt-1", viewingRegistration.paymentStatus === "PAID" ? "text-[#009A60]" : "text-rose-500")}>
-                  {viewingRegistration.paymentStatus}
-                </p>
+                <div className="mt-1.5">
+                  <span className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border",
+                    viewingRegistration.paymentStatus === "PAID"
+                      ? "bg-[#E8F5ED] text-[#009A60] border-emerald-200/70"
+                      : "bg-rose-50 text-rose-600 border-rose-200/70"
+                  )}>
+                    <span className={cn("w-1.5 h-1.5 rounded-full", viewingRegistration.paymentStatus === "PAID" ? "bg-[#009A60]" : "bg-rose-500")} />
+                    {viewingRegistration.paymentStatus === "PAID" ? "Paid" : (viewingRegistration.paymentStatus || "Unpaid")}
+                  </span>
+                </div>
               </div>
               <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
@@ -4194,112 +4270,45 @@ function ViewTournamentPageInner() {
       </Modal>
 
       {/* Auto Tee Rule Selection Modal */}
-      <Modal
+      <AutoTeeRuleModal
         isOpen={isGroupingRulesModalOpen}
         onClose={() => setIsGroupingRulesModalOpen(false)}
-        title="Select Auto Tee Rule"
-        className="max-w-2xl"
-      >
-        <div className="space-y-4 pt-2">
-          {/* Encapsulated Grouping Rules Card */}
-          <div className="bg-[#f5faf6] rounded-xl border border-[#e1efe5] p-4 space-y-3">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#e1efe5]">
-              <div className="w-8 h-8 rounded-full bg-emerald-100/80 text-[#15803D] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-base font-semibold text-gray-900 leading-snug">Grouping & Flight Rules</h4>
-                <p className="text-xs text-gray-500 font-normal">Choose the algorithm to automatically distribute players into flights</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
-              {[
-                { value: "RANDOM", label: "Random Grouping", desc: "Mixes all players randomly. Great for fun and social games.", icon: Shuffle },
-                { value: "CATEGORY_RANDOM", label: "Category Balanced", desc: "Evenly spreads top players and amateurs across flights so every group has a fair, balanced mix of skill levels.", icon: SlidersHorizontal },
-                { value: "LEADERBOARD_REVERSE_GROSS", label: "Leaderboard Reversed", desc: "Leaders tee off last: Best performers from previous rounds play in the final flights so the champions finish last. (Day 2+ only).", disabled: selectedDay === 1, icon: ArrowUp },
-              ].map((rule) => {
-                const Icon = rule.icon;
-                return (
-                  <button
-                    key={rule.value}
-                    disabled={rule.disabled}
-                    onClick={() => setSelectedAutoTeeRule(rule.value)}
-                    className={`relative w-full text-left p-3.5 rounded-xl border-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${selectedAutoTeeRule === rule.value
-                      ? "border-[#15803D] bg-white shadow-sm"
-                      : "border-[#e1efe5] bg-white/70 hover:bg-white"
-                      }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 p-1.5 flex-shrink-0 rounded-lg ${selectedAutoTeeRule === rule.value ? "bg-[#15803D] text-white" : "bg-[#f5faf6] text-zinc-500 border border-[#e1efe5]"}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h5 className={`text-[14px] font-medium ${selectedAutoTeeRule === rule.value ? "text-zinc-900" : "text-zinc-800"}`}>{rule.label}</h5>
-                        <p className="text-[12px] text-zinc-500 mt-0.5 leading-relaxed pr-6">
-                          {rule.desc}
-                        </p>
-                      </div>
-                    </div>
-                    {selectedAutoTeeRule === rule.value && (
-                      <div className="absolute top-3.5 right-3.5">
-                        <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex justify-end items-center gap-3 pt-3 border-t border-gray-100">
-            <Button
-              variant="outline"
-              onClick={() => setIsGroupingRulesModalOpen(false)}
-              className="h-10 rounded-xl text-xs font-medium px-4"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={!selectedAutoTeeRule}
-              onClick={async () => {
-                const val = selectedAutoTeeRule as any;
-                if (!val) return;
-                setIsGroupingRulesModalOpen(false);
-                if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
-                  if (tournamentId) {
-                    setIsCheckingPreviousDay(true);
-                    try {
-                      const prevData = await getGroupings(tournamentId, selectedDay - 1);
-                      if (prevData && prevData.unassigned.length > 0) {
-                        setIsUngroupedPlayersModalOpen(true);
-                        return;
-                      }
-                    } catch (err) {
-                      toast.error("Failed to verify previous day's groupings");
-                      return;
-                    } finally {
-                      setIsCheckingPreviousDay(false);
-                    }
-                  }
-                  setPendingGroupingRule(val);
-                  setIsDayLockModalOpen(true);
-                } else {
-                  if (groupingsData?.groups && groupingsData.groups.length > 0 && groupingsData.rule && groupingsData.rule !== 'MANUAL_EMPTY' && groupingsData.rule !== val) {
-                    setPendingGroupingRule(val);
-                    setIsAppendGroupingsModalOpen(true);
-                  } else {
-                    handleGenerateGroupings(val);
-                  }
+        selectedDay={selectedDay}
+        selectedRule={selectedAutoTeeRule}
+        onSelectRule={setSelectedAutoTeeRule}
+        isLoading={isCheckingPreviousDay}
+        onConfirm={async () => {
+          const val = selectedAutoTeeRule as any;
+          if (!val) return;
+          setIsGroupingRulesModalOpen(false);
+          if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
+            if (tournamentId) {
+              setIsCheckingPreviousDay(true);
+              try {
+                const prevData = await getGroupings(tournamentId, selectedDay - 1);
+                if (prevData && prevData.unassigned.length > 0) {
+                  setIsUngroupedPlayersModalOpen(true);
+                  return;
                 }
-              }}
-              className="h-10 rounded-xl bg-[#15803D] hover:bg-[#116731] text-white text-xs font-medium px-5 shadow-sm disabled:bg-slate-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-            >
-              Confirm Selection
-            </Button>
-          </div>
-        </div>
-      </Modal>
+              } catch (err) {
+                toast.error("Failed to verify previous day's groupings");
+                return;
+              } finally {
+                setIsCheckingPreviousDay(false);
+              }
+            }
+            setPendingGroupingRule(val);
+            setIsDayLockModalOpen(true);
+          } else {
+            if (groupingsData?.groups && groupingsData.groups.length > 0 && groupingsData.rule && groupingsData.rule !== 'MANUAL_EMPTY' && groupingsData.rule !== val) {
+              setPendingGroupingRule(val);
+              setIsAppendGroupingsModalOpen(true);
+            } else {
+              handleGenerateGroupings(val);
+            }
+          }
+        }}
+      />
 
       {/* Publish Email Prototype Modal */}
       <Modal

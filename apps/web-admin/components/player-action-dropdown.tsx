@@ -76,21 +76,24 @@ export function PlayerActionDropdown({
         anchorEl={anchorRef.current}
         onClose={() => setOpen(false)}
         placement="bottom-end"
-        className="w-64 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden text-xs"
+        className="w-64 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] overflow-hidden text-xs font-sans p-1.5"
       >
-        <div className="px-3 py-2 bg-gray-50 border-b border-gray-100">
-          <p className="font-semibold text-gray-900 truncate">
+        <div className="px-3 py-2.5 bg-[#FAFCFB] border-b border-[#E1EFE5] rounded-t-xl mb-1 flex items-center justify-between gap-2">
+          <p className="text-xs font-extrabold text-[#0F172A] truncate">
             {player.user?.firstName} {player.user?.lastName}
           </p>
+          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 shrink-0 uppercase">
+            {Number(player.user?.handicap ?? 0) === 0 ? "Scratch" : `HCP ${player.user?.handicap ?? 0}`}
+          </span>
         </div>
-        <div className="p-1 flex flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5">
           {group && (
             <button
               onClick={() => {
                 onMovePlayer(player.id, null);
                 setOpen(false);
               }}
-              className="text-left px-2 py-1.5 text-red-600 hover:bg-red-50 rounded-md transition-colors"
+              className="text-left px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-bold text-xs cursor-pointer"
             >
               Remove Player from this Flight
             </button>
@@ -98,12 +101,12 @@ export function PlayerActionDropdown({
 
           {groupingsData?.groups?.length > 0 && (
             <>
-              {group && <div className="h-px bg-gray-100 my-1 mx-2 shrink-0" />}
-              <div className="max-h-[160px] overflow-y-auto flex flex-col gap-0.5 pr-1">
+              {group && <div className="h-px bg-[#E1EFE5]/70 my-1 mx-2 shrink-0" />}
+              <div className="max-h-[180px] overflow-y-auto flex flex-col gap-0.5 pr-0.5 custom-scrollbar">
                 {[...groupingsData.groups].reverse().map((g: any) => {
                   if (group && g.id === group.id) return null;
                   const isFull = g.registrations?.length >= capacity;
-                  
+
                   return (
                     <button
                       key={g.id}
@@ -111,15 +114,15 @@ export function PlayerActionDropdown({
                         onMovePlayer(player.id, g.id);
                         setOpen(false);
                       }}
-                      className="text-left px-2 py-1.5 text-gray-700 hover:bg-gray-100 rounded-md transition-colors flex items-center justify-between shrink-0"
+                      className="text-left px-3 py-2 text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl transition-all flex items-center justify-between shrink-0 font-bold text-xs cursor-pointer"
                     >
-                      <span className="truncate pr-2 text-[13px]">{group ? `Move Player to ${g.name}` : `Assign to ${g.name}`}</span>
+                      <span className="truncate pr-2">{group ? `Move to ${g.name}` : `Assign to ${g.name}`}</span>
                       {isFull ? (
-                        <span className="text-[9px] font-bold bg-red-50 text-red-600 px-1 py-0.5 rounded uppercase tracking-wider shrink-0">
+                        <span className="text-[9px] font-extrabold bg-rose-50 text-rose-600 border border-rose-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider shrink-0">
                           Full
                         </span>
                       ) : (
-                        <span className="text-[9px] font-medium bg-gray-100 text-gray-500 px-1 py-0.5 rounded whitespace-nowrap shrink-0">
+                        <span className="text-[9px] font-bold bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
                           {capacity - (g.registrations?.length || 0)} left ({Math.round(((g.registrations?.length || 0) / capacity) * 100)}%)
                         </span>
                       )}

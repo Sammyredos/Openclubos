@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { Building2 } from "lucide-react"
+import { Building2, ChevronDown, Search } from "lucide-react"
 import { FloatingMenu } from "./floating-menu"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
@@ -26,6 +26,13 @@ type SearchableSelectOption = {
   disabled?: boolean
   image?: string
   icon?: React.ElementType
+  playerName?: string
+  handicap?: string | number
+  category?: string
+  gender?: string
+  age?: string | number
+  sublabel?: string
+  badge?: React.ReactNode
 }
 
 type SearchableSelectProps = {
@@ -33,12 +40,74 @@ type SearchableSelectProps = {
   onValueChange: (value: string) => void
   options: SearchableSelectOption[]
   placeholder?: string
+  placeholderClassName?: string
   disabled?: boolean
   className?: string
   triggerClassName?: string
   searchPlaceholder?: string
+  emptyMessage?: string
   trigger?: React.ReactNode
   searchable?: boolean
+  menuClassName?: string
+}
+
+function parseOptionMetadata(o: SearchableSelectOption) {
+  if (o.playerName || o.gender || o.category || o.handicap !== undefined || o.age) {
+    return {
+      playerName: o.playerName || o.label,
+      gender: o.gender,
+      category: o.category,
+      handicap: o.handicap,
+      age: o.age,
+      sublabel: o.sublabel,
+      image: o.image,
+      isPlayer: true,
+    }
+  }
+
+  // Automatic parse only if label is formatted as "Name (HCP X | Category Y | GENDER)"
+  const match = o.label.match(/^(.*?)\s*\((.*?)\)$/)
+  if (match) {
+    const playerName = match[1].trim()
+    const parts = match[2].split("|").map((s) => s.trim())
+    let handicap: string | undefined
+    let category: string | undefined
+    let gender: string | undefined
+    let age: string | undefined
+
+    parts.forEach((p) => {
+      const upper = p.toUpperCase()
+      if (upper.startsWith("HCP")) {
+        handicap = p.replace(/^HCP\s*/i, "").trim()
+      } else if (upper.startsWith("CAT") || upper.startsWith("CATEGORY")) {
+        category = p
+      } else if (upper === "MALE" || upper === "FEMALE" || upper === "MIXED") {
+        gender = upper
+      } else if (upper.includes("YR") || upper.includes("YEAR")) {
+        age = p
+      }
+    })
+
+    if (handicap !== undefined || category || gender) {
+      return {
+        playerName,
+        gender,
+        category,
+        handicap,
+        age,
+        sublabel: o.sublabel,
+        image: o.image,
+        isPlayer: true,
+      }
+    }
+  }
+
+  return {
+    playerName: o.label,
+    sublabel: o.sublabel,
+    image: o.image,
+    isPlayer: false,
+  }
 }
 
 function SearchableSelect({
@@ -46,12 +115,15 @@ function SearchableSelect({
   onValueChange,
   options,
   placeholder = "Select...",
+  placeholderClassName,
   disabled,
   className,
   triggerClassName,
   searchPlaceholder = "Search...",
+  emptyMessage = "No results found",
   trigger,
   searchable = true,
+  menuClassName,
 }: SearchableSelectProps) {
   const ref = React.useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = React.useState(false)
@@ -61,10 +133,8 @@ function SearchableSelect({
   React.useEffect(() => {
     function onMouseDown(e: MouseEvent) {
       if (!ref.current) return
-      // We don't need to close if clicked inside the floating menu, FloatingMenu handles outside clicks
-      // but we do want to prevent closing if they click the trigger
       if (e.target instanceof Node && !ref.current.contains(e.target)) {
-        // FloatingMenu actually handles closing on outside click, but just in case
+        // Handled by FloatingMenu outside click
       }
     }
     window.addEventListener("mousedown", onMouseDown)
@@ -73,11 +143,15 @@ function SearchableSelect({
 
   const selected = options.find((o) => o.value?.toLowerCase() === value?.toLowerCase()) || null
   const filtered = query.trim()
-    ? options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase()))
+    ? options.filter((o) => o.label.toLowerCase().includes(query.trim().toLowerCase()) || (o.playerName && o.playerName.toLowerCase().includes(query.trim().toLowerCase())))
     : options
+  const hasRichOptions = React.useMemo(
+    () => options.some((o) => parseOptionMetadata(o).isPlayer),
+    [options]
+  )
 
   return (
-    <div ref={ref} className={cn("relative", className)}>
+    <div ref={ref} className={cn("relative font-sans", className)}>
       {trigger ? (
         <div onClick={() => !disabled && setOpen((v) => !v)} className={cn("w-full", disabled && "opacity-50 cursor-not-allowed pointer-events-none")}>
           {trigger}
@@ -88,38 +162,42 @@ function SearchableSelect({
           disabled={disabled}
           onClick={() => setOpen((v) => !v)}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-3 rounded-lg border border-[#e1efe5] shadow-sm bg-white px-4 text-left text-sm font-normal text-zinc-700 transition-colors focus:border-openclub-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-4 text-left text-xs font-bold text-[#0F172A] transition-all focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
             triggerClassName
           )}
         >
           <div className="flex items-center gap-2.5 flex-1 overflow-hidden pr-2">
             {selected?.image ? (
-              <img src={selected.image} className="w-6 h-6 rounded-lg object-contain shrink-0 border border-gray-200/90 bg-white p-0.5 shadow-2xs" alt="" />
+              <div className="w-6 h-6 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-2xs shrink-0">
+                <img src={selected.image} className="w-full h-full object-cover" alt="" />
+              </div>
             ) : selected?.icon ? (
-              <div className="w-6 h-6 rounded-full bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100">
-                <selected.icon className="w-3.5 h-3.5 text-openclub-800" />
+              <div className="w-6 h-6 rounded-full bg-[#E8F5ED] flex items-center justify-center shrink-0 border border-[#E1EFE5]">
+                <selected.icon className="w-3.5 h-3.5 text-[#009A60]" />
               </div>
             ) : null}
-            <span className={cn(!value ? "text-gray-400" : undefined, "truncate text-left")}>
-              {selected ? selected.label : placeholder}
+            <span
+              className={cn(
+                selected
+                  ? "text-[#0F172A] font-bold"
+                  : placeholderClassName
+                  ? placeholderClassName
+                  : triggerClassName?.includes("text-[#009A60]")
+                  ? "text-[#009A60] font-bold"
+                  : "text-[#64748B] font-semibold",
+                "truncate text-left"
+              )}
+            >
+              {selected ? (selected.playerName || selected.label) : placeholder}
             </span>
           </div>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="text-gray-400 shrink-0"
-          >
-            <path
-              d="M6 9L12 15L18 9"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <ChevronDown
+            className={cn(
+              "w-4 h-4 shrink-0 transition-transform duration-200 stroke-[2.5]",
+              open && "rotate-180",
+              triggerClassName?.includes("text-[#009A60]") ? "text-[#009A60]" : "text-[#64748B]"
+            )}
+          />
         </button>
       )}
 
@@ -130,75 +208,130 @@ function SearchableSelect({
           anchorEl={ref.current}
           placement={openUpwards ? "top-end" : "bottom-end"}
           align="start"
-          className="z-[9999] overflow-hidden rounded-lg border border-[#e1efe5] bg-white shadow-xl"
-          style={{ width: ref.current?.offsetWidth }}
+          className={cn(
+            "z-[9999] overflow-hidden rounded-2xl border border-[#E1EFE5] bg-white shadow-2xl p-1.5 font-sans",
+            hasRichOptions && "min-w-[320px]",
+            menuClassName
+          )}
+          style={{ width: hasRichOptions ? Math.max(ref.current?.offsetWidth || 0, 340) : ref.current?.offsetWidth }}
         >
           {searchable && (
-            <div className="border-b border-[#e1efe5] p-2">
-              <input
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setOpen(false)
-                }}
-                placeholder={searchPlaceholder}
-                className="h-11 w-full rounded-lg border border-[#e1efe5] shadow-sm bg-white px-3 text-sm font-normal text-zinc-700 outline-none transition-colors placeholder:text-zinc-500 focus:border-openclub-700"
-              />
+            <div className="p-1.5 border-b border-[#E1EFE5] mb-1">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setOpen(false)
+                  }}
+                  placeholder={searchPlaceholder}
+                  className="h-9 w-full pl-8 pr-3 rounded-xl border border-[#E1EFE5] bg-[#F8FBF9] text-xs font-bold text-[#0F172A] placeholder:text-[#94A3B8] placeholder:font-semibold focus:border-[#009A60] focus:bg-white focus:ring-2 focus:ring-[#009A60]/10 outline-none transition-all"
+                />
+              </div>
             </div>
           )}
-          <div className="max-h-60 overflow-auto py-1 custom-scrollbar">
+          <div className="max-h-64 overflow-auto py-1 custom-scrollbar space-y-0.5">
             {filtered.length === 0 ? (
-              <div className="px-3 py-2 text-[13px] text-gray-400 text-center">No results found</div>
+              <div className="px-3 py-4 text-xs font-bold text-[#94A3B8] text-center">{emptyMessage}</div>
             ) : (
-              filtered.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  disabled={o.disabled}
-                  onClick={() => {
-                    onValueChange(o.value)
-                    setOpen(false)
-                    setQuery("")
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-3 px-3 py-2 text-left text-[13px] transition-colors",
-                    o.disabled ? "cursor-not-allowed opacity-50" : "hover:bg-emerald-50/50",
-                    o.value === value ? "bg-emerald-50/80 font-normal text-emerald-900" : "text-gray-700"
-                  )}
-                >
-                  <div className="flex items-center justify-between w-full gap-2 overflow-hidden">
+              filtered.map((o) => {
+                const meta = parseOptionMetadata(o)
+                const isSelected = o.value === value
+
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    disabled={o.disabled}
+                    onClick={() => {
+                      onValueChange(o.value)
+                      setOpen(false)
+                      setQuery("")
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer group/item",
+                      o.disabled ? "cursor-not-allowed opacity-50" : "hover:bg-[#F8FBF9] hover:border-[#009A60]/30",
+                      isSelected ? "bg-[#E8F5ED] text-[#009A60]" : "text-[#0F172A]"
+                    )}
+                  >
                     <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      {o.image ? (
-                        <img src={o.image} className="w-7 h-7 rounded-lg object-contain shrink-0 border border-gray-200/90 bg-white p-0.5 shadow-2xs" alt="" />
+                      {meta.image ? (
+                        <div className="w-7 h-7 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-2xs shrink-0">
+                          <img src={meta.image} className="w-full h-full object-cover" alt="" />
+                        </div>
                       ) : o.icon ? (
-                        <div className="w-6 h-6 rounded-md bg-emerald-50 flex items-center justify-center shrink-0 border border-emerald-100">
-                          <o.icon className="w-3.5 h-3.5 text-openclub-800" />
+                        <div className="w-7 h-7 rounded-lg bg-[#E8F5ED] flex items-center justify-center shrink-0 border border-[#E1EFE5]">
+                          <o.icon className="w-3.5 h-3.5 text-[#009A60]" />
                         </div>
                       ) : null}
-                      <span className="truncate text-left">{o.label}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] group-hover/item:text-[#009A60] transition-colors truncate">
+                          {meta.playerName}
+                        </p>
+                        {meta.sublabel && (
+                          <p className="text-[10px] font-semibold text-[#94A3B8] truncate">{meta.sublabel}</p>
+                        )}
+                      </div>
                     </div>
-                    {o.value === value && (
+
+                    {/* Attribute Badges */}
+                    {(meta.gender || meta.category || meta.handicap !== undefined || meta.age) ? (
+                      <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                        {meta.gender && (
+                          <span
+                            className={cn(
+                              "text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight border whitespace-nowrap",
+                              meta.gender.toUpperCase() === "MALE"
+                                ? "bg-blue-50 text-blue-700 border-blue-100"
+                                : "bg-pink-50 text-pink-700 border-pink-100"
+                            )}
+                          >
+                            {meta.gender.toUpperCase()}
+                          </span>
+                        )}
+                        {meta.category && (
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-100 whitespace-nowrap">
+                            {meta.category.replace("Category ", "Cat ")}
+                          </span>
+                        )}
+                        {meta.age && (
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight bg-orange-50 text-orange-700 border border-orange-100 whitespace-nowrap">
+                            {meta.age}
+                          </span>
+                        )}
+                        {meta.handicap !== undefined && (
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight bg-[#E8F5ED] text-[#009A60] border border-emerald-200/60 whitespace-nowrap">
+                            {Number(meta.handicap) === 0 ? "Scratch" : `HCP ${meta.handicap}`}
+                          </span>
+                        )}
+                      </div>
+                    ) : o.badge ? (
+                      <div className="shrink-0">{o.badge}</div>
+                    ) : null}
+
+                    {isSelected && (
                       <svg
                         width="16"
                         height="16"
                         viewBox="0 0 24 24"
                         fill="none"
                         xmlns="http://www.w3.org/2000/svg"
-                        className="text-openclub-800 shrink-0 ml-1"
+                        className="text-[#009A60] shrink-0 ml-1"
                       >
                         <path
                           d="M20 6L9 17L4 12"
                           stroke="currentColor"
-                          strokeWidth="2"
+                          strokeWidth="2.5"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
                       </svg>
                     )}
-                  </div>
-                </button>
-              ))
+                  </button>
+                )
+              })
             )}
           </div>
         </FloatingMenu>
@@ -208,3 +341,4 @@ function SearchableSelect({
 }
 
 export { Input, SearchableSelect }
+
