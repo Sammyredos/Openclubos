@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
+import { ImageSecurityService } from '../../common/services/image-security.service';
 import { UploadsController } from './uploads.controller';
 import { UploadsService } from './uploads.service';
 
 @Module({
   controllers: [UploadsController],
-  providers: [UploadsService],
-  exports: [UploadsService],
+  providers: [UploadsService, ImageSecurityService],
+  exports: [UploadsService, ImageSecurityService],
 })
 export class UploadsModule {}

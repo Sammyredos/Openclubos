@@ -14,39 +14,13 @@ import { useRouter } from "next/navigation"
 import { Country, State } from "country-state-city"
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas"
 import { SearchableSelect } from "@/components/ui/input"
+import { validateAndSanitizeImageFile } from "@/lib/image-security"
 
 async function compressImage(file: File, targetKB = 50): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const canvas = document.createElement("canvas");
-      let { width, height } = img;
-      const MAX_DIM = 400;
-      if (width > MAX_DIM || height > MAX_DIM) {
-        const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
-      }
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(img, 0, 0, width, height);
-      let lo = 0.1, hi = 0.9, best = "";
-      const target = targetKB * 1024;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        const data = canvas.toDataURL("image/jpeg", mid);
-        const bytes = Math.round((data.length * 3) / 4);
-        if (bytes <= target) { best = data; lo = mid; }
-        else hi = mid;
-      }
-      if (!best) best = canvas.toDataURL("image/jpeg", 0.1);
-      resolve(best);
-    };
-    img.onerror = reject;
-    img.src = url;
+  return validateAndSanitizeImageFile(file, {
+    maxBytes: 5 * 1024 * 1024,
+    maxDimension: 400,
+    targetKB,
   });
 }
 

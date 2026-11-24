@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,7 @@ import { getClubs, Club } from "@/lib/api/clubs";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Country, State, City } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
+import { validateAndSanitizeImageFile } from "@/lib/image-security";
 
 interface WizardProps {
   isOpen?: boolean;
@@ -139,37 +141,10 @@ const DEFAULT_FORM = {
 type FormData = typeof DEFAULT_FORM;
 
 async function compressImage(file: File, targetKB = 50): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const canvas = document.createElement("canvas");
-      let { width, height } = img;
-      const MAX_DIM = 400;
-      if (width > MAX_DIM || height > MAX_DIM) {
-        const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
-      }
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(img, 0, 0, width, height);
-      let lo = 0.1, hi = 0.9, best = "";
-      const target = targetKB * 1024;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        const data = canvas.toDataURL("image/jpeg", mid);
-        const bytes = Math.round((data.length * 3) / 4);
-        if (bytes <= target) { best = data; lo = mid; }
-        else hi = mid;
-      }
-      if (!best) best = canvas.toDataURL("image/jpeg", 0.1);
-      resolve(best);
-    };
-    img.onerror = reject;
-    img.src = url;
+  return validateAndSanitizeImageFile(file, {
+    maxBytes: 5 * 1024 * 1024,
+    maxDimension: 400,
+    targetKB,
   });
 }
 
@@ -193,6 +168,19 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
   const [loading, setLoading] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [ruleModal, setRuleModal] = useState<{
+    title: string;
+    subtitle: string;
+    iconType?: "warning" | "danger" | "info";
+    heading: string;
+    description: React.ReactNode;
+    metrics?: { label: string; value: React.ReactNode; highlight?: boolean }[];
+    contextNote?: { left: React.ReactNode; right?: React.ReactNode };
+    cancelLabel?: string;
+    actionLabel?: string;
+    hideAction?: boolean;
+    onAction?: () => void;
+  } | null>(null);
   const [orgProfile, setOrgProfile] = useState({
     name: "",
     type: "Golf Club",
@@ -431,10 +419,96 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     return null;
   };
 
+  const openStepRuleModal = (targetStep: number): boolean => {
+    if (targetStep === 1) {
+      if (!editingUser && formData.dob) {
+        const birthDate = new Date(formData.dob);
+        const today = new Date();
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+          age--;
+        }
+        if (age < 13) {
+          setRuleModal({
+            title: "Minimum Age Requirement",
+            subtitle: "Basic Information · User Setup",
+            iconType: "danger",
+            heading: "User does not meet minimum age",
+            description: (
+              <>
+                Users must be at least <strong className="font-semibold text-[#0F172A]">13 years old</strong> to register on OpenClubOS. The selected date of birth corresponds to an age of{" "}
+                <strong className="font-semibold text-[#0F172A]">{Math.max(0, age)} {age === 1 ? "year" : "years"}</strong>.
+              </>
+            ),
+            metrics: [
+              { label: "Entered Age", value: `${Math.max(0, age)} yrs` },
+              { label: "Minimum Age", value: "13 yrs", highlight: true },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Date of birth 13+ years ago</strong>
+                </>
+              ),
+              right: "AGE POLICY",
+            },
+            cancelLabel: "Adjust Date of Birth",
+            hideAction: true,
+          });
+          return true;
+        }
+      }
+
+      if (formData.roles.includes("PLAYER") && formData.handicap) {
+        const h = parseFloat(formData.handicap);
+        const maxHandicap = formData.gender === "FEMALE" ? 36 : 28;
+        const genderLabel = formData.gender === "FEMALE" ? "Female" : "Male";
+        if (h > maxHandicap) {
+          setRuleModal({
+            title: "Handicap Limit Exceeded",
+            subtitle: "Basic Information · User Setup",
+            iconType: "danger",
+            heading: "Playing handicap exceeds maximum limit",
+            description: (
+              <>
+                The entered handicap (<strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong>) exceeds the maximum allowed limit of{" "}
+                <strong className="font-semibold text-[#0F172A]">{maxHandicap}.0</strong> for{" "}
+                <strong className="font-semibold text-[#0F172A]">{genderLabel}</strong> players.
+              </>
+            ),
+            metrics: [
+              { label: "Player Gender", value: genderLabel },
+              { label: "Max Handicap", value: `${maxHandicap}.0`, highlight: true },
+              { label: "Entered Handicap", value: h.toFixed(1) },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Handicap ≤ {maxHandicap}.0</strong>
+                </>
+              ),
+              right: "HANDICAP CAP",
+            },
+            cancelLabel: "Close",
+            actionLabel: `Set to ${maxHandicap}.0`,
+            onAction: () => {
+              setFormData((prev) => ({ ...prev, handicap: String(maxHandicap) }));
+              setRuleModal(null);
+            },
+          });
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   const handleNext = () => {
     const err = validateStep(step);
     if (err) {
       setShowValidation(true);
+      if (openStepRuleModal(step)) return;
       toast.error(err);
       return;
     }
@@ -490,14 +564,42 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       const err = validateStep(s);
       if (err) {
         setShowValidation(true);
-        toast.error(`Please complete Step ${s} before proceeding.`);
         setStep(s);
+        if (openStepRuleModal(s)) return;
+        toast.error(`Please complete Step ${s} before proceeding.`);
         return;
       }
     }
 
     if (targetStep === 3 && !needsOrg) {
-      toast.error("Organization step is not required for this role");
+      setRuleModal({
+        title: "Organization Step Not Required",
+        subtitle: "Role & Permissions · User Setup",
+        iconType: "info",
+        heading: "Organization profile skipped for this role",
+        description: (
+          <>
+            The <strong className="font-semibold text-[#0F172A]">Organization</strong> step is only required for{" "}
+            <strong className="font-semibold text-[#0F172A]">Organizer Admin</strong> and{" "}
+            <strong className="font-semibold text-[#0F172A]">Marker</strong> roles. You can proceed straight to Review &amp; Confirm.
+          </>
+        ),
+        contextNote: {
+          left: (
+            <>
+              Next step: <strong className="font-semibold text-[#0F172A]">Review &amp; Confirm</strong>
+            </>
+          ),
+          right: "AUTO-SKIPPED",
+        },
+        cancelLabel: "Stay Here",
+        actionLabel: "Go to Review",
+        onAction: () => {
+          setRuleModal(null);
+          setStep(4);
+          setShowValidation(false);
+        },
+      });
       return;
     }
 
@@ -1517,6 +1619,23 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
             </div>
           </div>
         </div>
+
+        <ActionModal
+          isOpen={Boolean(ruleModal)}
+          onClose={() => setRuleModal(null)}
+          title={ruleModal?.title || ""}
+          subtitle={ruleModal?.subtitle}
+          iconType={ruleModal?.iconType || "warning"}
+          heading={ruleModal?.heading || ""}
+          description={ruleModal?.description}
+          metrics={ruleModal?.metrics}
+          contextNote={ruleModal?.contextNote}
+          cancelLabel={ruleModal?.cancelLabel || "Close"}
+          actionLabel={ruleModal?.actionLabel}
+          hideAction={ruleModal?.hideAction}
+          showArrow
+          onAction={ruleModal?.onAction}
+        />
       </div>
     );
   }

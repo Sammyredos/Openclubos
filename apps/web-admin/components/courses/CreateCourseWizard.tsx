@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { Country, State } from "country-state-city";
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { ImageIcon, X, Plus, Trash2, Check, Globe, Phone, Mail, Link as LinkIcon, Info, Map as MapIcon, Navigation, Target, Mountain, Flag, Trophy, ArrowLeft, Building2, ShoppingBag, Coffee, Shirt, Users, Car, ChevronRight } from "lucide-react";
 import { createCourse, updateCourse, getCourse, TeeBox } from "@/lib/api/courses";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
+import { validateAndSanitizeImageFile } from "@/lib/image-security";
 
 interface HoleDetail {
   number: number;
@@ -105,6 +107,19 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
   const [fetching, setFetching] = useState(false);
   const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [ruleModal, setRuleModal] = useState<{
+    title: string;
+    subtitle: string;
+    iconType?: "warning" | "danger" | "info";
+    heading: string;
+    description: React.ReactNode;
+    metrics?: { label: string; value: React.ReactNode; highlight?: boolean }[];
+    contextNote?: { left: React.ReactNode; right?: React.ReactNode };
+    cancelLabel?: string;
+    actionLabel?: string;
+    hideAction?: boolean;
+    onAction?: () => void;
+  } | null>(null);
   const [customAmenityInput, setCustomAmenityInput] = useState("");
   const coverInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -283,10 +298,55 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
     return null;
   };
 
+  const openStepRuleModal = (targetStep: number): boolean => {
+    if (targetStep === 4) {
+      const seen = new Set<string>();
+      let duplicateColor: string | null = null;
+      for (const tb of formData.teeBoxes) {
+        if (seen.has(tb.color)) {
+          duplicateColor = tb.color;
+          break;
+        }
+        seen.add(tb.color);
+      }
+      if (duplicateColor) {
+        setRuleModal({
+          title: "Duplicate Tee Box Color",
+          subtitle: `Tee Boxes · ${formData.name.trim() || "Golf Course Setup"}`,
+          iconType: "danger",
+          heading: "Tee box colors must be unique",
+          description: (
+            <>
+              Multiple tee boxes are currently assigned the{" "}
+              <strong className="font-semibold text-[#0F172A]">{duplicateColor}</strong> tee color. Each tee box on a course must use a distinct color.
+            </>
+          ),
+          metrics: [
+            { label: "Total Tee Boxes", value: formData.teeBoxes.length },
+            { label: "Duplicate Color", value: duplicateColor, highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Required: <strong className="font-semibold text-[#0F172A]">Assign unique colors to all tee boxes</strong>
+              </>
+            ),
+            right: "UNIQUE COLORS",
+          },
+          cancelLabel: "Fix Tee Colors",
+          hideAction: true,
+        });
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleNext = () => {
     const err = validateStep(step);
     if (err) {
       setShowValidation(true);
+      if (openStepRuleModal(step)) return;
       toast.error(err);
       return;
     }
@@ -308,8 +368,9 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       const err = validateStep(s);
       if (err) {
         setShowValidation(true);
-        toast.error(`Please complete Step ${s} before proceeding.`);
         setStep(s);
+        if (openStepRuleModal(s)) return;
+        toast.error(`Please complete Step ${s} before proceeding.`);
         return;
       }
     }
@@ -321,6 +382,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
     const err = validateStep(step);
     if (err) {
       setShowValidation(true);
+      if (openStepRuleModal(step)) return;
       toast.error(err);
       return;
     }
@@ -398,26 +460,125 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
     if (field === "coverImage") {
       const file = files[0];
       if (file.size > 2 * 1024 * 1024) {
-        toast.error("Image size must be less than 2MB");
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        setRuleModal({
+          title: "Image File Too Large",
+          subtitle: `Branding & Status · ${formData.name.trim() || "Golf Course Setup"}`,
+          iconType: "warning",
+          heading: "Maximum file size exceeded",
+          description: (
+            <>
+              The selected image is <strong className="font-semibold text-[#0F172A]">{sizeMb} MB</strong>, which exceeds the maximum allowed size of{" "}
+              <strong className="font-semibold text-[#0F172A]">2 MB</strong>. Please choose a smaller or compressed image.
+            </>
+          ),
+          metrics: [
+            { label: "Selected File", value: `${sizeMb} MB` },
+            { label: "Maximum Allowed", value: "2.0 MB", highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Required: <strong className="font-semibold text-[#0F172A]">Upload an image under 2 MB</strong>
+              </>
+            ),
+            right: "MAX 2 MB",
+          },
+          cancelLabel: "Choose Another Image",
+          hideAction: true,
+        });
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => set(field, reader.result as string);
-      reader.readAsDataURL(file);
+      try {
+        const sanitized = await validateAndSanitizeImageFile(file, { maxBytes: 2 * 1024 * 1024 });
+        set(field, sanitized);
+      } catch (err: unknown) {
+        setRuleModal({
+          title: "Invalid Image File",
+          subtitle: `Branding & Status · ${formData.name.trim() || "Golf Course Setup"}`,
+          iconType: "danger",
+          heading: "Uploaded file is not a valid image",
+          description: (
+            <>
+              {err instanceof Error
+                ? err.message
+                : "Only genuine JPEG, PNG, and WebP images are permitted. Renamed or corrupted files cannot be uploaded."}
+            </>
+          ),
+          contextNote: {
+            left: (
+              <>
+                Allowed: <strong className="font-semibold text-[#0F172A]">Genuine JPEG, PNG, or WebP</strong>
+              </>
+            ),
+            right: "VERIFIED IMAGES",
+          },
+          cancelLabel: "Choose Another Image",
+          hideAction: true,
+        });
+      }
     } else {
       let currentImages = [...formData.galleryImages];
       for (const file of files) {
         if (currentImages.length >= 4) break;
         if (file.size > 2 * 1024 * 1024) {
-          toast.error(`Image size must be less than 2MB`);
+          const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+          setRuleModal({
+            title: "Image File Too Large",
+            subtitle: `Branding & Status · ${formData.name.trim() || "Golf Course Setup"}`,
+            iconType: "warning",
+            heading: "Maximum file size exceeded",
+            description: (
+              <>
+                One or more selected gallery images (<strong className="font-semibold text-[#0F172A]">{sizeMb} MB</strong>) exceed the maximum allowed size of{" "}
+                <strong className="font-semibold text-[#0F172A]">2 MB</strong> and were skipped.
+              </>
+            ),
+            metrics: [
+              { label: "Selected File", value: `${sizeMb} MB` },
+              { label: "Maximum Allowed", value: "2.0 MB", highlight: true },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Each gallery image must be under 2 MB</strong>
+                </>
+              ),
+              right: "MAX 2 MB",
+            },
+            cancelLabel: "Close",
+            hideAction: true,
+          });
           continue;
         }
-        const dataUrl = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(file);
-        });
-        currentImages.push(dataUrl);
+        try {
+          const sanitized = await validateAndSanitizeImageFile(file, { maxBytes: 2 * 1024 * 1024 });
+          currentImages.push(sanitized);
+        } catch (err: unknown) {
+          setRuleModal({
+            title: "Invalid Image File",
+            subtitle: `Branding & Status · ${formData.name.trim() || "Golf Course Setup"}`,
+            iconType: "danger",
+            heading: "Uploaded file is not a valid image",
+            description: (
+              <>
+                {err instanceof Error
+                  ? err.message
+                  : "Only genuine JPEG, PNG, and WebP images are permitted. Renamed or corrupted files were skipped."}
+              </>
+            ),
+            contextNote: {
+              left: (
+                <>
+                  Allowed: <strong className="font-semibold text-[#0F172A]">Genuine JPEG, PNG, or WebP</strong>
+                </>
+              ),
+              right: "VERIFIED IMAGES",
+            },
+            cancelLabel: "Close",
+            hideAction: true,
+          });
+        }
       }
       set(field, currentImages);
     }
@@ -1131,6 +1292,23 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
             </div>
           </div>
         </div>
+
+        <ActionModal
+          isOpen={Boolean(ruleModal)}
+          onClose={() => setRuleModal(null)}
+          title={ruleModal?.title || ""}
+          subtitle={ruleModal?.subtitle}
+          iconType={ruleModal?.iconType || "warning"}
+          heading={ruleModal?.heading || ""}
+          description={ruleModal?.description}
+          metrics={ruleModal?.metrics}
+          contextNote={ruleModal?.contextNote}
+          cancelLabel={ruleModal?.cancelLabel || "Close"}
+          actionLabel={ruleModal?.actionLabel}
+          hideAction={ruleModal?.hideAction}
+          showArrow
+          onAction={ruleModal?.onAction}
+        />
       </div>
     );
   }

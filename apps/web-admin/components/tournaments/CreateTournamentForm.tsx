@@ -243,11 +243,18 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
   const [step, setStep] = useState(1);
   const [showValidation, setShowValidation] = useState(false);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
-  const [cutRuleModal, setCutRuleModal] = useState<{
-    days: number;
-    cutAfterRound: number;
-    maxCutDay: number;
-    tournamentName: string;
+  const [ruleModal, setRuleModal] = useState<{
+    title: string;
+    subtitle: string;
+    iconType?: "warning" | "danger" | "info";
+    heading: string;
+    description: React.ReactNode;
+    metrics?: { label: string; value: React.ReactNode; highlight?: boolean }[];
+    contextNote?: { left: React.ReactNode; right?: React.ReactNode };
+    cancelLabel?: string;
+    actionLabel?: string;
+    hideAction?: boolean;
+    onAction?: () => void;
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [isMultiDay, setIsMultiDay] = useState(false);
@@ -573,33 +580,142 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
 
 
-  const getCutRoundInvalidInfo = (f: FormData) => {
-    if (!f.enableCut || !f.cutAfterRound || Number(f.cutAfterRound) <= 0 || !f.startDate) return null;
-    const start = new Date(f.startDate);
-    const end = f.endDate ? new Date(f.endDate) : start;
-    const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    if (Number(f.cutAfterRound) >= days) {
-      return {
-        days,
-        cutAfterRound: Number(f.cutAfterRound),
-        maxCutDay: Math.max(1, days - 1),
-        tournamentName: f.name.trim(),
-      };
+  const openStepRuleModal = (targetStep: number, f: FormData): boolean => {
+    if (targetStep === 4) {
+      if (
+        f.hasHandicapRestriction &&
+        f.minHandicap !== "" &&
+        f.maxHandicap !== "" &&
+        Number(f.minHandicap) > Number(f.maxHandicap)
+      ) {
+        const minVal = f.minHandicap;
+        const maxVal = f.maxHandicap;
+        setRuleModal({
+          title: "Invalid Handicap Range",
+          subtitle: `Eligibility & Capacity · ${f.name.trim() || "Tournament Setup"}`,
+          iconType: "danger",
+          heading: "Minimum handicap exceeds maximum",
+          description: (
+            <>
+              Minimum handicap (<strong className="font-semibold text-[#0F172A]">{minVal}</strong>) cannot exceed maximum handicap (
+              <strong className="font-semibold text-[#0F172A]">{maxVal}</strong>). Adjust the range so eligible players can register.
+            </>
+          ),
+          metrics: [
+            { label: "Minimum Handicap", value: minVal },
+            { label: "Maximum Handicap", value: maxVal, highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Required: <strong className="font-semibold text-[#0F172A]">Min handicap ≤ Max handicap</strong>
+              </>
+            ),
+            right: "VALID RANGE",
+          },
+          cancelLabel: "Close",
+          actionLabel: "Swap Values",
+          onAction: () => {
+            setFormData((prev) => ({
+              ...prev,
+              minHandicap: maxVal,
+              maxHandicap: minVal,
+            }));
+            setRuleModal(null);
+          },
+        });
+        return true;
+      }
+
+      if (f.enableCut && f.cutAfterRound && Number(f.cutAfterRound) > 0 && f.startDate) {
+        const start = new Date(f.startDate);
+        const end = f.endDate ? new Date(f.endDate) : start;
+        const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+        if (Number(f.cutAfterRound) >= days) {
+          const maxCutDay = Math.max(1, days - 1);
+          const enteredCutDay = Number(f.cutAfterRound);
+          const tournamentName = f.name.trim();
+          setRuleModal({
+            title: "Invalid Make Cut Day",
+            subtitle: `Eligibility & Capacity · ${tournamentName || "Tournament Setup"}`,
+            iconType: "danger",
+            heading: "Cut day must be before final day",
+            description: (
+              <>
+                Tournament{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {tournamentName || "this event"}
+                </strong>{" "}
+                is scheduled for{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {days} {days === 1 ? "day" : "days"}
+                </strong>{" "}
+                so players make Cut must be set to{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  at least one day before tournament ends
+                </strong>
+                .
+              </>
+            ),
+            metrics: [
+              { label: "Scheduled Days", value: days },
+              { label: "Max Cut Day", value: `Day ${maxCutDay}`, highlight: true },
+              { label: "Entered Cut Day", value: `Day ${enteredCutDay}` },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required:{" "}
+                  <strong className="font-semibold text-[#0F172A]">
+                    Set cut after Day {maxCutDay} or earlier
+                  </strong>
+                </>
+              ),
+              right: "BEFORE FINAL DAY",
+            },
+            cancelLabel: "Close",
+            actionLabel: `Set to Day ${maxCutDay}`,
+            onAction: () => {
+              set("cutAfterRound", String(maxCutDay));
+              setRuleModal(null);
+            },
+          });
+          return true;
+        }
+      }
     }
-    return null;
+    return false;
+  };
+
+  const openDuplicateNameModal = (name: string) => {
+    setRuleModal({
+      title: "Duplicate Tournament Name",
+      subtitle: "Basic Details · Tournament Setup",
+      iconType: "warning",
+      heading: "Tournament name already exists",
+      description: (
+        <>
+          A tournament named <strong className="font-semibold text-[#0F172A]">{name}</strong> already exists for this organizer. Please choose a unique name (for example, include the year).
+        </>
+      ),
+      contextNote: {
+        left: (
+          <>
+            Tip: <strong className="font-semibold text-[#0F172A]">Include the year (e.g. {name} {new Date().getFullYear()})</strong>
+          </>
+        ),
+        right: "UNIQUE NAME",
+      },
+      cancelLabel: "Edit Name",
+      hideAction: true,
+    });
   };
 
   const handleNext = async () => {
     const err = validateStep(step, formData, isMultiDay, originalStatus);
     if (err) {
       setShowValidation(true);
-      if (step === 4) {
-        const cutInvalid = getCutRoundInvalidInfo(formData);
-        if (cutInvalid) {
-          setCutRuleModal(cutInvalid);
-          return;
-        }
-      }
+      if (openStepRuleModal(step, formData)) return;
       toast.error(err);
       return;
     }
@@ -611,7 +727,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         if (!res.isUnique) {
           setNameError("A tournament with this name already exists. Please choose a unique name (e.g. include year).");
           setShowValidation(true);
-          toast.error("A tournament with this name already exists. Please choose a unique name.");
+          openDuplicateNameModal(formData.name.trim());
           return;
         } else {
           setNameError(null);
@@ -635,13 +751,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       if (err) {
         setShowValidation(true);
         setStep(s);
-        if (s === 4) {
-          const cutInvalid = getCutRoundInvalidInfo(formData);
-          if (cutInvalid) {
-            setCutRuleModal(cutInvalid);
-            return;
-          }
-        }
+        if (openStepRuleModal(s, formData)) return;
         toast.error(`Step ${s}: ${err}`);
         return;
       }
@@ -750,13 +860,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       if (err) {
         setShowValidation(true);
         setStep(s);
-        if (s === 4) {
-          const cutInvalid = getCutRoundInvalidInfo(formData);
-          if (cutInvalid) {
-            setCutRuleModal(cutInvalid);
-            return;
-          }
-        }
+        if (openStepRuleModal(s, formData)) return;
         toast.error(`Please complete Step ${s} before proceeding.`);
         return;
       }
@@ -767,8 +871,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           const res = await checkTournamentName(formData.name, formData.clubId, tournamentId || undefined);
           if (!res.isUnique) {
             setShowValidation(true);
-            toast.error("A tournament with this name already exists in this club.");
             setStep(1);
+            openDuplicateNameModal(formData.name.trim());
             return;
           }
         } catch {
@@ -1484,7 +1588,32 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   className="flex items-center justify-between cursor-pointer"
                   onClick={() => {
                     if (!isMultiDay) {
-                      toast.error("Make Cut is only available for multi-day tournaments. Please change tournament duration in Schedule step.");
+                      setRuleModal({
+                        title: "Multi-Day Tournament Required",
+                        subtitle: `Eligibility & Capacity · ${formData.name.trim() || "Tournament Setup"}`,
+                        iconType: "warning",
+                        heading: "Make Cut requires a multi-day schedule",
+                        description: (
+                          <>
+                            <strong className="font-semibold text-[#0F172A]">Make Cut</strong> is only available for multi-day tournaments. Switch your tournament duration to{" "}
+                            <strong className="font-semibold text-[#0F172A]">Multi-Day</strong> in the Schedule step to enable cut rules.
+                          </>
+                        ),
+                        contextNote: {
+                          left: (
+                            <>
+                              Required: <strong className="font-semibold text-[#0F172A]">Select Multi-Day in Schedule</strong>
+                            </>
+                          ),
+                          right: "MULTI-DAY ONLY",
+                        },
+                        cancelLabel: "Stay Here",
+                        actionLabel: "Go to Schedule",
+                        onAction: () => {
+                          setRuleModal(null);
+                          setStep(2);
+                        },
+                      });
                       return;
                     }
                     set("enableCut", !formData.enableCut);
@@ -2049,58 +2178,20 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       </div>
 
       <ActionModal
-        isOpen={Boolean(cutRuleModal)}
-        onClose={() => setCutRuleModal(null)}
-        title="Invalid Make Cut Day"
-        subtitle={`Eligibility & Capacity · ${cutRuleModal?.tournamentName || "Tournament Setup"}`}
-        iconType="danger"
-        heading="Cut day must be before final day"
-        description={
-          <>
-            Tournament{" "}
-            <strong className="font-semibold text-[#0F172A]">
-              {cutRuleModal?.tournamentName || "this event"}
-            </strong>{" "}
-            is scheduled for{" "}
-            <strong className="font-semibold text-[#0F172A]">
-              {cutRuleModal?.days} {cutRuleModal?.days === 1 ? "day" : "days"}
-            </strong>{" "}
-            so players make Cut must be set to{" "}
-            <strong className="font-semibold text-[#0F172A]">
-              at least one day before tournament ends
-            </strong>
-            .
-          </>
-        }
-        metrics={
-          cutRuleModal
-            ? [
-              { label: "Scheduled Days", value: cutRuleModal.days },
-              { label: "Max Cut Day", value: `Day ${cutRuleModal.maxCutDay}`, highlight: true },
-              { label: "Entered Cut Day", value: `Day ${cutRuleModal.cutAfterRound}` },
-            ]
-            : undefined
-        }
-        contextNote={{
-          left: (
-            <>
-              Required:{" "}
-              <strong className="font-semibold text-[#0F172A]">
-                Set cut after Day {cutRuleModal?.maxCutDay ?? 1} or earlier
-              </strong>
-            </>
-          ),
-          right: "BEFORE FINAL DAY",
-        }}
-        cancelLabel="Close"
-        actionLabel={`Set to Day ${cutRuleModal?.maxCutDay ?? 1}`}
+        isOpen={Boolean(ruleModal)}
+        onClose={() => setRuleModal(null)}
+        title={ruleModal?.title || ""}
+        subtitle={ruleModal?.subtitle}
+        iconType={ruleModal?.iconType || "warning"}
+        heading={ruleModal?.heading || ""}
+        description={ruleModal?.description}
+        metrics={ruleModal?.metrics}
+        contextNote={ruleModal?.contextNote}
+        cancelLabel={ruleModal?.cancelLabel || "Close"}
+        actionLabel={ruleModal?.actionLabel}
+        hideAction={ruleModal?.hideAction}
         showArrow
-        onAction={() => {
-          if (cutRuleModal) {
-            set("cutAfterRound", String(cutRuleModal.maxCutDay));
-          }
-          setCutRuleModal(null);
-        }}
+        onAction={ruleModal?.onAction}
       />
 
       <ActionModal

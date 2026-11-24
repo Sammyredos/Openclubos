@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -207,6 +208,19 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
   const [loading, setLoading] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [ruleModal, setRuleModal] = useState<{
+    title: string;
+    subtitle: string;
+    iconType?: "warning" | "danger" | "info";
+    heading: string;
+    description: React.ReactNode;
+    metrics?: { label: string; value: React.ReactNode; highlight?: boolean }[];
+    contextNote?: { left: React.ReactNode; right?: React.ReactNode };
+    cancelLabel?: string;
+    actionLabel?: string;
+    hideAction?: boolean;
+    onAction?: () => void;
+  } | null>(null);
   const [orgProfile, setOrgProfile] = useState({
     name: "",
     type: "Golf Club",
@@ -451,10 +465,92 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
     return null;
   };
 
+  const openStepRuleModal = (targetStep: number): boolean => {
+    if (targetStep === 1) {
+      if (!editingUser && formData.dob) {
+        const birthDate = new Date(formData.dob);
+        const today = new Date();
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+          age--;
+        }
+        if (age < 18) {
+          setRuleModal({
+            title: "Minimum Age Requirement",
+            subtitle: "Admin Information · Organizer Setup",
+            iconType: "danger",
+            heading: "Organizer must be at least 18 years old",
+            description: (
+              <>
+                Organizers must be at least <strong className="font-semibold text-[#0F172A]">18 years old</strong> to manage clubs and tournaments. The selected date of birth corresponds to{" "}
+                <strong className="font-semibold text-[#0F172A]">{Math.max(0, age)} {age === 1 ? "year" : "years"}</strong>.
+              </>
+            ),
+            metrics: [
+              { label: "Entered Age", value: `${Math.max(0, age)} yrs` },
+              { label: "Minimum Age", value: "18 yrs", highlight: true },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Date of birth 18+ years ago</strong>
+                </>
+              ),
+              right: "AGE POLICY",
+            },
+            cancelLabel: "Adjust Date of Birth",
+            hideAction: true,
+          });
+          return true;
+        }
+      }
+
+      if (formData.roles.includes("PLAYER") && formData.handicap) {
+        const h = parseFloat(formData.handicap);
+        if (h > 36) {
+          setRuleModal({
+            title: "Handicap Limit Exceeded",
+            subtitle: "Admin Information · Organizer Setup",
+            iconType: "danger",
+            heading: "Playing handicap exceeds maximum limit",
+            description: (
+              <>
+                The entered handicap (<strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong>) exceeds the maximum allowed limit of{" "}
+                <strong className="font-semibold text-[#0F172A]">36.0</strong>.
+              </>
+            ),
+            metrics: [
+              { label: "Entered Handicap", value: h.toFixed(1) },
+              { label: "Max Handicap", value: "36.0", highlight: true },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Handicap ≤ 36.0</strong>
+                </>
+              ),
+              right: "HANDICAP CAP",
+            },
+            cancelLabel: "Close",
+            actionLabel: "Set to 36.0",
+            onAction: () => {
+              setFormData((prev) => ({ ...prev, handicap: "36" }));
+              setRuleModal(null);
+            },
+          });
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   const handleNext = () => {
     const err = validateStep(step);
     if (err) {
       setShowValidation(true);
+      if (openStepRuleModal(step)) return;
       toast.error(err);
       return;
     }
@@ -485,8 +581,9 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
       const err = validateStep(s);
       if (err) {
         setShowValidation(true);
-        toast.error(`Please complete Step ${s} before proceeding.`);
         setStep(s);
+        if (openStepRuleModal(s)) return;
+        toast.error(`Please complete Step ${s} before proceeding.`);
         return;
       }
     }
@@ -1257,6 +1354,23 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
             </div>
           </div>
         </div>
+
+        <ActionModal
+          isOpen={Boolean(ruleModal)}
+          onClose={() => setRuleModal(null)}
+          title={ruleModal?.title || ""}
+          subtitle={ruleModal?.subtitle}
+          iconType={ruleModal?.iconType || "warning"}
+          heading={ruleModal?.heading || ""}
+          description={ruleModal?.description}
+          metrics={ruleModal?.metrics}
+          contextNote={ruleModal?.contextNote}
+          cancelLabel={ruleModal?.cancelLabel || "Close"}
+          actionLabel={ruleModal?.actionLabel}
+          hideAction={ruleModal?.hideAction}
+          showArrow
+          onAction={ruleModal?.onAction}
+        />
       </div>
     );
   }
