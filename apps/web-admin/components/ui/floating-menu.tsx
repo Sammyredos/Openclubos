@@ -116,6 +116,7 @@ export function FloatingMenu({
   return createPortal(
     <div
       ref={menuRef}
+      data-floating-menu=""
       className={cn("fixed transition-opacity transition-transform duration-150 ease-out", className)}
       style={{
         top: 0,

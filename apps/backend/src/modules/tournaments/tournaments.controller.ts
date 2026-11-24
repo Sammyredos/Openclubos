@@ -56,6 +56,22 @@ export class TournamentsController {
     return { isUnique };
   }
 
+  @Get('live-summary')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.CLUB_ADMIN,
+    UserRole.MARKER,
+    UserRole.MANAGER,
+    UserRole.STAFF,
+  )
+  liveSummary(@Request() req: any, @Query('clubId') clubId?: string) {
+    const role = req.user?.role as UserRole | undefined;
+    const effectiveClubId =
+      role === UserRole.SUPER_ADMIN ? clubId : (req.user?.clubId as string | undefined);
+    return this.tournamentsService.liveSummary(effectiveClubId);
+  }
+
   @Get('public')
   findAllPublic(
     @Query('status') status?: string,

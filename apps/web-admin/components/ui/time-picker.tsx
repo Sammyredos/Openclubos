@@ -64,14 +64,14 @@ export function TimePicker({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#e1efe5] bg-white px-4 text-left text-[12px] font-normal text-gray-700 transition-colors focus:border-openclub-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-colors focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
           buttonClassName
         )}
       >
-        <span className={cn(!value ? "text-gray-400" : undefined, "truncate")}>
+        <span className={cn(!value ? "text-[#94A3B8]" : undefined, "truncate")}>
           {selected ? selected.label : placeholder}
         </span>
-        <Clock className="h-4 w-4 text-gray-400" />
+        <Clock className="h-4 w-4 text-[#94A3B8]" />
       </button>
 
       <FloatingMenu
@@ -82,7 +82,7 @@ export function TimePicker({
         align="start"
         className="w-full sm:w-[280px]"
       >
-        <div className="w-full overflow-hidden rounded-2xl border border-[#e1efe5] bg-white shadow-xl">
+        <div className="w-full overflow-hidden rounded-2xl border border-[#E1EFE5] bg-white shadow-xl">
           <div className="max-h-[280px] overflow-auto py-1 custom-scrollbar">
             {TIME_OPTIONS.map((opt) => {
               const isSelected = value === opt.value
@@ -95,12 +95,12 @@ export function TimePicker({
                     setOpen(false)
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between px-4 py-2.5 text-[12px] transition-colors hover:bg-background",
-                    isSelected ? "text-emerald-700 font-normal bg-emerald-50/50" : "text-gray-700 font-normal"
+                    "flex w-full items-center justify-between px-4 py-2.5 text-[15px] transition-colors hover:bg-[#F8FBF9] cursor-pointer",
+                    isSelected ? "text-[#009A60] font-medium bg-[#E8F5ED]" : "text-[#0F172A] font-normal"
                   )}
                 >
                   {opt.label}
-                  {isSelected && <Check className="w-4 h-4 text-openclub-800" />}
+                  {isSelected && <Check className="w-4 h-4 text-[#009A60]" />}
                 </button>
               )
             })}

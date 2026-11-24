@@ -239,14 +239,14 @@ export default function SignupOrganisationPage() {
   const isStep4Valid = !!watch("adminFirstName") && !!watch("adminMiddleName") && !!watch("adminLastName") && !!watch("adminGender") && !!watch("adminPhone") && !errors.adminPhone && !!watch("adminEmail") && !errors.adminEmail && !errors.adminGender;
   const isStep5Valid = !!watch("adminPassword") && watch("adminPassword").length >= 8 && watch("adminPassword") === watch("confirmPassword");
 
-  const inputClasses = "w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-sm leading-normal text-zinc-900 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-  const labelClasses = "block font-semibold text-sm text-zinc-900 mb-2"
-  const btnClasses = "w-full bg-emerald-600 text-white rounded-xl py-3 px-6 flex items-center justify-center font-semibold text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 mt-4"
-  const errorClasses = "text-xs text-red-600 font-medium mt-2"
+  const inputClasses = "w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
+  const labelClasses = "block font-medium text-[14px] text-[#334155] mb-2"
+  const btnClasses = "w-full h-12 bg-[#009A60] text-white rounded-xl py-3 px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-50 mt-4"
+  const errorClasses = "text-[12px] text-rose-500 font-medium mt-2"
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-zinc-50 font-sans text-zinc-900 p-4 lg:p-8 overflow-x-hidden">
-      <div className="w-full max-w-[1100px] lg:min-h-[820px] bg-white rounded-[2rem] border border-zinc-100 flex flex-col lg:flex-row overflow-hidden relative shadow-[0_0_40px_rgba(0,0,0,0.05)]">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F4F7F5] font-sans antialiased text-[#0F172A] p-4 lg:p-8 overflow-x-hidden">
+      <div className="w-full max-w-[1100px] lg:min-h-[820px] bg-white rounded-[2rem] border border-[#E1EFE5] flex flex-col lg:flex-row overflow-hidden relative shadow-[0_0_40px_rgba(0,0,0,0.05)]">
 
         {/* LEFT COLUMN - Form */}
         <div className="w-full lg:w-1/2 flex flex-col justify-center p-8 lg:p-16 relative z-10">
@@ -255,11 +255,11 @@ export default function SignupOrganisationPage() {
             {isSuccess ? (
               <div className="text-center">
                 <div className="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center mb-8 mx-auto border border-emerald-100">
-                  <Icons.logo className="h-10 w-10 text-emerald-600" />
+                  <Icons.logo className="h-10 w-10 text-[#009A60]" />
                 </div>
-                <h2 className="text-3xl font-bold tracking-tight mb-4 text-zinc-900">Check Your Email</h2>
-                <p className="text-zinc-500 mb-8 font-medium">
-                  We've sent a verification link to <span className="text-zinc-900 font-semibold">{form.getValues("adminEmail")}</span>.<br />Please verify your account.
+                <h2 className="text-[24px] font-semibold mb-4 text-[#0F172A]">Check Your Email</h2>
+                <p className="text-[#64748B] text-[15px] font-normal leading-relaxed mb-8">
+                  We've sent a verification link to <span className="text-[#0F172A] font-semibold">{form.getValues("adminEmail")}</span>.<br />Please verify your account.
                 </p>
                 <button
                   onClick={() => router.push("/login")}
@@ -274,20 +274,20 @@ export default function SignupOrganisationPage() {
                   {step > 1 && (
                     <button
                       onClick={handleBack}
-                      className="mb-4 w-10 h-10 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 flex items-center justify-center transition-all"
+                      className="mb-4 w-10 h-10 rounded-xl bg-white border border-[#E1EFE5] hover:bg-[#F8FBF9] flex items-center justify-center transition-all"
                     >
-                      <ArrowLeft className="w-5 h-5 text-zinc-700" />
+                      <ArrowLeft className="w-5 h-5 text-[#334155]" />
                     </button>
                   )}
-                  <h2 className="text-3xl font-bold tracking-tight text-zinc-900">Create an Organizer Account</h2>
-                  <p className="text-sm text-zinc-500 mt-2 mb-6">
+                  <h2 className="text-[24px] font-semibold text-[#0F172A]">Create an Organizer Account</h2>
+                  <p className="text-[14px] font-normal text-[#64748B] mt-2 mb-6">
                     Enter your organization details to register and access your Organizer dashboard.
                   </p>
-                  <p className="text-zinc-500 font-medium tracking-tight text-xs">Step {step} of 5</p>
+                  <p className="text-[#94A3B8] font-medium text-[12px]">Step {step} of 5</p>
 
                   <div className="flex items-center gap-2 mt-2">
                     {[1, 2, 3, 4, 5].map((i) => (
-                      <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${step >= i ? 'bg-emerald-600' : 'bg-zinc-100'}`} />
+                      <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${step >= i ? 'bg-[#009A60]' : 'bg-zinc-100'}`} />
                     ))}
                   </div>
                 </div>
@@ -298,7 +298,7 @@ export default function SignupOrganisationPage() {
                     <button
                       type="button"
                       onClick={() => toast.info("Google sign-up for organizations coming soon")}
-                      className="w-full bg-white border border-zinc-200 py-3 px-6 rounded-xl flex items-center justify-center gap-3 font-medium text-sm text-zinc-700 transition-all hover:bg-zinc-50 hover:border-zinc-300 mb-6 shadow-2xs"
+                      className="w-full bg-white border border-[#E1EFE5] py-3 px-6 rounded-xl flex items-center justify-center gap-3 font-medium text-[14px] text-[#334155] transition-all hover:bg-[#F8FBF9] hover:border-emerald-200 mb-6 shadow-2xs"
                     >
                       <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
                         <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -309,10 +309,10 @@ export default function SignupOrganisationPage() {
                       Continue with Google
                     </button>
 
-                    <div className="flex items-center text-zinc-400 font-semibold text-xs tracking-widest">
-                      <div className="flex-1 border-b border-zinc-200"></div>
+                    <div className="flex items-center text-[#94A3B8] font-medium text-[11px] tracking-[0.14em]">
+                      <div className="flex-1 border-b border-[#E1EFE5]"></div>
                       <span className="px-4 uppercase">Or continue with details</span>
-                      <div className="flex-1 border-b border-zinc-200"></div>
+                      <div className="flex-1 border-b border-[#E1EFE5]"></div>
                     </div>
                   </div>
                 )}
@@ -373,21 +373,21 @@ export default function SignupOrganisationPage() {
                   {/* STEP 2 */}
                   <div className={`space-y-5 ${step !== 2 ? 'hidden' : 'block'}`}>
                     <div>
-                      <h3 className="font-semibold text-lg mb-1 text-zinc-900">Upload your logo</h3>
-                      <p className="text-zinc-500 text-sm">This helps players recognize your organization.</p>
+                      <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Upload your logo</h3>
+                      <p className="text-[#64748B] text-[14px] font-normal">This helps players recognize your organization.</p>
                     </div>
 
                     <div className="flex justify-center my-6">
                       <div className="relative">
                         {logo ? (
-                          <div className="w-48 h-48 rounded-2xl border border-zinc-200 bg-white relative overflow-hidden">
+                          <div className="w-48 h-48 rounded-2xl border border-[#E1EFE5] bg-white relative overflow-hidden">
                             <img src={logo} alt="Logo" className="w-full h-full object-cover" />
                             <button
                               type="button"
                               onClick={() => setValue("organizationLogo", "", { shouldValidate: true })}
-                              className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center hover:bg-zinc-50 transition-all"
+                              className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white border border-[#E1EFE5] flex items-center justify-center hover:bg-[#F8FBF9] transition-all"
                             >
-                              <X className="w-4 h-4 text-zinc-700" />
+                              <X className="w-4 h-4 text-[#334155]" />
                             </button>
                           </div>
                         ) : (
@@ -395,11 +395,11 @@ export default function SignupOrganisationPage() {
                             onClick={() => fileInputRef.current?.click()}
                             className="w-48 h-48 rounded-2xl border border-dashed border-zinc-300 bg-[#f5faf6] hover:bg-[#e1efe5] hover:border-zinc-400 transition-all flex flex-col items-center justify-center cursor-pointer group"
                           >
-                            <div className="w-12 h-12 rounded-full bg-white border border-zinc-200 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                              <Upload className="w-5 h-5 text-zinc-600" />
+                            <div className="w-12 h-12 rounded-full bg-white border border-[#E1EFE5] flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                              <Upload className="w-5 h-5 text-[#64748B]" />
                             </div>
-                            <p className="font-semibold text-sm text-zinc-700">Upload Logo</p>
-                            <p className="text-xs text-zinc-500 mt-1">JPG, PNG, WebP</p>
+                            <p className="font-medium text-[14px] text-[#334155]">Upload Logo</p>
+                            <p className="text-[12px] font-normal text-[#94A3B8] mt-1">JPG, PNG, WebP</p>
                           </div>
                         )}
                         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
@@ -415,7 +415,7 @@ export default function SignupOrganisationPage() {
                   {/* STEP 3 */}
                   <div className={`space-y-5 ${step !== 3 ? 'hidden' : 'block'}`}>
                     <div>
-                      <h3 className="font-semibold text-lg mb-1 text-zinc-900">Location Details</h3>
+                      <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Location Details</h3>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -480,7 +480,7 @@ export default function SignupOrganisationPage() {
                         className={`${inputClasses} h-24 resize-none`}
                         disabled={isLoading}
                       />
-                      <div className="text-right font-bold text-[#6b7280] text-xs">{(watch("organizationAddress") || "").length}/200</div>
+                      <div className="text-right font-normal text-[#94A3B8] text-[12px] mt-1">{(watch("organizationAddress") || "").length}/200</div>
                       {errors.organizationAddress && <p className={errorClasses}>{errors.organizationAddress.message}</p>}
                     </div>
 
@@ -492,7 +492,7 @@ export default function SignupOrganisationPage() {
                   {/* STEP 4 */}
                   <div className={`space-y-5 ${step !== 4 ? 'hidden' : 'block'}`}>
                     <div>
-                      <h3 className="font-semibold text-lg mb-1 text-zinc-900">Admin Profile</h3>
+                      <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Admin Profile</h3>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -529,7 +529,7 @@ export default function SignupOrganisationPage() {
                     <div>
                       <label className={labelClasses}>Phone Number</label>
                       <div className="flex gap-0">
-                        <div className="w-20 bg-zinc-100 border border-zinc-200 rounded-l-xl flex items-center justify-center font-medium text-sm text-zinc-600 border-r-0">
+                        <div className="w-20 bg-[#FAFCFB] border border-[#E1EFE5] rounded-l-xl flex items-center justify-center font-normal text-[14px] text-[#64748B] border-r-0">
                           +{countryCode}
                         </div>
                         <input
@@ -557,7 +557,7 @@ export default function SignupOrganisationPage() {
                   {/* STEP 5 */}
                   <div className={`space-y-5 ${step !== 5 ? 'hidden' : 'block'}`}>
                     <div>
-                      <h3 className="font-semibold text-lg mb-1 text-zinc-900">Security</h3>
+                      <h3 className="font-semibold text-[16px] mb-1 text-[#0F172A]">Security</h3>
                     </div>
 
                     <div>
@@ -601,9 +601,9 @@ export default function SignupOrganisationPage() {
                 </form>
 
                 {step === 1 && (
-                  <div className="mt-8 text-center font-medium text-sm">
-                    <p className="text-zinc-500">
-                      Already have an account? <a href="/login" className="text-emerald-600 hover:text-emerald-700 transition-colors">Sign in</a>
+                  <div className="mt-8 text-center text-[14px]">
+                    <p className="text-[#64748B] font-normal">
+                      Already have an account? <a href="/login" className="text-[#009A60] hover:text-[#008754] font-medium transition-colors no-underline">Sign in</a>
                     </p>
                   </div>
                 )}
@@ -619,10 +619,10 @@ export default function SignupOrganisationPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/20" />
 
             <div className="relative z-10 text-white">
-              <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-4 leading-tight">
+              <h1 className="text-4xl lg:text-[42px] font-semibold mb-4 leading-tight">
                 Host Tournaments<br />Like A Pro.
               </h1>
-              <p className="text-lg max-w-[400px] text-zinc-200 font-medium">
+              <p className="text-[15px] max-w-[400px] text-white/85 font-normal leading-relaxed">
                 Create your OpenClub organization to streamline tournament registrations, manage leaderboards, and elevate the player experience.
               </p>
             </div>

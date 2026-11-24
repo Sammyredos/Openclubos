@@ -9,7 +9,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       <input
         type={type}
         className={cn(
-          "flex h-11 w-full rounded-lg border border-[#e1efe5] shadow-sm bg-white px-[15px] py-2 text-sm font-normal transition-all file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-zinc-500 text-zinc-700 focus:border-openclub-700 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-11 w-full rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-[15px] py-2 text-[15px] font-normal transition-all file:border-0 file:bg-transparent file:text-[15px] file:font-normal file:text-foreground placeholder:text-[#94A3B8] text-[#0F172A] focus:border-[#009A60] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         ref={ref}
@@ -162,7 +162,7 @@ function SearchableSelect({
           disabled={disabled}
           onClick={() => setOpen((v) => !v)}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-4 text-left text-xs font-bold text-[#0F172A] transition-all focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+            "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-all focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
             triggerClassName
           )}
         >
@@ -179,12 +179,12 @@ function SearchableSelect({
             <span
               className={cn(
                 selected
-                  ? "text-[#0F172A] font-bold"
+                  ? "text-[#0F172A] font-normal"
                   : placeholderClassName
                   ? placeholderClassName
                   : triggerClassName?.includes("text-[#009A60]")
-                  ? "text-[#009A60] font-bold"
-                  : "text-[#64748B] font-semibold",
+                  ? "text-[#009A60] font-normal"
+                  : "text-[#64748B] font-normal",
                 "truncate text-left"
               )}
             >
@@ -193,7 +193,7 @@ function SearchableSelect({
           </div>
           <ChevronDown
             className={cn(
-              "w-4 h-4 shrink-0 transition-transform duration-200 stroke-[2.5]",
+              "w-4 h-4 shrink-0 transition-transform duration-200 stroke-[2]",
               open && "rotate-180",
               triggerClassName?.includes("text-[#009A60]") ? "text-[#009A60]" : "text-[#64748B]"
             )}
@@ -227,14 +227,14 @@ function SearchableSelect({
                     if (e.key === "Escape") setOpen(false)
                   }}
                   placeholder={searchPlaceholder}
-                  className="h-9 w-full pl-8 pr-3 rounded-xl border border-[#E1EFE5] bg-[#F8FBF9] text-xs font-bold text-[#0F172A] placeholder:text-[#94A3B8] placeholder:font-semibold focus:border-[#009A60] focus:bg-white focus:ring-2 focus:ring-[#009A60]/10 outline-none transition-all"
+                  className="h-9 w-full pl-8 pr-3 rounded-xl border border-[#E1EFE5] bg-[#F8FBF9] text-[14px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] placeholder:font-normal focus:border-[#009A60] focus:bg-white focus:ring-2 focus:ring-[#009A60]/10 outline-none transition-all"
                 />
               </div>
             </div>
           )}
           <div className="max-h-64 overflow-auto py-1 custom-scrollbar space-y-0.5">
             {filtered.length === 0 ? (
-              <div className="px-3 py-4 text-xs font-bold text-[#94A3B8] text-center">{emptyMessage}</div>
+              <div className="px-3 py-4 text-[14px] font-normal text-[#94A3B8] text-center">{emptyMessage}</div>
             ) : (
               filtered.map((o) => {
                 const meta = parseOptionMetadata(o)
@@ -256,58 +256,65 @@ function SearchableSelect({
                       isSelected ? "bg-[#E8F5ED] text-[#009A60]" : "text-[#0F172A]"
                     )}
                   >
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
                       {meta.image ? (
-                        <div className="w-7 h-7 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-2xs shrink-0">
+                        <div className="w-8 h-8 rounded-full overflow-hidden border border-[#E1EFE5] bg-gray-50 shadow-2xs shrink-0 mt-0.5">
                           <img src={meta.image} className="w-full h-full object-cover" alt="" />
                         </div>
                       ) : o.icon ? (
-                        <div className="w-7 h-7 rounded-lg bg-[#E8F5ED] flex items-center justify-center shrink-0 border border-[#E1EFE5]">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F5ED] flex items-center justify-center shrink-0 border border-[#E1EFE5] mt-0.5">
                           <o.icon className="w-3.5 h-3.5 text-[#009A60]" />
                         </div>
                       ) : null}
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] group-hover/item:text-[#009A60] transition-colors truncate">
+                        <p
+                          className={cn(
+                            "text-[14px] leading-snug break-words transition-colors",
+                            isSelected ? "font-medium text-[#009A60]" : "font-medium text-[#0F172A] group-hover/item:text-[#009A60]"
+                          )}
+                          title={meta.playerName}
+                        >
                           {meta.playerName}
                         </p>
                         {meta.sublabel && (
-                          <p className="text-[10px] font-semibold text-[#94A3B8] truncate">{meta.sublabel}</p>
+                          <p className="text-[12px] font-normal text-[#94A3B8] truncate">{meta.sublabel}</p>
+                        )}
+                        {/* Attribute Badges stacked below full name */}
+                        {(meta.gender || meta.category || meta.handicap !== undefined || meta.age) && (
+                          <div className="flex items-center gap-1 flex-wrap mt-1">
+                            {meta.gender && (
+                              <span
+                                className={cn(
+                                  "text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase border whitespace-nowrap",
+                                  meta.gender.toUpperCase() === "MALE"
+                                    ? "bg-blue-50 text-blue-700 border-blue-100"
+                                    : "bg-pink-50 text-pink-700 border-pink-100"
+                                )}
+                              >
+                                {meta.gender.toUpperCase()}
+                              </span>
+                            )}
+                            {meta.category && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase bg-purple-50 text-purple-700 border border-purple-100 whitespace-nowrap">
+                                {meta.category.replace("Category ", "Cat ")}
+                              </span>
+                            )}
+                            {meta.age && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase bg-orange-50 text-orange-700 border border-orange-100 whitespace-nowrap">
+                                {meta.age}
+                              </span>
+                            )}
+                            {meta.handicap !== undefined && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase bg-[#E8F5ED] text-[#009A60] border border-emerald-200/60 whitespace-nowrap">
+                                {Number(meta.handicap) === 0 ? "Scratch" : `HCP ${meta.handicap}`}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
 
-                    {/* Attribute Badges */}
-                    {(meta.gender || meta.category || meta.handicap !== undefined || meta.age) ? (
-                      <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
-                        {meta.gender && (
-                          <span
-                            className={cn(
-                              "text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight border whitespace-nowrap",
-                              meta.gender.toUpperCase() === "MALE"
-                                ? "bg-blue-50 text-blue-700 border-blue-100"
-                                : "bg-pink-50 text-pink-700 border-pink-100"
-                            )}
-                          >
-                            {meta.gender.toUpperCase()}
-                          </span>
-                        )}
-                        {meta.category && (
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-100 whitespace-nowrap">
-                            {meta.category.replace("Category ", "Cat ")}
-                          </span>
-                        )}
-                        {meta.age && (
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight bg-orange-50 text-orange-700 border border-orange-100 whitespace-nowrap">
-                            {meta.age}
-                          </span>
-                        )}
-                        {meta.handicap !== undefined && (
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-tight bg-[#E8F5ED] text-[#009A60] border border-emerald-200/60 whitespace-nowrap">
-                            {Number(meta.handicap) === 0 ? "Scratch" : `HCP ${meta.handicap}`}
-                          </span>
-                        )}
-                      </div>
-                    ) : o.badge ? (
+                    {!(meta.gender || meta.category || meta.handicap !== undefined || meta.age) && o.badge ? (
                       <div className="shrink-0">{o.badge}</div>
                     ) : null}
 

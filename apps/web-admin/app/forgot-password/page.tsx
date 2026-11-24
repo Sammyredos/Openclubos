@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-zinc-50 font-sans text-zinc-900">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F4F7F5] font-sans antialiased text-[#0F172A]">
       <div className="w-full max-w-[1440px] mx-auto flex justify-center relative">
         
         {/* RIGHT COLUMN - Form */}
@@ -89,29 +89,29 @@ export default function ForgotPasswordPage() {
           {/* Subtle background glow */}
           <div className="absolute top-1/4 right-1/4 w-[500px] h-[500px] bg-emerald-50 rounded-full blur-[100px] opacity-50 pointer-events-none" />
           
-          <div className="w-full max-w-[480px] md:max-w-[420px] lg:max-w-[730px] lg:h-[515px] flex flex-col justify-center bg-white rounded-3xl p-6 md:p-10 lg:p-16 border border-zinc-100 relative z-10">
+          <div className="w-full max-w-[480px] md:max-w-[420px] lg:max-w-[730px] lg:h-[515px] flex flex-col justify-center bg-white rounded-3xl p-6 md:p-10 lg:p-16 border border-[#E1EFE5] relative z-10">
             
             {pageState !== "sent" ? (
               <div className="flex flex-col items-center w-full">
                 <div className="text-center w-full mb-8">
-                  <h2 className="text-[28px] font-bold tracking-tight mb-2 text-zinc-900">Forgot password?</h2>
-                  <p className="text-zinc-500 text-[15px]">No worries, we'll send you reset instructions.</p>
+                  <h2 className="text-[24px] font-semibold mb-2 text-[#0F172A]">Forgot password?</h2>
+                  <p className="text-[#64748B] text-[14px] font-normal">No worries, we'll send you reset instructions.</p>
                 </div>
 
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 w-full">
                   {/* Email */}
                   <div>
-                    <label htmlFor="reset-email" className="block text-[13.5px] font-semibold text-[#0F172A] tracking-tight mb-2">Email Address</label>
+                    <label htmlFor="reset-email" className="block text-[14px] font-medium text-[#334155] mb-2">Email Address</label>
                     <input
                       id="reset-email"
                       type="email"
                       placeholder="Enter your email"
-                      className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-sm leading-normal text-zinc-900 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
                       disabled={pageState === "loading"}
                       {...form.register("email")}
                     />
                     {form.formState.errors.email && (
-                      <p className="text-xs text-red-600 font-medium mt-2">{form.formState.errors.email.message}</p>
+                      <p className="text-[12px] text-rose-500 font-medium mt-2">{form.formState.errors.email.message}</p>
                     )}
                   </div>
 
@@ -119,7 +119,7 @@ export default function ForgotPasswordPage() {
                   <button
                     type="submit"
                     disabled={pageState === "loading" || !form.watch("email")?.trim()}
-                    className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-2"
+                    className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-2"
                   >
                     {pageState === "loading" ? (
                       <Icons.spinner className="w-5 h-5 animate-spin text-white" />
@@ -129,8 +129,8 @@ export default function ForgotPasswordPage() {
                   </button>
                 </form>
 
-                <div className="mt-8 text-center font-medium text-sm">
-                  <a href="/login" className="text-emerald-600 hover:text-emerald-700 transition-colors flex items-center justify-center gap-2 font-medium">
+                <div className="mt-8 text-center text-[14px]">
+                  <a href="/login" className="text-[#009A60] hover:text-[#008754] transition-colors flex items-center justify-center gap-2 font-medium no-underline">
                     Back to login
                   </a>
                 </div>
@@ -139,25 +139,25 @@ export default function ForgotPasswordPage() {
               <>
                 <div className="flex flex-col items-center text-center">
                   <div className="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center mb-8 border border-emerald-100">
-                    <CheckCircle2 className="h-10 w-10 text-emerald-600" />
+                    <CheckCircle2 className="h-10 w-10 text-[#009A60]" />
                   </div>
                   
-                  <h2 className="text-3xl font-bold tracking-tight mb-4 text-zinc-900">Check Your Email</h2>
-                  <p className="text-zinc-500 mb-8 font-medium">
-                    We've sent a password reset link to <span className="text-zinc-900 font-semibold">{sentEmail}</span>. The link will expire in 5 minutes.
+                  <h2 className="text-[24px] font-semibold mb-4 text-[#0F172A]">Check Your Email</h2>
+                  <p className="text-[#64748B] text-[15px] font-normal leading-relaxed mb-8">
+                    We've sent a password reset link to <span className="text-[#0F172A] font-semibold">{sentEmail}</span>. The link will expire in 5 minutes.
                   </p>
 
                   <button
                     onClick={handleResend}
                     disabled={countdown > 0}
-                    className="w-full h-12 bg-white border border-zinc-200 px-6 rounded-xl flex items-center justify-center font-medium text-sm text-zinc-700 transition-all hover:bg-zinc-50 hover:border-zinc-300 mb-4 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="w-full h-12 bg-white border border-[#E1EFE5] px-6 rounded-xl flex items-center justify-center font-medium text-[14px] text-[#334155] transition-all hover:bg-[#F8FBF9] hover:border-emerald-200 mb-4 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {countdown > 0 ? `Resend Email in ${countdown}s` : "Resend Email"}
                   </button>
 
 
-                  <div className="text-center font-medium text-sm">
-                    <a href="/login" className="text-emerald-600 hover:text-emerald-700 transition-colors font-medium">Back to Sign In</a>
+                  <div className="text-center text-[14px]">
+                    <a href="/login" className="text-[#009A60] hover:text-[#008754] transition-colors font-medium no-underline">Back to Sign In</a>
                   </div>
                 </div>
               </>

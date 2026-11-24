@@ -82,19 +82,19 @@ const Toggle = ({ label, checked, onChange }: { label: string; checked: boolean;
   <label className="flex items-center gap-3 cursor-pointer select-none group">
     <div
       onClick={() => onChange(!checked)}
-      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? "bg-openclub-700" : "bg-gray-200")}
+      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? "bg-[#009A60]" : "bg-gray-200")}
     >
       <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-5" : "left-1")} />
     </div>
-    <span className="text-[12px] font-normal text-gray-700 group-hover:text-gray-900">{label}</span>
+    <span className="text-[14px] font-normal text-[#334155] group-hover:text-[#0F172A]">{label}</span>
   </label>
 );
 
 const Field = ({ label, required, children, error }: { label: string; required?: boolean; children: React.ReactNode; error?: string }) => (
   <div className="space-y-1.5">
-    <Label className="text-[13px] font-medium text-gray-600">{label}{required && <span className="text-red-500 ml-0.5">*</span>}</Label>
+    <Label className="text-[14px] font-medium text-[#334155]">{label}{required && <span className="text-red-500 ml-0.5">*</span>}</Label>
     {children}
-    {error && <p className="text-[11px] text-red-500 font-normal">{error}</p>}
+    {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
 );
 
@@ -429,13 +429,13 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 1:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <Globe className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Globe className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">General Information</h4>
-                <p className="text-[12px] text-gray-500">Basic location and contact details</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">General Information</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Basic location and contact details</p>
               </div>
             </div>
             <div className="p-5 space-y-5">
@@ -497,7 +497,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                 <div className="grid grid-cols-2 gap-5">
                   <Field label="Phone Number" required>
                     <div className="flex gap-2">
-                      <div className="h-11 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[13px] font-normal text-gray-500 shrink-0 min-w-[60px]">
+                      <div className="h-11 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[14px] font-normal text-[#64748B] shrink-0 min-w-[60px]">
                         +{countryCode}
                       </div>
                       <div className="relative flex-1">
@@ -524,19 +524,19 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 2:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <Target className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Target className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Course Specifications</h4>
-                <p className="text-[12px] text-gray-500">Technical ratings and geographic location</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Course Specifications</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Technical ratings and geographic location</p>
               </div>
             </div>
             <div className="p-5 space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="space-y-5">
-                    <p className="text-[13px] font-normal text-gray-600">Technical Specs</p>
+                    <p className="text-[14px] font-medium text-[#334155]">Technical Specs</p>
                     <div className="grid grid-cols-2 gap-5">
                       <Field label="Course Rating" required>
                         <Input value={formData.courseRating} onChange={(e) => set("courseRating", e.target.value)} placeholder="72.4" className={req(formData.courseRating)} />
@@ -565,7 +565,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                   </div>
 
                   <div className="space-y-4">
-                    <p className="text-[13px] font-normal text-gray-600">Location Preview</p>
+                    <p className="text-[14px] font-medium text-[#334155]">Location Preview</p>
                     <div className="aspect-[4/3] bg-background rounded-2xl border border-[#e1efe5] overflow-hidden relative group shadow-sm">
                       <div className="absolute inset-0 bg-[#f8fafc] flex items-center justify-center">
                         <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(#15803D_1px,transparent_1px)] [background-size:20px_20px]" />
@@ -584,10 +584,10 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                                 <Target className="w-6 h-6" />
                               </div>
                               <div className="text-center">
-                                <p className="text-[13px] font-normal text-gray-900 leading-tight">{formData.name || "Course Location"}</p>
+                                <p className="text-[14px] font-medium text-[#0F172A] leading-tight">{formData.name || "Course Location"}</p>
                                 <div className="flex items-center justify-center gap-2 mt-1">
-                                  <span className="text-[10px] font-normal text-openclub-800 px-1.5 py-0.5 bg-emerald-50 rounded-md">LAT: {formData.latitude}</span>
-                                  <span className="text-[10px] font-normal text-blue-600 px-1.5 py-0.5 bg-blue-50 rounded-md">LNG: {formData.longitude}</span>
+                                  <span className="text-[10px] font-semibold text-openclub-800 px-1.5 py-0.5 bg-emerald-50 rounded-md">LAT: {formData.latitude}</span>
+                                  <span className="text-[10px] font-semibold text-blue-600 px-1.5 py-0.5 bg-blue-50 rounded-md">LNG: {formData.longitude}</span>
                                 </div>
                               </div>
                             </div>
@@ -601,11 +601,11 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                                   </div>
                                 ))}
                               </div>
-                              <span className="text-[11px] font-normal text-gray-400">Position Verified</span>
+                              <span className="text-[12px] font-normal text-[#94A3B8]">Position Verified</span>
                             </div>
                           </div>
                         ) : (
-                          <div className="flex flex-col items-center gap-3 text-gray-400 animate-pulse">
+                          <div className="flex flex-col items-center gap-3 text-[#94A3B8] animate-pulse">
                             <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center border-2 border-dashed border-[#e1efe5]">
                               <MapIcon className="w-8 h-8 opacity-20" />
                             </div>
@@ -618,13 +618,13 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                         <div className="bg-white/80 backdrop-blur px-3 py-2 rounded-xl border border-white/50 shadow-sm flex items-center justify-between">
                            <div className="flex items-center gap-2">
                               <div className="w-2 h-2 rounded-full bg-openclub-700 animate-ping" />
-                              <span className="text-[10px] font-normal text-gray-600 uppercase tracking-wider">Live System</span>
+                              <span className="text-[11px] font-medium text-[#64748B] uppercase tracking-[0.14em]">Live System</span>
                            </div>
                            <Globe className="w-3.5 h-3.5 text-gray-400" />
                         </div>
                       </div>
                     </div>
-                    <p className="text-[11px] text-gray-500 text-center flex items-center justify-center gap-2">
+                    <p className="text-[12px] font-normal text-[#94A3B8] text-center flex items-center justify-center gap-2">
                       <Globe className="w-3.5 h-3.5 text-gray-400" />
                       Satellite confirmation pending coordinate validation.
                     </p>
@@ -644,17 +644,17 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 3:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <Mountain className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Mountain className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Facilities & Amenities</h4>
-                <p className="text-[12px] text-gray-500">What services are available at the course</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Facilities & Amenities</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">What services are available at the course</p>
               </div>
             </div>
             <div className="p-5">
-              <p className="text-[13px] font-normal text-gray-600 mb-4">Select Available Amenities</p>
+              <p className="text-[14px] font-medium text-[#334155] mb-4">Select Available Amenities</p>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {AMENITIES.map(({ name: a, icon: Icon }) => (
                     <div 
@@ -673,7 +673,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                       )}>
                         <Icon className="w-4 h-4" />
                       </div>
-                      <span className="text-[13px] font-normal flex-1">{a}</span>
+                      <span className="text-[14px] font-normal flex-1">{a}</span>
                       <div className={cn(
                         "w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 transition-colors",
                         formData.amenities.includes(a) ? "bg-openclub-700 border-openclub-700 text-white" : "border-gray-300 bg-white"
@@ -685,8 +685,8 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                 </div>
 
                 <div className="mt-8 border-t border-[#e1efe5] pt-6">
-                  <p className="text-[13px] font-medium text-gray-800 mb-1">Additional Amenities</p>
-                  <p className="text-[12px] text-gray-500 mb-4">Add any other amenities not listed above (e.g. Swimming Pool, Tennis Court)</p>
+                  <p className="text-[16px] font-semibold text-[#0F172A] mb-1">Additional Amenities</p>
+                  <p className="text-[14px] font-normal text-[#64748B] mb-4">Add any other amenities not listed above (e.g. Swimming Pool, Tennis Court)</p>
                   <div className="flex items-center gap-2 mb-4">
                     <Input 
                       placeholder="Type custom amenity and press Enter..." 
@@ -712,7 +712,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                           setCustomAmenityInput("");
                         }
                       }} 
-                      className="bg-gray-900 hover:bg-black text-white px-5 h-11 rounded-xl shadow-sm"
+                      className="bg-gray-900 hover:bg-black text-white px-5 h-11 rounded-xl shadow-sm text-[14px] font-medium"
                     >
                       Add
                     </Button>
@@ -737,26 +737,26 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 4:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <Flag className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Flag className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Tee Boxes</h4>
-                <p className="text-[12px] text-gray-500">Configure different tee color levels</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Tee Boxes</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Configure different tee color levels</p>
               </div>
             </div>
             <div className="p-5 space-y-5">
               <div className="flex items-center justify-between mb-2">
-                  <p className="text-[13px] font-normal text-gray-600">Course Tee Boxes</p>
-                  <Button type="button" variant="outline" size="sm" onClick={addTeeBox} className="h-8 text-openclub-800 border-emerald-200 hover:bg-emerald-50 px-3">
+                  <p className="text-[14px] font-medium text-[#334155]">Course Tee Boxes</p>
+                  <Button type="button" variant="outline" size="sm" onClick={addTeeBox} className="h-8 text-[14px] font-medium text-openclub-800 border-emerald-200 hover:bg-emerald-50 px-3">
                     <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Tee
                   </Button>
                 </div>
                 
                 {formData.teeBoxes.length === 0 ? (
                   <div className="text-center py-10 bg-background/50 rounded-xl border border-dashed border-[#e1efe5]">
-                    <p className="text-gray-400 text-[13px]">No tee boxes added yet.</p>
+                    <p className="text-[#94A3B8] text-[14px] font-normal">No tee boxes added yet.</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -795,28 +795,28 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 5:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <Trophy className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Trophy className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Hole-by-Hole Details</h4>
-                <p className="text-[12px] text-gray-500">Configure par and handicap index for each hole</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Hole-by-Hole Details</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Configure par and handicap index for each hole</p>
               </div>
             </div>
             <div className="p-5 space-y-6">
               <div className="bg-[#f4fdf8] p-6 rounded-2xl border border-[#e1efe5] space-y-4">
-                  <p className="text-[14px] font-medium text-gray-900 text-center">How many holes does this course have?</p>
+                  <p className="text-[14px] font-medium text-[#0F172A] text-center">How many holes does this course have?</p>
                   <div className="flex flex-wrap justify-center gap-3">
                     {[6, 9, 12, 18, 27, 36].map((count) => (
                       <button
                         key={count}
                         onClick={() => set("holes", count)}
                         className={cn(
-                          "px-6 py-2.5 rounded-xl border text-[13px] transition-all",
+                          "px-6 py-2.5 rounded-xl border text-[14px] transition-all",
                           formData.holes === count 
-                            ? "border-openclub-700 border-2 bg-white text-openclub-700 font-medium" 
-                            : "border-[#e1efe5] bg-white text-gray-400 hover:border-gray-300 font-normal"
+                            ? "border-openclub-700 border-2 bg-white text-openclub-700 font-semibold" 
+                            : "border-[#e1efe5] bg-white text-[#64748B] hover:border-gray-300 font-normal"
                         )}
                       >
                         {count} Holes
@@ -826,13 +826,13 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                 </div>
 
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[13px] font-normal text-gray-600">Per-Hole Configuration</p>
+                  <p className="text-[14px] font-medium text-[#334155]">Per-Hole Configuration</p>
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">
+                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">
                       <Target className="w-3.5 h-3.5" />
                       {formData.holes} Holes
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
+                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
                       <Info className="w-3.5 h-3.5" />
                       Total Par: {calculatedPar}
                     </div>
@@ -843,35 +843,35 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                   {formData.holeDetails.map((h, i) => (
                     <div key={i} className="p-3 rounded-xl border border-[#efefef] bg-white shadow-sm space-y-3 relative group hover:border-emerald-200 transition-colors">
                       <div className="flex items-center justify-between">
-                        <span className="text-[12px] font-medium text-white bg-slate-800 w-6 h-6 rounded-full flex items-center justify-center">
+                        <span className="text-[12px] font-semibold text-white bg-slate-800 w-6 h-6 rounded-full flex items-center justify-center">
                           {h.number}
                         </span>
                       </div>
                       <div className="space-y-2">
                         <div className="space-y-1">
-                          <label className="text-[10px] font-medium text-gray-400 capitalize">Par</label>
+                          <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Par</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[12px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
                             value={h.par} 
                             min={3} max={5}
                             onChange={(e) => updateHoleDetail(i, "par", parseInt(e.target.value))} 
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] font-medium text-gray-400 uppercase">INDEX</label>
+                          <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">INDEX</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[12px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
                             value={h.index} 
                             onChange={(e) => updateHoleDetail(i, "index", parseInt(e.target.value))} 
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] font-medium text-gray-400 uppercase">DIST (M)</label>
+                          <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">DIST (M)</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[12px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
                             value={h.distance} 
                             onChange={(e) => updateHoleDetail(i, "distance", parseInt(e.target.value))} 
                           />
@@ -886,19 +886,19 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
       case 6:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <ImageIcon className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <ImageIcon className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Branding & Status</h4>
-                <p className="text-[12px] text-gray-500">Upload images and set course visibility</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Branding & Status</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Upload images and set course visibility</p>
               </div>
             </div>
             <div className="p-5 space-y-8">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-4">
-                    <p className="text-[13px] font-normal text-gray-600">Course Branding</p>
+                    <p className="text-[14px] font-medium text-[#334155]">Course Branding</p>
                     <Field label="Club Logo" required error={showValidation && !formData.coverImage.trim() ? "Club Logo is required" : undefined}>
                       <div 
                         className={cn(
@@ -923,7 +923,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                             <div className="w-12 h-12 rounded-full bg-background flex items-center justify-center group-hover:bg-emerald-50 transition-colors">
                               <ImageIcon className="w-6 h-6 text-gray-300 group-hover:text-openclub-700 transition-colors" />
                             </div>
-                            <span className="text-[11px] font-normal text-gray-400 uppercase tracking-tight">Upload Logo</span>
+                            <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Upload Logo</span>
                           </div>
                         )}
                         <input ref={coverInputRef} type="file" className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, "coverImage")} />
@@ -931,7 +931,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                     </Field>
 
                     <div className="space-y-2">
-                      <Label className="text-[13px] font-medium text-gray-600">Gallery (Max 4)</Label>
+                      <Label className="text-[14px] font-medium text-[#334155]">Gallery (Max 4)</Label>
                       <div className="grid grid-cols-4 gap-2">
                         {Array.from({ length: 4 }).map((_, i) => {
                           const img = formData.galleryImages[i];
@@ -964,13 +964,13 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                   </div>
 
                   <div className="space-y-5">
-                    <p className="text-[13px] font-normal text-gray-600">Course Status</p>
+                    <p className="text-[14px] font-medium text-[#334155]">Course Status</p>
                     <div className="space-y-4 pt-2">
                       <Toggle label="Course is Active" checked={formData.status === "ACTIVE"} onChange={(v) => set("status", v ? "ACTIVE" : "INACTIVE")} />
                       <Toggle label="Feature this Course" checked={formData.isFeatured} onChange={(v) => set("isFeatured", v)} />
                     </div>
-                    <div className="mt-8 p-4 rounded-xl bg-blue-50 border border-blue-100 text-[12px] text-blue-700">
-                      <strong>Status Info:</strong> Inactive courses will not be available for new tournaments but existing tournaments will be preserved.
+                    <div className="mt-8 p-4 rounded-xl bg-blue-50 border border-blue-100 text-[14px] font-normal text-blue-700">
+                      <strong className="font-semibold">Status Info:</strong> Inactive courses will not be available for new tournaments but existing tournaments will be preserved.
                     </div>
                   </div>
                 </div>
@@ -985,17 +985,17 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
     return (
       <div className={cn("space-y-6 transition-all duration-150", isRedirecting ? "opacity-0 blur-sm pointer-events-none" : "opacity-100")}>
         {/* Page Header */}
-        <div className="flex items-center justify-between bg-white border-none rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)]">
+        <div className="flex items-center justify-between bg-white border border-[#E1EFE5] rounded-3xl p-5 sm:p-6 shadow-xs">
           <div className="flex items-center gap-4">
             <button
               onClick={onClose}
-              className="w-10 h-10 border border-[#e1efe5] hover:border-openclub-700 hover:bg-emerald-50/20 text-gray-500 hover:text-openclub-800 rounded-xl flex items-center justify-center transition-all"
+              className="w-10 h-10 border border-[#E1EFE5] hover:border-[#009A60] hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-[14px] font-medium text-gray-900">{courseId ? "Edit Golf Course" : "Add Golf Course"}</h1>
-              <p className="text-[13px] text-gray-500 mt-0.5">
+              <h1 className="text-[20px] font-semibold text-[#0F172A]">{courseId ? "Edit Golf Course" : "Add Golf Course"}</h1>
+              <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
                 {courseId ? "Update and configure the course details step by step" : "Setup and configure a new golf course step by step"}
               </p>
             </div>
@@ -1005,48 +1005,77 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
         {/* Main Content Layout */}
         <div className="flex flex-col lg:flex-row gap-6">
         {/* Left Column - Steps Navigation */}
-        <div className="w-full lg:w-[280px] shrink-0">
-            <div className="bg-[#fafafa] border-none rounded-xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] space-y-2 sticky top-6">
-              {STEPS.map((name, i) => {
-                const active = step === i + 1;
-                const past = step > i + 1;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      if (!loading) handleStepClick(i + 1);
-                    }}
-                    className={cn(
-                      "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200",
-                      active
-                        ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                        : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-background"
-                    )}
-                  >
-                    <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
+        <div className="w-full lg:w-[270px] shrink-0">
+            <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs sticky top-6">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
+                Setup Steps
+              </p>
+              <div className="space-y-1.5">
+                {STEPS.map((name, i) => {
+                  const active = step === i + 1;
+                  const past = step > i + 1;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        if (!loading) handleStepClick(i + 1);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                        active
+                          ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                          : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                      )}
+                    >
                       <div
                         className={cn(
-                          "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
+                          "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
                           active
-                            ? "bg-[#15803D] text-white"
+                            ? "bg-[#009A60] text-white"
                             : past
-                            ? "bg-emerald-100 text-openclub-800 border border-emerald-200"
-                            : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
                         )}
                       >
-                        {past ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : i + 1}
+                        {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
                       </div>
-                      <span className="text-[13px] font-normal leading-tight">{name}</span>
-                    </div>
-                    {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
-                  </button>
-                );
-              })}
+                      <span
+                        className={cn(
+                          "text-[15px] leading-tight truncate",
+                          active
+                            ? "font-semibold text-[#009A60]"
+                            : past
+                              ? "font-medium text-[#475569]"
+                              : "font-normal text-[#64748B]"
+                        )}
+                      >
+                        {name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-[#E1EFE5] mt-5 pt-4 px-1">
+                <div className="flex items-center justify-between text-[13px] mb-2.5">
+                  <span className="font-medium text-[#64748B]">Progress</span>
+                  <span className="font-semibold text-[#009A60]">
+                    {step} of {STEPS.length}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#009A60] transition-all duration-300"
+                    style={{ width: `${(step / STEPS.length) * 100}%` }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Right Column - Active Step Content & Footer */}
-          <div className="flex-1 min-w-0 bg-white border-none rounded-2xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col overflow-hidden">
+          <div className="flex-1 min-w-0 bg-white border border-[#E1EFE5] rounded-3xl shadow-xs flex flex-col overflow-hidden">
             <div className="min-h-[400px] flex-1">
               {fetching ? (
                 <div className="space-y-6 p-6 animate-pulse">
@@ -1064,12 +1093,12 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
             </div>
 
             {/* Form Actions Footer */}
-            <div className="border-t border-[#e1efe5] bg-white p-5 flex items-center justify-between">
+            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
               <Button
                 variant="outline"
                 onClick={handleBack}
                 disabled={step === 1 || loading}
-                className="h-10 rounded-xl px-5 text-[13px] font-normal"
+                className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
               >
                 ← Back
               </Button>
@@ -1078,14 +1107,14 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                   variant="outline"
                   onClick={onClose}
                   disabled={loading}
-                  className="h-10 rounded-xl px-5 text-[13px] font-normal"
+                  className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
                 >
                   Cancel
                 </Button>
                 {step < STEPS.length ? (
                   <Button
                     onClick={handleNext}
-                    className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                   >
                     Next Step →
                   </Button>
@@ -1093,7 +1122,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                   <Button
                     onClick={handleSubmit}
                     disabled={loading}
-                    className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                   >
                     {loading ? (courseId ? "Saving..." : "Creating...") : (courseId ? "Save Changes" : "Save Golf Course")}
                   </Button>
@@ -1146,8 +1175,8 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                 {past ? "✓" : i + 1}
               </div>
               <span className={cn(
-                "text-[9px] font-normal capitalize tracking-wider text-center leading-tight transition-colors",
-                active ? "text-gray-900" : "text-gray-400"
+                "text-[12px] font-medium text-center leading-tight transition-colors",
+                active ? "text-[#0F172A]" : "text-[#94A3B8]"
               )}>
                 {name}
               </span>

@@ -1131,43 +1131,72 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
         {/* Main Content Layout */}
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Left Column - Steps Navigation */}
-          <div className="w-full lg:w-[280px] shrink-0">
-            <div className="bg-[#fafafa] border-none rounded-xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] space-y-2 sticky top-6">
-              {STEPS.map((name, i) => {
-                const active = step === i + 1;
-                const past = step > i + 1;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      if (!loading) handleStepClick(i + 1);
-                    }}
-                    className={cn(
-                      "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200",
-                      active
-                        ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                        : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-background"
-                    )}
-                  >
-                    <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
+          <div className="w-full lg:w-[270px] shrink-0">
+            <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs sticky top-6">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
+                Setup Steps
+              </p>
+              <div className="space-y-1.5">
+                {STEPS.map((name, i) => {
+                  const active = step === i + 1;
+                  const past = step > i + 1;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        if (!loading) handleStepClick(i + 1);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                        active
+                          ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                          : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                      )}
+                    >
                       <div
                         className={cn(
-                          "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
+                          "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
                           active
-                            ? "bg-[#15803D] text-white"
+                            ? "bg-[#009A60] text-white"
                             : past
-                              ? "bg-emerald-100 text-openclub-800 border border-emerald-200"
-                              : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
                         )}
                       >
-                        {past ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : i + 1}
+                        {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
                       </div>
-                      <span className="text-[13px] font-normal leading-tight">{name}</span>
-                    </div>
-                    {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
-                  </button>
-                );
-              })}
+                      <span
+                        className={cn(
+                          "text-[15px] leading-tight truncate",
+                          active
+                            ? "font-semibold text-[#009A60]"
+                            : past
+                              ? "font-medium text-[#475569]"
+                              : "font-normal text-[#64748B]"
+                        )}
+                      >
+                        {name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-[#E1EFE5] mt-5 pt-4 px-1">
+                <div className="flex items-center justify-between text-[13px] mb-2.5">
+                  <span className="font-medium text-[#64748B]">Progress</span>
+                  <span className="font-semibold text-[#009A60]">
+                    {step} of {STEPS.length}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#009A60] transition-all duration-300"
+                    style={{ width: `${(step / STEPS.length) * 100}%` }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

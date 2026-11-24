@@ -54,7 +54,7 @@ function saveStoredLiveAlerts(alerts: AppNotification[]) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem("openclub_live_admin_notifications", JSON.stringify(alerts));
-  } catch {}
+  } catch { }
 }
 
 export function NotificationDropdown() {
@@ -128,7 +128,7 @@ export function NotificationDropdown() {
 
       const truePendingCount =
         typeof withdrawRes.total === "number" &&
-        !rawWithdrawalItems.some((w) => w.status !== "PENDING")
+          !rawWithdrawalItems.some((w) => w.status !== "PENDING")
           ? withdrawRes.total
           : strictlyPendingWithdrawals.length;
       setPendingWithdrawalCount(truePendingCount);
@@ -210,7 +210,7 @@ export function NotificationDropdown() {
     if (unreadCount === 0 || isMarkingAll) return;
     setIsMarkingAll(true);
     try {
-      await markAllNotificationsAsRead().catch(() => {});
+      await markAllNotificationsAsRead().catch(() => { });
       const stored = getStoredLiveAlerts();
       const updated = stored.map((n) => ({ ...n, isRead: true }));
       saveStoredLiveAlerts(updated);
@@ -234,7 +234,7 @@ export function NotificationDropdown() {
       const updated = stored.map((item) => (item.id === notif.id ? { ...item, isRead: true } : item));
       saveStoredLiveAlerts(updated);
     } else {
-      markNotificationAsRead(notif.id).catch(() => {});
+      markNotificationAsRead(notif.id).catch(() => { });
     }
 
     // Immediately remove from dropdown
@@ -382,7 +382,7 @@ export function NotificationDropdown() {
       >
         <SolidBell className={cn("w-4 h-4 transition-colors", isOpen ? "text-[#009A60]" : "text-[#334155]")} />
         {totalCombinedBadge > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#009A60] px-1 text-[10px] font-bold text-white border-2 border-white shadow-xs">
+          <span className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#009A60] px-1 text-[10px] font-semibold text-white border-2 border-white shadow-xs">
             {totalCombinedBadge > 99 ? "99+" : totalCombinedBadge}
           </span>
         )}
@@ -394,13 +394,13 @@ export function NotificationDropdown() {
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-[#E1EFE5] bg-white">
             <div className="flex items-center gap-2.5">
-              <h3 className="text-[15px] font-extrabold text-[#0F172A] tracking-tight">
+              <h3 className="text-[16px] font-semibold text-[#0F172A]">
                 Notifications
               </h3>
               {isLoading ? (
                 <Skeleton className="h-5 w-12 rounded-full" />
               ) : totalCombinedBadge > 0 ? (
-                <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#E8F5ED] text-[#009A60]">
+                <span className="px-2.5 py-0.5 text-[12px] font-semibold rounded-full bg-[#E8F5ED] text-[#009A60]">
                   {totalCombinedBadge} new
                 </span>
               ) : null}
@@ -410,7 +410,7 @@ export function NotificationDropdown() {
               onClick={handleMarkAllRead}
               disabled={isMarkingAll || unreadCount === 0 || isLoading}
               className={cn(
-                "text-xs font-semibold transition-colors flex items-center gap-1",
+                "text-xs font-medium transition-colors flex items-center gap-1",
                 unreadCount > 0 && !isLoading
                   ? "text-[#94A3B8] hover:text-[#009A60] cursor-pointer"
                   : "text-[#94A3B8] cursor-default"
@@ -482,15 +482,15 @@ export function NotificationDropdown() {
                           </svg>
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-[14px] font-extrabold text-[#0F172A] tracking-tight leading-snug">
+                          <span className="text-[16px] font-semibold text-[#0F172A] leading-snug">
                             Pending payouts
                           </span>
-                          <span className="text-xs text-[#64748B] font-medium leading-snug mt-0.5">
+                          <span className="text-[14px] text-[#64748B] font-normal leading-snug mt-0.5">
                             Awaiting your approval
                           </span>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#B45309] bg-white border border-[#FCD34D] px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#B45309] bg-white border border-[#FCD34D] px-2.5 py-1 rounded-full shadow-2xs whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
                         {pendingWithdrawalCount} {pendingWithdrawalCount === 1 ? "action" : "actions"}
                       </span>
@@ -512,19 +512,19 @@ export function NotificationDropdown() {
                             className="bg-white rounded-2xl p-3 flex items-center justify-between gap-3 border border-[#E1EFE5] shadow-2xs"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-[#E8F5ED] text-[#009A60] text-xs font-extrabold flex items-center justify-center shrink-0">
+                              <div className="w-9 h-9 rounded-xl bg-[#E8F5ED] text-[#009A60] text-xs font-semibold flex items-center justify-center shrink-0">
                                 {getClubInitials(clubTitle)}
                               </div>
                               <div className="min-w-0">
-                                <p className="text-[13px] font-bold text-[#0F172A] truncate leading-snug">
+                                <p className="text-[15px] font-medium text-[#0F172A] truncate leading-snug">
                                   {clubTitle}
                                 </p>
-                                <p className="text-[11px] font-medium text-[#94A3B8] truncate mt-0.5">
+                                <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">
                                   {subContext} · {timeLabel}
                                 </p>
                               </div>
                             </div>
-                            <span className="text-sm font-extrabold text-[#0F172A] shrink-0">
+                            <span className="text-[15px] font-semibold text-[#0F172A] shrink-0">
                               {formatCurrency(w.amount).replace(/\.00$/, "")}
                             </span>
                           </div>
@@ -534,10 +534,10 @@ export function NotificationDropdown() {
 
                     {/* Total to process */}
                     <div className="flex items-center justify-between px-0.5 mb-3.5">
-                      <span className="text-xs font-medium text-[#64748B]">
+                      <span className="text-[14px] font-normal text-[#64748B]">
                         Total to process
                       </span>
-                      <span className="text-xs font-extrabold text-[#0F172A]">
+                      <span className="text-[14px] font-semibold text-[#0F172A]">
                         {formatCurrency(totalPendingAmount).replace(/\.00$/, "")}
                       </span>
                     </div>
@@ -546,10 +546,13 @@ export function NotificationDropdown() {
                     <button
                       type="button"
                       onClick={handleTakePayoutAction}
-                      className="w-full py-3 bg-[#009A60] hover:bg-[#008754] text-white font-bold text-xs sm:text-[13px] rounded-xl transition-all shadow-md shadow-[#009A60]/20 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                      className="w-full py-3 bg-[#009A60] hover:bg-[#008754] text-white font-medium text-[14px] rounded-xl transition-all shadow-md shadow-[#009A60]/20 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                     >
                       <span>Review &amp; process payouts</span>
-                      <i className="fa-solid fa-arrow-right text-xs" />
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 12h14" />
+                        <path d="m12 5 7 7-7 7" />
+                      </svg>
                     </button>
                   </div>
                 </div>
@@ -619,7 +622,7 @@ export function NotificationDropdown() {
                 setIsOpen(false);
                 router.push(notificationsUrl);
               }}
-              className="w-full py-1.5 text-xs font-bold text-[#009A60] hover:text-[#008754] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-1.5 text-[14px] font-medium text-[#009A60] hover:text-[#008754] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>View all notifications</span>
               <ExternalLink className="w-3.5 h-3.5 text-[#009A60]" />

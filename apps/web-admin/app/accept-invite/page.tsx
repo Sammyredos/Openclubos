@@ -99,15 +99,15 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-[13px] font-medium text-gray-700 flex items-center">
+      <label className="text-[14px] font-medium text-[#334155] flex items-center">
         {label}
         {required && <span className="text-red-500 ml-1">*</span>}
       </label>
       {children}
       {helperText && !error && (
-        <p className="text-[11px] text-gray-400 mt-1">{helperText}</p>
+        <p className="text-[12px] font-normal text-[#94A3B8] mt-1">{helperText}</p>
       )}
-      {error && <p className="text-[11px] text-red-500 font-normal mt-1">{error}</p>}
+      {error && <p className="text-[12px] text-rose-500 font-medium mt-1">{error}</p>}
     </div>
   );
 }
@@ -377,42 +377,42 @@ function AcceptInvitePageInner() {
       : "/organizer-admin/dashboard";
 
   return (
-    <div className="min-h-screen w-full bg-[#f8fafc] text-zinc-900 py-8 px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
+    <div className="min-h-screen w-full bg-[#F4F7F5] font-sans antialiased text-[#0F172A] py-8 px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
       <div className="w-full max-w-[1020px] mx-auto space-y-6">
         {pageState === "success" ? (
-          <div className="bg-white rounded-2xl border border-[#e1efe5] p-8 md:p-12 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)] flex flex-col items-center text-center max-w-[560px] mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center mb-6 text-[#15803D] animate-in zoom-in-50 duration-300">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] p-8 md:p-12 shadow-xs flex flex-col items-center text-center max-w-[560px] mx-auto">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center mb-6 text-[#009A60] animate-in zoom-in-50 duration-300">
               <CheckCircle2 className="h-8 w-8" />
             </div>
 
-            <h2 className="text-[22px] font-semibold tracking-tight text-gray-900 mb-2">
+            <h2 className="text-[20px] font-semibold text-[#0F172A] mb-2">
               Account Activated!
             </h2>
-            <p className="text-gray-500 text-[14px] mb-8 leading-relaxed">
+            <p className="text-[#64748B] text-[14px] font-normal mb-8 leading-relaxed">
               Your profile has been created and your password has been securely saved. You can now access your account.
             </p>
 
             <Link href={searchParams.get("from") || defaultRedirect} className="w-full no-underline">
-              <button className="w-full bg-[#15803D] hover:bg-[#166534] text-white rounded-xl py-3 px-6 flex items-center justify-center font-medium text-sm transition-all shadow-sm">
+              <button className="w-full bg-[#009A60] hover:bg-[#008754] text-white rounded-xl py-3 px-6 flex items-center justify-center font-medium text-[14px] transition-all shadow-sm">
                 {inviteDetails?.role === "PLAYER" ? "Proceed to Tournaments" : "Go to Dashboard"}
               </button>
             </Link>
           </div>
         ) : pageState === "error" ? (
-          <div className="bg-white rounded-2xl border border-red-100 p-8 md:p-12 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)] flex flex-col items-center text-center max-w-[560px] mx-auto">
+          <div className="bg-white rounded-3xl border border-red-100 p-8 md:p-12 shadow-xs flex flex-col items-center text-center max-w-[560px] mx-auto">
             <div className="w-16 h-16 rounded-2xl bg-red-50 border border-red-200/60 flex items-center justify-center mb-6 text-red-500">
               <AlertCircle className="h-8 w-8" />
             </div>
 
-            <h2 className="text-[22px] font-semibold tracking-tight text-gray-900 mb-2">
+            <h2 className="text-[20px] font-semibold text-[#0F172A] mb-2">
               Invalid or Expired Invitation
             </h2>
-            <p className="text-gray-500 text-[14px] mb-8 leading-relaxed">
+            <p className="text-[#64748B] text-[14px] font-normal mb-8 leading-relaxed">
               This invitation token is invalid, expired, or has already been used. Please contact your tournament organizer for a new invitation.
             </p>
 
             <Link href="/login" className="no-underline">
-              <button className="h-10 border border-[#e1efe5] hover:bg-gray-100/80 bg-white text-gray-700 rounded-xl px-6 text-[13px] font-medium transition-all">
+              <button className="h-10 border border-[#E1EFE5] hover:bg-[#F8FBF9] bg-white text-[#334155] rounded-xl px-6 text-[14px] font-medium transition-all">
                 Back to Sign In
               </button>
             </Link>
@@ -438,21 +438,21 @@ function AcceptInvitePageInner() {
         ) : (
           <>
             {/* Top Header Card - only shown while filling the active form */}
-            <div className="flex items-center justify-between bg-white border border-[#e1efe5] rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)]">
+            <div className="flex items-center justify-between bg-white border border-[#E1EFE5] rounded-3xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-[#15803D] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-[16px] font-medium text-gray-900">
+                  <h1 className="text-[20px] font-semibold text-[#0F172A]">
                     {inviteDetails.role === "PLAYER"
                       ? "Accept Player Invitation"
                       : `Accept ${getRoleLabel(inviteDetails.role, inviteDetails.managerScope)} Invitation`}
                   </h1>
-                  <p className="text-[13px] text-gray-500 mt-0.5">
+                  <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
                     {inviteDetails.email ? (
                       <>
-                        Invitation for <span className="font-medium text-gray-800">{inviteDetails.email}</span>
+                        Invitation for <span className="font-medium text-[#0F172A]">{inviteDetails.email}</span>
                       </>
                     ) : (
                       "Complete your account profile and set your credentials"
@@ -461,7 +461,7 @@ function AcceptInvitePageInner() {
                 </div>
               </div>
               {inviteDetails.role && (
-                <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#15803D] border border-emerald-200/60">
+                <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold uppercase bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]">
                   {getRoleLabel(inviteDetails.role, inviteDetails.managerScope)}
                 </span>
               )}
@@ -470,8 +470,8 @@ function AcceptInvitePageInner() {
             {/* Main Stepper & Form Layout */}
             <div className="flex flex-col lg:flex-row gap-6">
             {/* Left Column - Step Navigation */}
-            <div className="w-full lg:w-[280px] shrink-0">
-              <div className="bg-white border border-[#e1efe5] rounded-2xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)] space-y-2 sticky top-6">
+            <div className="w-full lg:w-[270px] shrink-0">
+              <div className="bg-white border border-[#E1EFE5] rounded-2xl p-3 shadow-xs space-y-2.5 sticky top-6">
                 {stepsList.map((item, idx) => {
                   const stepNum = idx + 1;
                   const active = currentStep === stepNum;
@@ -484,33 +484,33 @@ function AcceptInvitePageInner() {
                       className={cn(
                         "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200 text-left",
                         active
-                          ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                          : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-gray-50/50"
+                          ? "bg-[#F4FDF8] border-[#009A60] text-[#009A60]"
+                          : "bg-white border-[#E1EFE5] text-[#64748B] hover:border-slate-300 hover:bg-[#F8FBF9]"
                       )}
                     >
                       <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
                         <div
                           className={cn(
-                            "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
+                            "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] transition-all duration-200",
                             active
-                              ? "bg-[#15803D] text-white"
+                              ? "bg-[#009A60] text-white font-semibold"
                               : past
-                              ? "bg-emerald-100 text-openclub-800 border border-emerald-200"
-                              : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
+                              ? "bg-[#E8F5ED] text-[#009A60] border border-[#C6F0DB] font-medium"
+                              : "bg-slate-100 text-[#94A3B8] border border-[#E1EFE5] font-medium"
                           )}
                         >
                           {past ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : stepNum}
                         </div>
-                        <div>
-                          <span className="text-[13px] font-medium leading-tight block text-gray-800">
+                        <div className="min-w-0">
+                          <span className={cn("text-[14px] leading-tight block truncate", active ? "font-medium text-[#009A60]" : "font-normal text-[#64748B]")}>
                             {item.name}
                           </span>
-                          <span className="text-[11px] text-gray-400 block leading-tight">
+                          <span className="text-[12px] font-normal text-[#94A3B8] block leading-tight truncate">
                             {item.desc}
                           </span>
                         </div>
                       </div>
-                      {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
+                      {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#009A60]" />}
                     </button>
                   );
                 })}
@@ -518,18 +518,18 @@ function AcceptInvitePageInner() {
             </div>
 
             {/* Right Column - Step Form Content */}
-            <div className="flex-1 min-w-0 bg-white rounded-2xl border border-[#e1efe5] shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)] overflow-hidden flex flex-col">
+            <div className="flex-1 min-w-0 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
               <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="flex flex-col flex-1">
                 {/* STEP 1: Personal Details */}
                 {currentStep === 1 && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#e1efe5] bg-gray-50/50 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800 shrink-0">
-                        <User className="w-4 h-4" />
+                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                        <User className="w-4.5 h-4.5" />
                       </div>
                       <div>
-                        <h4 className="text-[14px] font-medium text-gray-900">Basic Details</h4>
-                        <p className="text-[12px] text-gray-500">
+                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Basic Details</h4>
+                        <p className="text-[14px] font-normal text-[#64748B]">
                           Confirm and complete your personal contact information
                         </p>
                       </div>
@@ -546,7 +546,7 @@ function AcceptInvitePageInner() {
                           <input
                             type="text"
                             placeholder="e.g. John"
-                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={pageState === "loading"}
                             {...form.register("firstName")}
                           />
@@ -563,7 +563,7 @@ function AcceptInvitePageInner() {
                             <input
                               type="text"
                               placeholder="e.g. Robert"
-                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                               disabled={pageState === "loading"}
                               {...form.register("middleName")}
                             />
@@ -580,7 +580,7 @@ function AcceptInvitePageInner() {
                             <input
                               type="text"
                               placeholder="e.g. Doe"
-                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                               disabled={pageState === "loading"}
                               {...form.register("lastName")}
                             />
@@ -597,10 +597,10 @@ function AcceptInvitePageInner() {
                               value={inviteDetails?.email || form.getValues("email")}
                               readOnly
                               disabled
-                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-gray-100/80 pl-11 pr-4 py-2 text-sm font-normal text-zinc-600 cursor-not-allowed select-none"
+                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-gray-100/80 pl-11 pr-4 py-2 text-[15px] font-normal text-[#64748B] cursor-not-allowed select-none"
                             />
                           </div>
-                          <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1 font-medium">
+                          <p className="text-[12px] text-[#009A60] mt-1 flex items-center gap-1 font-medium">
                             <Check className="w-3 h-3" /> Verified invitation email
                           </p>
                         </Field>
@@ -626,7 +626,7 @@ function AcceptInvitePageInner() {
                           helperText="For tee times, pairings and tournament broadcasts."
                         >
                           <div className="flex h-11 w-full rounded-xl border border-[#e1efe5] bg-[#f5faf6] overflow-hidden focus-within:border-[#15803D] focus-within:ring-1 focus-within:ring-emerald-500/20 shadow-sm transition-all">
-                            <div className="h-full px-4 bg-gray-100/80 border-r border-[#e1efe5] flex items-center justify-center text-sm font-medium text-zinc-700 shrink-0 select-none tracking-wide">
+                            <div className="h-full px-4 bg-[#FAFCFB] border-r border-[#E1EFE5] flex items-center justify-center text-[14px] font-normal text-[#64748B] shrink-0 select-none">
                               +{currentCountryCode}
                             </div>
                             <div className="relative flex-1 flex items-center">
@@ -634,7 +634,7 @@ function AcceptInvitePageInner() {
                               <input
                                 type="tel"
                                 placeholder="Phone number"
-                                className="flex h-full w-full border-none bg-transparent pl-10 pr-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex h-full w-full border-none bg-transparent pl-10 pr-4 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                 disabled={pageState === "loading"}
                                 {...form.register("phone")}
                               />
@@ -656,13 +656,13 @@ function AcceptInvitePageInner() {
                 {/* STEP 2: Golf Profile (Player Only) */}
                 {currentStep === 2 && isPlayer && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#e1efe5] bg-gray-50/50 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800 shrink-0">
-                        <Trophy className="w-4 h-4" />
+                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                        <Trophy className="w-4.5 h-4.5" />
                       </div>
                       <div>
-                        <h4 className="text-[14px] font-medium text-gray-900">Golf Profile</h4>
-                        <p className="text-[12px] text-gray-500">
+                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Golf Profile</h4>
+                        <p className="text-[14px] font-normal text-[#64748B]">
                           Set your tournament division and playing handicap
                         </p>
                       </div>
@@ -678,7 +678,7 @@ function AcceptInvitePageInner() {
                         >
                           <div className="relative">
                             <select
-                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] px-4 py-2 text-sm font-normal text-zinc-900 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] px-4 py-2 text-[15px] font-normal text-[#0F172A] focus:border-[#009A60] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                               disabled={pageState === "loading"}
                               {...form.register("gender")}
                             >
@@ -700,7 +700,7 @@ function AcceptInvitePageInner() {
                               type="number"
                               step="0.1"
                               placeholder="e.g. 12.4"
-                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                               disabled={pageState === "loading"}
                               {...form.register("handicap", { valueAsNumber: true })}
                             />
@@ -721,13 +721,13 @@ function AcceptInvitePageInner() {
                 {/* FINAL STEP: Security & Password */}
                 {((currentStep === 3 && isPlayer) || (currentStep === 2 && !isPlayer)) && (
                   <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#e1efe5] bg-gray-50/50 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800 shrink-0">
-                        <Lock className="w-4 h-4" />
+                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                        <Lock className="w-4.5 h-4.5" />
                       </div>
                       <div>
-                        <h4 className="text-[14px] font-medium text-gray-900">Security Credentials</h4>
-                        <p className="text-[12px] text-gray-500">
+                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Security Credentials</h4>
+                        <p className="text-[14px] font-normal text-[#64748B]">
                           Create a secure password to protect your Openclub account
                         </p>
                       </div>
@@ -745,7 +745,7 @@ function AcceptInvitePageInner() {
                           <input
                             type={showPassword ? "text" : "password"}
                             placeholder="••••••••"
-                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-11 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-11 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={pageState === "loading"}
                             {...form.register("password")}
                           />
@@ -770,7 +770,7 @@ function AcceptInvitePageInner() {
                           <input
                             type={showConfirmPassword ? "text" : "password"}
                             placeholder="••••••••"
-                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-11 py-2 text-sm font-normal text-zinc-900 placeholder:text-zinc-400 focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-11 w-full rounded-xl border border-[#e1efe5] shadow-sm bg-[#f5faf6] pl-11 pr-11 py-2 text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#15803D] focus:outline-none focus:ring-1 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={pageState === "loading"}
                             {...form.register("confirmPassword")}
                           />
@@ -795,12 +795,12 @@ function AcceptInvitePageInner() {
                 )}
 
                 {/* Form Actions Footer */}
-                <div className="mt-auto border-t border-[#e1efe5] bg-gray-50/50 p-5 flex items-center justify-between">
+                <div className="mt-auto border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
                   <button
                     type="button"
                     onClick={handlePrevStep}
                     disabled={currentStep === 1 || pageState === "loading"}
-                    className="h-10 border border-[#e1efe5] hover:bg-gray-100/80 bg-white text-gray-700 rounded-xl px-5 text-[13px] font-normal transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
+                    className="h-10 border border-[#E1EFE5] hover:bg-[#E8F5ED] hover:text-[#009A60] bg-white text-[#334155] rounded-xl px-5 text-[14px] font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
@@ -811,7 +811,7 @@ function AcceptInvitePageInner() {
                       type="button"
                       onClick={() => router.push("/login")}
                       disabled={pageState === "loading"}
-                      className="h-10 border border-[#e1efe5] hover:bg-gray-100/80 bg-white text-gray-700 rounded-xl px-5 text-[13px] font-normal transition-all disabled:opacity-40"
+                      className="h-10 border border-[#E1EFE5] hover:bg-[#E8F5ED] hover:text-[#009A60] bg-white text-[#334155] rounded-xl px-5 text-[14px] font-medium transition-all disabled:opacity-40"
                     >
                       Cancel
                     </button>
@@ -820,7 +820,7 @@ function AcceptInvitePageInner() {
                       <button
                         type="button"
                         onClick={handleNextStep}
-                        className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal flex items-center gap-2 transition-all shadow-sm"
+                        className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium flex items-center gap-2 transition-all shadow-md shadow-[#009A60]/20"
                       >
                         <span>Next Step</span>
                         <ArrowRight className="w-4 h-4" />
@@ -829,7 +829,7 @@ function AcceptInvitePageInner() {
                       <button
                         type="submit"
                         disabled={pageState === "loading"}
-                        className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal flex items-center gap-2 transition-all shadow-sm disabled:opacity-50"
+                        className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium flex items-center gap-2 transition-all shadow-md shadow-[#009A60]/20 disabled:opacity-50"
                       >
                         {pageState === "loading" ? (
                           <>

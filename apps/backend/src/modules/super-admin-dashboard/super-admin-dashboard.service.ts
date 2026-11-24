@@ -14,7 +14,7 @@ export class SuperAdminDashboardService {
   constructor(
     private prisma: PrismaService,
     private cacheService: CacheService,
-  ) {}
+  ) { }
 
   private startOfMonth(date: Date) {
     return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -221,10 +221,12 @@ export class SuperAdminDashboardService {
         this.prisma.score.count({
           where: {
             recordedAt: { gte: oneHourAgo },
+            group: { tournament: { deletedAt: null } },
           },
         }),
         this.prisma.user.count({
           where: {
+            deletedAt: null,
             updatedAt: { gte: oneHourAgo },
           },
         }),
@@ -237,9 +239,8 @@ export class SuperAdminDashboardService {
 
       const activeTournamentNames = activeTournamentsList.map((t) => t.name);
 
-      // Base spectators + factor of live scores and active users
-      const spectatorsWatching =
-        activeTournaments * 145 + scoresLastHour * 3 + activeUsersLastHour * 2;
+      // Actual count of users active in the last hour from the database
+      const spectatorsWatching = activeUsersLastHour;
 
       // Calculate subscription revenue (Placeholder: 50,000 NGN per PRO club)
       const PRO_PLAN_PRICE = 50000;
@@ -771,8 +772,8 @@ export class SuperAdminDashboardService {
     const registrationsRows =
       grouping === 'DAY'
         ? await this.prisma.$queryRaw<
-            Array<{ period: number; count: number | bigint }>
-          >`
+          Array<{ period: number; count: number | bigint }>
+        >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -780,8 +781,8 @@ export class SuperAdminDashboardService {
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
     `
         : await this.prisma.$queryRaw<
-            Array<{ period: number; count: number | bigint }>
-          >`
+          Array<{ period: number; count: number | bigint }>
+        >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, COUNT(r.id) AS count
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -792,8 +793,8 @@ export class SuperAdminDashboardService {
     const revenueRows =
       grouping === 'DAY'
         ? await this.prisma.$queryRaw<
-            Array<{ period: number; amount: number | null }>
-          >`
+          Array<{ period: number; amount: number | null }>
+        >`
       SELECT EXTRACT(DAY FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"
@@ -801,8 +802,8 @@ export class SuperAdminDashboardService {
       GROUP BY EXTRACT(DAY FROM r."registeredAt") ORDER BY period ASC
     `
         : await this.prisma.$queryRaw<
-            Array<{ period: number; amount: number | null }>
-          >`
+          Array<{ period: number; amount: number | null }>
+        >`
       SELECT EXTRACT(MONTH FROM r."registeredAt") AS period, SUM(t."entryFee") AS amount
       FROM "Registration" r
       JOIN "Tournament" t ON t."id" = r."tournamentId"

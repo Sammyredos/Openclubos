@@ -146,7 +146,7 @@ function ResetPasswordPageInner() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-zinc-50 font-sans text-zinc-900">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F4F7F5] font-sans antialiased text-[#0F172A]">
       <div className="w-full max-w-[1440px] mx-auto flex justify-center relative">
 
         {/* RIGHT COLUMN - Form */}
@@ -157,20 +157,20 @@ function ResetPasswordPageInner() {
           {/* Subtle background glow */}
           <div className="absolute top-1/4 right-1/4 w-[500px] h-[500px] bg-emerald-50 rounded-full blur-[100px] opacity-50 pointer-events-none" />
 
-          <div className="w-full max-w-[480px] md:max-w-[420px] lg:max-w-[730px] flex flex-col justify-center bg-white rounded-3xl p-6 md:p-10 lg:p-16 border border-zinc-100 relative z-10">
+          <div className="w-full max-w-[480px] md:max-w-[420px] lg:max-w-[730px] flex flex-col justify-center bg-white rounded-3xl p-6 md:p-10 lg:p-16 border border-[#E1EFE5] relative z-10">
             {pageState === "success" ? (
               <div className="flex flex-col items-center text-center">
                 <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center mb-6">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+                  <CheckCircle2 className="h-8 w-8 text-[#009A60]" />
                 </div>
 
-                <h2 className="text-[28px] font-bold tracking-tight text-zinc-900 mb-3">Password Reset!</h2>
-                <p className="text-zinc-500 text-[15px] mb-8 leading-relaxed">
+                <h2 className="text-[24px] font-semibold text-[#0F172A] mb-3">Password Reset!</h2>
+                <p className="text-[#64748B] text-[15px] font-normal mb-8 leading-relaxed">
                   Your password has been changed successfully. You can now log in with your new password.
                 </p>
 
-                <Link href="/login" className="w-full">
-                  <button className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98]">
+                <Link href="/login" className="w-full no-underline">
+                  <button className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98]">
                     Continue to Sign In
                   </button>
                 </Link>
@@ -181,76 +181,76 @@ function ResetPasswordPageInner() {
                   <AlertCircle className="h-8 w-8 text-red-500" />
                 </div>
 
-                <h2 className="text-[28px] font-bold tracking-tight text-zinc-900 mb-3">Invalid Link</h2>
-                <p className="text-zinc-500 text-[15px] mb-8 leading-relaxed">
+                <h2 className="text-[24px] font-semibold text-[#0F172A] mb-3">Invalid Link</h2>
+                <p className="text-[#64748B] text-[15px] font-normal mb-8 leading-relaxed">
                   {errorMessage || "The password reset link is invalid or has expired."}
                 </p>
 
-                <Link href="/forgot-password" className="w-full mb-4 block">
-                  <button className="w-full h-12 bg-white border border-zinc-200 text-zinc-700 rounded-xl px-6 flex items-center justify-center font-medium text-sm transition-all hover:bg-zinc-50 active:scale-[0.98]">
+                <Link href="/forgot-password" className="w-full mb-4 block no-underline">
+                  <button className="w-full h-12 bg-white border border-[#E1EFE5] text-[#334155] rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#F8FBF9] active:scale-[0.98]">
                     Request a New Link
                   </button>
                 </Link>
 
-                <Link href="/login" className="text-sm text-emerald-600 hover:text-emerald-700 font-medium transition-colors">
+                <Link href="/login" className="text-[14px] text-[#009A60] hover:text-[#008754] font-medium transition-colors no-underline">
                   Back to Sign In
                 </Link>
               </div>
             ) : (
               <div className="flex flex-col items-center w-full">
                 <div className="text-center w-full mb-8">
-                  <h2 className="text-[28px] font-bold tracking-tight mb-2 text-zinc-900">New password</h2>
-                  <p className="text-zinc-500 text-[15px]">Enter your new password below.</p>
+                  <h2 className="text-[24px] font-semibold mb-2 text-[#0F172A]">New password</h2>
+                  <p className="text-[#64748B] text-[14px] font-normal">Enter your new password below.</p>
                 </div>
 
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 w-full">
                   {/* New Password field */}
                   <div>
-                    <label htmlFor="newPassword" className="block text-sm font-medium text-zinc-700 mb-2">New Password</label>
+                    <label htmlFor="newPassword" className="block text-[14px] font-medium text-[#334155] mb-2">New Password</label>
                     <div className="relative">
                       <input
                         id="newPassword"
                         type={showPassword ? "text" : "password"}
                         placeholder="••••••••"
-                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-zinc-900 text-sm leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[#0F172A] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
                         disabled={pageState === "loading"}
                         {...form.register("newPassword")}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-4 flex items-center text-zinc-400 hover:text-zinc-600 transition-colors"
+                        className="absolute inset-y-0 right-4 flex items-center text-[#94A3B8] hover:text-[#64748B] transition-colors"
                       >
                         {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
                     </div>
                     {form.formState.errors.newPassword && (
-                      <p className="text-xs font-medium text-red-600 mt-2">{form.formState.errors.newPassword.message}</p>
+                      <p className="text-[12px] font-medium text-rose-500 mt-2">{form.formState.errors.newPassword.message}</p>
                     )}
                   </div>
 
                   {/* Confirm Password field */}
                   <div>
-                    <label htmlFor="confirmPassword" className="block text-sm font-medium text-zinc-700 mb-2">Confirm Password</label>
+                    <label htmlFor="confirmPassword" className="block text-[14px] font-medium text-[#334155] mb-2">Confirm Password</label>
                     <div className="relative">
                       <input
                         id="confirmPassword"
                         type={showConfirmPassword ? "text" : "password"}
                         placeholder="••••••••"
-                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-zinc-900 text-sm leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[#0F172A] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
                         disabled={pageState === "loading"}
                         {...form.register("confirmPassword")}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute inset-y-0 right-4 flex items-center text-zinc-400 hover:text-zinc-600 transition-colors"
+                        className="absolute inset-y-0 right-4 flex items-center text-[#94A3B8] hover:text-[#64748B] transition-colors"
                       >
                         {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
                     </div>
                     {form.formState.errors.confirmPassword && (
-                      <p className="text-xs font-medium text-red-600 mt-2">{form.formState.errors.confirmPassword.message}</p>
+                      <p className="text-[12px] font-medium text-rose-500 mt-2">{form.formState.errors.confirmPassword.message}</p>
                     )}
                   </div>
 
@@ -264,7 +264,7 @@ function ResetPasswordPageInner() {
                       form.watch("newPassword").length < 8 ||
                       form.watch("newPassword") !== form.watch("confirmPassword")
                     }
-                    className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-2"
+                    className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-2"
                   >
                     {pageState === "loading" ? (
                       <Icons.spinner className="w-5 h-5 animate-spin text-white" />

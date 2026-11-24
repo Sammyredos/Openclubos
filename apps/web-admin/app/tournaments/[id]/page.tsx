@@ -465,7 +465,7 @@ export default function TournamentDetailPage() {
         ]
 
   return (
-    <div className="min-h-screen bg-[#F4F6F3] text-slate-800 pb-28 font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#EAF7EE] selection:text-[#009A60]">
+    <div className="min-h-screen bg-[#F4F6F3] text-slate-800 pb-28 font-sans selection:bg-[#EAF7EE] selection:text-[#009A60]">
       {/* Top Banner: Direct Mobile App Launch CTA */}
       <div className="w-full bg-[#052417] text-white px-4 py-2 sm:py-2.5 flex items-center justify-between border-b border-emerald-900/60 sticky top-0 z-50 backdrop-blur-md">
         <div className="flex items-center gap-2 min-w-0">

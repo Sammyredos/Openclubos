@@ -60,7 +60,7 @@ export function PlayerActionDropdown({
           className={
             variant === "hamburger"
               ? "bg-emerald-50 text-openclub-800 border border-emerald-100 text-sm font-bold rounded-md cursor-pointer focus:ring-0 opacity-0 group-hover/player:opacity-100 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-100 flex items-center justify-center w-[24px] h-[24px]"
-              : "bg-[#E8F5ED] hover:bg-[#d5edd9] text-[#009A60] border border-[#E1EFE5] text-xs font-extrabold rounded-xl px-3.5 py-2 cursor-pointer focus:ring-0 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs flex items-center gap-1.5"
+              : "bg-[#E8F5ED] hover:bg-[#d5edd9] text-[#009A60] border border-[#E1EFE5] text-[14px] font-medium rounded-xl px-3.5 py-2 cursor-pointer focus:ring-0 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-xs flex items-center gap-1.5"
           }
         >
           {variant === "hamburger" ? "☰" : (

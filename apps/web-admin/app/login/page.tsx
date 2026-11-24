@@ -126,21 +126,21 @@ function LoginPageInner() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-zinc-50 font-sans text-zinc-900 p-4 lg:p-8">
-      <div className="w-full max-w-[1100px] lg:min-h-[820px] bg-white rounded-[2rem] border border-zinc-100 flex flex-col lg:flex-row overflow-hidden relative shadow-[0_0_40px_rgba(0,0,0,0.05)]">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#F4F7F5] font-sans antialiased text-[#0F172A] p-4 lg:p-8">
+      <div className="w-full max-w-[1100px] lg:min-h-[820px] bg-white rounded-[2rem] border border-[#E1EFE5] flex flex-col lg:flex-row overflow-hidden relative shadow-[0_0_40px_rgba(0,0,0,0.05)]">
 
         {/* LEFT COLUMN - Form */}
         <div className="w-full lg:w-1/2 flex flex-col justify-center p-8 lg:p-16 relative z-10">
           <div className="w-full max-w-[400px] mx-auto">
-            <h2 className="text-3xl font-bold tracking-tight text-zinc-900">Welcome Back</h2>
-            <p className="text-sm text-zinc-500 mt-2 mb-8">
-              Enter your Credentials to access your Organizer dashboard.
+            <h2 className="text-[24px] font-semibold text-[#0F172A]">Welcome Back</h2>
+            <p className="text-[14px] font-normal text-[#64748B] mt-2 mb-8">
+              Enter your credentials to access your Organizer dashboard.
             </p>
 
             {/* OAuth Button */}
             <button
               type="button"
-              className="w-full bg-white border border-zinc-200 py-3 px-6 rounded-xl flex items-center justify-center gap-3 font-medium text-sm text-zinc-700 transition-all hover:bg-zinc-50 hover:border-zinc-300 mb-8"
+              className="w-full bg-white border border-[#E1EFE5] py-3 px-6 rounded-xl flex items-center justify-center gap-3 font-medium text-[14px] text-[#334155] transition-all hover:bg-[#F8FBF9] hover:border-emerald-200 mb-8"
             >
               <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -151,10 +151,10 @@ function LoginPageInner() {
               Continue with Google
             </button>
 
-            <div className="flex items-center text-zinc-400 font-semibold text-xs tracking-widest mb-8">
-              <div className="flex-1 border-b border-zinc-200"></div>
+            <div className="flex items-center text-[#94A3B8] font-medium text-[11px] tracking-[0.14em] mb-8">
+              <div className="flex-1 border-b border-[#E1EFE5]"></div>
               <span className="px-4 uppercase">Or continue with email</span>
-              <div className="flex-1 border-b border-zinc-200"></div>
+              <div className="flex-1 border-b border-[#E1EFE5]"></div>
             </div>
 
             <form
@@ -168,45 +168,45 @@ function LoginPageInner() {
             >
               {/* Email */}
               <div>
-                <label htmlFor="email" className="block text-[13.5px] font-semibold text-[#0F172A] tracking-tight mb-2">Email Address</label>
+                <label htmlFor="email" className="block text-[14px] font-medium text-[#334155] mb-2">Email Address</label>
                 <input
                   id="email"
                   type="email"
                   placeholder="golfer@example.com"
-                  className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-sm leading-normal text-zinc-900 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
                   {...form.register("email")}
                 />
                 {form.formState.errors.email && (
-                  <p className="text-xs text-red-600 font-medium mt-2">{form.formState.errors.email.message}</p>
+                  <p className="text-[12px] text-rose-500 font-medium mt-2">{form.formState.errors.email.message}</p>
                 )}
               </div>
 
               {/* Password */}
               <div>
-                <label htmlFor="password" className="block text-[13.5px] font-semibold text-[#0F172A] tracking-tight mb-2">Password</label>
+                <label htmlFor="password" className="block text-[14px] font-medium text-[#334155] mb-2">Password</label>
                 <div className="relative">
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
-                    className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-sm leading-normal text-zinc-900 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
                     {...form.register("password")}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-4 flex items-center text-zinc-400 hover:text-zinc-600 transition-colors"
+                    className="absolute inset-y-0 right-4 flex items-center text-[#94A3B8] hover:text-[#64748B] transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
                 {form.formState.errors.password && (
-                  <p className="text-xs text-red-600 font-medium mt-2">{form.formState.errors.password.message}</p>
+                  <p className="text-[12px] text-rose-500 font-medium mt-2">{form.formState.errors.password.message}</p>
                 )}
               </div>
 
               {/* Options */}
-              <div className="flex items-center justify-between font-medium text-sm">
+              <div className="flex items-center justify-between text-[14px]">
                 <label className="flex items-center cursor-pointer group">
                   <div className="relative flex items-center">
                     <input
@@ -215,13 +215,13 @@ function LoginPageInner() {
                       onChange={() => setRememberMe(!rememberMe)}
                       className="peer sr-only"
                     />
-                    <div className="w-5 h-5 rounded border border-[#e1efe5] bg-[#f5faf6] peer-checked:bg-emerald-600 peer-checked:border-emerald-600 flex items-center justify-center transition-colors">
+                    <div className="w-5 h-5 rounded border border-[#e1efe5] bg-[#f5faf6] peer-checked:bg-[#009A60] peer-checked:border-[#009A60] flex items-center justify-center transition-colors">
                       {rememberMe && <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
                     </div>
                   </div>
-                  <span className="ml-3 text-zinc-600 font-medium">Remember me</span>
+                  <span className="ml-3 text-[#475569] font-normal">Remember me</span>
                 </label>
-                <a href="/forgot-password" className="text-emerald-600 hover:text-emerald-700 transition-colors font-medium no-underline hover:no-underline">Forgot password?</a>
+                <a href="/forgot-password" className="text-[#009A60] hover:text-[#008754] transition-colors font-medium no-underline hover:no-underline">Forgot password?</a>
               </div>
 
               {/* Sign In Button */}
@@ -234,7 +234,7 @@ function LoginPageInner() {
                   !form.watch("email")?.trim() ||
                   !form.watch("password")?.trim()
                 }
-                className="w-full h-12 bg-emerald-600 text-white rounded-xl px-6 flex items-center justify-center gap-2 font-medium text-sm transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-4"
+                className="w-full h-12 bg-[#009A60] text-white rounded-xl px-6 flex items-center justify-center gap-2 font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed mt-4"
               >
                 {isLoading ? (
                   <Icons.spinner className="w-5 h-5 animate-spin text-white" />
@@ -249,9 +249,9 @@ function LoginPageInner() {
               </button>
             </form>
 
-            <div className="mt-8 text-center font-medium text-sm">
-              <p className="text-zinc-500">
-                Don't have an account? <a href="/signup-organisation" className="text-emerald-600 hover:text-emerald-700 transition-colors font-medium">Create one</a>
+            <div className="mt-8 text-center text-[14px]">
+              <p className="text-[#64748B] font-normal">
+                Don't have an account? <a href="/signup-organisation" className="text-[#009A60] hover:text-[#008754] transition-colors font-medium no-underline">Create one</a>
               </p>
             </div>
           </div>
@@ -264,10 +264,10 @@ function LoginPageInner() {
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/20" />
 
             <div className="relative z-10 text-white">
-              <h1 className="text-4xl lg:text-5xl font-bold tracking-tight mb-4 leading-tight">
+              <h1 className="text-4xl lg:text-[42px] font-semibold mb-4 leading-tight">
                 The Leaderboard,<br />Digitized.
               </h1>
-              <p className="text-lg max-w-[400px] text-zinc-200 font-medium">
+              <p className="text-[15px] max-w-[400px] text-white/85 font-normal leading-relaxed">
                 Sign in to manage your Golf tournaments, track live scoring, and oversee your entire event operations.
               </p>
             </div>
@@ -283,13 +283,13 @@ function LoginPageInner() {
         title="Email Not Verified"
         footer={
           <>
-            <button onClick={() => setUnverifiedEmail(null)} className="px-6 py-2 rounded-xl border border-zinc-200 font-semibold text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
+            <button onClick={() => setUnverifiedEmail(null)} className="px-6 py-2 rounded-xl border border-[#E1EFE5] font-medium text-[14px] text-[#334155] hover:bg-[#F8FBF9] transition-colors">
               Cancel
             </button>
             <button
               onClick={handleResendVerification}
               disabled={isResending}
-              className="px-6 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all flex items-center justify-center"
+              className="px-6 py-2 rounded-xl bg-[#009A60] text-white font-medium text-[14px] hover:bg-[#008754] transition-all flex items-center justify-center"
             >
               {isResending ? <Icons.spinner className="w-4 h-4 animate-spin" /> : "Send New Link"}
             </button>
@@ -300,9 +300,9 @@ function LoginPageInner() {
           <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-6">
             <AlertCircle className="h-8 w-8 text-red-500" />
           </div>
-          <h4 className="text-xl font-bold mb-2 text-zinc-900">Check your email</h4>
-          <p className="text-zinc-500">
-            You need to verify your email address before you can log in. Would you like us to send a new verification link to <span className="font-semibold text-zinc-900">{unverifiedEmail}</span>?
+          <h4 className="text-[18px] font-semibold mb-2 text-[#0F172A]">Check your email</h4>
+          <p className="text-[15px] font-normal text-[#64748B] leading-relaxed">
+            You need to verify your email address before you can log in. Would you like us to send a new verification link to <span className="font-semibold text-[#0F172A]">{unverifiedEmail}</span>?
           </p>
         </div>
       </Modal>

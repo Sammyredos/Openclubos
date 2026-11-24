@@ -61,19 +61,14 @@ import { exportToCsv, exportToPdf } from "@/lib/export";
 
 function TrendBadge({ value = 0 }: { value?: number }) {
   const isPositive = value >= 0;
-  const colorClass = isPositive ? "text-[#15803D]" : "text-[#DC2626]";
-  const bgClass = isPositive ? "bg-green-50" : "bg-red-50";
-  return (
-    <div className={`px-2 py-1 ${bgClass} rounded-lg flex justify-center items-center gap-1.5`}>
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className={colorClass}>
-        {isPositive ? (
-          <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-        ) : (
-          <path d="M10 3.05417L8.82125 1.875L5.00167 5.76625L1.17875 1.875L0 3.05417L5.00167 8.125L10 3.05417Z" fill="currentColor" />
-        )}
-      </svg>
-      <div className={`${colorClass} text-xs font-medium`}>{Math.abs(value)}%</div>
-    </div>
+  return isPositive ? (
+    <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+      ▲ {Math.abs(value)}%
+    </span>
+  ) : (
+    <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold whitespace-nowrap">
+      ▼ {Math.abs(value)}%
+    </span>
   );
 }
 
@@ -251,13 +246,13 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
       });
       broadcastAdminEvent("withdrawal-approved", { withdrawalId: approvingWithdrawal.id });
       broadcastAdminEvent("withdrawal-updated", { withdrawalId: approvingWithdrawal.id });
-      toast.success(`Withdrawal of ${formatCurrency(approvingWithdrawal.amount)} approved and marked as paid!`);
+      toast.success(`Payout of ${formatCurrency(approvingWithdrawal.amount)} approved and marked as paid!`);
       setApprovingWithdrawal(null);
       setPayoutReference("");
       setPayoutNotes("");
       await loadData();
     } catch (err: any) {
-      toast.error(err.message || "Failed to approve withdrawal");
+      toast.error(err.message || "Failed to approve payout");
     } finally {
       setIsProcessingAction(false);
     }
@@ -276,12 +271,12 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
       });
       broadcastAdminEvent("withdrawal-rejected", { withdrawalId: rejectingWithdrawal.id });
       broadcastAdminEvent("withdrawal-updated", { withdrawalId: rejectingWithdrawal.id });
-      toast.success("Withdrawal request rejected. Funds have been returned to the organizer wallet.");
+      toast.success("Payout request rejected. Funds have been returned to the organizer wallet.");
       setRejectingWithdrawal(null);
       setRejectionReason("");
       await loadData();
     } catch (err: any) {
-      toast.error(err.message || "Failed to reject withdrawal");
+      toast.error(err.message || "Failed to reject payout");
     } finally {
       setIsProcessingAction(false);
     }
@@ -297,10 +292,10 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
           statusFilter === "Paid"
             ? "PAID"
             : statusFilter === "Pending"
-            ? "UNPAID"
-            : statusFilter === "Refunded"
-            ? "REFUNDED"
-            : statusFilter;
+              ? "UNPAID"
+              : statusFilter === "Refunded"
+                ? "REFUNDED"
+                : statusFilter;
         if (txn.paymentStatus !== mappedStatus) return false;
       }
       if (search) {
@@ -331,10 +326,10 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
           withdrawalStatusFilter === "Pending Review"
             ? "PENDING"
             : withdrawalStatusFilter === "Paid Out"
-            ? "COMPLETED"
-            : withdrawalStatusFilter === "Rejected"
-            ? "REJECTED"
-            : withdrawalStatusFilter;
+              ? "COMPLETED"
+              : withdrawalStatusFilter === "Rejected"
+                ? "REJECTED"
+                : withdrawalStatusFilter;
         if (req.status !== mapped) return false;
       }
       if (search) {
@@ -356,103 +351,91 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
 
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
-      {/* 4 Stat Cards */}
-      <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-        <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
+      {/* 4 Stat Cards Strip */}
+      <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
           {activeTab === "transactions" ? (
             <>
               {/* Card 1: Gross Revenue */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Gross Revenue</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
                   {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
-                <div className="text-zinc-500 text-sm font-normal">All Time</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 2: Total Transactions */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Transactions</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Transactions</span>
                   {stats.transactionsChange !== 0 && <TrendBadge value={stats.transactionsChange} />}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatNumber(stats.totalTransactions)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Confirmed entries</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.totalTransactions)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Confirmed entries</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 3: Pending Payments */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Pending Payments</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Payments</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.pendingAmount)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Awaiting confirmation</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.pendingAmount)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
               </div>
 
-              <div className="w-px h-16 bg-slate-200" />
-
               {/* Card 4: Refunded Entries */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Refunded Entries</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.refundsAmount)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Cancelled / Reversed</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.refundsAmount)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Cancelled / Reversed</div>
               </div>
             </>
           ) : (
             <>
               {/* Card 1: Pending Withdrawal Disbursal */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Pending Payout Requests</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Payout Requests</span>
                   {withdrawalStats?.pendingCount && withdrawalStats.pendingCount > 0 ? (
-                    <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                      <Clock className="w-3.5 h-3.5 text-[#15803D]" />
-                      <div className="text-[#15803D] text-xs font-medium">{withdrawalStats.pendingCount} Pending</div>
-                    </div>
+                    <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap">
+                      <Clock className="w-3 h-3 text-[#009A60]" />
+                      {withdrawalStats.pendingCount} Pending
+                    </span>
                   ) : null}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(withdrawalStats?.pendingAmount || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Awaiting disbursement</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(withdrawalStats?.pendingAmount || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting disbursement</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 2: Total Disbursed Payouts */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Paid Out to Clubs</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Paid Out to Clubs</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(withdrawalStats?.totalDisbursed || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Settled bank wires</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(withdrawalStats?.totalDisbursed || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Settled bank wires</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 3: Active Organizers Holding Funds */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Club Wallet Holdings</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Club Wallet Holdings</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(withdrawalStats?.totalActiveHold || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Combined organizer balances</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(withdrawalStats?.totalActiveHold || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Combined organizer balances</div>
               </div>
 
-              <div className="w-px h-16 bg-slate-200" />
-
               {/* Card 4: Platform Total Revenue */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Gross Club Revenue</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Club Revenue</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
-                <div className="text-zinc-500 text-sm font-normal">All Time</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
               </div>
             </>
           )}
@@ -462,87 +445,55 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
       {/* Main Content - Table Area */}
       <div className="w-full space-y-6">
         {activeTab === "withdrawals" ? (
-          <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
               {/* Left: Status Filter Pills */}
-              <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWithdrawalStatusTab("ALL");
-                    setWithdrawalPage(1);
-                  }}
-                  className={cn(
-                    "px-5 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer",
-                    withdrawalStatusTab === "ALL"
-                      ? "bg-white text-slate-900 font-semibold shadow-xs border border-[#e1efe5]"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                  )}
-                >
-                  All Requests
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWithdrawalStatusTab("PENDING");
-                    setWithdrawalPage(1);
-                  }}
-                  className={cn(
-                    "px-5 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer",
-                    withdrawalStatusTab === "PENDING"
-                      ? "bg-white text-slate-900 font-semibold shadow-xs border border-[#e1efe5]"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                  )}
-                >
-                  Pending
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWithdrawalStatusTab("SUCCESSFUL");
-                    setWithdrawalPage(1);
-                  }}
-                  className={cn(
-                    "px-5 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer",
-                    withdrawalStatusTab === "SUCCESSFUL"
-                      ? "bg-white text-slate-900 font-semibold shadow-xs border border-[#e1efe5]"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                  )}
-                >
-                  Successful
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWithdrawalStatusTab("REJECTED");
-                    setWithdrawalPage(1);
-                  }}
-                  className={cn(
-                    "px-5 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer",
-                    withdrawalStatusTab === "REJECTED"
-                      ? "bg-white text-slate-900 font-semibold shadow-xs border border-[#e1efe5]"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                  )}
-                >
-                  Rejected
-                </button>
+              <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+                {(
+                  [
+                    { label: "All Requests", val: "ALL" },
+                    { label: "Pending", val: "PENDING" },
+                    { label: "Successful", val: "SUCCESSFUL" },
+                    { label: "Rejected", val: "REJECTED" },
+                  ] as const
+                ).map((t) => {
+                  const isSelected = withdrawalStatusTab === t.val;
+                  return (
+                    <button
+                      key={t.val}
+                      type="button"
+                      onClick={() => {
+                        setWithdrawalStatusTab(t.val);
+                        setWithdrawalPage(1);
+                      }}
+                      className={cn(
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                        isSelected
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] font-medium"
+                      )}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Right: Export Ledger */}
               <div className="flex items-center gap-3 ml-auto">
-                <Button
-                  variant="outline"
+                <button
+                  type="button"
                   onClick={(e) => setExportAnchorEl(e.currentTarget)}
-                  className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+                  className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] gap-2 text-[14px] font-medium flex items-center shadow-xs transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" /> Export Ledger
-                </Button>
+                </button>
                 <FloatingMenu
                   open={exportAnchorEl != null}
                   anchorEl={exportAnchorEl}
                   onClose={() => setExportAnchorEl(null)}
                   placement="bottom-end"
-                  className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2 z-50"
+                  className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
                 >
                   <button
                     onClick={() => {
@@ -558,12 +509,12 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                           { header: "Status", key: "status" },
                           { header: "Date", key: "createdAt" },
                         ],
-                        "platform-withdrawals-queue.csv"
+                        "platform-payouts-queue.csv"
                       );
                     }}
-                    className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
+                    <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
                     Export CSV
                   </button>
                   <button
@@ -577,255 +528,245 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                           { header: "Bank", key: "bankName" },
                           { header: "Status", key: "status" },
                         ],
-                        "platform-withdrawals.pdf",
+                        "platform-payouts.pdf",
                         "Club Payout Queue"
                       );
                     }}
-                    className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
                   >
                     <FileText className="w-4 h-4 text-rose-600" />
                     Export PDF
                   </button>
                 </FloatingMenu>
               </div>
-            </CardHeader>
+            </div>
 
-            <CardContent className="p-0">
-              <div className="px-6 pb-6">
-                <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-                  {/* Defaultly Visible Search and Filter Bar */}
-                  <div className="p-5 border-b border-[#e1efe5]">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="relative flex-1">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                        <Input
-                          placeholder="Search club name, bank, account number, or requester..."
-                          className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                        />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-4 ml-auto">
-                        <SearchableSelect
-                          value={organizerFilter}
-                          onValueChange={(v) => {
-                            setOrganizerFilter(v);
-                            setWithdrawalPage(1);
-                          }}
-                          options={uniqueOrganizers.map((v) => ({ value: v, label: v }))}
-                          className="min-w-[180px]"
-                          triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                          placeholder="All Organizers"
-                        />
-                        {(search || organizerFilter !== "All Organizers") && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSearch("");
-                              setOrganizerFilter("All Organizers");
-                            }}
-                            className="h-11 px-3 text-xs text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                          >
-                            Reset
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Table */}
-                  <div className="w-full overflow-x-auto min-h-[350px]">
-                    <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
-                      <thead>
-                        <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                          <th className="px-6 py-4">CLUB / ORGANIZER</th>
-                          <th className="px-6 py-4">AMOUNT</th>
-                          <th className="px-6 py-4">DESTINATION ACCOUNT</th>
-                          <th className="px-6 py-4">REQUESTED ON</th>
-                          <th className="px-6 py-4">STATUS</th>
-                          <th className="px-6 py-4 text-center">ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#e1efe5]">
-                        {filteredWithdrawals.length === 0 ? (
-                          <tr>
-                            <td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-normal text-[13px]">
-                              <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#15803D]" />
-                              No withdrawal requests found matching your filter criteria
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredWithdrawals.slice((withdrawalPage - 1) * withdrawalPerPage, withdrawalPage * withdrawalPerPage).map((req) => (
-                            <tr key={req.id} className="hover:bg-background/50 transition-colors group">
-                              {/* 1. CLUB / ORGANIZER */}
-                              <td className="px-6 py-5">
-                                <div className="flex items-center gap-3.5 min-w-[200px]">
-                                  {req.club?.logo ? (
-                                    <img
-                                      src={req.club.logo}
-                                      alt={req.club.name}
-                                      className="w-10 h-10 rounded-full object-cover border border-[#e1efe5] bg-white shrink-0"
-                                    />
-                                  ) : (
-                                    <div className="w-10 h-10 rounded-full bg-[#f5faf6] text-[#15803D] flex items-center justify-center shrink-0 border border-[#e1efe5] font-semibold text-xs">
-                                      {req.club?.name?.substring(0, 2).toUpperCase() || "GC"}
-                                    </div>
-                                  )}
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-[14px] font-medium text-slate-900 leading-tight truncate">
-                                      {req.club?.name || "Golf Club"}
-                                    </span>
-                                    <span className="text-[12px] text-gray-500 font-normal mt-0.5 truncate">
-                                      By {req.requestedBy?.firstName ? `${req.requestedBy.firstName} ${req.requestedBy.lastName || ""}`.trim() : (req.club?.name?.includes("Oakwood") ? "Sophia Hernandez" : "James Miller")}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* 2. AMOUNT */}
-                              <td className="px-6 py-5">
-                                <span className="text-slate-900 text-[14px] font-medium whitespace-nowrap">
-                                  {formatCurrency(req.amount)}
-                                </span>
-                              </td>
-
-                              {/* 3. DESTINATION ACCOUNT */}
-                              <td className="px-6 py-5">
-                                <div className="flex items-center gap-3 min-w-[200px]">
-                                  <div className="w-9 h-9 rounded-lg bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center shrink-0 overflow-hidden p-1">
-                                    <BankLogo bankName={req.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
-                                  </div>
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-[14px] font-medium text-slate-900 leading-tight truncate">
-                                      {req.bankName}
-                                    </span>
-                                    <span className="text-[12px] font-mono text-gray-500 leading-tight mt-0.5">
-                                      {req.accountNumber} • {toTitleCase(req.accountName)}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* 4. REQUESTED ON */}
-                              <td className="px-6 py-5">
-                                {(() => {
-                                  const { dateStr, timeStr } = formatRequestedDateTime(req.createdAt);
-                                  return (
-                                    <div className="flex flex-col">
-                                      <span className="text-[13px] text-gray-600 font-medium leading-tight">
-                                        {dateStr}
-                                      </span>
-                                      <span className="text-[12px] text-gray-500 font-normal mt-0.5">
-                                        {timeStr}
-                                      </span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-
-                              {/* 5. STATUS */}
-                              <td className="px-6 py-5">
-                                {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-orange-50 text-orange-700 border border-orange-200 uppercase">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                                    PENDING
-                                  </span>
-                                ) : req.status === "COMPLETED" || (req.status as string) === "PAID" || req.status === "APPROVED" ? (
-                                  <div className="flex flex-col items-start gap-0.5">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-[#15803D] border border-[#C6F0DB] uppercase">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
-                                      PAID OUT
-                                    </span>
-                                    {req.reference && (
-                                      <span className="text-[10px] font-mono text-gray-400 tracking-tight">
-                                        Ref: {req.reference}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700 border border-red-200 uppercase">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                    REJECTED
-                                  </span>
-                                )}
-                              </td>
-
-                              {/* 6. ACTION */}
-                              <td className="px-6 py-5 text-center">
-                                <div className="flex items-center justify-center gap-2">
-                                  {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const d = new Date();
-                                          const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-                                          const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-                                          setPayoutReference(`NIP/${dateStr}/TXN-${randomSuffix}`);
-                                          setPayoutNotes(`Disbursed via ${req.bankName} Corporate Switch (${req.accountNumber})`);
-                                          setApprovingWithdrawal(req);
-                                        }}
-                                        className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-medium shadow-xs transition-colors cursor-pointer whitespace-nowrap"
-                                      >
-                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                        <span className="whitespace-nowrap">
-                                          Approve & Pay
-                                        </span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setRejectingWithdrawal(req)}
-                                        className="h-9 px-3.5 inline-flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-700 border border-red-200/70 text-xs font-medium shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
-                                      >
-                                        Reject
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedWithdrawal(req)}
-                                      className="h-8 px-3.5 inline-flex items-center justify-center gap-2 rounded-lg border border-[#e1efe5] bg-white hover:bg-slate-50 text-gray-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                      <Eye className="w-3.5 h-3.5 text-gray-500" />
-                                      <span>View Details</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Table Footer with Pagination */}
-                  <div className="p-4 border-t border-[#e1efe5] flex items-center justify-between">
-                    <div className="text-xs text-gray-500 font-normal">
-                      Showing{" "}
-                      <strong className="font-medium text-gray-900">
-                        {filteredWithdrawals.length === 0
-                          ? "0"
-                          : `${(withdrawalPage - 1) * withdrawalPerPage + 1}–${Math.min(withdrawalPage * withdrawalPerPage, filteredWithdrawals.length)}`}
-                      </strong>{" "}
-                      of {filteredWithdrawals.length} requests
-                    </div>
-                    {filteredWithdrawals.length > withdrawalPerPage && (
-                      <Pagination
-                        currentPage={withdrawalPage}
-                        totalPages={Math.ceil(filteredWithdrawals.length / withdrawalPerPage)}
-                        onPageChange={setWithdrawalPage}
-                      />
-                    )}
-                  </div>
-                </div>
+            {/* Search and Filter Bar */}
+            <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+                <Input
+                  placeholder="Search club name, bank, account number, or requester..."
+                  className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
               </div>
-            </CardContent>
-          </Card>
+              <div className="flex flex-wrap items-center gap-3 ml-auto">
+                <SearchableSelect
+                  value={organizerFilter}
+                  onValueChange={(v) => {
+                    setOrganizerFilter(v);
+                    setWithdrawalPage(1);
+                  }}
+                  options={uniqueOrganizers.map((v) => ({ value: v, label: v }))}
+                  className="min-w-[180px]"
+                  triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                  placeholder="All Organizers"
+                />
+                {(search || organizerFilter !== "All Organizers") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setOrganizerFilter("All Organizers");
+                    }}
+                    className="h-10 px-3 text-xs font-medium text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="w-full overflow-x-auto min-h-[350px]">
+              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                    <th className="pl-6 pr-4 py-4 font-medium">Club / Organizer</th>
+                    <th className="px-4 py-4 font-medium">Amount</th>
+                    <th className="px-4 py-4 font-medium">Destination Account</th>
+                    <th className="px-4 py-4 font-medium">Requested On</th>
+                    <th className="px-4 py-4 font-medium">Status</th>
+                    <th className="px-4 py-4 text-right pr-6 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {filteredWithdrawals.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                        <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
+                        No payout requests found matching your filter criteria
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredWithdrawals.slice((withdrawalPage - 1) * withdrawalPerPage, withdrawalPage * withdrawalPerPage).map((req) => (
+                      <tr key={req.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                        {/* 1. CLUB / ORGANIZER */}
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3.5 min-w-[200px]">
+                            {req.club?.logo ? (
+                              <img
+                                src={req.club.logo}
+                                alt={req.club.name}
+                                className="w-10 h-10 rounded-full object-cover border border-[#E1EFE5] bg-white shrink-0 shadow-xs"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-xs shadow-xs">
+                                {req.club?.name?.substring(0, 2).toUpperCase() || "GC"}
+                              </div>
+                            )}
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate">
+                                {req.club?.name || "Golf Club"}
+                              </span>
+                              <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate">
+                                By {req.requestedBy?.firstName ? `${req.requestedBy.firstName} ${req.requestedBy.lastName || ""}`.trim() : (req.club?.name?.includes("Oakwood") ? "Sophia Hernandez" : "James Miller")}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 2. AMOUNT */}
+                        <td className="px-4 py-4">
+                          <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                            {formatCurrency(req.amount)}
+                          </span>
+                        </td>
+
+                        {/* 3. DESTINATION ACCOUNT */}
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-3 min-w-[200px]">
+                            <div className="w-9 h-9 rounded-lg bg-[#F5FAF6] border border-[#E1EFE5] flex items-center justify-center shrink-0 overflow-hidden p-1">
+                              <BankLogo bankName={req.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-[14px] font-medium text-[#0F172A] leading-snug truncate">
+                                {req.bankName}
+                              </span>
+                              <span className="text-[12px] font-normal text-[#94A3B8] leading-tight mt-0.5">
+                                {req.accountNumber} • {toTitleCase(req.accountName)}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 4. REQUESTED ON */}
+                        <td className="px-4 py-4">
+                          {(() => {
+                            const { dateStr, timeStr } = formatRequestedDateTime(req.createdAt);
+                            return (
+                              <div className="flex flex-col">
+                                <span className="text-[14px] text-[#64748B] font-normal leading-snug">
+                                  {dateStr}
+                                </span>
+                                <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
+                                  {timeStr}
+                                </span>
+                              </div>
+                            );
+                          })()}
+                        </td>
+
+                        {/* 5. STATUS */}
+                        <td className="px-4 py-4">
+                          {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-700 uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                              PENDING
+                            </span>
+                          ) : req.status === "COMPLETED" || (req.status as string) === "PAID" || req.status === "APPROVED" ? (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#E8F5ED] text-[#009A60] uppercase">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
+                                PAID OUT
+                              </span>
+                              {req.reference && (
+                                <span className="text-[11px] font-normal text-[#94A3B8]">
+                                  Ref: {req.reference}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-rose-50 text-rose-600 uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                              REJECTED
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 6. ACTION */}
+                        <td className="px-4 py-4 text-right pr-6">
+                          <div className="flex items-center justify-end gap-2">
+                            {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const d = new Date();
+                                    const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+                                    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+                                    setPayoutReference(`NIP/${dateStr}/TXN-${randomSuffix}`);
+                                    setPayoutNotes(`Disbursed via ${req.bankName} Corporate Switch (${req.accountNumber})`);
+                                    setApprovingWithdrawal(req);
+                                  }}
+                                  className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="whitespace-nowrap">Approve & Pay</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRejectingWithdrawal(req)}
+                                  className="h-9 px-3.5 inline-flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 text-[14px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedWithdrawal(req)}
+                                className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[14px] font-medium shadow-xs transition-colors cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View Details</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Footer with Pagination */}
+            <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+              <div className="text-[12px] text-[#64748B] font-normal">
+                Showing{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {filteredWithdrawals.length === 0
+                    ? "0"
+                    : `${(withdrawalPage - 1) * withdrawalPerPage + 1}–${Math.min(withdrawalPage * withdrawalPerPage, filteredWithdrawals.length)}`}
+                </strong>{" "}
+                of <strong className="font-semibold text-[#0F172A]">{filteredWithdrawals.length}</strong> requests
+              </div>
+              {filteredWithdrawals.length > withdrawalPerPage && (
+                <Pagination
+                  currentPage={withdrawalPage}
+                  totalPages={Math.ceil(filteredWithdrawals.length / withdrawalPerPage)}
+                  onPageChange={setWithdrawalPage}
+                />
+              )}
+            </div>
+          </div>
         ) : (
-          <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
-              <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+              <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
                 {["All Transactions", "Paid", "Pending", "Refunded"].map((tab) => {
                   const isActive =
                     (tab === "All Transactions" && (statusFilter === "All Status" || statusFilter === "All Transactions")) ||
@@ -839,10 +780,10 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                         setPage(1);
                       }}
                       className={cn(
-                        "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                         isActive
-                          ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                          : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] font-medium"
                       )}
                     >
                       {tab}
@@ -852,19 +793,19 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  variant="outline"
+                <button
+                  type="button"
                   onClick={(e) => setExportAnchorEl(e.currentTarget)}
-                  className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+                  className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] gap-2 text-[14px] font-medium flex items-center shadow-xs transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" /> Export
-                </Button>
+                </button>
                 <FloatingMenu
                   open={exportAnchorEl != null}
                   anchorEl={exportAnchorEl}
                   onClose={() => setExportAnchorEl(null)}
                   placement="bottom-end"
-                  className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2 z-50"
+                  className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
                 >
                   <button
                     onClick={() => {
@@ -881,9 +822,9 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                         "platform-transactions.csv"
                       );
                     }}
-                    className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
+                    <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
                     Export CSV
                   </button>
                   <button
@@ -901,174 +842,166 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                         "Platform Transactions"
                       );
                     }}
-                    className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
                   >
                     <FileText className="w-4 h-4 text-rose-600" />
                     Export PDF
                   </button>
                 </FloatingMenu>
               </div>
-            </CardHeader>
+            </div>
 
-            <CardContent className="p-0">
-              <div className="px-6 pb-6">
-                <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-                  {/* Search & Filter Bar */}
-                  <div className="p-5 border-b border-[#e1efe5]">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="relative flex-1">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                        <Input
-                          placeholder="Search player, club, reference..."
-                          className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 ml-auto">
-                        <SearchableSelect
-                          value={organizerFilter}
-                          onValueChange={(v) => {
-                            setOrganizerFilter(v);
-                            setPage(1);
-                          }}
-                          options={uniqueOrganizers.map((v) => ({ value: v, label: v }))}
-                          className="min-w-[180px] sm:min-w-[200px]"
-                          triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                          placeholder="All Organizers"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Table View */}
-                  <div className="w-full overflow-x-auto min-h-[400px]">
-                    <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
-                      <thead>
-                        <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                          <th className="px-6 py-4">PLAYER</th>
-                          <th className="px-6 py-4">CLUB / TOURNAMENT</th>
-                          <th className="px-6 py-4">DATE & TIME</th>
-                          <th className="px-6 py-4">PAYMENT METHOD</th>
-                          <th className="px-6 py-4">STATUS</th>
-                          <th className="px-6 py-4 text-right">AMOUNT</th>
-                          <th className="px-6 py-4 text-center">ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#e1efe5]">
-                        {isLoading ? (
-                          Array.from({ length: 5 }).map((_, i) => (
-                            <tr key={i} className="hover:bg-background/50 transition-colors">
-                              <td className="px-6 py-5">
-                                <div className="flex items-center gap-3">
-                                  <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                                  <div className="flex flex-col gap-1.5">
-                                    <Skeleton className="h-4 w-28 rounded-md" />
-                                    <Skeleton className="h-3 w-36 rounded-md" />
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-32 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-24 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-20 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-20 rounded-md ml-auto" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-8 w-24 rounded-md mx-auto" /></td>
-                            </tr>
-                          ))
-                        ) : filteredRegistrations.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="px-6 py-16 text-center text-gray-400 font-normal text-[13px]">
-                              <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#15803D]" />
-                              No transactions found matching your filter criteria
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredRegistrations.slice((page - 1) * perPage, page * perPage).map((txn) => {
-                            const fullName = txn.user?.firstName ? `${txn.user.firstName} ${txn.user.lastName || ""}`.trim() : "Guest Golfer";
-                            const initials = txn.user?.firstName ? `${txn.user.firstName[0]}${txn.user.lastName?.[0] || ""}`.toUpperCase() : "GG";
-                            return (
-                              <tr key={txn.id} className="hover:bg-background/50 transition-colors group">
-                                <td className="px-6 py-5">
-                                  <div className="flex items-center gap-3 min-w-[220px]">
-                                    {txn.user?.profilePhoto ? (
-                                      <img src={txn.user.profilePhoto} alt={fullName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5]" />
-                                    ) : (
-                                      <div className="w-10 h-10 rounded-full bg-emerald-50 text-openclub-800 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5] font-semibold text-[13px]">
-                                        {initials}
-                                      </div>
-                                    )}
-                                    <div className="flex flex-col min-w-0 gap-0.5">
-                                      <span className="text-slate-900 text-[14px] font-medium truncate leading-tight">{fullName}</span>
-                                      <span className="text-gray-500 text-[12px] font-normal truncate mt-0.5">{txn.user?.email || txn.id}</span>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-[13px] text-gray-900 font-medium truncate leading-tight">{txn.tournament?.club?.name || "Golf Club"}</span>
-                                    <span className="text-[12px] text-gray-500 truncate mt-0.5">{txn.tournament?.name || "Tournament"}</span>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <span className="text-[13px] text-gray-600 font-medium">{formatDate(txn.registeredAt)}</span>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <div className="inline-flex items-center gap-1.5 text-[13px] text-gray-700 font-medium">
-                                    <CreditCard className="w-3.5 h-3.5 text-gray-400" />
-                                    {formatPaymentMethod(txn.paymentReference)}
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <StatusPill status={txn.paymentStatus} />
-                                </td>
-                                <td className="px-6 py-5 text-right">
-                                  <span className="text-slate-900 text-[14px] font-medium text-[#15803D] whitespace-nowrap">
-                                    {formatCurrency(txn.tournament?.entryFee || 0)}
-                                  </span>
-                                </td>
-                                <td className="px-6 py-5 text-center">
-                                  <button
-                                    onClick={() => setSelectedTxn(txn)}
-                                    className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] shadow-sm cursor-pointer"
-                                    title="View Receipt"
-                                  >
-                                    <Receipt className="w-3.5 h-3.5" />
-                                    <span className="text-[12px] font-medium leading-none whitespace-nowrap">View Receipt</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Table Footer with Pagination */}
-                  <div className="p-4 border-t border-[#e1efe5] flex items-center justify-between">
-                    <div className="text-xs text-gray-500 font-normal">
-                      Showing{" "}
-                      <strong className="font-medium text-gray-900">
-                        {filteredRegistrations.length === 0
-                          ? "0"
-                          : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`}
-                      </strong>{" "}
-                      of {filteredRegistrations.length} transactions
-                    </div>
-                    {filteredRegistrations.length > perPage && (
-                      <Pagination
-                        currentPage={page}
-                        totalPages={Math.ceil(filteredRegistrations.length / perPage)}
-                        onPageChange={setPage}
-                      />
-                    )}
-                  </div>
-                </div>
+            {/* Search & Filter Bar */}
+            <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+                <Input
+                  placeholder="Search player, club, reference..."
+                  className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
               </div>
-            </CardContent>
-          </Card>
+
+              <div className="flex flex-wrap items-center gap-3 ml-auto">
+                <SearchableSelect
+                  value={organizerFilter}
+                  onValueChange={(v) => {
+                    setOrganizerFilter(v);
+                    setPage(1);
+                  }}
+                  options={uniqueOrganizers.map((v) => ({ value: v, label: v }))}
+                  className="min-w-[180px] sm:min-w-[200px]"
+                  triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                  placeholder="All Organizers"
+                />
+              </div>
+            </div>
+
+            {/* Table View */}
+            <div className="w-full overflow-x-auto min-h-[400px]">
+              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                    <th className="pl-6 pr-4 py-4 font-medium">Player</th>
+                    <th className="px-4 py-4 font-medium">Club / Tournament</th>
+                    <th className="px-4 py-4 font-medium">Date & Time</th>
+                    <th className="px-4 py-4 font-medium">Payment Method</th>
+                    <th className="px-4 py-4 font-medium">Status</th>
+                    <th className="px-4 py-4 text-right font-medium">Amount</th>
+                    <th className="px-4 py-4 text-right pr-6 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3">
+                            <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                            <div className="flex flex-col gap-1.5">
+                              <Skeleton className="h-4 w-28 rounded-md" />
+                              <Skeleton className="h-3 w-36 rounded-md" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md ml-auto" /></td>
+                        <td className="px-4 py-4 pr-6"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
+                      </tr>
+                    ))
+                  ) : filteredRegistrations.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                        <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
+                        No transactions found matching your filter criteria
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRegistrations.slice((page - 1) * perPage, page * perPage).map((txn) => {
+                      const fullName = txn.user?.firstName ? `${txn.user.firstName} ${txn.user.lastName || ""}`.trim() : "Guest Golfer";
+                      const initials = txn.user?.firstName ? `${txn.user.firstName[0]}${txn.user.lastName?.[0] || ""}`.toUpperCase() : "GG";
+                      return (
+                        <tr key={txn.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                          <td className="pl-6 pr-4 py-4">
+                            <div className="flex items-center gap-3.5 min-w-[220px]">
+                              {txn.user?.profilePhoto ? (
+                                <img src={txn.user.profilePhoto} alt={fullName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] shadow-xs" />
+                              ) : (
+                                <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] font-semibold text-xs shadow-xs">
+                                  {initials}
+                                </div>
+                              )}
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-[#0F172A] text-[16px] font-medium truncate leading-snug">{fullName}</span>
+                                <span className="text-[#94A3B8] text-[12px] font-normal truncate mt-0.5">{txn.user?.email || txn.id}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-[14px] text-[#0F172A] font-medium truncate leading-snug">{txn.tournament?.club?.name || "Golf Club"}</span>
+                              <span className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">{txn.tournament?.name || "Tournament"}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className="text-[14px] text-[#64748B] font-normal">{formatDate(txn.registeredAt)}</span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="inline-flex items-center gap-1.5 text-[14px] text-[#475569] font-normal">
+                              <CreditCard className="w-3.5 h-3.5 text-[#94A3B8]" />
+                              {formatPaymentMethod(txn.paymentReference)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <StatusPill status={txn.paymentStatus} />
+                          </td>
+                          <td className="px-4 py-4 text-right">
+                            <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                              {formatCurrency(txn.tournament?.entryFee || 0)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4 text-right pr-6">
+                            <button
+                              onClick={() => setSelectedTxn(txn)}
+                              className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer"
+                              title="View Receipt"
+                            >
+                              <Receipt className="w-3.5 h-3.5" />
+                              <span className="whitespace-nowrap">View Receipt</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Footer with Pagination */}
+            <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+              <div className="text-[12px] text-[#64748B] font-normal">
+                Showing{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {filteredRegistrations.length === 0
+                    ? "0"
+                    : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`}
+                </strong>{" "}
+                of <strong className="font-semibold text-[#0F172A]">{filteredRegistrations.length}</strong> transactions
+              </div>
+              {filteredRegistrations.length > perPage && (
+                <Pagination
+                  currentPage={page}
+                  totalPages={Math.ceil(filteredRegistrations.length / perPage)}
+                  onPageChange={setPage}
+                />
+              )}
+            </div>
+          </div>
         )}
       </div>
 
@@ -1097,8 +1030,8 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   selectedTxn.paymentStatus === "PAID"
                     ? "bg-[#EAF7EE] text-[#009A60]"
                     : selectedTxn.paymentStatus === "UNPAID"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-red-50 text-red-700 border border-red-200"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : "bg-red-50 text-red-700 border border-red-200"
                 )}
               >
                 <span
@@ -1107,8 +1040,8 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                     selectedTxn.paymentStatus === "PAID"
                       ? "bg-[#009A60]"
                       : selectedTxn.paymentStatus === "UNPAID"
-                      ? "bg-amber-500"
-                      : "bg-red-500"
+                        ? "bg-amber-500"
+                        : "bg-red-500"
                   )}
                 />
                 {selectedTxn.paymentStatus === "PAID" ? "PAID" : selectedTxn.paymentStatus === "UNPAID" ? "PENDING" : selectedTxn.paymentStatus}
@@ -1459,7 +1392,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
             <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-600 shrink-0 shadow-2xs">
               <AlertTriangle className="w-4.5 h-4.5 text-red-600" />
             </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Reject Withdrawal Request</span>
+            <span className="text-lg font-bold text-gray-900 tracking-tight">Reject Payout Request</span>
           </div>
         }
         className="max-w-md rounded-[28px] sm:rounded-[32px] overflow-hidden"
@@ -1526,7 +1459,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
             <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0 shadow-2xs">
               <Receipt className="w-4 h-4 text-[#009A60]" />
             </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Withdrawal Request Audit</span>
+            <span className="text-lg font-bold text-gray-900 tracking-tight">Payout Request Audit</span>
           </div>
         }
         className="max-w-md rounded-[28px]"
@@ -1542,8 +1475,8 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" || (selectedWithdrawal.status as string) === "PAID"
                     ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
                     : selectedWithdrawal.status === "PENDING"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-red-50/80 text-red-600 border border-red-200"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : "bg-red-50/80 text-red-600 border border-red-200"
                 )}
               >
                 <span
@@ -1552,8 +1485,8 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                     selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" || (selectedWithdrawal.status as string) === "PAID"
                       ? "bg-[#009A60]"
                       : selectedWithdrawal.status === "PENDING"
-                      ? "bg-amber-500"
-                      : "bg-red-600"
+                        ? "bg-amber-500"
+                        : "bg-red-600"
                   )}
                 />
                 {selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" ? "PAID OUT" : selectedWithdrawal.status}

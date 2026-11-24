@@ -54,31 +54,31 @@ export function PenalizeActionDropdown({
         onClose={() => setOpen(false)}
         placement="bottom-end"
       >
-        <div className="w-48 py-1 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.1)] border border-gray-200 flex flex-col z-50">
+        <div className="w-52 py-1 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] flex flex-col z-50">
           {!isDisqualified ? (
             <>
               <button
-                className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 disabled={(player.extraStrokes ?? 0) === 1}
                 onClick={() => {
                   openStrokeModal(player, "ADD_1");
                   setOpen(false);
                 }}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <ShieldAlert className="w-4 h-4" />
                   <span>+1 Stroke</span>
                 </div>
               </button>
               <button
-                className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 disabled={(player.extraStrokes ?? 0) === 2}
                 onClick={() => {
                   openStrokeModal(player, "ADD_2");
                   setOpen(false);
                 }}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <ShieldAlert className="w-4 h-4" />
                   <span>+2 Strokes</span>
                 </div>
@@ -86,29 +86,29 @@ export function PenalizeActionDropdown({
               
               {(player.extraStrokes ?? 0) > 0 && (
                 <button
-                  className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
                   onClick={() => {
                     openStrokeModal(player, "CLEAR");
                     setOpen(false);
                   }}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <RotateCcw className="w-4 h-4 text-gray-500" />
                     <span>Clear Penalties</span>
                   </div>
                 </button>
               )}
               
-              <div className="h-px bg-gray-100 my-1 mx-2"></div>
+              <div className="h-px bg-[#E1EFE5] my-1 mx-2"></div>
               
               <button
-                className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-red-600 hover:bg-red-50 transition-colors font-medium"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                 onClick={() => {
                   openDisqualify(player);
                   setOpen(false);
                 }}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <Ban className="w-4 h-4" />
                   <span>Disqualify Player</span>
                 </div>
@@ -116,13 +116,13 @@ export function PenalizeActionDropdown({
 
               {openForfeitPlayer && (
                 <button
-                  className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-rose-600 hover:bg-rose-50 transition-colors font-medium"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   onClick={() => {
                     openForfeitPlayer(player);
                     setOpen(false);
                   }}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <Flag className="w-4 h-4 text-rose-600" />
                     <span>Forfeit Player (WD)</span>
                   </div>
@@ -131,13 +131,13 @@ export function PenalizeActionDropdown({
             </>
           ) : (
             <button
-              className="w-full px-3 py-2 flex items-center justify-between text-left text-[13px] text-emerald-600 hover:bg-emerald-50 transition-colors font-medium"
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
               onClick={() => {
                 openEnablePlayer(player);
                 setOpen(false);
               }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Restore Player</span>
               </div>

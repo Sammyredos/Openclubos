@@ -1,15 +1,13 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { X, Shuffle, Scale, ArrowUpDown } from "lucide-react";
 import {
-  X,
-  SlidersHorizontal,
-  Shuffle,
-  Scale,
-  ArrowUpDown,
-  Lock,
-  CheckCircle2,
-} from "lucide-react";
+  AdjustmentsHorizontalIcon,
+  LockClosedIcon,
+  CheckCircleIcon,
+  InformationCircleIcon,
+} from "@heroicons/react/24/solid";
 import { cn } from "@/lib/utils";
 
 export interface AutoTeeRuleModalProps {
@@ -27,21 +25,21 @@ const RULES = [
     value: "RANDOM",
     label: "Random Grouping",
     desc: "Mixes all players randomly. Great for fun and social games.",
-    iconClass: "fa-solid fa-shuffle",
+    icon: Shuffle,
     day2Only: false,
   },
   {
     value: "CATEGORY_RANDOM",
     label: "Category Balanced",
     desc: "Evenly spreads top players and amateurs across flights so every group has a fair, balanced mix of skill levels.",
-    iconClass: "fa-solid fa-scale-balanced",
+    icon: Scale,
     day2Only: false,
   },
   {
     value: "LEADERBOARD_REVERSE_GROSS",
     label: "Leaderboard Reversed",
     desc: "Leaders tee off last: best performers from previous rounds play in the final flights so the champions finish last.",
-    iconClass: "fa-solid fa-arrow-up-wide-short",
+    icon: ArrowUpDown,
     day2Only: true,
   },
 ] as const;
@@ -85,13 +83,13 @@ export function AutoTeeRuleModal({
         {/* Header */}
         <div className="px-6 py-5 bg-white border-b border-[#E1EFE5] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#009A60]">
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#009A60]">
               AUTO TEE SHEET
             </p>
-            <h3 className="text-xl font-extrabold text-[#0F172A] tracking-tight mt-0.5">
+            <h3 className="text-[18px] font-semibold text-[#0F172A] mt-0.5">
               Select Auto Tee Rule
             </h3>
-            <p className="text-xs font-medium text-[#64748B] mt-1">
+            <p className="text-[14px] font-normal text-[#64748B] mt-1">
               Choose how players are distributed into flights.
             </p>
           </div>
@@ -111,13 +109,13 @@ export function AutoTeeRuleModal({
             {/* Inner Header */}
             <div className="flex items-center gap-3.5 pb-4 border-b border-[#E1EFE5]">
               <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
-                <i className="fa-solid fa-sliders text-base" />
+                <AdjustmentsHorizontalIcon className="w-5 h-5 text-[#009A60]" />
               </div>
               <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-[#0F172A] tracking-tight">
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">
                   Grouping &amp; Flight Rules
                 </h4>
-                <p className="text-xs font-medium text-[#64748B] mt-0.5">
+                <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
                   Choose the algorithm to automatically distribute players into flights
                 </p>
               </div>
@@ -126,6 +124,7 @@ export function AutoTeeRuleModal({
             {/* Rule Option Cards */}
             <div className="space-y-3">
               {RULES.map((rule) => {
+                const Icon = rule.icon;
                 const isDisabled = rule.day2Only && selectedDay === 1;
                 const isSelected = selectedRule === rule.value && !isDisabled;
 
@@ -140,8 +139,8 @@ export function AutoTeeRuleModal({
                       isDisabled
                         ? "border border-dashed border-[#E1EFE5] bg-white/55 cursor-not-allowed"
                         : isSelected
-                        ? "border-2 border-[#009A60] bg-white shadow-sm ring-4 ring-[#009A60]/10 cursor-pointer"
-                        : "border border-[#E1EFE5] bg-white hover:border-[#009A60]/50 hover:shadow-xs cursor-pointer"
+                          ? "border-2 border-[#009A60] bg-white shadow-sm ring-4 ring-[#009A60]/10 cursor-pointer"
+                          : "border border-[#E1EFE5] bg-white hover:border-[#009A60]/50 hover:shadow-xs cursor-pointer"
                     )}
                   >
                     <div
@@ -150,18 +149,18 @@ export function AutoTeeRuleModal({
                         isDisabled
                           ? "bg-slate-100/90 text-[#94A3B8]"
                           : isSelected
-                          ? "bg-[#009A60] text-white shadow-sm shadow-[#009A60]/25"
-                          : "bg-[#E8F5ED] text-[#009A60]"
+                            ? "bg-[#009A60] text-white shadow-sm shadow-[#009A60]/25"
+                            : "bg-[#E8F5ED] text-[#009A60]"
                       )}
                     >
-                      <i className={cn(rule.iconClass, "text-base")} />
+                      <Icon className="w-5 h-5" strokeWidth={2.4} />
                     </div>
 
                     <div className="min-w-0 flex-1 pr-6">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h5
                           className={cn(
-                            "text-sm font-extrabold tracking-tight",
+                            "text-[16px] font-semibold",
                             isDisabled ? "text-[#94A3B8]" : "text-[#0F172A]"
                           )}
                         >
@@ -170,20 +169,20 @@ export function AutoTeeRuleModal({
                         {rule.day2Only && (
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide",
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.12em]",
                               isDisabled
                                 ? "bg-slate-100 text-[#64748B]"
                                 : "bg-[#E8F5ED] text-[#009A60]"
                             )}
                           >
-                            <i className="fa-solid fa-lock text-[9px]" />
+                            <LockClosedIcon className="w-2.5 h-2.5" />
                             DAY 2+ ONLY
                           </span>
                         )}
                       </div>
                       <p
                         className={cn(
-                          "text-xs font-medium mt-1 leading-relaxed",
+                          "text-[15px] font-normal mt-1 leading-relaxed",
                           isDisabled ? "text-[#94A3B8]" : "text-[#64748B]"
                         )}
                       >
@@ -193,7 +192,7 @@ export function AutoTeeRuleModal({
 
                     {isSelected && (
                       <div className="absolute top-4 right-4">
-                        <i className="fa-solid fa-circle-check text-lg text-[#009A60]" />
+                        <CheckCircleIcon className="w-5 h-5 text-[#009A60]" />
                       </div>
                     )}
                   </button>
@@ -203,8 +202,8 @@ export function AutoTeeRuleModal({
 
             {/* Helper Callout */}
             <div className="flex items-center gap-2 pt-1">
-              <i className="fa-solid fa-circle-info text-sm text-[#009A60] shrink-0" />
-              <p className="text-xs font-semibold text-[#64748B]">
+              <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+              <p className="text-[14px] font-normal text-[#64748B]">
                 {activeRuleObj
                   ? `${activeRuleObj.label} selected. Click Confirm Selection to generate flights.`
                   : "Select a rule to continue."}
@@ -218,7 +217,7 @@ export function AutoTeeRuleModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 text-xs font-bold text-[#64748B] hover:text-[#0F172A] transition-colors shadow-2xs cursor-pointer"
+            className="px-5 py-2.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 text-[14px] font-medium text-[#334155] hover:text-[#0F172A] transition-colors shadow-2xs cursor-pointer"
           >
             Cancel
           </button>
@@ -227,13 +226,13 @@ export function AutoTeeRuleModal({
             disabled={!selectedRule || isLoading}
             onClick={onConfirm}
             className={cn(
-              "px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all",
+              "px-5 py-2.5 rounded-xl text-[14px] font-medium inline-flex items-center gap-2 transition-all",
               !selectedRule || isLoading
                 ? "bg-slate-100 text-[#94A3B8] border border-slate-200/70 cursor-not-allowed"
                 : "bg-[#009A60] hover:bg-[#008754] text-white shadow-lg shadow-[#009A60]/25 cursor-pointer"
             )}
           >
-            <i className="fa-solid fa-circle-check text-xs" />
+            <CheckCircleIcon className="w-4 h-4" />
             <span>{isLoading ? "Processing..." : "Confirm Selection"}</span>
           </button>
         </div>

@@ -63,7 +63,7 @@ export function Modal({
           )}
         >
           {typeof title === "string" ? (
-            <h3 className="text-lg font-semibold text-[#0B1B1E] tracking-tight">{title}</h3>
+            <h3 className="text-[18px] font-semibold text-[#0F172A]">{title}</h3>
           ) : (
             <div className="flex items-center flex-1 min-w-0">{title}</div>
           )}

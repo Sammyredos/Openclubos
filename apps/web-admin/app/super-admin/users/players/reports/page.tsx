@@ -226,94 +226,79 @@ function PlayerReportsContent() {
     <div className="space-y-6">
       {/* --- TOP REPORT STATS CARDS --- */}
       {loading ? (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-            {[1, 2, 3, 4].map((i, idx) => (
-              <div key={i} className="flex items-center gap-12 flex-1">
-                <div className="flex flex-col justify-start items-start gap-3.5 w-full">
-                  <div className="flex justify-start items-center gap-3.5">
-                    <Skeleton className="h-[22px] w-32" />
-                    <Skeleton className="h-6 w-16 rounded-lg" />
-                  </div>
-                  <Skeleton className="h-9 w-16" />
-                  <Skeleton className="h-5 w-24" />
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-4 w-12 rounded-md" />
                 </div>
-                {idx < 3 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-24" />
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="p-6 bg-white rounded-xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col justify-start items-start gap-4">
-          <div className="flex flex-col sm:flex-row justify-start items-start sm:items-center gap-6 w-full">
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
             {/* Stat 1: Total Reports */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Reports</div>
-                <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <div className="text-[#15803D] text-xs font-medium">All Time</div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Reports</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  All Time
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatNumber(totalReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Filed by players</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(totalReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Filed by players</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200 hidden sm:block" />
 
             {/* Stat 2: Pending Review */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Pending Review</div>
-                <div className="px-2 py-1 bg-amber-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <div className="text-amber-700 text-xs font-medium">
-                    {totalReports ? `${Math.round((pendingReports / totalReports) * 100)}%` : "0%"}
-                  </div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Review</span>
+                <span className="px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {totalReports ? `${Math.round((pendingReports / totalReports) * 100)}%` : "0%"}
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatNumber(pendingReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Awaiting moderation</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(pendingReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting moderation</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200 hidden sm:block" />
 
             {/* Stat 3: Resolved */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Resolved</div>
-                <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <div className="text-[#15803D] text-xs font-medium">
-                    {totalReports ? `${Math.round((resolvedReports / totalReports) * 100)}%` : "0%"}
-                  </div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Resolved</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {totalReports ? `${Math.round((resolvedReports / totalReports) * 100)}%` : "0%"}
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatNumber(resolvedReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Action taken</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(resolvedReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Action taken</div>
             </div>
 
-            <div className="w-px h-16 bg-slate-200 hidden sm:block" />
-
             {/* Stat 4: Dismissed */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Dismissed</div>
-                <div className="px-2 py-1 bg-slate-100 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <div className="text-slate-700 text-xs font-medium">
-                    {totalReports ? `${Math.round((dismissedReports / totalReports) * 100)}%` : "0%"}
-                  </div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Dismissed</span>
+                <span className="px-1.5 py-0.5 bg-slate-100 text-[#64748B] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {totalReports ? `${Math.round((dismissedReports / totalReports) * 100)}%` : "0%"}
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{formatNumber(dismissedReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">Closed with no action</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(dismissedReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Closed with no action</div>
             </div>
           </div>
         </div>
       )}
 
       {/* --- REPORTS TABLE CARD --- */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
         {/* Top Header Row with Segmented Tabs & Action Buttons */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
-          <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
             {["All Reports", "Pending", "Resolved", "Dismissed"].map((tab) => {
               const val = tab === "All Reports" ? "ALL" : tab.toUpperCase();
               const isSelected = reportStatusFilter === val;
@@ -326,10 +311,10 @@ function PlayerReportsContent() {
                     setCurrentPage(1);
                   }}
                   className={cn(
-                    "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                     isSelected
-                      ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
-                      : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] hover:text-[#0F172A] font-medium"
                   )}
                 >
                   {tab}
@@ -341,9 +326,9 @@ function PlayerReportsContent() {
             <button
               type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] font-medium text-[14px] flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
             >
-              <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
+              <Upload className="w-4 h-4 stroke-[2.2]" />
               <span>Export</span>
             </button>
             <FloatingMenu
@@ -351,7 +336,7 @@ function PlayerReportsContent() {
               anchorEl={exportAnchorEl}
               onClose={() => setExportAnchorEl(null)}
               placement="bottom-end"
-              className="w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2"
+              className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2"
             >
               <button
                 onClick={() => {
@@ -371,9 +356,9 @@ function PlayerReportsContent() {
                     "player_reports.csv"
                   );
                 }}
-                className="w-full text-left px-4 py-2 text-[13px] text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors"
               >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
                 Export as CSV
               </button>
               <button
@@ -392,7 +377,7 @@ function PlayerReportsContent() {
                     "Player Reports & Moderation"
                   );
                 }}
-                className="w-full text-left px-4 py-2 text-[13px] text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors"
               >
                 <FileText className="w-4 h-4 text-rose-600" />
                 Export as PDF
@@ -402,7 +387,7 @@ function PlayerReportsContent() {
             <button
               type="button"
               onClick={fetchReports}
-              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] font-medium text-[14px] flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
             >
               <RefreshCcw className="w-4 h-4 stroke-[2.2]" />
               <span>Refresh</span>
@@ -411,12 +396,12 @@ function PlayerReportsContent() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
             <Input
               placeholder="Search reports by golfer, reporter, reason, or details..."
-              className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
               value={reportSearchQuery}
               onChange={(e) => {
                 setReportSearchQuery(e.target.value);
@@ -428,23 +413,23 @@ function PlayerReportsContent() {
 
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
             <thead>
-              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="pl-6 pr-4 py-4">Reported Golfer</th>
-                <th className="px-4 py-4">Infraction Reason</th>
-                <th className="px-4 py-4">Report Details</th>
-                <th className="px-4 py-4">Reporter</th>
-                <th className="px-4 py-4">Filed Date</th>
-                <th className="px-4 py-4">Status & Action</th>
-                <th className="px-4 py-4 text-right pr-6">Moderation Actions</th>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">Reported Golfer</th>
+                <th className="px-4 py-4 font-medium">Infraction Reason</th>
+                <th className="px-4 py-4 font-medium">Report Details</th>
+                <th className="px-4 py-4 font-medium">Reporter</th>
+                <th className="px-4 py-4 font-medium">Filed Date</th>
+                <th className="px-4 py-4 font-medium">Status & Action</th>
+                <th className="px-4 py-4 text-right pr-6 font-medium">Moderation Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
               {loading ? (
                 skeletonRows.map((i) => (
-                  <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="pl-6 pr-4 py-4.5">
+                  <tr key={`sk-${i}`} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4">
                       <div className="flex items-center gap-3">
                         <Skeleton className="w-10 h-10 rounded-full shrink-0" />
                         <div className="flex flex-col gap-1.5">
@@ -453,31 +438,31 @@ function PlayerReportsContent() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <Skeleton className="h-6 w-28 rounded-md" />
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <div className="flex flex-col gap-1">
                         <Skeleton className="h-3.5 w-44 rounded-md" />
                         <Skeleton className="h-3 w-28 rounded-md" />
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <div className="flex flex-col gap-1">
                         <Skeleton className="h-3.5 w-24 rounded-md" />
                         <Skeleton className="h-3 w-32 rounded-md" />
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <Skeleton className="h-3.5 w-28 rounded-md" />
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <Skeleton className="h-6 w-24 rounded-full" />
                     </td>
-                    <td className="px-4 py-4.5 text-right pr-6">
+                    <td className="px-4 py-4 text-right pr-6">
                       <div className="flex items-center justify-end gap-2">
-                        <Skeleton className="h-8 w-20 rounded-lg" />
-                        <Skeleton className="h-8 w-16 rounded-lg" />
+                        <Skeleton className="h-9 w-20 rounded-xl" />
+                        <Skeleton className="h-9 w-16 rounded-xl" />
                       </div>
                     </td>
                   </tr>
@@ -494,10 +479,10 @@ function PlayerReportsContent() {
                 </tr>
               ) : (
                 paginatedReports.map((rep) => (
-                  <tr key={rep.id} className="hover:bg-slate-50/70 transition-colors group">
-                    <td className="pl-6 pr-4 py-4.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#EAF7EE] text-[#009A60] font-semibold flex items-center justify-center border border-[#C6F0DB] shrink-0 shadow-2xs">
+                  <tr key={rep.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] font-semibold text-xs flex items-center justify-center border border-[#E1EFE5] shrink-0 shadow-xs">
                           {rep.reportedPhoto ? (
                             <img
                               src={rep.reportedPhoto}
@@ -514,8 +499,8 @@ function PlayerReportsContent() {
                           )}
                         </div>
                         <div>
-                          <p className="text-sm font-semibold text-slate-900 leading-snug">{rep.reportedName}</p>
-                          <p className="text-xs text-slate-400 font-normal mt-0.5">
+                          <p className="text-[16px] font-medium text-[#0F172A] leading-snug">{rep.reportedName}</p>
+                          <p className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
                             {rep.reportedClub || "Golfer"} • HCP {rep.reportedHcp || "0.0"}
                           </p>
                           {rep.reportedUserStatus === "SUSPENDED" && (
@@ -526,32 +511,32 @@ function PlayerReportsContent() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                    <td className="px-4 py-4">
+                      <span className="px-2.5 py-1 rounded-md text-[12px] font-semibold bg-rose-50 text-rose-600 border border-rose-200/70">
                         {rep.reason}
                       </span>
                     </td>
-                    <td className="px-4 py-4.5 max-w-xs">
-                      <p className="text-xs text-slate-700 font-medium line-clamp-2">
+                    <td className="px-4 py-4 max-w-xs whitespace-normal">
+                      <p className="text-[14px] text-[#475569] font-normal line-clamp-2">
                         {rep.details || rep.comment || rep.description || "No additional description provided."}
                       </p>
                     </td>
-                    <td className="px-4 py-4.5">
-                      <p className="text-sm font-semibold text-slate-800">{rep.reporterName}</p>
-                      <p className="text-xs text-slate-400 font-normal mt-0.5">{rep.reporterEmail}</p>
+                    <td className="px-4 py-4">
+                      <p className="text-[14px] font-medium text-[#0F172A]">{rep.reporterName}</p>
+                      <p className="text-[12px] text-[#94A3B8] font-normal mt-0.5">{rep.reporterEmail}</p>
                     </td>
-                    <td className="px-4 py-4.5 text-xs sm:text-sm text-slate-600 font-medium whitespace-nowrap">
+                    <td className="px-4 py-4 text-[14px] text-[#64748B] font-normal whitespace-nowrap">
                       {formatReportDate(rep.createdAt)}
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <span
                         className={cn(
-                          "px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider border whitespace-nowrap inline-flex items-center gap-1.5",
+                          "px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase whitespace-nowrap inline-flex items-center gap-1.5",
                           rep.status === "PENDING"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            ? "bg-amber-50 text-amber-700"
                             : rep.status === "RESOLVED"
-                              ? "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]"
-                              : "bg-slate-50 text-slate-600 border-slate-200"
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "bg-slate-100 text-[#64748B]"
                         )}
                       >
                         <span className={cn(
@@ -565,12 +550,12 @@ function PlayerReportsContent() {
                         {rep.status} {rep.actionTaken && rep.actionTaken !== "NONE" ? `(${rep.actionTaken})` : ""}
                       </span>
                     </td>
-                    <td className="px-4 py-4.5 text-right pr-6">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setActionModal({ report: rep, action: "SUSPEND" })}
-                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-all cursor-pointer active:scale-95"
+                          className="h-9 px-3 rounded-xl text-[14px] font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/70 transition-colors cursor-pointer active:scale-95"
                           title="Suspend Golfer"
                         >
                           Suspend
@@ -578,7 +563,7 @@ function PlayerReportsContent() {
                         <button
                           type="button"
                           onClick={() => setActionModal({ report: rep, action: "WARN" })}
-                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 transition-all cursor-pointer active:scale-95"
+                          className="h-9 px-3 rounded-xl text-[14px] font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 transition-colors cursor-pointer active:scale-95"
                           title="Send Formal Conduct Warning"
                         >
                           Warn
@@ -586,7 +571,7 @@ function PlayerReportsContent() {
                         <button
                           type="button"
                           onClick={() => setActionModal({ report: rep, action: "DISMISS" })}
-                          className="h-8 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100/80 hover:bg-slate-200 transition-all cursor-pointer active:scale-95"
+                          className="h-9 px-3 rounded-xl text-[14px] font-medium text-[#64748B] hover:text-[#0F172A] border border-[#E1EFE5] bg-white hover:bg-[#F8FBF9] transition-colors cursor-pointer active:scale-95"
                           title="Dismiss Report"
                         >
                           Dismiss
@@ -601,10 +586,10 @@ function PlayerReportsContent() {
         </div>
 
         {/* Pagination */}
-        <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
-            Showing <strong className="text-slate-800 font-semibold">{totalReportsCount === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1}</strong> to{" "}
-            <strong className="text-slate-800 font-semibold">{Math.min(pageSafe * itemsPerPage, totalReportsCount)}</strong> of <strong className="text-slate-800 font-semibold">{totalReportsCount}</strong> reports
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          <p className="text-[12px] text-[#64748B] font-normal">
+            Showing <strong className="text-[#0F172A] font-semibold">{totalReportsCount === 0 ? 0 : (pageSafe - 1) * itemsPerPage + 1}</strong> to{" "}
+            <strong className="text-[#0F172A] font-semibold">{Math.min(pageSafe * itemsPerPage, totalReportsCount)}</strong> of <strong className="text-[#0F172A] font-semibold">{totalReportsCount}</strong> reports
           </p>
           <Pagination
             currentPage={pageSafe}

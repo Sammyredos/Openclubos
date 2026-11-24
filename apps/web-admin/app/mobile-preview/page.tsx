@@ -8713,7 +8713,7 @@ export default function MobilePreviewPage() {
           const isCustomFilterActive = tournamentFilter !== "All" || tournamentFormatFilter !== "All" || tournamentFeeFilter !== "All" || tournamentClubFilter !== "All" || filterFeeMax < 250000 || filterProximityKm !== 25 || filterWhen !== "Anytime" || tournamentSortOrder !== "date";
 
           return (
-            <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 relative select-none font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 relative select-none font-sans">
               {/* FIXED TOP SECTION: Top Navigation Bar + Search Bar (Strictly Non-Scrollable) */}
               <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
                 <div className="w-full px-6 pt-4 pb-3 space-y-3">
@@ -9901,7 +9901,7 @@ export default function MobilePreviewPage() {
           ];
 
           return (
-            <div className="h-full bg-white text-slate-900 flex flex-col overflow-hidden relative font-['Plus_Jakarta_Sans',sans-serif] select-none">
+            <div className="h-full bg-white text-slate-900 flex flex-col overflow-hidden relative font-sans select-none">
               {/* FIXED TOP NAVIGATION BAR (Matching Login / Registration Header) */}
               <div className="w-full shrink-0 z-20 bg-white border-b border-slate-100">
                 <div className="w-full px-6 pt-4 pb-3 flex items-center justify-between">
@@ -10284,7 +10284,7 @@ export default function MobilePreviewPage() {
           };
 
           return (
-            <div className="flex-1 flex flex-col bg-white min-h-0 relative select-none font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="flex-1 flex flex-col bg-white min-h-0 relative select-none font-sans">
               {/* SCROLLABLE SCREEN BODY */}
               <div className="flex-1 overflow-y-auto scrollbar-hide no-scrollbar pb-28">
                 {/* 1. HERO COVER BANNER */}
@@ -15979,7 +15979,7 @@ export default function MobilePreviewPage() {
 
           if (!activeFriend) {
             return (
-              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-['Plus_Jakarta_Sans',sans-serif]">
+              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-sans">
                 <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
                   <div className="w-full px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
                     <button
@@ -16026,7 +16026,7 @@ export default function MobilePreviewPage() {
             || [];
 
           return (
-            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-sans">
               {/* 1. FIXED TOP NAVIGATION BAR */}
               <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
                 <div className="w-full px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
@@ -17065,7 +17065,7 @@ export default function MobilePreviewPage() {
 
           if (isEmptyStateActive) {
             return (
-              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-['Plus_Jakarta_Sans',sans-serif] text-[#0F172A]">
+              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-sans text-[#0F172A]">
                 {/* Sticky Top Navigation Header (App Default Crisp White Header, No Filter or Info Buttons) */}
                 <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between relative z-20 shrink-0">
                   <button
@@ -17291,7 +17291,7 @@ export default function MobilePreviewPage() {
           }
 
           return (
-            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-sans">
               {/* Sticky Top Navigation Header (No Filter or Info Buttons) */}
               <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between sticky top-0 z-30 shrink-0">
                 <button
@@ -17901,14 +17901,14 @@ export default function MobilePreviewPage() {
           <div
             data-mobile-screen="true"
             style={{
-              fontFamily: 'var(--font-plus-jakarta-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              fontFamily: 'var(--font-dm-sans), "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               scrollbarWidth: "none",
               msOverflowStyle: "none",
               WebkitFontSmoothing: "antialiased",
               MozOsxFontSmoothing: "grayscale",
               textRendering: "optimizeLegibility",
             }}
-            className={`w-full h-full ${modelSpec.innerRadius} bg-[#06090E] overflow-hidden flex flex-col relative border border-black select-none font-['Plus_Jakarta_Sans',sans-serif] scrollbar-hide no-scrollbar antialiased [text-rendering:optimizeLegibility]`}
+            className={`w-full h-full ${modelSpec.innerRadius} bg-[#06090E] overflow-hidden flex flex-col relative border border-black select-none font-sans scrollbar-hide no-scrollbar antialiased [text-rendering:optimizeLegibility]`}
           >
             {/* Status Bar / Camera Cutout depending on model */}
             {modelSpec.notchType === "dynamic-island" && (

@@ -71,37 +71,63 @@ export function DatePicker({
   const [openUpwards, setOpenUpwards] = React.useState(false);
 
   const selectedDate = React.useMemo(() => (value ? parseYMD(value) : null), [value]);
-  const [viewMonth, setViewMonth] = React.useState<Date>(() => {
+  const todayYMD = toYMD(new Date());
+
+  const getInitialViewMonth = React.useCallback((): Date => {
     if (selectedDate) return selectedDate;
     if (defaultMonth) {
       const parsedDef = parseYMD(defaultMonth);
       if (parsedDef) return parsedDef;
     }
-    if (minDate) {
-      const parsedMin = parseYMD(minDate);
-      if (parsedMin) return parsedMin;
+    const parsedMin = minDate ? parseYMD(minDate) : null;
+    const parsedMax = maxDate ? parseYMD(maxDate) : null;
+
+    if (parsedMin && parsedMax) {
+      if (todayYMD >= minDate! && todayYMD <= maxDate!) return new Date();
+      if (todayYMD < minDate!) return parsedMin;
+      return parsedMax;
+    }
+    if (parsedMin) {
+      return todayYMD < minDate! ? parsedMin : new Date();
+    }
+    if (parsedMax) {
+      return todayYMD > maxDate! ? parsedMax : new Date();
     }
     return new Date();
-  });
+  }, [selectedDate, defaultMonth, minDate, maxDate, todayYMD]);
+
+  const [viewMonth, setViewMonth] = React.useState<Date>(getInitialViewMonth);
 
   React.useEffect(() => {
     if (!open) return;
-
-    if (selectedDate) {
-      setViewMonth(selectedDate);
-    } else if (defaultMonth) {
-      const parsedDef = parseYMD(defaultMonth);
-      if (parsedDef) setViewMonth(parsedDef);
-    } else if (minDate) {
-      const parsedMin = parseYMD(minDate);
-      if (parsedMin) setViewMonth(parsedMin);
-    }
-  }, [open, selectedDate, defaultMonth, minDate]);
+    setViewMonth(getInitialViewMonth());
+  }, [open, getInitialViewMonth]);
 
   const monthStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1);
   const monthEnd = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0);
   const daysInMonth = monthEnd.getDate();
   const startWeekday = monthStart.getDay();
+
+  const effectiveMinYMD = React.useMemo(() => {
+    const candidates: string[] = [];
+    if (minDate) candidates.push(minDate);
+    if (disablePast) candidates.push(todayYMD);
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (a > b ? a : b));
+  }, [minDate, disablePast, todayYMD]);
+
+  const effectiveMaxYMD = React.useMemo(() => {
+    const candidates: string[] = [];
+    if (maxDate) candidates.push(maxDate);
+    if (disableFuture) candidates.push(todayYMD);
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (a < b ? a : b));
+  }, [maxDate, disableFuture, todayYMD]);
+
+  const prevMonthEndYMD = toYMD(new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 0));
+  const nextMonthStartYMD = toYMD(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1));
+  const canGoPrev = !effectiveMinYMD || prevMonthEndYMD >= effectiveMinYMD;
+  const canGoNext = !effectiveMaxYMD || nextMonthStartYMD <= effectiveMaxYMD;
 
   const titleFmt = React.useMemo(
     () => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }),
@@ -113,7 +139,6 @@ export function DatePicker({
   );
 
   const displayValue = selectedDate ? displayFmt.format(selectedDate) : "";
-  const todayYMD = toYMD(new Date());
 
   const cells: Array<{ day: number; ymd: string } | null> = [];
   for (let i = 0; i < startWeekday; i++) cells.push(null);
@@ -143,14 +168,14 @@ export function DatePicker({
           setOpen((v) => !v);
         }}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#e1efe5] bg-white px-4 text-left text-[12px] font-normal text-gray-700 transition-colors focus:border-openclub-700 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-colors focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
           buttonClassName,
         )}
       >
-        <span className={cn(!displayValue ? "text-gray-400" : undefined)}>
+        <span className={cn(!displayValue ? "text-[#94A3B8]" : undefined)}>
           {displayValue || placeholder}
         </span>
-        <CalendarDays className="h-4.5 w-4.5 text-gray-400" />
+        <CalendarDays className="h-4.5 w-4.5 text-[#94A3B8]" />
       </button>
 
       <FloatingMenu
@@ -159,12 +184,13 @@ export function DatePicker({
         onClose={() => setOpen(false)}
         placement="bottom-end"
         align="start"
-        className="w-[280px] overflow-hidden rounded-2xl border border-[#e1efe5] bg-white shadow-xl mt-2"
+        className="w-[280px] overflow-hidden rounded-2xl border border-[#e1efe5] bg-white shadow-xl"
       >
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#e1efe5]">
             <button
               type="button"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors"
+              disabled={!canGoPrev}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
               onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))}
             >
               <ChevronLeft className="h-4.5 w-4.5" />
@@ -172,31 +198,58 @@ export function DatePicker({
             
             <div className="flex gap-1">
               <select 
-                className="bg-transparent border-none text-[13px] font-normal text-gray-800 focus:ring-0 cursor-pointer hover:text-openclub-800 transition-colors"
+                className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
                 value={viewMonth.getMonth()}
                 onChange={(e) => setViewMonth(new Date(viewMonth.getFullYear(), parseInt(e.target.value), 1))}
               >
-                {Array.from({ length: 12 }, (_, i) => (
-                  <option key={i} value={i}>
-                    {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
-                  </option>
-                ))}
+                {Array.from({ length: 12 }, (_, i) => {
+                  const mStart = toYMD(new Date(viewMonth.getFullYear(), i, 1));
+                  const mEnd = toYMD(new Date(viewMonth.getFullYear(), i + 1, 0));
+                  const monthOutOfBounds =
+                    (effectiveMinYMD != null && mEnd < effectiveMinYMD) ||
+                    (effectiveMaxYMD != null && mStart > effectiveMaxYMD);
+                  return (
+                    <option key={i} value={i} disabled={monthOutOfBounds}>
+                      {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
+                    </option>
+                  );
+                })}
               </select>
               <select 
-                className="bg-transparent border-none text-[13px] font-normal text-gray-800 focus:ring-0 cursor-pointer hover:text-openclub-800 transition-colors"
+                className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
                 value={viewMonth.getFullYear()}
-                onChange={(e) => setViewMonth(new Date(parseInt(e.target.value), viewMonth.getMonth(), 1))}
+                onChange={(e) => {
+                  const nextYear = parseInt(e.target.value);
+                  let nextDate = new Date(nextYear, viewMonth.getMonth(), 1);
+                  const nextEnd = toYMD(new Date(nextYear, viewMonth.getMonth() + 1, 0));
+                  const nextStart = toYMD(nextDate);
+                  if (effectiveMinYMD && nextEnd < effectiveMinYMD) {
+                    const parsedMin = parseYMD(effectiveMinYMD);
+                    if (parsedMin) nextDate = new Date(parsedMin.getFullYear(), parsedMin.getMonth(), 1);
+                  } else if (effectiveMaxYMD && nextStart > effectiveMaxYMD) {
+                    const parsedMax = parseYMD(effectiveMaxYMD);
+                    if (parsedMax) nextDate = new Date(parsedMax.getFullYear(), parsedMax.getMonth(), 1);
+                  }
+                  setViewMonth(nextDate);
+                }}
               >
-                {Array.from({ length: 100 }, (_, i) => {
-                  const y = new Date().getFullYear() - i;
-                  return <option key={y} value={y}>{y}</option>;
+                {Array.from({ length: 111 }, (_, i) => {
+                  const maxYear = disableFuture ? new Date().getFullYear() : new Date().getFullYear() + 10;
+                  const y = maxYear - i;
+                  const yStart = `${y}-01-01`;
+                  const yEnd = `${y}-12-31`;
+                  const yearOutOfBounds =
+                    (effectiveMinYMD != null && yEnd < effectiveMinYMD) ||
+                    (effectiveMaxYMD != null && yStart > effectiveMaxYMD);
+                  return <option key={y} value={y} disabled={yearOutOfBounds}>{y}</option>;
                 })}
               </select>
             </div>
 
             <button
               type="button"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors"
+              disabled={!canGoNext}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
               onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
             >
               <ChevronRight className="h-4.5 w-4.5" />
@@ -225,15 +278,15 @@ export function DatePicker({
                     type="button"
                     disabled={isDisabled}
                     className={cn(
-                      "h-8 rounded-lg text-[12px] font-normal transition-colors relative",
+                      "h-8 rounded-lg text-[14px] font-normal transition-colors relative",
                       isDisabled
                         ? "text-gray-300 cursor-not-allowed opacity-40"
                         : isSelected
-                          ? "bg-[#15803D] text-white ring-2 ring-emerald-400 ring-offset-1 z-10"
+                          ? "bg-[#009A60] text-white ring-2 ring-emerald-400 ring-offset-1 z-10"
                           : inRange
                             ? "bg-emerald-50 text-emerald-700 rounded-none first-of-type:rounded-l-lg last-of-type:rounded-r-lg"
                             : isToday
-                              ? "text-openclub-800 ring-2 ring-emerald-300 ring-offset-1 hover:bg-emerald-50"
+                              ? "text-[#009A60] ring-2 ring-emerald-300 ring-offset-1 hover:bg-emerald-50"
                               : "text-gray-700 hover:bg-emerald-50",
                     )}
                     onClick={() => {

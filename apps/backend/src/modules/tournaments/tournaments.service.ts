@@ -8,7 +8,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { UserRole } from '@prisma/client';
+import { RegistrationStatus, TournamentStatus, UserRole } from '@prisma/client';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
 import { toTitleCase } from '../../common/utils/string.util';
@@ -84,7 +84,7 @@ export class TournamentsService implements OnModuleInit {
     @Inject(forwardRef(() => JobsService))
     private jobsService: JobsService,
     private sendchampService: SendchampService,
-  ) {}
+  ) { }
 
   private normalizeActor(
     actorOrRole?: UserRole | TournamentActor,
@@ -232,10 +232,10 @@ export class TournamentsService implements OnModuleInit {
         dto.bannerUrl && !dto.bannerUrl.includes('yellow-9')
           ? dto.bannerUrl
           : GOLF_COURSE_BANNERS[
-              BANNER_PERMUTATION[
-                Math.floor(Math.random() * BANNER_PERMUTATION.length)
-              ]
-            ],
+          BANNER_PERMUTATION[
+          Math.floor(Math.random() * BANNER_PERMUTATION.length)
+          ]
+          ],
       venue: dto.venue ?? null,
       location: dto.location ?? null,
       // Club / Course
@@ -801,12 +801,12 @@ export class TournamentsService implements OnModuleInit {
       );
       const endUTC = targetEndDate
         ? new Date(
-            Date.UTC(
-              targetEndDate.getUTCFullYear(),
-              targetEndDate.getUTCMonth(),
-              targetEndDate.getUTCDate(),
-            ),
-          )
+          Date.UTC(
+            targetEndDate.getUTCFullYear(),
+            targetEndDate.getUTCMonth(),
+            targetEndDate.getUTCDate(),
+          ),
+        )
         : null;
 
       if (endUTC && endUTC.getTime() < todayUTC.getTime()) {
@@ -1916,10 +1916,10 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         const isPro = (p: any) =>
           Boolean(
             p.playerType?.toUpperCase()?.includes('PRO') ||
-              p.user?.playerType?.toUpperCase()?.includes('PRO') ||
-              (p.user?.handicap === 0 &&
-                (p.user?.lastName?.includes('PRO') ||
-                  p.user?.role === 'STAFF')),
+            p.user?.playerType?.toUpperCase()?.includes('PRO') ||
+            (p.user?.handicap === 0 &&
+              (p.user?.lastName?.includes('PRO') ||
+                p.user?.role === 'STAFF')),
           );
         const isCat1 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) <= 9;
         const isCat2 = (p: any) =>
@@ -2188,5 +2188,53 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
 
       return this.getGroupings(tournamentId, day);
     });
+  }
+
+  async liveSummary(clubId?: string) {
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const ongoingTournamentWhere = {
+      deletedAt: null,
+      status: TournamentStatus.ONGOING,
+      ...(clubId ? { clubId } : {}),
+    };
+
+    const [activeTournaments, activeTournamentsList, scoresLastHour, activePlayers] =
+      await Promise.all([
+        this.prisma.tournament.count({
+          where: ongoingTournamentWhere,
+        }),
+        this.prisma.tournament.findMany({
+          where: ongoingTournamentWhere,
+          select: { name: true },
+          orderBy: {
+            registrations: { _count: 'desc' },
+          },
+          take: 5,
+        }),
+        this.prisma.score.count({
+          where: {
+            recordedAt: { gte: oneHourAgo },
+            group: {
+              tournament: {
+                deletedAt: null,
+                ...(clubId ? { clubId } : {}),
+              },
+            },
+          },
+        }),
+        this.prisma.registration.count({
+          where: {
+            status: RegistrationStatus.APPROVED,
+            tournament: ongoingTournamentWhere,
+          },
+        }),
+      ]);
+
+    return {
+      activeTournaments,
+      activeTournamentNames: activeTournamentsList.map((t) => t.name),
+      scoresLastHour,
+      activePlayers,
+    };
   }
 }

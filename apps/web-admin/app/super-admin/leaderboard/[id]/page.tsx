@@ -324,7 +324,7 @@ function ViewTournamentPageInner() {
     try {
       setIsSubmittingInvite(true);
       const { invitePlayerToTournament } = await import("@/lib/api/registrations");
-      
+
       const results = await Promise.allSettled(
         finalEmails.map(email => invitePlayerToTournament({
           tournamentId: selectedTournament.id!,
@@ -1282,7 +1282,7 @@ function ViewTournamentPageInner() {
       try {
         const data = await getGroupings(tournamentId, selectedDay || 1);
         setGroupingsData(data);
-      } catch (err) {}
+      } catch (err) { }
     }
     setIsRemovePlayerModalOpen(true);
   };
@@ -1616,7 +1616,7 @@ function ViewTournamentPageInner() {
             {/* TABS 5: Leaderboard */}
             {activeTab === "leaderboard" && (
               <div className="space-y-6 animate-in fade-in duration-500">
-                
+
 
                 {isCutPending && (
                   <div className="bg-red-50 border border-red-200 rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pt-4 shadow-sm animate-in slide-in-from-top-2">
@@ -1659,150 +1659,68 @@ function ViewTournamentPageInner() {
                   <div className="p-5 border-b border-[#e1efe5] bg-background/50">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div className="relative flex-1">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                      <Input
-                        placeholder="Type player name or email to search..."
-                        value={leaderboardSearch}
-                        onChange={(e) => setLeaderboardSearch(e.target.value)}
-                        className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-gray-50 placeholder:text-[#15803D]/60"
-                      />
-                    </div>
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
+                        <Input
+                          placeholder="Type player name or email to search..."
+                          value={leaderboardSearch}
+                          onChange={(e) => setLeaderboardSearch(e.target.value)}
+                          className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-gray-50 placeholder:text-[#15803D]/60"
+                        />
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                      <SearchableSelect
-                        value={leaderboardGenderFilter}
-                        onValueChange={setLeaderboardGenderFilter}
-                        options={[
-                          { value: "ALL", label: "Gender" },
-                          { value: "MALE", label: "Male" },
-                          { value: "FEMALE", label: "Female" },
-                        ]}
-                        className="min-w-[120px]"
-                        triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                      />
-
-                      {/* Category Filter */}
-                      <SearchableSelect
-                        value={leaderboardCategoryFilter}
-                        onValueChange={setLeaderboardCategoryFilter}
-                        options={[
-                          { value: "ALL", label: "Division" },
-                          { value: "Category 1", label: "Category 1" },
-                          { value: "Category 2", label: "Category 2" },
-                          { value: "Category 3", label: "Category 3" },
-                          { value: "Category 4", label: "Category 4" },
-                          { value: "Category 5/6", label: "Category 5/6" },
-                          { value: "Professional", label: "Professional" },
-                          { value: "Open", label: "Open" },
-                        ]}
-                        className="min-w-[140px]"
-                        triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                      />
-
-                      {/* Sort Filter */}
-                      {selectedTournament?.scoringType === "BOTH" ? (
+                      <div className="flex flex-wrap items-center gap-3">
                         <SearchableSelect
-                          value={leaderboardSortBy}
-                          onValueChange={(v) => setLeaderboardSortBy(v as "NET" | "GROSS")}
+                          value={leaderboardGenderFilter}
+                          onValueChange={setLeaderboardGenderFilter}
                           options={[
-                            { value: "NET", label: "Net Score" },
-                            { value: "GROSS", label: "Gross Score" },
+                            { value: "ALL", label: "Gender" },
+                            { value: "MALE", label: "Male" },
+                            { value: "FEMALE", label: "Female" },
+                          ]}
+                          className="min-w-[120px]"
+                          triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
+                        />
+
+                        {/* Category Filter */}
+                        <SearchableSelect
+                          value={leaderboardCategoryFilter}
+                          onValueChange={setLeaderboardCategoryFilter}
+                          options={[
+                            { value: "ALL", label: "Division" },
+                            { value: "Category 1", label: "Category 1" },
+                            { value: "Category 2", label: "Category 2" },
+                            { value: "Category 3", label: "Category 3" },
+                            { value: "Category 4", label: "Category 4" },
+                            { value: "Category 5/6", label: "Category 5/6" },
+                            { value: "Professional", label: "Professional" },
+                            { value: "Open", label: "Open" },
                           ]}
                           className="min-w-[140px]"
                           triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
                         />
-                      ) : (
-                        <div className="h-11 px-4 flex items-center justify-center rounded-xl bg-white border border-[#e1efe5] text-sm text-[#15803D] font-medium">
-                          {selectedTournament?.scoringType === "GROSS" ? "Gross Score" : "Net Score"}
-                        </div>
-                      )}
-                    </div>
-                    </div>
-                  </div>
 
-                {leaderboardLoading ? (
-                  <div className="overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                            <th className="px-6 py-4 w-16 text-center">POS</th>
-                            <th className="px-6 py-4">PLAYER</th>
-                            <th className="px-6 py-4 text-center">DIVISION</th>
-                            {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => (
-                              <th key={`h-r${i}`} className="px-6 py-4 text-center">R{i + 1}</th>
-                            ))}
-                            <th className="px-6 py-4 text-center">HOLES</th>
-                            <th className="px-6 py-4 text-center">TOTAL GROSS</th>
-                            <th className="px-6 py-4 text-center">HCP</th>
-                            <th className="px-6 py-4 text-center">TO PAR</th>
-                            <th className="px-6 py-4 text-center">STATUS</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100 bg-white">
-                          {Array.from({ length: leaderboardPerPage }).map((_, i) => (
-                            <tr key={`sk-${i}`} className="hover:bg-background/50 transition-colors">
-                              <td className="px-6 py-4"><Skeleton className="w-8 h-8 rounded-lg mx-auto" /></td>
-                              <td className="px-6 py-4">
-                                <div className="flex items-center gap-3">
-                                  <Skeleton className="w-9 h-9 rounded-lg" />
-                                  <div className="space-y-1">
-                                    <Skeleton className="h-4 w-32" />
-                                    <Skeleton className="h-3 w-24" />
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-6 py-4"><Skeleton className="h-5 w-12 rounded-lg mx-auto" /></td>
-                              {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, j) => (
-                                <td key={`sk-r${j}`} className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
-                              ))}
-                              <td className="px-6 py-4"><Skeleton className="h-4 w-10 mx-auto" /></td>
-                              <td className="px-6 py-4"><Skeleton className="h-4 w-8 mx-auto" /></td>
-                              <td className="px-6 py-4"><Skeleton className="h-5 w-8 rounded-lg mx-auto" /></td>
-                              <td className="px-6 py-4"><Skeleton className="h-5 w-10 mx-auto" /></td>
-                              <td className="px-6 py-4"><Skeleton className="h-5 w-16 rounded-lg mx-auto" /></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ) : (() => {
-                  const q = leaderboardSearch.trim().toLowerCase();
-                  const filteredData = leaderboardData.filter(entry => {
-                    if (q) {
-                      const matchesSearch = entry.user.firstName?.toLowerCase().includes(q) ||
-                        entry.user.lastName?.toLowerCase().includes(q) ||
-                        entry.user.email?.toLowerCase().includes(q) ||
-                        `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q);
-                      if (!matchesSearch) return false;
-                    }
-                    if (leaderboardGenderFilter !== "ALL" && entry.user?.gender?.toUpperCase() !== leaderboardGenderFilter.toUpperCase()) return false;
-                    if (leaderboardCategoryFilter !== "ALL" && getGolfCategory(entry.user.handicap) !== leaderboardCategoryFilter) return false;
-                    return true;
-                  });
-
-                  if (filteredData.length === 0 && !q) {
-                    return (
-                      <EmptyState
-                        icon={Trophy}
-                        title="No Leaderboard Data"
-                        description="No scores have been recorded for this tournament yet."
-                      />
-                    );
-                  }
-
-                  if (filteredData.length === 0 && q) {
-                    return (
-                      <div className="bg-white p-16 text-center">
-                        <Trophy className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                        <h3 className="text-[14px] font-normal text-gray-900">No players found</h3>
-                        <p className="text-gray-500 mt-1">We couldn't find anyone matching "{leaderboardSearch}"</p>
+                        {/* Sort Filter */}
+                        {selectedTournament?.scoringType === "BOTH" ? (
+                          <SearchableSelect
+                            value={leaderboardSortBy}
+                            onValueChange={(v) => setLeaderboardSortBy(v as "NET" | "GROSS")}
+                            options={[
+                              { value: "NET", label: "Net Score" },
+                              { value: "GROSS", label: "Gross Score" },
+                            ]}
+                            className="min-w-[140px]"
+                            triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
+                          />
+                        ) : (
+                          <div className="h-11 px-4 flex items-center justify-center rounded-xl bg-white border border-[#e1efe5] text-sm text-[#15803D] font-medium">
+                            {selectedTournament?.scoringType === "GROSS" ? "Gross Score" : "Net Score"}
+                          </div>
+                        )}
                       </div>
-                    );
-                  }
+                    </div>
+                  </div>
 
-                  return (
+                  {leaderboardLoading ? (
                     <div className="overflow-hidden">
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
@@ -1822,186 +1740,268 @@ function ViewTournamentPageInner() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100 bg-white">
-                            {filteredData.slice((leaderboardPage - 1) * leaderboardPerPage, leaderboardPage * leaderboardPerPage).map((entry, index, array) => {
-                              const rank = (leaderboardPage - 1) * leaderboardPerPage + index + 1;
-                              const isFirstMissedCut = entry.madeCut === false && (index === 0 || array[index - 1].madeCut !== false);
-                              return (
-                                <React.Fragment key={entry.user.id}>
-                                  {isFirstMissedCut && (
-                                    <tr>
-                                      <td colSpan={20} className="px-0 py-0 bg-background">
-                                        <div className="flex items-center justify-center py-3 border-y-2 border-dashed border-red-300">
-                                          <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-full shadow-sm border border-red-200">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" y1="4" x2="8.12" y2="15.88" /><line x1="14.47" y1="14.48" x2="20" y2="20" /><line x1="8.12" y1="8.12" x2="12" y2="12" /></svg>
-                                            <span className="text-[11px] font-normal text-red-600 uppercase tracking-widest">Cut Line</span>
-                                          </div>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  )}
-                                  <tr className="hover:bg-gray-50/50 transition-colors group">
-                                    <td className="px-6 py-4 text-center">
-                                      <div className="flex items-center justify-center">
-                                        {entry.status === "DISQUALIFIED" ? (
-                                          <span className="text-[11px] font-normal text-red-500 bg-red-50 px-2 py-0.5 rounded-lg border border-red-100 uppercase tracking-tight">DQ</span>
-                                        ) : rank === 1 ? (
-                                          <div className="w-8 h-8 rounded-full bg-yellow-50 flex items-center justify-center border border-yellow-200/60 shadow-sm mx-auto">
-                                            <Trophy className="w-4 h-4 text-yellow-600" />
-                                          </div>
-                                        ) : rank === 2 ? (
-                                          <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-200/60 shadow-sm mx-auto">
-                                            <Medal className="w-4 h-4 text-slate-500" />
-                                          </div>
-                                        ) : rank === 3 ? (
-                                          <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center border border-orange-200/60 shadow-sm mx-auto">
-                                            <Medal className="w-4 h-4 text-orange-600" />
-                                          </div>
-                                        ) : (
-                                          <span className="text-[14px] font-normal text-gray-500">{rank}</span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                      <div className="flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-full overflow-hidden border border-[#e1efe5] bg-white shadow-sm shrink-0">
-                                          <img
-                                            src={entry.user.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(entry.user.email)}`}
-                                            className="w-full h-full object-cover"
-                                            alt=""
-                                          />
-                                        </div>
-                                        <div className="min-w-0">
-                                          <div className="text-[14px] font-medium text-gray-900 truncate">
-                                            {entry.user.firstName} {entry.user.lastName}
-                                          </div>
-                                          <div className="text-[12px] text-gray-500 font-normal truncate mt-0.5">
-                                            {entry.user.email}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                      <span className={cn(
-                                        "text-[11px] font-medium px-2 py-0.5 rounded-lg border uppercase tracking-tight whitespace-nowrap",
-                                        getCategoryColor(getGolfCategory(entry.user.handicap))
-                                      )}>
-                                        {getGolfCategory(entry.user.handicap)}
-                                      </span>
-                                    </td>
-                                    {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => {
-                                      const day = i + 1;
-                                      const isAfterCut = selectedTournament?.enableCut && day > (selectedTournament?.cutAfterRound || 0);
-                                      const missedCut = entry.madeCut === false;
-
-                                      if (isAfterCut && missedCut) {
-                                        return (
-                                          <td key={`r-${i}`} className="px-6 py-4 text-center">
-                                            <span className="text-[11px] font-normal text-red-500 bg-red-50 px-2 py-0.5 rounded-lg uppercase tracking-tight" title="Missed Cut">MC</span>
-                                          </td>
-                                        );
-                                      }
-
-                                      return (
-                                        <td key={`r-${i}`} className="px-6 py-4 text-center">
-                                          <span className="text-[14px] font-normal text-gray-800">{entry.rounds[day] || "-"}</span>
-                                        </td>
-                                      );
-                                    })}
-                                    <td className="px-6 py-4 text-center">
-                                      <div className="space-y-1.5">
-                                        <span className="text-[14px] font-medium text-gray-700">
-                                          {entry.grossStrokes > 0 ? `${entry.holesCount}/${18 * getTournamentDays()}` : "-"}
-                                        </span>
-                                        {entry.grossStrokes > 0 && (
-                                          <div className="w-20 mx-auto h-1.5 bg-gray-100 rounded-lg overflow-hidden">
-                                            <div
-                                              className="h-full bg-openclub-700 rounded-lg transition-all duration-500"
-                                              style={{ width: `${(entry.holesCount / (18 * getTournamentDays())) * 100}%` }}
-                                            />
-                                          </div>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                      <div className="flex flex-col items-center justify-center gap-1">
-                                        <span className="text-[14px] font-medium text-gray-900">{entry.grossStrokes > 0 ? entry.grossStrokes : "-"}</span>
-                                        {entry.extraStrokes > 0 && (
-                                          <span className="text-[10px] font-normal text-red-500 bg-red-50 px-1.5 py-0.5 rounded-md uppercase border border-red-100 tracking-tight whitespace-nowrap" title={`${entry.extraStrokes} Penalty Strokes`}>
-                                            +{entry.extraStrokes} Pen
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                      <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                                        {entry.user.handicap || 0}
-                                      </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                      <span className={cn(
-                                        "text-[14px] font-semibold",
-                                        entry.toPar < 0 ? "text-red-600" : entry.toPar > 0 ? "text-gray-900" : "text-openclub-800"
-                                      )}>
-                                        {entry.grossStrokes > 0 ? (entry.toPar > 0 ? `+${entry.toPar}` : entry.toPar === 0 ? "E" : entry.toPar) : "-"}
-                                      </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-center">
-                                      {entry.status === "DISQUALIFIED" ? (
-                                        <span className="text-[10px] font-normal bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full uppercase tracking-wider">DQ</span>
-                                      ) : (entry as any).status === "FORFEITED" || (entry as any).status === "WITHDRAWN" ? (
-                                        <span className="text-[10px] font-normal bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full uppercase tracking-wider">WD</span>
-                                      ) : entry.madeCut === false ? (
-                                        <span className="text-[10px] font-normal bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">Missed Cut</span>
-                                      ) : (entry as any).isInactive || (entry as any).inactiveMins >= 60 || (entry as any).status === "INACTIVE" ? (
-                                        <span className="text-[10px] font-normal bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap" title="Player inactive for over 60 minutes">Inactive</span>
-                                      ) : entry.grossStrokes > 0 ? (
-                                        entry.holesCount === (18 * getTournamentDays()) ? (
-                                          <span className="text-[10px] font-normal bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full uppercase tracking-wider">Finished</span>
-                                        ) : (
-                                          <span className="text-[10px] font-normal bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">Live</span>
-                                        )
-                                      ) : (
-                                        <span className="text-[10px] font-normal bg-background text-gray-400 px-2 py-0.5 rounded-full uppercase tracking-wider">Not Started</span>
-                                      )}
-                                    </td>
-                                  </tr>
-                                </React.Fragment>
-                              );
-                            })}
+                            {Array.from({ length: leaderboardPerPage }).map((_, i) => (
+                              <tr key={`sk-${i}`} className="hover:bg-background/50 transition-colors">
+                                <td className="px-6 py-4"><Skeleton className="w-8 h-8 rounded-lg mx-auto" /></td>
+                                <td className="px-6 py-4">
+                                  <div className="flex items-center gap-3">
+                                    <Skeleton className="w-9 h-9 rounded-lg" />
+                                    <div className="space-y-1">
+                                      <Skeleton className="h-4 w-32" />
+                                      <Skeleton className="h-3 w-24" />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-6 py-4"><Skeleton className="h-5 w-12 rounded-lg mx-auto" /></td>
+                                {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, j) => (
+                                  <td key={`sk-r${j}`} className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                                ))}
+                                <td className="px-6 py-4"><Skeleton className="h-4 w-10 mx-auto" /></td>
+                                <td className="px-6 py-4"><Skeleton className="h-4 w-8 mx-auto" /></td>
+                                <td className="px-6 py-4"><Skeleton className="h-5 w-8 rounded-lg mx-auto" /></td>
+                                <td className="px-6 py-4"><Skeleton className="h-5 w-10 mx-auto" /></td>
+                                <td className="px-6 py-4"><Skeleton className="h-5 w-16 rounded-lg mx-auto" /></td>
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>
                     </div>
-                  )
-                })()}
+                  ) : (() => {
+                    const q = leaderboardSearch.trim().toLowerCase();
+                    const filteredData = leaderboardData.filter(entry => {
+                      if (q) {
+                        const matchesSearch = entry.user.firstName?.toLowerCase().includes(q) ||
+                          entry.user.lastName?.toLowerCase().includes(q) ||
+                          entry.user.email?.toLowerCase().includes(q) ||
+                          `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q);
+                        if (!matchesSearch) return false;
+                      }
+                      if (leaderboardGenderFilter !== "ALL" && entry.user?.gender?.toUpperCase() !== leaderboardGenderFilter.toUpperCase()) return false;
+                      if (leaderboardCategoryFilter !== "ALL" && getGolfCategory(entry.user.handicap) !== leaderboardCategoryFilter) return false;
+                      return true;
+                    });
 
-                {(() => {
-                  const q = leaderboardSearch.trim().toLowerCase();
-                  const filteredData = q
-                    ? leaderboardData.filter(entry =>
-                      entry.user.firstName?.toLowerCase().includes(q) ||
-                      entry.user.lastName?.toLowerCase().includes(q) ||
-                      entry.user.email?.toLowerCase().includes(q) ||
-                      `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q)
-                    )
-                    : leaderboardData;
-
-                  if (filteredData.length > 0) {
-                    return (
-                      <div className="p-5 border-t border-[#e1efe5] flex justify-between items-center bg-white">
-                        <span className="text-[13px] font-normal text-gray-500">
-                          Showing {Math.min((leaderboardPage - 1) * leaderboardPerPage + 1, filteredData.length)} to {Math.min(leaderboardPage * leaderboardPerPage, filteredData.length)} of {filteredData.length} players
-                        </span>
-                        <Pagination
-                          currentPage={leaderboardPage}
-                          totalPages={Math.max(1, Math.ceil(filteredData.length / leaderboardPerPage))}
-                          onPageChange={setLeaderboardPage}
+                    if (filteredData.length === 0 && !q) {
+                      return (
+                        <EmptyState
+                          icon={Trophy}
+                          title="No Leaderboard Data"
+                          description="No scores have been recorded for this tournament yet."
                         />
+                      );
+                    }
+
+                    if (filteredData.length === 0 && q) {
+                      return (
+                        <div className="bg-white p-16 text-center">
+                          <Trophy className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                          <h3 className="text-[14px] font-normal text-gray-900">No players found</h3>
+                          <p className="text-gray-500 mt-1">We couldn't find anyone matching "{leaderboardSearch}"</p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
+                                <th className="px-6 py-4 w-16 text-center">POS</th>
+                                <th className="px-6 py-4">PLAYER</th>
+                                <th className="px-6 py-4 text-center">DIVISION</th>
+                                {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => (
+                                  <th key={`h-r${i}`} className="px-6 py-4 text-center">R{i + 1}</th>
+                                ))}
+                                <th className="px-6 py-4 text-center">HOLES</th>
+                                <th className="px-6 py-4 text-center">TOTAL GROSS</th>
+                                <th className="px-6 py-4 text-center">HCP</th>
+                                <th className="px-6 py-4 text-center">TO PAR</th>
+                                <th className="px-6 py-4 text-center">STATUS</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 bg-white">
+                              {filteredData.slice((leaderboardPage - 1) * leaderboardPerPage, leaderboardPage * leaderboardPerPage).map((entry, index, array) => {
+                                const rank = (leaderboardPage - 1) * leaderboardPerPage + index + 1;
+                                const isFirstMissedCut = entry.madeCut === false && (index === 0 || array[index - 1].madeCut !== false);
+                                return (
+                                  <React.Fragment key={entry.user.id}>
+                                    {isFirstMissedCut && (
+                                      <tr>
+                                        <td colSpan={20} className="px-0 py-0 bg-background">
+                                          <div className="flex items-center justify-center py-3 border-y-2 border-dashed border-red-300">
+                                            <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-full shadow-sm border border-red-200">
+                                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" y1="4" x2="8.12" y2="15.88" /><line x1="14.47" y1="14.48" x2="20" y2="20" /><line x1="8.12" y1="8.12" x2="12" y2="12" /></svg>
+                                              <span className="text-[11px] font-normal text-red-600 uppercase tracking-widest">Cut Line</span>
+                                            </div>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                    <tr className="hover:bg-gray-50/50 transition-colors group">
+                                      <td className="px-6 py-4 text-center">
+                                        <div className="flex items-center justify-center">
+                                          {entry.status === "DISQUALIFIED" ? (
+                                            <span className="text-[11px] font-normal text-red-500 bg-red-50 px-2 py-0.5 rounded-lg border border-red-100 uppercase tracking-tight">DQ</span>
+                                          ) : rank === 1 ? (
+                                            <div className="w-8 h-8 rounded-full bg-yellow-50 flex items-center justify-center border border-yellow-200/60 shadow-sm mx-auto">
+                                              <Trophy className="w-4 h-4 text-yellow-600" />
+                                            </div>
+                                          ) : rank === 2 ? (
+                                            <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-200/60 shadow-sm mx-auto">
+                                              <Medal className="w-4 h-4 text-slate-500" />
+                                            </div>
+                                          ) : rank === 3 ? (
+                                            <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center border border-orange-200/60 shadow-sm mx-auto">
+                                              <Medal className="w-4 h-4 text-orange-600" />
+                                            </div>
+                                          ) : (
+                                            <span className="text-[14px] font-normal text-gray-500">{rank}</span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="px-6 py-4">
+                                        <div className="flex items-center gap-3.5">
+                                          <div className="w-10 h-10 rounded-full overflow-hidden border border-[#e1efe5] bg-white shadow-sm shrink-0">
+                                            <img
+                                              src={entry.user.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(entry.user.email)}`}
+                                              className="w-full h-full object-cover"
+                                              alt=""
+                                            />
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="text-[14px] font-medium text-gray-900 truncate">
+                                              {entry.user.firstName} {entry.user.lastName}
+                                            </div>
+                                            <div className="text-[12px] text-gray-500 font-normal truncate mt-0.5">
+                                              {entry.user.email}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </td>
+                                      <td className="px-6 py-4 text-center">
+                                        <span className={cn(
+                                          "text-[11px] font-medium px-2 py-0.5 rounded-lg border uppercase tracking-tight whitespace-nowrap",
+                                          getCategoryColor(getGolfCategory(entry.user.handicap))
+                                        )}>
+                                          {getGolfCategory(entry.user.handicap)}
+                                        </span>
+                                      </td>
+                                      {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => {
+                                        const day = i + 1;
+                                        const isAfterCut = selectedTournament?.enableCut && day > (selectedTournament?.cutAfterRound || 0);
+                                        const missedCut = entry.madeCut === false;
+
+                                        if (isAfterCut && missedCut) {
+                                          return (
+                                            <td key={`r-${i}`} className="px-6 py-4 text-center">
+                                              <span className="text-[11px] font-normal text-red-500 bg-red-50 px-2 py-0.5 rounded-lg uppercase tracking-tight" title="Missed Cut">MC</span>
+                                            </td>
+                                          );
+                                        }
+
+                                        return (
+                                          <td key={`r-${i}`} className="px-6 py-4 text-center">
+                                            <span className="text-[14px] font-normal text-gray-800">{entry.rounds[day] || "-"}</span>
+                                          </td>
+                                        );
+                                      })}
+                                      <td className="px-6 py-4 text-center">
+                                        <div className="space-y-1.5">
+                                          <span className="text-[14px] font-medium text-gray-700">
+                                            {entry.grossStrokes > 0 ? `${entry.holesCount}/${18 * getTournamentDays()}` : "-"}
+                                          </span>
+                                          {entry.grossStrokes > 0 && (
+                                            <div className="w-20 mx-auto h-1.5 bg-gray-100 rounded-lg overflow-hidden">
+                                              <div
+                                                className="h-full bg-openclub-700 rounded-lg transition-all duration-500"
+                                                style={{ width: `${(entry.holesCount / (18 * getTournamentDays())) * 100}%` }}
+                                              />
+                                            </div>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="px-6 py-4 text-center">
+                                        <div className="flex flex-col items-center justify-center gap-1">
+                                          <span className="text-[14px] font-medium text-gray-900">{entry.grossStrokes > 0 ? entry.grossStrokes : "-"}</span>
+                                          {entry.extraStrokes > 0 && (
+                                            <span className="text-[10px] font-normal text-red-500 bg-red-50 px-1.5 py-0.5 rounded-md uppercase border border-red-100 tracking-tight whitespace-nowrap" title={`${entry.extraStrokes} Penalty Strokes`}>
+                                              +{entry.extraStrokes} Pen
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="px-6 py-4 text-center">
+                                        <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
+                                          {entry.user.handicap || 0}
+                                        </span>
+                                      </td>
+                                      <td className="px-6 py-4 text-center">
+                                        <span className={cn(
+                                          "text-[14px] font-semibold",
+                                          entry.toPar < 0 ? "text-red-600" : entry.toPar > 0 ? "text-gray-900" : "text-openclub-800"
+                                        )}>
+                                          {entry.grossStrokes > 0 ? (entry.toPar > 0 ? `+${entry.toPar}` : entry.toPar === 0 ? "E" : entry.toPar) : "-"}
+                                        </span>
+                                      </td>
+                                      <td className="px-6 py-4 text-center">
+                                        {entry.status === "DISQUALIFIED" ? (
+                                          <span className="text-[10px] font-normal bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-full uppercase tracking-wider">DQ</span>
+                                        ) : (entry as any).status === "FORFEITED" || (entry as any).status === "WITHDRAWN" ? (
+                                          <span className="text-[10px] font-normal bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full uppercase tracking-wider">WD</span>
+                                        ) : entry.madeCut === false ? (
+                                          <span className="text-[10px] font-normal bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap">Missed Cut</span>
+                                        ) : (entry as any).isInactive || (entry as any).inactiveMins >= 60 || (entry as any).status === "INACTIVE" ? (
+                                          <span className="text-[10px] font-normal bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap" title="Player inactive for over 60 minutes">Inactive</span>
+                                        ) : entry.grossStrokes > 0 ? (
+                                          entry.holesCount === (18 * getTournamentDays()) ? (
+                                            <span className="text-[10px] font-normal bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full uppercase tracking-wider">Finished</span>
+                                          ) : (
+                                            <span className="text-[10px] font-normal bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">Live</span>
+                                          )
+                                        ) : (
+                                          <span className="text-[10px] font-normal bg-background text-gray-400 px-2 py-0.5 rounded-full uppercase tracking-wider">Not Started</span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  </React.Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
-                    );
-                  }
-                  return null;
-                })()}
+                    )
+                  })()}
+
+                  {(() => {
+                    const q = leaderboardSearch.trim().toLowerCase();
+                    const filteredData = q
+                      ? leaderboardData.filter(entry =>
+                        entry.user.firstName?.toLowerCase().includes(q) ||
+                        entry.user.lastName?.toLowerCase().includes(q) ||
+                        entry.user.email?.toLowerCase().includes(q) ||
+                        `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q)
+                      )
+                      : leaderboardData;
+
+                    if (filteredData.length > 0) {
+                      return (
+                        <div className="p-5 border-t border-[#e1efe5] flex justify-between items-center bg-white">
+                          <span className="text-[13px] font-normal text-gray-500">
+                            Showing {Math.min((leaderboardPage - 1) * leaderboardPerPage + 1, filteredData.length)} to {Math.min(leaderboardPage * leaderboardPerPage, filteredData.length)} of {filteredData.length} players
+                          </span>
+                          <Pagination
+                            currentPage={leaderboardPage}
+                            totalPages={Math.max(1, Math.ceil(filteredData.length / leaderboardPerPage))}
+                            onPageChange={setLeaderboardPage}
+                          />
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
               </div>
             )}
@@ -2198,13 +2198,12 @@ function ViewTournamentPageInner() {
         }
       >
         <div className="flex flex-col items-center text-center py-4">
-          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${
-            (selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
-              ? "bg-amber-50 text-amber-500 border border-amber-100"
-              : assignedFlight
+          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
+            ? "bg-amber-50 text-amber-500 border border-amber-100"
+            : assignedFlight
               ? "bg-amber-50 text-amber-600 border border-amber-200"
               : "bg-red-50 text-red-500 border border-red-100"
-          }`}>
+            }`}>
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
               <Ban className="h-10 w-10 text-amber-500" />
             ) : assignedFlight ? (
@@ -2217,8 +2216,8 @@ function ViewTournamentPageInner() {
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
               ? "Cannot Remove Player"
               : assignedFlight
-              ? `Player Assigned to ${assignedFlight.name}`
-              : "Remove Player?"}
+                ? `Player Assigned to ${assignedFlight.name}`
+                : "Remove Player?"}
           </h4>
           <p className="text-sm text-gray-600 max-w-sm">
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
@@ -2613,7 +2612,7 @@ function ViewTournamentPageInner() {
           <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-amber-50 text-amber-500 border border-amber-100">
             <Lock className="h-10 w-10" />
           </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not locked</h4>
+          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not Locked</h4>
           <p className="text-gray-500 max-w-sm">
             You must <span className="font-normal text-gray-700 capitalize">finalize</span> and <span className="font-normal text-gray-700 uppercase">irreversibly lock</span> groupings for Day {selectedDay > 1 ? selectedDay - 1 : 1} before generating Day {selectedDay} groupings.
           </p>
@@ -2695,7 +2694,7 @@ function ViewTournamentPageInner() {
           </div>
           <h4 className="text-[14px] font-normal text-gray-900 mb-2">Incomplete Day {selectedDay > 1 ? selectedDay - 1 : 1}</h4>
           <p className="text-gray-500 max-w-sm">
-            All players for Day {selectedDay > 1 ? selectedDay - 1 : 1} have not been grouped yet. You <span className="font-normal text-gray-700 uppercase">cannot lock</span> Day {selectedDay > 1 ? selectedDay - 1 : 1} or <span className="font-normal text-gray-700 uppercase">generate</span> Day {selectedDay} groupings until all players are assigned a tee time.
+            All players for Day {selectedDay > 1 ? selectedDay - 1 : 1} have not been grouped yet. You <span className="font-normal text-gray-700 uppercase">cannot lock</span> Day {selectedDay > 1 ? selectedDay - 1 : 1} or <span className="font-normal text-gray-700 uppercase">generate</span> Day {selectedDay} groupings until all players are assigned a Flight and Tee time.
           </p>
         </div>
       </Modal>

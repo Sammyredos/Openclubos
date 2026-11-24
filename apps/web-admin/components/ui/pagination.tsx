@@ -59,10 +59,10 @@ export function Pagination({
               <button
                 onClick={() => onPageChange(page)}
                 className={cn(
-                  "w-9 h-9 rounded-lg text-xs font-bold flex items-center justify-center transition-colors border",
+                  "w-9 h-9 rounded-lg text-[14px] flex items-center justify-center transition-colors border",
                   currentPage === page
-                    ? "bg-[#009A60] text-white border-[#009A60] shadow-md shadow-[#009A60]/20"
-                    : "bg-white text-[#64748B] border-[#E1EFE5] hover:text-[#009A60] hover:border-[#009A60]"
+                    ? "bg-[#009A60] text-white font-semibold border-[#009A60] shadow-md shadow-[#009A60]/20"
+                    : "bg-white text-[#475569] font-medium border-[#E1EFE5] hover:text-[#009A60] hover:border-[#009A60]"
                 )}
               >
                 {page}

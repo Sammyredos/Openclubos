@@ -1,19 +1,31 @@
 # OpenClubOS Development & Agent Rules
 
 ## 1. Typography & Formatting Standards
-- **Font Family**: Plus Jakarta Sans for everything (`font-family: 'Plus Jakarta Sans', sans-serif`), loaded at weights 400, 500, 600, 700, 800. Body must use `antialiased`.
-- **Weights Used**:
-  - `font-extrabold` (800): Brand name ("OS"), section titles, KPI values, organizer totals, modal titles, dashboard title.
-  - `font-bold` (700): Table names, buttons, badges, status labels, breadcrumbs, toggle buttons.
-  - `font-semibold` (600): Nav links, labels, subtitles, live strip, table dates.
-  - `font-medium` (500): Rarely used.
-- **Sizes & Tracking**:
-  - Page title: `text-xl` (20px) `tracking-tight`.
-  - Section title: `text-lg` (18px) `tracking-tight`.
-  - KPI value: `text-3xl` (30px) `tracking-tight`.
-  - Body: `text-sm` (14px); table cells: `text-[13px]`.
-  - Labels: `text-[11px]`; micro labels: `text-[10px]`.
-  - Uppercase labels: use `tracking-widest` (breadcrumbs, nav sections, table headers) or `tracking-wide` (status pills, form labels).
+- **Font Family**: `Outfit` from Google Fonts for everything (`font-family: var(--font-outfit), 'Outfit', sans-serif`), loaded strictly at weights **400, 500, and 600** (weights 300, 700, and 800 are dropped; the "OC" initials tile in the Notifications panel uses `600` Semibold so the app uses only 400, 500, and 600). Body must use `antialiased`.
+- **Font Weights**:
+  - `400` (`font-normal`, Regular): Body text, descriptions, inactive sidebar links, emails, table sub-lines, inputs.
+  - `500` (`font-medium`, Medium): Buttons, active sidebar link, small uppercase labels, player names in tables, tab counts.
+  - `600` (`font-semibold`, Semibold): Page and card titles, modal and panel headings, numbers and amounts, status labels, active tab and active page number, and the "OC" initials tile in the Notifications panel.
+- **Text Styles**:
+  - **Page title**: `20px` (`text-[20px]` / `text-xl`), `600` (`font-semibold`), Ink `#0F172A` (e.g., "Registrations", tournament name).
+  - **Modal title**: `18px` (`text-[18px]` / `text-lg`), `600` (`font-semibold`), Ink `#0F172A` (e.g., "Group Remaining Players").
+  - **Section heading**: `16px` (`text-[16px]` / `text-base`), `600` (`font-semibold`), Ink `#0F172A` (e.g., "Tournament completed", "Notifications", "Pending payouts").
+  - **Large number**: `18px` (`text-[18px]` / `text-lg`), `600` (`font-semibold`), Ink `#0F172A` or green `#009A60` (e.g., modal summary numbers `6 / 16 / +4`).
+  - **Table name**: `16px` (`text-[16px]` / `text-base`), `500` (`font-medium`), Ink `#0F172A` (e.g., "Emma Moore").
+  - **Modal body text**: `15px` (`text-[15px]`), `400` (`font-normal`), Slate-500 (`text-[#64748B]`), relaxed line spacing (`leading-relaxed` / `1.625`).
+  - **Sidebar links, filters & search boxes**: `15px` (`text-[15px]`), `400` (`font-normal`, `500` `font-medium` when active), Slate-600 (`text-[#475569]`, e.g., "Overview", "All Payments", header search and filter search both unified at `15px`).
+  - **Body / description**: `14px` (`text-[14px]` / `text-sm`), `400` (`font-normal`), Slate-500 (`#64748B`) or Slate-400 (`#94A3B8`) (banner descriptions, subtitles).
+  - **Button**: `14px` (`text-[14px]` / `text-sm`), `500` (`font-medium`), White or Slate-700 (`#334155`) (e.g., "Copy Tournament Link", "Cancel").
+  - **Tab**: `14px` (`text-[14px]` / `text-sm`), `500` (`font-medium`, `600` `font-semibold` when active), Slate-600 (`#475569`), green `#009A60` when active (e.g., "All Players").
+  - **Secondary line**: `12px` (`text-[12px]` / `text-xs`), `400` (`font-normal`), Slate-400 (`#94A3B8`) (emails, "38 years", "HCP", "2h ago").
+  - **Table headings & Small uppercase label**:
+    - Table headings: `12px` (`text-[12px]`, tidied up from 11px for legibility), `500` (`font-medium`), Slate-400 (`#94A3B8`), wide letter spacing (`tracking-[0.14em]`).
+    - Small uppercase label: `11px` (`text-[11px]`), `500` (`font-medium`), Slate-400 (`#94A3B8`), wide letter spacing (`tracking-[0.14em]`, e.g., Breadcrumb, "PLATFORM").
+  - **Status label**: `12px` (`text-[12px]`, tidied up from 11px for legibility), `600` (`font-semibold`), Green, blue or amber (e.g., "APPROVED", "PENDING", "1 action").
+  - **Small tag**: `10px` (`text-[10px]`), `600` (`font-semibold`), Purple or Slate-400 (e.g., "STAFF", "ADMIN CONSOLE").
+- **Spacing Rules**:
+  - **Letter spacing**: Wide spacing (`0.12–0.18em`, e.g., `tracking-[0.14em]`) is used **only** on small uppercase labels and table headers. Normal text is left as is (default tracking).
+  - **Line height**: Default everywhere, except the modal's body text, which uses relaxed spacing (`leading-relaxed` / `1.625`) to make paragraphs easier to read.
 - **Number Formatting**: Always use `formatNumber` or `formatCurrency` from `lib/utils.ts`. Use lowercase suffixes: `m` (millions, e.g. 1.5m), `b` (billions), `k` (thousands). Applies to all stat cards.
 - **Button Links**: Next.js `<NextLink>` styled as a button must include `no-underline`.
 
@@ -45,7 +57,7 @@
   - *Logo Block*: `px-6 py-6`. Icon tile 40×40, `rounded-xl bg-[#009A60]`, shadow-lg shadow-[#009A60]/25, white golf icon.
   - *Brand*: `text-[15px] font-extrabold tracking-tight`, with "OS" in `#009A60`.
   - *Subtitle*: `text-[10px] font-semibold uppercase tracking-widest text-[#94A3B8]`.
-  - *Nav*: `px-4 space-y-1`. Links are `px-3 py-2.5 rounded-xl text-sm font-semibold text-[#64748B]`, with icons w-5 text-center. Active state: `bg-[#E8F5ED] text-[#009A60]` with a pulsing 6px nav-dot.
+  - *Nav*: `px-4 space-y-1`. Links are `px-3 py-2.5 rounded-xl text-sm font-normal text-[#64748B]`, with icons w-5 text-center. Active state: `bg-[#E8F5ED] text-[#009A60] font-medium` with a pulsing 6px nav-dot.
   - *Section Label*: `pt-4 pb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]`.
   - *User Card*: `rounded-2xl bg-[#0F172A] p-4 mx-4 mb-4`, avatar 40px `rounded-xl`, name `text-xs font-bold text-white`, role `text-[10px] text-white/50`.
 - **Live Strip**: `h-10 bg-[#0F172A] text-white px-6 lg:px-10 text-[11px] font-semibold flex items-center justify-between shrink-0`.
@@ -96,6 +108,14 @@
 - **Health Badge**: `px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-bold uppercase tracking-wide`. Metric tiles: `rounded-2xl border border-[#E1EFE5] p-4 bg-slate-50/70`.
 
 ## 5. Modal & Toast Standards
+- **Confirmation & Action Modal (`components/ui/action-modal.tsx` - `ActionModal`)**:
+  - Always use `<ActionModal />` for confirmation, destructive, status-change, or grouping dialogs (e.g., Group Remaining Players, Delete/Remove Player, Reset All Flights, Disqualify Player, Forfeit Player, Stroke Penalty, Cancel/Delete Tournament, Waitlist Approval/Removal, Day Lock).
+  - *Panel*: `max-w-[460px] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden`.
+  - *Header*: `px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3`. Left side displays a 40×40 (`w-10 h-10`) `rounded-xl` tinted icon tile (`bg-[#E8F5ED] text-[#009A60]`, `bg-rose-50 text-rose-600`, or `bg-amber-50 text-amber-600`), bold title (`text-[15px] font-extrabold text-[#0F172A]`), and context subtitle (`text-xs font-medium text-[#94A3B8]`, e.g., `Flights & Tee Times · {Tournament Name}`). Right side has a 36×36 (`w-9 h-9`) `rounded-xl border border-[#E1EFE5]` close button.
+  - *Hero Badge & Copy*: Centered 64×64 (`w-16 h-16`) outer `rounded-3xl` container with a 48×48 (`w-12 h-12`) inner `rounded-2xl` solid icon badge, followed by a bold heading (`text-[17px] font-extrabold text-[#0F172A]`) and descriptive body (`text-[13px] text-[#64748B] leading-relaxed`, with key counts/names bolded in `text-[#0F172A]`).
+  - *Metrics Strip (Optional)*: Rounded 2- or 3-column summary card (`rounded-2xl border border-[#E1EFE5] bg-white grid divide-x divide-[#E1EFE5]`) showing key numbers (`text-xl font-extrabold`, highlighted middle value in `#009A60`) and captions (`text-[11px] font-medium text-[#94A3B8]`).
+  - *Context Pill Bar (Optional)*: `rounded-xl bg-[#F4F7F5] border border-[#E1EFE5]/80 px-3.5 py-2.5 flex items-center justify-between` with a solid info icon + rule summary on the left and a lock icon + uppercase status guarantee (e.g., `KEEPS CURRENT FLIGHTS`) on the right.
+  - *Footer*: `px-6 py-4 border-t border-[#E1EFE5] bg-white grid grid-cols-2 gap-3` with a full-width bordered `Cancel` button (`h-11 rounded-xl border border-[#E1EFE5] text-xs font-bold`) and a full-width primary/destructive action button (`h-11 rounded-xl text-xs font-bold text-white`, with optional right arrow `→`).
 - **Modal (Create Tournament)**:
   - Overlay: `fixed inset-0 z-50 backdrop bg-[#0F172A]/50 backdrop-blur-sm`.
   - Panel: `max-w-2xl rounded-3xl shadow-2xl border border-[#E1EFE5] max-h-[90vh] modal-enter`.
@@ -105,6 +125,6 @@
   - Errors: `text-[11px] font-semibold text-rose-500 mt-1.5`.
   - Visibility cards: `rounded-xl border border-[#E1EFE5] p-4`, checked state `border-[#009A60] bg-[#E8F5ED]`.
 - **Toast**: `fixed bottom-6 right-6 z-[60] bg-[#0F172A] text-white rounded-2xl px-5 py-3.5 shadow-2xl text-sm font-semibold`, with a 28px emerald icon tile. Hides with `translate-y-4 opacity-0` and transitions over 300ms (`toast-show`).
-- **Icons**: Font Awesome 6.6.0 Solid or modern Lucide icons sized `text-xs` to `text-xl`.
+- **Icons**: Always use bundled React SVG icon components (`@heroicons/react/24/solid` for solid UI/navigation/modal icons and `lucide-react` for table actions, form inputs, and stroke utility icons). Do not use raw `<i className="fa-solid ...">` tags that depend on external CDN stylesheets.
 
 

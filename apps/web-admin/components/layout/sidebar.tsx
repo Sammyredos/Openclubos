@@ -75,13 +75,13 @@ function SubItemsAccordion({
               key={subItem.name}
               href={subItem.href}
               className={cn(
-                "flex items-center h-8 px-2.5 rounded-lg text-xs font-semibold transition-colors duration-150 no-underline",
+                "flex items-center h-8 px-2.5 rounded-lg text-[14px] transition-colors duration-150 no-underline",
                 isSubActive
-                  ? "bg-[#E8F5ED] text-[#009A60]"
-                  : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
+                  ? "bg-[#E8F5ED] text-[#009A60] font-medium"
+                  : "text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-normal"
               )}
             >
-              <span className="font-semibold">{subItem.name}</span>
+              <span>{subItem.name}</span>
             </Link>
           );
         })}
@@ -122,7 +122,7 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
         href: "/super-admin/payments",
         icon: CreditCard,
         subItems: [
-          { name: "Withdrawals", href: "/super-admin/payments/withdrawals" },
+          { name: "Payouts", href: "/super-admin/payments/withdrawals" },
           { name: "All Transactions", href: "/super-admin/payments/transactions" },
         ],
       },
@@ -153,7 +153,7 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
         icon: CreditCard,
         subItems: [
           { name: "All Transactions", href: "/organizer-admin/payments/transactions" },
-          { name: "Withdrawals", href: "/organizer-admin/payments/withdrawals" },
+          { name: "Payouts", href: "/organizer-admin/payments/withdrawals" },
         ],
       },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
@@ -185,8 +185,8 @@ function SidebarSkeleton() {
           <Skeleton key={i} className="h-10 w-full rounded-xl" />
         ))}
       </div>
-      <div className="p-4 mx-4 mb-4">
-        <Skeleton className="w-full h-14 rounded-2xl" />
+      <div className="px-4 pb-4 pt-2">
+        <Skeleton className="w-full h-16 rounded-2xl" />
       </div>
     </div>
   );
@@ -265,28 +265,28 @@ function SidebarInner() {
     user.role === "SUPER_ADMIN"
       ? SUPER_ADMIN_SECTIONS
       : CLUB_ADMIN_SECTIONS.map((section) => ({
-          ...section,
-          items: section.items.filter((item) => {
-            if (user.managerScope === "TOURNAMENTS") {
-              const allowed = [
-                "Overview",
-                "Tournaments",
-                "Leaderboard",
-                "Reports",
-                "Handicaps",
-                "Notifications",
-                "Settings",
-              ];
-              return allowed.includes(item.name);
-            }
-            if (user.managerScope === "FINANCE") {
-              const allowed = ["Overview", "Payments", "Reports", "Notifications"];
-              return allowed.includes(item.name);
-            }
-            if (user.managerScope && item.name === "Users") return false;
-            return true;
-          }),
-        })).filter((section) => section.items.length > 0);
+        ...section,
+        items: section.items.filter((item) => {
+          if (user.managerScope === "TOURNAMENTS") {
+            const allowed = [
+              "Overview",
+              "Tournaments",
+              "Leaderboard",
+              "Reports",
+              "Handicaps",
+              "Notifications",
+              "Settings",
+            ];
+            return allowed.includes(item.name);
+          }
+          if (user.managerScope === "FINANCE") {
+            const allowed = ["Overview", "Payments", "Reports", "Notifications"];
+            return allowed.includes(item.name);
+          }
+          if (user.managerScope && item.name === "Users") return false;
+          return true;
+        }),
+      })).filter((section) => section.items.length > 0);
 
   return (
     <aside className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] sticky top-0 select-none z-30 justify-between hidden lg:flex">
@@ -305,17 +305,17 @@ function SidebarInner() {
                   />
                 ) : (
                   <div className="h-full w-full bg-[#E8F5ED] flex items-center justify-center">
-                    <span className="text-[#009A60] font-bold text-sm">
+                    <span className="text-[#009A60] font-semibold text-sm">
                       {clubName.charAt(0).toUpperCase()}
                     </span>
                   </div>
                 )}
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-[15px] font-extrabold text-[#0F172A] tracking-tight truncate leading-none">
+                <span className="text-[16px] font-semibold text-[#0F172A] truncate leading-none">
                   {clubName}
                 </span>
-                <span className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase mt-1 leading-none">
+                <span className="text-[10px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase mt-1 leading-none">
                   ORGANIZER CONSOLE
                 </span>
               </div>
@@ -326,10 +326,10 @@ function SidebarInner() {
                 <Icons.logo className="h-5 w-5 text-white" />
               </div>
               <div className="flex flex-col">
-                <span className="text-[15px] font-extrabold tracking-tight text-[#0F172A] leading-none">
+                <span className="text-[16px] font-semibold text-[#0F172A] leading-none">
                   Openclub<span className="text-[#009A60]">OS</span>
                 </span>
-                <span className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase mt-1.5 leading-none">
+                <span className="text-[10px] font-semibold tracking-[0.14em] text-[#94A3B8] uppercase mt-1.5 leading-none">
                   ADMIN CONSOLE
                 </span>
               </div>
@@ -342,7 +342,7 @@ function SidebarInner() {
           {sections.map((section, sIndex) => (
             <div key={sIndex} className="flex flex-col">
               {section.title && (
-                <div className="text-[10px] font-semibold tracking-widest text-[#94A3B8] uppercase px-3 pt-4 pb-1">
+                <div className="text-[11px] font-medium tracking-[0.14em] text-[#94A3B8] uppercase px-3 pt-4 pb-1">
                   {section.title}
                 </div>
               )}
@@ -363,10 +363,10 @@ function SidebarInner() {
                           type="button"
                           onClick={() => toggleGroup(item.name)}
                           className={cn(
-                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group cursor-pointer w-full",
+                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-[15px] transition-all duration-150 group cursor-pointer w-full",
                             isActive && !isExpanded
-                              ? "bg-[#E8F5ED] text-[#009A60]"
-                              : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
+                              ? "bg-[#E8F5ED] text-[#009A60] font-medium"
+                              : "text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-normal"
                           )}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -376,7 +376,7 @@ function SidebarInner() {
                                 isActive && !isExpanded ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            <span className="truncate font-semibold">{item.name}</span>
+                            <span className="truncate">{item.name}</span>
                           </div>
                           <ChevronDown
                             className={cn(
@@ -389,10 +389,10 @@ function SidebarInner() {
                         <Link
                           href={item.href}
                           className={cn(
-                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 group no-underline",
+                            "flex items-center justify-between h-10 px-3 py-2.5 rounded-xl text-[15px] transition-all duration-150 group no-underline",
                             isActive
-                              ? "bg-[#E8F5ED] text-[#009A60]"
-                              : "text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FBF9]"
+                              ? "bg-[#E8F5ED] text-[#009A60] font-medium"
+                              : "text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FBF9] font-normal"
                           )}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -402,7 +402,7 @@ function SidebarInner() {
                                 isActive ? "text-[#009A60]" : "text-[#94A3B8] group-hover:text-[#64748B]"
                               )}
                             />
-                            <span className="truncate font-semibold">{item.name}</span>
+                            <span className="truncate">{item.name}</span>
                           </div>
                           {isActive && (
                             <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] shrink-0" />
@@ -427,10 +427,10 @@ function SidebarInner() {
       </div>
 
       {/* Bottom Profile Card */}
-      <div className="p-4 mx-4 mb-4">
+      <div className="px-4 pb-4 pt-2">
         <div
           onClick={logout}
-          className="p-4 rounded-2xl bg-[#0F172A] flex items-center justify-between gap-3 shadow-2xl cursor-pointer hover:bg-[#1E293B] transition-colors group"
+          className="w-full p-3 rounded-2xl bg-[#0F172A] flex items-center justify-between gap-2.5 shadow-lg cursor-pointer hover:bg-[#1E293B] transition-colors group"
           title="Click to Logout"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -440,19 +440,19 @@ function SidebarInner() {
               alt={user?.name || "User Avatar"}
             />
             <div className="flex flex-col min-w-0">
-              <span className="text-white text-xs font-bold truncate leading-tight">
+              <span className="text-white text-[14px] font-medium truncate leading-tight">
                 {user?.name || "Samuel Obadina"}
               </span>
-              <span className="text-white/50 text-[10px] font-semibold truncate leading-tight mt-0.5">
+              <span className="text-white/60 text-[12px] font-normal truncate leading-tight mt-0.5">
                 {user?.role === "SUPER_ADMIN"
                   ? "Super Admin"
                   : user?.role === "CLUB_ADMIN"
-                  ? "Club Admin"
-                  : "Organizer"}
+                    ? "Club Admin"
+                    : "Organizer"}
               </span>
             </div>
           </div>
-          <LogOut className="w-4 h-4 text-white/40 group-hover:text-white transition-colors shrink-0" />
+          <LogOut className="w-4 h-4 text-white/50 group-hover:text-white transition-colors shrink-0" />
         </div>
       </div>
     </aside>

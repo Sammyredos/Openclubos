@@ -129,7 +129,7 @@ export function TopNav() {
         return { segments: items, pageTitle: "Tournament Leaderboard" };
       }
       if (pathname === "/organizer-admin/payments/withdrawals") {
-        return { segments: [root, { label: "PAYMENTS", href: "/organizer-admin/payments" }, { label: "WITHDRAWALS" }], pageTitle: "Withdrawals" };
+        return { segments: [root, { label: "PAYMENTS", href: "/organizer-admin/payments" }, { label: "PAYOUTS" }], pageTitle: "Payouts" };
       }
       if (pathname === "/organizer-admin/payments/transactions") {
         return { segments: [root, { label: "PAYMENTS", href: "/organizer-admin/payments" }, { label: "TRANSACTIONS" }], pageTitle: "Transactions" };
@@ -218,7 +218,7 @@ export function TopNav() {
       return { segments: items, pageTitle: "Tournament Leaderboard" };
     }
     if (pathname === "/super-admin/payments/withdrawals") {
-      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "WITHDRAWALS" }], pageTitle: "Withdrawals" };
+      return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "PAYOUTS" }], pageTitle: "Payouts" };
     }
     if (pathname === "/super-admin/payments/transactions") {
       return { segments: [adminRoot, { label: "PAYMENTS", href: "/super-admin/payments" }, { label: "TRANSACTIONS" }], pageTitle: "Transactions" };
@@ -245,7 +245,7 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-[#E1EFE5] h-20 px-6 lg:px-10 flex items-center justify-between shrink-0 select-none">
       <div className="flex flex-col min-w-0">
-        <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-0.5">
+        <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-0.5">
           {segments.map((seg, idx) => (
             <span key={idx} className="inline-flex items-center gap-1.5 min-w-0">
               {idx > 0 && <span className="text-[#94A3B8]/80">/</span>}
@@ -262,7 +262,7 @@ export function TopNav() {
             </span>
           ))}
         </nav>
-        <h1 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
+        <h1 className="text-[20px] font-semibold text-[#0F172A]">
           {pageTitle}
         </h1>
       </div>
@@ -273,7 +273,7 @@ export function TopNav() {
           <input
             type="text"
             placeholder="Search anything here..."
-            className="h-10 w-64 lg:w-72 pl-9 pr-4 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] shadow-2xs text-sm font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
+            className="h-10 w-64 lg:w-72 pl-9 pr-4 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] shadow-2xs text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
           />
         </div>
 
@@ -281,21 +281,21 @@ export function TopNav() {
           hasFunds ? (
             <Link
               href="/organizer-admin/payments/withdrawals?action=withdraw"
-              className="h-10 px-4 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-[#009A60]/25 transition-colors no-underline cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium flex items-center gap-2 shadow-lg shadow-[#009A60]/25 transition-colors no-underline cursor-pointer"
             >
               <ArrowUpRight className="w-4 h-4 text-white shrink-0" />
-              <span>Withdraw</span>
+              <span>Request Payout</span>
             </Link>
           ) : (
             <button
               type="button"
               disabled
               aria-disabled="true"
-              title="Insufficient funds: Your account has no withdrawable balance"
-              className="h-10 px-4 rounded-xl bg-zinc-100 text-zinc-400 border border-zinc-200 text-xs font-bold flex items-center gap-2 cursor-not-allowed select-none opacity-80 shadow-2xs"
+              title="Insufficient funds: Your account has no payout balance"
+              className="h-10 px-4 rounded-xl bg-zinc-100 text-zinc-400 border border-zinc-200 text-[14px] font-medium flex items-center gap-2 cursor-not-allowed select-none opacity-80 shadow-2xs"
             >
               <ArrowUpRight className="w-4 h-4 text-zinc-400 shrink-0" />
-              <span>Withdraw</span>
+              <span>Request Payout</span>
             </button>
           )
         )}

@@ -970,69 +970,81 @@ export default function TournamentsPage() {
 
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
-      {/* Stat Cards */}
+      {/* Stat Cards Strip */}
       {loading ? (
-        <section className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 xl:grid-cols-5 overflow-hidden animate-pulse">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between space-y-3">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="h-8 w-16" />
-              <Skeleton className="h-3 w-20" />
-            </div>
-          ))}
-        </section>
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
       ) : (
-        <section className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 xl:grid-cols-5 overflow-hidden font-sans">
-          {/* Stat 1: Total Tournaments */}
-          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
-            <span className="text-[11px] font-semibold text-[#64748B]">Total Tournaments</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight mt-2 mb-1">
-              {formatWithCommas(totalTournaments)}
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
+            {/* Stat 1: Total Tournaments */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Total Tournaments</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">
+                {formatWithCommas(totalTournaments)}
+              </div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">All time</div>
             </div>
-            <span className="text-[11px] text-[#94A3B8]">All time</span>
-          </div>
 
-          {/* Stat 2: Active Tournaments */}
-          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Active Tournaments</span>
-              <span className="text-[10px] font-bold text-[#009A60] bg-[#E8F5ED] px-2 py-0.5 rounded-full whitespace-nowrap">
-                ⚡ Across {formatWithCommas(activeClubs)} organizers
-              </span>
+            {/* Stat 2: Active Tournaments */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Active Tournaments</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  ⚡ Across {formatWithCommas(activeClubs)} organizers
+                </span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">
+                {formatWithCommas(activeTournaments.length)}
+              </div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">Active</div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
-              {formatWithCommas(activeTournaments.length)}
-            </div>
-            <span className="text-[11px] text-[#94A3B8]">Active</span>
-          </div>
 
-          {/* Stat 3: Completed */}
-          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
-            <span className="text-[11px] font-semibold text-[#64748B]">Completed</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
-              {completedThisMonth.length}
+            {/* Stat 3: Completed */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Completed</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">
+                {completedThisMonth.length}
+              </div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">This month</div>
             </div>
-            <span className="text-[11px] text-[#94A3B8]">This month</span>
-          </div>
 
-          {/* Stat 4: Total Participants */}
-          <div className="p-5 border-b xl:border-b-0 xl:border-r border-[#E1EFE5]/70 flex flex-col justify-between">
-            <span className="text-[11px] font-semibold text-[#64748B]">Total Participants</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
-              {formatWithCommas(totalParticipants)}
+            {/* Stat 4: Total Participants */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Total Participants</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">
+                {formatWithCommas(totalParticipants)}
+              </div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">Across all</div>
             </div>
-            <span className="text-[11px] text-[#94A3B8]">Across all</span>
-          </div>
 
-          {/* Stat 5: Entry Fees */}
-          <div className="p-5 flex flex-col justify-between">
-            <span className="text-[11px] font-semibold text-[#64748B]">Entry Fees</span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#009A60] tracking-tight mt-2 mb-1">
-              {formatCurrency(totalEntryFeesThisMonth)}
+            {/* Stat 5: Entry Fees */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Entry Fees</span>
+              </div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">
+                {formatCurrency(totalEntryFeesThisMonth)}
+              </div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">This month</div>
             </div>
-            <span className="text-[11px] text-[#94A3B8]">This month</span>
           </div>
-        </section>
+        </div>
       )}
 
       {/* Main Table Card */}
@@ -1051,10 +1063,10 @@ export default function TournamentsPage() {
                     setCurrentPage(1);
                   }}
                   className={cn(
-                    "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                     isSelected
-                      ? "bg-white text-[#009A60] shadow-xs"
-                      : "text-[#64748B] hover:text-[#0F172A]"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
                   )}
                 >
                   {status}
@@ -1066,9 +1078,9 @@ export default function TournamentsPage() {
             <button
               type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] hover:border-[#009A60] text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] text-[14px] font-medium flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
             >
-              <Upload className="w-3.5 h-3.5 stroke-[2.2]" />
+              <Upload className="w-4 h-4 stroke-[2.2]" />
               <span>Export</span>
             </button>
             <FloatingMenu
@@ -1125,9 +1137,9 @@ export default function TournamentsPage() {
             </FloatingMenu>
             <NextLink
               href="/organizer-admin/tournaments/create"
-              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95 no-underline"
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95 no-underline"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>New Tournament</span>
             </NextLink>
           </div>
@@ -1142,7 +1154,7 @@ export default function TournamentsPage() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
             <Input
               placeholder="Search tournament name, organizer..."
-              className="pl-10 h-10 rounded-xl text-xs font-semibold border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -1159,7 +1171,7 @@ export default function TournamentsPage() {
               }}
               options={["All Months", ...uniqueMonths].map((v) => ({ value: v, label: v }))}
               className="min-w-[160px]"
-              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#0F172A] font-bold text-xs shadow-xs hover:border-[#009A60]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
               placeholder="All Months"
             />
             <SearchableSelect
@@ -1170,7 +1182,7 @@ export default function TournamentsPage() {
               }}
               options={["All Years", ...uniqueYears].map((v) => ({ value: v, label: v }))}
               className="min-w-[150px]"
-              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#0F172A] font-bold text-xs shadow-xs hover:border-[#009A60]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
               placeholder="All Years"
             />
           </div>
@@ -1180,14 +1192,14 @@ export default function TournamentsPage() {
         <div className="overflow-x-auto relative min-h-[400px]">
           <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
             <thead>
-              <tr className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
-                <th className="pl-6 pr-4 py-4">Tournament</th>
-                <th className="px-4 py-4">Organizer & Visibility</th>
-                <th className="px-4 py-4">Dates</th>
-                <th className="px-4 py-4">Players</th>
-                <th className="px-4 py-4">Status</th>
-                <th className="px-4 py-4">Entry Fee</th>
-                <th className="px-4 py-4 text-right pr-6">Actions</th>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">Tournament</th>
+                <th className="px-4 py-4 font-medium">Organizer & Visibility</th>
+                <th className="px-4 py-4 font-medium">Dates</th>
+                <th className="px-4 py-4 font-medium">Players</th>
+                <th className="px-4 py-4 font-medium">Status</th>
+                <th className="px-4 py-4 font-medium">Entry Fee</th>
+                <th className="px-4 py-4 font-medium text-right pr-6">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E1EFE5]/60">
@@ -1252,15 +1264,15 @@ export default function TournamentsPage() {
                         ) : t.clubLogo ? (
                           <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                         ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-extrabold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
+                          <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
                             {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}
                           </div>
                         )}
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-bold text-[#0F172A] leading-snug truncate" title={t.name}>
+                          <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate" title={t.name}>
                             {t.name}
                           </span>
-                          <span className="text-[11px] text-[#94A3B8] font-normal mt-0.5 truncate" title={t.courseName || t.clubName}>
+                          <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate" title={t.courseName || t.clubName}>
                             {t.courseName || t.clubName}
                           </span>
                         </div>
@@ -1273,16 +1285,16 @@ export default function TournamentsPage() {
                         {t.clubLogo ? (
                           <img src={t.clubLogo} alt={t.clubName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E1EFE5]" />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center text-[11px] font-extrabold border border-[#E1EFE5] shrink-0 uppercase">
+                          <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center text-[11px] font-semibold border border-[#E1EFE5] shrink-0 uppercase">
                             {t.clubName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="flex flex-col min-w-0 gap-1">
-                          <span className="text-[13px] font-bold text-[#0F172A] leading-snug truncate" title={t.clubName}>
+                          <span className="text-[14px] font-medium text-[#0F172A] leading-snug truncate" title={t.clubName}>
                             {t.clubName}
                           </span>
                           <div className={cn(
-                            "inline-flex items-center w-fit px-2 py-0.5 rounded border gap-1.5 text-[10px] font-bold uppercase tracking-wide",
+                            "inline-flex items-center w-fit px-2 py-0.5 rounded border gap-1.5 text-[10px] font-semibold uppercase",
                             t.visibilityKey === "PUBLIC"
                               ? "bg-[#E8F5ED] text-[#009A60] border-[#E1EFE5]"
                               : VISIBILITY_META[t.visibilityKey]?.badge || "text-[#64748B] bg-slate-50 border-[#E1EFE5]"
@@ -1296,7 +1308,7 @@ export default function TournamentsPage() {
 
                     {/* Dates */}
                     <td className="px-4 py-4">
-                      <span className="text-[13px] font-semibold text-[#64748B] whitespace-nowrap">
+                      <span className="text-[14px] font-normal text-[#64748B] whitespace-nowrap">
                         {t.dates}
                       </span>
                     </td>
@@ -1304,10 +1316,10 @@ export default function TournamentsPage() {
                     {/* Players */}
                     <td className="px-4 py-4">
                       <div className="flex flex-col items-start min-w-0">
-                        <span className="text-sm font-bold text-[#0F172A] leading-snug">
+                        <span className="text-[15px] font-semibold text-[#0F172A] leading-snug">
                           {t.players}
                         </span>
-                        <span className="text-[11px] text-[#94A3B8] font-normal mt-0.5">
+                        <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
                           Registered
                         </span>
                       </div>
@@ -1316,7 +1328,7 @@ export default function TournamentsPage() {
                     {/* Status */}
                     <td className="px-4 py-4">
                       <span className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide whitespace-nowrap",
+                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase whitespace-nowrap",
                         t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
                           ? "bg-[#E8F5ED] text-[#009A60]"
                           : t.statusKey === "COMPLETED"
@@ -1341,7 +1353,7 @@ export default function TournamentsPage() {
 
                     {/* Entry Fee */}
                     <td className="px-4 py-4">
-                      <span className="text-sm font-bold text-[#0F172A] whitespace-nowrap">
+                      <span className="text-[15px] font-semibold text-[#0F172A] whitespace-nowrap">
                         {t.entryFee && t.entryFee > 0 ? formatTournamentFee(t.entryFee, t.currency) : "Free"}
                       </span>
                     </td>
@@ -1353,7 +1365,7 @@ export default function TournamentsPage() {
                         <div className="inline-flex rounded-xl shadow-md shadow-[#009A60]/20 overflow-hidden bg-[#009A60]">
                           <NextLink
                             href={`/organizer-admin/tournaments/${t.id}`}
-                            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold leading-none whitespace-nowrap transition-colors cursor-pointer no-underline"
+                            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium leading-none whitespace-nowrap transition-colors cursor-pointer no-underline"
                             title="Manage"
                           >
                             <Settings className="w-3.5 h-3.5" />
@@ -1417,9 +1429,9 @@ export default function TournamentsPage() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-          <p className="text-xs sm:text-sm text-[#64748B] font-semibold">
-            Showing <strong className="text-[#0F172A] font-extrabold">{paginatedTournaments.length}</strong> of <strong className="text-[#0F172A] font-extrabold">{filteredTournaments.length}</strong> tournaments
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          <p className="text-[12px] text-[#64748B] font-normal">
+            Showing <strong className="text-[#0F172A] font-semibold">{paginatedTournaments.length}</strong> of <strong className="text-[#0F172A] font-semibold">{filteredTournaments.length}</strong> tournaments
           </p>
           <Pagination
             currentPage={currentPage}

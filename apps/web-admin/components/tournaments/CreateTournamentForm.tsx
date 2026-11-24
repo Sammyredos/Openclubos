@@ -216,23 +216,23 @@ const Toggle = ({ label, checked, onChange, disabled, onClickDisabled }: { label
     className={cn("flex items-center gap-3 select-none group", disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer")}
   >
     <div
-      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? (disabled ? "bg-emerald-400" : "bg-openclub-700") : "bg-gray-200")}
+      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? (disabled ? "bg-emerald-400" : "bg-[#009A60]") : "bg-gray-200")}
     >
       <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-5" : "left-1")} />
     </div>
-    <span className="text-[12px] font-normal text-gray-700 group-hover:text-gray-900">{label}</span>
+    <span className="text-[14px] font-normal text-[#334155] group-hover:text-[#0F172A]">{label}</span>
   </div>
 );
 
 const Field = ({ label, required, children, error, optional, className }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean; className?: string }) => (
   <div className={cn("space-y-1.5", className)}>
-    <Label className="text-[13px] font-medium text-gray-600">
+    <Label className="text-[14px] font-medium text-[#334155]">
       {label}
       {required && <span className="text-red-500 ml-0.5">*</span>}
-      {optional && <span className="text-gray-400 font-normal ml-1">(Optional)</span>}
+      {optional && <span className="text-[#94A3B8] font-normal ml-1">(Optional)</span>}
     </Label>
     {children}
-    {error && <p className="text-[11px] text-red-500 font-normal">{error}</p>}
+    {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
 );
 
@@ -243,6 +243,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
   const [step, setStep] = useState(1);
   const [showValidation, setShowValidation] = useState(false);
   const [showPublishConfirm, setShowPublishConfirm] = useState(false);
+  const [cutRuleModal, setCutRuleModal] = useState<{
+    days: number;
+    cutAfterRound: number;
+    maxCutDay: number;
+    tournamentName: string;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [nameCheckLoading, setNameCheckLoading] = useState(false);
@@ -567,10 +573,33 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
 
 
+  const getCutRoundInvalidInfo = (f: FormData) => {
+    if (!f.enableCut || !f.cutAfterRound || Number(f.cutAfterRound) <= 0 || !f.startDate) return null;
+    const start = new Date(f.startDate);
+    const end = f.endDate ? new Date(f.endDate) : start;
+    const days = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    if (Number(f.cutAfterRound) >= days) {
+      return {
+        days,
+        cutAfterRound: Number(f.cutAfterRound),
+        maxCutDay: Math.max(1, days - 1),
+        tournamentName: f.name.trim(),
+      };
+    }
+    return null;
+  };
+
   const handleNext = async () => {
     const err = validateStep(step, formData, isMultiDay, originalStatus);
     if (err) {
       setShowValidation(true);
+      if (step === 4) {
+        const cutInvalid = getCutRoundInvalidInfo(formData);
+        if (cutInvalid) {
+          setCutRuleModal(cutInvalid);
+          return;
+        }
+      }
       toast.error(err);
       return;
     }
@@ -605,8 +634,15 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       const err = validateStep(s, formData, isMultiDay);
       if (err) {
         setShowValidation(true);
-        toast.error(`Step ${s}: ${err}`);
         setStep(s);
+        if (s === 4) {
+          const cutInvalid = getCutRoundInvalidInfo(formData);
+          if (cutInvalid) {
+            setCutRuleModal(cutInvalid);
+            return;
+          }
+        }
+        toast.error(`Step ${s}: ${err}`);
         return;
       }
     }
@@ -713,8 +749,15 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       const err = validateStep(s, formData, isMultiDay, originalStatus);
       if (err) {
         setShowValidation(true);
-        toast.error(`Please complete Step ${s} before proceeding.`);
         setStep(s);
+        if (s === 4) {
+          const cutInvalid = getCutRoundInvalidInfo(formData);
+          if (cutInvalid) {
+            setCutRuleModal(cutInvalid);
+            return;
+          }
+        }
+        toast.error(`Please complete Step ${s} before proceeding.`);
         return;
       }
 
@@ -742,316 +785,310 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     switch (step) {
       case 1:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <Trophy className="w-4 h-4" />
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Trophy className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Basic Details</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Essential information about the tournament</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* ── General Information ── */}
+              <div className="space-y-4">
                 <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Basic Details</h4>
-                  <p className="text-[12px] text-gray-500">Essential information about the tournament</p>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">General Information</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Provide the official tournament name and title.</p>
                 </div>
+                <Field label="Tournament Name" required error={nameError || undefined}>
+                  <div className="relative">
+                    <Trophy className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
+                    <Input
+                      value={formData.name}
+                      onChange={(e) => {
+                        set("name", e.target.value);
+                        if (nameError) setNameError(null);
+                      }}
+                      onBlur={(e) => {
+                        if (e.target.value.trim()) {
+                          set("name", formatTitleCase(e.target.value.trim()));
+                        }
+                      }}
+                      placeholder="e.g. Sunshine Tour 2026"
+                      className={cn("pl-11 bg-white", nameError ? "!border-red-500 !focus:border-red-500" : req(formData.name))}
+                    />
+                  </div>
+                  {!nameError && (
+                    <p className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                      Include the year so recurring tournaments stay unique — e.g. Lagos Open 2026.
+                    </p>
+                  )}
+                </Field>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-6">
-                  {/* ── General Information ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">General Information</h4>
-                      <p className="text-[12px] text-gray-500">Provide the official tournament name and title.</p>
-                    </div>
-                    <Field label="Tournament Name" required error={nameError || undefined}>
-                      <div className="relative">
-                        <Trophy className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                        <Input
-                          value={formData.name}
-                          onChange={(e) => {
-                            set("name", e.target.value);
-                            if (nameError) setNameError(null);
-                          }}
-                          onBlur={(e) => {
-                            if (e.target.value.trim()) {
-                              set("name", formatTitleCase(e.target.value.trim()));
-                            }
-                          }}
-                          placeholder="e.g. Sunshine Tour 2026"
-                          className={cn("pl-11 bg-white", nameError ? "!border-red-500 !focus:border-red-500" : req(formData.name))}
-                        />
-                      </div>
-                      {!nameError && (
-                        <p className="text-[11px] text-gray-400 mt-1">
-                          Include the year so recurring tournaments stay unique — e.g. Lagos Open 2026.
-                        </p>
-                      )}
-                    </Field>
-                  </div>
+              <hr className="border-t border-[#E1EFE5]" />
 
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Location & Host Venue ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Location & Host Venue</h4>
-                      <p className="text-[12px] text-gray-500">Select the country, host golf course, and organizer.</p>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Field label="Country" required>
-                        <SearchableSelect
-                          value={formData.venue}
-                          onValueChange={(v) => {
-                            set("venue", v);
-                            set("courseId", "");
-                            set("location", "");
-                            const detectedCurrency = Country.getCountryByCode(v)?.currency;
-                            if (detectedCurrency) {
-                              set("currency", detectedCurrency.toUpperCase());
-                            }
-                          }}
-                          options={countryOptions}
-                          placeholder="Select country..."
-                          disabled={isLocationLocked}
-                          triggerClassName={cn("bg-white", req(formData.venue), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
-                        />
-                      </Field>
-                      <Field label="Golf Course" required>
-                        <SearchableSelect
-                          value={formData.courseId}
-                          onValueChange={handleCourseChange}
-                          options={filteredCourses.map((c) => ({
-                            value: c.id,
-                            label: c.name,
-                            image: c.coverImage || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(c.name)}&backgroundColor=10b981`,
-                          }))}
-                          placeholder="Select course..."
-                          disabled={isLocationLocked || !formData.venue}
-                          triggerClassName={cn("bg-white", req(formData.courseId), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
-                        />
-                      </Field>
-                    </div>
-
-                    {isLocationLocked ? (
-                      <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <div className="space-y-0.5">
-                          <p className="text-[12px] font-medium text-amber-900">
-                            Location and Host Venue Locked
-                          </p>
-                          <p className="text-[12px] font-normal text-amber-800 leading-relaxed">
-                            Location and host venue are locked on an already created tournament. Contact platform support if this tournament needs to be relocated.
-                          </p>
-                        </div>
-                      </div>
-                    ) : tournamentId && isSuperAdmin ? (
-                      <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3.5 flex items-start gap-3">
-                        <Shield className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <div className="space-y-0.5">
-                          <p className="text-[12px] font-medium text-emerald-900">
-                            Administrator Access
-                          </p>
-                          <p className="text-[12px] font-normal text-emerald-800 leading-relaxed">
-                            You have administrative permissions to reassign the host venue, country, or course for this tournament.
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="bg-white border border-[#e1efe5] rounded-xl p-3 flex items-center gap-3">
-                        <Info className="w-4 h-4 text-openclub-700 shrink-0" />
-                        <p className="text-[12px] font-normal text-emerald-800">
-                          Note: You will only see golf courses available in the selected country.
-                        </p>
-                      </div>
-                    )}
-
-                    {user?.role === "SUPER_ADMIN" && (
-                      <Field label="Organizer" required>
-                        <SearchableSelect
-                          value={formData.clubId}
-                          onValueChange={handleClubChange}
-                          options={organizers.map((o) => ({ value: o.id, label: o.name, image: o.logo || undefined }))}
-                          placeholder="Select organizer..."
-                          triggerClassName={cn("bg-white", req(formData.clubId))}
-                          disabled={!!tournamentId}
-                        />
-                      </Field>
-                    )}
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Tournament Description ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Tournament Description</h4>
-                      <p className="text-[12px] text-gray-500">Provide an overview of the event, prizes, schedule highlights, and general details.</p>
-                    </div>
-                    <Field label="Description" required>
-                      <div className="relative">
-                        <textarea
-                          value={formData.description}
-                          onChange={(e) => set("description", e.target.value)}
-                          placeholder="Brief description of the tournament, eligibility criteria, schedule highlights, and prize information..."
-                          className={cn(
-                            "flex h-36 w-full rounded-xl border border-[#e1efe5] bg-white px-4 py-3 pb-12 text-[12px] transition-all placeholder:text-gray-400 focus:border-openclub-700 focus-visible:outline-none resize-none font-normal",
-                            req(formData.description)
-                          )}
-                        />
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={generateAIDescription}
-                          disabled={isGeneratingDesc || !!tournamentId || isAiLocked || !formData.name?.trim()}
-                          className="absolute bottom-3 right-3 h-7 px-2.5 text-[11px] font-medium bg-openclub-50 hover:bg-openclub-100 text-openclub-700 border border-openclub-200 flex items-center shadow-sm rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {isGeneratingDesc ? (
-                            <>
-                              <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />
-                              Writing...
-                            </>
-                          ) : isAiLocked ? (
-                            <>Limit Reached</>
-                          ) : (
-                            <>
-                              <Sparkles className="w-3 h-3 mr-1.5" />
-                              Write with AI ({remainingUses === "Unlimited" ? "Unlimited" : `${remainingUses} left`})
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </Field>
-                  </div>
+              {/* ── Location & Host Venue ── */}
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Location & Host Venue</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Select the country, host golf course, and organizer.</p>
                 </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <Field label="Country" required>
+                    <SearchableSelect
+                      value={formData.venue}
+                      onValueChange={(v) => {
+                        set("venue", v);
+                        set("courseId", "");
+                        set("location", "");
+                        const detectedCurrency = Country.getCountryByCode(v)?.currency;
+                        if (detectedCurrency) {
+                          set("currency", detectedCurrency.toUpperCase());
+                        }
+                      }}
+                      options={countryOptions}
+                      placeholder="Select country..."
+                      disabled={isLocationLocked}
+                      triggerClassName={cn("bg-white", req(formData.venue), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
+                    />
+                  </Field>
+                  <Field label="Golf Course" required>
+                    <SearchableSelect
+                      value={formData.courseId}
+                      onValueChange={handleCourseChange}
+                      options={filteredCourses.map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                        image: c.coverImage || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(c.name)}&backgroundColor=10b981`,
+                      }))}
+                      placeholder="Select course..."
+                      disabled={isLocationLocked || !formData.venue}
+                      triggerClassName={cn("bg-white", req(formData.courseId), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
+                    />
+                  </Field>
+                </div>
+
+                {isLocationLocked ? (
+                  <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="text-[14px] font-medium text-amber-900">
+                        Location and Host Venue Locked
+                      </p>
+                      <p className="text-[14px] font-normal text-amber-800 leading-relaxed">
+                        Location and host venue are locked on an already created tournament. Contact platform support if this tournament needs to be relocated.
+                      </p>
+                    </div>
+                  </div>
+                ) : tournamentId && isSuperAdmin ? (
+                  <div className="bg-emerald-50/50 border border-emerald-100/50 rounded-xl p-3.5 flex items-start gap-3">
+                    <Shield className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="text-[14px] font-medium text-emerald-900">
+                        Administrator Access
+                      </p>
+                      <p className="text-[14px] font-normal text-emerald-800 leading-relaxed">
+                        You have administrative permissions to reassign the host venue, country, or course for this tournament.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
+                    <Info className="w-4 h-4 text-[#009A60] shrink-0" />
+                    Note: You will only see golf courses available in the selected country.
+                  </p>
+                )}
+
+                {user?.role === "SUPER_ADMIN" && (
+                  <Field label="Organizer" required>
+                    <SearchableSelect
+                      value={formData.clubId}
+                      onValueChange={handleClubChange}
+                      options={organizers.map((o) => ({ value: o.id, label: o.name, image: o.logo || undefined }))}
+                      placeholder="Select organizer..."
+                      triggerClassName={cn("bg-white", req(formData.clubId))}
+                      disabled={!!tournamentId}
+                    />
+                  </Field>
+                )}
+              </div>
+
+              <hr className="border-t border-[#E1EFE5]" />
+
+              {/* ── Tournament Description ── */}
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Tournament Description</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Provide an overview of the event, prizes, schedule highlights, and general details.</p>
+                </div>
+                <Field label="Description" required>
+                  <div className="relative">
+                    <textarea
+                      value={formData.description}
+                      onChange={(e) => set("description", e.target.value)}
+                      placeholder="Brief description of the tournament, eligibility criteria, schedule highlights, and prize information..."
+                      className={cn(
+                        "flex h-36 w-full rounded-xl border border-[#E1EFE5] bg-white px-4 py-3 pb-12 text-[15px] text-[#0F172A] transition-all placeholder:text-[#94A3B8] focus:border-[#009A60] focus-visible:outline-none resize-none font-normal",
+                        req(formData.description)
+                      )}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={generateAIDescription}
+                      disabled={isGeneratingDesc || !!tournamentId || isAiLocked || !formData.name?.trim()}
+                      className="absolute bottom-3 right-3 h-8 px-3 text-[14px] font-medium bg-[#E8F5ED] hover:bg-emerald-100 text-[#009A60] border border-[#E1EFE5] flex items-center shadow-xs rounded-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {isGeneratingDesc ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          Writing...
+                        </>
+                      ) : isAiLocked ? (
+                        <>Limit Reached</>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+                          Write with AI ({remainingUses === "Unlimited" ? "Unlimited" : `${remainingUses} left`})
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </Field>
               </div>
             </div>
           </div>
         );
       case 2:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <CalendarDays className="w-4 h-4" />
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <CalendarDays className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Tournament Schedule</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Define the dates and registration window</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* ── Tournament Duration & Dates ── */}
+              <div className="space-y-4">
                 <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Tournament Schedule</h4>
-                  <p className="text-[12px] text-gray-500">Define the dates and registration window</p>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Tournament Duration & Dates</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament spans a single day or multiple days, and select tournament play dates.</p>
+                </div>
+                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMultiDay(false);
+                      set("endDate", "");
+                    }}
+                    className={cn(
+                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
+                      !isMultiDay ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                    )}
+                  >
+                    One Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMultiDay(true)}
+                    className={cn(
+                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
+                      isMultiDay ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                    )}
+                  >
+                    Multi-Day
+                  </button>
+                </div>
+
+                <div className={cn("grid gap-5 pt-1", isMultiDay ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1")}>
+                  <Field label={isMultiDay ? "Tournament Start Date" : "Tournament Date"} required>
+                    <DatePicker
+                      value={formData.startDate}
+                      onValueChange={(v) => {
+                        set("startDate", v);
+                        if (formData.endDate && formData.endDate <= v) set("endDate", "");
+                        if (formData.registrationOpenAt && formData.registrationOpenAt >= v)
+                          set("registrationOpenAt", "");
+                        if (formData.registrationCloseAt && formData.registrationCloseAt >= v)
+                          set("registrationCloseAt", "");
+                      }}
+                      buttonClassName={req(formData.startDate)}
+                      rangeStart={formData.startDate}
+                      rangeEnd={formData.endDate}
+                    />
+                  </Field>
+                  {isMultiDay && (
+                    <Field label="Tournament End Date" required>
+                      <DatePicker
+                        value={formData.endDate}
+                        onValueChange={(v) => set("endDate", v)}
+                        minDate={formData.startDate ? shiftDate(formData.startDate, 1) : undefined}
+                        buttonClassName={req(formData.endDate)}
+                        disabled={!formData.startDate}
+                        rangeStart={formData.startDate}
+                        rangeEnd={formData.endDate}
+                      />
+                    </Field>
+                  )}
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-6">
-                  {/* ── Tournament Duration & Dates ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Tournament Duration & Dates</h4>
-                      <p className="text-[12px] text-gray-500">Specify if this tournament spans a single day or multiple days, and select tournament play dates.</p>
-                    </div>
-                    <div className="flex rounded-xl border border-[#e1efe5] divide-x divide-[#e1efe5] overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMultiDay(false);
-                          set("endDate", "");
-                        }}
-                        className={cn(
-                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[13px] font-normal transition-all",
-                          !isMultiDay ? "bg-openclub-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        One Day
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsMultiDay(true)}
-                        className={cn(
-                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[13px] font-normal transition-all",
-                          isMultiDay ? "bg-openclub-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        Multi-Day
-                      </button>
-                    </div>
+              <hr className="border-t border-[#E1EFE5]" />
 
-                    <div className={cn("grid gap-4 pt-1", isMultiDay ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1")}>
-                      <Field label={isMultiDay ? "Tournament Start Date" : "Tournament Date"} required>
-                        <DatePicker
-                          value={formData.startDate}
-                          onValueChange={(v) => {
-                            set("startDate", v);
-                            if (formData.endDate && formData.endDate <= v) set("endDate", "");
-                            if (formData.registrationOpenAt && formData.registrationOpenAt >= v)
-                              set("registrationOpenAt", "");
-                            if (formData.registrationCloseAt && formData.registrationCloseAt >= v)
-                              set("registrationCloseAt", "");
-                          }}
-                          buttonClassName={req(formData.startDate)}
-                          rangeStart={formData.startDate}
-                          rangeEnd={formData.endDate}
-                        />
-                      </Field>
-                      {isMultiDay && (
-                        <Field label="Tournament End Date" required>
-                          <DatePicker
-                            value={formData.endDate}
-                            onValueChange={(v) => set("endDate", v)}
-                            minDate={formData.startDate ? shiftDate(formData.startDate, 1) : undefined}
-                            buttonClassName={req(formData.endDate)}
-                            disabled={!formData.startDate}
-                            rangeStart={formData.startDate}
-                            rangeEnd={formData.endDate}
-                          />
-                        </Field>
-                      )}
-                    </div>
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Registration Window ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Registration Window</h4>
-                      <p className="text-[12px] text-gray-500">Define the date range during which players are permitted to sign up.</p>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Field label="Registration Opens" required>
-                        <DatePicker
-                          value={formData.registrationOpenAt}
-                          onValueChange={(v) => {
-                            set("registrationOpenAt", v);
-                            const minCloseDate = v ? shiftDate(v, 1) : "";
-                            if (formData.registrationCloseAt && (!minCloseDate || formData.registrationCloseAt < minCloseDate)) {
-                              set("registrationCloseAt", "");
-                            }
-                          }}
-                          maxDate={formData.startDate ? shiftDate(formData.startDate, -1) : undefined}
-                          buttonClassName={req(formData.registrationOpenAt)}
-                          disabled={!formData.startDate}
-                          rangeStart={formData.registrationOpenAt}
-                          rangeEnd={formData.registrationCloseAt}
-                        />
-                        <p className="text-[11px] text-gray-400 mt-1">The date players can start signing up.</p>
-                      </Field>
-                      <Field label="Registration Closes" required>
-                        <DatePicker
-                          value={formData.registrationCloseAt}
-                          onValueChange={(v) => set("registrationCloseAt", v)}
-                          minDate={formData.registrationOpenAt ? shiftDate(formData.registrationOpenAt, 1) : undefined}
-                          maxDate={formData.startDate ? shiftDate(formData.startDate, -1) : undefined}
-                          buttonClassName={req(formData.registrationCloseAt)}
-                          disabled={!formData.registrationOpenAt}
-                          rangeStart={formData.registrationOpenAt}
-                          rangeEnd={formData.registrationCloseAt}
-                        />
-                        <p className="text-[11px] text-gray-400 mt-1">
-                          Deadline for players to register — must be before the tournament starts.
-                        </p>
-                      </Field>
-                    </div>
-                  </div>
+              {/* ── Registration Window ── */}
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Registration Window</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Define the date range during which players are permitted to sign up.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <Field label="Registration Opens" required>
+                    <DatePicker
+                      value={formData.registrationOpenAt}
+                      onValueChange={(v) => {
+                        set("registrationOpenAt", v);
+                        if (formData.registrationCloseAt && v && formData.registrationCloseAt < v) {
+                          set("registrationCloseAt", "");
+                        }
+                      }}
+                      maxDate={formData.startDate ? shiftDate(formData.startDate, -1) : undefined}
+                      buttonClassName={req(formData.registrationOpenAt)}
+                      disabled={!formData.startDate}
+                      rangeStart={formData.registrationOpenAt}
+                      rangeEnd={formData.registrationCloseAt}
+                    />
+                    <p className="text-[12px] font-normal text-[#94A3B8] mt-1">The date players can start signing up.</p>
+                  </Field>
+                  <Field label="Registration Closes" required>
+                    <DatePicker
+                      value={formData.registrationCloseAt}
+                      onValueChange={(v) => set("registrationCloseAt", v)}
+                      minDate={
+                        formData.registrationOpenAt &&
+                          (!formData.startDate || formData.registrationOpenAt <= shiftDate(formData.startDate, -1))
+                          ? formData.registrationOpenAt
+                          : undefined
+                      }
+                      maxDate={formData.startDate ? shiftDate(formData.startDate, -1) : undefined}
+                      buttonClassName={req(formData.registrationCloseAt)}
+                      disabled={!formData.registrationOpenAt}
+                      rangeStart={formData.registrationOpenAt}
+                      rangeEnd={formData.registrationCloseAt}
+                    />
+                    <p className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                      Deadline for players to register — must be before the tournament starts.
+                    </p>
+                  </Field>
                 </div>
               </div>
             </div>
@@ -1059,825 +1096,801 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         );
       case 3:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <ListOrdered className="w-4 h-4" />
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <ListOrdered className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Format & Rules</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Configure how the tournament will be played and scored</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* ── Tournament Format ── */}
+              <div className="space-y-3">
                 <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Format & Rules</h4>
-                  <p className="text-[12px] text-gray-500">Configure how the tournament will be played and scored</p>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">
+                    Tournament Format <span className="text-red-500">*</span>
+                  </h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Select the competitive playing format for this event.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {[
+                    {
+                      value: "STROKE_PLAY",
+                      label: "Stroke Play",
+                      desc: "Each player counts every stroke over the full round. Lowest total wins. The standard format used in most professional and amateur tournaments.",
+                    },
+                    {
+                      value: "MATCH_PLAY",
+                      label: "Match Play",
+                      desc: "Two players (or teams) compete hole-by-hole. Whoever wins the most holes wins the match.",
+                    },
+                    {
+                      value: "BEST_BALL",
+                      label: "Four-Ball (Best Ball)",
+                      desc: "Two-player teams where each golfer plays their own ball throughout. The lower score of the partners on each hole counts as the team score.",
+                    },
+                    {
+                      value: "SCRAMBLE",
+                      label: "Scramble",
+                      desc: "Team members each tee off, select the best shot, and all play their next stroke from that spot until the hole is completed.",
+                    },
+                    {
+                      value: "STABLEFORD",
+                      label: "Stableford",
+                      desc: "Points are awarded on each hole relative to par (e.g. Eagle: 4, Birdie: 3, Par: 2, Bogey: 1). Highest aggregate points total wins.",
+                    },
+                  ].map(({ value, label, desc }) => {
+                    const active = formData.format === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => set("format", value)}
+                        disabled={!!tournamentId}
+                        className={cn(
+                          "w-full text-left rounded-xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
+                          active
+                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            : "border-[#E1EFE5] bg-white hover:border-emerald-200 hover:bg-[#F8FBF9]",
+                          !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
+                            active ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                          )}
+                        >
+                          {active && <div className="w-2 h-2 rounded-full bg-white" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("text-[14px] font-medium", active ? "text-[#009A60]" : "text-[#0F172A]")}>
+                              {label}
+                            </span>
+                          </div>
+                          <p className="text-[14px] font-normal text-[#64748B] mt-1 leading-snug">{desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-6">
-                  {/* ── Tournament Format ── */}
-                  <div className="space-y-3">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">
-                        Tournament Format <span className="text-red-500">*</span>
-                      </h4>
-                      <p className="text-[12px] text-gray-500">Select the competitive playing format for this event.</p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2.5">
+              <hr className="border-t border-[#E1EFE5]" />
+
+              {/* ── Scoring & Holes ── */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-2">
+                    <p className="text-[14px] font-medium text-[#334155]">
+                      Scoring Type <span className="text-red-500">*</span>
+                    </p>
+                    <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
                       {[
-                        {
-                          value: "STROKE_PLAY",
-                          label: "Stroke Play",
-                          desc: "Each player counts every stroke over the full round. Lowest total wins. The standard format used in most professional and amateur tournaments.",
-                        },
-                        {
-                          value: "MATCH_PLAY",
-                          label: "Match Play",
-                          desc: "Two players (or teams) compete hole-by-hole. Whoever wins the most holes wins the match.",
-                        },
-                        {
-                          value: "BEST_BALL",
-                          label: "Four-Ball (Best Ball)",
-                          desc: "Two-player teams where each golfer plays their own ball throughout. The lower score of the partners on each hole counts as the team score.",
-                        },
-                        {
-                          value: "SCRAMBLE",
-                          label: "Scramble",
-                          desc: "Team members each tee off, select the best shot, and all play their next stroke from that spot until the hole is completed.",
-                        },
-                        {
-                          value: "STABLEFORD",
-                          label: "Stableford",
-                          desc: "Points are awarded on each hole relative to par (e.g. Eagle: 4, Birdie: 3, Par: 2, Bogey: 1). Highest aggregate points total wins.",
-                        },
+                        { value: "BOTH", label: "Both", desc: "Gross & Net" },
+                        { value: "GROSS", label: "Gross", desc: "Actual strokes" },
+                        { value: "NET", label: "Net", desc: "After handicap" },
                       ].map(({ value, label, desc }) => {
-                        const active = formData.format === value;
+                        const active = formData.scoringType === value;
                         return (
                           <button
                             key={value}
                             type="button"
-                            onClick={() => set("format", value)}
+                            onClick={() => set("scoringType", value)}
                             disabled={!!tournamentId}
                             className={cn(
-                              "w-full text-left rounded-xl border-2 px-4 py-3 flex items-start gap-3 transition-all",
-                              active
-                                ? "border-openclub-700 bg-emerald-50/60"
-                                : "border-[#e1efe5] bg-white hover:border-gray-300 hover:bg-gray-50",
+                              "flex-1 flex flex-col items-center justify-center py-3 gap-0.5 text-[14px] font-medium transition-all cursor-pointer",
+                              active ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]",
                               !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none"
                             )}
                           >
-                            <div
-                              className={cn(
-                                "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
-                                active ? "border-openclub-700 bg-openclub-700" : "border-gray-300 bg-white"
-                              )}
-                            >
-                              {active && <div className="w-2 h-2 rounded-full bg-white" />}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className={cn("text-[14px] font-normal", active ? "text-emerald-700" : "text-gray-850")}>
-                                  {label}
-                                </span>
-                              </div>
-                              <p className="text-[12px] text-gray-500 mt-1 leading-snug">{desc}</p>
-                            </div>
+                            {label}
+                            <span className={cn("text-[12px] font-normal", active ? "text-emerald-100" : "text-[#94A3B8]")}>
+                              {desc}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Scoring & Holes ── */}
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <p className="text-[13px] font-medium text-gray-700">
-                          Scoring Type <span className="text-red-500">*</span>
-                        </p>
-                        <div className="flex rounded-xl border border-[#e1efe5] divide-x divide-[#e1efe5] overflow-hidden">
-                          {[
-                            { value: "BOTH", label: "Both", desc: "Gross & Net" },
-                            { value: "GROSS", label: "Gross", desc: "Actual strokes" },
-                            { value: "NET", label: "Net", desc: "After handicap" },
-                          ].map(({ value, label, desc }) => {
-                            const active = formData.scoringType === value;
-                            return (
-                              <button
-                                key={value}
-                                type="button"
-                                onClick={() => set("scoringType", value)}
-                                disabled={!!tournamentId}
-                                className={cn(
-                                  "flex-1 flex flex-col items-center justify-center py-3 gap-0.5 text-[13px] font-normal transition-all",
-                                  active ? "bg-[#15803D] text-white" : "bg-white text-gray-500 hover:bg-gray-50",
-                                  !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none"
-                                )}
-                              >
-                                {label}
-                                <span className={cn("text-[10px] font-normal", active ? "text-emerald-100" : "text-gray-400")}>
-                                  {desc}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <Field label="Holes Per Round (Daily)" required>
-                        <Input
-                          type="number"
-                          value={formData.holes}
-                          min={1}
-                          max={18}
-                          onChange={(e) => set("holes", Number(e.target.value))}
-                        />
-                        <p className="text-[11px] text-gray-400 mt-1.5 leading-tight">
-                          For multi-day events, this is the played holes per day.
-                        </p>
-                      </Field>
-                    </div>
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Divisions ── */}
-                  <div className="space-y-3">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">
-                        Divisions <span className="text-red-500">*</span>
-                      </h4>
-                      <p className="text-[12px] text-gray-500">Select common divisions or type a custom one.</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {["Men", "Ladies", "Juniors", "Seniors", "Professionals", "Amateurs", "Mixed"].map((preset) => {
-                        const selected = formData.divisions.includes(preset);
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => {
-                              if (selected) {
-                                set("divisions", formData.divisions.filter((d) => d !== preset));
-                              } else {
-                                set("divisions", [...formData.divisions, preset]);
-                              }
-                            }}
-                            className={cn(
-                              "px-3 py-1.5 rounded-full text-[12px] font-normal border-2 transition-all",
-                              selected
-                                ? "bg-openclub-700 text-white border-openclub-700"
-                                : "bg-white text-gray-600 border-[#e1efe5] hover:border-emerald-300"
-                            )}
-                          >
-                            {selected ? "✓ " : ""}
-                            {preset}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex gap-2 pt-1">
-                      <Input
-                        placeholder="Add custom division..."
-                        className="flex-1"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            const val = (e.target as HTMLInputElement).value.trim();
-                            if (val && !formData.divisions.includes(val)) {
-                              set("divisions", [...formData.divisions, val]);
-                            }
-                            (e.target as HTMLInputElement).value = "";
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="px-4 h-11 bg-white hover:bg-gray-50 border border-[#e1efe5] text-gray-700 text-[13px] font-normal rounded-lg transition-colors whitespace-nowrap shadow-sm"
-                        onClick={(e) => {
-                          const input = e.currentTarget.previousElementSibling as HTMLInputElement;
-                          const val = input.value.trim();
-                          if (val && !formData.divisions.includes(val)) {
-                            set("divisions", [...formData.divisions, val]);
-                            input.value = "";
-                          }
-                        }}
-                      >
-                        Add
-                      </button>
-                    </div>
-                    {formData.divisions.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {formData.divisions.map((d) => (
-                          <span
-                            key={d}
-                            className="flex items-center gap-1.5 text-[12px] font-normal bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full border border-emerald-200"
-                          >
-                            {d}
-                            <button
-                              type="button"
-                              onClick={() => set("divisions", formData.divisions.filter((x) => x !== d))}
-                              className="w-3.5 h-3.5 rounded-full bg-emerald-200 hover:bg-emerald-300 flex items-center justify-center text-emerald-700 transition-colors leading-none"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <Field label="Holes Per Round (Daily)" required>
+                    <Input
+                      type="number"
+                      value={formData.holes}
+                      min={1}
+                      max={18}
+                      onChange={(e) => set("holes", Number(e.target.value))}
+                    />
+                    <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 leading-tight">
+                      For multi-day events, this is the played holes per day.
+                    </p>
+                  </Field>
                 </div>
+              </div>
+
+              <hr className="border-t border-[#E1EFE5]" />
+
+              {/* ── Divisions ── */}
+              <div className="space-y-3">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">
+                    Divisions <span className="text-red-500">*</span>
+                  </h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Select common divisions or type a custom one.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {["Men", "Ladies", "Juniors", "Seniors", "Professionals", "Amateurs", "Mixed"].map((preset) => {
+                    const selected = formData.divisions.includes(preset);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          if (selected) {
+                            set("divisions", formData.divisions.filter((d) => d !== preset));
+                          } else {
+                            set("divisions", [...formData.divisions, preset]);
+                          }
+                        }}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-full text-[14px] font-medium border transition-all cursor-pointer",
+                          selected
+                            ? "bg-[#009A60] text-white border-[#009A60]"
+                            : "bg-white text-[#475569] border-[#E1EFE5] hover:border-emerald-300"
+                        )}
+                      >
+                        {selected ? "✓ " : ""}
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <Input
+                    placeholder="Add custom division..."
+                    className="flex-1"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const val = (e.target as HTMLInputElement).value.trim();
+                        if (val && !formData.divisions.includes(val)) {
+                          set("divisions", [...formData.divisions, val]);
+                        }
+                        (e.target as HTMLInputElement).value = "";
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="px-5 h-11 bg-white hover:bg-[#E8F5ED] border border-[#E1EFE5] text-[#334155] hover:text-[#009A60] text-[14px] font-medium rounded-xl transition-colors whitespace-nowrap shadow-xs cursor-pointer"
+                    onClick={(e) => {
+                      const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                      const val = input.value.trim();
+                      if (val && !formData.divisions.includes(val)) {
+                        set("divisions", [...formData.divisions, val]);
+                        input.value = "";
+                      }
+                    }}
+                  >
+                    Add
+                  </button>
+                </div>
+                {formData.divisions.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {formData.divisions.map((d) => (
+                      <span
+                        key={d}
+                        className="flex items-center gap-1.5 text-[14px] font-normal bg-[#E8F5ED] text-[#009A60] px-3.5 py-1 rounded-full border border-emerald-200"
+                      >
+                        {d}
+                        <button
+                          type="button"
+                          onClick={() => set("divisions", formData.divisions.filter((x) => x !== d))}
+                          className="w-4 h-4 rounded-full bg-emerald-200 hover:bg-emerald-300 flex items-center justify-center text-[#009A60] transition-colors leading-none cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         );
       case 4:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <Users className="w-4 h-4" />
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Users className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Eligibility & Capacity</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Configure who can participate in this tournament and set capacity limits</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* ── Player Capacity & Waitlist ── */}
+              <div className="space-y-4">
                 <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Eligibility & Capacity</h4>
-                  <p className="text-[12px] text-gray-500">Configure who can participate in this tournament and set capacity limits</p>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Player Capacity</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Set maximum player limits and configure queue overflow.</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <Field label="Max Total Players">
+                    <Input
+                      type="number"
+                      value={formData.maxPlayers}
+                      placeholder="e.g. 144"
+                      onChange={(e) => set("maxPlayers", e.target.value)}
+                    />
+                    <p className="text-[12px] text-[#009A60] font-normal mt-2 flex items-center gap-1.5 leading-tight">
+                      <Info className="w-4 h-4 shrink-0" />
+                      Leave empty for unlimited players.
+                    </p>
+                  </Field>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border p-4 cursor-pointer transition-all bg-white",
+                    formData.enableWaitlist
+                      ? "border-[#009A60] bg-[#F4FDF8]"
+                      : "border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                  )}
+                  onClick={() => set("enableWaitlist", !formData.enableWaitlist)}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={cn(
+                        "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
+                        formData.enableWaitlist ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                      )}
+                    >
+                      {formData.enableWaitlist && <div className="w-2 h-2 rounded-full bg-white" />}
+                    </div>
+                    <div>
+                      <p className="text-[14px] font-medium text-[#0F172A]">Enable Waitlist</p>
+                      <p className="text-[14px] font-normal text-[#64748B] leading-snug mt-0.5">
+                        Allow players to join a queue if the tournament reaches max capacity.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-6">
-                  {/* ── Player Capacity & Waitlist ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Player Capacity</h4>
-                      <p className="text-[12px] text-gray-500">Set maximum player limits and configure queue overflow.</p>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Field label="Max Total Players">
-                        <Input
-                          type="number"
-                          value={formData.maxPlayers}
-                          placeholder="e.g. 144"
-                          onChange={(e) => set("maxPlayers", e.target.value)}
-                        />
-                        <p className="text-[11px] text-openclub-800 font-normal mt-2 flex items-center gap-1.5 leading-tight">
-                          <Info className="w-3.5 h-3.5" />
-                          Leave empty for unlimited players.
-                        </p>
-                      </Field>
-                    </div>
+              <hr className="border-t border-[#E1EFE5]" />
 
+              {/* ── Gender Restrictions ── */}
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Gender Restriction</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament is restricted to a specific gender.</p>
+                </div>
+                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                  {[
+                    { value: "MIXED", label: "Mixed (Everyone)" },
+                    { value: "MALE_ONLY", label: "Male Only" },
+                    { value: "FEMALE_ONLY", label: "Female Only" },
+                  ].map(({ value, label }) => {
+                    const active = formData.genderRestriction === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => set("genderRestriction", value)}
+                        className={cn(
+                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
+                          active ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <hr className="border-t border-[#E1EFE5]" />
+
+              {/* Handicap Restrictions Section */}
+              <div className="space-y-5">
+                <div
+                  className="flex items-center justify-between cursor-pointer"
+                  onClick={() => set("hasHandicapRestriction", !formData.hasHandicapRestriction)}
+                >
+                  <div>
+                    <h4 className="text-[16px] font-semibold text-[#0F172A]">Handicap Restrictions</h4>
+                    <p className="text-[14px] font-normal text-[#64748B]">Restrict entry based on player skill level</p>
+                  </div>
+                  <div
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                      formData.hasHandicapRestriction ? "bg-[#009A60]" : "bg-gray-200"
+                    )}
+                  >
                     <div
                       className={cn(
-                        "rounded-xl border p-4 cursor-pointer transition-all bg-white",
-                        formData.enableWaitlist
-                          ? "border-openclub-700 bg-emerald-50/50"
-                          : "border-[#e1efe5] hover:bg-gray-50"
+                        "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                        formData.hasHandicapRestriction ? "left-6" : "left-1"
                       )}
-                      onClick={() => set("enableWaitlist", !formData.enableWaitlist)}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={cn(
-                            "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
-                            formData.enableWaitlist ? "border-openclub-700 bg-openclub-700" : "border-gray-300 bg-white"
-                          )}
-                        >
-                          {formData.enableWaitlist && <div className="w-2 h-2 rounded-full bg-white" />}
-                        </div>
-                        <div>
-                          <p className="text-[13px] font-medium text-gray-900">Enable Waitlist</p>
-                          <p className="text-[11px] text-gray-500 leading-snug mt-0.5">
-                            Allow players to join a queue if the tournament reaches max capacity.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* ── Gender Restrictions ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Gender Restriction</h4>
-                      <p className="text-[12px] text-gray-500">Specify if this tournament is restricted to a specific gender.</p>
-                    </div>
-                    <div className="flex rounded-xl border border-[#e1efe5] divide-x divide-[#e1efe5] overflow-hidden">
-                      {[
-                        { value: "MIXED", label: "Mixed (Everyone)" },
-                        { value: "MALE_ONLY", label: "Male Only" },
-                        { value: "FEMALE_ONLY", label: "Female Only" },
-                      ].map(({ value, label }) => {
-                        const active = formData.genderRestriction === value;
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => set("genderRestriction", value)}
-                            className={cn(
-                              "flex-1 flex flex-col items-center justify-center py-2.5 text-[13px] font-normal transition-all",
-                              active ? "bg-openclub-700 text-white" : "bg-white text-gray-600 hover:bg-background/50"
-                            )}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* Handicap Restrictions Section */}
-                  <div className="space-y-6">
-                    <div
-                      className="flex items-center justify-between cursor-pointer"
-                      onClick={() => set("hasHandicapRestriction", !formData.hasHandicapRestriction)}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <h4 className="text-[14px] font-medium text-gray-900">Handicap Restrictions</h4>
-                          <p className="text-[12px] text-gray-500">Restrict entry based on player skill level</p>
-                        </div>
-                      </div>
-                      <div
-                        className={cn(
-                          "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                          formData.hasHandicapRestriction ? "bg-openclub-700" : "bg-gray-200"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                            formData.hasHandicapRestriction ? "left-6" : "left-1"
-                          )}
-                        />
-                      </div>
-                    </div>
-
-                    {formData.hasHandicapRestriction && (
-                      <div className="pt-4 border-t border-[#e1efe5] animate-in slide-in-from-top-2 fade-in duration-200">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <Field label="Minimum Handicap" required>
-                            <Input
-                              type="number"
-                              value={formData.minHandicap}
-                              onChange={(e) => set("minHandicap", e.target.value)}
-                              placeholder="0"
-                              className="bg-white"
-                            />
-                          </Field>
-                          <Field label="Maximum Handicap" required>
-                            <Input
-                              type="number"
-                              value={formData.maxHandicap}
-                              onChange={(e) => set("maxHandicap", e.target.value)}
-                              placeholder="54"
-                              className="bg-white"
-                            />
-                          </Field>
-                        </div>
-                        <p className="text-[11px] text-openclub-800 font-normal mt-3 flex items-center gap-1.5">
-                          <Info className="w-3.5 h-3.5" />
-                          Only players with a handicap within this range will be allowed to register.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <hr className="border-t border-[#e1efe5]" />
-
-                  {/* Cut Rules */}
-                  <div className="space-y-6">
-                    <div
-                      className="flex items-center justify-between cursor-pointer"
-                      onClick={() => {
-                        if (!isMultiDay) {
-                          toast.error("Make Cut is only available for multi-day tournaments. Please change tournament duration in Schedule step.");
-                          return;
-                        }
-                        set("enableCut", !formData.enableCut);
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <h4 className={cn("text-[14px] font-medium", !isMultiDay ? "text-gray-400" : "text-gray-900")}>Make Cut</h4>
-                          <p className={cn("text-[12px]", !isMultiDay ? "text-gray-400" : "text-gray-500")}>Automatically eliminate players after a specific round {!isMultiDay && "(Requires Multi-Day)"}</p>
-                        </div>
-                      </div>
-                      <div
-                        className={cn(
-                          "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                          formData.enableCut && isMultiDay ? "bg-openclub-700" : "bg-gray-200",
-                          !isMultiDay && "opacity-50"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                            formData.enableCut && isMultiDay ? "left-6" : "left-1"
-                          )}
-                        />
-                      </div>
-                    </div>
-
-                    {formData.enableCut && isMultiDay && (
-                      <div className="pt-4 border-t border-[#e1efe5] animate-in slide-in-from-top-2 fade-in duration-200">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <Field label="Cut After What Day" required>
-                            <Input
-                              type="number"
-                              value={formData.cutAfterRound}
-                              onChange={(e) => set("cutAfterRound", e.target.value)}
-                              placeholder="e.g. 2"
-                              min="1"
-                              max={(() => {
-                                if (!formData.startDate) return undefined;
-                                const start = new Date(formData.startDate);
-                                const end = formData.endDate ? new Date(formData.endDate) : start;
-                                return Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-                              })()}
-                              className="bg-white"
-                            />
-                          </Field>
-                          <Field label="Cut Method" required>
-                            <SearchableSelect
-                              value={formData.cutFormat}
-                              onValueChange={(v) => {
-                                set("cutFormat", v);
-                                set("cutLine", ""); // reset value on type change
-                              }}
-                              options={[
-                                { value: "NUMBER", label: "Exact Number" },
-                                { value: "PERCENTAGE", label: "Percentage (%)" }
-                              ]}
-                              className="w-full"
-                              triggerClassName="h-10 bg-white"
-                            />
-                          </Field>
-                        </div>
-                        {formData.cutFormat && (
-                          <div className="mt-4 animate-in slide-in-from-top-2 fade-in duration-200">
-                            <Field label={formData.cutFormat === "PERCENTAGE" ? "Percentage to Advance (%)" : "Number of Players to Advance"} required>
-                              <div className="relative">
-                                <Input
-                                  type="number"
-                                  value={formData.cutLine}
-                                  onChange={(e) => set("cutLine", e.target.value)}
-                                  placeholder={formData.cutFormat === "PERCENTAGE" ? "e.g. 20" : "e.g. 30"}
-                                  min="1"
-                                  max={formData.cutFormat === "PERCENTAGE" ? "100" : undefined}
-                                  className={cn("bg-white", formData.cutFormat === "PERCENTAGE" ? "pr-8" : "")}
-                                />
-                                {formData.cutFormat === "PERCENTAGE" && (
-                                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                                    <span className="text-gray-500 sm:text-[12px] font-normal">%</span>
-                                  </div>
-                                )}
-                              </div>
-                            </Field>
-                          </div>
-                        )}
-                        {formData.cutFormat && (
-                          <p className="text-[11px] text-openclub-800 font-normal mt-3 flex items-center gap-1.5 animate-in fade-in">
-                            <Info className="w-3.5 h-3.5" />
-                            {formData.cutFormat === "PERCENTAGE"
-                              ? "The specified percentage of the total active players will advance to the next day."
-                              : "Players below this exact rank will miss the cut and be excluded from future Tee-Offs."}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    />
                   </div>
                 </div>
+
+                {formData.hasHandicapRestriction && (
+                  <div className="pt-4 border-t border-[#E1EFE5] animate-in slide-in-from-top-2 fade-in duration-200">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <Field label="Minimum Handicap" required>
+                        <Input
+                          type="number"
+                          value={formData.minHandicap}
+                          onChange={(e) => set("minHandicap", e.target.value)}
+                          placeholder="0"
+                          className="bg-white"
+                        />
+                      </Field>
+                      <Field label="Maximum Handicap" required>
+                        <Input
+                          type="number"
+                          value={formData.maxHandicap}
+                          onChange={(e) => set("maxHandicap", e.target.value)}
+                          placeholder="54"
+                          className="bg-white"
+                        />
+                      </Field>
+                    </div>
+                    <p className="text-[12px] text-[#009A60] font-normal mt-3 flex items-center gap-1.5">
+                      <Info className="w-4 h-4 shrink-0" />
+                      Only players with a handicap within this range will be allowed to register.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <hr className="border-t border-[#E1EFE5]" />
+
+              {/* Cut Rules */}
+              <div className="space-y-5">
+                <div
+                  className="flex items-center justify-between cursor-pointer"
+                  onClick={() => {
+                    if (!isMultiDay) {
+                      toast.error("Make Cut is only available for multi-day tournaments. Please change tournament duration in Schedule step.");
+                      return;
+                    }
+                    set("enableCut", !formData.enableCut);
+                  }}
+                >
+                  <div>
+                    <h4 className={cn("text-[16px] font-semibold", !isMultiDay ? "text-[#94A3B8]" : "text-[#0F172A]")}>Make Cut</h4>
+                    <p className={cn("text-[14px] font-normal", !isMultiDay ? "text-[#94A3B8]" : "text-[#64748B]")}>Automatically eliminate players after a specific round {!isMultiDay && "(Requires Multi-Day)"}</p>
+                  </div>
+                  <div
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                      formData.enableCut && isMultiDay ? "bg-[#009A60]" : "bg-gray-200",
+                      !isMultiDay && "opacity-50"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                        formData.enableCut && isMultiDay ? "left-6" : "left-1"
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {formData.enableCut && isMultiDay && (
+                  <div className="pt-4 border-t border-[#E1EFE5] animate-in slide-in-from-top-2 fade-in duration-200">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <Field label="Cut After What Day" required>
+                        <Input
+                          type="number"
+                          value={formData.cutAfterRound}
+                          onChange={(e) => set("cutAfterRound", e.target.value)}
+                          placeholder="e.g. 2"
+                          min="1"
+                          max={(() => {
+                            if (!formData.startDate) return undefined;
+                            const start = new Date(formData.startDate);
+                            const end = formData.endDate ? new Date(formData.endDate) : start;
+                            return Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+                          })()}
+                          className="bg-white"
+                        />
+                      </Field>
+                      <Field label="Cut Method" required>
+                        <SearchableSelect
+                          value={formData.cutFormat}
+                          onValueChange={(v) => {
+                            set("cutFormat", v);
+                            set("cutLine", ""); // reset value on type change
+                          }}
+                          options={[
+                            { value: "NUMBER", label: "Exact Number" },
+                            { value: "PERCENTAGE", label: "Percentage (%)" }
+                          ]}
+                          className="w-full"
+                          triggerClassName="bg-white"
+                        />
+                      </Field>
+                    </div>
+                    {formData.cutFormat && (
+                      <div className="mt-4 animate-in slide-in-from-top-2 fade-in duration-200">
+                        <Field label={formData.cutFormat === "PERCENTAGE" ? "Percentage to Advance (%)" : "Number of Players to Advance"} required>
+                          <div className="relative">
+                            <Input
+                              type="number"
+                              value={formData.cutLine}
+                              onChange={(e) => set("cutLine", e.target.value)}
+                              placeholder={formData.cutFormat === "PERCENTAGE" ? "e.g. 20" : "e.g. 30"}
+                              min="1"
+                              max={formData.cutFormat === "PERCENTAGE" ? "100" : undefined}
+                              className={cn("bg-white", formData.cutFormat === "PERCENTAGE" ? "pr-8" : "")}
+                            />
+                            {formData.cutFormat === "PERCENTAGE" && (
+                              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                                <span className="text-[#64748B] text-[14px] font-normal">%</span>
+                              </div>
+                            )}
+                          </div>
+                        </Field>
+                      </div>
+                    )}
+                    {formData.cutFormat && (
+                      <p className="text-[12px] text-[#009A60] font-normal mt-3 flex items-center gap-1.5 animate-in fade-in">
+                        <Info className="w-4 h-4 shrink-0" />
+                        {formData.cutFormat === "PERCENTAGE"
+                          ? "The specified percentage of the total active players will advance to the next day."
+                          : "Players below this exact rank will miss the cut and be excluded from future Tee-Offs."}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         );
       case 5:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <CreditCard className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Registration Fees</h4>
-                  <p className="text-[12px] text-gray-500">Configure entry fees</p>
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <CreditCard className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Registration Fees</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Configure entry fees</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Registration Entry Fee</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">
+                  Set the required entry fee for players registering for this tournament.
+                </p>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-5">
-                  <div>
-                    <h4 className="text-[14px] font-medium text-gray-900">Registration Entry Fee</h4>
-                    <p className="text-[12px] text-gray-500">
-                      Set the required entry fee for players registering for this tournament.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Entry Fee">
-                      <div className="relative flex rounded-md">
-                        <div className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-input bg-gray-50 text-gray-600 text-sm font-medium select-none">
-                          {getCurrencySymbol(formData.currency)}
-                        </div>
-                        <Input
-                          type="text"
-                          value={formData.entryFee ? Number(formData.entryFee).toLocaleString("en-US") : ""}
-                          onChange={(e) => {
-                            const rawValue = e.target.value.replace(/\D/g, "");
-                            set("entryFee", rawValue);
-                            set("requiresPayment", Boolean(rawValue && Number(rawValue) > 0));
-                          }}
-                          placeholder="- Free -"
-                          className="rounded-l-none bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-gray-400 mt-1">
-                        Leave blank or enter 0 for a free tournament.
-                      </p>
-                    </Field>
-                    <Field label="Currency" required>
-                      <SearchableSelect
-                        value={formData.currency}
-                        onValueChange={(v) => set("currency", v.toUpperCase())}
-                        options={currencyOptions}
-                        placeholder="Select currency..."
-                        triggerClassName="bg-white"
-                      />
-                    </Field>
-                  </div>
-
-                  {Boolean(formData.entryFee && Number(formData.entryFee) > 0) && (
-                    <div className="pt-2 space-y-3 animate-in slide-in-from-top-2 fade-in duration-200">
-                      <Toggle
-                        label="Refundable Entry Fee?"
-                        checked={formData.isRefundable}
-                        onChange={(v) => set("isRefundable", v)}
-                      />
-                      <p className="text-[11px] text-openclub-800 font-normal flex items-center gap-1.5">
-                        <Info className="w-3.5 h-3.5 shrink-0" />
-                        Players must complete payment during registration to secure their spot.
-                      </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="Entry Fee">
+                  <div className="relative flex rounded-xl">
+                    <div className="inline-flex items-center px-3.5 rounded-l-xl border border-r-0 border-[#E1EFE5] bg-[#FAFCFB] text-[#64748B] text-[15px] font-medium select-none">
+                      {getCurrencySymbol(formData.currency)}
                     </div>
-                  )}
-                </div>
+                    <Input
+                      type="text"
+                      value={formData.entryFee ? Number(formData.entryFee).toLocaleString("en-US") : ""}
+                      onChange={(e) => {
+                        const rawValue = e.target.value.replace(/\D/g, "");
+                        set("entryFee", rawValue);
+                        set("requiresPayment", Boolean(rawValue && Number(rawValue) > 0));
+                      }}
+                      placeholder="- Free -"
+                      className="rounded-l-none bg-white"
+                    />
+                  </div>
+                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                    Leave blank or enter 0 for a free tournament.
+                  </p>
+                </Field>
+                <Field label="Currency" required>
+                  <SearchableSelect
+                    value={formData.currency}
+                    onValueChange={(v) => set("currency", v.toUpperCase())}
+                    options={currencyOptions}
+                    placeholder="Select currency..."
+                    triggerClassName="bg-white"
+                  />
+                </Field>
               </div>
+
+              {Boolean(formData.entryFee && Number(formData.entryFee) > 0) && (
+                <div className="pt-2 space-y-3 animate-in slide-in-from-top-2 fade-in duration-200">
+                  <Toggle
+                    label="Refundable Entry Fee?"
+                    checked={formData.isRefundable}
+                    onChange={(v) => set("isRefundable", v)}
+                  />
+                  <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
+                    <Info className="w-4 h-4 text-[#009A60] shrink-0" />
+                    Players must complete payment during registration to secure their spot.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         );
       case 6:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                    <LayoutGrid className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-[14px] font-medium text-gray-900">
-                      Tee Off Date on <span className="font-normal">{formatFriendlyDate(formData.startDate)}</span>
-                    </h4>
-                    <p className="text-[12px] text-gray-500">Automatically group players into sequential tee times</p>
-                  </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center justify-between">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                  <LayoutGrid className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">
+                    Tee Off Date on <span className="font-normal">{formatFriendlyDate(formData.startDate)}</span>
+                  </h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Automatically group players into sequential tee times</p>
                 </div>
               </div>
+            </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-4">
-                  {/* ── Start Type & Tee Off Configuration ── */}
-                  <div className="space-y-4">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Start Type</h4>
-                      <p className="text-[12px] text-gray-500">Specify if this tournament uses sequential tee times or a shotgun start.</p>
-                    </div>
-                    <div className="flex rounded-xl border border-[#e1efe5] divide-x divide-[#e1efe5] overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => set("startType", "TEE_TIMES")}
-                        className={cn(
-                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[13px] font-normal transition-all",
-                          formData.startType === "TEE_TIMES" ? "bg-openclub-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        Sequential Tee Start
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => set("startType", "SHOTGUN")}
-                        className={cn(
-                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[13px] font-normal transition-all",
-                          formData.startType === "SHOTGUN" ? "bg-openclub-700 text-white" : "bg-white text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        Shotgun Tee Start
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                      <Field label="Players Per Tee Flight" required>
-                        <Input
-                          type="number"
-                          value={formData.maxPlayersPerGroup}
-                          min={1}
-                          onChange={(e) => set("maxPlayersPerGroup", e.target.value === "" ? "" : Number(e.target.value))}
-                        />
-                      </Field>
-                      {formData.startType === "TEE_TIMES" && (
-                        <Field label="Tee Interval (min)" required>
-                          <Input
-                            type="number"
-                            value={formData.teeIntervalMinutes}
-                            min={1}
-                            onChange={(e) => set("teeIntervalMinutes", e.target.value === "" ? "" : Number(e.target.value))}
-                          />
-                        </Field>
-                      )}
-                      <Field label="Tee Off Start Time" required>
-                        <TimePicker
-                          value={formData.teeStartTime}
-                          onValueChange={(v) => set("teeStartTime", v)}
-                          placeholder="Select start time..."
-                        />
-                      </Field>
-                    </div>
-
-                    <p className="text-[11px] text-openclub-800 font-normal pt-1 flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 flex-shrink-0" />
-                      {formData.startType === "TEE_TIMES"
-                        ? "Players will be assigned sequential tee times based on these settings."
-                        : "All flights will be assigned the Tee Off Start Time and placed on different holes."}
-                    </p>
-                  </div>
+            <div className="p-6 space-y-5">
+              {/* ── Start Type & Tee Off Configuration ── */}
+              <div className="space-y-4">
+                <div>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Start Type</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament uses sequential tee times or a shotgun start.</p>
                 </div>
+                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => set("startType", "TEE_TIMES")}
+                    className={cn(
+                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
+                      formData.startType === "TEE_TIMES" ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                    )}
+                  >
+                    Sequential Tee Start
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => set("startType", "SHOTGUN")}
+                    className={cn(
+                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
+                      formData.startType === "SHOTGUN" ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                    )}
+                  >
+                    Shotgun Tee Start
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                  <Field label="Players Per Tee Flight" required>
+                    <Input
+                      type="number"
+                      value={formData.maxPlayersPerGroup}
+                      min={1}
+                      onChange={(e) => set("maxPlayersPerGroup", e.target.value === "" ? "" : Number(e.target.value))}
+                    />
+                  </Field>
+                  {formData.startType === "TEE_TIMES" && (
+                    <Field label="Tee Interval (min)" required>
+                      <Input
+                        type="number"
+                        value={formData.teeIntervalMinutes}
+                        min={1}
+                        onChange={(e) => set("teeIntervalMinutes", e.target.value === "" ? "" : Number(e.target.value))}
+                      />
+                    </Field>
+                  )}
+                  <Field label="Tee Off Start Time" required>
+                    <TimePicker
+                      value={formData.teeStartTime}
+                      onValueChange={(v) => set("teeStartTime", v)}
+                      placeholder="Select start time..."
+                    />
+                  </Field>
+                </div>
+
+                <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
+                  <Info className="w-4 h-4 text-[#009A60] shrink-0" />
+                  {formData.startType === "TEE_TIMES"
+                    ? "Players will be assigned sequential tee times based on these settings."
+                    : "All flights will be assigned the Tee Off Start Time and placed on different holes."}
+                </p>
               </div>
             </div>
           </div>
         );
       case 7:
         return (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="">
-              <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 rounded-t-2xl flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                  <Eye className="w-4 h-4" />
-                </div>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <Eye className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Visibility Status</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Control who can see and discover this tournament</p>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* ── Visibility Status ── */}
+              <div className="space-y-3">
                 <div>
-                  <h4 className="text-[14px] font-medium text-gray-900">Visibility Status</h4>
-                  <p className="text-[12px] text-gray-500">Control who can see and discover this tournament</p>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A]">Visibility Setting</h4>
+                  <p className="text-[14px] font-normal text-[#64748B]">Control who can see and discover this tournament on the platform.</p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {[
+                    {
+                      value: "PUBLIC",
+                      label: "Public",
+                      desc: "Visible to everyone on the platform. Anyone can search for this tournament.",
+                    },
+                    {
+                      value: "PRIVATE",
+                      label: "Private",
+                      desc: "Hidden from search. Only accessible via direct URL link.",
+                    },
+                    {
+                      value: "INVITE_ONLY",
+                      label: "Invite Only / Closed Tournament",
+                      desc: "Strictly restricted. Only invited players can register.",
+                    },
+                  ].map(({ value, label, desc }) => {
+                    const active = formData.visibility === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => set("visibility", value)}
+                        className={cn(
+                          "w-full text-left rounded-xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
+                          active
+                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            : "border-[#E1EFE5] bg-white hover:border-emerald-200 hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
+                            active ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                          )}
+                        >
+                          {active && <div className="w-2 h-2 rounded-full bg-white" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className={cn("text-[14px] font-medium", active ? "text-[#009A60]" : "text-[#0F172A]")}>
+                            {label}
+                          </span>
+                          <p className="text-[14px] font-normal text-[#64748B] mt-0.5 leading-snug">{desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="p-5">
-                <div className="bg-background rounded-xl border border-[#e1efe5] p-5 space-y-6">
-                  {/* ── Visibility Status ── */}
-                  <div className="space-y-3">
-                    <div>
-                      <h4 className="text-[14px] font-medium text-gray-900">Visibility Setting</h4>
-                      <p className="text-[12px] text-gray-500">Control who can see and discover this tournament on the platform.</p>
-                    </div>
+              <hr className="border-t border-[#E1EFE5]" />
 
-                    <div className="space-y-2.5">
-                      {[
-                        {
-                          value: "PUBLIC",
-                          label: "Public",
-                          desc: "Visible to everyone on the platform. Anyone can search for this tournament.",
-                        },
-                        {
-                          value: "PRIVATE",
-                          label: "Private",
-                          desc: "Hidden from search. Only accessible via direct URL link.",
-                        },
-                        {
-                          value: "INVITE_ONLY",
-                          label: "Invite Only / Closed Tournament",
-                          desc: "Strictly restricted. Only invited players can register.",
-                        },
-                      ].map(({ value, label, desc }) => {
-                        const active = formData.visibility === value;
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => set("visibility", value)}
-                            className={cn(
-                              "w-full text-left rounded-xl border-2 px-4 py-3 flex items-start gap-3 transition-all",
-                              active
-                                ? "border-openclub-700 bg-emerald-50/60"
-                                : "border-[#e1efe5] bg-white hover:border-gray-300 hover:bg-gray-50"
-                            )}
-                          >
-                            <div
-                              className={cn(
-                                "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
-                                active ? "border-openclub-700 bg-openclub-700" : "border-gray-300 bg-white"
-                              )}
-                            >
-                              {active && <div className="w-2 h-2 rounded-full bg-white" />}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <span className={cn("text-[14px] font-medium", active ? "text-emerald-700" : "text-gray-800")}>
-                                {label}
-                              </span>
-                              <p className="text-[12px] text-gray-500 mt-0.5 leading-snug">{desc}</p>
-                            </div>
-                          </button>
-                        );
-                      })}
+              {/* ── Featured Tournament Ad ── */}
+              <div className="space-y-3">
+                <div
+                  className="flex items-center justify-between cursor-pointer select-none"
+                  onClick={() => set("isFeatured", !formData.isFeatured)}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors", formData.isFeatured ? "bg-amber-100 text-amber-700" : "bg-[#F4F7F5] text-[#64748B]")}>
+                      <Sparkles className="w-4.5 h-4.5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Featured Tournament Ad</h4>
+                        <span className="text-[12px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
+                          Mobile App Spotlight
+                        </span>
+                      </div>
+                      <p className="text-[14px] font-normal text-[#64748B]">
+                        Promote this tournament as a featured ad in the mobile app home screen spotlight carousel
+                      </p>
                     </div>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <div className={cn("relative w-11 h-6 rounded-full transition-colors flex-shrink-0", formData.isFeatured ? "bg-[#009A60]" : "bg-gray-200")}>
+                      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", formData.isFeatured ? "left-6" : "left-1")} />
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-                  <hr className="border-t border-[#e1efe5]" />
+              {(!originalStatus || originalStatus === "DRAFT") && (
+                <>
+                  <hr className="border-t border-[#E1EFE5]" />
 
-                  {/* ── Featured Tournament Ad ── */}
-                  <div className="space-y-3">
+                  {/* ── Publish Immediately ── */}
+                  <div className="space-y-4">
                     <div
-                      className="flex items-center justify-between cursor-pointer select-none"
-                      onClick={() => set("isFeatured", !formData.isFeatured)}
+                      className="flex items-center justify-between cursor-pointer"
+                      onClick={() => {
+                        if (originalStatus && originalStatus !== "DRAFT") return;
+                        set("publishImmediately", !formData.publishImmediately);
+                      }}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors", formData.isFeatured ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500")}>
-                          <Sparkles className="w-4 h-4" />
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                          <Send className="w-4.5 h-4.5" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-[14px] font-medium text-gray-900">Featured Tournament Ad</h4>
-                            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-                              Mobile App Spotlight
-                            </span>
-                          </div>
-                          <p className="text-[12px] text-gray-500">
-                            Promote this tournament as a featured ad in the mobile app home screen spotlight carousel
-                          </p>
+                          <h4 className="text-[16px] font-semibold text-[#0F172A]">Publish Immediately</h4>
+                          <p className="text-[14px] font-normal text-[#64748B]">Make the tournament active and open for registration</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className={cn("relative w-11 h-6 rounded-full transition-colors flex-shrink-0", formData.isFeatured ? "bg-openclub-700" : "bg-gray-200")}>
-                          <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", formData.isFeatured ? "left-6" : "left-1")} />
+                        <div
+                          className={cn(
+                            "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                            formData.publishImmediately ? "bg-[#009A60]" : "bg-gray-200"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                              formData.publishImmediately ? "left-6" : "left-1"
+                            )}
+                          />
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {(!originalStatus || originalStatus === "DRAFT") && (
-                    <>
-                      <hr className="border-t border-[#e1efe5]" />
-
-                      {/* ── Publish Immediately ── */}
-                      <div className="space-y-4">
-                        <div
-                          className="flex items-center justify-between cursor-pointer"
-                          onClick={() => {
-                            if (originalStatus && originalStatus !== "DRAFT") return;
-                            set("publishImmediately", !formData.publishImmediately);
-                          }}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800 shrink-0">
-                              <Send className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <h4 className="text-[14px] font-medium text-gray-900">Publish Immediately</h4>
-                              <p className="text-[12px] text-gray-500">Make the tournament active and open for registration</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className={cn(
-                                "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                                formData.publishImmediately ? "bg-openclub-700" : "bg-gray-200"
-                              )}
-                            >
-                              <div
-                                className={cn(
-                                  "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                                  formData.publishImmediately ? "left-6" : "left-1"
-                                )}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        {!formData.publishImmediately && (
-                          <div className="mt-4 p-4 bg-emerald-50/40 border border-emerald-100 rounded-xl">
-                            <p className="text-[11px] text-emerald-700 font-normal text-center leading-relaxed">
-                              This tournament will be saved as an unpublished <strong>DRAFT</strong>.
-                              <br />
-                              Players cannot see or register for it until you manually publish it.
-                            </p>
-                          </div>
-                        )}
+                    {!formData.publishImmediately && (
+                      <div className="mt-4 p-4 bg-emerald-50/50 border border-emerald-100 rounded-xl">
+                        <p className="text-[14px] text-emerald-700 font-normal text-center leading-relaxed">
+                          This tournament will be saved as an unpublished <strong className="font-semibold">DRAFT</strong>.
+                          <br />
+                          Players cannot see or register for it until you manually publish it.
+                        </p>
                       </div>
-                    </>
-                  )}
-                </div>
-              </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         );
@@ -1889,17 +1902,17 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
   return (
     <div className={cn("space-y-6 transition-all duration-150", isRedirecting ? "opacity-0 blur-sm pointer-events-none" : "opacity-100")}>
       {/* Page Header */}
-      <div className="flex items-center justify-between bg-white border-none rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)]">
+      <div className="flex items-center justify-between bg-white border border-[#E1EFE5] rounded-3xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-4">
           <button
             onClick={() => router.push(redirectPath)}
-            className="w-10 h-10 border border-[#e1efe5] hover:border-openclub-700 hover:bg-emerald-50/20 text-gray-500 hover:text-openclub-800 rounded-xl flex items-center justify-center transition-all"
+            className="w-10 h-10 border border-[#E1EFE5] hover:border-[#009A60] hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-[16px] font-medium text-gray-900">{tournamentId ? "Edit Tournament" : "New Tournament"}</h1>
-            <p className="text-[13px] text-gray-500 mt-0.5">
+            <h1 className="text-[20px] font-semibold text-[#0F172A]">{tournamentId ? "Edit Tournament" : "New Tournament"}</h1>
+            <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
               {tournamentId ? "Update and configure the tournament details step by step" : "Setup and configure a new golf tournament step by step"}
             </p>
           </div>
@@ -1909,49 +1922,78 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       {/* Main Content Layout */}
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Left Column - Steps Navigation */}
-        <div className="w-full lg:w-[280px] shrink-0">
-          <div className="bg-[#fafafa] border-none rounded-xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] space-y-2 sticky top-6">
-            {STEPS.map((name, i) => {
-              const active = step === i + 1;
-              const past = step > i + 1;
-              return (
-                <button
-                  key={i}
-                  onClick={() => handleStepClick(i + 1)}
-                  className={cn(
-                    "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200",
-                    active
-                      ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                      : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-background"
-                  )}
-                >
-                  <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
+        <div className="w-full lg:w-[270px] shrink-0">
+          <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs sticky top-6">
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
+              Setup Steps
+            </p>
+            <div className="space-y-1.5">
+              {STEPS.map((name, i) => {
+                const active = step === i + 1;
+                const past = step > i + 1;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handleStepClick(i + 1)}
+                    className={cn(
+                      "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                      active
+                        ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                        : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                    )}
+                  >
                     <div
                       className={cn(
-                        "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
+                        "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
                         active
-                          ? "bg-[#15803D] text-white"
+                          ? "bg-[#009A60] text-white"
                           : past
-                            ? "bg-emerald-100 text-openclub-800 border border-emerald-200"
-                            : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
+                            ? "bg-[#E8F5ED] text-[#009A60]"
+                            : "bg-[#F1F5F9] text-[#94A3B8]"
                       )}
                     >
-                      {past ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : i + 1}
+                      {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
                     </div>
-                    <span className="text-[13px] font-normal leading-tight">{name}</span>
-                  </div>
-                  {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
-                </button>
-              );
-            })}
+                    <span
+                      className={cn(
+                        "text-[15px] leading-tight truncate",
+                        active
+                          ? "font-semibold text-[#009A60]"
+                          : past
+                            ? "font-medium text-[#475569]"
+                            : "font-normal text-[#64748B]"
+                      )}
+                    >
+                      {name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="border-t border-[#E1EFE5] mt-5 pt-4 px-1">
+              <div className="flex items-center justify-between text-[13px] mb-2.5">
+                <span className="font-medium text-[#64748B]">Progress</span>
+                <span className="font-semibold text-[#009A60]">
+                  {step} of {STEPS.length}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#009A60] transition-all duration-300"
+                  style={{ width: `${(step / STEPS.length) * 100}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Right Column - Active Step Content */}
-        <div className="flex-1 min-w-0 bg-white rounded-2xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden flex flex-col">
+        <div className="flex-1 min-w-0 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
           <div className="min-h-[400px]">
             {loading ? (
-              <div className="space-y-6 bg-background border border-[#e1efe5] rounded-xl p-6 animate-pulse">
+              <div className="space-y-6 bg-background border border-[#E1EFE5] rounded-xl p-6 animate-pulse">
                 <div className="h-5 w-32 bg-gray-100 rounded-lg" />
                 <div className="h-12 w-full bg-background rounded-xl" />
                 <div className="grid grid-cols-2 gap-4">
@@ -1966,12 +2008,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           </div>
 
           {/* Form Actions Footer */}
-          <div className="border-t border-[#e1efe5] bg-gray-50/50 p-5 flex items-center justify-between">
+          <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
             <Button
               variant="outline"
               onClick={handleBack}
               disabled={step === 1 || loading}
-              className="h-10 rounded-xl px-5 text-[13px] font-normal"
+              className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
             >
               ← Back
             </Button>
@@ -1980,7 +2022,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 variant="outline"
                 onClick={() => router.push(redirectPath)}
                 disabled={loading || nameCheckLoading}
-                className="h-10 rounded-xl px-5 text-[13px] font-normal"
+                className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
               >
                 Cancel
               </Button>
@@ -1988,7 +2030,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 <Button
                   onClick={handleNext}
                   disabled={nameCheckLoading}
-                  className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                  className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                 >
                   {nameCheckLoading ? "Checking..." : "Next Step →"}
                 </Button>
@@ -1996,7 +2038,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 <Button
                   onClick={handleSubmitClick}
                   disabled={loading}
-                  className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                  className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                 >
                   {loading ? (tournamentId ? "Saving..." : "Creating...") : (tournamentId ? "Save Changes" : "Create Tournament")}
                 </Button>
@@ -2007,6 +2049,61 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       </div>
 
       <ActionModal
+        isOpen={Boolean(cutRuleModal)}
+        onClose={() => setCutRuleModal(null)}
+        title="Invalid Make Cut Day"
+        subtitle={`Eligibility & Capacity · ${cutRuleModal?.tournamentName || "Tournament Setup"}`}
+        iconType="danger"
+        heading="Cut day must be before final day"
+        description={
+          <>
+            Tournament{" "}
+            <strong className="font-semibold text-[#0F172A]">
+              {cutRuleModal?.tournamentName || "this event"}
+            </strong>{" "}
+            is scheduled for{" "}
+            <strong className="font-semibold text-[#0F172A]">
+              {cutRuleModal?.days} {cutRuleModal?.days === 1 ? "day" : "days"}
+            </strong>{" "}
+            so players make Cut must be set to{" "}
+            <strong className="font-semibold text-[#0F172A]">
+              at least one day before tournament ends
+            </strong>
+            .
+          </>
+        }
+        metrics={
+          cutRuleModal
+            ? [
+              { label: "Scheduled Days", value: cutRuleModal.days },
+              { label: "Max Cut Day", value: `Day ${cutRuleModal.maxCutDay}`, highlight: true },
+              { label: "Entered Cut Day", value: `Day ${cutRuleModal.cutAfterRound}` },
+            ]
+            : undefined
+        }
+        contextNote={{
+          left: (
+            <>
+              Required:{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                Set cut after Day {cutRuleModal?.maxCutDay ?? 1} or earlier
+              </strong>
+            </>
+          ),
+          right: "BEFORE FINAL DAY",
+        }}
+        cancelLabel="Close"
+        actionLabel={`Set to Day ${cutRuleModal?.maxCutDay ?? 1}`}
+        showArrow
+        onAction={() => {
+          if (cutRuleModal) {
+            set("cutAfterRound", String(cutRuleModal.maxCutDay));
+          }
+          setCutRuleModal(null);
+        }}
+      />
+
+      <ActionModal
         isOpen={showPublishConfirm}
         onClose={() => setShowPublishConfirm(false)}
         title="Confirm Publishing"
@@ -2014,7 +2111,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         heading="Publish Tournament?"
         description={
           <>
-            Once a tournament is published, it becomes visible to players and the action is <strong className="text-gray-900">irreversible</strong>. Are you sure you want to proceed?
+            Once a tournament is published, it becomes visible to players and the action is <strong className="font-semibold text-[#0F172A]">irreversible</strong>. Are you sure you want to proceed?
           </>
         }
         actionLabel={loading ? "Publishing..." : "Yes, Publish"}

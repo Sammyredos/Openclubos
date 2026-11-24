@@ -74,19 +74,14 @@ import { exportToCsv, exportToPdf } from "@/lib/export";
 
 function TrendBadge({ value = 0 }: { value?: number }) {
   const isPositive = value >= 0;
-  const colorClass = isPositive ? "text-[#15803D]" : "text-[#DC2626]";
-  const bgClass = isPositive ? "bg-green-50" : "bg-red-50";
-  return (
-    <div className={`px-2 py-1 ${bgClass} rounded-lg flex justify-center items-center gap-1.5`}>
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className={colorClass}>
-        {isPositive ? (
-          <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-        ) : (
-          <path d="M10 3.05417L8.82125 1.875L5.00167 5.76625L1.17875 1.875L0 3.05417L5.00167 8.125L10 3.05417Z" fill="currentColor" />
-        )}
-      </svg>
-      <div className={`${colorClass} text-xs font-medium`}>{Math.abs(value)}%</div>
-    </div>
+  return isPositive ? (
+    <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+      ▲ {Math.abs(value)}%
+    </span>
+  ) : (
+    <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold whitespace-nowrap">
+      ▼ {Math.abs(value)}%
+    </span>
   );
 }
 
@@ -331,7 +326,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
         setActiveTab("withdrawals");
         if (!isLoading) {
           if (bankAccounts.length === 0) {
-            toast.info("Please add a payout bank account to proceed with withdrawals.");
+            toast.info("Please add a payout bank account to proceed with payouts.");
             setIsPendingWithdrawalAfterBankAdd(true);
             setIsAddingAccount(true);
             setIsBankModalOpen(true);
@@ -519,7 +514,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
         notes: withdrawNotes.trim() || undefined,
       });
 
-      toast.success("Withdrawal request submitted successfully!");
+      toast.success("Payout request submitted successfully!");
       broadcastAdminEvent("withdrawal-requested", { amount: parsedWithdrawAmount });
       setIsWithdrawModalOpen(false);
       setWithdrawAmount("");
@@ -527,7 +522,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
       await loadData();
       setActiveTab("withdrawals");
     } catch (err: any) {
-      toast.error(err.message || "Failed to submit withdrawal request");
+      toast.error(err.message || "Failed to submit payout request");
     } finally {
       setIsSubmittingWithdrawal(false);
     }
@@ -590,103 +585,91 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
 
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
-      {/* 4 Stat Cards */}
-      <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-        <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
+      {/* 4 Stat Cards Strip */}
+      <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
           {activeTab === "transactions" ? (
             <>
               {/* Card 1: Gross Revenue */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Gross Revenue</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
                   {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
-                <div className="text-zinc-500 text-sm font-normal">All Time</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 2: Total Transactions */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Transactions</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Transactions</span>
                   {stats.transactionsChange !== 0 && <TrendBadge value={stats.transactionsChange} />}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatNumber(stats.totalTransactions)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Confirmed entries</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.totalTransactions)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Confirmed entries</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 3: Pending Payments */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Pending Payments</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Payments</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.pendingAmount)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Awaiting confirmation</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.pendingAmount)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
               </div>
 
-              <div className="w-px h-16 bg-slate-200" />
-
               {/* Card 4: Refunded Entries */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Refunded Entries</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.refundsAmount)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Cancelled / Reversed</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.refundsAmount)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Cancelled / Reversed</div>
               </div>
             </>
           ) : (
             <>
               {/* Card 1: Available Balance */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Available for Withdrawal</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Available for Payout</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(wallet?.availableBalance || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Ready for instant payout</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.availableBalance || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Ready for instant payout</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 2: Locked Balance */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">In-Flight / Locked</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">In-Flight / Locked</span>
                   {wallet?.lockedBalance && wallet.lockedBalance > 0 ? (
-                    <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                      <Clock className="w-3.5 h-3.5 text-[#15803D]" />
-                      <div className="text-[#15803D] text-xs font-medium">In Review</div>
-                    </div>
+                    <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap">
+                      <Clock className="w-3 h-3 text-[#009A60]" />
+                      In Review
+                    </span>
                   ) : null}
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(wallet?.lockedBalance || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Pending review</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.lockedBalance || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Pending review</div>
               </div>
-
-              <div className="w-px h-16 bg-slate-200" />
 
               {/* Card 3: Total Withdrawn */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Paid Out</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Paid Out</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(wallet?.totalWithdrawn || 0)}</div>
-                <div className="text-zinc-500 text-sm font-normal">Settled to bank</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.totalWithdrawn || 0)}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Settled to bank</div>
               </div>
 
-              <div className="w-px h-16 bg-slate-200" />
-
               {/* Card 4: Gross Revenue */}
-              <div className="flex flex-col justify-start items-start gap-3.5 flex-1 min-w-[220px]">
-                <div className="flex justify-start items-center gap-3.5">
-                  <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Gross Revenue</div>
+              <div className="p-5 flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
                 </div>
-                <div className="text-[#15803D] text-3xl font-bold">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
-                <div className="text-zinc-500 text-sm font-normal">All Time</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
               </div>
             </>
           )}
@@ -695,10 +678,10 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
 
       {/* Main Content - Table Area */}
       <div className="w-full space-y-6">
-        <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
+        <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
             {activeTab === "transactions" ? (
-              <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+              <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
                 {["All Transactions", "Paid", "Pending", "Refunded"].map((tab) => {
                   const isActive =
                     (tab === "All Transactions" && (statusFilter === "All Status" || statusFilter === "All Transactions")) ||
@@ -712,10 +695,10 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                         setPage(1);
                       }}
                       className={cn(
-                        "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                         isActive
-                          ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                          : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] font-medium"
                       )}
                     >
                       {tab}
@@ -724,7 +707,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                 })}
               </div>
             ) : (
-              <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+              <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
                 {["All Requests", "Pending Review", "Paid Out", "Rejected"].map((tab) => {
                   const isActive =
                     (tab === "All Requests" && (withdrawalStatusFilter === "All Status" || withdrawalStatusFilter === "All Requests")) ||
@@ -738,10 +721,10 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                         setWithdrawalPage(1);
                       }}
                       className={cn(
-                        "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap",
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                         isActive
-                          ? "bg-white text-slate-900 shadow-xs border border-[#e1efe5]"
-                          : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] font-medium"
                       )}
                     >
                       {tab}
@@ -752,19 +735,19 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="outline"
+              <button
+                type="button"
                 onClick={(e) => setExportAnchorEl(e.currentTarget)}
-                className="h-10 border-[#e1efe5] text-gray-600 gap-2 rounded-lg px-4 text-[14px] font-normal"
+                className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] gap-2 text-[14px] font-medium flex items-center shadow-xs transition-colors cursor-pointer"
               >
                 <Download className="w-4 h-4" /> Export
-              </Button>
+              </button>
               <FloatingMenu
                 open={exportAnchorEl != null}
                 anchorEl={exportAnchorEl}
                 onClose={() => setExportAnchorEl(null)}
                 placement="bottom-end"
-                className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2 z-50"
+                className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
               >
                 <button
                   onClick={() => {
@@ -794,13 +777,13 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                           { header: "Date", key: "createdAt" },
                           { header: "Reference", key: "reference" },
                         ],
-                        "withdrawals-history.csv"
+                        "payouts-history.csv"
                       );
                     }
                   }}
-                  className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                  className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
+                  <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
                   Export CSV
                 </button>
                 <button
@@ -827,12 +810,12 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                           { header: "Account No", key: "accountNumber" },
                           { header: "Status", key: "status" },
                         ],
-                        "withdrawals-history.pdf",
-                        "Withdrawal History"
+                        "payouts-history.pdf",
+                        "Payout History"
                       );
                     }
                   }}
-                  className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                  className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
                 >
                   <FileText className="w-4 h-4 text-rose-600" />
                   Export PDF
@@ -841,27 +824,28 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
 
               {activeTab === "withdrawals" && (
                 <>
-                  <Button
+                  <button
+                    type="button"
                     onClick={() => {
                       setIsBankModalOpen(true);
                       setIsAddingAccount(false);
                     }}
-                    variant="outline"
-                    className="h-10 bg-[#f5faf6] hover:bg-[#eaf7ee] border-[#e1efe5] hover:border-[#C6F0DB] text-slate-800 hover:text-slate-900 gap-2 rounded-lg px-4 text-[14px] font-semibold transition-all cursor-pointer shadow-xs"
+                    className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] gap-2 text-[14px] font-medium flex items-center transition-colors cursor-pointer shadow-xs"
                   >
-                    <Building2 className="w-4 h-4 text-slate-700" />
+                    <Building2 className="w-4 h-4" />
                     <span>Add Bank Account</span>
                     {bankAccounts.length > 0 && (
-                      <span className="ml-1 px-1.5 py-0.5 text-[11px] font-bold bg-white border border-[#e1efe5] text-slate-700 rounded-full">
+                      <span className="ml-1 px-1.5 py-0.5 text-[11px] font-semibold bg-[#E8F5ED] text-[#009A60] rounded-full">
                         {bankAccounts.length}/2
                       </span>
                     )}
-                  </Button>
+                  </button>
 
-                  <Button
+                  <button
+                    type="button"
                     onClick={() => {
                       if (bankAccounts.length === 0) {
-                        toast.info("Please add a payout bank account to proceed with withdrawals.");
+                        toast.info("Please add a payout bank account to proceed with payouts.");
                         setIsPendingWithdrawalAfterBankAdd(true);
                         setIsAddingAccount(true);
                         setIsBankModalOpen(true);
@@ -876,311 +860,303 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                       }
                       setIsWithdrawModalOpen(true);
                     }}
-                    className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-medium cursor-pointer shadow-xs transition-colors"
+                    className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white gap-2 text-[14px] font-medium flex items-center cursor-pointer shadow-lg shadow-[#009A60]/25 transition-colors"
                   >
-                    <Banknote className="w-4 h-4" /> Request Withdrawal
-                  </Button>
+                    <Banknote className="w-4 h-4" /> Request Payout
+                  </button>
                 </>
               )}
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="p-0">
-            <div className="px-6 pb-6">
-              <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-                {/* Search & Filter Bar */}
-                <div className="p-5 border-b border-[#e1efe5]">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="relative flex-1">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                      <Input
-                        placeholder={activeTab === "transactions" ? "Search player name, tournament, reference..." : "Search bank, account number, name..."}
-                        className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-white placeholder:text-[#15803D]/60"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-4 ml-auto">
-                      {activeTab === "transactions" ? (
-                        <>
-                          <SearchableSelect
-                            value={methodFilter}
-                            onValueChange={(v) => setMethodFilter(v)}
-                            options={["All Methods", "Credit Card", "Bank Transfer", "Cash"].map((v) => ({ value: v, label: v }))}
-                            className="min-w-[160px]"
-                            triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                            placeholder="All Methods"
-                          />
-                          {uniqueTournaments.length > 0 && (
-                            <SearchableSelect
-                              value={tournamentFilter}
-                              onValueChange={(v) => setTournamentFilter(v)}
-                              options={["All Tournaments", ...uniqueTournaments].map((v) => ({ value: v, label: v }))}
-                              className="min-w-[180px]"
-                              triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                              placeholder="All Tournaments"
-                            />
-                          )}
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Table View */}
-                <div className="w-full overflow-x-auto min-h-[400px]">
-                  {activeTab === "transactions" ? (
-                    <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
-                      <thead>
-                        <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                          <th className="px-6 py-4">PLAYER</th>
-                          <th className="px-6 py-4">TOURNAMENT</th>
-                          <th className="px-6 py-4">DATE & TIME</th>
-                          <th className="px-6 py-4">PAYMENT METHOD</th>
-                          <th className="px-6 py-4">STATUS</th>
-                          <th className="px-6 py-4 text-right">AMOUNT PAID</th>
-                          <th className="px-6 py-4 text-center">ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#e1efe5]">
-                        {isLoading ? (
-                          Array.from({ length: 5 }).map((_, i) => (
-                            <tr key={i} className="hover:bg-background/50 transition-colors">
-                              <td className="px-6 py-5">
-                                <div className="flex items-center gap-3">
-                                  <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                                  <div className="flex flex-col gap-1.5">
-                                    <Skeleton className="h-4 w-28 rounded-md" />
-                                    <Skeleton className="h-3 w-36 rounded-md" />
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-32 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-24 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-20 rounded-md" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-4 w-20 rounded-md ml-auto" /></td>
-                              <td className="px-6 py-5"><Skeleton className="h-8 w-24 rounded-md mx-auto" /></td>
-                            </tr>
-                          ))
-                        ) : filteredRegistrations.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="px-6 py-16 text-center text-gray-400 font-normal text-[13px]">
-                              <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#15803D]" />
-                              No transactions found matching your filter criteria
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredRegistrations.slice((page - 1) * perPage, page * perPage).map((txn) => {
-                            const fullName = txn.user?.firstName ? `${txn.user.firstName} ${txn.user.lastName || ""}`.trim() : "Guest Golfer";
-                            const initials = txn.user?.firstName ? `${txn.user.firstName[0]}${txn.user.lastName?.[0] || ""}`.toUpperCase() : "GG";
-                            return (
-                              <tr key={txn.id} className="hover:bg-background/50 transition-colors group">
-                                <td className="px-6 py-5">
-                                  <div className="flex items-center gap-3 min-w-[220px]">
-                                    {txn.user?.profilePhoto ? (
-                                      <img src={txn.user.profilePhoto} alt={fullName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5]" />
-                                    ) : (
-                                      <div className="w-10 h-10 rounded-full bg-emerald-50 text-openclub-800 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5] font-semibold text-[13px]">
-                                        {initials}
-                                      </div>
-                                    )}
-                                    <div className="flex flex-col min-w-0 gap-0.5">
-                                      <span className="text-slate-900 text-[14px] font-medium truncate leading-tight">{fullName}</span>
-                                      <span className="text-gray-500 text-[12px] font-normal truncate mt-0.5">{txn.user?.email || txn.id}</span>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-[13px] text-gray-800 font-medium truncate leading-tight">{txn.tournament?.name || "Tournament"}</span>
-                                    <span className="text-[12px] text-gray-500 font-normal truncate mt-0.5">{txn.id.substring(0, 16)}</span>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <span className="text-[13px] text-gray-600 font-medium">{formatDate(txn.registeredAt)}</span>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <div className="inline-flex items-center gap-1.5 text-[13px] text-gray-700 font-medium">
-                                    <CreditCard className="w-3.5 h-3.5 text-gray-400" />
-                                    {formatPaymentMethod(txn.paymentReference)}
-                                  </div>
-                                </td>
-                                <td className="px-6 py-5">
-                                  <StatusPill status={txn.paymentStatus} />
-                                </td>
-                                <td className="px-6 py-5 text-right">
-                                  <span className="text-slate-900 text-[14px] font-medium text-[#15803D] whitespace-nowrap">
-                                    {formatCurrency(txn.tournament?.entryFee || 0)}
-                                  </span>
-                                </td>
-                                <td className="px-6 py-5 text-center">
-                                  <button
-                                    onClick={() => setSelectedTxn(txn)}
-                                    className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#15803D] text-white hover:bg-openclub-800 transition-colors border border-[#15803D] shadow-sm"
-                                    title="View Receipt"
-                                  >
-                                    <Receipt className="w-3.5 h-3.5" />
-                                    <span className="text-[12px] font-medium leading-none whitespace-nowrap">View Receipt</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
-                      <thead>
-                        <tr className="bg-[#f5faf6] border-b border-[#e1efe5] text-[10px] font-normal text-[#15803D] uppercase tracking-wider">
-                          <th className="px-6 py-4">DESTINATION ACCOUNT</th>
-                          <th className="px-6 py-4">AMOUNT</th>
-                          <th className="px-6 py-4">REQUESTED ON</th>
-                          <th className="px-6 py-4">PAYOUT STATUS</th>
-                          <th className="px-6 py-4 text-center">ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#e1efe5]">
-                        {filteredWithdrawals.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="px-6 py-16 text-center text-gray-400 font-normal text-[13px]">
-                              <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#15803D]" />
-                              No withdrawal requests found matching your filter
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredWithdrawals.slice((withdrawalPage - 1) * perPage, withdrawalPage * perPage).map((req) => (
-                            <tr key={req.id} className="hover:bg-background/50 transition-colors group">
-                              {/* 1. DESTINATION ACCOUNT */}
-                              <td className="px-6 py-5">
-                                <div className="flex items-center gap-3 min-w-[200px]">
-                                  <div className="w-9 h-9 rounded-lg bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center shrink-0 overflow-hidden p-1">
-                                    <BankLogo bankName={req.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
-                                  </div>
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-[14px] font-medium text-slate-900 leading-tight truncate">
-                                      {req.bankName}
-                                    </span>
-                                    <span className="text-[12px] font-mono text-gray-500 leading-tight mt-0.5">
-                                      {req.accountNumber} • {toTitleCase(req.accountName)}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* 2. AMOUNT */}
-                              <td className="px-6 py-5">
-                                <span className="text-slate-900 text-[14px] font-medium whitespace-nowrap">
-                                  {formatCurrency(req.amount)}
-                                </span>
-                              </td>
-
-                              {/* 3. REQUESTED ON */}
-                              <td className="px-6 py-5">
-                                {(() => {
-                                  const { dateStr, timeStr } = formatRequestedDateTime(req.createdAt);
-                                  return (
-                                    <div className="flex flex-col">
-                                      <span className="text-[13px] text-gray-600 font-medium leading-tight">
-                                        {dateStr}
-                                      </span>
-                                      <span className="text-[12px] text-gray-500 font-normal mt-0.5">
-                                        {timeStr}
-                                      </span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-
-                              {/* 4. PAYOUT STATUS */}
-                              <td className="px-6 py-5">
-                                {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-orange-50 text-orange-700 border border-orange-200 uppercase">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                                    PENDING
-                                  </span>
-                                ) : req.status === "COMPLETED" || (req.status as string) === "PAID" || req.status === "APPROVED" ? (
-                                  <div className="flex flex-col items-start gap-0.5">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-[#15803D] border border-[#C6F0DB] uppercase">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
-                                      PAID OUT
-                                    </span>
-                                    {req.reference && (
-                                      <span className="text-[10px] font-mono text-gray-400 tracking-tight">
-                                        Ref: {req.reference}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700 border border-red-200 uppercase">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                    REJECTED
-                                  </span>
-                                )}
-                              </td>
-
-                              {/* 5. ACTION */}
-                              <td className="px-6 py-5 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedWithdrawal(req)}
-                                  className="h-8 px-3.5 inline-flex items-center justify-center gap-2 rounded-lg border border-[#e1efe5] bg-white hover:bg-slate-50 text-gray-700 text-xs font-medium shadow-2xs transition-colors cursor-pointer"
-                                  title="View Details"
-                                >
-                                  <Eye className="w-3.5 h-3.5 text-gray-500" />
-                                  <span>View Details</span>
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-
-                {/* Table Footer with Pagination */}
-                <div className="p-4 border-t border-[#e1efe5] flex items-center justify-between">
-                  <div className="text-xs text-gray-500 font-normal">
-                    Showing{" "}
-                    <strong className="font-medium text-gray-900">
-                      {activeTab === "transactions"
-                        ? filteredRegistrations.length === 0
-                          ? "0"
-                          : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`
-                        : filteredWithdrawals.length === 0
-                          ? "0"
-                          : `${(withdrawalPage - 1) * perPage + 1}–${Math.min(withdrawalPage * perPage, filteredWithdrawals.length)}`}
-                    </strong>{" "}
-                    of {activeTab === "transactions" ? `${filteredRegistrations.length} transactions` : `${filteredWithdrawals.length} withdrawals`}
-                  </div>
-                  {activeTab === "transactions" ? (
-                    filteredRegistrations.length > perPage && (
-                      <Pagination
-                        currentPage={page}
-                        totalPages={Math.ceil(filteredRegistrations.length / perPage)}
-                        onPageChange={setPage}
-                      />
-                    )
-                  ) : (
-                    filteredWithdrawals.length > perPage && (
-                      <Pagination
-                        currentPage={withdrawalPage}
-                        totalPages={Math.ceil(filteredWithdrawals.length / perPage)}
-                        onPageChange={setWithdrawalPage}
-                      />
-                    )
-                  )}
-                </div>
-              </div>
+          {/* Search & Filter Bar */}
+          <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+              <Input
+                placeholder={activeTab === "transactions" ? "Search player name, tournament, reference..." : "Search bank, account number, name..."}
+                className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
-          </CardContent>
-        </Card>
+
+            <div className="flex flex-wrap items-center gap-3 ml-auto">
+              {activeTab === "transactions" ? (
+                <>
+                  <SearchableSelect
+                    value={methodFilter}
+                    onValueChange={(v) => setMethodFilter(v)}
+                    options={["All Methods", "Credit Card", "Bank Transfer", "Cash"].map((v) => ({ value: v, label: v }))}
+                    className="min-w-[160px]"
+                    triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                    placeholder="All Methods"
+                  />
+                  {uniqueTournaments.length > 0 && (
+                    <SearchableSelect
+                      value={tournamentFilter}
+                      onValueChange={(v) => setTournamentFilter(v)}
+                      options={["All Tournaments", ...uniqueTournaments].map((v) => ({ value: v, label: v }))}
+                      className="min-w-[180px]"
+                      triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                      placeholder="All Tournaments"
+                    />
+                  )}
+                </>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Table View */}
+          <div className="w-full overflow-x-auto min-h-[400px]">
+            {activeTab === "transactions" ? (
+              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                    <th className="pl-6 pr-4 py-4 font-medium">Player</th>
+                    <th className="px-4 py-4 font-medium">Tournament</th>
+                    <th className="px-4 py-4 font-medium">Date & Time</th>
+                    <th className="px-4 py-4 font-medium">Payment Method</th>
+                    <th className="px-4 py-4 font-medium">Status</th>
+                    <th className="px-4 py-4 text-right font-medium">Amount Paid</th>
+                    <th className="px-4 py-4 text-right pr-6 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3">
+                            <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                            <div className="flex flex-col gap-1.5">
+                              <Skeleton className="h-4 w-28 rounded-md" />
+                              <Skeleton className="h-3 w-36 rounded-md" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md ml-auto" /></td>
+                        <td className="px-4 py-4 pr-6"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
+                      </tr>
+                    ))
+                  ) : filteredRegistrations.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                        <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
+                        No transactions found matching your filter criteria
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRegistrations.slice((page - 1) * perPage, page * perPage).map((txn) => {
+                      const fullName = txn.user?.firstName ? `${txn.user.firstName} ${txn.user.lastName || ""}`.trim() : "Guest Golfer";
+                      const initials = txn.user?.firstName ? `${txn.user.firstName[0]}${txn.user.lastName?.[0] || ""}`.toUpperCase() : "GG";
+                      return (
+                        <tr key={txn.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                          <td className="pl-6 pr-4 py-4">
+                            <div className="flex items-center gap-3.5 min-w-[220px]">
+                              {txn.user?.profilePhoto ? (
+                                <img src={txn.user.profilePhoto} alt={fullName} className="w-10 h-10 rounded-full object-cover flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] shadow-xs" />
+                              ) : (
+                                <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] font-semibold text-xs shadow-xs">
+                                  {initials}
+                                </div>
+                              )}
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-[#0F172A] text-[16px] font-medium truncate leading-snug">{fullName}</span>
+                                <span className="text-[#94A3B8] text-[12px] font-normal truncate mt-0.5">{txn.user?.email || txn.id}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-[14px] text-[#0F172A] font-medium truncate leading-snug">{txn.tournament?.name || "Tournament"}</span>
+                              <span className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">{txn.id.substring(0, 16)}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <span className="text-[14px] text-[#64748B] font-normal">{formatDate(txn.registeredAt)}</span>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="inline-flex items-center gap-1.5 text-[14px] text-[#475569] font-normal">
+                              <CreditCard className="w-3.5 h-3.5 text-[#94A3B8]" />
+                              {formatPaymentMethod(txn.paymentReference)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <StatusPill status={txn.paymentStatus} />
+                          </td>
+                          <td className="px-4 py-4 text-right">
+                            <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                              {formatCurrency(txn.tournament?.entryFee || 0)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-4 text-right pr-6">
+                            <button
+                              onClick={() => setSelectedTxn(txn)}
+                              className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer"
+                              title="View Receipt"
+                            >
+                              <Receipt className="w-3.5 h-3.5" />
+                              <span className="whitespace-nowrap">View Receipt</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                    <th className="pl-6 pr-4 py-4 font-medium">Destination Account</th>
+                    <th className="px-4 py-4 font-medium">Amount</th>
+                    <th className="px-4 py-4 font-medium">Requested On</th>
+                    <th className="px-4 py-4 font-medium">Payout Status</th>
+                    <th className="px-4 py-4 text-right pr-6 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                  {filteredWithdrawals.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
+                        <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
+                        No payout requests found matching your filter
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredWithdrawals.slice((withdrawalPage - 1) * perPage, withdrawalPage * perPage).map((req) => (
+                      <tr key={req.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                        {/* 1. DESTINATION ACCOUNT */}
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3.5 min-w-[200px]">
+                            <div className="w-10 h-10 rounded-full bg-[#F5FAF6] border border-[#E1EFE5] flex items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-xs">
+                              <BankLogo bankName={req.bankName} size="xs" className="w-full h-full border-none shadow-none ring-0 p-0" />
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate">
+                                {req.bankName}
+                              </span>
+                              <span className="text-[12px] font-normal text-[#94A3B8] leading-tight mt-0.5">
+                                {req.accountNumber} • {toTitleCase(req.accountName)}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 2. AMOUNT */}
+                        <td className="px-4 py-4">
+                          <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                            {formatCurrency(req.amount)}
+                          </span>
+                        </td>
+
+                        {/* 3. REQUESTED ON */}
+                        <td className="px-4 py-4">
+                          {(() => {
+                            const { dateStr, timeStr } = formatRequestedDateTime(req.createdAt);
+                            return (
+                              <div className="flex flex-col">
+                                <span className="text-[14px] text-[#64748B] font-normal leading-snug">
+                                  {dateStr}
+                                </span>
+                                <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
+                                  {timeStr}
+                                </span>
+                              </div>
+                            );
+                          })()}
+                        </td>
+
+                        {/* 4. PAYOUT STATUS */}
+                        <td className="px-4 py-4">
+                          {req.status === "PENDING" || (req.status as string) === "PROCESSING" ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-700 uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                              PENDING
+                            </span>
+                          ) : req.status === "COMPLETED" || (req.status as string) === "PAID" || req.status === "APPROVED" ? (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#E8F5ED] text-[#009A60] uppercase">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
+                                PAID OUT
+                              </span>
+                              {req.reference && (
+                                <span className="text-[11px] font-normal text-[#94A3B8]">
+                                  Ref: {req.reference}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-rose-50 text-rose-600 uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                              REJECTED
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 5. ACTION */}
+                        <td className="px-4 py-4 text-right pr-6">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedWithdrawal(req)}
+                            className="h-9 px-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[14px] font-medium shadow-xs transition-colors cursor-pointer"
+                            title="View Details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Details</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* Table Footer with Pagination */}
+          <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+            <div className="text-[12px] text-[#64748B] font-normal">
+              Showing{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                {activeTab === "transactions"
+                  ? filteredRegistrations.length === 0
+                    ? "0"
+                    : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`
+                  : filteredWithdrawals.length === 0
+                    ? "0"
+                    : `${(withdrawalPage - 1) * perPage + 1}–${Math.min(withdrawalPage * perPage, filteredWithdrawals.length)}`}
+              </strong>{" "}
+              of <strong className="font-semibold text-[#0F172A]">{activeTab === "transactions" ? filteredRegistrations.length : filteredWithdrawals.length}</strong> {activeTab === "transactions" ? "transactions" : "payouts"}
+            </div>
+            {activeTab === "transactions" ? (
+              filteredRegistrations.length > perPage && (
+                <Pagination
+                  currentPage={page}
+                  totalPages={Math.ceil(filteredRegistrations.length / perPage)}
+                  onPageChange={setPage}
+                />
+              )
+            ) : (
+              filteredWithdrawals.length > perPage && (
+                <Pagination
+                  currentPage={withdrawalPage}
+                  totalPages={Math.ceil(filteredWithdrawals.length / perPage)}
+                  onPageChange={setWithdrawalPage}
+                />
+              )
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* MODAL: REQUEST WITHDRAWAL */}
+      {/* MODAL: REQUEST PAYOUT */}
       <Modal
         isOpen={isWithdrawModalOpen}
         onClose={() => !isSubmittingWithdrawal && setIsWithdrawModalOpen(false)}
@@ -1189,7 +1165,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
             <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0 shadow-2xs">
               <Banknote className="w-4.5 h-4.5 text-[#009A60]" />
             </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Request Payout Withdrawal</span>
+            <span className="text-lg font-bold text-gray-900 tracking-tight">Request Payout</span>
           </div>
         }
         className="max-w-md rounded-[28px] sm:rounded-[32px] overflow-hidden"
@@ -1213,14 +1189,14 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               onClick={() => setWithdrawAmount(availableBalance > 0 ? availableBalance.toLocaleString("en-US") : "0")}
               className="h-8 px-3.5 inline-flex items-center justify-center rounded-xl bg-[#009A60] text-white hover:bg-[#008250] transition-all text-[11px] font-bold uppercase tracking-wider shadow-xs active:scale-95 cursor-pointer"
             >
-              WITHDRAW MAX
+              PAYOUT MAX
             </button>
           </div>
 
           {/* Amount Field */}
           <div className="space-y-1.5">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700">
-              WITHDRAWAL AMOUNT <span className="text-[#009A60] font-bold">(N)</span> <span className="text-red-500">*</span>
+              PAYOUT AMOUNT <span className="text-[#009A60] font-bold">(N)</span> <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <input
@@ -1248,7 +1224,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
             )}
             {isAmountBelowMin && (
               <p className="text-xs text-red-600 mt-1.5 font-medium">
-                Minimum withdrawal amount is ₦20,000
+                Minimum payout amount is ₦20,000
               </p>
             )}
           </div>
@@ -1418,7 +1394,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
         <div className="space-y-4 text-left font-sans text-sm">
           <div className="flex items-start justify-between gap-4 pt-1 pb-1">
             <p className="text-xs text-slate-500 font-normal leading-relaxed max-w-[250px]">
-              Save up to 2 verified accounts for <span className="font-bold text-gray-900">1-click payout withdrawals</span>.
+              Save up to 2 verified accounts for <span className="font-bold text-gray-900">1-click payouts</span>.
             </p>
             <span className="text-[11px] font-bold px-3 py-1 bg-[#EAF7EE] text-[#009A60] rounded-full shrink-0 tracking-wider">
               {bankAccounts.length} / 2 ADDED
@@ -1718,7 +1694,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
               <Info className="w-3.5 h-3.5 stroke-[2.5]" />
             </div>
             <p className="text-xs text-[#1D4ED8] font-medium leading-relaxed">
-              <span className="font-bold">Security Notice:</span> New accounts undergo a 24–hour verification period before they can be used for withdrawals.
+              <span className="font-bold">Security Notice:</span> New accounts undergo a 24–hour verification period before they can be used for payouts.
             </p>
           </div>
 
@@ -1787,7 +1763,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
             <div className="bg-red-50/80 border border-red-200/80 rounded-2xl p-4 text-xs text-red-800 flex items-start gap-3">
               <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               <p className="font-normal leading-relaxed">
-                Are you sure you want to remove this payout bank account? Once removed, it will no longer be available for 1-click withdrawals until re-added.
+                Are you sure you want to remove this payout bank account? Once removed, it will no longer be available for 1-click payouts until re-added.
               </p>
             </div>
 
@@ -1845,8 +1821,8 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   selectedTxn.paymentStatus === "PAID"
                     ? "bg-[#EAF7EE] text-[#009A60]"
                     : selectedTxn.paymentStatus === "UNPAID"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-red-50 text-red-700 border border-red-200"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : "bg-red-50 text-red-700 border border-red-200"
                 )}
               >
                 <span
@@ -1855,8 +1831,8 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                     selectedTxn.paymentStatus === "PAID"
                       ? "bg-[#009A60]"
                       : selectedTxn.paymentStatus === "UNPAID"
-                      ? "bg-amber-500"
-                      : "bg-red-500"
+                        ? "bg-amber-500"
+                        : "bg-red-500"
                   )}
                 />
                 {selectedTxn.paymentStatus === "PAID" ? "PAID" : selectedTxn.paymentStatus === "UNPAID" ? "PENDING" : selectedTxn.paymentStatus}
@@ -1954,7 +1930,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
             <div className="w-9 h-9 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] shrink-0 shadow-2xs">
               <Receipt className="w-4 h-4 text-[#009A60]" />
             </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Withdrawal Request Audit</span>
+            <span className="text-lg font-bold text-gray-900 tracking-tight">Payout Request Audit</span>
           </div>
         }
         className="max-w-md rounded-[28px]"
@@ -1970,8 +1946,8 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" || (selectedWithdrawal.status as string) === "PAID"
                     ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
                     : selectedWithdrawal.status === "PENDING"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-red-50/80 text-red-600 border border-red-200"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : "bg-red-50/80 text-red-600 border border-red-200"
                 )}
               >
                 <span
@@ -1980,8 +1956,8 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                     selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" || (selectedWithdrawal.status as string) === "PAID"
                       ? "bg-[#009A60]"
                       : selectedWithdrawal.status === "PENDING"
-                      ? "bg-amber-500"
-                      : "bg-red-600"
+                        ? "bg-amber-500"
+                        : "bg-red-600"
                   )}
                 />
                 {selectedWithdrawal.status === "COMPLETED" || selectedWithdrawal.status === "APPROVED" ? "PAID OUT" : selectedWithdrawal.status}

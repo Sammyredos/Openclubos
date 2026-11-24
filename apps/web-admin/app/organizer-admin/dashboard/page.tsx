@@ -199,63 +199,63 @@ export default function OrganizerAdminDashboard() {
           {/* Stat 1: Total Users */}
           <div className="p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Total Users</span>
+              <span className="text-[13px] font-medium text-[#64748B]">Total Users</span>
               {stats?.membersGrowth?.startsWith('-') ? (
-                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
                   ▼ {stats.membersGrowth.replace('-', '')}
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
                   ▲ {stats?.membersGrowth || "0.0%"}
                 </span>
               )}
             </div>
-            <div className="text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]">
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">
               {formatNumber(stats?.totalMembers || 0)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-normal">Active Members</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Active Members</div>
           </div>
 
           {/* Stat 2: Active Tournaments */}
           <div className="p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Active Tournaments</span>
+              <span className="text-[13px] font-medium text-[#64748B]">Active Tournaments</span>
             </div>
-            <div className="text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]">
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">
               {formatNumber(stats?.activeTournaments || 0)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-normal">{stats?.ongoingTournaments || 0} ongoing</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats?.ongoingTournaments || 0} ongoing</div>
           </div>
 
           {/* Stat 3: Total Registrations */}
           <div className="p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Total Registrations</span>
+              <span className="text-[13px] font-medium text-[#64748B]">Total Registrations</span>
             </div>
-            <div className="text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]">
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">
               {formatNumber(stats?.paidRegistrations || 0)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-normal">{stats?.unpaidRegistrations || 0} pending</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats?.unpaidRegistrations || 0} pending</div>
           </div>
 
           {/* Stat 4: Wallet Balance & All Time Balance */}
           <div className="p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Wallet Balance</span>
+              <span className="text-[13px] font-medium text-[#64748B]">Wallet Balance</span>
               {stats?.revenueGrowth?.startsWith('-') ? (
-                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
                   ▼ {stats.revenueGrowth.replace('-', '')}
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
                   ▲ {stats?.revenueGrowth || "0.0%"}
                 </span>
               )}
             </div>
-            <div className="text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]">
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">
               ₦{formatNumber(wallet?.availableBalance ?? stats?.availableBalance ?? stats?.totalRevenue ?? 0)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-normal">
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">
               All Time: ₦{formatNumber(wallet?.totalRevenue ?? stats?.totalRevenue ?? 0)}
             </div>
           </div>
@@ -263,12 +263,12 @@ export default function OrganizerAdminDashboard() {
           {/* Stat 5: Pending Payments */}
           <div className="p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-[#64748B]">Pending Payments</span>
+              <span className="text-[13px] font-medium text-[#64748B]">Pending Payments</span>
             </div>
-            <div className="text-3xl font-extrabold tracking-tight mt-3 text-[#009A60]">
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">
               {formatNumber(stats?.unpaidRegistrations || 0)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-normal">{stats?.unpaidAmount != null ? `₦${formatNumber(stats.unpaidAmount)}` : "₦0"}</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats?.unpaidAmount != null ? `₦${formatNumber(stats.unpaidAmount)}` : "₦0"}</div>
           </div>
         </div>
       </div>
@@ -277,8 +277,8 @@ export default function OrganizerAdminDashboard() {
         {/* Toolbar Header Area */}
         <div className="p-6 border-b border-[#E1EFE5]/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-extrabold tracking-tight text-[#0F172A]">Tournaments</h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <h2 className="text-[16px] font-semibold text-[#0F172A]">Tournaments</h2>
+            <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
               Create new events and manage the ones already running.
             </p>
           </div>
@@ -292,10 +292,10 @@ export default function OrganizerAdminDashboard() {
                     type="button"
                     onClick={() => setTournamentFilter(tab)}
                     className={cn(
-                      "px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                      "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                       isSelected
-                        ? "bg-white text-[#009A60] shadow-xs"
-                        : "text-[#64748B] hover:text-[#0F172A]"
+                        ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                        : "text-[#475569] font-medium hover:text-[#0F172A]"
                     )}
                   >
                     {tab}
@@ -305,7 +305,7 @@ export default function OrganizerAdminDashboard() {
             </div>
             <Link
               href="/organizer-admin/tournaments/create"
-              className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors no-underline"
+              className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors no-underline"
             >
               <Plus className="w-4 h-4 stroke-[2.2]" />
               <span>Create Tournament</span>
@@ -317,14 +317,14 @@ export default function OrganizerAdminDashboard() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left border-collapse text-sm whitespace-nowrap">
             <thead>
-              <tr className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-widest bg-[#FAFCFB] border-b border-[#E1EFE5]/60">
-                <th className="px-6 py-4 font-bold">Tournament</th>
-                <th className="px-6 py-4 font-bold">Organizer</th>
-                <th className="px-6 py-4 font-bold">Dates</th>
-                <th className="px-6 py-4 font-bold">Players</th>
-                <th className="px-6 py-4 font-bold">Status</th>
-                <th className="px-6 py-4 font-bold">Entry Fee</th>
-                <th className="px-6 py-4 font-bold text-right">Manage</th>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/60">
+                <th className="px-6 py-4 font-medium">Tournament</th>
+                <th className="px-6 py-4 font-medium">Organizer</th>
+                <th className="px-6 py-4 font-medium">Dates</th>
+                <th className="px-6 py-4 font-medium">Players</th>
+                <th className="px-6 py-4 font-medium">Status</th>
+                <th className="px-6 py-4 font-medium">Entry Fee</th>
+                <th className="px-6 py-4 font-medium text-right">Manage</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E1EFE5]/60 text-sm">
@@ -385,15 +385,15 @@ export default function OrganizerAdminDashboard() {
                           ) : t.club?.logo ? (
                             <img src={t.club.logo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs" />
                           ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-bold text-xs shadow-xs">
+                            <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-xs shadow-xs">
                               {t.name.split(" ").map(w => w[0]).join("").substring(0, 2).toUpperCase() || "OC"}
                             </div>
                           )}
                           <div className="flex flex-col min-w-0">
-                            <span className="font-bold text-[#0F172A] leading-snug truncate" title={t.name}>
+                            <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate" title={t.name}>
                               {t.name}
                             </span>
-                            <span className="text-[11px] text-[#94A3B8] mt-0.5 truncate" title={courseName}>
+                            <span className="text-[12px] font-normal text-[#94A3B8] mt-0.5 truncate" title={courseName}>
                               {courseName}
                             </span>
                           </div>
@@ -406,15 +406,15 @@ export default function OrganizerAdminDashboard() {
                           {t.club?.logo ? (
                             <img src={t.club.logo} alt={orgName} className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[#E1EFE5]" />
                           ) : (
-                            <div className="w-8 h-8 rounded-lg bg-[#E8F5ED] text-[#009A60] text-[10px] font-extrabold flex items-center justify-center shrink-0 uppercase">
+                            <div className="w-8 h-8 rounded-lg bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold flex items-center justify-center shrink-0 uppercase">
                               {orgInitials}
                             </div>
                           )}
                           <div className="flex flex-col min-w-0 gap-1">
-                            <span className="font-semibold text-[#0F172A] text-[13px] leading-snug truncate" title={orgName}>
+                            <span className="font-medium text-[#0F172A] text-[14px] leading-snug truncate" title={orgName}>
                               {orgName}
                             </span>
-                            <div className="inline-flex items-center w-fit px-2 py-0.5 rounded-md border border-[#E1EFE5] bg-[#E8F5ED] text-[#009A60] gap-1 text-[10px] font-bold uppercase tracking-wide">
+                            <div className="inline-flex items-center w-fit px-2 py-0.5 rounded-md border border-[#E1EFE5] bg-[#E8F5ED] text-[#009A60] gap-1 text-[10px] font-semibold uppercase">
                               <Globe className="w-3 h-3 flex-shrink-0" />
                               <span>{t.visibility || "PUBLIC"}</span>
                             </div>
@@ -424,7 +424,7 @@ export default function OrganizerAdminDashboard() {
 
                       {/* Dates */}
                       <td className="px-6 py-4">
-                        <span className="text-[13px] font-semibold text-[#64748B] whitespace-nowrap">
+                        <span className="text-[14px] font-normal text-[#64748B] whitespace-nowrap">
                           {dateDisplay}
                         </span>
                       </td>
@@ -432,10 +432,10 @@ export default function OrganizerAdminDashboard() {
                       {/* Players */}
                       <td className="px-6 py-4">
                         <div className="flex flex-col items-start min-w-0">
-                          <span className="font-bold text-[#0F172A] leading-snug">
+                          <span className="text-[15px] font-semibold text-[#0F172A] leading-snug">
                             {registeredCount}{maxCap}
                           </span>
-                          <span className="text-[11px] text-[#94A3B8] mt-0.5">
+                          <span className="text-[12px] font-normal text-[#94A3B8] mt-0.5">
                             Registered
                           </span>
                         </div>
@@ -444,7 +444,7 @@ export default function OrganizerAdminDashboard() {
                       {/* Status */}
                       <td className="px-6 py-4">
                         <span className={cn(
-                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
+                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase",
                           isUpcoming
                             ? "bg-sky-50 text-sky-700"
                             : isOngoing
@@ -473,7 +473,7 @@ export default function OrganizerAdminDashboard() {
 
                       {/* Entry Fee */}
                       <td className="px-6 py-4">
-                        <span className="font-bold text-[#0F172A] whitespace-nowrap">
+                        <span className="text-[15px] font-semibold text-[#0F172A] whitespace-nowrap">
                           {formatTournamentFee(t.entryFee, t.currency, { requiresPayment: t.requiresPayment })}
                         </span>
                       </td>
@@ -481,7 +481,7 @@ export default function OrganizerAdminDashboard() {
                       {/* Manage */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <div className="inline-flex rounded-xl overflow-hidden bg-[#009A60] hover:bg-[#008754] text-white text-xs font-bold transition-colors shadow-xs whitespace-nowrap">
+                          <div className="inline-flex rounded-xl overflow-hidden bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-colors shadow-xs whitespace-nowrap">
                             <Link
                               href={`/organizer-admin/tournaments/${t.id}`}
                               className="px-3.5 py-2 flex items-center gap-2 hover:bg-black/10 transition-colors text-white no-underline cursor-pointer"
@@ -553,12 +553,12 @@ export default function OrganizerAdminDashboard() {
 
         {/* Footer Bar */}
         <div className="px-6 py-4 border-t border-[#E1EFE5]/70 bg-[#FAFCFB] flex items-center justify-between">
-          <p className="text-xs text-[#64748B]">
-            Showing <strong className="font-bold text-[#0F172A]">{Math.min(filteredTournaments.length, 3)}</strong> of <strong className="font-bold text-[#0F172A]">{filteredTournaments.length}</strong> tournaments
+          <p className="text-[12px] font-normal text-[#64748B]">
+            Showing <strong className="font-semibold text-[#0F172A]">{Math.min(filteredTournaments.length, 3)}</strong> of <strong className="font-semibold text-[#0F172A]">{filteredTournaments.length}</strong> tournaments
           </p>
           <Link
             href="/organizer-admin/tournaments"
-            className="px-4 py-2 rounded-xl border border-[#E1EFE5] bg-white text-xs font-bold text-[#009A60] hover:bg-[#E8F5ED] no-underline transition-colors"
+            className="px-4 py-2 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#009A60] hover:bg-[#E8F5ED] no-underline transition-colors"
           >
             View More
           </Link>
@@ -716,8 +716,8 @@ export default function OrganizerAdminDashboard() {
           <div className="min-w-[500px] relative font-sans w-full flex flex-col h-full">
             <div className="w-full flex justify-between items-start mb-6">
               <div>
-                <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">Organizer Revenue Trends</h3>
-                <p className="text-[11px] text-[#94A3B8] font-normal mt-0.5">Monthly revenue, this year</p>
+                <h3 className="text-[16px] font-semibold text-[#0F172A]">Organizer Revenue Trends</h3>
+                <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Monthly revenue, this year</p>
               </div>
               <div className="inline-flex items-center gap-1 bg-[#F4F7F5] border border-[#E1EFE5] rounded-xl p-1">
                 {["This Month", "This Year", "Last Year"].map((range) => (
@@ -726,10 +726,10 @@ export default function OrganizerAdminDashboard() {
                     type="button"
                     onClick={() => setRevenueRange(range)}
                     className={cn(
-                      "px-3 py-1.5 text-xs font-bold transition-all rounded-lg cursor-pointer",
+                      "px-3 py-1.5 text-[14px] transition-all rounded-lg cursor-pointer",
                       revenueRange === range
-                        ? "bg-white text-[#009A60] shadow-xs"
-                        : "text-[#64748B] hover:text-[#0F172A]"
+                        ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                        : "text-[#475569] font-medium hover:text-[#0F172A]"
                     )}
                   >
                     {range}
@@ -797,8 +797,8 @@ export default function OrganizerAdminDashboard() {
         {/* Revenue by Organizer Card (4 Cols) */}
         <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs flex flex-col w-full font-sans xl:col-span-4">
           <div className="mb-6">
-            <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">Revenue by Organizer</h3>
-            <p className="text-[11px] text-[#94A3B8] font-normal mt-0.5">Top organizers this year</p>
+            <h3 className="text-[16px] font-semibold text-[#0F172A]">Revenue by Organizer</h3>
+            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Top organizers this year</p>
           </div>
 
           <div className="flex flex-col gap-5 flex-1 justify-center">
@@ -824,23 +824,23 @@ export default function OrganizerAdminDashboard() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs",
+                        "w-10 h-10 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 shadow-2xs",
                         avatarColors[i % avatarColors.length]
                       )}
                     >
                       {initials}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 truncate">
+                      <div className="text-[15px] font-medium text-[#0F172A] truncate">
                         {name}
                       </div>
-                      <div className="text-xs text-slate-400 font-normal mt-0.5">
+                      <div className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
                         1 tournament
                       </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-bold text-slate-900">
+                    <div className="text-[15px] font-semibold text-[#0F172A]">
                       ₦{formatNumber(t.entryFee ? t.entryFee * (t._count?.registrations ?? 1) : 1198500)}
                     </div>
                   </div>
@@ -855,10 +855,10 @@ export default function OrganizerAdminDashboard() {
       <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs w-full font-sans">
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
-            <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">System Health</h3>
-            <p className="text-[11px] text-[#94A3B8] font-normal mt-0.5">All services running normally</p>
+            <h3 className="text-[16px] font-semibold text-[#0F172A]">System Health</h3>
+            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">All services running normally</p>
           </div>
-          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-bold uppercase tracking-wide">
+          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold uppercase">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#009A60] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#009A60]"></span>
@@ -869,31 +869,31 @@ export default function OrganizerAdminDashboard() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-[#94A3B8]">Core API</span>
+            <span className="text-[12px] font-normal text-[#94A3B8]">Core API</span>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-sm font-bold text-[#0F172A]">Operational</span>
+              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-[#94A3B8]">PostgreSQL</span>
+            <span className="text-[12px] font-normal text-[#94A3B8]">PostgreSQL</span>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-sm font-bold text-[#0F172A]">Operational</span>
+              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-[#94A3B8]">Average latency</span>
-            <div className="text-sm font-bold text-[#0F172A]">
+            <span className="text-[12px] font-normal text-[#94A3B8]">Average latency</span>
+            <div className="text-[15px] font-semibold text-[#0F172A]">
               818 ms
             </div>
           </div>
 
           <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold text-[#94A3B8]">Uptime (30d)</span>
-            <div className="text-sm font-bold text-[#0F172A]">
+            <span className="text-[12px] font-normal text-[#94A3B8]">Uptime (30d)</span>
+            <div className="text-[15px] font-semibold text-[#0F172A]">
               99.99%
             </div>
           </div>

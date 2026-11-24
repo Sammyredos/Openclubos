@@ -153,73 +153,79 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
-      {/* Primary KPI Stat Banner (Dashboard-style unified card with dividers) */}
-      <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto overflow-y-hidden -mt-2">
-        <div className="flex items-center justify-between px-12 py-8 min-w-[1000px]">
+      {/* Primary KPI Stat Banner (SuperAdmin Dashboard-style unified card with dividers) */}
+      <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
           {/* Stat 1: Total Tournaments */}
-          <div className="flex flex-col gap-3.5 flex-1">
-            <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-semibold">Total Tournaments</div>
-              <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
-                  <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                </svg>
-                <div className="text-openclub-700 text-xs font-semibold">{kpis?.tournamentsGrowth || "0%"}</div>
-              </div>
+          <div className="p-5 flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-[#64748B]">Total Tournaments</span>
+              {kpis?.tournamentsGrowth?.startsWith('-') ? (
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
+                  ▼ {kpis.tournamentsGrowth.replace('-', '')}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ {kpis?.tournamentsGrowth || "0%"}
+                </span>
+              )}
             </div>
-            <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalTournaments ?? 0)}</div>
-            <div className="text-zinc-500 text-sm font-normal">Active & Scheduled</div>
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(kpis?.totalTournaments ?? 0)}</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Active & Scheduled</div>
           </div>
-
-          <div className="w-px h-28 bg-[oklch(0.94_0.02_154.09)]" />
 
           {/* Stat 2: Total Players */}
-          <div className="flex flex-col gap-3.5 flex-1 pl-8">
-            <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-semibold">Total Players</div>
-              <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
-                  <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                </svg>
-                <div className="text-openclub-700 text-xs font-semibold">{kpis?.playersGrowth || "0%"}</div>
-              </div>
+          <div className="p-5 flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-[#64748B]">Total Players</span>
+              {kpis?.playersGrowth?.startsWith('-') ? (
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
+                  ▼ {kpis.playersGrowth.replace('-', '')}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ {kpis?.playersGrowth || "0%"}
+                </span>
+              )}
             </div>
-            <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalPlayers ?? 0)}</div>
-            <div className="text-zinc-500 text-sm font-normal">Registered Golfers</div>
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(kpis?.totalPlayers ?? 0)}</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Registered Golfers</div>
           </div>
-
-          <div className="w-px h-28 bg-slate-200" />
 
           {/* Stat 3: Total Registrations */}
-          <div className="flex flex-col gap-3.5 flex-1 pl-8">
-            <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-semibold">Total Registrations</div>
-              <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
-                  <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                </svg>
-                <div className="text-openclub-700 text-xs font-semibold">{kpis?.registrationsGrowth || "0%"}</div>
-              </div>
+          <div className="p-5 flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-[#64748B]">Total Registrations</span>
+              {kpis?.registrationsGrowth?.startsWith('-') ? (
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
+                  ▼ {kpis.registrationsGrowth.replace('-', '')}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ {kpis?.registrationsGrowth || "0%"}
+                </span>
+              )}
             </div>
-            <div className="text-[#15803D] text-3xl font-bold">{formatNumber(kpis?.totalRegistrations ?? 0)}</div>
-            <div className="text-zinc-500 text-sm font-normal">Tournament Entries</div>
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(kpis?.totalRegistrations ?? 0)}</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Tournament Entries</div>
           </div>
 
-          <div className="w-px h-28 bg-slate-200" />
-
           {/* Stat 4: Total Revenue */}
-          <div className="flex flex-col gap-3.5 flex-1 pl-8">
-            <div className="flex items-center gap-3.5">
-              <div className="text-zinc-700 text-base font-semibold">Total Revenue</div>
-              <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-openclub-700">
-                  <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                </svg>
-                <div className="text-openclub-700 text-xs font-semibold">{kpis?.revenueGrowth || "0%"}</div>
-              </div>
+          <div className="p-5 flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-[#64748B]">Total Revenue</span>
+              {kpis?.revenueGrowth?.startsWith('-') ? (
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold">
+                  ▼ {kpis.revenueGrowth.replace('-', '')}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ {kpis?.revenueGrowth || "0%"}
+                </span>
+              )}
             </div>
-            <div className="text-[#15803D] text-3xl font-bold">₦{formatNumber(kpis?.totalRevenue ?? 0)}</div>
-            <div className="text-zinc-500 text-sm font-normal">Paid Entry Fees</div>
+            <div className="text-3xl font-semibold mt-3 text-[#009A60]">₦{formatNumber(kpis?.totalRevenue ?? 0)}</div>
+            <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Paid Entry Fees</div>
           </div>
         </div>
       </div>
@@ -808,11 +814,11 @@ function AnalyticsSkeleton() {
         </div>
       </div>
 
-      <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] p-8">
-        <div className="grid grid-cols-4 gap-8">
+      <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="space-y-3">
-              <Skeleton className="h-4 w-32" />
+            <div key={i} className="p-5 flex flex-col space-y-3">
+              <Skeleton className="h-3.5 w-32" />
               <Skeleton className="h-8 w-24" />
               <Skeleton className="h-3 w-28" />
             </div>

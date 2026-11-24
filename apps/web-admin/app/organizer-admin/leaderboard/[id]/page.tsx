@@ -324,7 +324,7 @@ function ViewTournamentPageInner() {
     try {
       setIsSubmittingInvite(true);
       const { invitePlayerToTournament } = await import("@/lib/api/registrations");
-      
+
       const results = await Promise.allSettled(
         finalEmails.map(email => invitePlayerToTournament({
           tournamentId: selectedTournament.id!,
@@ -1234,7 +1234,7 @@ function ViewTournamentPageInner() {
       try {
         const data = await getGroupings(tournamentId, selectedDay || 1);
         setGroupingsData(data);
-      } catch (err) {}
+      } catch (err) { }
     }
     setIsRemovePlayerModalOpen(true);
   };
@@ -1384,76 +1384,76 @@ function ViewTournamentPageInner() {
 
         {/* Main Layout Grid Skeleton */}
         <div className="flex-1 min-w-0 space-y-6">
-            <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden min-h-[600px] p-6 sm:p-8 space-y-6">
-              {/* Tab Header & Action Bar Skeleton */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e1efe5] pb-4">
-                <div className="space-y-1.5">
-                  <Skeleton className="h-5 w-48 rounded-md" />
-                  <Skeleton className="h-4 w-72 rounded-md" />
-                </div>
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-9 w-32 rounded-md" />
-                  <Skeleton className="h-9 w-36 rounded-md" />
-                </div>
+          <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden min-h-[600px] p-6 sm:p-8 space-y-6">
+            {/* Tab Header & Action Bar Skeleton */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e1efe5] pb-4">
+              <div className="space-y-1.5">
+                <Skeleton className="h-5 w-48 rounded-md" />
+                <Skeleton className="h-4 w-72 rounded-md" />
               </div>
-
-              {/* Tab Filters Bar Skeleton */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="relative flex-1">
-                  <Skeleton className="h-11 w-full rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
-                </div>
-                <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
-                <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-9 w-32 rounded-md" />
+                <Skeleton className="h-9 w-36 rounded-md" />
               </div>
+            </div>
 
-              {/* Tab Table Content Skeleton */}
-              <div className="border border-[#e1efe5] rounded-xl overflow-hidden bg-white">
-                <div className="bg-[#f5faf6] border-b border-[#e1efe5] p-4 flex items-center justify-between">
-                  <Skeleton className="h-4 w-24 rounded" />
-                  <Skeleton className="h-4 w-32 rounded" />
-                  <Skeleton className="h-4 w-20 rounded" />
-                  <Skeleton className="h-4 w-28 rounded" />
-                  <Skeleton className="h-4 w-16 rounded" />
-                </div>
-                <div className="divide-y divide-[#e1efe5]">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="flex items-center justify-between p-4">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-4 w-36 rounded" />
-                          <Skeleton className="h-3 w-48 rounded" />
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 hidden sm:flex">
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                      </div>
-                      <div className="hidden md:flex items-center gap-2">
-                        <Skeleton className="h-5 w-14 rounded-lg" />
-                        <Skeleton className="h-5 w-16 rounded-lg" />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Skeleton className="h-8 w-24 rounded-lg" />
-                        <Skeleton className="h-8 w-8 rounded-lg" />
+            {/* Tab Filters Bar Skeleton */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="relative flex-1">
+                <Skeleton className="h-11 w-full rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
+              </div>
+              <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
+              <Skeleton className="h-11 w-[150px] rounded-lg bg-[#f5faf6] border border-[#e1efe5]" />
+            </div>
+
+            {/* Tab Table Content Skeleton */}
+            <div className="border border-[#e1efe5] rounded-xl overflow-hidden bg-white">
+              <div className="bg-[#f5faf6] border-b border-[#e1efe5] p-4 flex items-center justify-between">
+                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="h-4 w-32 rounded" />
+                <Skeleton className="h-4 w-20 rounded" />
+                <Skeleton className="h-4 w-28 rounded" />
+                <Skeleton className="h-4 w-16 rounded" />
+              </div>
+              <div className="divide-y divide-[#e1efe5]">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-36 rounded" />
+                        <Skeleton className="h-3 w-48 rounded" />
                       </div>
                     </div>
-                  ))}
-                </div>
+                    <div className="flex items-center gap-2 hidden sm:flex">
+                      <Skeleton className="h-5 w-16 rounded-lg" />
+                      <Skeleton className="h-5 w-16 rounded-lg" />
+                    </div>
+                    <div className="hidden md:flex items-center gap-2">
+                      <Skeleton className="h-5 w-14 rounded-lg" />
+                      <Skeleton className="h-5 w-16 rounded-lg" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-8 w-24 rounded-lg" />
+                      <Skeleton className="h-8 w-8 rounded-lg" />
+                    </div>
+                  </div>
+                ))}
               </div>
+            </div>
 
-              {/* Tab Footer Pagination Skeleton */}
-              <div className="pt-2 flex items-center justify-between gap-4">
-                <Skeleton className="h-4 w-48 rounded" />
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-8 w-8 rounded" />
-                  <Skeleton className="h-8 w-8 rounded" />
-                  <Skeleton className="h-8 w-8 rounded" />
-                </div>
+            {/* Tab Footer Pagination Skeleton */}
+            <div className="pt-2 flex items-center justify-between gap-4">
+              <Skeleton className="h-4 w-48 rounded" />
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-8 w-8 rounded" />
+                <Skeleton className="h-8 w-8 rounded" />
+                <Skeleton className="h-8 w-8 rounded" />
               </div>
             </div>
           </div>
         </div>
+      </div>
     );
   }
 
@@ -1535,74 +1535,74 @@ function ViewTournamentPageInner() {
       </div>
 
       {/* Main Layout Grid */}        {/* Right Column - Active Panel */}
-        <div className="flex-1 min-w-0 space-y-6">
-          {/* Status Alert Banners */}
-          {selectedTournament.statusKey === "CANCELLED" && (
-            <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-center gap-4 text-red-700">
-              <Ban className="w-5 h-5 flex-shrink-0" />
-              <div>
-                <p className="text-[16px] font-normal">Tournament Cancelled</p>
-                <p className="text-[12px] text-red-650/80 font-normal">This tournament has been cancelled and modifications are locked.</p>
-              </div>
+      <div className="flex-1 min-w-0 space-y-6">
+        {/* Status Alert Banners */}
+        {selectedTournament.statusKey === "CANCELLED" && (
+          <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-center gap-4 text-red-700">
+            <Ban className="w-5 h-5 flex-shrink-0" />
+            <div>
+              <p className="text-[16px] font-normal">Tournament Cancelled</p>
+              <p className="text-[12px] text-red-650/80 font-normal">This tournament has been cancelled and modifications are locked.</p>
             </div>
-          )}
-          {selectedTournament.statusKey === "COMPLETED" && (
-            <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-center gap-4 text-emerald-700">
-              <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-              <div>
-                <p className="text-[16px] font-normal">Tournament Completed</p>
-                <p className="text-[12px] text-emerald-650/80 font-normal">This tournament has concluded and is read-only.</p>
-              </div>
+          </div>
+        )}
+        {selectedTournament.statusKey === "COMPLETED" && (
+          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-center gap-4 text-emerald-700">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <div>
+              <p className="text-[16px] font-normal">Tournament Completed</p>
+              <p className="text-[12px] text-emerald-650/80 font-normal">This tournament has concluded and is read-only.</p>
             </div>
-          )}
+          </div>
+        )}
 
-          <div className="rounded-xl border-none bg-white shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden min-h-[600px] p-6 sm:p-8">
-            {/* TABS 5: Leaderboard */}
-            {activeTab === "leaderboard" && (
-              <div className="space-y-6 animate-in fade-in duration-500">
-                
+        <div className="rounded-xl border-none bg-white shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden min-h-[600px] p-6 sm:p-8">
+          {/* TABS 5: Leaderboard */}
+          {activeTab === "leaderboard" && (
+            <div className="space-y-6 animate-in fade-in duration-500">
 
-                {isCutPending && (
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pt-4 shadow-sm animate-in slide-in-from-top-2">
-                    <div className="flex gap-4">
-                      <div className="bg-white p-2 rounded-full shadow-sm border border-red-100 h-fit">
-                        <AlertTriangle className="w-6 h-6 text-red-500" />
-                      </div>
-                      <div>
-                        <h4 className="text-red-900 font-normal text-[14px]">Tournament Cut-Off Required</h4>
-                        <p className="text-red-700 text-[13px] mt-1 font-normal max-w-2xl">
-                          A cut is configured after Round {selectedTournament?.cutAfterRound}. Once all scores for this round are finalized and verified, please apply the cut to generate the advancing players' list.
-                        </p>
-                      </div>
+
+              {isCutPending && (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pt-4 shadow-sm animate-in slide-in-from-top-2">
+                  <div className="flex gap-4">
+                    <div className="bg-white p-2 rounded-full shadow-sm border border-red-100 h-fit">
+                      <AlertTriangle className="w-6 h-6 text-red-500" />
                     </div>
-                    <Button
-                      onClick={() => setShowCutModal(true)}
-                      disabled={applyingCut}
-                      className="bg-red-600 hover:bg-red-700 text-white rounded-xl h-11 px-6 text-[14px] font-normal shadow-sm transition-colors border border-red-700/20 whitespace-nowrap"
-                    >
-                      {applyingCut ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" /><line x1="9" y1="17" x2="15" y2="17" /><line x1="9" y1="13" x2="15" y2="13" /></svg>}
-                      Apply Cut-Off
-                    </Button>
+                    <div>
+                      <h4 className="text-red-900 font-normal text-[14px]">Tournament Cut-Off Required</h4>
+                      <p className="text-red-700 text-[13px] mt-1 font-normal max-w-2xl">
+                        A cut is configured after Round {selectedTournament?.cutAfterRound}. Once all scores for this round are finalized and verified, please apply the cut to generate the advancing players' list.
+                      </p>
+                    </div>
                   </div>
-                )}
+                  <Button
+                    onClick={() => setShowCutModal(true)}
+                    disabled={applyingCut}
+                    className="bg-red-600 hover:bg-red-700 text-white rounded-xl h-11 px-6 text-[14px] font-normal shadow-sm transition-colors border border-red-700/20 whitespace-nowrap"
+                  >
+                    {applyingCut ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" /><line x1="9" y1="17" x2="15" y2="17" /><line x1="9" y1="13" x2="15" y2="13" /></svg>}
+                    Apply Cut-Off
+                  </Button>
+                </div>
+              )}
 
-                <div className="space-y-4 pt-2">
-                  <div className="space-y-1">
-                    <h3 className="text-[17px] font-normal text-gray-900 flex items-center gap-2">
-                      Live Standings
-                      <span className="text-[11px] font-medium bg-emerald-50 text-openclub-800 px-2.5 py-0.5 rounded-lg border border-emerald-100 uppercase">
-                        Live
-                      </span>
-                    </h3>
-                    <p className="text-[13px] text-gray-500 font-normal">Real-time ranking based on all played holes.</p>
-                  </div>
-
+              <div className="space-y-4 pt-2">
+                <div className="space-y-1">
+                  <h3 className="text-[17px] font-normal text-gray-900 flex items-center gap-2">
+                    Live Standings
+                    <span className="text-[11px] font-medium bg-emerald-50 text-openclub-800 px-2.5 py-0.5 rounded-lg border border-emerald-100 uppercase">
+                      Live
+                    </span>
+                  </h3>
+                  <p className="text-[13px] text-gray-500 font-normal">Real-time ranking based on all played holes.</p>
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#e1efe5] overflow-hidden">
-                  <div className="p-5 border-b border-[#e1efe5] bg-background/50">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="relative flex-1">
+              </div>
+
+              <div className="bg-white rounded-xl border border-[#e1efe5] overflow-hidden">
+                <div className="p-5 border-b border-[#e1efe5] bg-background/50">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="relative flex-1">
                       <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
                       <Input
                         placeholder="Type player name or email to search..."
@@ -1661,8 +1661,8 @@ function ViewTournamentPageInner() {
                         </div>
                       )}
                     </div>
-                    </div>
                   </div>
+                </div>
 
                 {leaderboardLoading ? (
                   <div className="overflow-hidden">
@@ -1946,11 +1946,11 @@ function ViewTournamentPageInner() {
                   }
                   return null;
                 })()}
-                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
+      </div>
 
       {/* Helper Modals */}
       <Modal
@@ -2141,13 +2141,12 @@ function ViewTournamentPageInner() {
         }
       >
         <div className="flex flex-col items-center text-center py-4">
-          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${
-            (selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
-              ? "bg-amber-50 text-amber-500 border border-amber-100"
-              : assignedFlight
+          <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-6 ${(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
+            ? "bg-amber-50 text-amber-500 border border-amber-100"
+            : assignedFlight
               ? "bg-amber-50 text-amber-600 border border-amber-200"
               : "bg-red-50 text-red-500 border border-red-100"
-          }`}>
+            }`}>
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
               <Ban className="h-10 w-10 text-amber-500" />
             ) : assignedFlight ? (
@@ -2160,8 +2159,8 @@ function ViewTournamentPageInner() {
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0))
               ? "Cannot Remove Player"
               : assignedFlight
-              ? `Player Assigned to ${assignedFlight.name}`
-              : "Remove Player?"}
+                ? `Player Assigned to ${assignedFlight.name}`
+                : "Remove Player?"}
           </h4>
           <p className="text-sm text-gray-600 max-w-sm">
             {(selectedTournament?.status === "ONGOING" || selectedTournament?.status === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
@@ -2556,7 +2555,7 @@ function ViewTournamentPageInner() {
           <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-amber-50 text-amber-500 border border-amber-100">
             <Lock className="h-10 w-10" />
           </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not locked</h4>
+          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Day {selectedDay > 1 ? selectedDay - 1 : 1} is not Locked</h4>
           <p className="text-gray-500 max-w-sm">
             You must <span className="font-normal text-gray-700 capitalize">finalize</span> and <span className="font-normal text-gray-700 uppercase">irreversibly lock</span> groupings for Day {selectedDay > 1 ? selectedDay - 1 : 1} before generating Day {selectedDay} groupings.
           </p>
@@ -2638,7 +2637,7 @@ function ViewTournamentPageInner() {
           </div>
           <h4 className="text-[14px] font-normal text-gray-900 mb-2">Incomplete Day {selectedDay > 1 ? selectedDay - 1 : 1}</h4>
           <p className="text-gray-500 max-w-sm">
-            All players for Day {selectedDay > 1 ? selectedDay - 1 : 1} have not been grouped yet. You <span className="font-normal text-gray-700 uppercase">cannot lock</span> Day {selectedDay > 1 ? selectedDay - 1 : 1} or <span className="font-normal text-gray-700 uppercase">generate</span> Day {selectedDay} groupings until all players are assigned a tee time.
+            All players for Day {selectedDay > 1 ? selectedDay - 1 : 1} have not been grouped yet. You <span className="font-normal text-gray-700 uppercase">cannot lock</span> Day {selectedDay > 1 ? selectedDay - 1 : 1} or <span className="font-normal text-gray-700 uppercase">generate</span> Day {selectedDay} groupings until all players are assigned a Flight and Tee time.
           </p>
         </div>
       </Modal>

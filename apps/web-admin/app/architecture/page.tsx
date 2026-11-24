@@ -104,7 +104,7 @@ const INSPECTION_DATA: Record<string, ComponentInfo> = {
     extra: "Emits via FriendsGateway with room deduplication",
   },
   finance: {
-    title: "Subscriptions, Entries & Withdrawals",
+    title: "Subscriptions, Entries & Payouts",
     badge: "Backend Module",
     tier: "NestJS Domain",
     ports: "Internal (:3001)",
@@ -189,7 +189,7 @@ const INSPECTION_DATA: Record<string, ComponentInfo> = {
     tier: "Fintech Gateways",
     ports: "HTTPS REST / Webhooks",
     tech: "Paystack Gateway & Direct Bank APIs",
-    desc: "Handles golfer debit card charges for tournament entries and coordinates automated disbursements for organizer withdrawals.",
+    desc: "Handles golfer debit card charges for tournament entries and coordinates automated disbursements for organizer payouts.",
     path: "apps/backend/src/modules/withdrawals",
     extra: "Secured with webhook signature verification",
   },
@@ -503,7 +503,7 @@ export default function ArchitecturePage() {
                     } ${isHighlighted("finance") ? "opacity-100" : "opacity-30 grayscale"}`}
                   >
                     <div className="text-xs font-bold text-[#0F172A]">Finance & Payouts</div>
-                    <div className="text-[11px] text-slate-500">Entry & Withdrawals</div>
+                    <div className="text-[11px] text-slate-500">Entry & Payouts</div>
                   </div>
                 </div>
               </div>

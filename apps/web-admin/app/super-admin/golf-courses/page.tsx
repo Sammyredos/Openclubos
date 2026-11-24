@@ -40,7 +40,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -221,98 +221,84 @@ export default function SuperAdminGolfCoursesPage() {
 
   return (
     <div className="space-y-6 w-full max-w-full pb-10 font-sans">
-      {/* Reverted Stat Cards Strip */}
+      {/* Stat Cards Strip */}
       {loading ? (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-            {[1, 2, 3, 4, 5].map((i, idx) => (
-              <div key={i} className="flex items-center gap-12 flex-1">
-                <div className="flex flex-col justify-start items-start gap-3.5 w-full">
-                  <div className="flex justify-start items-center gap-3.5">
-                    <Skeleton className="h-[22px] w-32" />
-                    {i === 2 && <Skeleton className="h-6 w-24 rounded-lg" />}
-                  </div>
-                  <Skeleton className="h-9 w-16" />
-                  <Skeleton className="h-5 w-24" />
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3.5 w-28" />
+                  {(i === 2 || i === 3) && <Skeleton className="h-4 w-16 rounded-md" />}
                 </div>
-                {idx < 4 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-24" />
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
             {/* Stat 1: Total Courses */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Total Courses</div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Total Courses</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.totalCourses ?? totalCourses}</div>
-              <div className="text-zinc-500 text-sm font-normal">All Time</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats?.totalCourses ?? totalCourses)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200" />
 
             {/* Stat 2: Active Courses */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Active Courses</div>
-                <div className="px-2 py-1 bg-emerald-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <TrendingUp className="w-3.5 h-3.5 text-[#15803D]" />
-                  <div className="text-[#15803D] text-xs font-medium">{stats && stats.totalCourses > 0 ? Math.round((stats.activeCourses / stats.totalCourses) * 100) : 0}% of total</div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Active Courses</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  ▲ {stats && stats.totalCourses > 0 ? Math.round((stats.activeCourses / stats.totalCourses) * 100) : 0}% of total
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.activeCourses ?? 0}</div>
-              <div className="text-zinc-500 text-sm font-normal">Active</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats?.activeCourses ?? 0)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Active</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200" />
 
             {/* Stat 3: Inactive Courses */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Inactive Courses</div>
-                <div className="px-2 py-1 bg-red-50 rounded-lg flex justify-center items-center gap-1 shrink-0 whitespace-nowrap">
-                  <div className="text-red-600 text-xs font-medium">{stats && stats.totalCourses > 0 ? Math.round((stats.inactiveCourses / stats.totalCourses) * 100) : 0}% of total</div>
-                </div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Inactive Courses</span>
+                <span className="px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[11px] font-semibold whitespace-nowrap">
+                  {stats && stats.totalCourses > 0 ? Math.round((stats.inactiveCourses / stats.totalCourses) * 100) : 0}% of total
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.inactiveCourses ?? 0}</div>
-              <div className="text-zinc-500 text-sm font-normal">Alerts</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats?.inactiveCourses ?? 0)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Alerts</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200" />
 
             {/* Stat 4: Countries */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">Countries</div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">Countries</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.countries ?? 0}</div>
-              <div className="text-zinc-500 text-sm font-normal">Active Locations</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats?.countries ?? 0)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Active Locations</div>
             </div>
-
-            <div className="w-px h-16 bg-slate-200" />
 
             {/* Stat 5: LGAs / Cities */}
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-semibold whitespace-nowrap">LGAs</div>
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B]">LGAs</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">{stats?.cities ?? 0}</div>
-              <div className="text-zinc-500 text-sm font-normal">Across Regions</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats?.cities ?? 0)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Across Regions</div>
             </div>
-
           </div>
         </div>
       )}
 
       {/* Main Table Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
         {/* Top Header Row with Segmented Tabs & Action Buttons */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
-          <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
             <button
               type="button"
               onClick={() => {
@@ -320,14 +306,17 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2",
+                "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                 statusFilter === "All Status"
-                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
-                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A] font-medium"
               )}
             >
               <span>All Courses</span>
-              <span className="text-[12px] font-medium text-slate-400 ml-0.5">
+              <span className={cn(
+                "text-[12px] px-1.5 py-0.5 rounded-full font-medium",
+                statusFilter === "All Status" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+              )}>
                 {stats?.totalCourses ?? totalCourses}
               </span>
             </button>
@@ -338,10 +327,10 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
+                "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                 statusFilter === "ACTIVE"
-                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
-                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A] font-medium"
               )}
             >
               Active
@@ -353,10 +342,10 @@ export default function SuperAdminGolfCoursesPage() {
                 setCurrentPage(1);
               }}
               className={cn(
-                "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
+                "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                 statusFilter === "INACTIVE"
-                  ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
-                  : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A] font-medium"
               )}
             >
               Inactive
@@ -367,9 +356,9 @@ export default function SuperAdminGolfCoursesPage() {
             <button
               type="button"
               onClick={(e) => setExportAnchorEl(e.currentTarget)}
-              className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-[14px] flex items-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] font-medium text-[14px] flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
             >
-              <Upload className="w-4 h-4 text-slate-500 stroke-[2.2]" />
+              <Upload className="w-4 h-4 stroke-[2.2]" />
               <span>Export</span>
             </button>
             <FloatingMenu
@@ -377,7 +366,7 @@ export default function SuperAdminGolfCoursesPage() {
               anchorEl={exportAnchorEl}
               onClose={() => setExportAnchorEl(null)}
               placement="bottom-end"
-              className="w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2"
+              className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2"
             >
               <button
                 onClick={() => {
@@ -398,9 +387,9 @@ export default function SuperAdminGolfCoursesPage() {
                     "courses-export.csv"
                   );
                 }}
-                className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
               >
-                <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
+                <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
                 Export CSV
               </button>
               <button
@@ -419,7 +408,7 @@ export default function SuperAdminGolfCoursesPage() {
                     "Golf Courses Export"
                   );
                 }}
-                className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3"
               >
                 <FileText className="w-4 h-4 text-rose-600" />
                 Export PDF
@@ -429,7 +418,7 @@ export default function SuperAdminGolfCoursesPage() {
             <button
               type="button"
               onClick={() => router.push("/super-admin/golf-courses/create")}
-              className="h-10 px-4.5 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white font-semibold text-[14px] flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-medium text-[14px] flex items-center gap-2 shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add Golf Course</span>
@@ -438,12 +427,12 @@ export default function SuperAdminGolfCoursesPage() {
         </div>
 
         {/* Filter & Search Controls Row */}
-        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
             <Input
               placeholder="Search golf courses..."
-              className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -460,7 +449,7 @@ export default function SuperAdminGolfCoursesPage() {
               }}
               options={countries}
               className="min-w-[160px]"
-              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
               placeholder="All Countries"
             />
             <SearchableSelect
@@ -471,7 +460,7 @@ export default function SuperAdminGolfCoursesPage() {
               }}
               options={courseTypes}
               className="min-w-[150px]"
-              triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
               placeholder="All Types"
             />
           </div>
@@ -479,52 +468,52 @@ export default function SuperAdminGolfCoursesPage() {
 
         {/* Data Table */}
         <div className="overflow-x-auto relative">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
             <thead>
-              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="pl-6 pr-4 py-4">Course Info</th>
-                <th className="px-4 py-4">Location & Country</th>
-                <th className="px-4 py-4">Holes & Par</th>
-                <th className="px-4 py-4">Type</th>
-                <th className="px-4 py-4">Status</th>
-                <th className="px-4 py-4 text-right pr-6">Actions</th>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">Course Info</th>
+                <th className="px-4 py-4 font-medium">Location & Country</th>
+                <th className="px-4 py-4 font-medium">Holes & Par</th>
+                <th className="px-4 py-4 font-medium">Type</th>
+                <th className="px-4 py-4 font-medium">Status</th>
+                <th className="px-4 py-4 text-right pr-6 font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={`sk-${i}`} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="pl-6 pr-4 py-4.5">
+                  <tr key={`sk-${i}`} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4">
                       <div className="flex items-center gap-3.5">
-                        <Skeleton className="w-10 h-10 rounded-xl shrink-0" />
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
                         <div className="space-y-1.5">
                           <Skeleton className="h-4 w-36 rounded" />
                           <Skeleton className="h-3 w-24 rounded" />
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <div className="space-y-1.5">
                         <Skeleton className="h-4 w-28 rounded" />
                         <Skeleton className="h-3 w-20 rounded" />
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <div className="space-y-1.5">
                         <Skeleton className="h-4 w-16 rounded" />
                         <Skeleton className="h-3 w-12 rounded" />
                       </div>
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <Skeleton className="h-6 w-20 rounded-md" />
                     </td>
-                    <td className="px-4 py-4.5">
+                    <td className="px-4 py-4">
                       <Skeleton className="h-6 w-16 rounded-full" />
                     </td>
-                    <td className="px-4 py-4.5 text-right pr-6">
+                    <td className="px-4 py-4 text-right pr-6">
                       <div className="flex items-center justify-end gap-2">
-                        <Skeleton className="h-8 w-16 rounded-lg" />
-                        <Skeleton className="h-8 w-8 rounded-lg" />
+                        <Skeleton className="h-9 w-20 rounded-xl" />
+                        <Skeleton className="h-9 w-9 rounded-xl" />
                       </div>
                     </td>
                   </tr>
@@ -533,14 +522,14 @@ export default function SuperAdminGolfCoursesPage() {
                 paginatedCourses.map((course, idx) => {
                   const isFlagship = idx === 0 || course.name.toLowerCase().includes("ikoyi");
                   return (
-                    <tr key={course.id} className="hover:bg-slate-50/70 transition-colors group">
+                    <tr key={course.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
                       {/* Course Info */}
-                      <td className="pl-6 pr-4 py-4.5">
+                      <td className="pl-6 pr-4 py-4">
                         <div className="flex items-center gap-3.5 min-w-[240px]">
                           <div
                             className={cn(
-                              "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden shadow-2xs",
-                              isFlagship ? "bg-[#009A60] text-white" : "bg-[#EAF7EE] text-[#009A60]"
+                              "w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform",
+                              isFlagship ? "bg-[#009A60] text-white" : "bg-[#E8F5ED] text-[#009A60]"
                             )}
                           >
                             {course.coverImage ? (
@@ -548,17 +537,17 @@ export default function SuperAdminGolfCoursesPage() {
                             ) : (
                               <Flag
                                 className={cn(
-                                  "w-4.5 h-4.5",
+                                  "w-4 h-4",
                                   isFlagship ? "fill-white text-white" : "fill-[#009A60] text-[#009A60]"
                                 )}
                               />
                             )}
                           </div>
                           <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-semibold text-slate-900 leading-snug truncate" title={course.name}>
+                            <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate" title={course.name}>
                               {course.name}
                             </span>
-                            <span className="text-xs text-slate-400 font-normal mt-0.5 truncate">
+                            <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate">
                               {isFlagship ? "Flagship venue" : course.club?.name || course.type || "Championship Course"}
                             </span>
                           </div>
@@ -566,50 +555,50 @@ export default function SuperAdminGolfCoursesPage() {
                       </td>
 
                       {/* Location & Country */}
-                      <td className="px-4 py-4.5">
+                      <td className="px-4 py-4">
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-medium text-slate-800 leading-snug truncate">
+                          <span className="text-[14px] font-medium text-[#0F172A] leading-snug truncate">
                             {course.city && course.state ? `${course.city}, ${course.state}` : course.city || "—"}
                           </span>
-                          <span className="text-xs text-slate-400 font-normal mt-0.5 flex items-center gap-1.5 truncate">
-                            <span className="text-[10px] font-bold uppercase text-slate-400">{course.country}</span>
+                          <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 flex items-center gap-1.5 truncate">
+                            <span className="text-[10px] font-semibold uppercase text-[#94A3B8]">{course.country}</span>
                             <span>{Country.getCountryByCode(course.country)?.name || course.country}</span>
                           </span>
                         </div>
                       </td>
 
                       {/* Holes & Par */}
-                      <td className="px-4 py-4.5">
+                      <td className="px-4 py-4">
                         <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-semibold text-slate-900 leading-snug">
+                          <span className="text-[15px] font-semibold text-[#0F172A] leading-snug">
                             {course.holes} Holes
                           </span>
-                          <span className="text-xs text-slate-400 font-normal mt-0.5">
+                          <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
                             Par {course.par}
                           </span>
                         </div>
                       </td>
 
                       {/* Type */}
-                      <td className="px-4 py-4.5 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-100 text-[11px] font-bold uppercase tracking-wider">
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-100 text-[12px] font-semibold uppercase">
                           <Trees className="w-3.5 h-3.5 text-sky-600" />
                           <span>{course.type}</span>
                         </span>
                       </td>
 
                       {/* Status */}
-                      <td className="px-4 py-4.5 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <StatusPill status={course.status} />
                       </td>
 
                       {/* Actions */}
-                      <td className="px-4 py-4.5 text-right pr-6 whitespace-nowrap">
+                      <td className="px-4 py-4 text-right pr-6 whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => router.push(`/super-admin/golf-courses/${course.id}/edit`)}
-                            className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008753] text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95"
+                            className="h-9 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium flex items-center gap-1.5 transition-colors shadow-md shadow-[#009A60]/20 cursor-pointer active:scale-95"
                             title="Edit Course"
                           >
                             <Pencil className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -630,7 +619,7 @@ export default function SuperAdminGolfCoursesPage() {
                                 setDropdownCourse(course);
                               }
                             }}
-                            className="h-8 w-8 rounded-lg bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+                            className="h-9 w-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
                             title="More Actions"
                           >
                             <MoreHorizontal className="w-4 h-4" />
@@ -656,9 +645,9 @@ export default function SuperAdminGolfCoursesPage() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">
-            Showing <strong>{paginatedCourses.length}</strong> of <strong>{totalCourses}</strong> courses
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          <p className="text-[12px] text-[#64748B] font-normal">
+            Showing <strong className="text-[#0F172A] font-semibold">{paginatedCourses.length}</strong> of <strong className="text-[#0F172A] font-semibold">{totalCourses}</strong> courses
           </p>
           <Pagination
             currentPage={pageSafe}

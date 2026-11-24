@@ -175,13 +175,13 @@ async function compressImage(file: File, targetKB = 50): Promise<string> {
 
 const Field = ({ label, required, children, error, optional }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean }) => (
   <div className="space-y-1.5">
-    <Label className="text-[13px] font-medium text-gray-600">
+    <Label className="text-[14px] font-medium text-[#334155]">
       {label}
       {required && <span className="text-red-500 ml-0.5">*</span>}
-      {optional && <span className="text-gray-400 font-normal ml-1">(Optional)</span>}
+      {optional && <span className="text-[#94A3B8] font-normal ml-1">(Optional)</span>}
     </Label>
     {children}
-    {error && <p className="text-[11px] text-red-500 font-normal">{error}</p>}
+    {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
 );
 
@@ -601,13 +601,13 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       case 1:
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="px-5 py-4 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <User className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <User className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Basic Details</h4>
-                <p className="text-[12px] text-gray-500">Essential information about the user</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Basic Details</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Essential information about the user</p>
               </div>
             </div>
 
@@ -629,8 +629,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         <Upload className="w-5 h-5 text-gray-400 group-hover:text-openclub-700" />
                       </div>
                       <div className="text-center">
-                        <p className="text-[11px] font-normal text-gray-600 group-hover:text-openclub-800">Upload Image</p>
-                        <p className="text-[9px] text-gray-400 mt-0.5">JPG, PNG or WebP</p>
+                        <p className="text-[12px] font-medium text-[#475569] group-hover:text-openclub-800">Upload Image</p>
+                        <p className="text-[11px] font-normal text-[#94A3B8] mt-0.5">JPG, PNG or WebP</p>
                       </div>
                     </div>
                   )}
@@ -674,7 +674,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     buttonClassName={cn(showValidation && !formData.dob && "!border-red-500")}
                     maxDate={maxDobDate}
                   />
-                  <p className="text-[10px] text-gray-500 mt-1 leading-snug">
+                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1 leading-snug">
                     Minimum age: 13. Accounts under 18 require parental/guardian consent.
                   </p>
                 </Field>
@@ -752,7 +752,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 </Field>
                 <Field label="Phone Number" required>
                   <div className="flex gap-2">
-                    <div className="h-10 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[13px] font-normal text-gray-500 shrink-0 min-w-[60px]">
+                    <div className="h-10 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[14px] font-normal text-[#64748B] shrink-0 min-w-[60px]">
                       +{countryCode}
                     </div>
                     <div className="relative flex-1">
@@ -773,7 +773,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                   placeholder="Enter full address"
-                  className={cn("flex h-24 w-full rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[12px] transition-colors placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 disabled:cursor-not-allowed disabled:opacity-50 resize-none", showValidation && !formData.address.trim() && "!border-red-500")}
+                  className={cn("flex h-24 w-full rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal text-[#0F172A] transition-colors placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 disabled:cursor-not-allowed disabled:opacity-50 resize-none", showValidation && !formData.address.trim() && "!border-red-500")}
                 />
               </Field>
 
@@ -789,7 +789,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         onChange={(e) => setFormData({ ...formData, handicap: e.target.value })}
                         className={cn("pr-16 font-normal text-openclub-800", showValidation && !formData.handicap && "!border-red-500")}
                       />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-normal text-openclub-700 bg-emerald-50 px-1.5 py-0.5 rounded">MAX {formData.gender === "FEMALE" ? 36 : 28}</span>
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-openclub-700 bg-emerald-50 px-1.5 py-0.5 rounded">MAX {formData.gender === "FEMALE" ? 36 : 28}</span>
                     </div>
                   </Field>
                 ) : <div />}
@@ -814,13 +814,13 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
         return (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 flex flex-col h-full">
             {/* Header */}
-            <div className="px-5 py-3.5 border-b border-[#e1efe5] bg-background/50 flex items-center gap-3 shrink-0">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-openclub-800">
-                <ShieldCheck className="w-4 h-4" />
+            <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                <ShieldCheck className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h4 className="text-[14px] font-medium text-gray-900">Role & Permissions</h4>
-                <p className="text-[12px] text-gray-500">Select a role — permissions will auto-apply and can be customised.</p>
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Role & Permissions</h4>
+                <p className="text-[14px] font-normal text-[#64748B]">Select a role — permissions will auto-apply and can be customised.</p>
               </div>
             </div>
 
@@ -854,8 +854,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         <role.icon className={cn("w-3.5 h-3.5", role.color)} />
                       </div>
                       <div className="min-w-0">
-                        <p className={cn("text-[12px] font-normal leading-tight", active ? "text-emerald-700" : "text-gray-800")}>{role.label}</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5 leading-snug">{role.desc}</p>
+                        <p className={cn("text-[14px] font-medium leading-tight", active ? "text-[#009A60]" : "text-[#0F172A]")}>{role.label}</p>
+                        <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5 leading-snug">{role.desc}</p>
                       </div>
                     </div>
                   );
@@ -864,7 +864,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 {/* Info note */}
                 <div className="mt-1 p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex gap-2 items-start">
                   <Info className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
-                  <p className="text-[10px] text-blue-600 leading-snug">Select a single role. Permissions will auto-apply and can be customised below.</p>
+                  <p className="text-[12px] font-normal text-blue-600 leading-snug">Select a single role. Permissions will auto-apply and can be customised below.</p>
                 </div>
               </div>
 
@@ -872,9 +872,9 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               <div className="flex-1 min-w-0">
                 {/* Column headers */}
                 <div className="grid border-b border-[#e1efe5] bg-background/60" style={{ gridTemplateColumns: "1fr repeat(5, 52px)" }}>
-                  <div className="px-4 py-2 text-[11px] font-normal text-gray-500 uppercase tracking-wide">Module</div>
+                  <div className="px-4 py-2 text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Module</div>
                   {PERMISSION_ACTIONS.map(a => (
-                    <div key={a} className="py-2 text-center text-[10px] font-normal text-gray-500 uppercase tracking-wide">{a}</div>
+                    <div key={a} className="py-2 text-center text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">{a}</div>
                   ))}
                 </div>
 
@@ -894,8 +894,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         <perm.icon className="w-3.5 h-3.5" />
                       </div>
                       <div>
-                        <p className="text-[12px] font-normal text-gray-800 leading-tight">{perm.label}</p>
-                        <p className="text-[10px] text-gray-400 leading-tight mt-0.5">{perm.desc}</p>
+                        <p className="text-[14px] font-medium text-[#0F172A] leading-tight">{perm.label}</p>
+                        <p className="text-[12px] font-normal text-[#94A3B8] leading-tight mt-0.5">{perm.desc}</p>
                       </div>
                     </div>
 
@@ -932,11 +932,11 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 {/* Role summary badge row */}
                 {formData.roles.length > 0 && (
                   <div className="px-4 py-2 border-t border-[#e1efe5] bg-background/40 flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-normal text-gray-400 uppercase tracking-wide mr-1">Active roles:</span>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] mr-1">Active roles:</span>
                     {formData.roles.map(r => {
                       const rMeta = AVAILABLE_ROLES.find(x => x.id === r);
                       return (
-                        <span key={r} className={cn("px-2 py-0.5 rounded-full text-[10px] font-normal border", rMeta?.bg, rMeta?.color, "border-current border-opacity-30")}>
+                        <span key={r} className={cn("px-2 py-0.5 rounded-full text-[12px] font-semibold border", rMeta?.bg, rMeta?.color, "border-current border-opacity-30")}>
                           {rMeta?.label}
                         </span>
                       );
@@ -957,10 +957,10 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               <div className="flex items-center justify-between border-b border-[#e1efe5] pb-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-[14px] font-medium text-gray-900">Organizer Profile</h4>
-                    <span className="px-2 py-0.5 text-[10px] font-normal bg-[#8b5cf6]/10 text-[#8b5cf6] rounded-full uppercase tracking-wider">Selected</span>
+                    <h4 className="text-[16px] font-semibold text-[#0F172A]">Organizer Profile</h4>
+                    <span className="px-2 py-0.5 text-[12px] font-semibold bg-[#8b5cf6]/10 text-[#8b5cf6] rounded-full uppercase">Selected</span>
                   </div>
-                  <p className="text-[11px] text-gray-500 mt-0.5">Details about the organizer or organization.</p>
+                  <p className="text-[14px] font-normal text-[#64748B] mt-0.5">Details about the organizer or organization.</p>
                 </div>
               </div>
 
@@ -1021,8 +1021,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                           <Upload className="w-4 h-4 text-gray-400 group-hover:text-openclub-700" />
                         </div>
                         <div className="text-center">
-                          <p className="text-[10px] font-normal text-gray-600 group-hover:text-openclub-800">Upload Logo</p>
-                          <p className="text-[8px] text-gray-400 mt-0.5">JPG, PNG or WebP</p>
+                          <p className="text-[12px] font-medium text-[#475569] group-hover:text-openclub-800">Upload Logo</p>
+                          <p className="text-[11px] font-normal text-[#94A3B8] mt-0.5">JPG, PNG or WebP</p>
                         </div>
                       </div>
                     )}
@@ -1038,7 +1038,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                       placeholder="e.g. https://lakowegolfclub.com"
                       className=""
                     />
-                    <p className="text-[9px] text-gray-400">Optional website or social link</p>
+                    <p className="text-[12px] font-normal text-[#94A3B8]">Optional website or social link</p>
                   </div>
                 </Field>
               </div>
@@ -1097,9 +1097,9 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     value={orgProfile.address}
                     onChange={(e) => setOrgProfile({ ...orgProfile, address: e.target.value.slice(0, 200) })}
                     placeholder="KM 42, Lekki-Epe Expressway, Lakowe, Ibeju-Lekki, Lagos State, Nigeria."
-                    className={cn("w-full h-[70px] rounded-xl border shadow-sm bg-[#f5faf6] px-3 py-2 text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-gray-700", showValidation && !orgProfile.address.trim() ? "!border-red-500" : "border-[#d1e0d5]")}
+                    className={cn("w-full h-[70px] rounded-xl border shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-[#0F172A] placeholder:text-[#94A3B8]", showValidation && !orgProfile.address.trim() ? "!border-red-500" : "border-[#d1e0d5]")}
                   />
-                  <span className="absolute bottom-2 right-2 text-[9px] text-gray-400 font-normal">
+                  <span className="absolute bottom-2 right-2 text-[12px] text-[#94A3B8] font-normal">
                     {orgProfile.address.length}/200
                   </span>
                 </div>
@@ -1107,7 +1107,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
 
               {/* Contact Person Details */}
               <div className="border-t border-[#e1efe5] pt-4 mt-2">
-                <span className="text-[11px] font-normal text-gray-400 uppercase tracking-wider block mb-3">Contact Person Details</span>
+                <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block mb-3">Contact Person Details</span>
 
                 {/* Contact Person Name & Email */}
                 <div className="grid grid-cols-2 gap-4">
@@ -1137,7 +1137,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 <div className="mt-4">
                   <Field label="Contact Person Phone Number" required>
                     <div className="flex gap-2">
-                      <div className="h-10 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[13px] font-normal text-gray-500 shrink-0 min-w-[60px] select-none">
+                      <div className="h-10 px-3 bg-background border border-[#e1efe5] rounded-lg flex items-center justify-center text-[14px] font-normal text-[#64748B] shrink-0 min-w-[60px] select-none">
                         +{countryCode}
                       </div>
                       <div className="relative flex-1">
@@ -1160,9 +1160,9 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     value={orgProfile.about}
                     onChange={(e) => setOrgProfile({ ...orgProfile, about: e.target.value.slice(0, 500) })}
                     placeholder="Lakowe Golf Club is a premier golf destination offering world-class facilities..."
-                    className="w-full h-20 rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-gray-700"
+                    className="w-full h-20 rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-[#0F172A] placeholder:text-[#94A3B8]"
                   />
-                  <span className="absolute bottom-2 right-2 text-[9px] text-gray-400 font-normal">
+                  <span className="absolute bottom-2 right-2 text-[12px] text-[#94A3B8] font-normal">
                     {orgProfile.about.length}/500
                   </span>
                 </div>
@@ -1170,27 +1170,27 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
 
               {/* Social Media Links */}
               <div>
-                <span className="text-[13px] font-medium text-gray-700 block mb-1.5">Social Media (Optional)</span>
+                <span className="text-[14px] font-medium text-[#334155] block mb-1.5">Social Media (Optional)</span>
                 <div className="flex gap-3 items-center">
                   <div className="flex-1 flex gap-2.5 items-center border border-[#e1efe5] rounded-xl px-3 py-2 bg-background/30">
-                    <span className="text-gray-400 text-[11px] font-normal w-4 text-center">f</span>
+                    <span className="text-[#94A3B8] text-[12px] font-medium w-4 text-center">f</span>
                     <input
                       value={orgProfile.facebook}
                       onChange={(e) => setOrgProfile({ ...orgProfile, facebook: e.target.value })}
                       placeholder="facebook.com/handle"
-                      className="bg-transparent border-none text-[13px] focus:ring-0 w-full focus:outline-none text-gray-700 p-0"
+                      className="bg-transparent border-none text-[15px] font-normal focus:ring-0 w-full focus:outline-none text-[#0F172A] placeholder:text-[#94A3B8] p-0"
                     />
                   </div>
                   <div className="flex-1 flex gap-2.5 items-center border border-[#e1efe5] rounded-xl px-3 py-2 bg-background/30">
-                    <span className="text-gray-400 text-[11px] font-normal w-4 text-center">in</span>
+                    <span className="text-[#94A3B8] text-[12px] font-medium w-4 text-center">in</span>
                     <input
                       value={orgProfile.instagram}
                       onChange={(e) => setOrgProfile({ ...orgProfile, instagram: e.target.value })}
                       placeholder="instagram.com/handle"
-                      className="bg-transparent border-none text-[13px] focus:ring-0 w-full focus:outline-none text-gray-700 p-0"
+                      className="bg-transparent border-none text-[15px] font-normal focus:ring-0 w-full focus:outline-none text-[#0F172A] placeholder:text-[#94A3B8] p-0"
                     />
                   </div>
-                  <Button type="button" variant="outline" className="rounded-xl border-[#e1efe5] text-gray-600 text-[11px] py-2 h-9 px-4 shrink-0 hover:bg-background font-normal">
+                  <Button type="button" variant="outline" className="rounded-xl border-[#e1efe5] text-[#334155] text-[14px] py-2 h-9 px-4 shrink-0 hover:bg-background font-medium">
                     + Add more
                   </Button>
                 </div>
@@ -1240,17 +1240,17 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <span className="text-[11px] font-normal capitalize tracking-wider text-openclub-800 block">New User Account</span>
-                <h4 className="text-[16px] font-medium text-gray-900 flex items-center gap-2 mt-1 leading-tight">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#009A60] block">New User Account</span>
+                <h4 className="text-[16px] font-semibold text-[#0F172A] flex items-center gap-2 mt-1 leading-tight">
                   {formData.firstName} {formData.middleName} {formData.surname}
                 </h4>
-                <p className="text-[12px] text-gray-500 truncate leading-tight">{formData.email}</p>
+                <p className="text-[12px] font-normal text-[#94A3B8] truncate leading-tight">{formData.email}</p>
               </div>
               <div className="flex flex-col gap-1 items-end shrink-0">
                 <div className="flex gap-1 flex-wrap justify-end">
                   {formData.roles.map(r => (
                     <span key={r} className={cn(
-                      "px-2 py-0.5 rounded-md text-[9px] font-normal uppercase tracking-wider border",
+                      "px-2 py-0.5 rounded-md text-[12px] font-semibold uppercase border",
                       r === "SUPER_ADMIN" ? "bg-rose-50 text-rose-600 border-rose-100" :
                         r === "CLUB_ADMIN" ? "bg-blue-50 text-blue-600 border-blue-100" :
                           "bg-emerald-50 text-openclub-800 border-emerald-100"
@@ -1259,7 +1259,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     </span>
                   ))}
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px] text-gray-500 mt-0.5">
+                <div className="flex items-center gap-1.5 text-[12px] font-normal text-[#64748B] mt-0.5">
                   <span className={cn("w-2 h-2 rounded-full", formData.status === "ACTIVE" ? "bg-openclub-700" : "bg-amber-500")} />
                   <span>{formData.status} Status</span>
                 </div>
@@ -1271,35 +1271,35 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               <div className="rounded-2xl border border-[#e1efe5] bg-white p-4 space-y-3.5 shadow-sm">
                 <div className="flex items-center gap-2 border-b border-[#e1efe5] pb-2">
                   <User className="w-3.5 h-3.5 text-gray-400" />
-                  <h5 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Personal & Contact Info</h5>
+                  <h5 className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Personal & Contact Info</h5>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <span className="text-[10px] font-normal text-gray-400 uppercase block">Gender</span>
-                    <span className="text-[13px] text-gray-700 font-normal">{formData.gender === "MALE" ? "Male" : formData.gender === "FEMALE" ? "Female" : formData.gender === "OTHER" ? "Other" : formData.gender}</span>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Gender</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal">{formData.gender === "MALE" ? "Male" : formData.gender === "FEMALE" ? "Female" : formData.gender === "OTHER" ? "Other" : formData.gender}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-normal text-gray-400 uppercase block">Date of Birth</span>
-                    <span className="text-[13px] text-gray-700 font-normal">{formData.dob ? `${formData.dob} ${ageText}` : "—"}</span>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Date of Birth</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal">{formData.dob ? `${formData.dob} ${ageText}` : "—"}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <span className="text-[10px] font-normal text-gray-400 uppercase block">Phone Number</span>
-                    <span className="text-[13px] text-gray-700 font-normal">{formData.phone ? `+${countryCode} ${formData.phone}` : "—"}</span>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Phone Number</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal">{formData.phone ? `+${countryCode} ${formData.phone}` : "—"}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-normal text-gray-400 uppercase block">Email Address</span>
-                    <span className="text-[13px] text-gray-700 font-normal truncate block">{formData.email}</span>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Email Address</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal truncate block">{formData.email}</span>
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-normal text-gray-400 uppercase block">Address Details</span>
-                  <span className="text-[13px] text-gray-700 font-normal block leading-tight mt-0.5">{formData.address}</span>
-                  <span className="text-[12px] text-gray-400 block mt-1.5 leading-snug">{cityLabel}, {stateLabel}, {countryLabel}</span>
+                  <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Address Details</span>
+                  <span className="text-[14px] text-[#0F172A] font-normal block leading-tight mt-0.5">{formData.address}</span>
+                  <span className="text-[12px] text-[#94A3B8] font-normal block mt-1.5 leading-snug">{cityLabel}, {stateLabel}, {countryLabel}</span>
                 </div>
               </div>
 
@@ -1308,34 +1308,34 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 <div>
                   <div className="flex items-center gap-2 border-b border-[#e1efe5] pb-2 mb-3">
                     <ShieldCheck className="w-3.5 h-3.5 text-gray-400" />
-                    <h5 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Access & Permissions</h5>
+                    <h5 className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Access & Permissions</h5>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3.5">
                     {formData.roles.includes("PLAYER") && (
                       <div>
-                        <span className="text-[9px] font-normal text-gray-400 uppercase block">Playing Handicap</span>
-                        <span className="text-[12px] text-openclub-800 font-normal bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 inline-block mt-0.5">{formData.handicap}</span>
+                        <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Playing Handicap</span>
+                        <span className="text-[12px] text-openclub-800 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 inline-block mt-0.5">{formData.handicap}</span>
                       </div>
                     )}
                     {(formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER")) && (
                       <div className="col-span-2 space-y-2 border-t border-[#e1efe5] pt-2.5 mt-1">
-                        <span className="text-[10px] font-normal text-gray-400 uppercase block">Organization Details</span>
+                        <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Organization Details</span>
                         <div className="grid grid-cols-2 gap-3.5">
                           <div>
-                            <span className="text-[10px] font-normal text-gray-400 uppercase block">Name</span>
-                            <span className="text-[13px] text-gray-700 font-normal truncate block mt-0.5">{orgProfile.name || "—"}</span>
+                            <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Name</span>
+                            <span className="text-[14px] text-[#0F172A] font-normal truncate block mt-0.5">{orgProfile.name || "—"}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-normal text-gray-400 uppercase block">Type</span>
-                            <span className="text-[12px] text-openclub-800 font-normal bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 inline-block mt-1">
+                            <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Type</span>
+                            <span className="text-[12px] text-openclub-800 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 inline-block mt-1">
                               {orgProfile.type === "Other" ? orgProfile.customType : orgProfile.type || "—"}
                             </span>
                           </div>
                         </div>
                         <div>
-                          <span className="text-[10px] font-normal text-gray-400 uppercase block">Address</span>
-                          <span className="text-[12px] text-gray-600 font-normal block leading-tight mt-1">{orgProfile.address || "—"}</span>
+                          <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Address</span>
+                          <span className="text-[14px] text-[#64748B] font-normal block leading-tight mt-1">{orgProfile.address || "—"}</span>
                         </div>
                       </div>
                     )}
@@ -1343,17 +1343,17 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 </div>
 
                 <div className="pt-2">
-                  <span className="text-[9px] font-normal text-gray-400 uppercase block mb-1.5">Authorized Modules ({activeModules.length})</span>
+                  <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block mb-1.5">Authorized Modules ({activeModules.length})</span>
                   <div className="flex gap-1.5 flex-wrap">
                     {activeModules.length > 0 ? (
                       activeModules.map(perm => (
-                        <div key={perm.id} className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-background border border-[#e1efe5] text-[10px] text-gray-600 font-normal">
+                        <div key={perm.id} className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-background border border-[#e1efe5] text-[12px] text-[#475569] font-normal">
                           <perm.icon className="w-3 h-3 text-openclub-700 shrink-0" />
                           <span className="truncate max-w-[100px]">{perm.label}</span>
                         </div>
                       ))
                     ) : (
-                      <span className="text-[11px] text-gray-400 italic">No modules authorized</span>
+                      <span className="text-[12px] text-[#94A3B8] font-normal italic">No modules authorized</span>
                     )}
                   </div>
                 </div>
@@ -1371,17 +1371,17 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     return (
       <div className={cn("space-y-6 transition-all duration-150", isRedirecting ? "opacity-0 blur-sm pointer-events-none" : "opacity-100")}>
         {/* Page Header */}
-        <div className="flex items-center justify-between bg-white border-none rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)]">
+        <div className="flex items-center justify-between bg-white border border-[#E1EFE5] rounded-3xl p-5 sm:p-6 shadow-xs">
           <div className="flex items-center gap-4">
             <button
               onClick={onClose}
-              className="w-10 h-10 border border-[#e1efe5] hover:border-openclub-700 hover:bg-emerald-50/20 text-gray-500 hover:text-openclub-800 rounded-xl flex items-center justify-center transition-all"
+              className="w-10 h-10 border border-[#E1EFE5] hover:border-[#009A60] hover:bg-[#E8F5ED] text-[#64748B] hover:text-[#009A60] rounded-xl flex items-center justify-center transition-all cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-[14px] font-medium text-gray-900">{editingUser ? "Edit User" : "Add User"}</h1>
-              <p className="text-[13px] text-gray-500 mt-0.5">
+              <h1 className="text-[20px] font-semibold text-[#0F172A]">{editingUser ? "Edit User" : "Add User"}</h1>
+              <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
                 {editingUser ? "Update and configure the user details step by step" : "Setup and configure a new platform user step by step"}
               </p>
             </div>
@@ -1391,48 +1391,77 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
         {/* Main Content Layout */}
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Left Column - Steps Navigation */}
-          <div className="w-full lg:w-[280px] shrink-0">
-            <div className="bg-[#fafafa] border-none rounded-xl p-3 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] space-y-2 sticky top-6">
-              {STEPS.map((name, i) => {
-                const active = step === i + 1;
-                const past = step > i + 1;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      if (!loading) handleStepClick(i + 1);
-                    }}
-                    className={cn(
-                      "w-full flex items-center justify-between px-4 py-3.5 border rounded-xl transition-all duration-200",
-                      active
-                        ? "bg-[#f4fdf8] border-[#15803D] text-[#15803D]"
-                        : "bg-white border-[#e1efe5] text-[#64748b] hover:border-gray-300 hover:bg-background"
-                    )}
-                  >
-                    <div className="flex items-center gap-3.5 whitespace-nowrap overflow-hidden">
+          <div className="w-full lg:w-[270px] shrink-0">
+            <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs sticky top-6">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
+                Setup Steps
+              </p>
+              <div className="space-y-1.5">
+                {STEPS.map((name, i) => {
+                  const active = step === i + 1;
+                  const past = step > i + 1;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        if (!loading) handleStepClick(i + 1);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                        active
+                          ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                          : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                      )}
+                    >
                       <div
                         className={cn(
-                          "w-[22px] h-[22px] shrink-0 rounded-full flex items-center justify-center text-[11px] font-medium transition-all duration-300",
+                          "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
                           active
-                            ? "bg-[#15803D] text-white"
+                            ? "bg-[#009A60] text-white"
                             : past
-                              ? "bg-emerald-100 text-openclub-800 border border-emerald-200"
-                              : "bg-gray-100 text-gray-400 border border-[#e1efe5]"
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
                         )}
                       >
-                        {past ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : i + 1}
+                        {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
                       </div>
-                      <span className="text-[13px] font-normal leading-tight">{name}</span>
-                    </div>
-                    {active && <ChevronRight className="w-4 h-4 shrink-0 text-[#15803D]" />}
-                  </button>
-                );
-              })}
+                      <span
+                        className={cn(
+                          "text-[15px] leading-tight truncate",
+                          active
+                            ? "font-semibold text-[#009A60]"
+                            : past
+                              ? "font-medium text-[#475569]"
+                              : "font-normal text-[#64748B]"
+                        )}
+                      >
+                        {name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-[#E1EFE5] mt-5 pt-4 px-1">
+                <div className="flex items-center justify-between text-[13px] mb-2.5">
+                  <span className="font-medium text-[#64748B]">Progress</span>
+                  <span className="font-semibold text-[#009A60]">
+                    {step} of {STEPS.length}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#009A60] transition-all duration-300"
+                    style={{ width: `${(step / STEPS.length) * 100}%` }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Right Column - Active Step Content & Footer */}
-          <div className="flex-1 min-w-0 bg-white border-none rounded-2xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col overflow-hidden">
+          <div className="flex-1 min-w-0 bg-white border border-[#E1EFE5] rounded-3xl shadow-xs flex flex-col overflow-hidden">
             <div className="min-h-[400px] flex-1">
               {fetching ? (
                 <div className="space-y-6 p-6 animate-pulse">
@@ -1450,12 +1479,12 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
             </div>
 
             {/* Form Actions Footer */}
-            <div className="border-t border-[#e1efe5] bg-white p-5 flex items-center justify-between">
+            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
               <Button
                 variant="outline"
                 onClick={handleBack}
                 disabled={step === 1 || loading}
-                className="h-10 rounded-xl px-5 text-[13px] font-normal"
+                className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
               >
                 ← Back
               </Button>
@@ -1464,14 +1493,14 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   variant="outline"
                   onClick={onClose}
                   disabled={loading}
-                  className="h-10 rounded-xl px-5 text-[13px] font-normal"
+                  className="h-10 rounded-xl px-5 text-[14px] font-medium border-[#E1EFE5] text-[#334155] hover:bg-[#E8F5ED] hover:text-[#009A60] cursor-pointer"
                 >
                   Cancel
                 </Button>
                 {step < STEPS.length ? (
                   <Button
                     onClick={handleNext}
-                    className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                   >
                     Next Step →
                   </Button>
@@ -1479,7 +1508,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   <Button
                     onClick={handleSubmit}
                     disabled={loading}
-                    className="h-10 bg-[#15803D] hover:bg-[#166534] text-white rounded-xl px-6 text-[13px] font-normal"
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
                   >
                     {loading ? (editingUser ? "Saving Changes..." : "Creating User...") : (editingUser ? "Save Changes" : "Save User")}
                   </Button>
@@ -1533,8 +1562,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   {past ? <Check className="w-4 h-4 stroke-[3px]" /> : i + 1}
                 </div>
                 <span className={cn(
-                  "text-[9px] font-normal capitalize tracking-wider text-center leading-tight transition-colors",
-                  active ? "text-gray-900" : "text-gray-400"
+                  "text-[12px] font-medium text-center leading-tight transition-colors",
+                  active ? "text-[#0F172A]" : "text-[#94A3B8]"
                 )}>
                   {name}
                 </span>

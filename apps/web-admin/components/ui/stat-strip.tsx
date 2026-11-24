@@ -28,13 +28,13 @@ export interface StatItemProps {
 
 export function StatItem({ label, value, caption, badge, className }: StatItemProps) {
   return (
-    <div className={cn("flex flex-col justify-start items-start gap-2.5 flex-1 min-w-[160px]", className)}>
-      <div className="flex justify-start items-center gap-2.5">
-        <span className="text-[#64748B] text-[13px] sm:text-[14px] font-semibold whitespace-nowrap">{label}</span>
+    <div className={cn("p-5 flex flex-col flex-1 min-w-[160px]", className)}>
+      <div className="flex items-center gap-2">
+        <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">{label}</span>
         {badge}
       </div>
-      <div className="text-[#009A60] text-3xl sm:text-4xl font-extrabold tracking-tight">{value}</div>
-      {caption && <div className="text-[#94A3B8] text-xs sm:text-sm font-normal">{caption}</div>}
+      <div className="text-3xl font-semibold mt-3 text-[#009A60]">{value}</div>
+      {caption && <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{caption}</div>}
     </div>
   );
 }
@@ -48,7 +48,7 @@ export function StatStrip({ children, className }: StatStripProps) {
   return (
     <div
       className={cn(
-        "w-full bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-8 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6 md:gap-8 overflow-x-auto font-sans",
+        "w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs flex flex-col md:flex-row items-stretch divide-y md:divide-y-0 md:divide-x divide-[#E1EFE5]/70 overflow-x-auto font-sans",
         className
       )}
     >

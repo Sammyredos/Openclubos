@@ -131,7 +131,7 @@ export function FeaturesSection() {
                   Integrated Wallet
                 </h4>
                 <p className="text-xs text-[#5B6B7F] font-medium leading-relaxed">
-                  Automated fee collection, refunds, and bank withdrawals.
+                  Automated fee collection, refunds, and bank payouts.
                 </p>
               </Link>
 

@@ -175,257 +175,244 @@ export default function ReportsPage() {
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
       {isLoading ? (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-            {[1, 2, 3, 4, 5].map((i, idx) => (
-              <div key={i} className="flex items-center gap-12 flex-1">
-                <div className="flex flex-col justify-start items-start gap-3.5 w-full">
-                  <div className="flex justify-start items-center gap-3.5">
-                    <Skeleton className="h-[22px] w-32" />
-                    {(i === 1 || i === 2) && <Skeleton className="h-6 w-16 rounded-lg" />}
-                  </div>
-                  <Skeleton className="h-9 w-20" />
-                  <Skeleton className="h-5 w-24" />
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3.5 w-28" />
+                  {(i === 1 || i === 2) && <Skeleton className="h-4 w-12 rounded-md" />}
                 </div>
-                {idx < 4 && <div className="w-px h-16 bg-slate-200 shrink-0" />}
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-3 w-24" />
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="w-full bg-white rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-x-auto">
-          <div className="flex items-center justify-between p-8 min-w-max gap-12 font-sans">
-
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Total Reports</div>
-                <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#15803D]">
-                    <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                  </svg>
-                  <div className="text-[#15803D] text-xs font-medium">0.0%</div>
-                </div>
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
+            {/* Stat 1: Total Reports */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Reports</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ 0.0%
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-semibold">{formatNumber(totalReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">All Time</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(totalReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
             </div>
 
-            <div className="w-px h-16 bg-slate-200" />
-
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Storage Used</div>
-                <div className="px-2 py-1 bg-green-50 rounded-lg flex justify-center items-center gap-1.5">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#15803D]">
-                    <path d="M0 6.94583L1.17875 8.125L5.00167 4.23375L8.82125 8.125L10 6.94583L5.00167 1.875L0 6.94583Z" fill="currentColor" />
-                  </svg>
-                  <div className="text-[#15803D] text-xs font-medium">0.0%</div>
-                </div>
+            {/* Stat 2: Storage Used */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Storage Used</span>
+                <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold">
+                  ▲ 0.0%
+                </span>
               </div>
-              <div className="text-[#15803D] text-3xl font-semibold">{storageUsedMB} MB</div>
-              <div className="text-zinc-500 text-sm font-normal">Available capacity: 1.2 GB</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{storageUsedMB} MB</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Available capacity: 1.2 GB</div>
             </div>
 
-            <div className="w-px h-16 bg-slate-200" />
-
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Tournament Reports</div>
+            {/* Stat 3: Tournament Reports */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Tournament Reports</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-semibold">{formatNumber(tournamentReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">All Time</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(tournamentReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
             </div>
 
-            <div className="w-px h-16 bg-slate-200" />
-
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Financial Reports</div>
+            {/* Stat 4: Financial Reports */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Financial Reports</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-semibold">{formatNumber(financialReports)}</div>
-              <div className="text-zinc-500 text-sm font-normal">All Time</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(financialReports)}</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
             </div>
 
-            <div className="w-px h-16 bg-slate-200" />
-
-            <div className="flex flex-col justify-start items-start gap-3.5 flex-1">
-              <div className="flex justify-start items-center gap-3.5">
-                <div className="text-zinc-700 text-[15px] font-medium whitespace-nowrap">Scheduled Reports</div>
+            {/* Stat 5: Scheduled Reports */}
+            <div className="p-5 flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Scheduled Reports</span>
               </div>
-              <div className="text-[#15803D] text-3xl font-bold">0</div>
-              <div className="text-zinc-500 text-sm font-normal">Coming soon</div>
+              <div className="text-3xl font-semibold mt-3 text-[#009A60]">0</div>
+              <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Coming soon</div>
             </div>
-
           </div>
         </div>
       )}
 
       <div className="w-full space-y-6">
-        <Card className="border-none shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] overflow-hidden">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
-            <CardTitle className="text-zinc-700 text-xl font-medium whitespace-nowrap">All Reports</CardTitle>
+        <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
+            <div>
+              <h2 className="text-[16px] font-semibold text-[#0F172A]">All Reports</h2>
+              <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
+                Generate and download tournament, financial, and player reports.
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button
+              <button
+                type="button"
                 onClick={() => setShowGenerateModal(true)}
-                className="h-10 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-2 rounded-lg px-4 text-[14px] font-medium"
+                className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white gap-2 text-[14px] font-medium flex items-center shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer"
               >
                 <Settings2 className="w-4 h-4" /> Generate Report
-              </Button>
-            </div>
-          </CardHeader>
-
-          <CardContent className="p-0">
-            {/* Main Container */}
-          <div className="px-6 pb-6">
-            <div className="bg-background rounded-xl border border-[#e1efe5] overflow-hidden">
-              <div className="p-5 border-b border-[#e1efe5]">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#15803D]" />
-                <Input
-                  placeholder="Search reports..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-10 h-11 rounded-lg text-[14px] border-[#e1efe5] bg-white text-[#15803D] focus:bg-gray-50 placeholder:text-[#15803D]/60"
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <SearchableSelect
-                  value={typeFilter}
-                  onValueChange={setTypeFilter}
-                  options={[
-                    { value: "ALL", label: "All Types" },
-                    { value: "Tournament Results", label: "Tournament Results" },
-                    { value: "Financial", label: "Financial" },
-                    { value: "Player List", label: "Player List" },
-                    { value: "Analysis", label: "Analysis" },
-                  ]}
-                  className="min-w-[160px]"
-                  triggerClassName="h-11 bg-white border-[#e1efe5] text-[#15803D] font-medium"
-                />
-              </div>
-            </div>
-              </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#f5faf6] border-y border-[#e1efe5]">
-                  <tr>
-                    <th className="px-6 py-3 text-gray-600">Report Name</th>
-                    <th className="px-6 py-3 text-gray-600">Type</th>
-                    <th className="px-6 py-3 text-gray-600">Format</th>
-                    <th className="px-6 py-3 text-gray-600">Size</th>
-                    <th className="px-6 py-3 text-gray-600">Generated</th>
-                    <th className="px-6 py-3 text-gray-600">Status</th>
-                    <th className="px-6 py-3 text-right text-gray-600">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#e1efe5] bg-white">
-                  {isLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={`sk-${i}`} className="border-b border-[#e1efe5]">
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-16 mt-2" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-24" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-12" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-16" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-28" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
-                        <td className="px-6 py-4 text-right"><Skeleton className="h-8 w-24 ml-auto" /></td>
-                      </tr>
-                    ))
-                  ) : filteredData.slice((page - 1) * perPage, page * perPage).map((rpt) => (
-                    <tr key={rpt.id} className="hover:bg-gray-50 transition-colors group">
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col">
-                          <span className="text-[14px] font-medium text-gray-900 group-hover:text-[#15803D] transition-colors">{rpt.name}</span>
-                          <span className="text-[12px] text-gray-500">{rpt.id}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <ReportTypeIcon type={rpt.type} />
-                          <span className="text-[13px] text-gray-700">{rpt.type}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-[13px] text-gray-600 uppercase font-medium">{rpt.url ? (rpt.url.endsWith('pdf') ? 'PDF' : 'CSV') : 'PDF'}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-[13px] text-gray-600">{((rpt.sizeBytes || 0) / 1024).toFixed(1)} KB</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center text-[13px] text-gray-600">
-                          <Clock className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
-                          {formatDate(rpt.createdAt)}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <StatusBadge status={rpt.status} />
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              if (rpt.url) {
-                                if (rpt.url.startsWith('data:')) {
-                                  const a = document.createElement('a');
-                                  a.href = rpt.url;
-                                  a.download = `${rpt.name}.csv`;
-                                  document.body.appendChild(a);
-                                  a.click();
-                                  document.body.removeChild(a);
-                                } else {
-                                  window.open(rpt.url, '_blank');
-                                }
-                              } else {
-                                toast.error("Report URL not available yet");
-                              }
-                            }}
-                            disabled={!rpt.url}
-                            className="h-8 bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white gap-1.5 rounded-lg px-3 text-[13px] font-medium"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            Download
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={() => setDeleteReportId(rpt.id)} className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50">
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!isLoading && filteredData.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center">
-                        <div className="flex flex-col items-center justify-center text-gray-500">
-                          <FileArchive className="w-12 h-12 mb-4 text-gray-300" />
-                          <p className="text-base font-medium text-gray-900">No reports found</p>
-                          <p className="text-sm mt-1">Try adjusting your search or generate a new report</p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {filteredData.length > 0 && (
-              <div className="px-6 py-4 border-t border-[#e1efe5] bg-gray-50 flex items-center justify-between">
-                <span className="text-[13px] text-gray-500 font-medium">
-                  Showing {Math.min((page - 1) * perPage + 1, filteredData.length)} to {Math.min(page * perPage, filteredData.length)} of {filteredData.length} entries
-                </span>
-                <Pagination
-                  currentPage={page}
-                  totalPages={Math.ceil(filteredData.length / perPage)}
-                  onPageChange={setPage}
-                />
-              </div>
-            )}
+              </button>
             </div>
           </div>
-        </CardContent>
-        </Card>
+
+          <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+              <Input
+                placeholder="Search reports..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <SearchableSelect
+                value={typeFilter}
+                onValueChange={setTypeFilter}
+                options={[
+                  { value: "ALL", label: "All Types" },
+                  { value: "Tournament Results", label: "Tournament Results" },
+                  { value: "Financial", label: "Financial" },
+                  { value: "Player List", label: "Player List" },
+                  { value: "Analysis", label: "Analysis" },
+                ]}
+                className="min-w-[160px]"
+                triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+              <thead>
+                <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                  <th className="pl-6 pr-4 py-4 font-medium">Report Name</th>
+                  <th className="px-4 py-4 font-medium">Type</th>
+                  <th className="px-4 py-4 font-medium">Format</th>
+                  <th className="px-4 py-4 font-medium">Size</th>
+                  <th className="px-4 py-4 font-medium">Generated</th>
+                  <th className="px-4 py-4 font-medium">Status</th>
+                  <th className="px-4 py-4 text-right pr-6 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={`sk-${i}`} className="border-b border-[#E1EFE5]/50">
+                      <td className="pl-6 pr-4 py-4"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-16 mt-2" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-24" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-12" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-16" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-28" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                      <td className="px-4 py-4 text-right pr-6"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
+                    </tr>
+                  ))
+                ) : filteredData.slice((page - 1) * perPage, page * perPage).map((rpt) => (
+                  <tr key={rpt.id} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors group">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex flex-col">
+                        <span className="text-[16px] font-medium text-[#0F172A] group-hover:text-[#009A60] transition-colors leading-snug">{rpt.name}</span>
+                        <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">{rpt.id}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        <ReportTypeIcon type={rpt.type} />
+                        <span className="text-[14px] text-[#0F172A] font-medium">{rpt.type}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="text-[14px] text-[#64748B] uppercase font-medium">{rpt.url ? (rpt.url.endsWith('pdf') ? 'PDF' : 'CSV') : 'PDF'}</span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="text-[14px] text-[#64748B] font-normal">{((rpt.sizeBytes || 0) / 1024).toFixed(1)} KB</span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center text-[14px] text-[#64748B] font-normal">
+                        <Clock className="w-3.5 h-3.5 mr-1.5 text-[#94A3B8]" />
+                        {formatDate(rpt.createdAt)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={rpt.status} />
+                    </td>
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex justify-end items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (rpt.url) {
+                              if (rpt.url.startsWith('data:')) {
+                                const a = document.createElement('a');
+                                a.href = rpt.url;
+                                a.download = `${rpt.name}.csv`;
+                                document.body.appendChild(a);
+                                a.click();
+                                document.body.removeChild(a);
+                              } else {
+                                window.open(rpt.url, '_blank');
+                              }
+                            } else {
+                              toast.error("Report URL not available yet");
+                            }
+                          }}
+                          disabled={!rpt.url}
+                          className="h-9 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white gap-1.5 text-[14px] font-medium inline-flex items-center shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Download
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteReportId(rpt.id)}
+                          className="h-9 w-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-rose-50 text-[#64748B] hover:text-rose-600 flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!isLoading && filteredData.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-16 text-center">
+                      <div className="flex flex-col items-center justify-center text-[#94A3B8]">
+                        <FileArchive className="w-12 h-12 mb-3 opacity-30 text-[#009A60]" />
+                        <p className="text-[16px] font-medium text-[#0F172A]">No reports found</p>
+                        <p className="text-[14px] text-[#64748B] mt-1">Try adjusting your search or generate a new report</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredData.length > 0 && (
+            <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+              <span className="text-[12px] text-[#64748B] font-normal">
+                Showing <strong className="text-[#0F172A] font-semibold">{Math.min((page - 1) * perPage + 1, filteredData.length)}</strong> to <strong className="text-[#0F172A] font-semibold">{Math.min(page * perPage, filteredData.length)}</strong> of <strong className="text-[#0F172A] font-semibold">{filteredData.length}</strong> entries
+              </span>
+              <Pagination
+                currentPage={page}
+                totalPages={Math.ceil(filteredData.length / perPage)}
+                onPageChange={setPage}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <Modal
