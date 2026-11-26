@@ -2,13 +2,28 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
 import Providers from "./providers";
-import { DM_Sans } from 'next/font/google';
+import localFont from "next/font/local";
 
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-dm-sans',
-  weight: ['400', '500', '600'],
-  display: 'swap',
+const uncutSans = localFont({
+  src: [
+    {
+      path: "./fonts/UncutSans-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/UncutSans-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./fonts/UncutSans-Semibold.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
+  variable: "--font-uncut-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +42,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
+      className={`h-full antialiased [text-rendering:optimizeLegibility] ${uncutSans.variable}`}
       style={{
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
@@ -35,16 +50,8 @@ export default function RootLayout({
       }}
       suppressHydrationWarning
     >
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body
-        className={`min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
+        className={`min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility] ${uncutSans.variable}`}
         style={{
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",

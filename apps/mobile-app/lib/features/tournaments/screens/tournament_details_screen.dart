@@ -859,15 +859,18 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     final feeText = _formatFee(t['fee'], t['feeAmount']);
     final isFree = feeText == 'FREE';
     final rawHcp = _currentUser?['handicap'];
-    final hcpLabel = rawHcp != null && rawHcp.toString().isNotEmpty ? 'HCP $rawHcp' : 'Open HCP';
+    final parsedHcp = rawHcp != null ? double.tryParse(rawHcp.toString()) : null;
+    final hcpLabel = parsedHcp != null
+        ? 'HCP ${parsedHcp.toStringAsFixed(2)}'
+        : (rawHcp != null && rawHcp.toString().isNotEmpty ? 'HCP $rawHcp' : 'Open HCP');
     final genderRaw = (_currentUser?['gender'] ?? '').toString().toUpperCase();
     final divisionPrefix = genderRaw == 'FEMALE'
         ? 'Ladies'
         : genderRaw == 'MALE'
             ? 'Men'
             : 'Open';
-    final rawId = (t['id'] ?? '0481').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-    final suffix = rawId.length >= 4 ? rawId.substring(rawId.length - 4).toUpperCase() : rawId.toUpperCase();
+    final rawId = (t['registrationId'] ?? t['id'] ?? '00000481').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    final suffix = (rawId.length >= 8 ? rawId.substring(rawId.length - 8) : rawId.padLeft(8, '0')).toUpperCase();
     final regCode = 'OC-26-$suffix';
 
     showModalBottomSheet(
@@ -992,7 +995,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   Text(
                     isWaitlist
                         ? "You've been added to the waitlist. We'll notify you if a spot opens."
-                        : 'The organizer approved your registration.\nSee you on the tee.',
+                        : 'Registration Approved. See you on the Tee.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13.5,
@@ -1154,7 +1157,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            "We'll notify you when flights and tee times are published.",
+                            "We'll notify you when flights and tee times are published. We sent your entry details to your email already.",
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               height: 1.4,

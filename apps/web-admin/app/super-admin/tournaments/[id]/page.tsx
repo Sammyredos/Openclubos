@@ -69,7 +69,7 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange } from "@/lib/utils";
+import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
@@ -178,6 +178,7 @@ function ViewTournamentPageInner() {
 
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isPublishTournamentModalOpen, setIsPublishTournamentModalOpen] = useState(false);
 
   // Sync ?action=cancel / ?action=delete query parameters from Dashboard More menu
   useEffect(() => {
@@ -1004,7 +1005,7 @@ function ViewTournamentPageInner() {
     }
   }
 
-  // Load tournament info & concurrent details on mount
+  // Load tournament info on mount (reuses embedded club & course to avoid redundant round-trips)
   useEffect(() => {
     if (!tournamentId) return;
     let cancelled = false;
@@ -1015,17 +1016,16 @@ function ViewTournamentPageInner() {
         const t = await getTournament(tournamentId);
         if (cancelled) return;
 
-        let courseData: Course | null = null;
-        let clubData: Club | null = null;
-        try {
-          if (t.courseId) courseData = await getCourse(t.courseId);
-        } catch (err) {
-          console.error("Failed to load course details:", err);
-        }
-        try {
-          if (t.clubId) clubData = await getClub(t.clubId);
-        } catch (err) {
-          console.error("Failed to load club details:", err);
+        let courseData: Course | null = (t as any).course ?? null;
+        let clubData: Club | null = (t as any).club ?? null;
+        if ((!courseData && t.courseId) || (!clubData && t.clubId)) {
+          const [fetchedCourse, fetchedClub] = await Promise.all([
+            !courseData && t.courseId ? getCourse(t.courseId).catch(() => null) : Promise.resolve(courseData),
+            !clubData && t.clubId ? getClub(t.clubId).catch(() => null) : Promise.resolve(clubData),
+          ]);
+          if (cancelled) return;
+          courseData = fetchedCourse;
+          clubData = fetchedClub;
         }
 
         if (cancelled) return;
@@ -1096,33 +1096,29 @@ function ViewTournamentPageInner() {
   }, [waitlistSearch]);
 
   useEffect(() => {
-    if (!selectedTournament?.id) return;
+    if (!tournamentId) return;
     let cancelled = false;
+    setRegistrationsLoading(true);
     getRegistrations({
-      tournamentId: selectedTournament.id,
+      tournamentId,
       skip: 0,
-      take: 1,
+      take: CLIENT_REGISTRATIONS_MAX,
     })
-      .then(async ({ total }) => {
+      .then(({ items, total }) => {
         if (cancelled) return;
         const tournamentTotal = typeof total === "number" ? total : 0;
+        const list = Array.isArray(items) ? items : [];
         setRegistrationsTournamentTotal(tournamentTotal);
 
-        if (tournamentTotal > 0 && tournamentTotal <= CLIENT_REGISTRATIONS_MAX) {
+        if (tournamentTotal <= CLIENT_REGISTRATIONS_MAX) {
           setRegistrationsMode("client");
-          const { items: allItems } = await getRegistrations({
-            tournamentId: selectedTournament.id,
-            skip: 0,
-            take: tournamentTotal,
-          });
-          if (cancelled) return;
-          setRegistrationsAll(Array.isArray(allItems) ? allItems : []);
+          setRegistrationsAll(list);
           setRegistrationsTotal(tournamentTotal);
           setRegistrations([]);
         } else {
           setRegistrationsMode("server");
-          setRegistrations([]);
-          setRegistrationsTotal(0);
+          setRegistrations(list.slice(0, registrationsPerPage));
+          setRegistrationsTotal(tournamentTotal);
           setRegistrationsAll([]);
         }
       })
@@ -1142,7 +1138,7 @@ function ViewTournamentPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [selectedTournament?.id, registrationsRefreshTrigger]);
+  }, [tournamentId, registrationsRefreshTrigger]);
 
   useEffect(() => {
     if (!selectedTournament?.id) return;
@@ -1202,7 +1198,10 @@ function ViewTournamentPageInner() {
       ? registrationsAll.filter((r) => {
         const query = registrationsQuery.trim().toLowerCase();
         const tokens = query.split(/[\s-]+/).filter(Boolean);
+        const regCode = formatRegistrationCode(r.id, selectedTournament?.startDate);
         const searchableFields = [
+          r.id,
+          regCode,
           r.user?.firstName,
           r.user?.lastName,
           r.user?.email,
@@ -1829,18 +1828,7 @@ function ViewTournamentPageInner() {
           <div className="flex items-center gap-3">
             {selectedTournament.statusKey === "DRAFT" && (
               <Button
-                onClick={async () => {
-                  try {
-                    setMutating(true);
-                    await updateTournament(selectedTournament.id, { publishImmediately: true });
-                    toast.success("Tournament published successfully!");
-                    await reloadSingleTournament();
-                  } catch (e: any) {
-                    toast.error(e.message || "Failed to publish tournament");
-                  } finally {
-                    setMutating(false);
-                  }
-                }}
+                onClick={() => setIsPublishTournamentModalOpen(true)}
                 disabled={mutating}
                 className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors cursor-pointer"
               >
@@ -2011,6 +1999,17 @@ function ViewTournamentPageInner() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
+                    onClick={() => setActiveTab("waitlist")}
+                    className="bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] border border-[#E1EFE5] hover:border-[#009A60] rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <SolidClock className="w-3.5 h-3.5 text-[#009A60]" />
+                    <span>Waitlist</span>
+                    <span className="text-[12px] px-1.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] font-medium">
+                      {statusCounts.waitlisted}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED"}
                     onClick={() => setActiveTab("invite")}
                     className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
@@ -2037,7 +2036,7 @@ function ViewTournamentPageInner() {
                       if (registrationsMode === "server") setRegistrationsLoading(true);
                       setRegistrationsSearch(e.target.value);
                     }}
-                    placeholder="Search player name or email..."
+                    placeholder="Search player name, email, or registration ID..."
                     className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E8ECEA] bg-white text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 transition-all outline-none"
                   />
                 </div>
@@ -2214,7 +2213,7 @@ function ViewTournamentPageInner() {
                               <td className="px-6 py-4">
                                 <div>
                                   <p className="text-[15px] font-semibold text-[#0F172A]">
-                                    {r.user?.handicap !== undefined && r.user?.handicap !== null ? r.user.handicap.toFixed(1) : "0.0"}
+                                    {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(2) : "0.00"}
                                   </p>
                                   <p className={cn(
                                     "text-[12px] font-normal mt-0.5",
@@ -2586,9 +2585,44 @@ function ViewTournamentPageInner() {
               <div className="bg-white">
                 <div className="min-h-[300px]">
                   {isSearchingPlayers ? (
-                    <div className="p-12 text-center text-gray-400 space-y-3">
-                      <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#009A60]" />
-                      <p className="text-[14px] text-[#64748B] font-normal">Searching the member registry...</p>
+                    <div className="overflow-x-auto relative bg-white">
+                      <table className="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                          <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
+                            <th className="px-6 py-4 font-medium">PLAYER</th>
+                            <th className="px-6 py-4 font-medium">DETAILS</th>
+                            <th className="px-6 py-4 font-medium text-center">HANDICAP</th>
+                            <th className="px-6 py-4 font-medium text-right">ACTIONS</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                          {[1, 2, 3, 4, 5].map((i) => (
+                            <tr key={i}>
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                                  <div className="space-y-1.5">
+                                    <Skeleton className="h-4 w-36 rounded" />
+                                    <Skeleton className="h-3 w-44 rounded" />
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="space-y-1.5">
+                                  <Skeleton className="h-4 w-28 rounded" />
+                                  <Skeleton className="h-3 w-20 rounded" />
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <Skeleton className="h-6 w-20 rounded-full mx-auto" />
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <Skeleton className="h-9 w-28 rounded-xl ml-auto" />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   ) : registerPlayerResults.length > 0 ? (
                     <div className="overflow-x-auto relative bg-white">
@@ -2653,7 +2687,7 @@ function ViewTournamentPageInner() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                   <span className="text-[15px] font-semibold text-[#0F172A]">
-                                    {player.handicap != null ? `HCP ${player.handicap}` : "—"}
+                                    {player.handicap != null ? `HCP ${Number(player.handicap).toFixed(2)}` : "—"}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
@@ -2925,7 +2959,7 @@ function ViewTournamentPageInner() {
                                 <td className="px-6 py-4">
                                   <div>
                                     <p className="text-[15px] font-semibold text-[#0F172A]">
-                                      {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(1) : "0.0"}
+                                      {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(2) : "0.00"}
                                     </p>
                                     <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
                                       {(item.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(item.user?.handicap) || "HCP"}
@@ -3127,17 +3161,40 @@ function ViewTournamentPageInner() {
                       <div className="flex flex-wrap items-center gap-2.5">
                         <button
                           type="button"
-                          onClick={() => handleGenerateGroupings('MANUAL_EMPTY')}
+                          onClick={async () => {
+                            if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
+                              if (tournamentId) {
+                                setIsCheckingPreviousDay(true);
+                                try {
+                                  const prevData = await getGroupings(tournamentId, selectedDay - 1);
+                                  if (prevData && prevData.unassigned.length > 0) {
+                                    setIsUngroupedPlayersModalOpen(true);
+                                    return;
+                                  }
+                                } catch {
+                                  toast.error("Failed to verify previous day's groupings");
+                                  return;
+                                } finally {
+                                  setIsCheckingPreviousDay(false);
+                                }
+                              }
+                              setPendingGroupingRule("MANUAL_EMPTY");
+                              setIsDayLockModalOpen(true);
+                              return;
+                            }
+                            handleGenerateGroupings("MANUAL_EMPTY");
+                          }}
                           disabled={
                             selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
                             groupingsGenerating ||
                             groupingsLoading ||
+                            isCheckingPreviousDay ||
                             !groupingsData?.unassigned.length ||
                             groupingsData.unassigned.length <= groupingsData.groups.reduce((acc, g) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
                           }
                           className="bg-white border border-[#E1EFE5] text-[#334155] hover:bg-slate-50 rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {isManualGenerating ? <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" /> : <SolidUsers className="w-4 h-4 text-[#009A60]" />}
+                          {(isManualGenerating || isCheckingPreviousDay) ? <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" /> : <SolidUsers className="w-4 h-4 text-[#009A60]" />}
                           <span>Manually Tee Players</span>
                         </button>
 
@@ -3503,7 +3560,7 @@ function ViewTournamentPageInner() {
                                                   <td className="py-3 px-3 align-middle text-right">
                                                     <div>
                                                       <p className="text-sm font-bold text-[#0F172A]">
-                                                        {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
+                                                        {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(2) : "0.00"}
                                                       </p>
                                                       <p className="text-xs font-bold text-[#009A60] mt-0.5 whitespace-nowrap">
                                                         {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
@@ -3550,7 +3607,7 @@ function ViewTournamentPageInner() {
                                                         emptyMessage="No unassigned players found"
                                                         options={groupingsData.unassigned.map((p: any) => {
                                                           const name = `${p.user?.firstName || ""} ${p.user?.lastName || ""}`.trim() || "Golfer";
-                                                          const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(1) : "0.0";
+                                                          const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(2) : "0.00";
                                                           const cat = getGolfCategory(p.user?.handicap) || "Category 1";
                                                           const gender = p.user?.gender ? p.user.gender.toUpperCase() : undefined;
                                                           let age: string | undefined;
@@ -3703,7 +3760,7 @@ function ViewTournamentPageInner() {
                                                     <td className="px-6 py-4 align-middle">
                                                       <div>
                                                         <p className="text-[15px] font-semibold text-[#0F172A]">
-                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
+                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(2) : "0.00"}
                                                         </p>
                                                         <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
                                                           {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
@@ -3991,7 +4048,7 @@ function ViewTournamentPageInner() {
                                     <td className="px-6 py-4 text-center">
                                       <div>
                                         <p className="text-[15px] font-semibold text-[#0F172A]">
-                                          {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(1) : "0.0"}
+                                          {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(2) : "0.00"}
                                         </p>
                                         {typeof r.extraStrokes === "number" && r.extraStrokes > 0 ? (
                                           <p className="text-[12px] font-medium text-rose-600 mt-0.5">
@@ -4113,8 +4170,8 @@ function ViewTournamentPageInner() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
                 <p className="text-sm font-bold text-[#0F172A] mt-1">
                   {viewingRegistration.user?.handicap !== undefined && viewingRegistration.user?.handicap !== null
-                    ? `${viewingRegistration.user.handicap.toFixed(1)} HCP`
-                    : "0.0 Scratch"}
+                    ? `${Number(viewingRegistration.user.handicap).toFixed(2)} HCP`
+                    : "0.00 Scratch"}
                 </p>
               </div>
               <div className="p-3.5 rounded-xl border border-[#E1EFE5] bg-white">
@@ -4957,6 +5014,75 @@ function ViewTournamentPageInner() {
           setShowCutModal(false);
           handleApplyCut();
         }}
+      />
+
+      {/* Publish Tournament Confirmation Modal */}
+      <ActionModal
+        isOpen={isPublishTournamentModalOpen}
+        onClose={() => !mutating && setIsPublishTournamentModalOpen(false)}
+        title="Confirm Publishing"
+        subtitle={`Publish & Visibility · ${selectedTournament?.name || "Tournament"}`}
+        iconType="warning"
+        heading="Publish this tournament?"
+        description={
+          <>
+            Once <strong className="font-semibold text-[#0F172A]">{selectedTournament?.name || "this tournament"}</strong> is published, players can see it and start signing up right away. This action{" "}
+            <strong className="font-semibold text-[#0F172A]">cannot be undone</strong>.
+          </>
+        }
+        metrics={[
+          {
+            label: "Visibility",
+            value:
+              selectedTournament?.visibilityKey === "PUBLIC"
+                ? "Public"
+                : selectedTournament?.visibilityKey === "PRIVATE"
+                  ? "Private"
+                  : "Invite Only",
+            highlight: true,
+          },
+          {
+            label: "Dates",
+            value: selectedTournament?.dates || "Scheduled",
+          },
+          {
+            label: "Entry Fee",
+            value:
+              selectedTournament?.entryFee && Number(selectedTournament.entryFee) > 0
+                ? formatTournamentFee(selectedTournament.entryFee, selectedTournament.currency)
+                : "Free",
+          },
+        ]}
+        contextNote={{
+          left: (
+            <>
+              Status:{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                Opens immediately for player registration
+              </strong>
+            </>
+          ),
+          right: "CANNOT BE UNDONE",
+        }}
+        cancelLabel="Cancel"
+        actionLabel={mutating ? "Publishing..." : "Yes, Publish"}
+        showArrow
+        onAction={async () => {
+          if (!selectedTournament) return;
+          try {
+            setMutating(true);
+            await updateTournament(selectedTournament.id, { publishImmediately: true });
+            toast.success("Tournament published successfully!");
+            setIsPublishTournamentModalOpen(false);
+            await reloadSingleTournament();
+          } catch (e: any) {
+            toast.error(e.message || "Failed to publish tournament");
+          } finally {
+            setMutating(false);
+          }
+        }}
+        isActionLoading={mutating}
+        actionVariant="default"
       />
 
       {/* Handicap Ineligibility Modal */}

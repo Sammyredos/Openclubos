@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { Ban, X } from "lucide-react";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/solid";
+import { formatHandicap } from "@/lib/utils";
 
 export interface HandicapIneligibleModalProps {
   isOpen: boolean;
@@ -42,16 +43,12 @@ export function HandicapIneligibleModal({
   const isOverMax = !isUnderMin && userHandicap > maxHandicap;
   const limitValue = isUnderMin ? (minHandicap ?? 0) : maxHandicap;
   const rawDiff = Math.abs(userHandicap - limitValue);
-  const diffLabel = Number.isInteger(rawDiff) ? String(rawDiff) : rawDiff.toFixed(1);
+  const diffLabel = formatHandicap(rawDiff, "0.00");
   const scaleMax = Math.max(userHandicap, limitValue) > 36 ? 54 : 36;
   const limitPct = Math.min(100, Math.max(0, (limitValue / scaleMax) * 100));
   const userPct = Math.min(100, Math.max(0, (userHandicap / scaleMax) * 100));
-  const displayUserHcp = Number.isInteger(userHandicap)
-    ? String(userHandicap)
-    : Number(userHandicap).toFixed(1);
-  const displayLimit = Number.isInteger(limitValue)
-    ? String(limitValue)
-    : Number(limitValue).toFixed(1);
+  const displayUserHcp = formatHandicap(userHandicap, "0.00");
+  const displayLimit = formatHandicap(limitValue, "0.00");
 
   return (
     <div

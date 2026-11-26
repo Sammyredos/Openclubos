@@ -91,6 +91,33 @@ export function formatWithCommas(value: number): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
+export function formatHandicap(
+  value: number | string | null | undefined,
+  fallback = "—"
+): string {
+  if (value === null || value === undefined) return fallback;
+  const trimmed = String(value).trim();
+  if (!trimmed) return fallback;
+  const cleaned = trimmed.replace(/\s*HCP$/i, "").trim();
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) return trimmed;
+  return num.toFixed(2);
+}
+
+export function formatRegistrationCode(
+  registrationId?: string | null,
+  startDate?: string | null
+): string {
+  const yearShort = startDate
+    ? String(new Date(startDate).getFullYear()).slice(-2)
+    : String(new Date().getFullYear()).slice(-2);
+  const cleanId = String(registrationId || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  const suffix = (cleanId.slice(-8) || "00000000").padStart(8, "0");
+  return `OC-${yearShort}-${suffix}`;
+}
+
 export function formatNumber(
   value: string | number,
   options?: { compact?: boolean }
@@ -123,7 +150,7 @@ export function formatNumber(
     minimumFractionDigits: 0,
     maximumFractionDigits: hasFraction ? 2 : 0,
   });
-  
+
   const formatted = nf.format(hasFraction ? absValue : Math.round(absValue)).replace(/\.00(?=[a-zA-Z\s]|$)/, "");
   return `${sign}${prefix ? prefix + " " : ""}${formatted}`;
 }
@@ -137,15 +164,15 @@ export function broadcastAdminEvent(type: string, payload?: unknown) {
     const ch = new BroadcastChannel("oc_admin_events");
     ch.postMessage(msg);
     ch.close();
-  } catch {}
+  } catch { }
   try {
     window.localStorage.setItem("__oc_admin_event", JSON.stringify(msg));
     window.localStorage.removeItem("__oc_admin_event");
-  } catch {}
+  } catch { }
 }
 
 export function subscribeAdminEvents(handler: (event: AdminEvent) => void) {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === "undefined") return () => { };
   let bc: BroadcastChannel | null = null;
   function coerceEvent(data: unknown): AdminEvent | null {
     if (!data || typeof data !== "object" || !("type" in data)) return null;
@@ -163,14 +190,14 @@ export function subscribeAdminEvents(handler: (event: AdminEvent) => void) {
   try {
     bc = new BroadcastChannel("oc_admin_events");
     bc.addEventListener("message", onBroadcast);
-  } catch {}
+  } catch { }
   function onStorage(ev: StorageEvent) {
     if (ev.key !== "__oc_admin_event" || !ev.newValue) return;
     try {
       const parsed: unknown = JSON.parse(ev.newValue);
       const evt = coerceEvent(parsed);
       if (evt) handler(evt);
-    } catch {}
+    } catch { }
   }
   window.addEventListener("storage", onStorage);
   return () => {
@@ -190,7 +217,7 @@ export function getAvatarUrl(user?: {
   name?: string | null;
 }): string {
   if (!user) return `https://api.dicebear.com/7.x/initials/svg?seed=guest&backgroundColor=10b981`;
-  
+
   if (user.profilePhoto) {
     return user.profilePhoto;
   }
@@ -656,4 +683,4 @@ export function formatDateRange(
 
   return `${startFmt} – ${endFmt}`;
 }
-
+

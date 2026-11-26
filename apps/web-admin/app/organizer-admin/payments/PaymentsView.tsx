@@ -586,95 +586,109 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
   return (
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
       {/* 4 Stat Cards Strip */}
-      <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
-        <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
-          {activeTab === "transactions" ? (
-            <>
-              {/* Card 1: Gross Revenue */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
-                  {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+      {isLoading ? (
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto animate-pulse">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="p-5 flex flex-col space-y-3">
+                <Skeleton className="h-3.5 w-32 rounded" />
+                <Skeleton className="h-8 w-28 rounded" />
+                <Skeleton className="h-3 w-24 rounded" />
               </div>
-
-              {/* Card 2: Total Transactions */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Transactions</span>
-                  {stats.transactionsChange !== 0 && <TrendBadge value={stats.transactionsChange} />}
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.totalTransactions)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Confirmed entries</div>
-              </div>
-
-              {/* Card 3: Pending Payments */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Payments</span>
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.pendingAmount)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
-              </div>
-
-              {/* Card 4: Refunded Entries */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.refundsAmount)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Cancelled / Reversed</div>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Card 1: Available Balance */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Available for Payout</span>
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.availableBalance || 0)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Ready for instant payout</div>
-              </div>
-
-              {/* Card 2: Locked Balance */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">In-Flight / Locked</span>
-                  {wallet?.lockedBalance && wallet.lockedBalance > 0 ? (
-                    <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap">
-                      <Clock className="w-3 h-3 text-[#009A60]" />
-                      In Review
-                    </span>
-                  ) : null}
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.lockedBalance || 0)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Pending review</div>
-              </div>
-
-              {/* Card 3: Total Withdrawn */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Paid Out</span>
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.totalWithdrawn || 0)}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Settled to bank</div>
-              </div>
-
-              {/* Card 4: Gross Revenue */}
-              <div className="p-5 flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
-                </div>
-                <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
-                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
-              </div>
-            </>
-          )}
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
+          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+            {activeTab === "transactions" ? (
+              <>
+                {/* Card 1: Gross Revenue */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
+                    {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+                </div>
+
+                {/* Card 2: Total Transactions */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Transactions</span>
+                    {stats.transactionsChange !== 0 && <TrendBadge value={stats.transactionsChange} />}
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatNumber(stats.totalTransactions)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Confirmed entries</div>
+                </div>
+
+                {/* Card 3: Pending Payments */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Pending Payments</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.pendingAmount)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
+                </div>
+
+                {/* Card 4: Refunded Entries */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.refundsAmount)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Cancelled / Reversed</div>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Card 1: Available Balance */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Available for Payout</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.availableBalance || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Ready for instant payout</div>
+                </div>
+
+                {/* Card 2: Locked Balance */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">In-Flight / Locked</span>
+                    {wallet?.lockedBalance && wallet.lockedBalance > 0 ? (
+                      <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap">
+                        <Clock className="w-3 h-3 text-[#009A60]" />
+                        In Review
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.lockedBalance || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Pending review</div>
+                </div>
+
+                {/* Card 3: Total Withdrawn */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Total Paid Out</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(wallet?.totalWithdrawn || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Settled to bank</div>
+                </div>
+
+                {/* Card 4: Gross Revenue */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Gross Revenue</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Content - Table Area */}
       <div className="w-full space-y-6">
@@ -935,8 +949,13 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded-md" /></td>
-                        <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded-md" /></td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-col gap-1.5">
+                            <Skeleton className="h-4 w-32 rounded-md" />
+                            <Skeleton className="h-3 w-24 rounded-md" />
+                          </div>
+                        </td>
+                        <td className="px-4 py-4"><Skeleton className="h-4 w-28 rounded-md" /></td>
                         <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md" /></td>
                         <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
                         <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded-md ml-auto" /></td>
@@ -1022,7 +1041,36 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                  {filteredWithdrawals.length === 0 ? (
+                  {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} className="hover:bg-[#F8FBF9] border-b border-[#E1EFE5]/50 transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="flex items-center gap-3.5">
+                            <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                            <div className="flex flex-col gap-1.5">
+                              <Skeleton className="h-4 w-32 rounded-md" />
+                              <Skeleton className="h-3 w-40 rounded-md" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <Skeleton className="h-4 w-24 rounded-md" />
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-col gap-1.5">
+                            <Skeleton className="h-4 w-24 rounded-md" />
+                            <Skeleton className="h-3 w-16 rounded-md" />
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <Skeleton className="h-6 w-20 rounded-full" />
+                        </td>
+                        <td className="px-4 py-4 pr-6">
+                          <Skeleton className="h-9 w-28 rounded-xl ml-auto" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : filteredWithdrawals.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-16 text-center text-[#94A3B8] font-normal text-[14px]">
                         <Banknote className="w-12 h-12 mx-auto mb-3 opacity-30 text-[#009A60]" />
@@ -1122,20 +1170,24 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
 
           {/* Table Footer with Pagination */}
           <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
-            <div className="text-[12px] text-[#64748B] font-normal">
-              Showing{" "}
-              <strong className="font-semibold text-[#0F172A]">
-                {activeTab === "transactions"
-                  ? filteredRegistrations.length === 0
-                    ? "0"
-                    : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`
-                  : filteredWithdrawals.length === 0
-                    ? "0"
-                    : `${(withdrawalPage - 1) * perPage + 1}–${Math.min(withdrawalPage * perPage, filteredWithdrawals.length)}`}
-              </strong>{" "}
-              of <strong className="font-semibold text-[#0F172A]">{activeTab === "transactions" ? filteredRegistrations.length : filteredWithdrawals.length}</strong> {activeTab === "transactions" ? "transactions" : "payouts"}
-            </div>
-            {activeTab === "transactions" ? (
+            {isLoading ? (
+              <Skeleton className="h-3.5 w-40 rounded" />
+            ) : (
+              <div className="text-[12px] text-[#64748B] font-normal">
+                Showing{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {activeTab === "transactions"
+                    ? filteredRegistrations.length === 0
+                      ? "0"
+                      : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, filteredRegistrations.length)}`
+                    : filteredWithdrawals.length === 0
+                      ? "0"
+                      : `${(withdrawalPage - 1) * perPage + 1}–${Math.min(withdrawalPage * perPage, filteredWithdrawals.length)}`}
+                </strong>{" "}
+                of <strong className="font-semibold text-[#0F172A]">{activeTab === "transactions" ? filteredRegistrations.length : filteredWithdrawals.length}</strong> {activeTab === "transactions" ? "transactions" : "payouts"}
+              </div>
+            )}
+            {!isLoading && (activeTab === "transactions" ? (
               filteredRegistrations.length > perPage && (
                 <Pagination
                   currentPage={page}
@@ -1151,7 +1203,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   onPageChange={setWithdrawalPage}
                 />
               )
-            )}
+            ))}
           </div>
         </div>
       </div>

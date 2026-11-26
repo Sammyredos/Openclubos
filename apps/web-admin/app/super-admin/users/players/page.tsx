@@ -114,7 +114,7 @@ function RoleBadge({ role, managerScope }: { role: AdminUser["role"]; managerSco
   })();
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("w-1.5 h-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -133,7 +133,7 @@ function StatusPill({ status }: { status: AdminUser["status"] }) {
     }
   })();
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -849,44 +849,33 @@ function SuperAdminUsersContent() {
                       <span className="text-[15px] font-semibold text-[#0F172A]">
                         {u.role === "PLAYER"
                           ? typeof u.handicap === "number"
-                            ? u.handicap.toFixed(1)
+                            ? u.handicap.toFixed(2)
                             : "—"
                           : "—"}
                       </span>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="flex flex-col gap-1.5 min-w-[200px] max-w-[260px]">
-                        {/* Phone */}
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Phone className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-                          {u.phone ? (
-                            <span className="text-[14px] font-medium text-[#0F172A] tabular-nums truncate">
-                              {u.phone.replace(/^(\+\d{3})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4")}
-                            </span>
-                          ) : (
-                            <span className="text-[14px] font-normal text-[#94A3B8]">—</span>
-                          )}
-                        </div>
-
-                        {/* Location */}
+                      <div className="flex flex-col min-w-0 max-w-[240px]">
+                        <span className="text-[14px] font-medium text-[#0F172A] leading-snug tabular-nums truncate">
+                          {u.phone
+                            ? u.phone.replace(/^(\+\d{3})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4")
+                            : "—"}
+                        </span>
                         {(u.city || u.state) && (
-                          <div className="flex items-center gap-1.5 min-w-0 text-[12px] font-normal text-[#64748B]">
-                            <MapPin className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-                            <span className="truncate" title={[u.city, u.state].filter(Boolean).join(", ")}>
-                              {[u.city, u.state].filter(Boolean).join(", ")}
-                            </span>
-                          </div>
+                          <span
+                            className="text-[12px] text-[#94A3B8] font-normal mt-0.5 leading-snug truncate"
+                            title={[u.city, u.state].filter(Boolean).join(", ")}
+                          >
+                            {[u.city, u.state].filter(Boolean).join(", ")}
+                          </span>
                         )}
-
-                        {/* Home Club Pill */}
                         {u.club?.name && (
-                          <div
-                            className="inline-flex items-center gap-1.5 w-fit max-w-full px-2 py-0.5 rounded-md bg-[#E8F5ED] border border-[#E1EFE5] text-[#009A60] text-[11.5px] font-medium"
+                          <span
+                            className="text-[12px] text-[#94A3B8] font-normal mt-0.5 leading-snug truncate"
                             title={u.club.name}
                           >
-                            <Building2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{u.club.name}</span>
-                          </div>
+                            {u.club.name}
+                          </span>
                         )}
                       </div>
                     </td>
@@ -1523,7 +1512,7 @@ function SuperAdminUsersContent() {
                         <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100/50 shadow-sm">
                           <p className="text-[10px] font-normal text-openclub-800 capitalize tracking-widest mb-2">Handicap</p>
                           <div className="flex items-end justify-between">
-                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap?.toFixed(1) || "0.0"}</p>
+                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap != null ? Number(selectedUser.handicap).toFixed(2) : "0.00"}</p>
                             <Shield className="w-5 h-5 text-emerald-300" />
                           </div>
                         </div>

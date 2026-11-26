@@ -112,7 +112,7 @@ function RoleBadge({ role, managerScope }: { role: AdminUser["role"]; managerSco
   })();
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("w-1.5 h-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -134,7 +134,7 @@ function StatusPill({ status }: { status: AdminUser["status"] | "PENDING" }) {
     }
   })();
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase whitespace-nowrap", meta.className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold uppercase whitespace-nowrap", meta.className)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
@@ -1681,7 +1681,7 @@ export default function OrganizerAdminMembersPage() {
                         <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100/50 shadow-sm">
                           <p className="text-[10px] font-normal text-openclub-800 capitalize tracking-widest mb-2">Handicap</p>
                           <div className="flex items-end justify-between">
-                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap?.toFixed(1) || "0.0"}</p>
+                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap != null ? Number(selectedUser.handicap).toFixed(2) : "0.00"}</p>
                             <Shield className="w-5 h-5 text-emerald-300" />
                           </div>
                         </div>

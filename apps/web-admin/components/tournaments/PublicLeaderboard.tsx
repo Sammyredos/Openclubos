@@ -6,6 +6,7 @@ import { Trophy, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
+import { formatHandicap } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -304,7 +305,7 @@ export default function PublicLeaderboard({ tournamentId, tournamentStartDate }:
                           <span className="font-medium text-gray-900">{entry.holesCount || 0}</span>
                         </td>
                         <td className="px-6 py-4 text-center font-medium text-gray-900">{entry.grossStrokes || 0}</td>
-                        <td className="px-6 py-4 text-center text-gray-500">{Math.round(entry.user.handicap || 0)}</td>
+                        <td className="px-6 py-4 text-center text-gray-500">{formatHandicap(entry.user.handicap ?? 0, "0.00")}</td>
                         <td className="px-6 py-4 text-center font-medium text-openclub-700">{entry.netStrokes || 0}</td>
                         <td className="px-6 py-4 text-center">
                           <span className={`inline-flex items-center justify-center px-2 py-1 rounded-md text-[12px] font-medium ${

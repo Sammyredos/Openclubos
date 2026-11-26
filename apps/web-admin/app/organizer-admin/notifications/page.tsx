@@ -49,37 +49,37 @@ const TYPE_META: Record<
 > = {
   WITHDRAWAL_REQUESTED: {
     label: "Payout Request",
-    badge: "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]/80",
+    badge: "bg-[#E8F5ED] text-[#009A60]",
     icon: ArrowUpRight,
   },
   WITHDRAWAL_APPROVED: {
     label: "Disbursed",
-    badge: "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]/80",
+    badge: "bg-[#E8F5ED] text-[#009A60]",
     icon: ShieldCheck,
   },
   WITHDRAWAL_REJECTED: {
     label: "Declined",
-    badge: "bg-red-50 text-red-600 border-red-200/70",
+    badge: "bg-rose-50 text-rose-600",
     icon: AlertTriangle,
   },
   TOURNAMENT_UPDATE: {
     label: "Tournament",
-    badge: "bg-blue-50 text-blue-700 border-blue-200/70",
+    badge: "bg-sky-50 text-sky-700",
     icon: Layers,
   },
   TOURNAMENT_ALERT: {
     label: "Pace of Play",
-    badge: "bg-amber-50 text-amber-700 border-amber-200/70",
+    badge: "bg-amber-50 text-amber-700",
     icon: Clock,
   },
   PAYMENT_RECEIVED: {
     label: "Payment",
-    badge: "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]/80",
+    badge: "bg-[#E8F5ED] text-[#009A60]",
     icon: CheckCircle2,
   },
   SYSTEM: {
     label: "System",
-    badge: "bg-slate-50 text-slate-700 border-slate-200",
+    badge: "bg-gray-100 text-[#64748B]",
     icon: Bell,
   },
 };
@@ -103,8 +103,8 @@ export default function OrganizerNotificationsPage() {
   const [exportAnchorEl, setExportAnchorEl] = useState<HTMLElement | null>(null);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
 
-  const fetchList = async () => {
-    setLoading(true);
+  const fetchList = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const listRes = await getNotifications({ take: 200 });
@@ -144,20 +144,22 @@ export default function OrganizerNotificationsPage() {
         setUnreadCount(0);
       }
     } catch {
-      setError("Failed to load notifications. Please try again.");
-      toast.error("Failed to load notifications");
+      if (!silent) {
+        setError("Failed to load notifications. Please try again.");
+        toast.error("Failed to load notifications");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchList();
+    fetchList(false);
     const interval = setInterval(() => {
-      fetchList();
+      fetchList(true);
     }, 8000);
     const unsubscribe = subscribeAdminEvents(() => {
-      fetchList();
+      fetchList(true);
     });
     return () => {
       clearInterval(interval);
@@ -274,204 +276,211 @@ export default function OrganizerNotificationsPage() {
   }, [filteredNotifications, currentPage]);
 
   return (
-    <div className="space-y-6 w-full max-w-full px-2 pb-10 font-sans">
-      {/* Top Filter Tabs & Action Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Status Filter Tabs */}
-        <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
-          {["All Notifications", "Unread", "Read"].map((tab) => {
-            const val = tab === "All Notifications" ? "All Status" : tab;
-            const isSelected = statusFilter === val;
-            return (
+    <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans">
+      {/* Main Table Card */}
+      <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
+        {/* Top Header Row with Segmented Tabs & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
+          {/* Status Filter Tabs */}
+          <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+            {["All Notifications", "Unread", "Read"].map((tab) => {
+              const val = tab === "All Notifications" ? "All Status" : tab;
+              const isSelected = statusFilter === val;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(val);
+                    setCurrentPage(1);
+                  }}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                    isSelected
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
+                  )}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={(e) => setExportAnchorEl(e.currentTarget)}
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] text-[14px] font-medium flex items-center gap-2 shadow-xs transition-colors cursor-pointer active:scale-95"
+            >
+              <Download className="w-4 h-4 stroke-[2.2]" />
+              <span>Export</span>
+            </button>
+            <FloatingMenu
+              open={exportAnchorEl != null}
+              anchorEl={exportAnchorEl}
+              onClose={() => setExportAnchorEl(null)}
+              placement="bottom-end"
+              className="w-48 bg-white rounded-2xl shadow-xl border border-[#E1EFE5] py-2 z-50"
+            >
               <button
-                key={tab}
-                type="button"
                 onClick={() => {
-                  setStatusFilter(val);
-                  setCurrentPage(1);
+                  setExportAnchorEl(null);
+                  exportToCsv(
+                    filteredNotifications,
+                    [
+                      { header: "Title", key: "title" },
+                      { header: "Message", key: "body" },
+                      { header: "Type", key: "type" },
+                      { header: "Read", key: "isRead" },
+                      { header: "Date", key: "createdAt" },
+                    ],
+                    "notifications-export.csv"
+                  );
+                  toast.success("Notifications exported to CSV");
                 }}
-                className={cn(
-                  "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
-                  isSelected
-                    ? "bg-white text-slate-900 shadow-2xs border border-[#e1efe5]"
-                    : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
-                )}
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
               >
-                {tab}
+                <FileSpreadsheet className="w-4 h-4 text-[#009A60]" />
+                Export CSV
               </button>
-            );
-          })}
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="outline"
-            onClick={(e) => setExportAnchorEl(e.currentTarget)}
-            className="h-10 bg-white border border-[#e1efe5] text-slate-800 gap-2 rounded-xl px-4 text-[14px] font-semibold cursor-pointer shadow-2xs hover:bg-slate-50"
-          >
-            <Download className="w-4 h-4 text-slate-600" /> Export
-          </Button>
-          <FloatingMenu
-            open={exportAnchorEl != null}
-            anchorEl={exportAnchorEl}
-            onClose={() => setExportAnchorEl(null)}
-            placement="bottom-end"
-            className="w-48 bg-white rounded-xl shadow-xl border border-[#efefef] py-2"
-          >
-            <button
-              onClick={() => {
-                setExportAnchorEl(null);
-                exportToCsv(
-                  filteredNotifications,
-                  [
-                    { header: "Title", key: "title" },
-                    { header: "Message", key: "body" },
-                    { header: "Type", key: "type" },
-                    { header: "Read", key: "isRead" },
-                    { header: "Date", key: "createdAt" },
-                  ],
-                  "notifications-export.csv"
-                );
-                toast.success("Notifications exported to CSV");
-              }}
-              className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-openclub-800" />
-              Export CSV
-            </button>
-            <button
-              onClick={() => {
-                setExportAnchorEl(null);
-                exportToPdf(
-                  filteredNotifications,
-                  [
-                    { header: "Title", key: "title" },
-                    { header: "Type", key: "type" },
-                    { header: "Date", key: "createdAt" },
-                  ],
-                  "notifications-export.pdf",
-                  "Notifications Export"
-                );
-                toast.success("Notifications exported to PDF");
-              }}
-              className="w-full text-left px-4 py-2 text-[13px] hover:text-gray-900 transition-colors text-gray-700 hover:bg-gray-50 flex items-center gap-3 cursor-pointer"
-            >
-              <FileText className="w-4 h-4 text-rose-600" />
-              Export PDF
-            </button>
-          </FloatingMenu>
-
-          {unreadCount > 0 && (
-            <Button
-              onClick={handleMarkAllRead}
-              disabled={isMarkingAll}
-              className="h-10 bg-[#009A60] hover:bg-[#008753] text-white gap-2 rounded-xl px-4 text-[14px] font-semibold cursor-pointer shadow-2xs"
-            >
-              {isMarkingAll ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <CheckCheck className="w-4 h-4" />
-              )}
-              Mark All as Read
-            </Button>
-          )}
-
-          <Button
-            variant="outline"
-            onClick={fetchList}
-            disabled={loading}
-            className="h-10 bg-white border border-[#e1efe5] text-slate-800 gap-2 rounded-xl px-3 text-[14px] font-semibold cursor-pointer shadow-2xs hover:bg-slate-50"
-          >
-            <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
-
-      {/* Main Table Container */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        {/* Search & Filter Bar */}
-        <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6]">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Search notification title, message details..."
-                className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-800 placeholder:text-slate-400 focus:bg-white shadow-2xs"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
+              <button
+                onClick={() => {
+                  setExportAnchorEl(null);
+                  exportToPdf(
+                    filteredNotifications,
+                    [
+                      { header: "Title", key: "title" },
+                      { header: "Type", key: "type" },
+                      { header: "Date", key: "createdAt" },
+                    ],
+                    "notifications-export.pdf",
+                    "Notifications Export"
+                  );
+                  toast.success("Notifications exported to PDF");
                 }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <SearchableSelect
-                value={typeFilter}
-                onValueChange={(v) => {
-                  setTypeFilter(v);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: "All Categories", label: "All Categories" },
-                  { value: "Payout Requests", label: "Payout Requests" },
-                  { value: "Disbursements", label: "Disbursements" },
-                  { value: "Declined Payouts", label: "Declined Payouts" },
-                  { value: "Tournaments", label: "Tournaments" },
-                  { value: "Payments", label: "Payments" },
-                  { value: "System", label: "System Alerts" },
-                ]}
-                className="min-w-[170px]"
-                triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
-                placeholder="All Categories"
-              />
-            </div>
+                className="w-full text-left px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] transition-colors flex items-center gap-3 cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-rose-600" />
+                Export PDF
+              </button>
+            </FloatingMenu>
+
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={handleMarkAllRead}
+                disabled={isMarkingAll}
+                className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+              >
+                {isMarkingAll ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCheck className="w-4 h-4" />
+                )}
+                <span>Mark All as Read</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fetchList(false)}
+              disabled={loading}
+              aria-label="Refresh notifications"
+              className="h-10 w-10 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] hover:border-[#009A60] flex items-center justify-center shadow-xs transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
+            >
+              <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+            </button>
           </div>
         </div>
 
-        {/* Table */}
+        {/* Horizontal Divider Line */}
+        <div className="border-b border-[#E1EFE5]" />
+
+        {/* Filter & Search Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
+            <Input
+              placeholder="Search notification title, message details..."
+              className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchableSelect
+              value={typeFilter}
+              onValueChange={(v) => {
+                setTypeFilter(v);
+                setCurrentPage(1);
+              }}
+              options={[
+                { value: "All Categories", label: "All Categories" },
+                { value: "Payout Requests", label: "Payout Requests" },
+                { value: "Disbursements", label: "Disbursements" },
+                { value: "Declined Payouts", label: "Declined Payouts" },
+                { value: "Tournaments", label: "Tournaments" },
+                { value: "Payments", label: "Payments" },
+                { value: "System", label: "System Alerts" },
+              ]}
+              className="min-w-[170px]"
+              triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+              placeholder="All Categories"
+            />
+          </div>
+        </div>
+
+        {/* Data Table */}
         <div className="w-full overflow-x-auto min-h-[400px]">
           <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
             <thead>
-              <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="px-6 py-4">NOTIFICATION</th>
-                <th className="px-6 py-4">CATEGORY & TYPE</th>
-                <th className="px-6 py-4">DATE & TIME</th>
-                <th className="px-6 py-4">STATUS</th>
-                <th className="px-6 py-4 text-center">ACTIONS</th>
+              <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                <th className="pl-6 pr-4 py-4 font-medium">Notification</th>
+                <th className="px-4 py-4 font-medium">Category & Type</th>
+                <th className="px-4 py-4 font-medium">Date & Time</th>
+                <th className="px-4 py-4 font-medium">Status</th>
+                <th className="px-4 py-4 font-medium text-right pr-6">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
               {error ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-red-500 font-semibold text-[13px]">
+                  <td colSpan={5} className="px-6 py-12 text-center text-rose-500 font-semibold text-[14px]">
                     {error}
                   </td>
                 </tr>
               ) : loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-3">
+                  <tr key={i} className="hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors">
+                    <td className="pl-6 pr-4 py-4">
+                      <div className="flex items-center gap-3.5">
                         <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                        <div className="flex flex-col gap-1.5">
-                          <Skeleton className="h-4 w-48 rounded-md" />
-                          <Skeleton className="h-3 w-64 rounded-md" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-4 w-48 rounded" />
+                          <Skeleton className="h-3 w-64 rounded" />
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-5">
-                      <Skeleton className="h-5.5 w-24 rounded-full" />
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-6 w-28 rounded-full" />
                     </td>
-                    <td className="px-6 py-5">
-                      <Skeleton className="h-4 w-28 rounded-md" />
+                    <td className="px-4 py-4">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-24 rounded" />
+                        <Skeleton className="h-3 w-16 rounded" />
+                      </div>
                     </td>
-                    <td className="px-6 py-5">
-                      <Skeleton className="h-5.5 w-16 rounded-full" />
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-6 w-20 rounded-full" />
                     </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center justify-center gap-2">
-                        <Skeleton className="h-8 w-20 rounded-md" />
+                    <td className="px-4 py-4 text-right pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Skeleton className="h-9 w-20 rounded-xl" />
                       </div>
                     </td>
                   </tr>
@@ -485,31 +494,31 @@ export default function OrganizerNotificationsPage() {
                     <tr
                       key={notif.id}
                       className={cn(
-                        "hover:bg-slate-50/60 transition-colors group cursor-pointer",
-                        !notif.isRead && "bg-emerald-50/[0.15]"
+                        "hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors group cursor-pointer",
+                        !notif.isRead && "bg-[#F5FAF6]/60"
                       )}
                       onClick={() => handleActionClick(notif)}
                     >
                       {/* Notification Title & Body */}
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3 min-w-[280px]">
+                      <td className="pl-6 pr-4 py-4">
+                        <div className="flex items-center gap-3.5 min-w-[280px]">
                           <div className="relative">
-                            <div className="w-9 h-9 rounded-full bg-[#f5faf6] text-[#009A60] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform border border-[#e1efe5]">
+                            <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform border border-[#E1EFE5] shadow-xs">
                               <Icon className="w-4 h-4 text-[#009A60]" />
                             </div>
                             {!notif.isRead && (
                               <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#009A60] ring-2 ring-white" />
                             )}
                           </div>
-                          <div className={cn("flex flex-col min-w-0 gap-0.5 transition-opacity duration-200", notif.isRead && !isFriend && "opacity-60")}>
+                          <div className={cn("flex flex-col min-w-0 transition-opacity duration-200", notif.isRead && !isFriend && "opacity-75")}>
                             <span
-                              className="text-[14.5px] font-semibold text-[#0F172A] truncate leading-tight"
+                              className="text-[16px] font-medium text-[#0F172A] truncate leading-snug"
                               title={notif.title}
                             >
                               {notif.title}
                             </span>
                             <span
-                              className="text-slate-500 text-[12px] font-normal truncate mt-0.5 max-w-md"
+                              className="text-[#94A3B8] text-[12px] font-normal truncate mt-0.5 max-w-md"
                               title={notif.body}
                             >
                               {notif.body}
@@ -519,29 +528,29 @@ export default function OrganizerNotificationsPage() {
                       </td>
 
                       {/* Category & Type Badge */}
-                      <td className="px-6 py-5">
+                      <td className="px-4 py-4">
                         <div
                           className={cn(
-                            "inline-flex items-center w-fit px-2.5 py-1 rounded-full border gap-1.5 text-[11px] font-semibold uppercase",
+                            "inline-flex items-center w-fit px-2.5 py-1 rounded-full gap-1.5 text-[12px] font-semibold uppercase",
                             meta.badge
                           )}
                         >
-                          <Icon className="w-3 h-3 shrink-0" />
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
                           <span>{meta.label}</span>
                         </div>
                       </td>
 
                       {/* Date & Time */}
-                      <td className="px-6 py-5">
+                      <td className="px-4 py-4">
                         <div className="flex flex-col min-w-0">
-                          <span className="text-[13px] text-slate-700 font-semibold truncate leading-tight">
+                          <span className="text-[14px] text-[#64748B] font-normal truncate leading-snug">
                             {new Date(notif.createdAt).toLocaleDateString(undefined, {
                               month: "short",
                               day: "numeric",
                               year: "numeric",
                             })}
                           </span>
-                          <span className="text-slate-400 text-[11px] font-medium mt-0.5">
+                          <span className="text-[#94A3B8] text-[12px] font-normal mt-0.5">
                             {new Date(notif.createdAt).toLocaleTimeString(undefined, {
                               hour: "2-digit",
                               minute: "2-digit",
@@ -551,19 +560,19 @@ export default function OrganizerNotificationsPage() {
                       </td>
 
                       {/* Status Badge */}
-                      <td className="px-6 py-5">
+                      <td className="px-4 py-4">
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap uppercase border",
+                            "inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap uppercase",
                             notif.isRead
-                              ? "bg-slate-50 text-slate-500 border-slate-200"
-                              : "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]"
+                              ? "bg-gray-100 text-[#64748B]"
+                              : "bg-[#E8F5ED] text-[#009A60]"
                           )}
                         >
                           <span
                             className={cn(
                               "w-1.5 h-1.5 rounded-full",
-                              notif.isRead ? "bg-slate-400" : "bg-[#009A60]"
+                              notif.isRead ? "bg-[#94A3B8]" : "bg-[#009A60]"
                             )}
                           />
                           {notif.isRead ? "Read" : "Unread"}
@@ -571,31 +580,31 @@ export default function OrganizerNotificationsPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-center gap-2">
+                      <td className="px-4 py-4 text-right pr-6" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-2">
                           {(notif.type === "WITHDRAWAL_REQUESTED" ||
                             notif.type === "WITHDRAWAL_APPROVED" ||
                             notif.type === "WITHDRAWAL_REJECTED" ||
                             notif.type === "TOURNAMENT_UPDATE") && (
                             <button
+                              type="button"
                               onClick={() => handleActionClick(notif)}
-                              className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#009A60] text-white hover:bg-[#008753] transition-colors text-xs font-semibold cursor-pointer shadow-2xs"
+                              className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white transition-colors text-[14px] font-medium cursor-pointer shadow-md shadow-[#009A60]/20"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              View
+                              <span>View</span>
                             </button>
                           )}
 
                           {!notif.isRead && (
-                            <Button
-                              variant="outline"
-                              size="sm"
+                            <button
+                              type="button"
                               onClick={() => handleMarkRead(notif)}
-                              className="h-8 px-2.5 border border-[#e1efe5] bg-white text-slate-700 hover:text-[#009A60] hover:bg-emerald-50 text-xs font-semibold rounded-lg cursor-pointer shadow-2xs"
+                              className="h-9 px-3 inline-flex items-center justify-center gap-1.5 border border-[#E1EFE5] bg-white text-[#334155] hover:text-[#009A60] hover:bg-[#E8F5ED] text-[14px] font-medium rounded-xl cursor-pointer shadow-xs transition-colors"
                             >
-                              <Check className="w-3 h-3 mr-1" />
-                              Mark Read
-                            </Button>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Mark Read</span>
+                            </button>
                           )}
                         </div>
                       </td>
@@ -604,15 +613,15 @@ export default function OrganizerNotificationsPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={5} className="px-6 py-16 text-center text-zinc-400">
+                  <td colSpan={5} className="px-6 py-16 text-center text-[#94A3B8]">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-12 h-12 rounded-full bg-[#f5faf6] text-[#009A60] flex items-center justify-center border border-[#e1efe5]">
+                      <div className="w-12 h-12 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center border border-[#E1EFE5]">
                         <Bell className="w-6 h-6" />
                       </div>
-                      <p className="text-sm font-semibold text-zinc-900 mt-1">
+                      <p className="text-[16px] font-semibold text-[#0F172A] mt-1">
                         No notifications found
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-[14px] font-normal text-[#64748B]">
                         {searchQuery
                           ? "No notifications match your search criteria."
                           : "You're all caught up! Real-time alerts and payout activities will appear here."}
@@ -626,30 +635,32 @@ export default function OrganizerNotificationsPage() {
         </div>
 
         {/* Footer with Pagination */}
-        {filteredNotifications.length > 0 && (
-          <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white">
-            <div className="text-[13px] text-slate-500 font-normal">
+        <div className="px-6 py-4 border-t border-[#E1EFE5]/50 bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3 font-sans">
+          {loading ? (
+            <Skeleton className="h-3.5 w-40 rounded" />
+          ) : (
+            <div className="text-[12px] text-[#64748B] font-normal">
               Showing{" "}
-              <span className="font-semibold text-slate-900">
-                {(currentPage - 1) * itemsPerPage + 1}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-slate-900">
-                {Math.min(currentPage * itemsPerPage, filteredNotifications.length)}
-              </span>{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                {filteredNotifications.length === 0
+                  ? "0"
+                  : `${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, filteredNotifications.length)}`}
+              </strong>{" "}
               of{" "}
-              <span className="font-semibold text-slate-900">
+              <strong className="font-semibold text-[#0F172A]">
                 {formatNumber(filteredNotifications.length)}
-              </span>{" "}
+              </strong>{" "}
               notifications
             </div>
+          )}
+          {!loading && filteredNotifications.length > itemsPerPage && (
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

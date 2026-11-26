@@ -851,17 +851,16 @@ function ViewTournamentPageInner() {
         const t = await getTournament(tournamentId);
         if (cancelled) return;
 
-        let courseData: Course | null = null;
-        let clubData: Club | null = null;
-        try {
-          if (t.courseId) courseData = await getCourse(t.courseId);
-        } catch (err) {
-          console.error("Failed to load course details:", err);
-        }
-        try {
-          if (t.clubId) clubData = await getClub(t.clubId);
-        } catch (err) {
-          console.error("Failed to load club details:", err);
+        let courseData: Course | null = (t as any).course ?? null;
+        let clubData: Club | null = (t as any).club ?? null;
+        if ((!courseData && t.courseId) || (!clubData && t.clubId)) {
+          const [fetchedCourse, fetchedClub] = await Promise.all([
+            !courseData && t.courseId ? getCourse(t.courseId).catch(() => null) : Promise.resolve(courseData),
+            !clubData && t.clubId ? getClub(t.clubId).catch(() => null) : Promise.resolve(clubData),
+          ]);
+          if (cancelled) return;
+          courseData = fetchedCourse;
+          clubData = fetchedClub;
         }
 
         if (cancelled) return;
@@ -927,33 +926,29 @@ function ViewTournamentPageInner() {
   }, [debouncedWaitlistSearch]);
 
   useEffect(() => {
-    if (!selectedTournament?.id) return;
+    if (!tournamentId) return;
     let cancelled = false;
+    setRegistrationsLoading(true);
     getRegistrations({
-      tournamentId: selectedTournament.id,
+      tournamentId,
       skip: 0,
-      take: 1,
+      take: CLIENT_REGISTRATIONS_MAX,
     })
-      .then(async ({ total }) => {
+      .then(({ items, total }) => {
         if (cancelled) return;
         const tournamentTotal = typeof total === "number" ? total : 0;
+        const list = Array.isArray(items) ? items : [];
         setRegistrationsTournamentTotal(tournamentTotal);
 
-        if (tournamentTotal > 0 && tournamentTotal <= CLIENT_REGISTRATIONS_MAX) {
+        if (tournamentTotal <= CLIENT_REGISTRATIONS_MAX) {
           setRegistrationsMode("client");
-          const { items: allItems } = await getRegistrations({
-            tournamentId: selectedTournament.id,
-            skip: 0,
-            take: tournamentTotal,
-          });
-          if (cancelled) return;
-          setRegistrationsAll(Array.isArray(allItems) ? allItems : []);
+          setRegistrationsAll(list);
           setRegistrationsTotal(tournamentTotal);
           setRegistrations([]);
         } else {
           setRegistrationsMode("server");
-          setRegistrations([]);
-          setRegistrationsTotal(0);
+          setRegistrations(list.slice(0, registrationsPerPage));
+          setRegistrationsTotal(tournamentTotal);
           setRegistrationsAll([]);
         }
       })
@@ -973,7 +968,7 @@ function ViewTournamentPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [selectedTournament?.id, registrationsRefreshTrigger]);
+  }, [tournamentId, registrationsRefreshTrigger]);
 
   useEffect(() => {
     if (!selectedTournament?.id) return;
@@ -1934,7 +1929,7 @@ function ViewTournamentPageInner() {
                                       </td>
                                       <td className="px-6 py-4 text-center">
                                         <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                                          {entry.user.handicap || 0}
+                                          {Number(entry.user.handicap || 0).toFixed(2)}
                                         </span>
                                       </td>
                                       <td className="px-6 py-4 text-center">

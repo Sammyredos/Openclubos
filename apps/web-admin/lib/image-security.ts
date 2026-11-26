@@ -8,6 +8,7 @@ export interface ValidateImageOptions {
 
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 const DEFAULT_MAX_DIMENSION = 1200;
+const DEFAULT_TARGET_KB = 100;
 
 /**
  * Reads the first 12 bytes of a File and verifies genuine JPEG/PNG/WebP magic bytes.
@@ -70,7 +71,7 @@ export async function validateAndSanitizeImageFile(
 ): Promise<string> {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION;
-  const targetKB = options.targetKB;
+  const targetKB = options.targetKB ?? DEFAULT_TARGET_KB;
 
   if (file.size > maxBytes) {
     const maxMb = (maxBytes / (1024 * 1024)).toFixed(0);
@@ -113,22 +114,42 @@ export async function validateAndSanitizeImageFile(
       ctx.drawImage(img, 0, 0, width, height);
 
       if (targetKB) {
-        let lo = 0.1;
-        let hi = 0.9;
-        let best = "";
         const target = targetKB * 1024;
-        for (let i = 0; i < 8; i++) {
-          const mid = (lo + hi) / 2;
-          const data = canvas.toDataURL("image/jpeg", mid);
-          const bytes = Math.round((data.length * 3) / 4);
-          if (bytes <= target) {
-            best = data;
-            lo = mid;
-          } else {
-            hi = mid;
+        const mime = detectedMime === "image/webp" ? "image/webp" : "image/jpeg";
+        const tryEncode = (w: number, h: number, minQuality: number): string | null => {
+          canvas.width = w;
+          canvas.height = h;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          let lo = minQuality;
+          let hi = 0.92;
+          let best = "";
+          for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) / 2;
+            const data = canvas.toDataURL(mime, mid);
+            const bytes = Math.round((data.length * 3) / 4);
+            if (bytes <= target) {
+              best = data;
+              lo = mid;
+            } else {
+              hi = mid;
+            }
           }
+          return best || null;
+        };
+
+        // Keep high visual quality (>= 0.62) by scaling dimensions down slightly before dropping quality
+        let curW = width;
+        let curH = height;
+        let result: string | null = null;
+        for (let step = 0; step < 4; step++) {
+          result = tryEncode(curW, curH, 0.62);
+          if (result) break;
+          curW = Math.max(200, Math.round(curW * 0.8));
+          curH = Math.max(200, Math.round(curH * 0.8));
         }
-        resolve(best || canvas.toDataURL("image/jpeg", 0.1));
+
+        resolve(result || tryEncode(curW, curH, 0.25) || canvas.toDataURL(mime, 0.25));
         return;
       }
 

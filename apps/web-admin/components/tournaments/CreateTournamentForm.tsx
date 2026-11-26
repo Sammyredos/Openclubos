@@ -180,6 +180,13 @@ function validateStep(step: number, f: FormData, isMultiDay = false, originalSta
         return f.cutFormat === "PERCENTAGE" ? "Percentage to advance is required and must be greater than 0." : "Number of players to advance is required and must be greater than 0.";
       }
       if (f.cutFormat === "PERCENTAGE" && Number(f.cutLine) > 100) return "Percentage cannot exceed 100.";
+      if (f.cutFormat === "NUMBER" && f.maxPlayers && Number(f.maxPlayers) > 0) {
+        const maxPlayersNum = Number(f.maxPlayers);
+        const cutLineNum = Number(f.cutLine);
+        if (maxPlayersNum > 1 ? cutLineNum >= maxPlayersNum : cutLineNum > maxPlayersNum) {
+          return `Number of players to advance (${cutLineNum}) must be less than Max Total Players (${maxPlayersNum}).`;
+        }
+      }
 
       const start = new Date(f.startDate);
       const end = f.endDate ? new Date(f.endDate) : start;
@@ -621,6 +628,77 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           },
         });
         return true;
+      }
+
+      if (
+        f.enableCut &&
+        f.cutFormat === "NUMBER" &&
+        f.maxPlayers &&
+        Number(f.maxPlayers) > 0 &&
+        f.cutLine &&
+        Number(f.cutLine) > 0
+      ) {
+        const maxPlayersNum = Number(f.maxPlayers);
+        const enteredCutPlayers = Number(f.cutLine);
+        const maxAllowedToAdvance = Math.max(1, maxPlayersNum - 1);
+        const isInvalidCutLimit =
+          maxPlayersNum > 1
+            ? enteredCutPlayers >= maxPlayersNum
+            : enteredCutPlayers > maxPlayersNum;
+
+        if (isInvalidCutLimit) {
+          const tournamentName = f.name.trim();
+          setRuleModal({
+            title: "Invalid Make Cut Limit",
+            subtitle: `Eligibility & Capacity · ${tournamentName || "Tournament Setup"}`,
+            iconType: "danger",
+            heading: "Advancing players cannot exceed max capacity",
+            description: (
+              <>
+                Max Total Players is set to{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  {maxPlayersNum.toLocaleString()}
+                </strong>
+                , so the number of players to advance (
+                <strong className="font-semibold text-[#0F172A]">
+                  {enteredCutPlayers.toLocaleString()}
+                </strong>
+                ) must be{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  less than {maxPlayersNum.toLocaleString()}
+                </strong>{" "}
+                for a cut to take effect.
+              </>
+            ),
+            metrics: [
+              { label: "Max Total Players", value: maxPlayersNum.toLocaleString() },
+              {
+                label: "Max Allowed to Advance",
+                value: maxAllowedToAdvance.toLocaleString(),
+                highlight: true,
+              },
+              { label: "Entered to Advance", value: enteredCutPlayers.toLocaleString() },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required:{" "}
+                  <strong className="font-semibold text-[#0F172A]">
+                    Set advancing players to {maxAllowedToAdvance.toLocaleString()} or fewer
+                  </strong>
+                </>
+              ),
+              right: "CAPACITY LIMIT",
+            },
+            cancelLabel: "Close",
+            actionLabel: `Set to ${maxAllowedToAdvance.toLocaleString()}`,
+            onAction: () => {
+              set("cutLine", String(maxAllowedToAdvance));
+              setRuleModal(null);
+            },
+          });
+          return true;
+        }
       }
 
       if (f.enableCut && f.cutAfterRound && Number(f.cutAfterRound) > 0 && f.startDate) {

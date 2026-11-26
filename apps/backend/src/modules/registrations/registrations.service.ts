@@ -854,22 +854,28 @@ export class RegistrationsService {
     if (query.userId) where.userId = query.userId;
     if (query.q?.trim()) {
       const q = query.q.trim();
-      const tokens = q.split(/[\s-]+/).filter(Boolean);
+      const regCodeMatch = q.match(/^OC-\d{2}-([a-zA-Z0-9]+)$/i);
+      if (regCodeMatch) {
+        where.id = { contains: regCodeMatch[1], mode: 'insensitive' };
+      } else {
+        const tokens = q.split(/[\s-]+/).filter(Boolean);
 
-      if (tokens.length > 0) {
-        where.AND = tokens.map((token) => ({
-          OR: [
-            { user: { email: { contains: token, mode: 'insensitive' } } },
-            { user: { firstName: { contains: token, mode: 'insensitive' } } },
-            { user: { lastName: { contains: token, mode: 'insensitive' } } },
-            { tournament: { name: { contains: token, mode: 'insensitive' } } },
-            {
-              tournament: {
-                club: { name: { contains: token, mode: 'insensitive' } },
+        if (tokens.length > 0) {
+          where.AND = tokens.map((token) => ({
+            OR: [
+              { id: { contains: token, mode: 'insensitive' } },
+              { user: { email: { contains: token, mode: 'insensitive' } } },
+              { user: { firstName: { contains: token, mode: 'insensitive' } } },
+              { user: { lastName: { contains: token, mode: 'insensitive' } } },
+              { tournament: { name: { contains: token, mode: 'insensitive' } } },
+              {
+                tournament: {
+                  club: { name: { contains: token, mode: 'insensitive' } },
+                },
               },
-            },
-          ],
-        }));
+            ],
+          }));
+        }
       }
     }
 
