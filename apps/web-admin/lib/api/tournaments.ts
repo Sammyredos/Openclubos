@@ -154,7 +154,7 @@ export async function checkTournamentName(name: string, clubId?: string, exclude
   params.append('name', name.trim());
   if (excludeId) params.append('excludeId', excludeId);
   if (clubId) params.append('clubId', clubId);
-  
+
   const res = await authedFetch(`/tournaments/check-name?${params.toString()}`, { method: 'GET' });
   if (!res.ok) {
     await handleAuthFailure(res);
@@ -331,12 +331,12 @@ export async function publishGroupingsEmail(tournamentId: string, day: number, d
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ day, groups: data.groups }),
   });
-  
+
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to publish groupings via email');
   }
-  
+
   return res.json();
 }
 
@@ -346,12 +346,12 @@ export async function publishGroupingsWhatsApp(tournamentId: string, day: number
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ day, groups: data.groups }),
   });
-  
+
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to publish groupings via WhatsApp');
   }
-  
+
   return res.json();
 }
 

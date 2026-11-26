@@ -9,6 +9,16 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins: [
+    "*.devtunnels.ms",
+    "*.ngrok-free.app",
+    "*.trycloudflare.com",
+    "*.lhr.life",
+    "*.loca.lt",
+    "192.168.*",
+    "10.*",
+    "172.*",
+  ],
   async headers() {
     return [
       {

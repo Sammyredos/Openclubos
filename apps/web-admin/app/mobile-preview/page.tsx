@@ -7812,7 +7812,7 @@ export default function MobilePreviewPage() {
     if (currentScreen === "tournament-details") return null;
     let activeTab: "home" | "tournaments" | "play-golf" | "challenges" | "deals" = activeBottomNavTab;
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
-    else if (currentScreen === "tournaments" || currentScreen === "tournament-details" || currentScreen === "tournament-filter") activeTab = "tournaments";
+    else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
     else if (currentScreen === "scoring") activeTab = "play-golf";
     else if (currentScreen === "leaderboard") activeTab = "challenges";
 

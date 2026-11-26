@@ -54,7 +54,7 @@ export function FloatingMenu({
     } else {
       left = rect.right - menuRect.width;
     }
-    
+
     left = Math.max(margin, Math.min(left, vw - margin - menuRect.width));
 
     const topPreferred = rect.top - menuRect.height - gap;

@@ -4,9 +4,10 @@
   "description": "OpenclubOS Web Administration Portal and Live Tournament Hub (Next.js 16)",
   "private": true,
   "scripts": {
-    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:NEXT_DISABLE_TURBOPACK='1'; next dev --webpack\"",
+    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:NEXT_DISABLE_TURBOPACK='1'; next dev --webpack -H 0.0.0.0\"",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "start:prod": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "jest",
