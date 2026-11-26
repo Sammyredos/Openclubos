@@ -369,8 +369,10 @@ export class RegistrationsService {
         verifiedPayment = true;
       }
 
-      const paymentStatusVal =
-        isAdmin && requestedPaymentStatus
+      const isFreeTournament = !tournament.requiresPayment || entryFeeAmount <= 0;
+      const paymentStatusVal = isFreeTournament
+        ? PaymentStatus.PAID
+        : isAdmin && requestedPaymentStatus
           ? (requestedPaymentStatus as PaymentStatus)
           : verifiedPayment
             ? PaymentStatus.PAID
@@ -898,6 +900,7 @@ export class RegistrationsService {
               gender: true,
               dob: true,
               handicap: true,
+              club: { select: { id: true, name: true } },
             },
           },
           tournament: {

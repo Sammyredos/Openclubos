@@ -2061,6 +2061,7 @@ function ViewTournamentPageInner() {
                       <thead>
                         <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5]/70 text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
                           <th className="px-6 py-4 font-medium">PLAYER</th>
+                          <th className="px-6 py-4 font-medium">REG ID</th>
                           <th className="px-6 py-4 font-medium">STATUS</th>
                           <th className="px-6 py-4 font-medium">PAYMENT</th>
                           <th className="px-6 py-4 font-medium">GENDER & AGE</th>
@@ -2071,7 +2072,9 @@ function ViewTournamentPageInner() {
                       </thead>
                       <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
                         {registrationsPageItems.map((r) => {
-                          const isPaid = r.paymentStatus === "PAID";
+                          const isFreeTournament = !selectedTournament.requiresPayment || !selectedTournament.entryFee || Number(selectedTournament.entryFee) <= 0;
+                          const isPaid = r.paymentStatus === "PAID" || isFreeTournament;
+                          const regCode = formatRegistrationCode(r.id, selectedTournament.startDate);
                           return (
                             <tr
                               key={r.id}
@@ -2104,6 +2107,22 @@ function ViewTournamentPageInner() {
                                     <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">{r.user?.email}</p>
                                   </div>
                                 </div>
+                              </td>
+
+                              {/* REG ID */}
+                              <td className="px-6 py-4">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(regCode);
+                                    toast.success(`Copied ${regCode}`);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F7F5] hover:bg-[#E8F5ED] border border-[#E1EFE5] text-[12px] font-semibold text-[#0F172A] hover:text-[#009A60] transition-colors cursor-pointer whitespace-nowrap"
+                                  title="Copy Registration ID"
+                                >
+                                  <span>{regCode}</span>
+                                  <Copy className="w-3 h-3 text-[#94A3B8]" />
+                                </button>
                               </td>
 
                               {/* STATUS */}

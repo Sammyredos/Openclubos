@@ -26,6 +26,7 @@ export type RegistrationListItem = Registration & {
     gender?: string | null;
     dob?: string | null;
     handicap?: number | null;
+    club?: { id: string; name: string } | null;
   };
   tournament?: { id: string; name: string; entryFee: number | null; startDate: string; club?: { id: string; name: string } };
 };
