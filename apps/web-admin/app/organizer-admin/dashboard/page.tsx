@@ -13,6 +13,7 @@ import {
   CreditCard,
   User,
   Settings,
+  ExternalLink,
   ChevronDown,
   MoreHorizontal,
   Eye,
@@ -487,7 +488,7 @@ export default function OrganizerAdminDashboard() {
                               className="px-3.5 py-2 flex items-center gap-2 hover:bg-black/10 transition-colors text-white no-underline cursor-pointer"
                               title="Manage"
                             >
-                              <Settings className="w-3.5 h-3.5 shrink-0" />
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span>Manage</span>
                             </Link>
                             <div className="w-px h-3.5 bg-white/30 self-center" />
@@ -579,7 +580,6 @@ export default function OrganizerAdminDashboard() {
         {manageDropdownTournament && [
           { id: "players", label: "Players & Registrations", icon: Users, color: "text-blue-500" },
           { id: "invite", label: "Invite a Player", icon: UserPlus, color: "text-[#009A60]" },
-          { id: "register", label: "Register a Player", icon: UserPlus, color: "text-[#009A60]" },
           { id: "waitlist", label: "Waitlisted Players", icon: Clock, color: "text-amber-500" },
           { id: "groupings", label: "Flights & Tee Times", icon: Calendar, color: "text-indigo-500" },
           { id: "penalize", label: "Penalize a Player", icon: AlertTriangle, color: "text-rose-500" },
@@ -711,14 +711,14 @@ export default function OrganizerAdminDashboard() {
         ) : null}
       </FloatingMenu>
 
-      {/* Lower Section: Revenue Trends (Left) & Top Organizers (Right) */}
+      {/* Lower Section: Revenue Trends (Left) & Revenue by Tournament (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 w-full">
-        {/* Organizer Revenue Trends Card (8 Cols) */}
+        {/* Revenue Trends Card (8 Cols) */}
         <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs flex flex-col justify-between overflow-x-auto w-full xl:col-span-8">
           <div className="min-w-[500px] relative font-sans w-full flex flex-col h-full">
             <div className="w-full flex justify-between items-start mb-6">
               <div>
-                <h3 className="text-[16px] font-semibold text-[#0F172A]">Organizer Revenue Trends</h3>
+                <h3 className="text-[16px] font-semibold text-[#0F172A]">Revenue Trends</h3>
                 <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Monthly revenue, this year</p>
               </div>
               <div className="inline-flex items-center gap-1 bg-[#F4F7F5] border border-[#E1EFE5] rounded-xl p-1">
@@ -796,108 +796,74 @@ export default function OrganizerAdminDashboard() {
           </div>
         </div>
 
-        {/* Revenue by Organizer Card (4 Cols) */}
+        {/* Revenue by Tournament Card (4 Cols) */}
         <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs flex flex-col w-full font-sans xl:col-span-4">
           <div className="mb-6">
-            <h3 className="text-[16px] font-semibold text-[#0F172A]">Revenue by Organizer</h3>
-            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Top organizers this year</p>
+            <h3 className="text-[16px] font-semibold text-[#0F172A]">Revenue by Tournament</h3>
+            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Top earning events</p>
           </div>
 
           <div className="flex flex-col gap-5 flex-1 justify-center">
-            {tournaments.slice(0, 4).map((t, i) => {
-              const avatarColors = [
-                "bg-[#009A60] text-white",
-                "bg-[#2dd4bf] text-white",
-                "bg-[#38bdf8] text-white",
-                "bg-[#f59e0b] text-white",
-              ];
-              const name = t.club?.name || t.name;
-              const initials = name
-                ? name
-                  .split(" ")
-                  .map((w) => w[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase()
-                : "OC";
+            {tournaments.length > 0 ? (
+              [...tournaments]
+                .sort((a, b) => {
+                  const revA = Number(a.entryFee || 0) * (a._count?.registrations ?? 0);
+                  const revB = Number(b.entryFee || 0) * (b._count?.registrations ?? 0);
+                  return revB - revA;
+                })
+                .slice(0, 4)
+                .map((t, i) => {
+                  const avatarColors = [
+                    "bg-[#009A60] text-white",
+                    "bg-sky-50 text-sky-600",
+                    "bg-amber-50 text-amber-600",
+                    "bg-[#E8F5ED] text-[#009A60]",
+                  ];
+                  const name = t.name || "Tournament";
+                  const initials = name
+                    .split(" ")
+                    .filter(Boolean)
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase() || "OC";
+                  const regCount = t._count?.registrations ?? 0;
+                  const revenue = Number(t.entryFee || 0) * regCount;
 
-              return (
-                <div key={t.id || i} className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 shadow-2xs",
-                        avatarColors[i % avatarColors.length]
-                      )}
-                    >
-                      {initials}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-medium text-[#0F172A] truncate">
-                        {name}
+                  return (
+                    <div key={t.id || i} className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={cn(
+                            "w-9 h-9 rounded-xl flex items-center justify-center font-semibold text-xs shrink-0",
+                            avatarColors[i % avatarColors.length]
+                          )}
+                        >
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-semibold text-[#0F172A] truncate" title={name}>
+                            {name}
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
+                            {regCount} {regCount === 1 ? "player" : "players"}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#94A3B8] font-normal mt-0.5">
-                        1 tournament
+                      <div className="text-right shrink-0">
+                        <div className="text-[14px] font-semibold text-[#0F172A]">
+                          {Number(t.entryFee || 0) <= 0 ? "Free" : `₦${formatNumber(revenue)}`}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[15px] font-semibold text-[#0F172A]">
-                      ₦{formatNumber(t.entryFee ? t.entryFee * (t._count?.registrations ?? 1) : 1198500)}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* System Health Card (Full Width) */}
-      <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs w-full font-sans">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div>
-            <h3 className="text-[16px] font-semibold text-[#0F172A]">System Health</h3>
-            <p className="text-[14px] text-[#64748B] font-normal mt-0.5">All services running normally</p>
-          </div>
-          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold uppercase">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#009A60] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#009A60]"></span>
-            </span>
-            <span>OPERATIONAL</span>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[12px] font-normal text-[#94A3B8]">Core API</span>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[12px] font-normal text-[#94A3B8]">PostgreSQL</span>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-              <span className="text-[15px] font-semibold text-[#0F172A]">Operational</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[12px] font-normal text-[#94A3B8]">Average latency</span>
-            <div className="text-[15px] font-semibold text-[#0F172A]">
-              818 ms
-            </div>
-          </div>
-
-          <div className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] flex flex-col gap-1.5">
-            <span className="text-[12px] font-normal text-[#94A3B8]">Uptime (30d)</span>
-            <div className="text-[15px] font-semibold text-[#0F172A]">
-              99.99%
-            </div>
+                  );
+                })
+            ) : (
+              <div className="text-center py-6">
+                <p className="text-[14px] font-medium text-[#64748B]">No tournament revenue yet</p>
+                <p className="text-[12px] text-[#94A3B8] mt-1">Revenue appears as players register for your events.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1056,25 +1022,6 @@ function OrganizerDashboardSkeleton() {
               </div>
             ))}
           </div>
-        </div>
-      </div>
-
-      {/* System Health Card Skeleton */}
-      <div className="p-6 sm:p-7 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs w-full animate-pulse">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-36 rounded-lg" />
-            <Skeleton className="h-3.5 w-40 rounded" />
-          </div>
-          <Skeleton className="h-6 w-28 rounded-full" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-slate-50/70 rounded-2xl p-4 border border-[#E1EFE5] space-y-2">
-              <Skeleton className="h-3 w-20 rounded" />
-              <Skeleton className="h-4 w-28 rounded" />
-            </div>
-          ))}
         </div>
       </div>
     </div>

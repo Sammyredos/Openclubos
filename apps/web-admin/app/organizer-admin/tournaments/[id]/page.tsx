@@ -1967,19 +1967,6 @@ function ViewTournamentPageInner() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setActiveTab("waitlist")}
-                    className="border border-[#E1EFE5] bg-white rounded-xl text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] px-4 py-2.5 flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
-                  >
-                    <SolidClock className="w-3.5 h-3.5 text-[#009A60]" />
-                    <span>Waitlist Queue</span>
-                    {pendingWaitlistTotal > 0 && (
-                      <span className="w-5 h-5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[11px] font-medium flex items-center justify-center">
-                        {pendingWaitlistTotal}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
                     disabled={selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED"}
                     onClick={() => setActiveTab("invite")}
                     className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"

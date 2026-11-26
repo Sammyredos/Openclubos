@@ -30,6 +30,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   MapPin,
+  Phone,
+  Building2,
   BarChart3,
   Activity,
   Target,
@@ -853,25 +855,39 @@ function SuperAdminUsersContent() {
                       </span>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="flex flex-col min-w-0">
-                        {u.phone ? (
-                          <span className="text-[14px] font-medium text-[#0F172A] truncate">{u.phone}</span>
-                        ) : (
-                          <span className="text-[14px] font-normal text-[#94A3B8]">—</span>
-                        )}
-                        <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                          {u.club?.name ? (
-                            <span className="text-[12px] font-medium text-[#009A60] truncate leading-tight">
-                              {u.club.name}
+                      <div className="flex flex-col gap-1.5 min-w-[200px] max-w-[260px]">
+                        {/* Phone */}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Phone className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                          {u.phone ? (
+                            <span className="text-[14px] font-medium text-[#0F172A] tabular-nums truncate">
+                              {u.phone.replace(/^(\+\d{3})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4")}
                             </span>
-                          ) : null}
-                          {u.state || u.city ? (
-                            <span className="text-[12px] text-[#94A3B8] font-normal truncate leading-tight flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-[#94A3B8] flex-shrink-0" />
-                              <span>{[u.city, u.state].filter(Boolean).join(", ")}</span>
-                            </span>
-                          ) : null}
+                          ) : (
+                            <span className="text-[14px] font-normal text-[#94A3B8]">—</span>
+                          )}
                         </div>
+
+                        {/* Location */}
+                        {(u.city || u.state) && (
+                          <div className="flex items-center gap-1.5 min-w-0 text-[12px] font-normal text-[#64748B]">
+                            <MapPin className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                            <span className="truncate" title={[u.city, u.state].filter(Boolean).join(", ")}>
+                              {[u.city, u.state].filter(Boolean).join(", ")}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Home Club Pill */}
+                        {u.club?.name && (
+                          <div
+                            className="inline-flex items-center gap-1.5 w-fit max-w-full px-2 py-0.5 rounded-md bg-[#E8F5ED] border border-[#E1EFE5] text-[#009A60] text-[11.5px] font-medium"
+                            title={u.club.name}
+                          >
+                            <Building2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{u.club.name}</span>
+                          </div>
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-4">

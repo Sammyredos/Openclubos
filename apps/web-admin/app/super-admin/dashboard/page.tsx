@@ -19,6 +19,7 @@ import {
   Mountain,
   MapPin,
   Settings,
+  ExternalLink,
   ChevronDown,
   MoreHorizontal,
   Eye,
@@ -819,7 +820,7 @@ export default function SuperAdminDashboard() {
                               className="px-3.5 py-2 flex items-center gap-2 hover:bg-black/10 transition-colors text-white no-underline cursor-pointer"
                               title="Manage"
                             >
-                              <Settings className="w-3.5 h-3.5 shrink-0" />
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span>Manage</span>
                             </Link>
                             <div className="w-px h-3.5 bg-white/30 self-center" />

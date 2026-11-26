@@ -17,6 +17,7 @@ import {
   Filter,
   Eye,
   Settings,
+  ExternalLink,
   Edit2,
   MoreHorizontal,
   ArrowUpRight,
@@ -1403,7 +1404,7 @@ export default function TournamentsPage() {
                             className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium leading-none whitespace-nowrap transition-colors cursor-pointer no-underline"
                             title="Manage"
                           >
-                            <Settings className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-3.5 h-3.5" />
                             <span>Manage</span>
                           </NextLink>
                           <div className="w-px h-4 bg-white/30 self-center" />

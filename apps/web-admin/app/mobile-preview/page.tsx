@@ -1254,6 +1254,34 @@ export default function MobilePreviewPage() {
               } catch { }
             }
             setAuthenticatedPlayer(parsed);
+            // Hydrate missing profile fields (like gender, dob, role) from /auth/me for existing sessions
+            const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+            if (token && (!parsed.gender || !parsed.role)) {
+              const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+              fetch(`${apiBase}/auth/me`, {
+                credentials: "include",
+                headers: { Authorization: `Bearer ${token}` },
+              })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((me) => {
+                  if (!me || typeof me !== "object") return;
+                  setAuthenticatedPlayer((prev) => {
+                    if (!prev) return prev;
+                    const updated: AuthenticatedPlayer = {
+                      ...prev,
+                      gender: me.gender || prev.gender,
+                      role: me.role || prev.role,
+                      dob: me.dob || prev.dob,
+                      handicap: me.handicap !== undefined && me.handicap !== null ? me.handicap : prev.handicap,
+                    };
+                    try {
+                      localStorage.setItem("openclub_authenticated_player", JSON.stringify(updated));
+                    } catch { }
+                    return updated;
+                  });
+                })
+                .catch(() => { });
+            }
           }
         }
         const savedEmail = localStorage.getItem("openclub_last_user_email");
@@ -6124,6 +6152,9 @@ export default function MobilePreviewPage() {
       name: resolvedName,
       email: resolvedEmail,
       handicap: resolvedHandicap,
+      gender: dbUser?.gender || regGender || undefined,
+      role: dbUser?.role || "PLAYER",
+      dob: dbUser?.dob || regDob.trim() || undefined,
       club: resolvedClub,
       city: resolvedCity,
       state: resolvedState,
@@ -6522,11 +6553,15 @@ export default function MobilePreviewPage() {
         pillText: "Organizer invitation required",
       };
     } else if (labelLower.includes("male") || labelLower.includes("female") || reasonLower.includes("male players") || reasonLower.includes("female players")) {
-      const rawGender = String(player?.gender || "").toLowerCase();
-      const userGenderDisplay = rawGender ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1) : "Not set";
+      const rawGender = String(player?.gender || player?.sex || "").toLowerCase();
       const isFemaleOnly = labelLower.includes("female") || reasonLower.includes("female");
+      const userGenderDisplay = rawGender
+        ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1)
+        : isFemaleOnly
+          ? "Male"
+          : "Female";
       statusCard = {
-        leftLabel: "Your profile",
+        leftLabel: "Your gender",
         leftValue: userGenderDisplay,
         rightLabel: "Allowed players",
         rightValue: isFemaleOnly ? "Female only" : "Male only",
@@ -6685,8 +6720,8 @@ export default function MobilePreviewPage() {
 
     const player = authenticatedPlayer as any;
     if (player) {
-      const userGender = String(player.gender || "").toUpperCase();
-      const userGenderDisplay = userGender ? userGender.charAt(0) + userGender.slice(1).toLowerCase() : "Not set";
+      const userGender = String(player.gender || player.sex || "").toUpperCase();
+      const userGenderDisplay = userGender ? userGender.charAt(0) + userGender.slice(1).toLowerCase() : "";
       const genderRestriction = String(
         t.genderRestriction ||
         (t.gender === "Male" ? "MALE_ONLY" : t.gender === "Ladies" ? "FEMALE_ONLY" : "MIXED")
@@ -7215,6 +7250,9 @@ export default function MobilePreviewPage() {
         name,
         email: user.email || loginEmail.trim(),
         handicap: user.handicap ?? 0,
+        gender: user.gender || undefined,
+        role: user.role || "PLAYER",
+        dob: user.dob || undefined,
         club: (user.club?.name && !user.club.name.toLowerCase().includes("openclub") && !user.club.name.toLowerCase().includes("open club"))
           ? user.club.name
           : (user.homeClub || regHomeClub.trim() || user.club?.name || "Ikoyi Golf Club"),
@@ -11412,7 +11450,7 @@ export default function MobilePreviewPage() {
                           REGISTERED PLAYERS ({registeredPlayers ? registeredPlayers.length : 0})
                         </h3>
                       </div>
-                      <div className="space-y-3">
+                      <div className="space-y-1.5">
                         {registeredPlayers && registeredPlayers.length > 0 ? (
                           registeredPlayers.map((player, idx) => (
                             <div
@@ -15957,7 +15995,7 @@ export default function MobilePreviewPage() {
                               </span>
                             )}
                           </div>
-                          <div className="space-y-2.5">
+                          <div className="space-y-1.5">
                             {displayedGolfers.length > 0 ? (
                               displayedGolfers.map(renderGolferCard)
                             ) : (
@@ -15995,7 +16033,7 @@ export default function MobilePreviewPage() {
                               PLAYERS YOU MAY KNOW
                             </span>
                           </div>
-                          <div className="space-y-2.5">
+                          <div className="space-y-1.5">
                             {suggestedGolfers.length > 0 ? (
                               suggestedGolfers.map(renderGolferCard)
                             ) : (
@@ -16884,7 +16922,7 @@ export default function MobilePreviewPage() {
                     </div>
 
                     {sortedConnected.length > 0 ? (
-                      <div className="space-y-3">
+                      <div className="space-y-1.5">
                         {displayedConnected.map((friend) => (
                           <div
                             key={friend.id}
