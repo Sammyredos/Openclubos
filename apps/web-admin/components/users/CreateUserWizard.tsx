@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { InformationCircleIcon } from "@heroicons/react/24/solid";
 import {
   Upload, Shield, Check, X, Trophy, Calendar, ChevronDown, ChevronRight, Phone, MapPin, Mail, User, ShieldCheck, AlertCircle, Building2, CheckCircle2, Settings, Target, Info, Eye, ArrowLeft
 } from "lucide-react";
@@ -150,10 +151,10 @@ async function compressImage(file: File, targetKB = 50): Promise<string> {
 
 const Field = ({ label, required, children, error, optional }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean }) => (
   <div className="space-y-1.5">
-    <Label className="text-[14px] font-medium text-[#334155]">
+    <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
       {label}
       {required && <span className="text-red-500 ml-0.5">*</span>}
-      {optional && <span className="text-[#94A3B8] font-normal ml-1">(Optional)</span>}
+      {optional && <span className="text-[#94A3B8] font-normal ml-1 normal-case tracking-normal">(Optional)</span>}
     </Label>
     {children}
     {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
@@ -875,7 +876,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                   placeholder="Enter full address"
-                  className={cn("flex h-24 w-full rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal text-[#0F172A] transition-colors placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 disabled:cursor-not-allowed disabled:opacity-50 resize-none", showValidation && !formData.address.trim() && "!border-red-500")}
+                  className={cn("flex h-24 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] px-3 py-2 text-[15px] font-normal text-[#334155] transition-all placeholder:text-[#94A3B8] focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 resize-none", showValidation && !formData.address.trim() && "!border-red-500")}
                 />
               </Field>
 
@@ -945,19 +946,19 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         });
                       }}
                       className={cn(
-                        "flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all",
-                        active ? "bg-white border-openclub-700 shadow-[0_0_0_1px_#15803D]" : "bg-white border-[#e1efe5] hover:border-gray-300"
+                        "flex items-start gap-2.5 p-3 rounded-2xl border cursor-pointer transition-all",
+                        active ? "border-[#009A60] bg-[#F4FDF8] ring-1 ring-[#009A60]/15" : "bg-white border-[#E1EFE5] hover:border-emerald-200 hover:bg-[#F8FBF9]"
                       )}
                     >
-                      <div className={cn("w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all duration-200", active ? "border-openclub-700 bg-white" : "border-gray-300")}>
-                        {active && <div className="w-1.5 h-1.5 rounded-full bg-openclub-700 animate-in zoom-in-50 duration-200" />}
+                      <div className={cn("w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all duration-200", active ? "border-[#009A60] bg-white" : "border-[#E1EFE5] bg-white")}>
+                        {active && <div className="w-2 h-2 rounded-full bg-[#009A60] animate-in zoom-in-50 duration-200" />}
                       </div>
                       <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center shrink-0", role.bg)}>
                         <role.icon className={cn("w-3.5 h-3.5", role.color)} />
                       </div>
                       <div className="min-w-0">
-                        <p className={cn("text-[14px] font-medium leading-tight", active ? "text-[#009A60]" : "text-[#0F172A]")}>{role.label}</p>
-                        <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5 leading-snug">{role.desc}</p>
+                        <p className="text-[14px] font-semibold text-[#0F172A] leading-tight">{role.label}</p>
+                        <p className="text-[12px] font-normal text-[#64748B] mt-0.5 leading-snug">{role.desc}</p>
                       </div>
                     </div>
                   );
@@ -965,7 +966,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
 
                 {/* Info note */}
                 <div className="mt-1 p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex gap-2 items-start">
-                  <Info className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
+                  <InformationCircleIcon className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
                   <p className="text-[12px] font-normal text-blue-600 leading-snug">Select a single role. Permissions will auto-apply and can be customised below.</p>
                 </div>
               </div>
@@ -1199,7 +1200,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     value={orgProfile.address}
                     onChange={(e) => setOrgProfile({ ...orgProfile, address: e.target.value.slice(0, 200) })}
                     placeholder="KM 42, Lekki-Epe Expressway, Lakowe, Ibeju-Lekki, Lagos State, Nigeria."
-                    className={cn("w-full h-[70px] rounded-xl border shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-[#0F172A] placeholder:text-[#94A3B8]", showValidation && !orgProfile.address.trim() ? "!border-red-500" : "border-[#d1e0d5]")}
+                    className={cn("w-full h-[70px] rounded-xl border shadow-xs bg-[#F5F7F6] px-3 py-2 text-[15px] font-normal transition-all focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none resize-none pr-12 text-[#334155] placeholder:text-[#94A3B8]", showValidation && !orgProfile.address.trim() ? "!border-red-500" : "border-[#E8ECEA]")}
                   />
                   <span className="absolute bottom-2 right-2 text-[12px] text-[#94A3B8] font-normal">
                     {orgProfile.address.length}/200
@@ -1262,7 +1263,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     value={orgProfile.about}
                     onChange={(e) => setOrgProfile({ ...orgProfile, about: e.target.value.slice(0, 500) })}
                     placeholder="Lakowe Golf Club is a premier golf destination offering world-class facilities..."
-                    className="w-full h-20 rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[15px] font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-[#0F172A] placeholder:text-[#94A3B8]"
+                    className="w-full h-20 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] px-3 py-2 text-[15px] font-normal transition-all focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none resize-none pr-12 text-[#334155] placeholder:text-[#94A3B8]"
                   />
                   <span className="absolute bottom-2 right-2 text-[12px] text-[#94A3B8] font-normal">
                     {orgProfile.about.length}/500
@@ -1581,7 +1582,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
             </div>
 
             {/* Form Actions Footer */}
-            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
+            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between mt-auto">
               <Button
                 variant="outline"
                 onClick={handleBack}

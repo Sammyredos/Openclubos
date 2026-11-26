@@ -104,6 +104,8 @@ import {
   ChatBubbleLeftIcon as SolidChatBubble,
   Bars3Icon as SolidBars3,
   QrCodeIcon as SolidQrCode,
+  ExclamationTriangleIcon as SolidExclamationTriangle,
+  LockClosedIcon as SolidLockClosed,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
@@ -6261,7 +6263,6 @@ export default function MobilePreviewPage() {
               cutLine: t.enableCut ? `Top ${t.cutLine || 30} + Ties` : "None",
               weather: "74°F Sunny • 6mph NW",
               stimp: "12.5 Stimp",
-              isFeatured: Boolean(t.isFeatured),
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
@@ -6282,6 +6283,13 @@ export default function MobilePreviewPage() {
               minHandicap: t.minHandicap != null ? Number(t.minHandicap) : null,
               maxHandicap: t.maxHandicap != null ? Number(t.maxHandicap) : null,
               deadline: t.registrationCloseAt ? new Date(t.registrationCloseAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : (t.startDate ? new Date(t.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Open"),
+              registrationOpenAt: t.registrationOpenAt || undefined,
+              registrationCloseAt: t.registrationCloseAt || undefined,
+              visibility: t.visibility || "PUBLIC",
+              genderRestriction: t.genderRestriction || "MIXED",
+              enableWaitlist: Boolean(t.enableWaitlist),
+              rawStatus: t.status || undefined,
+              playerTypes: Array.isArray(t.playerTypes) ? t.playerTypes : [],
               startDate: t.startDate || undefined,
               endDate: t.endDate || undefined,
               teeStartTime: t.teeStartTime || undefined,
@@ -6320,6 +6328,633 @@ export default function MobilePreviewPage() {
     fetchTournamentsFromDatabase(false);
   }, [fetchTournamentsFromDatabase]);
 
+  const [isRegisteringTournament, setIsRegisteringTournament] = useState(false);
+  const [registeredTournamentIds, setRegisteredTournamentIds] = useState<string[]>([]);
+  const [paymentSheetTournament, setPaymentSheetTournament] = useState<any | null>(null);
+  type EligibilityCheckItem = {
+    label: string;
+    requirement: string;
+    userValue: string;
+    passed: boolean;
+  };
+
+  const [eligibilityModal, setEligibilityModal] = useState<{
+    title: string;
+    subtitle: string;
+    heading: string;
+    reason: string;
+    checklist?: {
+      failedCount: number;
+      totalCount: number;
+      items: EligibilityCheckItem[];
+    };
+    statusCard?: {
+      leftLabel: string;
+      leftValue: string;
+      rightLabel: string;
+      rightValue: string;
+      pillText: string;
+      bar?: {
+        startLabel: string;
+        endLabel: string;
+        greenPct: number;
+        amberPct: number;
+        markerPct?: number;
+      };
+    };
+  } | null>(null);
+
+  const [registrationConfirmedModal, setRegistrationConfirmedModal] = useState<{
+    tournamentName: string;
+    statusLabel: string;
+    heading: string;
+    subtitle: string;
+    dates: string;
+    course: string;
+    division: string;
+    entryFee: string;
+    paymentBadge: string;
+    teeTimeLabel: string;
+    regCode: string;
+    tournament: any;
+  } | null>(null);
+
+  const openEligibilityModal = (
+    t: any,
+    elig: { reason?: string; buttonLabel: string; checks?: EligibilityCheckItem[] }
+  ) => {
+    const player = authenticatedPlayer as any;
+    const reasonText = elig.reason || "";
+    const reasonLower = reasonText.toLowerCase();
+    const labelLower = (elig.buttonLabel || "").toLowerCase();
+
+    const checks = Array.isArray(elig.checks) && elig.checks.length > 0
+      ? elig.checks
+      : (getTournamentEligibility(t).checks || []);
+    const failedChecks = checks.filter((c) => !c.passed);
+
+    // If more than one eligibility requirement is not met, show the multi-item Eligibility Check list (red highlights)
+    if (failedChecks.length > 1) {
+      const orderedChecks = [
+        ...checks.filter((c) => !c.passed),
+        ...checks.filter((c) => c.passed),
+      ];
+      setEligibilityModal({
+        title: "Registration blocked",
+        subtitle: `${t?.name || "Tournament"} · Eligibility`,
+        heading: "You can't join this tournament",
+        reason: `You don't meet ${failedChecks.length} of the requirements for this tournament.`,
+        checklist: {
+          failedCount: failedChecks.length,
+          totalCount: orderedChecks.length,
+          items: orderedChecks,
+        },
+      });
+      return;
+    }
+
+    const formatShortDate = (raw: any): string => {
+      if (!raw) return "TBD";
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return String(raw);
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    };
+
+    const rawHcp = handicapProfile?.handicapIndex ?? player?.handicap ?? player?.handicapIndex ?? player?.hcp;
+    let userHcp = rawHcp !== null && rawHcp !== undefined && rawHcp !== "" && !Number.isNaN(Number(rawHcp))
+      ? Number(rawHcp)
+      : null;
+    let minH = t?.minHandicap != null ? Number(t.minHandicap) : null;
+    let maxH = t?.maxHandicap != null ? Number(t.maxHandicap) : null;
+
+    // Fallback: parse handicap numbers directly from backend error message if not on client state
+    const maxMatch = reasonText.match(/handicap\s*\(?([0-9]+(?:\.[0-9]+)?)\)?.*?(?:maximum(?:\s+allowed)?|cap|limit).*?\(([0-9]+(?:\.[0-9]+)?)\)/i);
+    if (maxMatch) {
+      if (userHcp === null) userHcp = Number(maxMatch[1]);
+      if (maxH === null) maxH = Number(maxMatch[2]);
+    }
+    const minMatch = reasonText.match(/handicap\s*\(?([0-9]+(?:\.[0-9]+)?)\)?.*?minimum(?:\s+required)?.*?\(([0-9]+(?:\.[0-9]+)?)\)/i);
+    if (minMatch) {
+      if (userHcp === null) userHcp = Number(minMatch[1]);
+      if (minH === null) minH = Number(minMatch[2]);
+    }
+
+    const isHcpIssue = labelLower.includes("handicap") || reasonLower.includes("handicap");
+    const isOverMax = isHcpIssue && userHcp !== null && maxH !== null && userHcp > maxH;
+    const isUnderMin = isHcpIssue && userHcp !== null && minH !== null && userHcp < minH;
+
+    let heading = "You can't join this tournament";
+    let reason = elig.reason || "You do not meet the eligibility requirements for this tournament.";
+    let statusCard: {
+      leftLabel: string;
+      leftValue: string;
+      rightLabel: string;
+      rightValue: string;
+      pillText: string;
+      bar?: {
+        startLabel: string;
+        endLabel: string;
+        greenPct: number;
+        amberPct: number;
+        markerPct?: number;
+      };
+    };
+
+    if (isOverMax && maxH !== null && userHcp !== null) {
+      const diff = Number((userHcp - maxH).toFixed(1));
+      const scaleMax = maxH > 36 || userHcp > 36 ? 54 : 36;
+      reason = "Your handicap is higher than the maximum this tournament allows.";
+      statusCard = {
+        leftLabel: "Your handicap",
+        leftValue: String(userHcp),
+        rightLabel: "Maximum allowed",
+        rightValue: String(maxH),
+        pillText: `${diff} over the limit`,
+        bar: {
+          startLabel: "0",
+          endLabel: String(scaleMax),
+          greenPct: Math.min(100, Math.max(0, (maxH / scaleMax) * 100)),
+          amberPct: Math.min(100, Math.max(0, (userHcp / scaleMax) * 100)),
+          markerPct: Math.min(100, Math.max(0, (maxH / scaleMax) * 100)),
+        },
+      };
+    } else if (isUnderMin && minH !== null && userHcp !== null) {
+      const diff = Number((minH - userHcp).toFixed(1));
+      const scaleMax = minH > 36 || userHcp > 36 ? 54 : 36;
+      reason = "Your handicap is lower than the minimum this tournament requires.";
+      statusCard = {
+        leftLabel: "Your handicap",
+        leftValue: String(userHcp),
+        rightLabel: "Minimum required",
+        rightValue: String(minH),
+        pillText: `${diff} below the minimum`,
+        bar: {
+          startLabel: "0",
+          endLabel: String(scaleMax),
+          greenPct: Math.min(100, Math.max(0, (minH / scaleMax) * 100)),
+          amberPct: Math.min(100, Math.max(0, (userHcp / scaleMax) * 100)),
+          markerPct: Math.min(100, Math.max(0, (minH / scaleMax) * 100)),
+        },
+      };
+    } else if (isHcpIssue && userHcp === null) {
+      const rangeText =
+        minH !== null && maxH !== null
+          ? `${minH} – ${maxH}`
+          : maxH !== null
+            ? `Max ${maxH}`
+            : minH !== null
+              ? `Min ${minH}`
+              : "Required";
+      statusCard = {
+        leftLabel: "Your handicap",
+        leftValue: "Not set",
+        rightLabel: "Tournament rule",
+        rightValue: rangeText,
+        pillText: "Add handicap in profile",
+      };
+    } else if (labelLower.includes("invite") || reasonLower.includes("invite")) {
+      heading = "Invite-only tournament";
+      statusCard = {
+        leftLabel: "Your invite",
+        leftValue: "Not invited",
+        rightLabel: "Access type",
+        rightValue: "Invite only",
+        pillText: "Organizer invitation required",
+      };
+    } else if (labelLower.includes("male") || labelLower.includes("female") || reasonLower.includes("male players") || reasonLower.includes("female players")) {
+      const rawGender = String(player?.gender || "").toLowerCase();
+      const userGenderDisplay = rawGender ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1) : "Not set";
+      const isFemaleOnly = labelLower.includes("female") || reasonLower.includes("female");
+      statusCard = {
+        leftLabel: "Your profile",
+        leftValue: userGenderDisplay,
+        rightLabel: "Allowed players",
+        rightValue: isFemaleOnly ? "Female only" : "Male only",
+        pillText: "Gender restriction",
+      };
+    } else if (labelLower.includes("not open") || reasonLower.includes("not opened yet")) {
+      const openDate = t?.registrationOpenAt ? new Date(t.registrationOpenAt) : null;
+      const daysUntil = openDate && !Number.isNaN(openDate.getTime())
+        ? Math.max(1, Math.ceil((openDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+        : null;
+      statusCard = {
+        leftLabel: "Current status",
+        leftValue: "Not open",
+        rightLabel: "Opens on",
+        rightValue: formatShortDate(t?.registrationOpenAt),
+        pillText: daysUntil ? `Opens in ${daysUntil} ${daysUntil === 1 ? "day" : "days"}` : "Registration opens soon",
+      };
+    } else if (labelLower.includes("full") || reasonLower.includes("capacity")) {
+      const maxPlayers = t?.maxPlayers != null ? Number(t.maxPlayers) : 0;
+      const fieldCount = t?.fieldCount != null ? Number(t.fieldCount) : maxPlayers;
+      statusCard = {
+        leftLabel: "Registered",
+        leftValue: maxPlayers > 0 ? String(fieldCount) : "Full",
+        rightLabel: "Max capacity",
+        rightValue: maxPlayers > 0 ? String(maxPlayers) : "Reached",
+        pillText: "Tournament is full",
+        bar: maxPlayers > 0
+          ? {
+            startLabel: "0",
+            endLabel: String(maxPlayers),
+            greenPct: 100,
+            amberPct: 100,
+          }
+          : undefined,
+      };
+    } else if (labelLower.includes("completed") || reasonLower.includes("completed")) {
+      statusCard = {
+        leftLabel: "Tournament",
+        leftValue: "Completed",
+        rightLabel: "Event date",
+        rightValue: formatShortDate(t?.endDate || t?.startDate),
+        pillText: "Event has concluded",
+      };
+    } else if (labelLower.includes("cancelled") || reasonLower.includes("cancelled")) {
+      statusCard = {
+        leftLabel: "Tournament",
+        leftValue: "Cancelled",
+        rightLabel: "Registration",
+        rightValue: "Unavailable",
+        pillText: "Cancelled by organizer",
+      };
+    } else if (labelLower.includes("started") || reasonLower.includes("already started")) {
+      statusCard = {
+        leftLabel: "Tournament",
+        leftValue: "In progress",
+        rightLabel: "Start date",
+        rightValue: formatShortDate(t?.startDate),
+        pillText: "Tournament already started",
+      };
+    } else if (labelLower.includes("closed") || reasonLower.includes("deadline") || reasonLower.includes("closed")) {
+      statusCard = {
+        leftLabel: "Registration",
+        leftValue: "Closed",
+        rightLabel: t?.registrationCloseAt ? "Deadline" : "Status",
+        rightValue: t?.registrationCloseAt ? formatShortDate(t.registrationCloseAt) : "Closed",
+        pillText: "Registration window ended",
+      };
+    } else if (reasonLower.includes("only open to")) {
+      const rawRole = String(player?.role || "Player").toLowerCase();
+      const userTypeDisplay = rawRole.charAt(0).toUpperCase() + rawRole.slice(1);
+      const allowedText = Array.isArray(t?.playerTypes) && t.playerTypes.length > 0
+        ? t.playerTypes.map((p: any) => {
+          const s = String(p).toLowerCase();
+          return s.charAt(0).toUpperCase() + s.slice(1);
+        }).join(", ")
+        : "Restricted";
+      statusCard = {
+        leftLabel: "Your account",
+        leftValue: userTypeDisplay,
+        rightLabel: "Allowed types",
+        rightValue: allowedText,
+        pillText: "Player type restricted",
+      };
+    } else {
+      statusCard = {
+        leftLabel: "Your status",
+        leftValue: "Not eligible",
+        rightLabel: "Requirement",
+        rightValue: "Not met",
+        pillText: elig.buttonLabel || "Registration blocked",
+      };
+    }
+
+    setEligibilityModal({
+      title: "Registration blocked",
+      subtitle: `${t?.name || "Tournament"} · Eligibility`,
+      heading,
+      reason,
+      statusCard,
+    });
+  };
+
+  const getTournamentEligibility = (t: any): {
+    eligible: boolean;
+    isWaitlist?: boolean;
+    reason?: string;
+    buttonLabel: string;
+    checks?: EligibilityCheckItem[];
+  } => {
+    if (!t) return { eligible: false, reason: "Tournament not found.", buttonLabel: "Unavailable", checks: [] };
+
+    const checks: EligibilityCheckItem[] = [];
+    const failures: Array<{ reason: string; buttonLabel: string }> = [];
+
+    const vis = String(t.visibility || "PUBLIC").toUpperCase();
+    if (vis === "INVITE_ONLY") {
+      checks.push({
+        label: "Access",
+        requirement: "Required: Invitation",
+        userValue: "Not invited",
+        passed: false,
+      });
+      failures.push({
+        reason: "This tournament is invite-only. Only invited players can register.",
+        buttonLabel: "Invite Only",
+      });
+    }
+
+    const rawStatus = String(t.rawStatus || "").toUpperCase();
+    const now = new Date();
+    if (
+      t.isOpen === false ||
+      (t.statusBadgeText && String(t.statusBadgeText).includes("CLOSED")) ||
+      (rawStatus && rawStatus !== "REGISTRATION_OPEN")
+    ) {
+      if (rawStatus === "COMPLETED") {
+        checks.push({ label: "Status", requirement: "Required: Open", userValue: "Completed", passed: false });
+        failures.push({ reason: "This tournament has already been completed.", buttonLabel: "Tournament Completed" });
+      } else if (rawStatus === "CANCELLED") {
+        checks.push({ label: "Status", requirement: "Required: Open", userValue: "Cancelled", passed: false });
+        failures.push({ reason: "This tournament has been cancelled.", buttonLabel: "Cancelled" });
+      } else {
+        checks.push({ label: "Registration", requirement: "Required: Open", userValue: "Closed", passed: false });
+        failures.push({ reason: "Registration is currently closed for this tournament.", buttonLabel: "Registration Closed" });
+      }
+    } else if (t.registrationOpenAt && now < new Date(t.registrationOpenAt)) {
+      checks.push({ label: "Registration", requirement: "Required: Open", userValue: "Not open", passed: false });
+      failures.push({ reason: "Registration has not opened yet for this tournament.", buttonLabel: "Registration Not Open" });
+    } else if (t.registrationCloseAt && now > new Date(t.registrationCloseAt)) {
+      checks.push({ label: "Registration", requirement: "Required: Before deadline", userValue: "Closed", passed: false });
+      failures.push({ reason: "The registration deadline for this tournament has passed.", buttonLabel: "Registration Closed" });
+    } else if (t.startDate && now > new Date(t.startDate)) {
+      checks.push({ label: "Schedule", requirement: "Required: Before start", userValue: "Started", passed: false });
+      failures.push({ reason: "Registration is closed because this tournament has already started.", buttonLabel: "Tournament Started" });
+    }
+
+    const player = authenticatedPlayer as any;
+    if (player) {
+      const userGender = String(player.gender || "").toUpperCase();
+      const userGenderDisplay = userGender ? userGender.charAt(0) + userGender.slice(1).toLowerCase() : "Not set";
+      const genderRestriction = String(
+        t.genderRestriction ||
+        (t.gender === "Male" ? "MALE_ONLY" : t.gender === "Ladies" ? "FEMALE_ONLY" : "MIXED")
+      ).toUpperCase();
+
+      if (genderRestriction === "MALE_ONLY") {
+        const passed = userGender === "MALE";
+        checks.push({
+          label: "Gender",
+          requirement: "Required: Male",
+          userValue: userGender ? userGenderDisplay : "Female",
+          passed,
+        });
+        if (!passed) {
+          failures.push({
+            reason: "This tournament is open to male players only.",
+            buttonLabel: "Male Players Only",
+          });
+        }
+      } else if (genderRestriction === "FEMALE_ONLY") {
+        const passed = userGender === "FEMALE";
+        checks.push({
+          label: "Gender",
+          requirement: "Required: Female",
+          userValue: userGender ? userGenderDisplay : "Male",
+          passed,
+        });
+        if (!passed) {
+          failures.push({
+            reason: "This tournament is open to female players only.",
+            buttonLabel: "Female Players Only",
+          });
+        }
+      }
+
+      if (Array.isArray(t.playerTypes) && t.playerTypes.length > 0) {
+        const userRole = String(player.role || "PLAYER").toUpperCase();
+        const allowed = t.playerTypes.map((p: any) => String(p).toUpperCase());
+        const isAllowed =
+          allowed.includes(userRole) ||
+          allowed.includes("ALL") ||
+          (userRole === "PLAYER" && allowed.includes("MEMBER"));
+        const allowedDisplay = t.playerTypes
+          .map((p: any) => {
+            const s = String(p).toLowerCase();
+            return s.charAt(0).toUpperCase() + s.slice(1);
+          })
+          .join(", ");
+        const userRoleDisplay = userRole.charAt(0) + userRole.slice(1).toLowerCase();
+        checks.push({
+          label: "Player type",
+          requirement: `Required: ${allowedDisplay}`,
+          userValue: userRoleDisplay,
+          passed: isAllowed,
+        });
+        if (!isAllowed) {
+          failures.push({
+            reason: `This tournament is only open to ${t.playerTypes.join(", ")} players.`,
+            buttonLabel: "Not Eligible",
+          });
+        }
+      }
+
+      const rawHcp = handicapProfile?.handicapIndex ?? player.handicap ?? player.handicapIndex ?? player.hcp;
+      const userHandicap =
+        rawHcp !== null && rawHcp !== undefined && rawHcp !== "" && !Number.isNaN(Number(rawHcp))
+          ? Number(rawHcp)
+          : null;
+
+      if (t.hasHandicapRestriction) {
+        const minH = t.minHandicap != null ? Number(t.minHandicap) : null;
+        const maxH = t.maxHandicap != null ? Number(t.maxHandicap) : null;
+        const reqLabel =
+          minH !== null && maxH !== null
+            ? `Required: ${minH} – ${maxH}`
+            : maxH !== null
+              ? `Required: ${maxH} or lower`
+              : minH !== null
+                ? `Required: ${minH} or higher`
+                : "Required: Verified handicap";
+
+        if (userHandicap === null) {
+          checks.push({ label: "Handicap", requirement: reqLabel, userValue: "Not set", passed: false });
+          failures.push({
+            reason: "A handicap index is required in your profile to register for this tournament.",
+            buttonLabel: "Handicap Required",
+          });
+        } else if (minH !== null && !Number.isNaN(minH) && userHandicap < minH) {
+          checks.push({ label: "Handicap", requirement: reqLabel, userValue: String(userHandicap), passed: false });
+          failures.push({
+            reason: `Your handicap (${userHandicap}) is below the minimum required (${minH}).`,
+            buttonLabel: "Handicap Not Eligible",
+          });
+        } else if (maxH !== null && !Number.isNaN(maxH) && userHandicap > maxH) {
+          checks.push({ label: "Handicap", requirement: reqLabel, userValue: String(userHandicap), passed: false });
+          failures.push({
+            reason: `Your handicap (${userHandicap}) exceeds the maximum allowed (${maxH}).`,
+            buttonLabel: "Handicap Not Eligible",
+          });
+        } else {
+          checks.push({ label: "Handicap", requirement: reqLabel, userValue: String(userHandicap), passed: true });
+        }
+      } else {
+        const effectiveHcp = userHandicap ?? 0;
+        const platformMax = userGender === "MALE" ? 28 : userGender === "FEMALE" ? 36 : 54;
+        if (effectiveHcp > platformMax) {
+          checks.push({
+            label: "Handicap",
+            requirement: `Required: ${platformMax} or lower`,
+            userValue: String(effectiveHcp),
+            passed: false,
+          });
+          failures.push({
+            reason: `Your handicap (${effectiveHcp}) exceeds the platform maximum (${platformMax}).`,
+            buttonLabel: "Handicap Exceeds Limit",
+          });
+        }
+      }
+    }
+
+    const maxPlayers = t.maxPlayers != null ? Number(t.maxPlayers) : null;
+    const fieldCount = t.fieldCount != null ? Number(t.fieldCount) : 0;
+    if (maxPlayers && maxPlayers > 0 && fieldCount >= maxPlayers) {
+      if (!t.enableWaitlist) {
+        checks.push({
+          label: "Capacity",
+          requirement: `Max ${maxPlayers} players`,
+          userValue: `${fieldCount}/${maxPlayers}`,
+          passed: false,
+        });
+        failures.push({
+          reason: "This tournament has reached maximum player capacity.",
+          buttonLabel: "Tournament Full",
+        });
+      }
+    }
+
+    if (failures.length > 0) {
+      return {
+        eligible: false,
+        reason: failures[0].reason,
+        buttonLabel: failures.length > 1 ? "Not Eligible" : failures[0].buttonLabel,
+        checks,
+      };
+    }
+
+    if (maxPlayers && maxPlayers > 0 && fieldCount >= maxPlayers && t.enableWaitlist) {
+      return {
+        eligible: true,
+        isWaitlist: true,
+        reason: "This tournament is full. You will be added to the waitlist.",
+        buttonLabel: "Join Waitlist",
+        checks,
+      };
+    }
+
+    return { eligible: true, buttonLabel: "Join Tournament", checks };
+  };
+
+  const submitTournamentRegistration = async (t: any) => {
+    if (!t?.id || isRegisteringTournament) return;
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        : null;
+    if (!token && !authenticatedPlayer) {
+      showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
+      switchScreen("login");
+      return;
+    }
+
+    setIsRegisteringTournament(true);
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      const res = await fetch(`${apiBase}/registrations`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ tournamentId: t.id }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const rawMsg = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
+        setPaymentSheetTournament(null);
+        openEligibilityModal(t, {
+          buttonLabel: "Registration blocked",
+          reason: rawMsg || "Unable to complete tournament registration.",
+        });
+        return;
+      }
+
+      setRegisteredTournamentIds((prev) => (prev.includes(t.id) ? prev : [...prev, t.id]));
+      setPaymentSheetTournament(null);
+      fetchTournamentsFromDatabase(false);
+
+      const player = authenticatedPlayer as any;
+      const rawHcp = handicapProfile?.handicapIndex ?? player?.handicap ?? player?.handicapIndex ?? player?.hcp;
+      const hcpDisplay = rawHcp !== null && rawHcp !== undefined && rawHcp !== "" ? `HCP ${rawHcp}` : "Open HCP";
+      const genderLabel =
+        String(player?.gender || "").toUpperCase() === "FEMALE"
+          ? "Ladies"
+          : String(player?.gender || "").toUpperCase() === "MALE"
+            ? "Men"
+            : "Open";
+      const feeNum = Number(t.rawFee || 0);
+      const isWaitlisted = data?.status === "WAITLISTED";
+      const isPaid = feeNum > 0 && data?.paymentStatus === "PAID";
+      const yearShort = t.startDate ? String(new Date(t.startDate).getFullYear()).slice(-2) : "26";
+      const regSuffix = String(data?.id || t.id || "0481").replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase();
+
+      setRegistrationConfirmedModal({
+        tournamentName: t.name || "Tournament",
+        statusLabel: isWaitlisted ? "Waitlisted" : "Approved",
+        heading: isWaitlisted ? "You're on the waitlist!" : "You're in!",
+        subtitle: isWaitlisted
+          ? "You've been added to the waitlist. We'll notify you if a spot opens."
+          : "The organizer approved your registration. See you on the tee.",
+        dates: t.dateFull || t.date || formatDateRange(t.startDate, t.endDate) || "Upcoming",
+        course: t.courseName || t.club || t.venue || "Golf Club",
+        division: `${genderLabel} · ${hcpDisplay}`,
+        entryFee: feeNum > 0 ? (t.fee || formatTournamentFee(feeNum, t.currency)) : "Free",
+        paymentBadge: feeNum <= 0 ? "FREE" : isPaid ? "PAID" : "PENDING",
+        teeTimeLabel: "PENDING",
+        regCode: `OC-${yearShort}-${regSuffix}`,
+        tournament: t,
+      });
+    } catch {
+      showToast("Network error while registering. Please try again.", "error", "REGISTRATION ERROR");
+    } finally {
+      setIsRegisteringTournament(false);
+    }
+  };
+
+  const handleJoinTournamentClick = (t: any) => {
+    if (!t) return;
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        : null;
+    if (!authenticatedPlayer && !token) {
+      showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
+      switchScreen("login");
+      return;
+    }
+
+    const elig = getTournamentEligibility(t);
+    if (!elig.eligible) {
+      openEligibilityModal(t, elig);
+      return;
+    }
+
+    if (registeredTournamentIds.includes(t.id)) {
+      showToast(`You are already registered for ${t.name}.`, "success", "ALREADY REGISTERED");
+      return;
+    }
+
+    const fee = Number(t.rawFee || 0);
+    if (fee > 0) {
+      setPaymentSheetTournament(t);
+    } else {
+      void submitTournamentRegistration(t);
+    }
+  };
+
   // Automatically open tournament details screen if ?tournamentId= or ?id= is passed in URL
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -6346,8 +6981,8 @@ export default function MobilePreviewPage() {
             openTournamentDetails(data);
           }
         })
-        .catch(() => {});
-    } catch {}
+        .catch(() => { });
+    } catch { }
   }, [liveTournaments]);
 
   // Load real course holes from database for the active tournament
@@ -7174,6 +7809,7 @@ export default function MobilePreviewPage() {
 
   // --- Persistent Mobile Bottom Navigation Bar (Full Width, Zero Radius, Animated Icons) ---
   const renderBottomNav = (currentScreen?: ScreenId) => {
+    if (currentScreen === "tournament-details") return null;
     let activeTab: "home" | "tournaments" | "play-golf" | "challenges" | "deals" = activeBottomNavTab;
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-details" || currentScreen === "tournament-filter") activeTab = "tournaments";
@@ -8242,8 +8878,7 @@ export default function MobilePreviewPage() {
 
               if (rawList.length === 0) {
                 sectionTitle = "Upcoming Tournaments";
-                const featured = upcomingTournaments.filter((t) => t.isFeatured);
-                rawList = featured.length > 0 ? featured : upcomingTournaments;
+                rawList = upcomingTournaments;
               }
 
               const parseTournamentDateBadge = (t: RealTournament, idx: number) => {
@@ -8605,7 +9240,7 @@ export default function MobilePreviewPage() {
               club: t.courseName || t.venue || t.organizerClub || "OpenClub Golf Course",
               city: t.organizerCity || "Lagos, Nigeria",
               clubLogo: t.clubLogo || null,
-              category: t.isFeatured ? "Major" : (t.status === "LIVE" ? "Ongoing" : t.status === "COMPLETED" ? "Completed" : "Upcoming"),
+              category: t.status === "LIVE" ? "Ongoing" : t.status === "COMPLETED" ? "Completed" : "Upcoming",
               fee: t.entryFee || "Free",
               feeAmount: t.rawFee ?? (parseInt((t.entryFee || "0").replace(/[^0-9]/g, ""), 10) || 0),
               currency: t.currency || "NGN",
@@ -8620,7 +9255,6 @@ export default function MobilePreviewPage() {
               holes: t.courseHoles || 18,
               cutLine: t.cutLine || "Standard Cut",
               bannerUrl: resolveTournamentBanner(idx, t.bannerUrl),
-              isFeatured: Boolean(t.isFeatured),
               status: t.status === "LIVE" ? "Live" : t.status === "COMPLETED" ? "Closed" : "Open",
               isOpen: t.status !== "COMPLETED",
               fieldCount: t.fieldCount || 0,
@@ -8634,6 +9268,16 @@ export default function MobilePreviewPage() {
                   : (t.hasHandicapRestriction ? "HCP Restricted" : "No Limit")),
               minHandicap: t.minHandicap,
               maxHandicap: t.maxHandicap,
+              hasHandicapRestriction: Boolean(t.hasHandicapRestriction || (t.maxHandicap != null && Number(t.maxHandicap) > 0)),
+              gender: t.gender,
+              genderRestriction: t.genderRestriction || "MIXED",
+              visibility: t.visibility || "PUBLIC",
+              playerTypes: Array.isArray(t.playerTypes) ? t.playerTypes : [],
+              rawStatus: t.rawStatus,
+              registrationOpenAt: t.registrationOpenAt,
+              registrationCloseAt: t.registrationCloseAt,
+              enableWaitlist: Boolean(t.enableWaitlist),
+              rawFee: t.rawFee,
             };
           });
 
@@ -8659,7 +9303,7 @@ export default function MobilePreviewPage() {
               if (tournamentFilter === "All") {
                 if (isCompletedTournament) return false;
               } else if (tournamentFilter === "Ongoing") {
-                if (t.status !== "Live" && t.category !== "Ongoing" && !t.isFeatured) return false;
+                if (t.status !== "Live" && t.category !== "Ongoing") return false;
                 if (isCompletedTournament) return false;
               } else if (tournamentFilter === "Upcoming") {
                 if (isCompletedTournament) return false;
@@ -8704,8 +9348,6 @@ export default function MobilePreviewPage() {
 
           // 2. Select All Featured Tournaments (Strict parity with Home Screen: all featured tournaments from database)
           const featuredTournaments = (() => {
-            const explicit = combinedTournaments.filter((t) => t.isFeatured);
-            if (explicit.length > 0) return explicit;
             const activeOnly = combinedTournaments.filter((t) => t.status !== "Closed" && t.status !== "Completed" && t.isOpen);
             return activeOnly.length > 0 ? activeOnly : combinedTournaments;
           })();
@@ -9202,8 +9844,14 @@ export default function MobilePreviewPage() {
                                                 container.dataset.moved = "false";
                                                 return;
                                               }
-                                              showToast(`Opening registration for ${tournament.name}`, "success", "REGISTRATION");
-                                              setTimeout(() => switchScreen("register"), 600);
+                                              const elig = getTournamentEligibility(tournament);
+                                              if (!elig.eligible) {
+                                                openTournamentDetails(tournament);
+                                                openEligibilityModal(tournament, elig);
+                                                return;
+                                              }
+                                              openTournamentDetails(tournament);
+                                              handleJoinTournamentClick(tournament);
                                             }}
                                             className="flex-[7] h-[38px] rounded-xl bg-[#009A60] hover:bg-[#008753] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
                                           >
@@ -9337,11 +9985,7 @@ export default function MobilePreviewPage() {
 
                                     {/* Top-Left Category Badge */}
                                     <div className="absolute top-3 left-3 z-10">
-                                      {tournament.isFeatured ? (
-                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#064E3B] text-[#4ADE80] border border-[#10B981]/30 backdrop-blur-xs shadow-xs">
-                                          FEATURED
-                                        </span>
-                                      ) : tournament.status === "Live" ? (
+                                      {tournament.status === "Live" ? (
                                         <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#DC2626] text-white shadow-xs inline-flex items-center gap-1.5 border border-red-500/30">
                                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                                           LIVE NOW
@@ -10517,31 +11161,8 @@ export default function MobilePreviewPage() {
                   );
                 })()}
 
-                {/* 3. BODY CONTENT (About Tournament Section, Feature Pills & Tabs) */}
+                {/* 3. BODY CONTENT (Tabs & Details) */}
                 <div className="w-full px-4 pt-5">
-                  {/* About Tournament Section matching reference UI */}
-                  <div className="mb-6">
-                    <div className="flex items-center gap-2 mb-2.5">
-                      <span className="w-1.5 h-5 bg-[#009A60] rounded-full shrink-0" />
-                      <h2 className="text-[18px] font-bold text-[#0F172A]">About Tournament</h2>
-                    </div>
-                    <p className="text-[13.5px] text-[#475569] leading-relaxed mb-4">
-                      {activeTournament.description || "Experience the pinnacle of competitive golf at Ikoyi. This 3-day championship features professional-grade scoring via OpenClubOS, live leaderboards, and exclusive networking events."}
-                    </p>
-                    {/* Feature Pills */}
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
-                        OFFICIAL HCP REQUIRED
-                      </span>
-                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
-                        LUNCH INCLUDED
-                      </span>
-                      <span className="px-3.5 py-1.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]/80 text-[10.5px] sm:text-[11px] font-bold tracking-wide uppercase">
-                        LIVE SCORING
-                      </span>
-                    </div>
-                  </div>
-
                   {/* Navigation Tabs Bar */}
                   <div className={`flex items-center justify-center ${isTablet ? "gap-7 mb-7" : "gap-5 mb-6"} border-b border-slate-100`}>
                     {(["OVERVIEW", "RULES", "PLAYERS", "SPONSORS"] as const).map((tab) => {
@@ -10888,40 +11509,476 @@ export default function MobilePreviewPage() {
               </div>
 
               {/* 3. PINNED BOTTOM ACTION BAR */}
-              <div className="w-full shrink-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 p-4 pb-6 shadow-[0_-6px_25px_rgba(0,0,0,0.06)]">
-                <div className="w-full flex items-center gap-3">
-                  {/* Calendar Button */}
-                  <button
-                    type="button"
-                    onClick={() => showToast(`Added ${activeTournament.name} to calendar`, "success", "CALENDAR SYNCED")}
-                    className="w-13 h-13 rounded-[22px] bg-[#F8FAFC] border border-slate-200/80 flex items-center justify-center text-[#0B1B2B] hover:bg-slate-100 cursor-pointer shadow-2xs transition-all active:scale-95 shrink-0"
-                    title="Add to calendar"
-                  >
-                    <CalendarPlus className="w-5 h-5 text-[#0B1B2B] stroke-[2.2]" />
-                  </button>
+              {(() => {
+                const eligibility = getTournamentEligibility(activeTournament);
+                return (
+                  <div className="w-full shrink-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-100 p-4 pb-6 shadow-[0_-6px_25px_rgba(0,0,0,0.06)]">
+                    <div className="w-full flex items-center gap-3">
+                      {/* Calendar Button */}
+                      <button
+                        type="button"
+                        onClick={() => showToast(`Added ${activeTournament.name} to calendar`, "success", "CALENDAR SYNCED")}
+                        className="w-13 h-13 rounded-[22px] bg-[#F8FAFC] border border-slate-200/80 flex items-center justify-center text-[#0B1B2B] hover:bg-slate-100 cursor-pointer shadow-2xs transition-all active:scale-95 shrink-0"
+                        title="Add to calendar"
+                      >
+                        <CalendarPlus className="w-5 h-5 text-[#0B1B2B] stroke-[2.2]" />
+                      </button>
 
-                  {/* Join Tournament Pill Button / Closed State */}
-                  {activeTournament.isOpen === false || (activeTournament.statusBadgeText && activeTournament.statusBadgeText.includes("CLOSED")) ? (
-                    <div className="flex-1 h-13 rounded-full bg-slate-100 border border-slate-200/80 text-slate-500 font-semibold text-[13px] capitalize tracking-normal flex items-center justify-center gap-2">
-                      <span>Registration Closed</span>
+                      {/* Join Tournament Pill Button / Ineligible or Closed State */}
+                      {Boolean(activeTournament.id && registeredTournamentIds.includes(activeTournament.id)) ? (
+                        <div className="flex-1 h-13 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] text-[#009A60] font-semibold text-[13.5px] flex items-center justify-center gap-2">
+                          <Check className="w-4 h-4 stroke-[2.5]" />
+                          <span>Registered</span>
+                        </div>
+                      ) : !eligibility.eligible ? (
+                        <button
+                          type="button"
+                          onClick={() => openEligibilityModal(activeTournament, eligibility)}
+                          className="flex-1 h-13 rounded-full bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-800 font-semibold text-[13px] tracking-normal flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                        >
+                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>{eligibility.buttonLabel}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isRegisteringTournament}
+                          onClick={() => handleJoinTournamentClick(activeTournament)}
+                          className="flex-1 h-13 rounded-full bg-[#009A60] hover:bg-[#008251] disabled:opacity-60 text-white font-bold text-[14px] capitalize tracking-normal flex items-center justify-center gap-2 shadow-md shadow-emerald-700/25 cursor-pointer transition-all active:scale-[0.98]"
+                        >
+                          <span>{isRegisteringTournament ? "Registering..." : eligibility.buttonLabel}</span>
+                          {!isRegisteringTournament && <ArrowRight className="w-4 h-4 text-white stroke-[2.5]" />}
+                        </button>
+                      )}
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        showToast(`Initiating registration for ${activeTournament.name}...`, "success", "TOURNAMENT ENTRY");
-                        setTimeout(() => switchScreen("register"), 400);
-                      }}
-                      className="flex-1 h-13 rounded-full bg-[#009A60] hover:bg-[#008251] text-white font-bold text-[14px] capitalize tracking-normal flex items-center justify-center gap-2 shadow-md shadow-emerald-700/25 cursor-pointer transition-all active:scale-[0.98]"
-                    >
-                      <span>Join Tournament</span>
-                      <ArrowRight className="w-4 h-4 text-white stroke-[2.5]" />
-                    </button>
-                  )}
+                  </div>
+                );
+              })()}
+
+              {/* Eligibility Bottom Modal (Tailored Requirement Card + Browse Link) */}
+              {eligibilityModal && (
+                <div
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-3 normal-case"
+                  style={{ textTransform: "none" }}
+                  onClick={() => setEligibilityModal(null)}
+                >
+                  <div
+                    className="w-full max-h-[90%] flex flex-col rounded-[28px] bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200 normal-case"
+                    style={{ textTransform: "none" }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Header */}
+                    <div className="px-5 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                          <Ban className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-[15.5px] font-semibold text-[#0F172A] leading-snug normal-case">
+                            {eligibilityModal.title}
+                          </h3>
+                          <p className="text-[12px] font-normal text-[#94A3B8] leading-snug mt-0.5 normal-case">
+                            {eligibilityModal.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEligibilityModal(null)}
+                        className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 flex items-center justify-center text-[#64748B] shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Scrollable Body */}
+                    <div className="px-5 pt-6 pb-5 text-center overflow-y-auto normal-case">
+                      {/* Soft Nested Pastel Hero Badge */}
+                      <div className="w-16 h-16 rounded-3xl bg-amber-50/70 mx-auto flex items-center justify-center mb-4">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                          <SolidExclamationTriangle className="w-6 h-6" />
+                        </div>
+                      </div>
+                      <h4 className="text-[18px] font-semibold text-[#0F172A] leading-snug normal-case">
+                        {eligibilityModal.heading}
+                      </h4>
+                      <p className="text-[13.5px] font-normal text-[#64748B] leading-relaxed mt-2 normal-case">
+                        {eligibilityModal.reason}
+                      </p>
+
+                      {/* Multi-Failure Eligibility Check List OR Single-Failure Comparison Card */}
+                      {eligibilityModal.checklist ? (
+                        <div className="mt-5 rounded-2xl border border-[#E1EFE5] bg-white overflow-hidden text-left shadow-2xs normal-case">
+                          <div className="px-4 py-3 border-b border-[#E1EFE5] flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                              ELIGIBILITY CHECK
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold normal-case">
+                              {eligibilityModal.checklist.failedCount} of {eligibilityModal.checklist.totalCount} not met
+                            </span>
+                          </div>
+                          <div className="divide-y divide-[#E1EFE5]">
+                            {eligibilityModal.checklist.items.map((item, idx) => (
+                              <div
+                                key={`${item.label}-${idx}`}
+                                className={`px-4 py-3 flex items-center justify-between gap-3 ${item.passed ? "bg-white" : "bg-rose-50/75"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div
+                                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${item.passed
+                                      ? "bg-[#E8F5ED] text-[#009A60]"
+                                      : "bg-rose-100 text-rose-500"
+                                      }`}
+                                  >
+                                    {item.passed ? (
+                                      <Check className="w-3.5 h-3.5 stroke-[2.6]" />
+                                    ) : (
+                                      <X className="w-3.5 h-3.5 stroke-[2.6]" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[13.5px] font-semibold text-[#0F172A] leading-snug normal-case truncate">
+                                      {item.label}
+                                    </p>
+                                    <p className="text-[11.5px] font-normal text-[#94A3B8] leading-snug normal-case truncate">
+                                      {item.requirement}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`text-[13.5px] font-semibold shrink-0 normal-case ${item.passed ? "text-[#0F172A]" : "text-rose-600"
+                                    }`}
+                                >
+                                  {item.userValue}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : eligibilityModal.statusCard ? (() => {
+                        const sc = eligibilityModal.statusCard;
+                        const isNumericValues =
+                          sc.leftValue.length <= 4 && sc.rightValue.length <= 4;
+                        return (
+                          <div className="mt-5 rounded-2xl border border-[#E1EFE5] bg-white p-4 text-left shadow-2xs normal-case">
+                            <div className="grid grid-cols-2 divide-x divide-[#E1EFE5]">
+                              <div className="pr-3 min-w-0">
+                                <p className="text-[12px] font-normal text-[#64748B] normal-case">
+                                  {sc.leftLabel}
+                                </p>
+                                <p
+                                  className={`${isNumericValues ? "text-[22px]" : "text-[16px]"
+                                    } font-semibold text-amber-600 mt-1 leading-tight normal-case truncate`}
+                                >
+                                  {sc.leftValue}
+                                </p>
+                              </div>
+                              <div className="pl-4 min-w-0">
+                                <p className="text-[12px] font-normal text-[#64748B] normal-case">
+                                  {sc.rightLabel}
+                                </p>
+                                <p
+                                  className={`${isNumericValues ? "text-[22px]" : "text-[16px]"
+                                    } font-semibold text-[#0F172A] mt-1 leading-tight normal-case truncate`}
+                                >
+                                  {sc.rightValue}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Visual Range Progress Bar (for numeric limits like handicap / capacity) */}
+                            {sc.bar ? (
+                              <>
+                                <div className="relative mt-4 h-3.5 flex items-center">
+                                  <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden relative">
+                                    <div
+                                      className="absolute left-0 top-0 bottom-0 rounded-full bg-amber-400"
+                                      style={{ width: `${sc.bar.amberPct}%` }}
+                                    />
+                                    <div
+                                      className="absolute left-0 top-0 bottom-0 rounded-full bg-[#009A60]"
+                                      style={{ width: `${sc.bar.greenPct}%` }}
+                                    />
+                                  </div>
+                                  {sc.bar.markerPct !== undefined && (
+                                    <div
+                                      className="absolute top-0 bottom-0 w-[3px] rounded-full bg-[#0F172A]"
+                                      style={{ left: `calc(${sc.bar.markerPct}% - 1.5px)` }}
+                                    />
+                                  )}
+                                </div>
+
+                                <div className="mt-2 flex items-center justify-between text-[11px] normal-case">
+                                  <span className="text-[#94A3B8] normal-case">{sc.bar.startLabel}</span>
+                                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold normal-case">
+                                    {sc.pillText}
+                                  </span>
+                                  <span className="text-[#94A3B8] normal-case">{sc.bar.endLabel}</span>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="mt-3.5 pt-3 border-t border-[#E1EFE5]/70 flex items-center justify-center normal-case">
+                                <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-[11.5px] font-semibold normal-case">
+                                  {sc.pillText}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })() : null}
+                    </div>
+
+                    {/* Footer */}
+                    <div className="px-5 py-4 border-t border-[#E1EFE5] bg-white space-y-3 shrink-0 text-center normal-case">
+                      <button
+                        type="button"
+                        onClick={() => setEligibilityModal(null)}
+                        className="w-full h-11 rounded-2xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-semibold cursor-pointer transition-colors normal-case"
+                      >
+                        Got it
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEligibilityModal(null);
+                          switchScreen("tournaments");
+                        }}
+                        className="w-full text-[13.5px] font-semibold text-[#009A60] hover:text-[#008754] cursor-pointer py-1 normal-case"
+                      >
+                        Browse Tournaments →
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              {/* Consistent Persistent Bottom Navigation Bar */}
-              {renderBottomNav("tournament-details")}
+              )}
+
+              {/* Registration Confirmed Bottom Modal (Eligibility Passed) */}
+              {registrationConfirmedModal && (
+                <div
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-3 normal-case"
+                  style={{ textTransform: "none" }}
+                  onClick={() => setRegistrationConfirmedModal(null)}
+                >
+                  <div
+                    className="w-full max-h-[92%] flex flex-col rounded-[28px] bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200 normal-case"
+                    style={{ textTransform: "none" }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Header */}
+                    <div className="px-5 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
+                          <UserCheck className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-[15.5px] font-semibold text-[#0F172A] leading-snug normal-case">
+                            Registration confirmed
+                          </h3>
+                          <p className="text-[12px] font-normal text-[#94A3B8] leading-snug mt-0.5 normal-case truncate">
+                            {registrationConfirmedModal.tournamentName} · {registrationConfirmedModal.statusLabel}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRegistrationConfirmedModal(null)}
+                        className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 flex items-center justify-center text-[#64748B] shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Scrollable Body */}
+                    <div className="px-5 pt-6 pb-5 text-center overflow-y-auto normal-case">
+                      {/* Soft Nested Emerald Hero Badge with Golf Ball on Tee Icon */}
+                      <div className="w-16 h-16 rounded-3xl bg-[#E8F5ED]/60 mx-auto flex items-center justify-center mb-4">
+                        <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
+                          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="currentColor" aria-hidden="true">
+                            <circle cx="12" cy="8.5" r="5" />
+                            <path d="M9.5 14.5h5l-1.3 2.2v3.8a1.2 1.2 0 1 1-2.4 0v-3.8l-1.3-2.2z" />
+                          </svg>
+                        </div>
+                      </div>
+                      <h4 className="text-[18px] font-semibold text-[#0F172A] leading-snug normal-case">
+                        {registrationConfirmedModal.heading}
+                      </h4>
+                      <p className="text-[13.5px] font-normal text-[#64748B] leading-relaxed mt-1.5 normal-case">
+                        {registrationConfirmedModal.subtitle}
+                      </p>
+
+                      {/* Summary Details Table Card */}
+                      <div className="mt-5 rounded-2xl border border-[#E1EFE5] bg-white divide-y divide-[#E1EFE5] text-left shadow-2xs normal-case">
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Dates</span>
+                          <span className="text-[13.5px] font-semibold text-[#0F172A] text-right">
+                            {registrationConfirmedModal.dates}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Course</span>
+                          <span className="text-[13.5px] font-semibold text-[#0F172A] text-right truncate">
+                            {registrationConfirmedModal.course}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Division</span>
+                          <span className="text-[13.5px] font-semibold text-[#0F172A] text-right">
+                            {registrationConfirmedModal.division}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Entry fee</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                              {registrationConfirmedModal.entryFee}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold uppercase ${registrationConfirmedModal.paymentBadge === "PENDING"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-[#E8F5ED] text-[#009A60]"
+                                }`}
+                            >
+                              {registrationConfirmedModal.paymentBadge}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Tee time</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-600 text-[10.5px] font-semibold uppercase">
+                            {registrationConfirmedModal.teeTimeLabel}
+                          </span>
+                        </div>
+                        <div className="px-4 py-3 flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-normal text-[#94A3B8]">Registration ID</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13.5px] font-semibold text-[#0F172A] tracking-tight">
+                              {registrationConfirmedModal.regCode}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(registrationConfirmedModal.regCode);
+                                showToast("Registration ID copied", "success", "COPIED");
+                              }}
+                              className="text-[#94A3B8] hover:text-[#009A60] cursor-pointer p-0.5 transition-colors"
+                              title="Copy Registration ID"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Notification Info Pill */}
+                      <div className="mt-3.5 px-4 py-3 rounded-2xl bg-[#F4F7F5] flex items-start gap-2.5 text-left normal-case">
+                        <SolidBell className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                        <p className="text-[12.5px] font-normal text-[#64748B] leading-relaxed normal-case">
+                          We&apos;ll notify you when flights and tee times are published.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Footer */}
+                    <div className="px-5 py-4 border-t border-[#E1EFE5] bg-white space-y-3 shrink-0 text-center normal-case">
+                      <button
+                        type="button"
+                        onClick={() => setRegistrationConfirmedModal(null)}
+                        className="w-full h-11 rounded-2xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-semibold cursor-pointer transition-colors normal-case"
+                      >
+                        View my registration
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const t = registrationConfirmedModal.tournament;
+                          const title = encodeURIComponent(t?.name || registrationConfirmedModal.tournamentName);
+                          const location = encodeURIComponent(registrationConfirmedModal.course);
+                          const start = t?.startDate ? new Date(t.startDate) : new Date();
+                          const end = t?.endDate ? new Date(t.endDate) : start;
+                          const fmt = (d: Date) => d.toISOString().replace(/-|:|\.\d\d\d/g, "");
+                          window.open(
+                            `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${fmt(start)}/${fmt(end)}&location=${location}`,
+                            "_blank"
+                          );
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 text-[13.5px] font-semibold text-[#009A60] hover:text-[#008754] cursor-pointer py-1 normal-case"
+                      >
+                        <CalendarPlus className="w-4 h-4" />
+                        <span>Add to calendar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Payment & Registration Confirmation Sheet (Paid Tournaments) */}
+              {paymentSheetTournament && (
+                <div className="absolute inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-end justify-center p-3">
+                  <div className="w-full rounded-[28px] bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200">
+                    <div className="px-5 py-4 border-b border-[#E1EFE5] flex items-center justify-between">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60]">
+                          Tournament Payment
+                        </p>
+                        <h3 className="text-[16px] font-bold text-[#0F172A] truncate max-w-[240px]">
+                          {paymentSheetTournament.name}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => !isRegisteringTournament && setPaymentSheetTournament(null)}
+                        className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="p-5 space-y-4">
+                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] p-4 space-y-2.5 text-[13px]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#64748B]">Player</span>
+                          <span className="font-semibold text-[#0F172A]">
+                            {(authenticatedPlayer as any)?.name || `${(authenticatedPlayer as any)?.firstName || ""} ${(authenticatedPlayer as any)?.lastName || ""}`.trim() || (authenticatedPlayer as any)?.email || "Golfer"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#64748B]">Handicap Index</span>
+                          <span className="font-semibold text-[#0F172A]">
+                            {handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap ?? "0.0"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-[#E1EFE5] pt-2.5">
+                          <span className="font-medium text-[#334155]">Entry Fee</span>
+                          <span className="text-[16px] font-bold text-[#009A60]">
+                            {paymentSheetTournament.entryFee}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isRegisteringTournament}
+                        onClick={() => void submitTournamentRegistration(paymentSheetTournament)}
+                        className="w-full h-12 rounded-full bg-[#009A60] hover:bg-[#008251] disabled:opacity-60 text-white font-bold text-[14px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/25 cursor-pointer transition-all"
+                      >
+                        <span>
+                          {isRegisteringTournament
+                            ? "Processing..."
+                            : `Proceed & Register (${paymentSheetTournament.entryFee})`}
+                        </span>
+                        {!isRegisteringTournament && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRegisteringTournament}
+                        onClick={() => setPaymentSheetTournament(null)}
+                        className="w-full h-10 rounded-full bg-white border border-[#E1EFE5] text-[#475569] font-semibold text-[13px] hover:bg-slate-50 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}

@@ -168,7 +168,7 @@ export function DatePicker({
           setOpen((v) => !v);
         }}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-colors focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] hover:bg-[#F1F5F9] hover:border-[#E8ECEA] px-4 text-left text-[15px] font-normal text-[#334155] transition-all focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
           buttonClassName,
         )}
       >
@@ -186,138 +186,138 @@ export function DatePicker({
         align="start"
         className="w-[280px] overflow-hidden rounded-2xl border border-[#e1efe5] bg-white shadow-xl"
       >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[#e1efe5]">
-            <button
-              type="button"
-              disabled={!canGoPrev}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-              onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))}
-            >
-              <ChevronLeft className="h-4.5 w-4.5" />
-            </button>
-            
-            <div className="flex gap-1">
-              <select 
-                className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
-                value={viewMonth.getMonth()}
-                onChange={(e) => setViewMonth(new Date(viewMonth.getFullYear(), parseInt(e.target.value), 1))}
-              >
-                {Array.from({ length: 12 }, (_, i) => {
-                  const mStart = toYMD(new Date(viewMonth.getFullYear(), i, 1));
-                  const mEnd = toYMD(new Date(viewMonth.getFullYear(), i + 1, 0));
-                  const monthOutOfBounds =
-                    (effectiveMinYMD != null && mEnd < effectiveMinYMD) ||
-                    (effectiveMaxYMD != null && mStart > effectiveMaxYMD);
-                  return (
-                    <option key={i} value={i} disabled={monthOutOfBounds}>
-                      {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
-                    </option>
-                  );
-                })}
-              </select>
-              <select 
-                className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
-                value={viewMonth.getFullYear()}
-                onChange={(e) => {
-                  const nextYear = parseInt(e.target.value);
-                  let nextDate = new Date(nextYear, viewMonth.getMonth(), 1);
-                  const nextEnd = toYMD(new Date(nextYear, viewMonth.getMonth() + 1, 0));
-                  const nextStart = toYMD(nextDate);
-                  if (effectiveMinYMD && nextEnd < effectiveMinYMD) {
-                    const parsedMin = parseYMD(effectiveMinYMD);
-                    if (parsedMin) nextDate = new Date(parsedMin.getFullYear(), parsedMin.getMonth(), 1);
-                  } else if (effectiveMaxYMD && nextStart > effectiveMaxYMD) {
-                    const parsedMax = parseYMD(effectiveMaxYMD);
-                    if (parsedMax) nextDate = new Date(parsedMax.getFullYear(), parsedMax.getMonth(), 1);
-                  }
-                  setViewMonth(nextDate);
-                }}
-              >
-                {Array.from({ length: 111 }, (_, i) => {
-                  const maxYear = disableFuture ? new Date().getFullYear() : new Date().getFullYear() + 10;
-                  const y = maxYear - i;
-                  const yStart = `${y}-01-01`;
-                  const yEnd = `${y}-12-31`;
-                  const yearOutOfBounds =
-                    (effectiveMinYMD != null && yEnd < effectiveMinYMD) ||
-                    (effectiveMaxYMD != null && yStart > effectiveMaxYMD);
-                  return <option key={y} value={y} disabled={yearOutOfBounds}>{y}</option>;
-                })}
-              </select>
-            </div>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#e1efe5]">
+          <button
+            type="button"
+            disabled={!canGoPrev}
+            className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))}
+          >
+            <ChevronLeft className="h-4.5 w-4.5" />
+          </button>
 
-            <button
-              type="button"
-              disabled={!canGoNext}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-              onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
+          <div className="flex gap-1">
+            <select
+              className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
+              value={viewMonth.getMonth()}
+              onChange={(e) => setViewMonth(new Date(viewMonth.getFullYear(), parseInt(e.target.value), 1))}
             >
-              <ChevronRight className="h-4.5 w-4.5" />
-            </button>
-          </div>
-
-          <div className="p-3">
-            <div className="grid grid-cols-7 gap-0.5 mb-1.5">
-              {WEEKDAYS.map((d) => (
-                <div key={d} className="text-center text-[10px] font-normal text-gray-400">
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-0.5">
-              {cells.map((cell, idx) => {
-                if (!cell) return <div key={`e-${idx}`} className="h-8" />;
-                const isSelected = cell.ymd === value;
-                const isToday = cell.ymd === todayYMD;
-                const inRange = rangeStart && rangeEnd && cell.ymd >= rangeStart && cell.ymd <= rangeEnd && !isSelected;
-                const disabledReason = getDisabledReason(cell.ymd);
-                const isDisabled = disabledReason != null;
+              {Array.from({ length: 12 }, (_, i) => {
+                const mStart = toYMD(new Date(viewMonth.getFullYear(), i, 1));
+                const mEnd = toYMD(new Date(viewMonth.getFullYear(), i + 1, 0));
+                const monthOutOfBounds =
+                  (effectiveMinYMD != null && mEnd < effectiveMinYMD) ||
+                  (effectiveMaxYMD != null && mStart > effectiveMaxYMD);
                 return (
-                  <button
-                    key={cell.ymd}
-                    type="button"
-                    disabled={isDisabled}
-                    className={cn(
-                      "h-8 rounded-lg text-[14px] font-normal transition-colors relative",
-                      isDisabled
-                        ? "text-gray-300 cursor-not-allowed opacity-40"
-                        : isSelected
-                          ? "bg-[#009A60] text-white ring-2 ring-emerald-400 ring-offset-1 z-10"
-                          : inRange
-                            ? "bg-emerald-50 text-emerald-700 rounded-none first-of-type:rounded-l-lg last-of-type:rounded-r-lg"
-                            : isToday
-                              ? "text-[#009A60] ring-2 ring-emerald-300 ring-offset-1 hover:bg-emerald-50"
-                              : "text-gray-700 hover:bg-emerald-50",
-                    )}
-                    onClick={() => {
-                      onValueChange(cell.ymd);
-                      setOpen(false);
-                    }}
-                  >
-                    {cell.day}
-                    {isToday && !isSelected && (
-                      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-400" />
-                    )}
-                  </button>
+                  <option key={i} value={i} disabled={monthOutOfBounds}>
+                    {new Date(0, i).toLocaleString('en-US', { month: 'long' })}
+                  </option>
                 );
               })}
-            </div>
+            </select>
+            <select
+              className="bg-transparent border-none text-[15px] font-normal text-[#0F172A] focus:ring-0 cursor-pointer hover:text-[#009A60] transition-colors"
+              value={viewMonth.getFullYear()}
+              onChange={(e) => {
+                const nextYear = parseInt(e.target.value);
+                let nextDate = new Date(nextYear, viewMonth.getMonth(), 1);
+                const nextEnd = toYMD(new Date(nextYear, viewMonth.getMonth() + 1, 0));
+                const nextStart = toYMD(nextDate);
+                if (effectiveMinYMD && nextEnd < effectiveMinYMD) {
+                  const parsedMin = parseYMD(effectiveMinYMD);
+                  if (parsedMin) nextDate = new Date(parsedMin.getFullYear(), parsedMin.getMonth(), 1);
+                } else if (effectiveMaxYMD && nextStart > effectiveMaxYMD) {
+                  const parsedMax = parseYMD(effectiveMaxYMD);
+                  if (parsedMax) nextDate = new Date(parsedMax.getFullYear(), parsedMax.getMonth(), 1);
+                }
+                setViewMonth(nextDate);
+              }}
+            >
+              {Array.from({ length: 111 }, (_, i) => {
+                const maxYear = disableFuture ? new Date().getFullYear() : new Date().getFullYear() + 10;
+                const y = maxYear - i;
+                const yStart = `${y}-01-01`;
+                const yEnd = `${y}-12-31`;
+                const yearOutOfBounds =
+                  (effectiveMinYMD != null && yEnd < effectiveMinYMD) ||
+                  (effectiveMaxYMD != null && yStart > effectiveMaxYMD);
+                return <option key={y} value={y} disabled={yearOutOfBounds}>{y}</option>;
+              })}
+            </select>
+          </div>
 
-            {allowClear && (
-              <div className="pt-3 mt-3 border-t border-[#e1efe5] flex justify-end">
+          <button
+            type="button"
+            disabled={!canGoNext}
+            className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
+          >
+            <ChevronRight className="h-4.5 w-4.5" />
+          </button>
+        </div>
+
+        <div className="p-3">
+          <div className="grid grid-cols-7 gap-0.5 mb-1.5">
+            {WEEKDAYS.map((d) => (
+              <div key={d} className="text-center text-[10px] font-normal text-gray-400">
+                {d}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-0.5">
+            {cells.map((cell, idx) => {
+              if (!cell) return <div key={`e-${idx}`} className="h-8" />;
+              const isSelected = cell.ymd === value;
+              const isToday = cell.ymd === todayYMD;
+              const inRange = rangeStart && rangeEnd && cell.ymd >= rangeStart && cell.ymd <= rangeEnd && !isSelected;
+              const disabledReason = getDisabledReason(cell.ymd);
+              const isDisabled = disabledReason != null;
+              return (
                 <button
+                  key={cell.ymd}
                   type="button"
-                  className="h-10 px-4 rounded-xl border border-[#e1efe5] bg-white text-gray-600 text-[13px] font-normal hover:bg-background transition-colors"
+                  disabled={isDisabled}
+                  className={cn(
+                    "h-8 rounded-lg text-[14px] font-normal transition-colors relative",
+                    isDisabled
+                      ? "text-gray-300 cursor-not-allowed opacity-40"
+                      : isSelected
+                        ? "bg-[#009A60] text-white ring-2 ring-emerald-400 ring-offset-1 z-10"
+                        : inRange
+                          ? "bg-emerald-50 text-emerald-700 rounded-none first-of-type:rounded-l-lg last-of-type:rounded-r-lg"
+                          : isToday
+                            ? "text-[#009A60] ring-2 ring-emerald-300 ring-offset-1 hover:bg-emerald-50"
+                            : "text-gray-700 hover:bg-emerald-50",
+                  )}
                   onClick={() => {
-                    onValueChange("");
+                    onValueChange(cell.ymd);
                     setOpen(false);
                   }}
                 >
-                  Clear
+                  {cell.day}
+                  {isToday && !isSelected && (
+                    <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-400" />
+                  )}
                 </button>
-              </div>
-            )}
+              );
+            })}
           </div>
+
+          {allowClear && (
+            <div className="pt-3 mt-3 border-t border-[#e1efe5] flex justify-end">
+              <button
+                type="button"
+                className="h-10 px-4 rounded-xl border border-[#e1efe5] bg-white text-gray-600 text-[13px] font-normal hover:bg-background transition-colors"
+                onClick={() => {
+                  onValueChange("");
+                  setOpen(false);
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
       </FloatingMenu>
     </div>
   );

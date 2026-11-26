@@ -27,6 +27,13 @@ export interface RealTournament {
   bannerUrl?: string | null;
   divisions?: string;
   gender?: string;
+  genderRestriction?: string;
+  visibility?: string;
+  playerTypes?: string[];
+  rawStatus?: string;
+  registrationOpenAt?: string;
+  registrationCloseAt?: string;
+  enableWaitlist?: boolean;
   hcpLimit?: string;
   hasHandicapRestriction?: boolean;
   minHandicap?: number | null;
@@ -82,6 +89,9 @@ export interface AuthenticatedPlayer {
   lastName?: string;
   email: string;
   handicap: number | string;
+  gender?: string;
+  role?: string;
+  dob?: string;
   club: string;
   city?: string;
   state?: string;

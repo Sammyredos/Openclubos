@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/api/api_client.dart';
+import '../../../utils/tournament_eligibility.dart';
 import '../../../widgets/skeleton_loader.dart';
 
 class TournamentDetailsScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class TournamentDetailsScreen extends StatefulWidget {
 class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
   final ApiClient _apiClient = ApiClient();
   Map<String, dynamic>? _tournamentData;
+  Map<String, dynamic>? _currentUser;
   bool _isLoading = true;
   bool _isBookmarked = false;
   String _activeTab = 'OVERVIEW'; // OVERVIEW, RULES, PLAYERS, SPONSORS
@@ -23,7 +25,26 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCurrentUser();
     _loadTournamentDetails();
+  }
+
+  Future<void> _loadCurrentUser() async {
+    try {
+      final res = await _apiClient.dio.get('/auth/me');
+      if (mounted && res.data is Map) {
+        final raw = res.data is Map<String, dynamic>
+            ? res.data as Map<String, dynamic>
+            : Map<String, dynamic>.from(res.data as Map);
+        setState(() {
+          _currentUser = raw['user'] is Map
+              ? Map<String, dynamic>.from(raw['user'] as Map)
+              : raw;
+        });
+      }
+    } catch (_) {
+      // Unauthenticated or offline — server still enforces on submit
+    }
   }
 
   Future<void> _loadTournamentDetails() async {
@@ -62,6 +83,1192 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  void _showEligibilityModal(
+    BuildContext context,
+    TournamentEligibilityResult eligibility,
+    Map<String, dynamic> t,
+  ) {
+    final reasonText = eligibility.reason ?? '';
+    final reasonLower = reasonText.toLowerCase();
+    final labelLower = eligibility.buttonLabel.toLowerCase();
+
+    String formatShortDate(dynamic raw) {
+      if (raw == null || raw.toString().isEmpty) return 'TBD';
+      final dt = DateTime.tryParse(raw.toString());
+      if (dt == null) return raw.toString();
+      const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+      return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+    }
+
+    final rawHcp = _currentUser?['handicap'];
+    num? userHcp = rawHcp != null ? num.tryParse(rawHcp.toString()) : null;
+    num? minHcp = t['minHandicap'] != null
+        ? num.tryParse(t['minHandicap'].toString())
+        : null;
+    num? maxHcp = t['maxHandicap'] != null
+        ? num.tryParse(t['maxHandicap'].toString())
+        : null;
+
+    final maxMatch = RegExp(
+      r'handicap\s*\(?([0-9]+(?:\.[0-9]+)?)\)?.*?(?:maximum(?:\s+allowed)?|cap|limit).*?\(([0-9]+(?:\.[0-9]+)?)\)',
+      caseSensitive: false,
+    ).firstMatch(reasonText);
+    if (maxMatch != null) {
+      userHcp ??= num.tryParse(maxMatch.group(1) ?? '');
+      maxHcp ??= num.tryParse(maxMatch.group(2) ?? '');
+    }
+    final minMatch = RegExp(
+      r'handicap\s*\(?([0-9]+(?:\.[0-9]+)?)\)?.*?minimum(?:\s+required)?.*?\(([0-9]+(?:\.[0-9]+)?)\)',
+      caseSensitive: false,
+    ).firstMatch(reasonText);
+    if (minMatch != null) {
+      userHcp ??= num.tryParse(minMatch.group(1) ?? '');
+      minHcp ??= num.tryParse(minMatch.group(2) ?? '');
+    }
+
+    final bool isHandicapIssue =
+        labelLower.contains('handicap') || reasonLower.contains('handicap');
+    final bool isOverMax =
+        isHandicapIssue && userHcp != null && maxHcp != null && userHcp > maxHcp;
+    final bool isUnderMin =
+        isHandicapIssue && userHcp != null && minHcp != null && userHcp < minHcp;
+
+    String heading = "You can't join this tournament";
+    String description = eligibility.reason ??
+        'You do not meet the eligibility requirements for this tournament.';
+    String leftLabel;
+    String leftValue;
+    String rightLabel;
+    String rightValue;
+    String pillText;
+    bool showBar = false;
+    String barStartLabel = '0';
+    String barEndLabel = '36';
+    double greenFraction = 0.0;
+    double amberFraction = 0.0;
+    double? markerFraction;
+
+    if (isOverMax && maxHcp != null && userHcp != null) {
+      final num diff = userHcp - maxHcp;
+      final String diffText = diff == diff.roundToDouble()
+          ? diff.toInt().toString()
+          : diff.toStringAsFixed(1);
+      final num scaleMax = (maxHcp > 36 || userHcp > 36) ? 54 : 36;
+      description = 'Your handicap is higher than the maximum this tournament allows.';
+      leftLabel = 'Your handicap';
+      leftValue = userHcp == userHcp.roundToDouble()
+          ? userHcp.toInt().toString()
+          : userHcp.toStringAsFixed(1);
+      rightLabel = 'Maximum allowed';
+      rightValue = maxHcp == maxHcp.roundToDouble()
+          ? maxHcp.toInt().toString()
+          : maxHcp.toStringAsFixed(1);
+      pillText = '$diffText over the limit';
+      showBar = true;
+      barEndLabel = '${scaleMax.toInt()}';
+      greenFraction = (maxHcp.toDouble() / scaleMax.toDouble()).clamp(0.0, 1.0);
+      amberFraction = (userHcp.toDouble() / scaleMax.toDouble()).clamp(0.0, 1.0);
+      markerFraction = greenFraction;
+    } else if (isUnderMin && minHcp != null && userHcp != null) {
+      final num diff = minHcp - userHcp;
+      final String diffText = diff == diff.roundToDouble()
+          ? diff.toInt().toString()
+          : diff.toStringAsFixed(1);
+      final num scaleMax = (minHcp > 36 || userHcp > 36) ? 54 : 36;
+      description = 'Your handicap is lower than the minimum this tournament requires.';
+      leftLabel = 'Your handicap';
+      leftValue = userHcp == userHcp.roundToDouble()
+          ? userHcp.toInt().toString()
+          : userHcp.toStringAsFixed(1);
+      rightLabel = 'Minimum required';
+      rightValue = minHcp == minHcp.roundToDouble()
+          ? minHcp.toInt().toString()
+          : minHcp.toStringAsFixed(1);
+      pillText = '$diffText below the minimum';
+      showBar = true;
+      barEndLabel = '${scaleMax.toInt()}';
+      greenFraction = (minHcp.toDouble() / scaleMax.toDouble()).clamp(0.0, 1.0);
+      amberFraction = (userHcp.toDouble() / scaleMax.toDouble()).clamp(0.0, 1.0);
+      markerFraction = greenFraction;
+    } else if (isHandicapIssue && userHcp == null) {
+      leftLabel = 'Your handicap';
+      leftValue = 'Not set';
+      rightLabel = 'Tournament rule';
+      rightValue = (minHcp != null && maxHcp != null)
+          ? '$minHcp – $maxHcp'
+          : maxHcp != null
+              ? 'Max $maxHcp'
+              : minHcp != null
+                  ? 'Min $minHcp'
+                  : 'Required';
+      pillText = 'Add handicap in profile';
+    } else if (labelLower.contains('invite') || reasonLower.contains('invite')) {
+      heading = 'Invite-only tournament';
+      leftLabel = 'Your invite';
+      leftValue = 'Not invited';
+      rightLabel = 'Access type';
+      rightValue = 'Invite only';
+      pillText = 'Organizer invitation required';
+    } else if (labelLower.contains('male') ||
+        labelLower.contains('female') ||
+        reasonLower.contains('male players') ||
+        reasonLower.contains('female players')) {
+      final rawGender = (_currentUser?['gender'] ?? '').toString().toLowerCase();
+      final userGenderDisplay = rawGender.isNotEmpty
+          ? '${rawGender[0].toUpperCase()}${rawGender.substring(1)}'
+          : 'Unspecified';
+      final isFemaleOnly =
+          labelLower.contains('female') || reasonLower.contains('female');
+      leftLabel = 'Your gender';
+      leftValue = userGenderDisplay;
+      rightLabel = 'Allowed players';
+      rightValue = isFemaleOnly ? 'Female only' : 'Male only';
+      pillText = rawGender.isNotEmpty
+          ? 'Gender restriction'
+          : 'Update gender in profile';
+    } else if (labelLower.contains('not open') ||
+        reasonLower.contains('not opened yet')) {
+      final openAt = DateTime.tryParse((t['registrationOpenAt'] ?? '').toString());
+      final daysUntil = openAt != null
+          ? openAt.difference(DateTime.now()).inDays + 1
+          : null;
+      leftLabel = 'Current status';
+      leftValue = 'Not open';
+      rightLabel = 'Opens on';
+      rightValue = formatShortDate(t['registrationOpenAt']);
+      pillText = (daysUntil != null && daysUntil > 0)
+          ? 'Opens in $daysUntil ${daysUntil == 1 ? 'day' : 'days'}'
+          : 'Registration opens soon';
+    } else if (labelLower.contains('full') || reasonLower.contains('capacity')) {
+      final int maxPlayers =
+          int.tryParse((t['maxPlayers'] ?? '0').toString()) ?? 0;
+      final int registeredCount = t['_count'] is Map &&
+              t['_count']['registrations'] != null
+          ? (int.tryParse(t['_count']['registrations'].toString()) ?? maxPlayers)
+          : (int.tryParse((t['registeredCount'] ?? '$maxPlayers').toString()) ??
+              maxPlayers);
+      leftLabel = 'Registered';
+      leftValue = maxPlayers > 0 ? '$registeredCount' : 'Full';
+      rightLabel = 'Max capacity';
+      rightValue = maxPlayers > 0 ? '$maxPlayers' : 'Reached';
+      pillText = 'Tournament is full';
+      if (maxPlayers > 0) {
+        showBar = true;
+        barEndLabel = '$maxPlayers';
+        greenFraction = 1.0;
+        amberFraction = 1.0;
+      }
+    } else if (labelLower.contains('completed') ||
+        reasonLower.contains('completed')) {
+      leftLabel = 'Tournament';
+      leftValue = 'Completed';
+      rightLabel = 'Event date';
+      rightValue = formatShortDate(t['endDate'] ?? t['startDate']);
+      pillText = 'Event has concluded';
+    } else if (labelLower.contains('cancelled') ||
+        reasonLower.contains('cancelled')) {
+      leftLabel = 'Tournament';
+      leftValue = 'Cancelled';
+      rightLabel = 'Registration';
+      rightValue = 'Unavailable';
+      pillText = 'Cancelled by organizer';
+    } else if (labelLower.contains('started') ||
+        reasonLower.contains('already started')) {
+      leftLabel = 'Tournament';
+      leftValue = 'In progress';
+      rightLabel = 'Start date';
+      rightValue = formatShortDate(t['startDate']);
+      pillText = 'Tournament already started';
+    } else if (labelLower.contains('closed') ||
+        reasonLower.contains('deadline') ||
+        reasonLower.contains('closed')) {
+      leftLabel = 'Registration';
+      leftValue = 'Closed';
+      rightLabel = t['registrationCloseAt'] != null ? 'Deadline' : 'Status';
+      rightValue = t['registrationCloseAt'] != null
+          ? formatShortDate(t['registrationCloseAt'])
+          : 'Closed';
+      pillText = 'Registration window ended';
+    } else if (reasonLower.contains('only open to')) {
+      final rawRole = (_currentUser?['role'] ?? 'Player').toString().toLowerCase();
+      final userTypeDisplay = rawRole.isNotEmpty
+          ? '${rawRole[0].toUpperCase()}${rawRole.substring(1)}'
+          : 'Player';
+      final rawTypes = t['playerTypes'];
+      final allowedText = (rawTypes is List && rawTypes.isNotEmpty)
+          ? rawTypes.map((e) {
+              final s = e.toString().toLowerCase();
+              return s.isNotEmpty ? '${s[0].toUpperCase()}${s.substring(1)}' : s;
+            }).join(', ')
+          : 'Restricted';
+      leftLabel = 'Your account';
+      leftValue = userTypeDisplay;
+      rightLabel = 'Allowed types';
+      rightValue = allowedText;
+      pillText = 'Player type restricted';
+    } else {
+      leftLabel = 'Your status';
+      leftValue = 'Not eligible';
+      rightLabel = 'Requirement';
+      rightValue = 'Not met';
+      pillText = eligibility.buttonLabel.isNotEmpty
+          ? eligibility.buttonLabel
+          : 'Registration blocked';
+    }
+
+    final bool isCompactNumeric = leftValue.length <= 4 && rightValue.length <= 4;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0xFFE1EFE5)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.block_rounded,
+                      color: Color(0xFFD97706),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Registration blocked',
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          '${t['name'] ?? 'Tournament'} · Eligibility',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Body
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+              child: Column(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.warning_rounded,
+                        color: Color(0xFFD97706),
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    heading,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    eligibility.failedCount > 1
+                        ? "You don't meet ${eligibility.failedCount} of the requirements for this tournament."
+                        : description,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      height: 1.5,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  if (eligibility.failedCount > 1)
+                    // Multi-Failure Eligibility Check Card (Red Highlights)
+                    Container(
+                      width: double.infinity,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'ELIGIBILITY CHECK',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    letterSpacing: 1.4,
+                                    color: const Color(0xFF94A3B8),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    '${eligibility.failedCount} of ${eligibility.checks.length} not met',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ...[
+                            ...eligibility.checks.where((c) => !c.passed),
+                            ...eligibility.checks.where((c) => c.passed),
+                          ].asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final item = entry.value;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: item.passed
+                                    ? Colors.white
+                                    : const Color(0xFFFFF1F2),
+                                border: idx > 0
+                                    ? const Border(
+                                        top: BorderSide(
+                                            color: Color(0xFFE1EFE5)),
+                                      )
+                                    : null,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: item.passed
+                                          ? const Color(0xFFE8F5ED)
+                                          : const Color(0xFFFFE4E6),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      item.passed
+                                          ? Icons.check_rounded
+                                          : Icons.close_rounded,
+                                      size: 15,
+                                      color: item.passed
+                                          ? const Color(0xFF009A60)
+                                          : const Color(0xFFE11D48),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.label,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        Text(
+                                          item.requirement,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            color: const Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    item.userValue,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: item.passed
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFFE11D48),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    )
+                  else
+                    // Tailored Requirement Comparison Card
+                    Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE1EFE5)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    leftLabel,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    leftValue,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: isCompactNumeric ? 22 : 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFD97706),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 42,
+                              color: const Color(0xFFE1EFE5),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    rightLabel,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    rightValue,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: isCompactNumeric ? 22 : 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (showBar) ...[
+                          const SizedBox(height: 14),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final barW = constraints.maxWidth;
+                              return SizedBox(
+                                height: 14,
+                                child: Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    Container(
+                                      height: 6,
+                                      width: barW,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                    Container(
+                                      height: 6,
+                                      width: barW * amberFraction,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF59E0B),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                    Container(
+                                      height: 6,
+                                      width: barW * greenFraction,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF009A60),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                    if (markerFraction != null)
+                                      Positioned(
+                                        left: (barW * markerFraction! - 1.5)
+                                            .clamp(0.0, barW - 3),
+                                        child: Container(
+                                          width: 3,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0F172A),
+                                            borderRadius:
+                                                BorderRadius.circular(2),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                barStartLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: const Color(0xFF94A3B8),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  pillText,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                barEndLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: const Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.only(top: 12),
+                            decoration: const BoxDecoration(
+                              border: Border(
+                                top: BorderSide(color: Color(0xFFE1EFE5)),
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                pillText,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Footer
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE1EFE5)),
+                ),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF009A60),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'Got it',
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).pop();
+                    },
+                    child: Text(
+                      'Browse Tournaments →',
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF009A60),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRegistrationConfirmedModal(
+    BuildContext context,
+    Map<String, dynamic> t, {
+    bool isWaitlist = false,
+  }) {
+    final name = (t['name'] ?? 'Tournament').toString();
+    final courseName = (t['club'] ?? t['venue'] ?? 'Golf Club').toString().split(',')[0].trim();
+    final dates = (t['dateFull'] ?? t['date'] ?? 'Upcoming').toString();
+    final feeText = _formatFee(t['fee'], t['feeAmount']);
+    final isFree = feeText == 'FREE';
+    final rawHcp = _currentUser?['handicap'];
+    final hcpLabel = rawHcp != null && rawHcp.toString().isNotEmpty ? 'HCP $rawHcp' : 'Open HCP';
+    final genderRaw = (_currentUser?['gender'] ?? '').toString().toUpperCase();
+    final divisionPrefix = genderRaw == 'FEMALE'
+        ? 'Ladies'
+        : genderRaw == 'MALE'
+            ? 'Men'
+            : 'Open';
+    final rawId = (t['id'] ?? '0481').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    final suffix = rawId.length >= 4 ? rawId.substring(rawId.length - 4).toUpperCase() : rawId.toUpperCase();
+    final regCode = 'OC-26-$suffix';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: const Color(0xFFE1EFE5)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5ED),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.how_to_reg_rounded,
+                      color: Color(0xFF009A60),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Registration confirmed',
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          '$name · ${isWaitlist ? 'Waitlisted' : 'Approved'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Body
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+              child: Column(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FAF4),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F5ED),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.sports_golf_rounded,
+                        color: Color(0xFF009A60),
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    isWaitlist ? "You're on the waitlist!" : "You're in!",
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isWaitlist
+                        ? "You've been added to the waitlist. We'll notify you if a spot opens."
+                        : 'The organizer approved your registration.\nSee you on the tee.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  // Details Summary Table Card
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE1EFE5)),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildSummaryRow('Dates', dates, showTopBorder: false),
+                        _buildSummaryRow('Course', courseName),
+                        _buildSummaryRow('Division', '$divisionPrefix · $hcpLabel'),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: const BoxDecoration(
+                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Entry fee',
+                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    isFree ? 'Free' : feeText,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE8F5ED),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      isFree ? 'FREE' : 'PAID',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF009A60),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: const BoxDecoration(
+                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Tee time',
+                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0F9FF),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  'PENDING',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF0284C7),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: const BoxDecoration(
+                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Registration ID',
+                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    regCode,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () {
+                                      Clipboard.setData(ClipboardData(text: regCode));
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Registration ID copied')),
+                                      );
+                                    },
+                                    child: const Icon(
+                                      Icons.copy_rounded,
+                                      size: 15,
+                                      color: Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  // Notification Info Pill
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F7F5),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.notifications_rounded,
+                            size: 16,
+                            color: Color(0xFF009A60),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "We'll notify you when flights and tee times are published.",
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Footer
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.pushNamed(
+                          context,
+                          '/tournaments/leaderboard',
+                          arguments: t['id'],
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF009A60),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'View my registration',
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.event_available_rounded,
+                          size: 16,
+                          color: Color(0xFF009A60),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Add to calendar',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF009A60),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryRow(String label, String value, {bool showTopBorder = true}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: showTopBorder
+          ? const BoxDecoration(
+              border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+            )
+          : null,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatFee(dynamic rawFee, dynamic rawAmount) {
@@ -594,60 +1801,12 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     ),
                   ),
 
-                  // 3. ABOUT TOURNAMENT SECTION
+                  // 3. TABS & BODY CONTENT
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Heading with Green Vertical Bar Indicator
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF009A60),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'About Tournament',
-                              style: GoogleFonts.inter(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-
-                        // Description Body
-                        Text(
-                          description,
-                          style: GoogleFonts.inter(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w400,
-                            height: 1.55,
-                            color: const Color(0xFF475569),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Feature Pills
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _buildFeaturePill('OFFICIAL HCP REQUIRED'),
-                            _buildFeaturePill('LUNCH INCLUDED'),
-                            _buildFeaturePill('LIVE SCORING'),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-
                         // 4. NAVIGATION TABS BAR
                         Container(
                           decoration: const BoxDecoration(
@@ -714,34 +1873,50 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
             ),
             child: SafeArea(
               top: false,
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    HapticFeedback.mediumImpact();
-                    Navigator.pushNamed(
-                      context,
-                      '/tournaments/leaderboard',
-                      arguments: t['id'],
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF009A60),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              child: Builder(
+                builder: (context) {
+                  final eligibility = checkTournamentEligibility(
+                    tournament: t,
+                    user: _currentUser,
+                  );
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        if (!eligibility.eligible) {
+                          _showEligibilityModal(context, eligibility, t);
+                          return;
+                        }
+                        _showRegistrationConfirmedModal(
+                          context,
+                          t,
+                          isWaitlist: eligibility.isWaitlist,
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: eligibility.eligible
+                            ? const Color(0xFF009A60)
+                            : const Color(0xFFFEF3C7),
+                        foregroundColor: eligibility.eligible
+                            ? Colors.white
+                            : const Color(0xFF92400E),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        eligibility.buttonLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    'Join Tournament',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           ),

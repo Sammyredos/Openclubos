@@ -168,12 +168,12 @@ function LoginPageInner() {
             >
               {/* Email */}
               <div>
-                <label htmlFor="email" className="block text-[14px] font-medium text-[#334155] mb-2">Email Address</label>
+                <label htmlFor="email" className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">Email Address</label>
                 <input
                   id="email"
                   type="email"
                   placeholder="golfer@example.com"
-                  className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
+                  className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                   {...form.register("email")}
                 />
                 {form.formState.errors.email && (
@@ -183,13 +183,13 @@ function LoginPageInner() {
 
               {/* Password */}
               <div>
-                <label htmlFor="password" className="block text-[14px] font-medium text-[#334155] mb-2">Password</label>
+                <label htmlFor="password" className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">Password</label>
                 <div className="relative">
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
-                    className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
+                    className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 pr-12 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                     {...form.register("password")}
                   />
                   <button
@@ -215,7 +215,7 @@ function LoginPageInner() {
                       onChange={() => setRememberMe(!rememberMe)}
                       className="peer sr-only"
                     />
-                    <div className="w-5 h-5 rounded border border-[#e1efe5] bg-[#f5faf6] peer-checked:bg-[#009A60] peer-checked:border-[#009A60] flex items-center justify-center transition-colors">
+                    <div className="w-5 h-5 rounded border border-[#E8ECEA] bg-[#F5F7F6] peer-checked:bg-[#009A60] peer-checked:border-[#009A60] flex items-center justify-center transition-colors">
                       {rememberMe && <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
                     </div>
                   </div>

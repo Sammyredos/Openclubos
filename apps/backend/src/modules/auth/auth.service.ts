@@ -1547,4 +1547,38 @@ export class AuthService implements OnModuleInit {
 
     return updatedUser;
   }
+
+  async getMe(reqUser: any) {
+    const userId = reqUser?.id || reqUser?.sub;
+    if (!userId) return reqUser;
+
+    const dbUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        clubId: true,
+        gender: true,
+        handicap: true,
+        dob: true,
+        city: true,
+        state: true,
+        phone: true,
+        profilePhoto: true,
+      },
+    });
+
+    if (!dbUser) return reqUser;
+    return {
+      ...reqUser,
+      ...dbUser,
+      name:
+        dbUser.firstName || dbUser.lastName
+          ? `${dbUser.firstName || ''} ${dbUser.lastName || ''}`.trim()
+          : reqUser?.name,
+    };
+  }
 }

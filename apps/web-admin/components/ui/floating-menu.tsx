@@ -26,11 +26,13 @@ export function FloatingMenu({
   children: React.ReactNode;
 }) {
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const computePosition = useCallback(() => {
     if (!open) return;
     if (!anchorEl) {
-      onClose();
+      onCloseRef.current();
       return;
     }
     const menuEl = menuRef.current;
@@ -70,7 +72,7 @@ export function FloatingMenu({
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;
     menuEl.style.visibility = "visible";
-  }, [anchorEl, onClose, open, placement, align]);
+  }, [anchorEl, open, placement, align]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -84,14 +86,14 @@ export function FloatingMenu({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
       if (menuRef.current?.contains(target)) return;
       if (anchorEl?.contains(target)) return;
-      onClose();
+      onCloseRef.current();
     };
     const onReposition = () => computePosition();
 
@@ -108,7 +110,7 @@ export function FloatingMenu({
       window.removeEventListener("resize", onReposition);
       document.removeEventListener("scroll", onReposition, true);
     };
-  }, [anchorEl, computePosition, onClose, open]);
+  }, [anchorEl, computePosition, open]);
 
   if (!anchorEl && !open) return null;
   if (typeof document === "undefined") return null;

@@ -421,7 +421,6 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
   Widget _buildCard(BuildContext context, dynamic tournament, int index, {bool isTablet = false}) {
     final dateBadge = _parseDateBadge(tournament);
                       final isLive = tournament['status'] == 'LIVE' || tournament['status'] == 'Live';
-                      final isFeatured = tournament['isFeatured'] == true || index == 1;
 
                       final rawClub = tournament['club'];
                       final rawCourse = tournament['course'];
@@ -582,30 +581,24 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                       ),
                                     ),
 
-                                    // Top-Left Badge (JOINABLE / FEATURED)
+                                    // Top-Left Badge (LIVE NOW / JOINABLE)
                                     Positioned(
                                       top: 12,
                                       left: 12,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                                         decoration: BoxDecoration(
-                                          color: isFeatured
-                                              ? const Color(0xFF064E3B)
-                                              : (isLive ? const Color(0xFFDC2626) : const Color(0xFF009A60)),
+                                          color: isLive ? const Color(0xFFDC2626) : const Color(0xFF009A60),
                                           borderRadius: BorderRadius.circular(8),
-                                          border: isFeatured
-                                              ? Border.all(color: const Color(0xFF10B981).withOpacity(0.3))
-                                              : (isLive ? Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)) : null),
+                                          border: isLive ? Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)) : null,
                                         ),
                                         child: Text(
-                                          isFeatured
-                                              ? 'FEATURED'
-                                              : (isLive ? 'LIVE NOW' : 'JOINABLE'),
+                                          isLive ? 'LIVE NOW' : 'JOINABLE',
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             letterSpacing: 0.8,
-                                            color: isFeatured ? const Color(0xFF4ADE80) : Colors.white,
+                                            color: Colors.white,
                                           ),
                                         ),
                                       ),

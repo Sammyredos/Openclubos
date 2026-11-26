@@ -587,13 +587,14 @@ export default function OrganizerAdminDashboard() {
           <button
             key={tab.id}
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               const id = manageDropdownTournament.id;
               setManageDropdownAnchorEl(null);
               setManageDropdownTournament(null);
               router.push(`/organizer-admin/tournaments/${id}?tab=${tab.id}`);
             }}
-            className="w-full text-left px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
+            className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <tab.icon className={cn("w-4 h-4", tab.color)} />
             <span>{tab.label}</span>
@@ -616,11 +617,12 @@ export default function OrganizerAdminDashboard() {
           <>
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 const id = moreDropdownTournament.id;
                 setMoreDropdownAnchorEl(null);
                 setMoreDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?edit=true`);
+                router.push(`/organizer-admin/tournaments/${id}/edit`);
               }}
               className={cn(
                 "w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-3 transition-colors cursor-pointer",

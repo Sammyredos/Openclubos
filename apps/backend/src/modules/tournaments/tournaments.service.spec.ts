@@ -488,7 +488,6 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
           service.update('t-1', { name: 'Hijacked' } as any, actor),
         ).rejects.toThrow();
         await expect(service.remove('t-1', actor)).rejects.toThrow();
-        await expect(service.toggleFeatured('t-1', true, actor)).rejects.toThrow();
         await expect(service.applyCut('t-1', actor)).rejects.toThrow();
         await expect(service.clearGroupings('t-1', 1, actor)).rejects.toThrow();
         await expect(

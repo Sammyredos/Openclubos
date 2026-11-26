@@ -71,7 +71,6 @@ describe('TournamentsController', () => {
     const adminMethods: (keyof TournamentsController)[] = [
       'create',
       'checkName',
-      'toggleFeatured',
       'update',
       'publishGroupingsEmail',
       'publishGroupingsWhatsApp',
@@ -127,9 +126,6 @@ describe('TournamentsController', () => {
 
     await controller.applyCut({ user: actor }, 't-1');
     expect(mockTournamentsService.applyCut).toHaveBeenCalledWith('t-1', actor);
-
-    await controller.toggleFeatured({ user: actor }, 't-1', true);
-    expect(mockTournamentsService.toggleFeatured).toHaveBeenCalledWith('t-1', true, actor);
   });
 });
 

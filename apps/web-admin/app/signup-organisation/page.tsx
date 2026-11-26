@@ -213,8 +213,8 @@ export default function SignupOrganisationPage() {
   const isStep4Valid = !!watch("adminFirstName") && !!watch("adminMiddleName") && !!watch("adminLastName") && !!watch("adminGender") && !!watch("adminPhone") && !errors.adminPhone && !!watch("adminEmail") && !errors.adminEmail && !errors.adminGender;
   const isStep5Valid = !!watch("adminPassword") && watch("adminPassword").length >= 8 && watch("adminPassword") === watch("confirmPassword");
 
-  const inputClasses = "w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
-  const labelClasses = "block font-medium text-[14px] text-[#334155] mb-2"
+  const inputClasses = "w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
+  const labelClasses = "block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2"
   const btnClasses = "w-full h-12 bg-[#009A60] text-white rounded-xl py-3 px-6 flex items-center justify-center font-medium text-[14px] transition-all hover:bg-[#008754] active:scale-[0.98] disabled:opacity-50 mt-4"
   const errorClasses = "text-[12px] text-rose-500 font-medium mt-2"
 
@@ -309,7 +309,7 @@ export default function SignupOrganisationPage() {
                       <label className={labelClasses}>Organization Type</label>
                       <div className="relative">
                         <select
-                          className={`${inputClasses} appearance-none pr-10`}
+                          className="w-full h-12 bg-[#F5F7F6] hover:bg-[#F1F5F9] border border-[#E8ECEA] rounded-xl px-3.5 pr-10 text-[15px] font-normal leading-normal text-[#334155] transition-all focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 appearance-none cursor-pointer"
                           disabled={isLoading}
                           {...form.register("organizationType")}
                         >
@@ -403,7 +403,7 @@ export default function SignupOrganisationPage() {
                             setValue("organizationCity", "", { shouldValidate: true });
                           }}
                           options={countryOptions}
-                          triggerClassName={inputClasses}
+                          triggerClassName="h-12"
                         />
                         {errors.organizationCountry && <p className={errorClasses}>{errors.organizationCountry.message}</p>}
                       </div>
@@ -417,7 +417,7 @@ export default function SignupOrganisationPage() {
                           }}
                           options={stateOptions}
                           disabled={!orgCountry}
-                          triggerClassName={inputClasses}
+                          triggerClassName="h-12"
                         />
                         {errors.organizationState && <p className={errorClasses}>{errors.organizationState.message}</p>}
                       </div>
@@ -432,7 +432,7 @@ export default function SignupOrganisationPage() {
                           options={lgaOptions}
                           disabled={!orgState}
                           placeholder="Select Municipality/LGA"
-                          triggerClassName={inputClasses}
+                          triggerClassName="h-12"
                         />
                       ) : (
                         <input
@@ -495,21 +495,21 @@ export default function SignupOrganisationPage() {
                         onValueChange={v => setValue("adminGender", v, { shouldValidate: true })}
                         options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Other", label: "Other" }]}
                         placeholder="Select gender"
-                        triggerClassName={inputClasses}
+                        triggerClassName="h-12"
                       />
                       {errors.adminGender && <p className={errorClasses}>{errors.adminGender.message}</p>}
                     </div>
 
                     <div>
                       <label className={labelClasses}>Phone Number</label>
-                      <div className="flex gap-0">
-                        <div className="w-20 bg-[#FAFCFB] border border-[#E1EFE5] rounded-l-xl flex items-center justify-center font-normal text-[14px] text-[#64748B] border-r-0">
+                      <div className="flex items-center h-12 w-full rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] px-3.5 gap-2.5 focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all">
+                        <span className="text-[#64748B] text-[15px] font-medium select-none shrink-0">
                           +{countryCode}
-                        </div>
+                        </span>
                         <input
                           type="tel"
                           placeholder="Phone number"
-                          className={`${inputClasses} flex-1 rounded-l-none border-l-0`}
+                          className="w-full bg-transparent border-none p-0 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:outline-none focus:ring-0"
                           disabled={isLoading}
                           {...form.register("adminPhone", { onChange: (e) => e.target.value = e.target.value.replace(/\D/g, "") })}
                         />

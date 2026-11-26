@@ -36,7 +36,7 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard, RolesGuard)
   me(@Request() req: any) {
-    return req.user;
+    return this.authService.getMe(req.user);
   }
 
   @Post('me/ai-usage/tournament-desc/increment')

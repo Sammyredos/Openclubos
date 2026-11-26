@@ -61,10 +61,10 @@ export function TopNav() {
           setDynamicTournamentName(t.name);
           try {
             sessionStorage.setItem(cacheKey, t.name);
-          } catch {}
+          } catch { }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const handleCustomBreadcrumb = (e: Event) => {
       const detail = (e as CustomEvent<{ id?: string; name?: string }>).detail;
@@ -72,7 +72,7 @@ export function TopNav() {
         setDynamicTournamentName(detail.name);
         try {
           sessionStorage.setItem(cacheKey, detail.name);
-        } catch {}
+        } catch { }
       }
     };
 
@@ -273,7 +273,7 @@ export function TopNav() {
           <input
             type="text"
             placeholder="Search anything here..."
-            className="h-10 w-64 lg:w-72 pl-9 pr-4 rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] shadow-2xs text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
+            className="h-10 w-64 lg:w-72 pl-9 pr-4 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] shadow-2xs text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-[#F5F7F6] focus:border-[#E8ECEA] focus:ring-[3px] focus:ring-[#12A862]/25"
           />
         </div>
 

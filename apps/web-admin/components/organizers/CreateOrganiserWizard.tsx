@@ -190,13 +190,13 @@ async function compressImage(file: File, targetKB = 50): Promise<string> {
 
 const Field = ({ label, required, children, error, optional }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean }) => (
   <div className="space-y-1.5">
-    <Label className="text-[13px] font-medium text-gray-600">
+    <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
       {label}
       {required && <span className="text-red-500 ml-0.5">*</span>}
-      {optional && <span className="text-gray-400 font-normal ml-1">(Optional)</span>}
+      {optional && <span className="text-[#94A3B8] font-normal ml-1 normal-case tracking-normal">(Optional)</span>}
     </Label>
     {children}
-    {error && <p className="text-[11px] text-red-500 font-normal">{error}</p>}
+    {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
 );
 
@@ -913,7 +913,7 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
                     value={orgProfile.about}
                     onChange={(e) => setOrgProfile({ ...orgProfile, about: e.target.value.slice(0, 500) })}
                     placeholder="Lakowe Golf Club is a premier golf destination offering world-class facilities..."
-                    className="w-full h-20 rounded-xl border border-[#d1e0d5] shadow-sm bg-[#f5faf6] px-3 py-2 text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-openclub-700 resize-none pr-12 text-gray-700"
+                    className="w-full h-20 rounded-xl border border-[#E8ECEA] shadow-sm bg-[#F5F7F6] px-3 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none resize-none pr-12 transition-all"
                   />
                   <span className="absolute bottom-2 right-2 text-[9px] text-gray-400 font-normal">
                     {orgProfile.about.length}/500
@@ -925,22 +925,22 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
               <div>
                 <span className="text-[13px] font-medium text-gray-700 block mb-1.5">Social Media (Optional)</span>
                 <div className="flex gap-3 items-center">
-                  <div className="flex-1 flex gap-2.5 items-center border border-[#e1efe5] rounded-xl px-3 py-2 bg-background/30">
-                    <span className="text-gray-400 text-[11px] font-normal w-4 text-center">f</span>
+                  <div className="flex-1 flex gap-2.5 items-center border border-[#E8ECEA] rounded-xl px-3 py-2 bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all">
+                    <span className="text-[#94A3B8] text-[11px] font-normal w-4 text-center">f</span>
                     <input
                       value={orgProfile.facebook}
                       onChange={(e) => setOrgProfile({ ...orgProfile, facebook: e.target.value })}
                       placeholder="facebook.com/handle"
-                      className="bg-transparent border-none text-[13px] focus:ring-0 w-full focus:outline-none text-gray-700 p-0"
+                      className="bg-transparent border-none text-[15px] font-normal focus:ring-0 w-full focus:outline-none text-[#334155] placeholder:text-[#94A3B8] p-0"
                     />
                   </div>
-                  <div className="flex-1 flex gap-2.5 items-center border border-[#e1efe5] rounded-xl px-3 py-2 bg-background/30">
-                    <span className="text-gray-400 text-[11px] font-normal w-4 text-center">in</span>
+                  <div className="flex-1 flex gap-2.5 items-center border border-[#E8ECEA] rounded-xl px-3 py-2 bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all">
+                    <span className="text-[#94A3B8] text-[11px] font-normal w-4 text-center">in</span>
                     <input
                       value={orgProfile.instagram}
                       onChange={(e) => setOrgProfile({ ...orgProfile, instagram: e.target.value })}
                       placeholder="instagram.com/handle"
-                      className="bg-transparent border-none text-[13px] focus:ring-0 w-full focus:outline-none text-gray-700 p-0"
+                      className="bg-transparent border-none text-[15px] font-normal focus:ring-0 w-full focus:outline-none text-[#334155] placeholder:text-[#94A3B8] p-0"
                     />
                   </div>
                   <Button type="button" variant="outline" className="rounded-xl border-[#e1efe5] text-gray-600 text-[11px] py-2 h-9 px-4 shrink-0 hover:bg-background font-normal">
@@ -1298,7 +1298,7 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
           </div>
 
           {/* Right Column - Step Content & Footer */}
-          <div className="flex-1 min-w-0 bg-white border-none rounded-2xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] flex flex-col">
+          <div className="flex-1 min-w-0 bg-white border border-[#E1EFE5] rounded-3xl shadow-xs flex flex-col overflow-hidden">
             <div className="min-h-[400px] flex-1">
               {fetching ? (
                 <div className="space-y-6 p-6 animate-pulse">
@@ -1316,7 +1316,7 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
             </div>
 
             {/* Form Actions Footer */}
-            <div className="border-t border-[#e1efe5] bg-white p-5 flex items-center justify-between rounded-b-2xl">
+            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between mt-auto">
               <Button
                 variant="outline"
                 onClick={handleBack}

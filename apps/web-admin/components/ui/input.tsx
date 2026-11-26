@@ -9,7 +9,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       <input
         type={type}
         className={cn(
-          "flex h-11 w-full rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-[15px] py-2 text-[15px] font-normal transition-all file:border-0 file:bg-transparent file:text-[15px] file:font-normal file:text-foreground placeholder:text-[#94A3B8] text-[#0F172A] focus:border-[#009A60] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] px-[15px] py-2 text-[15px] font-normal transition-all file:border-0 file:bg-transparent file:text-[15px] file:font-normal file:text-foreground placeholder:text-[#94A3B8] text-[#334155] focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         ref={ref}
@@ -162,7 +162,7 @@ function SearchableSelect({
           disabled={disabled}
           onClick={() => setOpen((v) => !v)}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] shadow-xs bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-all focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+            "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] hover:bg-[#F1F5F9] hover:border-[#E8ECEA] px-4 text-left text-[15px] font-normal text-[#334155] transition-all focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
             triggerClassName
           )}
         >
@@ -179,12 +179,12 @@ function SearchableSelect({
             <span
               className={cn(
                 selected
-                  ? "text-[#0F172A] font-normal"
+                  ? "text-[#334155] font-normal"
                   : placeholderClassName
-                  ? placeholderClassName
-                  : triggerClassName?.includes("text-[#009A60]")
-                  ? "text-[#009A60] font-normal"
-                  : "text-[#64748B] font-normal",
+                    ? placeholderClassName
+                    : triggerClassName?.includes("text-[#009A60]")
+                      ? "text-[#009A60] font-normal"
+                      : "text-[#94A3B8] font-normal",
                 "truncate text-left"
               )}
             >
@@ -195,7 +195,7 @@ function SearchableSelect({
             className={cn(
               "w-4 h-4 shrink-0 transition-transform duration-200 stroke-[2]",
               open && "rotate-180",
-              triggerClassName?.includes("text-[#009A60]") ? "text-[#009A60]" : "text-[#64748B]"
+              triggerClassName?.includes("text-[#009A60]") ? "text-[#009A60]" : "text-[#94A3B8]"
             )}
           />
         </button>
@@ -227,7 +227,7 @@ function SearchableSelect({
                     if (e.key === "Escape") setOpen(false)
                   }}
                   placeholder={searchPlaceholder}
-                  className="h-9 w-full pl-8 pr-3 rounded-xl border border-[#E1EFE5] bg-[#F8FBF9] text-[14px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] placeholder:font-normal focus:border-[#009A60] focus:bg-white focus:ring-2 focus:ring-[#009A60]/10 outline-none transition-all"
+                  className="h-9 w-full pl-8 pr-3 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] text-[14px] font-normal text-[#334155] placeholder:text-[#94A3B8] placeholder:font-normal focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 outline-none transition-all"
                 />
               </div>
             </div>

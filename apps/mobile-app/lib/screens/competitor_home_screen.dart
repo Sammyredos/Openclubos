@@ -5107,29 +5107,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     }
 
     // 4th Precedence: National / General
-    final featured = upcomingTournaments.where((t) {
-      if (t is! Map) return false;
-      return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
-    }).toList();
-
     return {
       'title': 'Upcoming Tournaments',
-      'list': featured.isNotEmpty ? featured : upcomingTournaments,
+      'list': upcomingTournaments,
     };
   }
 
   List<Widget> _buildFeaturedTournamentCards([List<dynamic>? customList]) {
     final List<Widget> cards = [];
-    final displayList = customList ??
-        (() {
-          final featuredTournaments = _tournaments.where((t) {
-            if (t is Map) {
-              return t['isFeatured'] == true || t['isFeatured'] == 1 || t['isFeatured'] == 'true';
-            }
-            return false;
-          }).toList();
-          return featuredTournaments.isNotEmpty ? featuredTournaments : _tournaments;
-        })();
+    final displayList = customList ?? _tournaments;
 
     if (displayList.isEmpty) {
       return const [];

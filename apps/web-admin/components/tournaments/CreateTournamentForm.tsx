@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { cn, formatTitleCase, getCurrencySymbol } from "@/lib/utils";
 import { useRouter, usePathname } from "next/navigation";
 import { getRandomCourseBanner } from "@/lib/tournament-banners";
+import { InformationCircleIcon, ExclamationTriangleIcon, ShieldCheckIcon } from "@heroicons/react/24/solid";
 import {
   Upload,
   X,
@@ -130,7 +131,6 @@ const DEFAULT_FORM = {
   publishImmediately: false,
   visibility: "PUBLIC" as const,
   genderRestriction: "MIXED" as const,
-  isFeatured: false,
 };
 
 type FormData = typeof DEFAULT_FORM;
@@ -216,9 +216,9 @@ const Toggle = ({ label, checked, onChange, disabled, onClickDisabled }: { label
     className={cn("flex items-center gap-3 select-none group", disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer")}
   >
     <div
-      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? (disabled ? "bg-emerald-400" : "bg-[#009A60]") : "bg-gray-200")}
+      className={cn("relative w-11 h-6 rounded-full transition-colors flex-shrink-0", checked ? (disabled ? "bg-emerald-400" : "bg-[#009A60]") : "bg-[#D1DDD6]")}
     >
-      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-5" : "left-1")} />
+      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
     </div>
     <span className="text-[14px] font-normal text-[#334155] group-hover:text-[#0F172A]">{label}</span>
   </div>
@@ -226,10 +226,10 @@ const Toggle = ({ label, checked, onChange, disabled, onClickDisabled }: { label
 
 const Field = ({ label, required, children, error, optional, className }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean; className?: string }) => (
   <div className={cn("space-y-1.5", className)}>
-    <Label className="text-[14px] font-medium text-[#334155]">
+    <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
       {label}
       {required && <span className="text-red-500 ml-0.5">*</span>}
-      {optional && <span className="text-[#94A3B8] font-normal ml-1">(Optional)</span>}
+      {optional && <span className="text-[#94A3B8] font-normal ml-1 normal-case tracking-normal">(Optional)</span>}
     </Label>
     {children}
     {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
@@ -327,62 +327,59 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     }
 
     setTimeout(() => {
+      const eventName = formData.name.trim() || "this golf tournament";
       const hooks = [
-        "Join us for an extraordinary day of golf at this highly anticipated event.",
-        "We proudly present our premier tournament of the season.",
-        "Prepare yourself for a spectacular showcase of talent and dedication.",
-        "Step onto the course for an event that celebrates the true spirit of the game.",
-        "Welcome to a remarkable gathering of enthusiasts and competitors alike.",
-        "Experience the thrill of competition in a truly breathtaking setting.",
-        "Take part in a tradition of excellence and unforgettable moments on the green.",
-        "Set your sights on victory at our upcoming flagship event.",
-        "Embrace the challenge and elegance of one of our most distinguished tournaments.",
-        "Mark your calendars for an exceptional day of sportsmanship and camaraderie."
+        `Join us for a fun day of golf at ${eventName}.`,
+        `Welcome to ${eventName}, an exciting golf event for everyone.`,
+        `Get ready for a great day of golf at ${eventName}.`,
+        `Come play with us at ${eventName} and enjoy a full round of golf.`,
+        `We are happy to invite you to ${eventName}.`,
+        `Save the date for ${eventName} and come enjoy a great game of golf.`,
+        `Bring your clubs and join us on the course for ${eventName}.`,
+        `It is time to tee off at ${eventName}.`,
+        `Come out and be part of ${eventName}.`,
+        `Join players from around the area for ${eventName}.`
       ];
       const atmospheres = [
-        "Experience meticulously manicured greens and a standard of excellence.",
-        "Prepare for a test of skill on a championship-level layout.",
-        "Enjoy pristine fairways and world-class amenities designed for your comfort.",
-        "Immerse yourself in a beautifully prepared course that demands precision.",
-        "Navigate challenging bunkers and sweeping vistas throughout your round.",
-        "Delight in exceptional course conditions maintained to the highest standards.",
-        "Feel the prestige of a venue crafted for memorable experiences.",
-        "Take in the spectacular scenery while tackling a brilliantly designed layout.",
-        "Savor the perfect blend of natural beauty and rigorous course design.",
-        "Appreciate the dedication to quality that makes this venue truly special."
+        "Enjoy a clean, well-kept course with smooth greens and wide fairways.",
+        "Play on a great golf course that is ready for a fun and fair round.",
+        "Spend the day outdoors on a nice course with great views.",
+        "Test your game on a well-prepared course suited for all skill levels.",
+        "Relax and enjoy a smooth round on quality greens and fairways.",
+        "Everything on the course is set up so you can focus on playing your best.",
+        "Enjoy great course conditions from the first tee to the final hole.",
+        "Play a steady, enjoyable round on a course built for good golf.",
+        "Take in the fresh air while playing a fun and well-organized event.",
+        "Expect a well-run day on a neat and welcoming golf course."
       ];
       const communities = [
-        "Forge new rivalries and celebrate the spirit of the game.",
-        "Compete alongside fellow golf enthusiasts in an atmosphere of pure sportsmanship.",
-        "Connect with players who share your passion for excellence and integrity.",
-        "Build lasting memories with colleagues, friends, and competitors.",
-        "Showcase your abilities in a respectful and fiercely competitive environment.",
-        "Enjoy a vibrant community atmosphere that elevates every moment.",
-        "Challenge yourself against a diverse and talented field of participants.",
-        "Share the joy of the game with a welcoming and passionate community.",
-        "Elevate your game in the company of dedicated and inspiring individuals.",
-        "Experience the camaraderie that makes our events truly one of a kind."
+        "Meet other golfers, make new friends, and enjoy friendly competition.",
+        "Play alongside friends, club members, and fellow golf lovers.",
+        "Share a great day with people who love the game as much as you do.",
+        "Enjoy a friendly and welcoming group of players from start to finish.",
+        "Have fun competing in a fair and relaxed setting.",
+        "Connect with other players and enjoy good company on and off the course.",
+        "Whether you play to win or just for fun, you will feel right at home.",
+        "Spend quality time with friends and other golfers in a great atmosphere.",
+        "Compete fairly, cheer each other on, and enjoy the day together.",
+        "It is a great chance to play, chat, and enjoy the game with others."
       ];
       const closings = [
-        "Secure your spot today and be part of our legacy.",
-        "Register now to cement your place on the leaderboard.",
-        "Don't miss out on this opportunity—reserve your tee time today.",
-        "Join the roster and prepare for an exceptional experience.",
-        "Sign up early to guarantee your participation in this stellar event.",
-        "We look forward to welcoming you—confirm your entry now.",
-        "Take the first step toward victory and register today.",
-        "Claim your place in the field and get ready to tee off.",
-        "Reserve your slot and join us for a day to remember.",
-        "Act quickly to secure your registration before the field fills up."
+        "Sign up now to save your spot.",
+        "Register today so you do not miss out.",
+        "Book your spot early before spaces fill up.",
+        "Join the player list today and get ready to tee off.",
+        "Register now and we will see you on the course.",
+        "Save your place today and come enjoy the game.",
+        "Sign up early to make sure you have a spot.",
+        "We look forward to seeing you there — register now.",
+        "Reserve your spot today and get ready for a great round.",
+        "Sign up now to be part of the event."
       ];
 
       const randomElement = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
 
-      let hook = randomElement(hooks);
-      if (formData.name) {
-        hook = hook.replace("this highly anticipated event", formData.name).replace("our premier tournament", formData.name);
-      }
-
+      const hook = randomElement(hooks);
       const atmosphere = randomElement(atmospheres);
       const community = randomElement(communities);
       const closing = randomElement(closings);
@@ -535,7 +532,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 publishImmediately: t.publishImmediately ?? false,
                 visibility: t.visibility || "PUBLIC",
                 genderRestriction: t.genderRestriction || "MIXED",
-                isFeatured: t.isFeatured ?? false,
               });
               if (t.endDate) setIsMultiDay(true);
             })
@@ -822,7 +818,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
       basePayload.publishImmediately = f.publishImmediately;
       basePayload.visibility = f.visibility;
-      basePayload.isFeatured = f.isFeatured;
       basePayload.status = tournamentId
         ? (f.publishImmediately
           ? (originalStatus === "DRAFT" ? "REGISTRATION_OPEN" : undefined)
@@ -922,7 +917,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         }
                       }}
                       placeholder="e.g. Sunshine Tour 2026"
-                      className={cn("pl-11 bg-white", nameError ? "!border-red-500 !focus:border-red-500" : req(formData.name))}
+                      className={cn("pl-11", nameError ? "!border-red-500 !focus:border-red-500" : req(formData.name))}
                     />
                   </div>
                   {!nameError && (
@@ -957,7 +952,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       options={countryOptions}
                       placeholder="Select country..."
                       disabled={isLocationLocked}
-                      triggerClassName={cn("bg-white", req(formData.venue), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
+                      triggerClassName={cn(req(formData.venue), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
                     />
                   </Field>
                   <Field label="Golf Course" required>
@@ -971,14 +966,14 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       }))}
                       placeholder="Select course..."
                       disabled={isLocationLocked || !formData.venue}
-                      triggerClassName={cn("bg-white", req(formData.courseId), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
+                      triggerClassName={cn(req(formData.courseId), isLocationLocked && "bg-gray-50/70 border-gray-200 text-gray-500 cursor-not-allowed")}
                     />
                   </Field>
                 </div>
 
                 {isLocationLocked ? (
-                  <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+                    <ExclamationTriangleIcon className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="text-[14px] font-medium text-amber-900">
                         Location and Host Venue Locked
@@ -989,8 +984,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     </div>
                   </div>
                 ) : tournamentId && isSuperAdmin ? (
-                  <div className="bg-emerald-50/50 border border-emerald-100/50 rounded-xl p-3.5 flex items-start gap-3">
-                    <Shield className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                  <div className="bg-[#F4FBF7] border border-[#E1EFE5] rounded-2xl p-3.5 flex items-start gap-3">
+                    <ShieldCheckIcon className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="text-[14px] font-medium text-emerald-900">
                         Administrator Access
@@ -1001,10 +996,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
-                    <Info className="w-4 h-4 text-[#009A60] shrink-0" />
-                    Note: You will only see golf courses available in the selected country.
-                  </p>
+                  <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
+                    <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                    <p className="text-[13px] font-medium text-[#009A60]">
+                      You will only see golf courses available in the selected country.
+                    </p>
+                  </div>
                 )}
 
                 {user?.role === "SUPER_ADMIN" && (
@@ -1014,7 +1011,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       onValueChange={handleClubChange}
                       options={organizers.map((o) => ({ value: o.id, label: o.name, image: o.logo || undefined }))}
                       placeholder="Select organizer..."
-                      triggerClassName={cn("bg-white", req(formData.clubId))}
+                      triggerClassName={cn(req(formData.clubId))}
                       disabled={!!tournamentId}
                     />
                   </Field>
@@ -1036,7 +1033,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       onChange={(e) => set("description", e.target.value)}
                       placeholder="Brief description of the tournament, eligibility criteria, schedule highlights, and prize information..."
                       className={cn(
-                        "flex h-36 w-full rounded-xl border border-[#E1EFE5] bg-white px-4 py-3 pb-12 text-[15px] text-[#0F172A] transition-all placeholder:text-[#94A3B8] focus:border-[#009A60] focus-visible:outline-none resize-none font-normal",
+                        "flex h-36 w-full rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] px-4 py-3 pb-12 text-[15px] text-[#334155] transition-all placeholder:text-[#94A3B8] focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25 focus-visible:outline-none resize-none font-normal",
                         req(formData.description)
                       )}
                     />
@@ -1088,7 +1085,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <h4 className="text-[16px] font-semibold text-[#0F172A]">Tournament Duration & Dates</h4>
                   <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament spans a single day or multiple days, and select tournament play dates.</p>
                 </div>
-                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                <div className="flex p-1.5 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA] gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1096,8 +1093,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       set("endDate", "");
                     }}
                     className={cn(
-                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
-                      !isMultiDay ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                      "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
+                      !isMultiDay
+                        ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                        : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                     )}
                   >
                     One Day
@@ -1106,8 +1105,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     type="button"
                     onClick={() => setIsMultiDay(true)}
                     className={cn(
-                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
-                      isMultiDay ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                      "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
+                      isMultiDay
+                        ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                        : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                     )}
                   >
                     Multi-Day
@@ -1220,12 +1221,13 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   </h4>
                   <p className="text-[14px] font-normal text-[#64748B]">Select the competitive playing format for this event.</p>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {[
                     {
                       value: "STROKE_PLAY",
                       label: "Stroke Play",
                       desc: "Each player counts every stroke over the full round. Lowest total wins. The standard format used in most professional and amateur tournaments.",
+                      fullWidth: true,
                     },
                     {
                       value: "MATCH_PLAY",
@@ -1235,19 +1237,19 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     {
                       value: "BEST_BALL",
                       label: "Four-Ball (Best Ball)",
-                      desc: "Two-player teams where each golfer plays their own ball throughout. The lower score of the partners on each hole counts as the team score.",
+                      desc: "Two-player teams, each golfer plays their own ball. The lower score of the partners on each hole counts.",
                     },
                     {
                       value: "SCRAMBLE",
                       label: "Scramble",
-                      desc: "Team members each tee off, select the best shot, and all play their next stroke from that spot until the hole is completed.",
+                      desc: "Team members each tee off, select the best shot, and all play their next stroke from that spot.",
                     },
                     {
                       value: "STABLEFORD",
                       label: "Stableford",
-                      desc: "Points are awarded on each hole relative to par (e.g. Eagle: 4, Birdie: 3, Par: 2, Bogey: 1). Highest aggregate points total wins.",
+                      desc: "Points are awarded on each hole relative to par (Eagle 4, Birdie 3, Par 2, Bogey 1). Highest total wins.",
                     },
-                  ].map(({ value, label, desc }) => {
+                  ].map(({ value, label, desc, fullWidth }) => {
                     const active = formData.format === value;
                     return (
                       <button
@@ -1256,9 +1258,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         onClick={() => set("format", value)}
                         disabled={!!tournamentId}
                         className={cn(
-                          "w-full text-left rounded-xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
+                          "w-full text-left rounded-2xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
+                          fullWidth && "md:col-span-2",
                           active
-                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            ? "border-[#009A60] bg-[#F4FDF8] ring-1 ring-[#009A60]/15"
                             : "border-[#E1EFE5] bg-white hover:border-emerald-200 hover:bg-[#F8FBF9]",
                           !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none"
                         )}
@@ -1266,18 +1269,18 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         <div
                           className={cn(
                             "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
-                            active ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                            active ? "border-[#009A60] bg-white" : "border-[#E1EFE5] bg-white"
                           )}
                         >
-                          {active && <div className="w-2 h-2 rounded-full bg-white" />}
+                          {active && <div className="w-2.5 h-2.5 rounded-full bg-[#009A60]" />}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className={cn("text-[14px] font-medium", active ? "text-[#009A60]" : "text-[#0F172A]")}>
+                            <span className="text-[14px] font-semibold text-[#0F172A]">
                               {label}
                             </span>
                           </div>
-                          <p className="text-[14px] font-normal text-[#64748B] mt-1 leading-snug">{desc}</p>
+                          <p className="text-[13px] font-normal text-[#64748B] mt-1 leading-snug">{desc}</p>
                         </div>
                       </button>
                     );
@@ -1291,10 +1294,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div className="space-y-2">
-                    <p className="text-[14px] font-medium text-[#334155]">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
                       Scoring Type <span className="text-red-500">*</span>
                     </p>
-                    <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                    <div className="flex p-1.5 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA] gap-1">
                       {[
                         { value: "BOTH", label: "Both", desc: "Gross & Net" },
                         { value: "GROSS", label: "Gross", desc: "Actual strokes" },
@@ -1308,8 +1311,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             onClick={() => set("scoringType", value)}
                             disabled={!!tournamentId}
                             className={cn(
-                              "flex-1 flex flex-col items-center justify-center py-3 gap-0.5 text-[14px] font-medium transition-all cursor-pointer",
-                              active ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]",
+                              "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl gap-0.5 text-[14px] transition-all cursor-pointer",
+                              active
+                                ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                                : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium",
                               !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none"
                             )}
                           >
@@ -1456,8 +1461,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       placeholder="e.g. 144"
                       onChange={(e) => set("maxPlayers", e.target.value)}
                     />
-                    <p className="text-[12px] text-[#009A60] font-normal mt-2 flex items-center gap-1.5 leading-tight">
-                      <Info className="w-4 h-4 shrink-0" />
+                    <p className="text-[12px] text-[#009A60] font-medium mt-2 flex items-center gap-1.5 leading-tight">
+                      <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
                       Leave empty for unlimited players.
                     </p>
                   </Field>
@@ -1465,28 +1470,31 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
                 <div
                   className={cn(
-                    "rounded-xl border p-4 cursor-pointer transition-all bg-white",
+                    "rounded-2xl border px-5 py-4 cursor-pointer transition-all bg-white flex items-center justify-between gap-4",
                     formData.enableWaitlist
                       ? "border-[#009A60] bg-[#F4FDF8]"
-                      : "border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                      : "border-[#E1EFE5] hover:border-[#D1E5D8]"
                   )}
                   onClick={() => set("enableWaitlist", !formData.enableWaitlist)}
                 >
-                  <div className="flex items-center gap-3">
+                  <div>
+                    <p className="text-[14px] font-semibold text-[#0F172A]">Enable waitlist</p>
+                    <p className="text-[13px] font-normal text-[#64748B] leading-snug mt-0.5">
+                      Allow players to join a queue if the tournament reaches max capacity.
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                      formData.enableWaitlist ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                    )}
+                  >
                     <div
                       className={cn(
-                        "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
-                        formData.enableWaitlist ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                        "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                        formData.enableWaitlist ? "left-6" : "left-1"
                       )}
-                    >
-                      {formData.enableWaitlist && <div className="w-2 h-2 rounded-full bg-white" />}
-                    </div>
-                    <div>
-                      <p className="text-[14px] font-medium text-[#0F172A]">Enable Waitlist</p>
-                      <p className="text-[14px] font-normal text-[#64748B] leading-snug mt-0.5">
-                        Allow players to join a queue if the tournament reaches max capacity.
-                      </p>
-                    </div>
+                    />
                   </div>
                 </div>
               </div>
@@ -1499,7 +1507,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <h4 className="text-[16px] font-semibold text-[#0F172A]">Gender Restriction</h4>
                   <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament is restricted to a specific gender.</p>
                 </div>
-                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                <div className="flex p-1.5 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA] gap-1">
                   {[
                     { value: "MIXED", label: "Mixed (Everyone)" },
                     { value: "MALE_ONLY", label: "Male Only" },
@@ -1512,8 +1520,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         type="button"
                         onClick={() => set("genderRestriction", value)}
                         className={cn(
-                          "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
-                          active ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                          "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
+                          active
+                            ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                            : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                         )}
                       >
                         {label}
@@ -1529,16 +1539,22 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               <div className="space-y-5">
                 <div
                   className="flex items-center justify-between cursor-pointer"
-                  onClick={() => set("hasHandicapRestriction", !formData.hasHandicapRestriction)}
+                  onClick={() => {
+                    const next = !formData.hasHandicapRestriction;
+                    set("hasHandicapRestriction", next);
+                    if (next && formData.minHandicap === "") {
+                      set("minHandicap", "0");
+                    }
+                  }}
                 >
                   <div>
                     <h4 className="text-[16px] font-semibold text-[#0F172A]">Handicap Restrictions</h4>
-                    <p className="text-[14px] font-normal text-[#64748B]">Restrict entry based on player skill level</p>
+                    <p className="text-[14px] font-normal text-[#64748B]">Restrict entry based on player skill level.</p>
                   </div>
                   <div
                     className={cn(
                       "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                      formData.hasHandicapRestriction ? "bg-[#009A60]" : "bg-gray-200"
+                      formData.hasHandicapRestriction ? "bg-[#009A60]" : "bg-[#D1DDD6]"
                     )}
                   >
                     <div
@@ -1559,7 +1575,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                           value={formData.minHandicap}
                           onChange={(e) => set("minHandicap", e.target.value)}
                           placeholder="0"
-                          className="bg-white"
                         />
                       </Field>
                       <Field label="Maximum Handicap" required>
@@ -1568,12 +1583,11 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                           value={formData.maxHandicap}
                           onChange={(e) => set("maxHandicap", e.target.value)}
                           placeholder="54"
-                          className="bg-white"
                         />
                       </Field>
                     </div>
-                    <p className="text-[12px] text-[#009A60] font-normal mt-3 flex items-center gap-1.5">
-                      <Info className="w-4 h-4 shrink-0" />
+                    <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5">
+                      <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
                       Only players with a handicap within this range will be allowed to register.
                     </p>
                   </div>
@@ -1626,8 +1640,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <div
                     className={cn(
                       "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                      formData.enableCut && isMultiDay ? "bg-[#009A60]" : "bg-gray-200",
-                      !isMultiDay && "opacity-50"
+                      formData.enableCut && isMultiDay ? "bg-[#009A60]" : "bg-[#D1DDD6]",
+                      !isMultiDay && "opacity-60"
                     )}
                   >
                     <div
@@ -1655,7 +1669,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             const end = formData.endDate ? new Date(formData.endDate) : start;
                             return Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
                           })()}
-                          className="bg-white"
                         />
                       </Field>
                       <Field label="Cut Method" required>
@@ -1670,7 +1683,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             { value: "PERCENTAGE", label: "Percentage (%)" }
                           ]}
                           className="w-full"
-                          triggerClassName="bg-white"
                         />
                       </Field>
                     </div>
@@ -1685,7 +1697,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                               placeholder={formData.cutFormat === "PERCENTAGE" ? "e.g. 20" : "e.g. 30"}
                               min="1"
                               max={formData.cutFormat === "PERCENTAGE" ? "100" : undefined}
-                              className={cn("bg-white", formData.cutFormat === "PERCENTAGE" ? "pr-8" : "")}
+                              className={cn(formData.cutFormat === "PERCENTAGE" ? "pr-8" : "")}
                             />
                             {formData.cutFormat === "PERCENTAGE" && (
                               <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -1697,8 +1709,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       </div>
                     )}
                     {formData.cutFormat && (
-                      <p className="text-[12px] text-[#009A60] font-normal mt-3 flex items-center gap-1.5 animate-in fade-in">
-                        <Info className="w-4 h-4 shrink-0" />
+                      <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5 animate-in fade-in">
+                        <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
                         {formData.cutFormat === "PERCENTAGE"
                           ? "The specified percentage of the total active players will advance to the next day."
                           : "Players below this exact rank will miss the cut and be excluded from future Tee-Offs."}
@@ -1733,11 +1745,11 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <Field label="Entry Fee">
-                  <div className="relative flex rounded-xl">
-                    <div className="inline-flex items-center px-3.5 rounded-l-xl border border-r-0 border-[#E1EFE5] bg-[#FAFCFB] text-[#64748B] text-[15px] font-medium select-none">
+                  <div className="flex items-center h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] px-4 gap-2 focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all">
+                    <span className="text-[#64748B] text-[15px] font-medium select-none shrink-0">
                       {getCurrencySymbol(formData.currency)}
-                    </div>
-                    <Input
+                    </span>
+                    <input
                       type="text"
                       value={formData.entryFee ? Number(formData.entryFee).toLocaleString("en-US") : ""}
                       onChange={(e) => {
@@ -1746,10 +1758,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         set("requiresPayment", Boolean(rawValue && Number(rawValue) > 0));
                       }}
                       placeholder="- Free -"
-                      className="rounded-l-none bg-white"
+                      className="w-full bg-transparent border-none p-0 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:outline-none focus:ring-0"
                     />
                   </div>
-                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5">
                     Leave blank or enter 0 for a free tournament.
                   </p>
                 </Field>
@@ -1759,22 +1771,47 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     onValueChange={(v) => set("currency", v.toUpperCase())}
                     options={currencyOptions}
                     placeholder="Select currency..."
-                    triggerClassName="bg-white"
                   />
                 </Field>
               </div>
 
               {Boolean(formData.entryFee && Number(formData.entryFee) > 0) && (
-                <div className="pt-2 space-y-3 animate-in slide-in-from-top-2 fade-in duration-200">
-                  <Toggle
-                    label="Refundable Entry Fee?"
-                    checked={formData.isRefundable}
-                    onChange={(v) => set("isRefundable", v)}
-                  />
-                  <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
-                    <Info className="w-4 h-4 text-[#009A60] shrink-0" />
-                    Players must complete payment during registration to secure their spot.
-                  </p>
+                <div className="pt-2 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
+                  <div
+                    className={cn(
+                      "rounded-2xl border px-5 py-4 cursor-pointer transition-all bg-white flex items-center justify-between gap-4",
+                      formData.isRefundable
+                        ? "border-[#009A60] bg-[#F4FDF8]"
+                        : "border-[#E1EFE5] hover:border-[#D1E5D8]"
+                    )}
+                    onClick={() => set("isRefundable", !formData.isRefundable)}
+                  >
+                    <div>
+                      <p className="text-[14px] font-semibold text-[#0F172A]">Refundable entry fee</p>
+                      <p className="text-[13px] font-normal text-[#64748B] leading-snug mt-0.5">
+                        Players who withdraw before the deadline receive a refund.
+                      </p>
+                    </div>
+                    <div
+                      className={cn(
+                        "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                        formData.isRefundable ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                          formData.isRefundable ? "left-6" : "left-1"
+                        )}
+                      />
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
+                    <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                    <p className="text-[13px] font-medium text-[#009A60]">
+                      Players must complete payment during registration to secure their spot.
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -1792,7 +1829,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <h4 className="text-[16px] font-semibold text-[#0F172A]">
                     Tee Off Date on <span className="font-normal">{formatFriendlyDate(formData.startDate)}</span>
                   </h4>
-                  <p className="text-[14px] font-normal text-[#64748B]">Automatically group players into sequential tee times</p>
+                  <p className="text-[14px] font-normal text-[#64748B]">How to automatically group players into Tee/Flight times</p>
                 </div>
               </div>
             </div>
@@ -1804,13 +1841,15 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <h4 className="text-[16px] font-semibold text-[#0F172A]">Start Type</h4>
                   <p className="text-[14px] font-normal text-[#64748B]">Specify if this tournament uses sequential tee times or a shotgun start.</p>
                 </div>
-                <div className="flex rounded-xl border border-[#E1EFE5] divide-x divide-[#E1EFE5] overflow-hidden">
+                <div className="flex p-1.5 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA] gap-1">
                   <button
                     type="button"
                     onClick={() => set("startType", "TEE_TIMES")}
                     className={cn(
-                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
-                      formData.startType === "TEE_TIMES" ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                      "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
+                      formData.startType === "TEE_TIMES"
+                        ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                        : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                     )}
                   >
                     Sequential Tee Start
@@ -1819,8 +1858,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                     type="button"
                     onClick={() => set("startType", "SHOTGUN")}
                     className={cn(
-                      "flex-1 flex flex-col items-center justify-center py-2.5 text-[14px] font-medium transition-all cursor-pointer",
-                      formData.startType === "SHOTGUN" ? "bg-[#009A60] text-white" : "bg-white text-[#64748B] hover:bg-[#F8FBF9]"
+                      "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
+                      formData.startType === "SHOTGUN"
+                        ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                        : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                     )}
                   >
                     Shotgun Tee Start
@@ -1855,12 +1896,14 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   </Field>
                 </div>
 
-                <p className="text-[14px] font-normal text-emerald-700 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100/50 flex items-center gap-2">
-                  <Info className="w-4 h-4 text-[#009A60] shrink-0" />
-                  {formData.startType === "TEE_TIMES"
-                    ? "Players will be assigned sequential tee times based on these settings."
-                    : "All flights will be assigned the Tee Off Start Time and placed on different holes."}
-                </p>
+                <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
+                  <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                  <p className="text-[13px] font-medium text-[#009A60]">
+                    {formData.startType === "TEE_TIMES"
+                      ? "Players will be assigned sequential tee times based on these settings."
+                      : "All flights will be assigned the Tee Off Start Time and placed on different holes."}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -1911,25 +1954,25 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         type="button"
                         onClick={() => set("visibility", value)}
                         className={cn(
-                          "w-full text-left rounded-xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
+                          "w-full text-left rounded-2xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
                           active
-                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            ? "border-[#009A60] bg-[#F4FDF8] ring-1 ring-[#009A60]/15"
                             : "border-[#E1EFE5] bg-white hover:border-emerald-200 hover:bg-[#F8FBF9]"
                         )}
                       >
                         <div
                           className={cn(
                             "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors",
-                            active ? "border-[#009A60] bg-[#009A60]" : "border-gray-300 bg-white"
+                            active ? "border-[#009A60] bg-white" : "border-[#E1EFE5] bg-white"
                           )}
                         >
-                          {active && <div className="w-2 h-2 rounded-full bg-white" />}
+                          {active && <div className="w-2.5 h-2.5 rounded-full bg-[#009A60]" />}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <span className={cn("text-[14px] font-medium", active ? "text-[#009A60]" : "text-[#0F172A]")}>
+                          <span className="text-[14px] font-semibold text-[#0F172A]">
                             {label}
                           </span>
-                          <p className="text-[14px] font-normal text-[#64748B] mt-0.5 leading-snug">{desc}</p>
+                          <p className="text-[13px] font-normal text-[#64748B] mt-0.5 leading-snug">{desc}</p>
                         </div>
                       </button>
                     );
@@ -1939,87 +1982,60 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
               <hr className="border-t border-[#E1EFE5]" />
 
-              {/* ── Featured Tournament Ad ── */}
+              {/* ── Publish Controls ── */}
               <div className="space-y-3">
-                <div
-                  className="flex items-center justify-between cursor-pointer select-none"
-                  onClick={() => set("isFeatured", !formData.isFeatured)}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors", formData.isFeatured ? "bg-amber-100 text-amber-700" : "bg-[#F4F7F5] text-[#64748B]")}>
-                      <Sparkles className="w-4.5 h-4.5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Featured Tournament Ad</h4>
-                        <span className="text-[12px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60">
-                          Mobile App Spotlight
-                        </span>
-                      </div>
-                      <p className="text-[14px] font-normal text-[#64748B]">
-                        Promote this tournament as a featured ad in the mobile app home screen spotlight carousel
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className={cn("relative w-11 h-6 rounded-full transition-colors flex-shrink-0", formData.isFeatured ? "bg-[#009A60]" : "bg-gray-200")}>
-                      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", formData.isFeatured ? "left-6" : "left-1")} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {(!originalStatus || originalStatus === "DRAFT") && (
-                <>
-                  <hr className="border-t border-[#E1EFE5]" />
-
-                  {/* ── Publish Immediately ── */}
-                  <div className="space-y-4">
+                {(!originalStatus || originalStatus === "DRAFT") && (
+                  <>
                     <div
-                      className="flex items-center justify-between cursor-pointer"
+                      className={cn(
+                        "rounded-2xl border px-5 py-4 cursor-pointer select-none transition-all bg-white flex items-center justify-between gap-4",
+                        formData.publishImmediately
+                          ? "border-[#009A60] bg-[#F4FDF8]"
+                          : "border-[#E1EFE5] hover:border-[#D1E5D8]"
+                      )}
                       onClick={() => {
                         if (originalStatus && originalStatus !== "DRAFT") return;
                         set("publishImmediately", !formData.publishImmediately);
                       }}
                     >
-                      <div className="flex items-center gap-3.5">
+                      <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
                           <Send className="w-4.5 h-4.5" />
                         </div>
-                        <div>
-                          <h4 className="text-[16px] font-semibold text-[#0F172A]">Publish Immediately</h4>
-                          <p className="text-[14px] font-normal text-[#64748B]">Make the tournament active and open for registration</p>
+                        <div className="min-w-0">
+                          <h4 className="text-[14px] font-semibold text-[#0F172A]">Publish immediately</h4>
+                          <p className="text-[13px] font-normal text-[#64748B] mt-0.5 leading-snug">
+                            Make the tournament active and open for registration.
+                          </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div
+                        className={cn(
+                          "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                          formData.publishImmediately ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                        )}
+                      >
                         <div
                           className={cn(
-                            "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                            formData.publishImmediately ? "bg-[#009A60]" : "bg-gray-200"
+                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                            formData.publishImmediately ? "left-6" : "left-1"
                           )}
-                        >
-                          <div
-                            className={cn(
-                              "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                              formData.publishImmediately ? "left-6" : "left-1"
-                            )}
-                          />
-                        </div>
+                        />
                       </div>
                     </div>
 
                     {!formData.publishImmediately && (
-                      <div className="mt-4 p-4 bg-emerald-50/50 border border-emerald-100 rounded-xl">
-                        <p className="text-[14px] text-emerald-700 font-normal text-center leading-relaxed">
-                          This tournament will be saved as an unpublished <strong className="font-semibold">DRAFT</strong>.
+                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-5 py-4">
+                        <p className="text-[13.5px] text-[#009A60] font-medium text-center leading-relaxed">
+                          This tournament will be saved as an <strong className="font-semibold">unpublished DRAFT</strong>.
                           <br />
                           Players cannot see or register for it until you manually publish it.
                         </p>
                       </div>
                     )}
-                  </div>
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         );
@@ -2120,7 +2136,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
         {/* Right Column - Active Step Content */}
         <div className="flex-1 min-w-0 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
-          <div className="min-h-[400px]">
+          <div className="min-h-[400px] flex-1">
             {loading ? (
               <div className="space-y-6 bg-background border border-[#E1EFE5] rounded-xl p-6 animate-pulse">
                 <div className="h-5 w-32 bg-gray-100 rounded-lg" />
@@ -2137,7 +2153,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           </div>
 
           {/* Form Actions Footer */}
-          <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
+          <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between mt-auto">
             <Button
               variant="outline"
               onClick={handleBack}
@@ -2198,14 +2214,61 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         isOpen={showPublishConfirm}
         onClose={() => setShowPublishConfirm(false)}
         title="Confirm Publishing"
+        subtitle={`Publish & Visibility · ${formData.name.trim() || "New Tournament"}`}
         iconType="warning"
-        heading="Publish Tournament?"
+        heading="Publish this tournament?"
         description={
           <>
-            Once a tournament is published, it becomes visible to players and the action is <strong className="font-semibold text-[#0F172A]">irreversible</strong>. Are you sure you want to proceed?
+            Once <strong className="font-semibold text-[#0F172A]">{formData.name.trim() || "this tournament"}</strong> is published, players can see it and start signing up right away. This action{" "}
+            <strong className="font-semibold text-[#0F172A]">cannot be undone</strong>.
           </>
         }
+        metrics={[
+          {
+            label: "Visibility",
+            value:
+              formData.visibility === "PUBLIC"
+                ? "Public"
+                : formData.visibility === "PRIVATE"
+                  ? "Private"
+                  : "Invite Only",
+            highlight: true,
+          },
+          {
+            label: "Format",
+            value:
+              formData.format === "STROKE_PLAY"
+                ? "Stroke Play"
+                : formData.format === "MATCH_PLAY"
+                  ? "Match Play"
+                  : formData.format === "BEST_BALL"
+                    ? "Best Ball"
+                    : formData.format === "SCRAMBLE"
+                      ? "Scramble"
+                      : "Stableford",
+          },
+          {
+            label: "Entry Fee",
+            value:
+              formData.entryFee && Number(formData.entryFee) > 0
+                ? `${getCurrencySymbol(formData.currency)}${Number(formData.entryFee).toLocaleString("en-US")}`
+                : "Free",
+          },
+        ]}
+        contextNote={{
+          left: (
+            <>
+              Status:{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                Opens immediately for player registration
+              </strong>
+            </>
+          ),
+          right: "CANNOT BE UNDONE",
+        }}
+        cancelLabel="Cancel"
         actionLabel={loading ? "Publishing..." : "Yes, Publish"}
+        showArrow
         onAction={() => {
           setShowPublishConfirm(false);
           handleSubmit();

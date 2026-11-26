@@ -64,7 +64,7 @@ export function TimePicker({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E1EFE5] bg-white px-4 text-left text-[15px] font-normal text-[#0F172A] transition-colors focus:border-[#009A60] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+          "flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] hover:bg-[#F1F5F9] hover:border-[#E8ECEA] px-4 text-left text-[15px] font-normal text-[#334155] transition-all focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
           buttonClassName
         )}
       >

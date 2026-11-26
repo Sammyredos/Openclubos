@@ -31,7 +31,7 @@ export function PlayerActionDropdown({
     if (disabled) {
       e.stopPropagation();
       if (!hasGroups) {
-        toast.info("Please ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned.");
+        toast.info("Please ensure a flight has been created using Manually Tee Players or Auto Tee Players before players can be assigned.");
       } else {
         toast.info("Flight assignments are currently locked for this tournament day.");
       }
@@ -45,7 +45,7 @@ export function PlayerActionDropdown({
         onClick={handleDisabledClick}
         title={
           disabled && !hasGroups
-            ? "Ensure a flight has been created using Manual Tee or Auto Tee before players can be assigned."
+            ? "Ensure a flight has been created using Manually Tee Players or Auto Tee Players before players can be assigned."
             : undefined
         }
       >
@@ -79,10 +79,10 @@ export function PlayerActionDropdown({
         className="w-64 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] overflow-hidden text-xs font-sans p-1.5"
       >
         <div className="px-3 py-2.5 bg-[#FAFCFB] border-b border-[#E1EFE5] rounded-t-xl mb-1 flex items-center justify-between gap-2">
-          <p className="text-xs font-extrabold text-[#0F172A] truncate">
+          <p className="text-[13px] font-semibold text-[#0F172A] truncate">
             {player.user?.firstName} {player.user?.lastName}
           </p>
-          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 shrink-0 uppercase">
+          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 shrink-0 uppercase">
             {Number(player.user?.handicap ?? 0) === 0 ? "Scratch" : `HCP ${player.user?.handicap ?? 0}`}
           </span>
         </div>
@@ -93,7 +93,7 @@ export function PlayerActionDropdown({
                 onMovePlayer(player.id, null);
                 setOpen(false);
               }}
-              className="text-left px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-bold text-xs cursor-pointer"
+              className="text-left px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-medium text-[13px] cursor-pointer"
             >
               Remove Player from this Flight
             </button>
@@ -114,15 +114,15 @@ export function PlayerActionDropdown({
                         onMovePlayer(player.id, g.id);
                         setOpen(false);
                       }}
-                      className="text-left px-3 py-2 text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl transition-all flex items-center justify-between shrink-0 font-bold text-xs cursor-pointer"
+                      className="text-left px-3 py-2 text-[#0F172A] hover:bg-[#F8FBF9] hover:text-[#009A60] rounded-xl transition-all flex items-center justify-between shrink-0 font-medium text-[13px] cursor-pointer"
                     >
                       <span className="truncate pr-2">{group ? `Move to ${g.name}` : `Assign to ${g.name}`}</span>
                       {isFull ? (
-                        <span className="text-[9px] font-extrabold bg-rose-50 text-rose-600 border border-rose-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider shrink-0">
+                        <span className="text-[10px] font-semibold bg-rose-50 text-rose-600 border border-rose-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider shrink-0">
                           Full
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                        <span className="text-[10px] font-semibold bg-[#E8F5ED] text-[#009A60] border border-emerald-200/50 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
                           {capacity - (g.registrations?.length || 0)} left ({Math.round(((g.registrations?.length || 0) / capacity) * 100)}%)
                         </span>
                       )}

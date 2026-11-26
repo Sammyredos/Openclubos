@@ -1458,7 +1458,7 @@ export default function TournamentsPage() {
               router.push(`/${prefix}/tournaments/${manageDropdownTournament.id}?tab=${tab.id}`);
               closeManageDropdown();
             }}
-            className="w-full text-left px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
+            className="w-full text-left px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <tab.icon className={cn("w-4 h-4", tab.color)} />
             {tab.label}

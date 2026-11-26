@@ -1065,7 +1065,15 @@ export default function TournamentDetailPage() {
           </button>
 
           {/* Join Tournament / Register Action Button */}
-          {isRegistrationOpen ? (
+          {(tournament as any).visibility === "INVITE_ONLY" ? (
+            <button
+              type="button"
+              disabled
+              className="flex-1 h-12 rounded-full bg-amber-50 text-amber-800 font-semibold text-[13.5px] tracking-normal flex items-center justify-center gap-2 border border-amber-200 cursor-not-allowed"
+            >
+              <span>Invite Only — Closed Tournament</span>
+            </button>
+          ) : isRegistrationOpen ? (
             <button
               type="button"
               onClick={() => {

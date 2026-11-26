@@ -206,13 +206,13 @@ function ResetPasswordPageInner() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 w-full">
                   {/* New Password field */}
                   <div>
-                    <label htmlFor="newPassword" className="block text-[14px] font-medium text-[#334155] mb-2">New Password</label>
+                    <label htmlFor="newPassword" className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">New Password</label>
                     <div className="relative">
                       <input
                         id="newPassword"
                         type={showPassword ? "text" : "password"}
                         placeholder="••••••••"
-                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[#0F172A] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
+                        className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 pr-12 text-[#334155] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                         disabled={pageState === "loading"}
                         {...form.register("newPassword")}
                       />
@@ -231,13 +231,13 @@ function ResetPasswordPageInner() {
 
                   {/* Confirm Password field */}
                   <div>
-                    <label htmlFor="confirmPassword" className="block text-[14px] font-medium text-[#334155] mb-2">Confirm Password</label>
+                    <label htmlFor="confirmPassword" className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">Confirm Password</label>
                     <div className="relative">
                       <input
                         id="confirmPassword"
                         type={showConfirmPassword ? "text" : "password"}
                         placeholder="••••••••"
-                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] rounded-xl px-3.5 pr-12 text-[#0F172A] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-[#009A60]"
+                        className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 pr-12 text-[#334155] placeholder:text-[#94A3B8] text-[15px] font-normal leading-normal transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                         disabled={pageState === "loading"}
                         {...form.register("confirmPassword")}
                       />

@@ -1,128 +1,194 @@
 "use client";
 
-import React from "react";
-import { Modal } from "@/components/ui/modal";
-import { Info } from "lucide-react";
-import {
-  ShieldExclamationIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/24/solid";
+import React, { useEffect } from "react";
+import { Ban, X } from "lucide-react";
+import { ExclamationTriangleIcon } from "@heroicons/react/24/solid";
 
 export interface HandicapIneligibleModalProps {
   isOpen: boolean;
   onClose: () => void;
   playerName?: string;
+  tournamentName?: string;
   userHandicap?: number;
   maxHandicap?: number;
   minHandicap?: number;
   message?: string;
+  onBrowseEligible?: () => void;
 }
 
 export function HandicapIneligibleModal({
   isOpen,
   onClose,
   playerName,
+  tournamentName,
   userHandicap = 36,
   maxHandicap = 15,
   minHandicap,
   message,
+  onBrowseEligible,
 }: HandicapIneligibleModalProps) {
-  const isOverMax = userHandicap > maxHandicap;
-  const difference = Math.abs(userHandicap - (isOverMax ? maxHandicap : (minHandicap ?? 0)));
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const isUnderMin = minHandicap !== undefined && userHandicap < minHandicap;
+  const isOverMax = !isUnderMin && userHandicap > maxHandicap;
+  const limitValue = isUnderMin ? (minHandicap ?? 0) : maxHandicap;
+  const rawDiff = Math.abs(userHandicap - limitValue);
+  const diffLabel = Number.isInteger(rawDiff) ? String(rawDiff) : rawDiff.toFixed(1);
+  const scaleMax = Math.max(userHandicap, limitValue) > 36 ? 54 : 36;
+  const limitPct = Math.min(100, Math.max(0, (limitValue / scaleMax) * 100));
+  const userPct = Math.min(100, Math.max(0, (userHandicap / scaleMax) * 100));
+  const displayUserHcp = Number.isInteger(userHandicap)
+    ? String(userHandicap)
+    : Number(userHandicap).toFixed(1);
+  const displayLimit = Number.isInteger(limitValue)
+    ? String(limitValue)
+    : Number(limitValue).toFixed(1);
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <ShieldExclamationIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-[18px] font-semibold text-[#0F172A]">Handicap Eligibility Restriction</h3>
-            <p className="text-[14px] font-normal text-[#64748B]">Tournament Division Criterion Not Met</p>
-          </div>
-        </div>
-      }
-      size="md"
+    <div
+      className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4 font-sans"
+      onClick={onClose}
     >
-      <div className="space-y-5 p-1 font-sans">
-        {/* Prominent Error Highlight Banner */}
-        <div className="p-4 rounded-2xl bg-rose-50/80 border border-rose-200/80 flex items-start gap-3.5">
-          <ExclamationTriangleIcon className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-          <div>
-            <h4 className="text-[16px] font-semibold text-rose-950">
-              {playerName ? `${playerName}'s Handicap Exceeds Limit` : "Handicap Exceeds Maximum Limit"}
-            </h4>
-            <p className="text-[14px] font-normal text-rose-800 mt-1 leading-relaxed">
-              {message || `Your handicap (${userHandicap}) exceeds the maximum allowed (${maxHandicap})`}
-            </p>
+      <div
+        className="w-full max-w-[440px] max-h-[90vh] flex flex-col rounded-[28px] bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Ban className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-semibold text-[#0F172A] leading-snug">
+                Registration blocked
+              </h3>
+              <p className="text-[12px] font-normal text-[#94A3B8] leading-snug mt-0.5">
+                {tournamentName
+                  ? `${tournamentName} · Eligibility`
+                  : playerName
+                    ? `${playerName} · Eligibility`
+                    : "Tournament Eligibility"}
+              </p>
+            </div>
           </div>
-        </div>
-
-        {/* Visual Metric Comparison Grid */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <div className="bg-[#FAFCFB] border border-rose-200/70 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-xs">
-            <span className="text-[11px] font-medium text-rose-600 uppercase tracking-[0.14em]">Player Handicap</span>
-            <span className="text-3xl sm:text-4xl font-semibold text-rose-600 mt-1">
-              {Number(userHandicap).toFixed(1)}
-            </span>
-            <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">Current Index</span>
-          </div>
-
-          <div className="bg-[#FAFCFB] border border-[#E1EFE5] rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-xs">
-            <span className="text-[11px] font-medium text-[#009A60] uppercase tracking-[0.14em]">Tournament Maximum</span>
-            <span className="text-3xl sm:text-4xl font-semibold text-[#009A60] mt-1">
-              {Number(maxHandicap).toFixed(1)}
-            </span>
-            <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5">Allowed Cap</span>
-          </div>
-        </div>
-
-        {/* Difference callout */}
-        <div className="px-4 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between text-[14px]">
-          <span className="font-normal text-amber-900">Over-the-limit Variance:</span>
-          <span className="font-semibold text-amber-800">+{difference.toFixed(1)} strokes higher</span>
-        </div>
-
-        {/* Detailed Explanation Section */}
-        <div className="bg-[#F8FBF9] border border-[#E1EFE5] rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-[#009A60]" />
-            <h5 className="text-[16px] font-semibold text-[#0F172A]">Why is this restriction enforced?</h5>
-          </div>
-          <p className="text-[15px] font-normal text-[#64748B] leading-relaxed">
-            This tournament event sets a strict handicap threshold to ensure competitive balance and adhere to official division ranking criteria. Players whose handicap index exceeds the tournament cap cannot register for this specific division bracket.
-          </p>
-
-          <div className="pt-2 border-t border-[#E1EFE5]/70 space-y-1.5">
-            <p className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Recommended Next Steps:</p>
-            <ul className="text-[14px] font-normal text-[#64748B] space-y-1.5 list-disc pl-4 leading-normal">
-              <li>
-                <strong className="font-semibold text-[#0F172A]">Verify Profile Handicap:</strong> Ensure your World Handicap System (WHS) index is current and updated in your golfer profile.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0F172A]">Inquire About Open Flights:</strong> Check with the tournament director or committee if alternative flight divisions (such as Open, Net, or Social brackets) are available for this event.
-              </li>
-              <li>
-                <strong className="font-semibold text-[#0F172A]">Tournament Admin Adjustments:</strong> If you are an administrator enrolling players, you can adjust the tournament maximum handicap settings in tournament details to permit higher indices.
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Primary Action Button */}
-        <div className="flex justify-end pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-all cursor-pointer"
+            className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 flex items-center justify-center text-[#64748B] shrink-0 cursor-pointer transition-colors"
+            aria-label="Close"
           >
-            Understood
+            <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Body */}
+        <div className="px-6 pt-6 pb-5 text-center overflow-y-auto">
+          {/* Soft Nested Pastel Hero Badge */}
+          <div className="w-16 h-16 rounded-3xl bg-amber-50/70 mx-auto flex items-center justify-center mb-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+              <ExclamationTriangleIcon className="w-6 h-6" />
+            </div>
+          </div>
+
+          <h4 className="text-[18px] font-semibold text-[#0F172A] leading-snug">
+            {playerName
+              ? `${playerName} can't join this tournament`
+              : "You can't join this tournament"}
+          </h4>
+
+          <p className="text-[14px] font-normal text-[#64748B] leading-relaxed mt-2">
+            {message ||
+              (isUnderMin
+                ? "This handicap is lower than the minimum this tournament requires."
+                : "This handicap is higher than the maximum this tournament allows.")}
+          </p>
+
+          {/* Handicap Comparison Card with Visual Range Bar */}
+          <div className="mt-5 rounded-2xl border border-[#E1EFE5] bg-white p-4 text-left shadow-2xs">
+            <div className="grid grid-cols-2 divide-x divide-[#E1EFE5]">
+              <div className="pr-3">
+                <p className="text-[12px] font-normal text-[#64748B]">
+                  {playerName ? "Player handicap" : "Your handicap"}
+                </p>
+                <p className="text-[24px] font-semibold text-amber-600 mt-0.5 leading-tight">
+                  {displayUserHcp}
+                </p>
+              </div>
+              <div className="pl-4">
+                <p className="text-[12px] font-normal text-[#64748B]">
+                  {isUnderMin ? "Minimum required" : "Maximum allowed"}
+                </p>
+                <p className="text-[24px] font-semibold text-[#0F172A] mt-0.5 leading-tight">
+                  {displayLimit}
+                </p>
+              </div>
+            </div>
+
+            {/* Visual Range Progress Bar */}
+            <div className="relative mt-4 h-3.5 flex items-center">
+              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden relative">
+                <div
+                  className="absolute left-0 top-0 bottom-0 rounded-full bg-amber-400"
+                  style={{ width: `${userPct}%` }}
+                />
+                <div
+                  className="absolute left-0 top-0 bottom-0 rounded-full bg-[#009A60]"
+                  style={{ width: `${limitPct}%` }}
+                />
+              </div>
+              <div
+                className="absolute top-0 bottom-0 w-[3px] rounded-full bg-[#0F172A]"
+                style={{ left: `calc(${limitPct}% - 1.5px)` }}
+              />
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between text-[11.5px]">
+              <span className="text-[#94A3B8]">0</span>
+              {rawDiff > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">
+                  {isOverMax
+                    ? `${diffLabel} over the limit`
+                    : `${diffLabel} below the minimum`}
+                </span>
+              )}
+              <span className="text-[#94A3B8]">{scaleMax}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-[#E1EFE5] bg-white space-y-3 shrink-0 text-center">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full h-11 rounded-2xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-semibold cursor-pointer transition-colors"
+          >
+            Got it
+          </button>
+          {onBrowseEligible && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onBrowseEligible();
+              }}
+              className="w-full text-[13.5px] font-semibold text-[#009A60] hover:text-[#008754] cursor-pointer py-1"
+            >
+              Browse Tournaments →
+            </button>
+          )}
+        </div>
       </div>
-    </Modal>
+    </div>
   );
 }

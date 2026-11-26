@@ -9,6 +9,7 @@ import { Country, State } from "country-state-city";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { InformationCircleIcon } from "@heroicons/react/24/solid";
 import { ImageIcon, X, Plus, Trash2, Check, Globe, Phone, Mail, Link as LinkIcon, Info, Map as MapIcon, Navigation, Target, Mountain, Flag, Trophy, ArrowLeft, Building2, ShoppingBag, Coffee, Shirt, Users, Car, ChevronRight } from "lucide-react";
 import { createCourse, updateCourse, getCourse, TeeBox } from "@/lib/api/courses";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
@@ -84,9 +85,9 @@ const Toggle = ({ label, checked, onChange }: { label: string; checked: boolean;
   <label className="flex items-center gap-3 cursor-pointer select-none group">
     <div
       onClick={() => onChange(!checked)}
-      className={cn("relative w-10 h-6 rounded-full transition-colors flex-shrink-0", checked ? "bg-[#009A60]" : "bg-gray-200")}
+      className={cn("relative w-11 h-6 rounded-full transition-colors flex-shrink-0", checked ? "bg-[#009A60]" : "bg-[#D1DDD6]")}
     >
-      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-5" : "left-1")} />
+      <div className={cn("absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
     </div>
     <span className="text-[14px] font-normal text-[#334155] group-hover:text-[#0F172A]">{label}</span>
   </label>
@@ -94,7 +95,7 @@ const Toggle = ({ label, checked, onChange }: { label: string; checked: boolean;
 
 const Field = ({ label, required, children, error }: { label: string; required?: boolean; children: React.ReactNode; error?: string }) => (
   <div className="space-y-1.5">
-    <Label className="text-[14px] font-medium text-[#334155]">{label}{required && <span className="text-red-500 ml-0.5">*</span>}</Label>
+    <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">{label}{required && <span className="text-red-500 ml-0.5">*</span>}</Label>
     {children}
     {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
@@ -611,10 +612,12 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <Field label="Course Type" required>
                     <SearchableSelect value={formData.type} onValueChange={(v) => set("type", v)} options={COURSE_TYPES} />
-                    <p className="text-[12px] font-normal text-emerald-700 bg-emerald-50/50 p-2 rounded-lg border border-emerald-100/50 flex items-center gap-2 mt-2">
-                      <Info className="w-4 h-4 text-openclub-700 shrink-0" />
-                      {COURSE_TYPES.find(t => t.value === formData.type)?.desc}
-                    </p>
+                    <div className="rounded-xl bg-[#F4FBF7] border border-[#E1EFE5] px-3.5 py-2.5 flex items-center gap-2 mt-2">
+                      <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                      <p className="text-[12px] font-medium text-[#009A60]">
+                        {COURSE_TYPES.find(t => t.value === formData.type)?.desc}
+                      </p>
+                    </div>
                   </Field>
                   <div className="grid grid-cols-2 gap-5">
                     <Field label="Country" required>
@@ -994,7 +997,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                       {formData.holes} Holes
                     </div>
                     <div className="flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-                      <Info className="w-3.5 h-3.5" />
+                      <InformationCircleIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                       Total Par: {calculatedPar}
                     </div>
                   </div>
@@ -1013,7 +1016,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                           <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">Par</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2" 
                             value={h.par} 
                             min={3} max={5}
                             onChange={(e) => updateHoleDetail(i, "par", parseInt(e.target.value))} 
@@ -1023,7 +1026,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                           <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">INDEX</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2" 
                             value={h.index} 
                             onChange={(e) => updateHoleDetail(i, "index", parseInt(e.target.value))} 
                           />
@@ -1032,7 +1035,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                           <label className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">DIST (M)</label>
                           <Input 
                             type="number" 
-                            className="h-8 text-[14px] px-2 bg-[#f8fafc] border-[#f1f5f9] focus:bg-white" 
+                            className="h-8 text-[14px] px-2" 
                             value={h.distance} 
                             onChange={(e) => updateHoleDetail(i, "distance", parseInt(e.target.value))} 
                           />
@@ -1092,7 +1095,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                     </Field>
 
                     <div className="space-y-2">
-                      <Label className="text-[14px] font-medium text-[#334155]">Gallery (Max 4)</Label>
+                      <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Gallery (Max 4)</Label>
                       <div className="grid grid-cols-4 gap-2">
                         {Array.from({ length: 4 }).map((_, i) => {
                           const img = formData.galleryImages[i];
@@ -1124,13 +1127,70 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
                     </div>
                   </div>
 
-                  <div className="space-y-5">
-                    <p className="text-[14px] font-medium text-[#334155]">Course Status</p>
-                    <div className="space-y-4 pt-2">
-                      <Toggle label="Course is Active" checked={formData.status === "ACTIVE"} onChange={(v) => set("status", v ? "ACTIVE" : "INACTIVE")} />
-                      <Toggle label="Feature this Course" checked={formData.isFeatured} onChange={(v) => set("isFeatured", v)} />
+                  <div className="space-y-4">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Course Status</p>
+                    <div className="space-y-3">
+                      <div
+                        className={cn(
+                          "rounded-2xl border px-5 py-4 cursor-pointer transition-all bg-white flex items-center justify-between gap-4",
+                          formData.status === "ACTIVE"
+                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            : "border-[#E1EFE5] hover:border-[#D1E5D8]"
+                        )}
+                        onClick={() => set("status", formData.status === "ACTIVE" ? "INACTIVE" : "ACTIVE")}
+                      >
+                        <div>
+                          <p className="text-[14px] font-semibold text-[#0F172A]">Course is active</p>
+                          <p className="text-[13px] font-normal text-[#64748B] leading-snug mt-0.5">
+                            Allow organizers to select this course for new tournaments.
+                          </p>
+                        </div>
+                        <div
+                          className={cn(
+                            "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                            formData.status === "ACTIVE" ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                              formData.status === "ACTIVE" ? "left-6" : "left-1"
+                            )}
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "rounded-2xl border px-5 py-4 cursor-pointer transition-all bg-white flex items-center justify-between gap-4",
+                          formData.isFeatured
+                            ? "border-[#009A60] bg-[#F4FDF8]"
+                            : "border-[#E1EFE5] hover:border-[#D1E5D8]"
+                        )}
+                        onClick={() => set("isFeatured", !formData.isFeatured)}
+                      >
+                        <div>
+                          <p className="text-[14px] font-semibold text-[#0F172A]">Feature this course</p>
+                          <p className="text-[13px] font-normal text-[#64748B] leading-snug mt-0.5">
+                            Highlight this golf course in featured course listings.
+                          </p>
+                        </div>
+                        <div
+                          className={cn(
+                            "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
+                            formData.isFeatured ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                              formData.isFeatured ? "left-6" : "left-1"
+                            )}
+                          />
+                        </div>
+                      </div>
                     </div>
-                    <div className="mt-8 p-4 rounded-xl bg-blue-50 border border-blue-100 text-[14px] font-normal text-blue-700">
+                    <div className="mt-6 p-4 rounded-xl bg-blue-50 border border-blue-100 text-[14px] font-normal text-blue-700">
                       <strong className="font-semibold">Status Info:</strong> Inactive courses will not be available for new tournaments but existing tournaments will be preserved.
                     </div>
                   </div>
@@ -1254,7 +1314,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
             </div>
 
             {/* Form Actions Footer */}
-            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
+            <div className="border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between mt-auto">
               <Button
                 variant="outline"
                 onClick={handleBack}

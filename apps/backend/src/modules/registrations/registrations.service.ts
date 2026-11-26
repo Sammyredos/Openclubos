@@ -9,6 +9,7 @@ import {
   RegistrationStatus,
   PaymentStatus,
   TournamentStatus,
+  TournamentVisibility,
   NotificationType,
   WalletTransactionType,
   UserRole,
@@ -209,7 +210,16 @@ export class RegistrationsService {
         );
       }
 
-      // 3. Validate Deadline
+      // 3. Validate Registration Window (Open & Close)
+      if (
+        !isAdmin &&
+        tournament.registrationOpenAt &&
+        new Date() < new Date(tournament.registrationOpenAt)
+      ) {
+        throw new BadRequestException(
+          'Registration has not opened yet for this tournament',
+        );
+      }
       if (
         !isAdmin &&
         tournament.registrationCloseAt &&
@@ -229,6 +239,17 @@ export class RegistrationsService {
       const existing = await this.prisma.registration.findUnique({
         where: { userId_tournamentId: { userId, tournamentId } },
       });
+
+      // 4.1 Enforce Invite-Only visibility (uninvited players cannot self-register)
+      if (
+        !isAdmin &&
+        tournament.visibility === TournamentVisibility.INVITE_ONLY &&
+        !existing
+      ) {
+        throw new ForbiddenException(
+          'This tournament is invite-only. Only invited players can register.',
+        );
+      }
 
       const effectiveRef =
         trimmedPaymentRef || idempotencyKey?.trim() || undefined;
@@ -254,9 +275,18 @@ export class RegistrationsService {
         tournament.playerTypes &&
         tournament.playerTypes.length > 0
       ) {
-        if (!tournament.playerTypes.includes(effectivePlayerType)) {
+        const normalizedAllowed = tournament.playerTypes.map((p) =>
+          p.toUpperCase(),
+        );
+        const normalizedType = String(effectivePlayerType).toUpperCase();
+        const isAllowed =
+          normalizedAllowed.includes(normalizedType) ||
+          normalizedAllowed.includes('ALL') ||
+          (normalizedType === 'PLAYER' &&
+            normalizedAllowed.includes('MEMBER'));
+        if (!isAllowed) {
           throw new BadRequestException(
-            `This tournament is not open to ${effectivePlayerType}s`,
+            `This tournament is only open to ${tournament.playerTypes.join(', ')} players.`,
           );
         }
       }

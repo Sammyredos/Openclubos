@@ -58,7 +58,7 @@ export function PenalizeActionDropdown({
           {!isDisqualified ? (
             <>
               <button
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 disabled={(player.extraStrokes ?? 0) === 1}
                 onClick={() => {
                   openStrokeModal(player, "ADD_1");
@@ -71,7 +71,7 @@ export function PenalizeActionDropdown({
                 </div>
               </button>
               <button
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-[#0F172A] hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 disabled={(player.extraStrokes ?? 0) === 2}
                 onClick={() => {
                   openStrokeModal(player, "ADD_2");
@@ -86,7 +86,7 @@ export function PenalizeActionDropdown({
               
               {(player.extraStrokes ?? 0) > 0 && (
                 <button
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#0F172A] hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-[#0F172A] hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
                   onClick={() => {
                     openStrokeModal(player, "CLEAR");
                     setOpen(false);
@@ -102,7 +102,7 @@ export function PenalizeActionDropdown({
               <div className="h-px bg-[#E1EFE5] my-1 mx-2"></div>
               
               <button
-                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                 onClick={() => {
                   openDisqualify(player);
                   setOpen(false);
@@ -116,7 +116,7 @@ export function PenalizeActionDropdown({
 
               {openForfeitPlayer && (
                 <button
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   onClick={() => {
                     openForfeitPlayer(player);
                     setOpen(false);
@@ -131,7 +131,7 @@ export function PenalizeActionDropdown({
             </>
           ) : (
             <button
-              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[15px] font-normal text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[13px] font-medium text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
               onClick={() => {
                 openEnablePlayer(player);
                 setOpen(false);

@@ -8,7 +8,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { RegistrationStatus, TournamentStatus, UserRole } from '@prisma/client';
+import { RegistrationStatus, TournamentStatus, TournamentVisibility, UserRole } from '@prisma/client';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
 import { toTitleCase } from '../../common/utils/string.util';
@@ -291,7 +291,7 @@ export class TournamentsService implements OnModuleInit {
       // Publish
       publishImmediately: dto.publishImmediately ?? false,
       visibility: dto.visibility ?? 'PUBLIC',
-      isFeatured: dto.isFeatured ?? false,
+      isFeatured: false,
       status:
         dto.status ?? (dto.publishImmediately ? 'REGISTRATION_OPEN' : 'DRAFT'),
     } as any;
@@ -355,25 +355,43 @@ export class TournamentsService implements OnModuleInit {
     clubId?: string;
     status?: string;
     search?: string;
-    isFeatured?: boolean;
+    publicOnly?: boolean;
+    viewerUserId?: string;
   }) {
     const where: any = {};
+    const andConditions: any[] = [];
     if (query.clubId) where.clubId = query.clubId;
     if (query.status) where.status = query.status;
-    if (query.isFeatured !== undefined) where.isFeatured = query.isFeatured;
+    if (query.publicOnly) {
+      if (!query.viewerUserId) {
+        andConditions.push({ visibility: TournamentVisibility.PUBLIC });
+      } else {
+        andConditions.push({
+          OR: [
+            { visibility: TournamentVisibility.PUBLIC },
+            { registrations: { some: { userId: query.viewerUserId } } },
+          ],
+        });
+      }
+    }
     if (query.search?.trim()) {
       const q = query.search.trim();
       const tokens = q.split(/[\s-]+/).filter(Boolean);
 
       if (tokens.length > 0) {
-        where.AND = tokens.map((token) => ({
-          OR: [
-            { name: { contains: token, mode: 'insensitive' } },
-            { club: { name: { contains: token, mode: 'insensitive' } } },
-            { venue: { contains: token, mode: 'insensitive' } },
-          ],
-        }));
+        for (const token of tokens) {
+          andConditions.push({
+            OR: [
+              { name: { contains: token, mode: 'insensitive' } },
+              { club: { name: { contains: token, mode: 'insensitive' } } },
+              { venue: { contains: token, mode: 'insensitive' } },
+            ],
+          });
+        }
       }
+    }
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const items = await this.prisma.tournament.findMany({
@@ -441,36 +459,52 @@ export class TournamentsService implements OnModuleInit {
     clubId?: string;
     status?: string;
     search?: string;
-    isFeatured?: boolean;
     skip?: number;
     take?: number;
+    publicOnly?: boolean;
+    viewerUserId?: string;
   }) {
     const clubId = query.clubId ?? '';
     const status = query.status ?? '';
     const search = query.search ?? '';
     const skip = query.skip ?? '';
     const takeParam = query.take ?? '';
-    const isFeatured =
-      query.isFeatured !== undefined ? String(query.isFeatured) : '';
-    const cacheKey = `tournaments:list:${clubId}:${status}:${search}:${isFeatured}:${skip}:${takeParam}`;
+    const cacheKey = `tournaments:list:${clubId}:${status}:${search}:${skip}:${takeParam}`;
 
     const where: any = {};
+    const andConditions: any[] = [];
     if (query.clubId) where.clubId = query.clubId;
     if (query.status) where.status = query.status;
-    if (query.isFeatured !== undefined) where.isFeatured = query.isFeatured;
+    if (query.publicOnly) {
+      if (!query.viewerUserId) {
+        andConditions.push({ visibility: TournamentVisibility.PUBLIC });
+      } else {
+        andConditions.push({
+          OR: [
+            { visibility: TournamentVisibility.PUBLIC },
+            { registrations: { some: { userId: query.viewerUserId } } },
+          ],
+        });
+      }
+    }
     if (query.search?.trim()) {
       const q = query.search.trim();
       const tokens = q.split(/[\s-]+/).filter(Boolean);
 
       if (tokens.length > 0) {
-        where.AND = tokens.map((token) => ({
-          OR: [
-            { name: { contains: token, mode: 'insensitive' } },
-            { club: { name: { contains: token, mode: 'insensitive' } } },
-            { venue: { contains: token, mode: 'insensitive' } },
-          ],
-        }));
+        for (const token of tokens) {
+          andConditions.push({
+            OR: [
+              { name: { contains: token, mode: 'insensitive' } },
+              { club: { name: { contains: token, mode: 'insensitive' } } },
+              { venue: { contains: token, mode: 'insensitive' } },
+            ],
+          });
+        }
       }
+    }
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const limit = query.take ? +query.take : 10;
@@ -707,7 +741,7 @@ export class TournamentsService implements OnModuleInit {
     if (dto.publishImmediately !== undefined)
       data.publishImmediately = dto.publishImmediately;
     if (dto.visibility !== undefined) data.visibility = dto.visibility;
-    if (dto.isFeatured !== undefined) data.isFeatured = dto.isFeatured;
+    // isFeatured tournament ad feature removed
     if (dto.status !== undefined) {
       if (['ONGOING', 'COMPLETED'].includes(dto.status)) {
         throw new ConflictException(
@@ -940,26 +974,6 @@ export class TournamentsService implements OnModuleInit {
       }
       throw error; // Let NestJS handle other errors (will return 500 but now it's logged)
     }
-  }
-
-  async toggleFeatured(
-    id: string,
-    isFeatured: boolean,
-    actor?: TournamentActor,
-  ) {
-    await this.assertTournamentOwnershipById(id, actor);
-    const tournament = await this.prisma.tournament.update({
-      where: { id },
-      data: { isFeatured },
-      select: {
-        id: true,
-        name: true,
-        isFeatured: true,
-      },
-    });
-    await this.cacheService.invalidatePattern('tournaments:*');
-    await this.cacheService.invalidatePattern(`tournament:${id}:*`);
-    return tournament;
   }
 
   async remove(id: string, actor?: TournamentActor) {

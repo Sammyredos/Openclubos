@@ -27,7 +27,7 @@ import { TournamentsService } from './tournaments.service';
 @ApiBearerAuth('JWT-auth')
 @Controller('tournaments')
 export class TournamentsController {
-  constructor(private readonly tournamentsService: TournamentsService) {}
+  constructor(private readonly tournamentsService: TournamentsService) { }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -73,17 +73,17 @@ export class TournamentsController {
   }
 
   @Get('public')
+  @UseGuards(OptionalJwtAuthGuard)
   findAllPublic(
+    @Request() req: any,
     @Query('status') status?: string,
     @Query('clubId') clubId?: string,
-    @Query('isFeatured') isFeatured?: string,
   ) {
-    const featuredBool =
-      isFeatured !== undefined ? isFeatured === 'true' : undefined;
     return this.tournamentsService.findAll({
       clubId,
       status,
-      isFeatured: featuredBool,
+      publicOnly: true,
+      viewerUserId: req.user?.id as string | undefined,
     });
   }
 
@@ -94,7 +94,6 @@ export class TournamentsController {
     @Query('clubId') clubId?: string,
     @Query('organizerId') organizerId?: string,
     @Query('status') status?: string,
-    @Query('isFeatured') isFeatured?: string,
   ) {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
@@ -111,13 +110,13 @@ export class TournamentsController {
       ).includes(role);
 
     const effectiveClubId = isOrgRole ? userClubId : (clubId ?? organizerId);
-    const featuredBool =
-      isFeatured !== undefined ? isFeatured === 'true' : undefined;
+    const isPlayer = role === UserRole.PLAYER;
 
     return this.tournamentsService.findAll({
       clubId: effectiveClubId,
       status,
-      isFeatured: featuredBool,
+      publicOnly: isPlayer,
+      viewerUserId: isPlayer ? (req.user?.id as string | undefined) : undefined,
     });
   }
 
@@ -128,7 +127,6 @@ export class TournamentsController {
     @Query('clubId') clubId?: string,
     @Query('organizerId') organizerId?: string,
     @Query('status') status?: string,
-    @Query('isFeatured') isFeatured?: string,
     @Query('skip') skip?: number,
     @Query('take') take?: number,
   ) {
@@ -147,32 +145,16 @@ export class TournamentsController {
       ).includes(role);
 
     const effectiveClubId = isOrgRole ? userClubId : (clubId ?? organizerId);
-    const featuredBool =
-      isFeatured !== undefined ? isFeatured === 'true' : undefined;
+    const isPlayer = role === UserRole.PLAYER;
 
     return this.tournamentsService.findAllPaged({
       clubId: effectiveClubId,
       status,
-      isFeatured: featuredBool,
       skip,
       take,
+      publicOnly: isPlayer,
+      viewerUserId: isPlayer ? (req.user?.id as string | undefined) : undefined,
     });
-  }
-
-  @Patch(':id/feature')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
-  @AuditLog('Tournament', 'UPDATE')
-  async toggleFeatured(
-    @Request() req: any,
-    @Param('id') id: string,
-    @Body('isFeatured') isFeatured: boolean,
-  ) {
-    return this.tournamentsService.toggleFeatured(
-      id,
-      Boolean(isFeatured),
-      req.user,
-    );
   }
 
   @Get(':id')
