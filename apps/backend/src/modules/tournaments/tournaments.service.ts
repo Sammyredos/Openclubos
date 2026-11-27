@@ -590,7 +590,7 @@ export class TournamentsService implements OnModuleInit {
           status: 'DRAFT',
           startDate: { gt: now },
         },
-        data: { status: 'REGISTRATION_OPEN' },
+        data: { status: 'REGISTRATION_OPEN', publishImmediately: true },
       });
 
       // 4. Send Emails for COMPLETED tournaments
@@ -804,9 +804,17 @@ export class TournamentsService implements OnModuleInit {
       }
     }
 
+    // Never allow an already-published/active tournament to be demoted back to DRAFT on edit
+    if (existing.status !== 'DRAFT' && dto.status === 'DRAFT') {
+      delete data.status;
+      if (data.publishImmediately === false) {
+        delete data.publishImmediately;
+      }
+    }
+
     // Dynamic Status Recalculation based on dates
     let intendedStatus =
-      dto.status !== undefined ? dto.status : existing.status;
+      data.status !== undefined ? data.status : existing.status;
 
     if (dto.publishImmediately && intendedStatus === 'DRAFT') {
       intendedStatus = 'REGISTRATION_OPEN';

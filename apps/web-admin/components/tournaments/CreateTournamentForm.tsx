@@ -536,7 +536,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
 
 
-                publishImmediately: t.publishImmediately ?? false,
+                publishImmediately: t.status !== "DRAFT" ? true : (t.publishImmediately ?? false),
                 visibility: t.visibility || "PUBLIC",
                 genderRestriction: t.genderRestriction || "MIXED",
               });
@@ -894,13 +894,20 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         }
       }
 
-      basePayload.publishImmediately = f.publishImmediately;
       basePayload.visibility = f.visibility;
-      basePayload.status = tournamentId
-        ? (f.publishImmediately
-          ? (originalStatus === "DRAFT" ? "REGISTRATION_OPEN" : undefined)
-          : "DRAFT")
-        : (f.publishImmediately ? "REGISTRATION_OPEN" : "DRAFT");
+      if (tournamentId) {
+        if (originalStatus === "DRAFT") {
+          basePayload.publishImmediately = f.publishImmediately;
+          basePayload.status = f.publishImmediately ? "REGISTRATION_OPEN" : "DRAFT";
+        } else {
+          // Already published (Upcoming / Ongoing / Completed / Cancelled) — never revert to DRAFT on edit
+          basePayload.publishImmediately = true;
+          delete basePayload.status;
+        }
+      } else {
+        basePayload.publishImmediately = f.publishImmediately;
+        basePayload.status = f.publishImmediately ? "REGISTRATION_OPEN" : "DRAFT";
+      }
       if (tournamentId) {
         await updateTournament(tournamentId, basePayload);
         toast.success("Tournament updated successfully", { id: toastId });

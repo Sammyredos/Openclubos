@@ -118,6 +118,17 @@ export function formatRegistrationCode(
   return `OC-${yearShort}-${suffix}`;
 }
 
+export function formatTournamentFormat(format?: string | null): string {
+  if (!format || !format.trim()) return "Stroke Play";
+  return format
+    .trim()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export function formatNumber(
   value: string | number,
   options?: { compact?: boolean }

@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas } from "@/lib/utils";
+import { cn, formatWithCommas, formatTournamentFormat } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { getTournaments } from "@/lib/api/tournaments";
 
@@ -211,7 +211,7 @@ export default function LeaderboardDirectoryPage() {
         status: STATUS_META[t.status].label,
         badge: STATUS_META[t.status].badge,
         statusKey: t.status,
-        format: t.format || "Stroke Play",
+        format: formatTournamentFormat(t.format),
         rounds: getCurrentRound(t.startDate, t.endDate),
         lastUpdated: t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : new Date(t.createdAt).toLocaleDateString()
       }));
@@ -227,10 +227,10 @@ export default function LeaderboardDirectoryPage() {
     <div className="space-y-8 w-full max-w-full px-2 pb-10 font-sans mt-4">
       <div className="w-full">
         {/* Main Table Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
           {/* Top Header Row with Segmented Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-100">
-            <div className="inline-flex items-center bg-[#f5faf6] border border-[#e1efe5] p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
+            <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
               {["All Leaderboards", "Upcoming", "Ongoing", "Completed", "Cancelled"].map((status) => {
                 const isSelected = statusFilter === (status === "All Leaderboards" ? "All Status" : status);
                 return (
@@ -242,10 +242,10 @@ export default function LeaderboardDirectoryPage() {
                       setCurrentPage(1);
                     }}
                     className={cn(
-                      "px-4 py-2 rounded-xl text-[14px] font-semibold transition-all cursor-pointer whitespace-nowrap",
+                      "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
                       isSelected
-                        ? "bg-white text-emerald-700 shadow-2xs border border-emerald-100/70"
-                        : "text-slate-500 hover:text-slate-900 font-medium border border-transparent"
+                        ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                        : "text-[#475569] font-medium hover:text-[#0F172A]"
                     )}
                   >
                     {status}
@@ -255,74 +255,89 @@ export default function LeaderboardDirectoryPage() {
             </div>
           </div>
 
+          {/* Horizontal Divider Line */}
+          <div className="border-b border-[#E1EFE5]" />
+
           {/* Filter & Search Controls Row */}
-          <div className="p-4 sm:p-5 border-b border-[#e1efe5] bg-[#f5faf6] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 stroke-[2.2]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
               <Input
                 placeholder="Search tournament name..."
-                className="pl-10 h-11 rounded-xl text-[14px] font-semibold border-[#e1efe5] bg-white text-slate-900 focus:bg-white placeholder:text-slate-400 placeholder:font-semibold focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-2xs"
+                className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <SearchableSelect
                 value={clubFilter}
-                onValueChange={(v) => setClubFilter(v)}
+                onValueChange={(v) => {
+                  setClubFilter(v);
+                  setCurrentPage(1);
+                }}
                 options={["All Organizers", ...uniqueClubs].map((v) => ({ value: v, label: v }))}
-                className="min-w-[180px]"
-                triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
+                className="min-w-[160px]"
+                triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                 placeholder="All Organizers"
               />
-              
+
               <SearchableSelect
                 value={monthFilter}
-                onValueChange={(v) => setMonthFilter(v)}
+                onValueChange={(v) => {
+                  setMonthFilter(v);
+                  setCurrentPage(1);
+                }}
                 options={["All Months", ...uniqueMonths].map((v) => ({ value: v, label: v }))}
                 className="min-w-[150px]"
-                triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
+                triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                 placeholder="All Months"
               />
-              
+
               <SearchableSelect
                 value={yearFilter}
-                onValueChange={(v) => setYearFilter(v)}
+                onValueChange={(v) => {
+                  setYearFilter(v);
+                  setCurrentPage(1);
+                }}
                 options={["All Years", ...uniqueYears].map((v) => ({ value: v, label: v }))}
-                className="min-w-[130px]"
-                triggerClassName="h-11 rounded-xl bg-white border-[#e1efe5] text-slate-800 font-semibold text-[14px] shadow-2xs"
+                className="min-w-[140px]"
+                triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                 placeholder="All Years"
                 searchable={false}
               />
             </div>
           </div>
 
-          {/* Table */}
-          <div className="w-full overflow-x-auto min-h-[400px]">
+          {/* Data Table */}
+          <div className="overflow-x-auto relative min-h-[400px]">
             <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-100 bg-white text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  <th className="pl-6 pr-4 py-4">Tournament</th>
-                  <th className="px-4 py-4">Organizer</th>
-                  <th className="px-4 py-4">Dates</th>
-                  <th className="px-4 py-4">Format</th>
-                  <th className="px-4 py-4">Rounds</th>
-                  <th className="px-4 py-4">Status</th>
-                  <th className="px-4 py-4 text-right pr-6">Actions</th>
+                <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                  <th className="pl-6 pr-4 py-4 font-medium">Tournament</th>
+                  <th className="px-4 py-4 font-medium">Organizer</th>
+                  <th className="px-4 py-4 font-medium">Dates</th>
+                  <th className="px-4 py-4 font-medium">Format</th>
+                  <th className="px-4 py-4 font-medium">Rounds</th>
+                  <th className="px-4 py-4 font-medium">Status</th>
+                  <th className="px-4 py-4 font-medium text-right pr-6">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E1EFE5]/60">
                 {error ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-red-500 font-normal text-[13px]">
+                    <td colSpan={7} className="px-6 py-12 text-center text-red-500 font-semibold text-xs">
                       {error}
                     </td>
                   </tr>
                 ) : loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="pl-6 pr-4 py-4.5">
+                    <tr key={i} className="hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors">
+                      <td className="pl-6 pr-4 py-4">
                         <div className="flex items-center gap-3.5">
                           <Skeleton className="w-10 h-10 rounded-full shrink-0" />
                           <div className="space-y-1.5">
@@ -331,103 +346,103 @@ export default function LeaderboardDirectoryPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4.5">
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-3">
-                          <Skeleton className="w-8 h-8 rounded-full shrink-0" />
+                          <Skeleton className="w-9 h-9 rounded-full shrink-0" />
                           <Skeleton className="h-4 w-28 rounded" />
                         </div>
                       </td>
-                      <td className="px-4 py-4.5"><Skeleton className="h-4 w-24 rounded" /></td>
-                      <td className="px-4 py-4.5"><Skeleton className="h-4 w-20 rounded" /></td>
-                      <td className="px-4 py-4.5"><Skeleton className="h-4 w-12 rounded" /></td>
-                      <td className="px-4 py-4.5"><Skeleton className="h-6 w-20 rounded-full" /></td>
-                      <td className="px-4 py-4.5 text-right pr-6">
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-12 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                      <td className="px-4 py-4 text-right pr-6">
                         <div className="flex items-center justify-end">
-                          <Skeleton className="h-8 w-32 rounded-lg" />
+                          <Skeleton className="h-9 w-36 rounded-xl" />
                         </div>
                       </td>
                     </tr>
                   ))
                 ) : filteredTournaments.length > 0 ? (
                   filteredTournaments.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((t) => (
-                    <tr key={t.id} className="hover:bg-slate-50/70 transition-colors group cursor-pointer" onClick={() => openView(t)}>
-                      <td className="pl-6 pr-4 py-4.5">
+                    <tr key={t.id} className="hover:bg-[#F9FCFA] border-b border-[#E1EFE5]/50 transition-colors group cursor-pointer" onClick={() => openView(t)}>
+                      <td className="pl-6 pr-4 py-4">
                         <div className="flex items-center gap-3.5 min-w-[220px]">
                           {t.courseCoverImage ? (
-                            <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#e1efe5] shadow-2xs group-hover:scale-105 transition-transform" />
+                            <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                           ) : t.clubLogo ? (
-                            <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#e1efe5] shadow-2xs group-hover:scale-105 transition-transform" />
+                            <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                           ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#EAF7EE] text-[#009A60] flex items-center justify-center shrink-0 border border-[#C6F0DB] font-semibold text-[13px] shadow-2xs group-hover:scale-105 transition-transform">
+                            <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
                               {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}
                             </div>
                           )}
                           <div className="flex flex-col min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-slate-900 leading-snug truncate" title={t.name}>{t.name}</span>
+                              <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate" title={t.name}>{t.name}</span>
                               {t.statusKey === "ONGOING" && (
-                                <span className="inline-flex items-center bg-[#009A60] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded shadow-2xs tracking-wide">Live</span>
+                                <span className="inline-flex items-center bg-[#009A60] text-white text-[10px] font-semibold px-1.5 py-0.5 rounded shadow-xs tracking-wide uppercase">Live</span>
                               )}
                             </div>
-                            <span className="text-xs text-slate-400 font-normal mt-0.5 truncate" title={t.courseName || t.clubName}>{t.courseName || t.clubName}</span>
+                            <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate" title={t.courseName || t.clubName}>{t.courseName || t.clubName}</span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4.5">
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-3">
                           {t.clubLogo ? (
-                            <img src={t.clubLogo} alt={t.courseName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#e1efe5]" />
+                            <img src={t.clubLogo} alt={t.clubName} className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E1EFE5]" />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-[#EAF7EE] text-[#009A60] flex items-center justify-center text-xs font-semibold border border-[#C6F0DB] shrink-0 uppercase">
+                            <div className="w-9 h-9 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center text-[11px] font-semibold border border-[#E1EFE5] shrink-0 uppercase">
                               {t.clubName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
                             </div>
                           )}
                           <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-semibold text-slate-800 leading-snug truncate">{t.clubName}</span>
+                            <span className="text-[14px] font-medium text-[#0F172A] leading-snug truncate">{t.clubName}</span>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4.5">
-                        <span className="text-xs sm:text-sm text-slate-600 font-medium whitespace-nowrap">{t.dates}</span>
+                      <td className="px-4 py-4">
+                        <span className="text-[14px] font-normal text-[#64748B] whitespace-nowrap">{t.dates}</span>
                       </td>
-                      <td className="px-4 py-4.5">
-                        <span className="text-sm font-semibold text-slate-700 leading-snug">{t.format}</span>
+                      <td className="px-4 py-4">
+                        <span className="text-[14px] font-medium text-[#0F172A] leading-snug">{t.format}</span>
                       </td>
-                      <td className="px-4 py-4.5">
-                        <span className="text-sm font-semibold text-slate-900 leading-snug">{t.rounds}</span>
+                      <td className="px-4 py-4">
+                        <span className="text-[15px] font-semibold text-[#0F172A] leading-snug">{t.rounds}</span>
                       </td>
-                      <td className="px-4 py-4.5">
+                      <td className="px-4 py-4">
                         <span className={cn(
-                          "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap uppercase border",
+                          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase whitespace-nowrap",
                           t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
-                            ? "bg-[#EAF7EE] text-[#009A60] border-[#C6F0DB]"
+                            ? "bg-[#E8F5ED] text-[#009A60]"
                             : t.statusKey === "COMPLETED"
-                            ? "bg-blue-50 text-blue-600 border-blue-200"
-                            : t.statusKey === "CANCELLED"
-                            ? "bg-rose-50 text-rose-600 border-rose-200"
-                            : "bg-slate-50 text-slate-600 border-slate-200"
+                              ? "bg-slate-100 text-[#64748B]"
+                              : t.statusKey === "CANCELLED"
+                                ? "bg-rose-50 text-rose-600"
+                                : "bg-sky-50 text-sky-700"
                         )}>
                           <span className={cn(
                             "w-1.5 h-1.5 rounded-full",
                             t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
-                              ? "bg-[#009A60]"
+                              ? "bg-[#009A60] animate-pulse"
                               : t.statusKey === "COMPLETED"
-                              ? "bg-blue-500"
-                              : t.statusKey === "CANCELLED"
-                              ? "bg-rose-500"
-                              : "bg-slate-400"
+                                ? "bg-[#94A3B8]"
+                                : t.statusKey === "CANCELLED"
+                                  ? "bg-rose-500"
+                                  : "bg-sky-500"
                           )} />
                           {t.status}
                         </span>
                       </td>
-                      <td className="px-4 py-4.5 text-right pr-6">
+                      <td className="px-4 py-4 text-right pr-6">
                         <div className="flex items-center justify-end">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               openView(t);
                             }}
-                            className="h-8 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#009A60] hover:bg-[#008753] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium leading-none whitespace-nowrap shadow-md shadow-[#009A60]/20 transition-colors cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>View Leaderboard</span>
@@ -452,10 +467,10 @@ export default function LeaderboardDirectoryPage() {
           </div>
 
           {/* Pagination Footer */}
-          <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-slate-500 font-medium">
-              Showing <strong className="text-slate-800 font-semibold">{filteredTournaments.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</strong> to{" "}
-              <strong className="text-slate-800 font-semibold">{Math.min(currentPage * itemsPerPage, filteredTournaments.length)}</strong> of <strong className="text-slate-800 font-semibold">{filteredTournaments.length}</strong> tournaments
+          <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-[13px] text-[#64748B] font-normal">
+              Showing <strong className="text-[#0F172A] font-semibold">{filteredTournaments.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</strong> to{" "}
+              <strong className="text-[#0F172A] font-semibold">{Math.min(currentPage * itemsPerPage, filteredTournaments.length)}</strong> of <strong className="text-[#0F172A] font-semibold">{filteredTournaments.length}</strong> tournaments
             </p>
             <Pagination
               currentPage={currentPage}
