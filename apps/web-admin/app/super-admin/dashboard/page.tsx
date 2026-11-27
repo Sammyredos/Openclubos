@@ -781,7 +781,7 @@ export default function SuperAdminDashboard() {
                           isUpcoming
                             ? "bg-sky-50 text-sky-700"
                             : isOngoing
-                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              ? "bg-[#DC2626] text-white"
                               : isCompleted
                                 ? "bg-gray-100 text-[#64748B]"
                                 : isCancelled
@@ -793,7 +793,7 @@ export default function SuperAdminDashboard() {
                             isUpcoming
                               ? "bg-sky-500"
                               : isOngoing
-                                ? "bg-[#009A60] animate-pulse"
+                                ? "bg-white animate-pulse"
                                 : isCompleted
                                   ? "bg-gray-400"
                                   : isCancelled

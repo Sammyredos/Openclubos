@@ -74,6 +74,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
+import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
+import { GolfCourseInfoCard } from "@/components/tournaments/GolfCourseInfoCard";
 import {
   FlagIcon as SolidFlag,
   MapPinIcon as SolidMapPin,
@@ -745,12 +747,18 @@ function ViewTournamentPageInner() {
 
   const [applyingCut, setApplyingCut] = useState(false);
   const [showCutModal, setShowCutModal] = useState(false);
-  const handleApplyCut = async () => {
+  const handleApplyCut = async (cuts?: { division: string; gender: 'MALE' | 'FEMALE' | 'ALL'; cutLine: number }[]) => {
     if (!tournamentId) return;
     try {
       setApplyingCut(true);
-      await applyCut(tournamentId);
-      toast.success("Cut applied successfully");
+      const res = await applyCut(tournamentId, cuts && cuts.length > 0 ? { cuts } : undefined);
+      if (res?.divisionCutLines) {
+        setSelectedTournament((prev) =>
+          prev ? { ...prev, divisionCutLines: res.divisionCutLines } : prev
+        );
+      }
+      setShowCutModal(false);
+      toast.success(res?.message || "Cut applied successfully");
       await Promise.all([loadLeaderboardData(), loadGroupingsData()]); // Reload leaderboard & post-cut groupings
     } catch (err: any) {
       toast.error(err.message || "Failed to apply cut");
@@ -758,6 +766,12 @@ function ViewTournamentPageInner() {
       setApplyingCut(false);
     }
   };
+
+  useEffect(() => {
+    if (showCutModal && leaderboardData.length === 0) {
+      loadLeaderboardData();
+    }
+  }, [showCutModal]);
 
   const loadLeaderboardData = async () => {
     if (!tournamentId || !selectedTournament) return;
@@ -1002,6 +1016,10 @@ function ViewTournamentPageInner() {
         scoringType: t.scoringType as "NET" | "GROSS" | "BOTH",
         enableCut: t.enableCut,
         cutAfterRound: t.cutAfterRound,
+        cutLine: t.cutLine ?? null,
+        divisionCutLines: (t as any).divisionCutLines || null,
+        divisions: Array.isArray(t.divisions) ? t.divisions : [],
+        genderRestriction: (t as any).genderRestriction || "MIXED",
         lockedGroupingsDays: t.lockedGroupingsDays || [],
         startType: t.startType || "TEE_TIMES",
         teeStartTime: t.teeStartTime || null,
@@ -1069,6 +1087,10 @@ function ViewTournamentPageInner() {
           enableWaitlist: t.enableWaitlist,
           enableCut: t.enableCut,
           cutAfterRound: t.cutAfterRound,
+          cutLine: t.cutLine ?? null,
+          divisionCutLines: (t as any).divisionCutLines || null,
+          divisions: Array.isArray(t.divisions) ? t.divisions : [],
+          genderRestriction: (t as any).genderRestriction || "MIXED",
           createdAt: t.createdAt,
           registrations,
           scoringType: t.scoringType as "NET" | "GROSS" | "BOTH",
@@ -1815,14 +1837,14 @@ function ViewTournamentPageInner() {
                 <span className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase",
                   (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-50 text-sky-700" :
-                    selectedTournament.statusKey === "ONGOING" ? "bg-[#E8F5ED] text-[#009A60]" :
+                    selectedTournament.statusKey === "ONGOING" ? "bg-[#DC2626] text-white" :
                       selectedTournament.statusKey === "COMPLETED" ? "bg-gray-100 text-[#64748B]" :
                         "bg-rose-50 text-rose-600"
                 )}>
                   <span className={cn(
                     "w-1.5 h-1.5 rounded-full",
                     (selectedTournament.statusKey === "REGISTRATION_OPEN" || selectedTournament.statusKey === "DRAFT") ? "bg-sky-500" :
-                      selectedTournament.statusKey === "ONGOING" ? "bg-[#009A60] animate-pulse" :
+                      selectedTournament.statusKey === "ONGOING" ? "bg-white animate-pulse" :
                         selectedTournament.statusKey === "COMPLETED" ? "bg-gray-400" :
                           "bg-rose-500"
                   )} />
@@ -1893,6 +1915,9 @@ function ViewTournamentPageInner() {
           </div>
         </div>
       </div>
+
+      {/* Golf Course Information Card */}
+      <GolfCourseInfoCard course={courseDetails} />
 
       {/* Notice / Alert Banners */}
       {selectedTournament.statusKey === "COMPLETED" && (
@@ -5071,32 +5096,14 @@ function ViewTournamentPageInner() {
         }}
       />
 
-      <ActionModal
+      <ApplyCutModal
         isOpen={showCutModal}
-        onClose={() => setShowCutModal(false)}
-        title="Apply Tournament Cut"
-        subtitle={`Committee Actions · ${selectedTournament.name}`}
-        iconType="danger"
-        heading="Apply tournament cut?"
-        description={
-          <>
-            Are you sure you want to apply the cut? This will <strong className="font-bold text-[#0F172A]">permanently eliminate</strong> players below the cut line from future groupings and cannot be easily undone.
-          </>
-        }
-        contextNote={{
-          left: (
-            <>
-              Action: <strong className="font-bold text-[#0F172A]">Eliminate below cut line</strong>
-            </>
-          ),
-          right: "PERMANENT CUT",
-        }}
-        actionLabel={applyingCut ? "Applying..." : "Apply Cut"}
-        isActionLoading={applyingCut}
-        onAction={() => {
-          setShowCutModal(false);
-          handleApplyCut();
-        }}
+        onClose={() => !applyingCut && setShowCutModal(false)}
+        tournament={selectedTournament}
+        leaderboardData={leaderboardData}
+        leaderboardSortBy={leaderboardSortBy}
+        applyingCut={applyingCut}
+        onConfirm={(cuts) => handleApplyCut(cuts)}
       />
 
       {/* Publish Tournament Confirmation Modal */}

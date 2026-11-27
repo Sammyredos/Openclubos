@@ -140,7 +140,7 @@ function getErrorMessage(e: unknown) {
 const STATUS_META: Record<TournamentStatus, { label: string; color: string; badge: string }> = {
   DRAFT: { label: "Draft", color: "#94a3b8", badge: "bg-slate-50 text-gray-600" },
   REGISTRATION_OPEN: { label: "Upcoming", color: "#15803D", badge: "bg-emerald-50 text-openclub-800" },
-  ONGOING: { label: "Ongoing", color: "#3b82f6", badge: "bg-blue-50 text-blue-600" },
+  ONGOING: { label: "Ongoing", color: "#DC2626", badge: "bg-[#DC2626] text-white" },
   COMPLETED: { label: "Completed", color: "#8b5cf6", badge: "bg-violet-50 text-violet-600" },
   CANCELLED: { label: "Cancelled", color: "#f43f5e", badge: "bg-rose-50 text-rose-600" },
 };
@@ -1330,23 +1330,27 @@ export default function TournamentsPage() {
                     <td className="px-4 py-4">
                       <span className={cn(
                         "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase whitespace-nowrap",
-                        t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
-                          ? "bg-[#E8F5ED] text-[#009A60]"
-                          : t.statusKey === "COMPLETED"
-                            ? "bg-slate-100 text-[#64748B]"
-                            : t.statusKey === "CANCELLED"
-                              ? "bg-rose-50 text-rose-600"
-                              : "bg-sky-50 text-sky-700"
+                        t.statusKey === "ONGOING"
+                          ? "bg-[#DC2626] text-white"
+                          : t.statusKey === "REGISTRATION_OPEN"
+                            ? "bg-[#E8F5ED] text-[#009A60]"
+                            : t.statusKey === "COMPLETED"
+                              ? "bg-slate-100 text-[#64748B]"
+                              : t.statusKey === "CANCELLED"
+                                ? "bg-rose-50 text-rose-600"
+                                : "bg-sky-50 text-sky-700"
                       )}>
                         <span className={cn(
                           "w-1.5 h-1.5 rounded-full",
-                          t.statusKey === "ONGOING" || t.statusKey === "REGISTRATION_OPEN"
-                            ? "bg-[#009A60] animate-pulse"
-                            : t.statusKey === "COMPLETED"
-                              ? "bg-[#94A3B8]"
-                              : t.statusKey === "CANCELLED"
-                                ? "bg-rose-500"
-                                : "bg-sky-500"
+                          t.statusKey === "ONGOING"
+                            ? "bg-white animate-pulse"
+                            : t.statusKey === "REGISTRATION_OPEN"
+                              ? "bg-[#009A60] animate-pulse"
+                              : t.statusKey === "COMPLETED"
+                                ? "bg-[#94A3B8]"
+                                : t.statusKey === "CANCELLED"
+                                  ? "bg-rose-500"
+                                  : "bg-sky-500"
                         )} />
                         {t.status}
                       </span>

@@ -64,9 +64,9 @@ export function LiveTickerStrip() {
   return (
     <div className="w-full h-10 bg-[#0F172A] text-white px-6 lg:px-10 text-[12px] font-normal flex items-center justify-between border-b border-slate-800 shrink-0 select-none">
       <div className="flex items-center gap-6">
-        <div className="flex items-center gap-2 text-[#009A60] font-semibold tracking-[0.14em] uppercase text-[11px]">
+        <div className="inline-flex items-center gap-1.5 bg-[#DC2626] text-white px-2.5 py-0.5 rounded-full font-semibold tracking-[0.14em] uppercase text-[11px]">
           <span
-            className={`w-1.5 h-1.5 rounded-full bg-[#009A60] ${ongoing > 0 ? "animate-pulse" : "opacity-60"}`}
+            className={`w-1.5 h-1.5 rounded-full bg-white ${ongoing > 0 ? "animate-pulse" : "opacity-60"}`}
           />
           <span>LIVE NOW</span>
         </div>

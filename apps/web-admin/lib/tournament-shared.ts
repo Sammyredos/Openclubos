@@ -38,6 +38,9 @@ export type TournamentRow = {
   enableCut?: boolean;
   cutAfterRound?: number;
   cutLine?: number | null;
+  divisionCutLines?: Record<string, number> | null;
+  divisions?: string[];
+  genderRestriction?: string;
   lockedGroupingsDays: number[];
   type?: string;
   minHandicap?: number;
@@ -60,8 +63,8 @@ export const STATUS_META: Record<
   },
   ONGOING: {
     label: "Ongoing",
-    color: "#3b82f6",
-    badge: "bg-blue-50 text-blue-600 border border-blue-100",
+    color: "#DC2626",
+    badge: "bg-[#DC2626] text-white border border-red-600",
   },
   COMPLETED: {
     label: "Completed",

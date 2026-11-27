@@ -147,7 +147,7 @@ type TournamentRow = {
 const STATUS_META: Record<TournamentStatus, { label: string; color: string; badge: string }> = {
   DRAFT: { label: "Draft", color: "#94a3b8", badge: "bg-slate-50 text-gray-600" },
   REGISTRATION_OPEN: { label: "Upcoming", color: "#15803D", badge: "bg-emerald-50 text-openclub-800 border border-emerald-100" },
-  ONGOING: { label: "Ongoing", color: "#3b82f6", badge: "bg-blue-50 text-blue-600 border border-blue-100" },
+  ONGOING: { label: "Ongoing", color: "#DC2626", badge: "bg-[#DC2626] text-white border border-red-600" },
   COMPLETED: { label: "Completed", color: "#8b5cf6", badge: "bg-violet-50 text-violet-600 border border-violet-100" },
   CANCELLED: { label: "Cancelled", color: "#f43f5e", badge: "bg-rose-50 text-rose-600 border border-rose-100" },
 };
@@ -1647,23 +1647,27 @@ function ViewTournamentPageInner() {
               <h1 className="text-[20px] font-semibold text-[#0F172A] leading-snug">{formatTitleCase(selectedTournament.name)}</h1>
               <span className={cn(
                 "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase whitespace-nowrap",
-                selectedTournament.statusKey === "ONGOING" || selectedTournament.statusKey === "REGISTRATION_OPEN"
-                  ? "bg-[#E8F5ED] text-[#009A60]"
-                  : selectedTournament.statusKey === "COMPLETED"
-                    ? "bg-slate-100 text-[#64748B]"
-                    : selectedTournament.statusKey === "CANCELLED"
-                      ? "bg-rose-50 text-rose-600"
-                      : "bg-sky-50 text-sky-700"
+                selectedTournament.statusKey === "ONGOING"
+                  ? "bg-[#DC2626] text-white"
+                  : selectedTournament.statusKey === "REGISTRATION_OPEN"
+                    ? "bg-[#E8F5ED] text-[#009A60]"
+                    : selectedTournament.statusKey === "COMPLETED"
+                      ? "bg-slate-100 text-[#64748B]"
+                      : selectedTournament.statusKey === "CANCELLED"
+                        ? "bg-rose-50 text-rose-600"
+                        : "bg-sky-50 text-sky-700"
               )}>
                 <span className={cn(
                   "w-1.5 h-1.5 rounded-full",
-                  selectedTournament.statusKey === "ONGOING" || selectedTournament.statusKey === "REGISTRATION_OPEN"
-                    ? "bg-[#009A60] animate-pulse"
-                    : selectedTournament.statusKey === "COMPLETED"
-                      ? "bg-[#94A3B8]"
-                      : selectedTournament.statusKey === "CANCELLED"
-                        ? "bg-rose-500"
-                        : "bg-sky-500"
+                  selectedTournament.statusKey === "ONGOING"
+                    ? "bg-white animate-pulse"
+                    : selectedTournament.statusKey === "REGISTRATION_OPEN"
+                      ? "bg-[#009A60] animate-pulse"
+                      : selectedTournament.statusKey === "COMPLETED"
+                        ? "bg-[#94A3B8]"
+                        : selectedTournament.statusKey === "CANCELLED"
+                          ? "bg-rose-500"
+                          : "bg-sky-500"
                 )} />
                 {selectedTournament.status}
               </span>
@@ -2221,7 +2225,10 @@ function ViewTournamentPageInner() {
                                       entry.holesCount >= (18 * getTournamentDays()) || selectedTournament.statusKey === "COMPLETED" ? (
                                         <span className="inline-block text-[11px] font-semibold bg-indigo-50 text-indigo-600 px-3 py-1 rounded-full uppercase tracking-wide">FINISHED</span>
                                       ) : (
-                                        <span className="inline-block text-[11px] font-semibold bg-[#E8F5ED] text-[#009A60] px-3 py-1 rounded-full uppercase tracking-wide">LIVE</span>
+                                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-[#DC2626] text-white px-3 py-1 rounded-full uppercase tracking-wide">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                                          LIVE
+                                        </span>
                                       )
                                     ) : (
                                       <span className="inline-block text-[11px] font-semibold bg-slate-100 text-[#64748B] px-3 py-1 rounded-full uppercase tracking-wide whitespace-nowrap">NOT STARTED</span>
