@@ -135,6 +135,8 @@ const DEFAULT_FORM = {
   permissions: mergeRolePermissions(["PLAYER"]),
   clubId: "",
   handicap: "20",
+  classification: "AMATEUR" as "BEGINNER" | "AMATEUR" | "PROFESSIONAL",
+  proTourId: "",
   profileImage: "",
   status: "ACTIVE" as "ACTIVE" | "SUSPENDED" | "EXPIRED",
 };
@@ -164,7 +166,7 @@ const Field = ({ label, required, children, error, optional }: { label: string; 
 export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: propEditingUser, userId, isPageMode }: WizardProps) {
   const [step, setStep] = useState(1);
   const [editingUser, setEditingUser] = useState<any>(propEditingUser || null);
-  const [fetching, setFetching] = useState(false);
+  const [fetching, setFetching] = useState(Boolean(userId && !propEditingUser));
   const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
   const [loading, setLoading] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
@@ -275,6 +277,12 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           permissions: editingUser.permissions || mergeRolePermissions([editingUser.role]),
           clubId: editingUser.clubId || "",
           handicap: editingUser.handicap !== undefined && editingUser.handicap !== null ? String(editingUser.handicap) : "20",
+          classification: (editingUser.isPro || editingUser.classification === "PROFESSIONAL")
+            ? "PROFESSIONAL"
+            : editingUser.classification === "BEGINNER"
+              ? "BEGINNER"
+              : "AMATEUR",
+          proTourId: editingUser.proTourId || "",
           profileImage: editingUser.profilePhoto && !editingUser.profilePhoto.includes("ui-avatars.com") ? editingUser.profilePhoto : "",
           status: editingUser.status || "ACTIVE",
         });
@@ -637,6 +645,9 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
         status: formData.status,
         profilePhoto: formData.profileImage && !formData.profileImage.includes("ui-avatars.com") ? formData.profileImage : null,
         handicap: formData.roles.includes("PLAYER") ? parseFloat(formData.handicap) : undefined,
+        classification: formData.roles.includes("PLAYER") ? formData.classification : undefined,
+        isPro: formData.roles.includes("PLAYER") ? formData.classification === "PROFESSIONAL" : undefined,
+        proTourId: formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL" ? (formData.proTourId.trim() || null) : null,
         dob: formData.dob || undefined,
         gender: formData.gender || undefined,
         state: formData.state || undefined,
@@ -909,6 +920,39 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                   />
                 </Field>
               </div>
+
+              {formData.roles.includes("PLAYER") && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  <Field label="Player Classification">
+                    <SearchableSelect
+                      value={formData.classification}
+                      onValueChange={(v) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          classification: v as "BEGINNER" | "AMATEUR" | "PROFESSIONAL",
+                          handicap: v === "PROFESSIONAL" ? "0" : prev.handicap,
+                        }))
+                      }
+                      options={[
+                        { value: "AMATEUR", label: "Amateur" },
+                        { value: "BEGINNER", label: "Beginner" },
+                        { value: "PROFESSIONAL", label: "Professional (PRO.)" },
+                      ]}
+                      searchable={false}
+                    />
+                  </Field>
+
+                  {formData.classification === "PROFESSIONAL" && (
+                    <Field label="Pro Tour / PGA ID (Optional)">
+                      <Input
+                        placeholder="e.g. PGA-NG-2026-042"
+                        value={formData.proTourId}
+                        onChange={(e) => setFormData({ ...formData, proTourId: e.target.value })}
+                      />
+                    </Field>
+                  )}
+                </div>
+              )}
 
             </div>
           </div>
@@ -1567,14 +1611,40 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           <div className="flex-1 min-w-0 bg-white border border-[#E1EFE5] rounded-3xl shadow-xs flex flex-col overflow-hidden">
             <div className="min-h-[400px] flex-1">
               {fetching ? (
-                <div className="space-y-6 p-6 animate-pulse">
-                  <div className="h-5 w-32 bg-gray-100 rounded-lg" />
-                  <div className="h-12 w-full bg-background rounded-xl" />
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="h-12 w-full bg-background rounded-xl" />
-                    <div className="h-12 w-full bg-background rounded-xl" />
+                <div className="animate-pulse">
+                  <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#E1EFE5]" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-40 rounded-lg bg-[#E1EFE5]" />
+                      <div className="h-3 w-64 rounded-md bg-[#EDF4EF]" />
+                    </div>
                   </div>
-                  <div className="h-32 w-full bg-background rounded-xl" />
+                  <div className="p-6 space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <div className="h-3 w-24 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="h-3 w-24 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-3 w-32 rounded bg-[#E8EFEA]" />
+                      <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <div className="h-3 w-28 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="h-3 w-28 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 renderStep()

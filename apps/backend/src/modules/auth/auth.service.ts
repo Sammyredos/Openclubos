@@ -18,6 +18,7 @@ import {
   PaymentStatus,
   Gender,
   ClubStatus,
+  PlayerClassification,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { CacheService } from '../../common/cache/cache.service';
@@ -37,6 +38,9 @@ interface PendingRegistrationData {
   state: string | null;
   dob: string | null;
   handicap: number;
+  classification: PlayerClassification;
+  isPro: boolean;
+  proTourId?: string | null;
   gender?: Gender;
   clubId: string | null;
   role: UserRole;
@@ -173,6 +177,18 @@ export class AuthService implements OnModuleInit {
       }
     }
 
+    const normalizedClassificationRaw = String(classification || '')
+      .trim()
+      .toUpperCase();
+    const resolvedClassification: PlayerClassification =
+      isPro === true || normalizedClassificationRaw === 'PROFESSIONAL'
+        ? PlayerClassification.PROFESSIONAL
+        : normalizedClassificationRaw === 'BEGINNER'
+          ? PlayerClassification.BEGINNER
+          : PlayerClassification.AMATEUR;
+    const resolvedIsPro =
+      resolvedClassification === PlayerClassification.PROFESSIONAL;
+
     const pendingData: PendingRegistrationData = {
       email: registerDto.email,
       firstName,
@@ -183,6 +199,9 @@ export class AuthService implements OnModuleInit {
       state: state || null,
       dob: dob || null,
       handicap: handicap ?? 0,
+      classification: resolvedClassification,
+      isPro: resolvedIsPro,
+      proTourId: registerDto.proTourId?.trim() || null,
       gender: gender ?? undefined,
       clubId: resolvedClubId,
       role: UserRole.PLAYER,
@@ -318,6 +337,13 @@ export class AuthService implements OnModuleInit {
               pending.handicap !== undefined
                 ? pending.handicap
                 : existing.handicap,
+            classification: pending.classification || existing.classification,
+            isPro:
+              pending.isPro !== undefined ? pending.isPro : existing.isPro,
+            proTourId:
+              pending.proTourId !== undefined
+                ? pending.proTourId
+                : existing.proTourId,
             gender: pending.gender || existing.gender,
             clubId: pending.clubId || existing.clubId,
             role: pending.role || existing.role,
@@ -342,6 +368,9 @@ export class AuthService implements OnModuleInit {
             state: pending.state,
             dob: pending.dob,
             handicap: pending.handicap,
+            classification: pending.classification || PlayerClassification.AMATEUR,
+            isPro: Boolean(pending.isPro),
+            proTourId: pending.proTourId || null,
             gender: pending.gender,
             clubId: pending.clubId,
             role: pending.role,
@@ -489,6 +518,9 @@ export class AuthService implements OnModuleInit {
         state: null,
         dob: null,
         handicap: 18.0,
+        classification: PlayerClassification.AMATEUR,
+        isPro: false,
+        proTourId: null,
         clubId: null,
         role: UserRole.PLAYER,
         otpCode,
@@ -1033,6 +1065,9 @@ export class AuthService implements OnModuleInit {
         gender: user.gender || undefined,
         managerScope: user.managerScope || undefined,
         handicap: user.handicap ?? 0,
+        classification: user.classification || PlayerClassification.AMATEUR,
+        isPro: Boolean(user.isPro || user.classification === PlayerClassification.PROFESSIONAL),
+        proTourId: user.proTourId || undefined,
         city: user.city || undefined,
         state: user.state || undefined,
         phone: user.phone || undefined,
@@ -1563,6 +1598,9 @@ export class AuthService implements OnModuleInit {
         clubId: true,
         gender: true,
         handicap: true,
+        classification: true,
+        isPro: true,
+        proTourId: true,
         dob: true,
         city: true,
         state: true,

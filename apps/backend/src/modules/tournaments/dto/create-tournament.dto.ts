@@ -120,6 +120,7 @@ export class CreateTournamentDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(1)
   cutLine?: number;
 
   // Step 5: Player Limits

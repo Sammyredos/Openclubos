@@ -751,7 +751,7 @@ function ViewTournamentPageInner() {
       setApplyingCut(true);
       await applyCut(tournamentId);
       toast.success("Cut applied successfully");
-      await loadLeaderboardData(); // Reload data to show MC status
+      await Promise.all([loadLeaderboardData(), loadGroupingsData()]); // Reload leaderboard & post-cut groupings
     } catch (err: any) {
       toast.error(err.message || "Failed to apply cut");
     } finally {
@@ -771,12 +771,12 @@ function ViewTournamentPageInner() {
           tournamentId,
           status: "APPROVED",
           paymentStatus: "PAID",
-          take: 100,
+          take: 500,
         }),
         getRegistrations({
           tournamentId,
           status: "DISQUALIFIED",
-          take: 100,
+          take: 500,
         })
       ]);
 
@@ -902,13 +902,23 @@ function ViewTournamentPageInner() {
     fetchPendingWaitlistCount();
   }, [activeTab, tournamentId, selectedDay, selectedLeaderboardDay, waitlistPage, waitlistDebouncedSearch, waitlistFilter, registrationsRefreshTrigger, selectedTournament?.id, selectedTournament?.enableCut, leaderboardSortBy]);
 
+  const hasOfficialCutApplied = useMemo(() => {
+    if (!leaderboardData || leaderboardData.length === 0) return false;
+    return leaderboardData.some((entry: any) => entry.madeCut === true || entry.madeCut === false);
+  }, [leaderboardData]);
+
   const isCutPending = useMemo(() => {
     if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
     if (!selectedTournament.lockedGroupingsDays?.includes(selectedTournament.cutAfterRound)) return false;
     if (!leaderboardData || leaderboardData.length === 0) return false;
-    const hasAnyCutProcessed = leaderboardData.some((entry: any) => entry.madeCut === true || entry.madeCut === false);
-    return !hasAnyCutProcessed;
-  }, [selectedTournament, leaderboardData]);
+    return !hasOfficialCutApplied;
+  }, [selectedTournament, leaderboardData, hasOfficialCutApplied]);
+
+  const isCutRequiredForSelectedDay = useMemo(() => {
+    if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
+    if (selectedDay <= selectedTournament.cutAfterRound) return false;
+    return !hasOfficialCutApplied;
+  }, [selectedTournament, selectedDay, hasOfficialCutApplied]);
 
   useEffect(() => {
     const unsubscribe = subscribeAdminEvents((event) => {
@@ -1071,6 +1081,19 @@ function ViewTournamentPageInner() {
         setSelectedTournament(mapped);
         setRegistrationsTournamentTotal(registrations);
         setLeaderboardSortBy(t.scoringType === "NET" ? "NET" : "GROSS");
+
+        // Default Flights & Tee Times to the current active day of the tournament
+        if (t.startDate) {
+          const s = new Date(t.startDate);
+          const e = t.endDate ? new Date(t.endDate) : s;
+          const startUtc = Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
+          const endUtc = Date.UTC(e.getUTCFullYear(), e.getUTCMonth(), e.getUTCDate());
+          const nowDate = new Date();
+          const todayUtc = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
+          const totalDays = Math.floor(Math.abs(endUtc - startUtc) / (1000 * 60 * 60 * 24)) + 1;
+          const currentDay = Math.min(Math.max(1, Math.floor((todayUtc - startUtc) / (1000 * 60 * 60 * 24)) + 1), totalDays);
+          setSelectedDay(currentDay);
+        }
       } catch (e: unknown) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : "Failed to fetch tournament details");
@@ -1825,7 +1848,7 @@ function ViewTournamentPageInner() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {selectedTournament.statusKey === "DRAFT" && (
               <Button
                 onClick={() => setIsPublishTournamentModalOpen(true)}
@@ -1835,6 +1858,16 @@ function ViewTournamentPageInner() {
                 <SolidSend className="w-3.5 h-3.5" />
                 Publish Now
               </Button>
+            )}
+
+            {selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED" && (
+              <NextLink
+                href={`/super-admin/tournaments/${selectedTournament.id}/edit`}
+                className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer no-underline"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                Edit Tournament
+              </NextLink>
             )}
 
             <button
@@ -3162,6 +3195,33 @@ function ViewTournamentPageInner() {
                       </div>
                     )}
 
+                    {isCutRequiredForSelectedDay && (
+                      <div className="bg-rose-50/90 border-b border-rose-200 px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5">
+                          <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                            <AlertTriangle className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h4 className="text-[15px] font-semibold text-rose-900">
+                              Apply Round {selectedTournament?.cutAfterRound} Cut-Off Before Grouping Day {selectedDay}
+                            </h4>
+                            <p className="text-[13px] font-normal text-rose-700 mt-0.5 max-w-2xl">
+                              A tournament cut is configured after Round {selectedTournament?.cutAfterRound}. Manual and auto flight grouping for Day {selectedDay} are disabled until you apply the cut so eliminated players are excluded.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowCutModal(true)}
+                          disabled={applyingCut}
+                          className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[14px] font-medium shadow-sm flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {applyingCut ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />}
+                          <span>{applyingCut ? "Applying Cut..." : "Apply Cut-Off"}</span>
+                        </button>
+                      </div>
+                    )}
+
                     {/* Groupings Dashboard Header */}
                     <div className="p-5 sm:p-6 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div className="space-y-1">
@@ -3204,6 +3264,7 @@ function ViewTournamentPageInner() {
                             handleGenerateGroupings("MANUAL_EMPTY");
                           }}
                           disabled={
+                            isCutRequiredForSelectedDay ||
                             selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
                             groupingsGenerating ||
                             groupingsLoading ||
@@ -3211,6 +3272,7 @@ function ViewTournamentPageInner() {
                             !groupingsData?.unassigned.length ||
                             groupingsData.unassigned.length <= groupingsData.groups.reduce((acc, g) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
                           }
+                          title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
                           className="bg-white border border-[#E1EFE5] text-[#334155] hover:bg-slate-50 rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {(isManualGenerating || isCheckingPreviousDay) ? <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" /> : <SolidUsers className="w-4 h-4 text-[#009A60]" />}
@@ -3220,11 +3282,13 @@ function ViewTournamentPageInner() {
                         <button
                           type="button"
                           disabled={
+                            isCutRequiredForSelectedDay ||
                             selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
                             groupingsGenerating ||
                             groupingsLoading ||
                             !groupingsData?.unassigned.length
                           }
+                          title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
                           onClick={() => setIsGroupingRulesModalOpen(true)}
                           className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -3627,7 +3691,7 @@ function ViewTournamentPageInner() {
                                                         options={groupingsData.unassigned.map((p: any) => {
                                                           const name = `${p.user?.firstName || ""} ${p.user?.lastName || ""}`.trim() || "Golfer";
                                                           const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(2) : "0.00";
-                                                          const cat = getGolfCategory(p.user?.handicap) || "Category 1";
+                                                          const cat = getGolfCategory(p.user?.handicap, p.user) || "Category 1";
                                                           const gender = p.user?.gender ? p.user.gender.toUpperCase() : undefined;
                                                           let age: string | undefined;
                                                           if (p.user?.dob) {

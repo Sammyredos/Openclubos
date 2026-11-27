@@ -1486,7 +1486,80 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
    * Calculates standings, applies Top N and ties threshold, updates Registration.madeCut in Postgres,
    * dispatches player notification jobs, and records an immutable AuditLog entry.
    */
-  async applyCut(tournamentId: string, actor?: TournamentActor) {
+  private getPlayerGolfCategory(user?: {
+    isPro?: boolean | null;
+    classification?: string | null;
+    handicap?: number | null;
+  }): 'PRO' | 'CAT1' | 'CAT2' | 'CAT3' | 'CAT4' {
+    if (user?.isPro || user?.classification === 'PROFESSIONAL') {
+      return 'PRO';
+    }
+    const hcp = typeof user?.handicap === 'number' ? user.handicap : 0;
+    if (hcp <= 5) return 'CAT1';
+    if (hcp <= 12) return 'CAT2';
+    if (hcp <= 20) return 'CAT3';
+    return 'CAT4';
+  }
+
+  private matchesDivision(
+    user?: {
+      isPro?: boolean | null;
+      classification?: string | null;
+      handicap?: number | null;
+      dob?: Date | string | null;
+      role?: string | null;
+    },
+    division?: string,
+  ): boolean {
+    if (!division || division.toUpperCase() === 'ALL') return true;
+    const div = division.trim().toLowerCase();
+    const isPro = Boolean(
+      user?.isPro || user?.classification === 'PROFESSIONAL',
+    );
+    if (div === 'pro tour' || div === 'professional' || div === 'professionals' || div === 'pro') {
+      return isPro;
+    }
+    if (div === 'amateur' || div === 'amateurs') {
+      return !isPro;
+    }
+    if (div === 'guest' || div === 'guests') {
+      return String(user?.role || '').toUpperCase() === 'GUEST';
+    }
+    const calcAge = (dob?: Date | string | null): number | null => {
+      if (!dob) return null;
+      const b = new Date(dob);
+      if (isNaN(b.getTime())) return null;
+      const now = new Date();
+      let age = now.getFullYear() - b.getFullYear();
+      const m = now.getMonth() - b.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
+      return age;
+    };
+    if (div === 'seniors' || div === 'senior') {
+      const age = calcAge(user?.dob);
+      return age !== null && age >= 55;
+    }
+    if (div === 'veteran' || div === 'veterans') {
+      const age = calcAge(user?.dob);
+      return age !== null && age >= 65;
+    }
+    if (div === 'juniors' || div === 'junior') {
+      const age = calcAge(user?.dob);
+      return age !== null && age < 18;
+    }
+    return this.getPlayerGolfCategory(user).toLowerCase() === div;
+  }
+
+  async applyCut(
+    tournamentId: string,
+    actor?: TournamentActor,
+    options?: {
+      cuts?: Array<{ division: string; gender: string; cutLine: number }>;
+      gender?: string;
+      category?: string;
+      cutLine?: number;
+    },
+  ) {
     this.assertManageRole(actor);
     return this.withLock(`apply-cut:${tournamentId}`, async () => {
       const tournament = await this.prisma.tournament.findUnique({
@@ -1506,14 +1579,242 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       }
       this.assertTournamentTenantAccess(tournament.clubId, actor);
 
-      if (!tournament.enableCut || !tournament.cutLine) {
+      // Multi-division & gender cut path
+      if (Array.isArray(options?.cuts) && options.cuts.length > 0) {
+        const validCuts = options.cuts
+          .map((c) => ({
+            division: String(c.division || '').trim(),
+            gender: String(c.gender || 'ALL').trim().toUpperCase(),
+            cutLine: Math.max(1, Math.floor(Number(c.cutLine) || 0)),
+          }))
+          .filter((c) => c.division && c.cutLine > 0);
+
+        if (validCuts.length === 0) {
+          throw new ConflictException(
+            'Please select at least one valid division cut-off.',
+          );
+        }
+
+        const existingMap: Record<string, number> =
+          tournament.divisionCutLines &&
+          typeof tournament.divisionCutLines === 'object' &&
+          !Array.isArray(tournament.divisionCutLines)
+            ? { ...(tournament.divisionCutLines as Record<string, number>) }
+            : {};
+
+        for (const c of validCuts) {
+          existingMap[`${c.division}:${c.gender}`] = c.cutLine;
+        }
+
+        const scores = await this.prisma.score.findMany({
+          where: { group: { tournamentId } },
+        });
+
+        const passedPlayers: { email: string; name: string }[] = [];
+        const missedPlayers: { email: string; name: string }[] = [];
+        const qualifiedIds: string[] = [];
+        const missedIds: string[] = [];
+        const bucketResults: Array<{
+          division: string;
+          gender: string;
+          cutLine: number;
+          thresholdValue: number;
+          madeCutCount: number;
+          missedCutCount: number;
+        }> = [];
+
+        for (const cutRule of validCuts) {
+          const bucketRegs = tournament.registrations.filter((reg) => {
+            if (cutRule.gender && cutRule.gender !== 'ALL') {
+              const userGender = (reg.user.gender || 'MALE').toUpperCase();
+              if (userGender !== cutRule.gender) return false;
+            }
+            return this.matchesDivision(reg.user, cutRule.division);
+          });
+
+          if (bucketRegs.length === 0) {
+            bucketResults.push({
+              division: cutRule.division,
+              gender: cutRule.gender,
+              cutLine: cutRule.cutLine,
+              thresholdValue: 0,
+              madeCutCount: 0,
+              missedCutCount: 0,
+            });
+            continue;
+          }
+
+          const bucketScores = bucketRegs.map((reg) => {
+            const pScores = scores.filter((s) => s.userId === reg.userId);
+            const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+            const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
+            const net = gross - (reg.user.handicap || 0);
+            const scoreValue =
+              tournament.format === 'STABLEFORD'
+                ? points
+                : tournament.scoringType === 'NET'
+                  ? net
+                  : gross;
+            return {
+              registrationId: reg.id,
+              email: reg.user.email,
+              name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
+              scoreValue,
+            };
+          });
+
+          if (tournament.format === 'STABLEFORD') {
+            bucketScores.sort((a, b) => b.scoreValue - a.scoreValue);
+          } else {
+            bucketScores.sort((a, b) => a.scoreValue - b.scoreValue);
+          }
+
+          const cutIdx = Math.min(cutRule.cutLine - 1, bucketScores.length - 1);
+          const threshold = bucketScores[cutIdx]?.scoreValue ?? 0;
+          let bucketMade = 0;
+          let bucketMissed = 0;
+
+          for (const player of bucketScores) {
+            const madeCut =
+              tournament.format === 'STABLEFORD'
+                ? player.scoreValue >= threshold
+                : player.scoreValue <= threshold;
+
+            if (madeCut) {
+              bucketMade++;
+              qualifiedIds.push(player.registrationId);
+              if (player.email) {
+                passedPlayers.push({ email: player.email, name: player.name });
+              }
+            } else {
+              bucketMissed++;
+              missedIds.push(player.registrationId);
+              if (player.email) {
+                missedPlayers.push({ email: player.email, name: player.name });
+              }
+            }
+          }
+
+          bucketResults.push({
+            division: cutRule.division,
+            gender: cutRule.gender,
+            cutLine: cutRule.cutLine,
+            thresholdValue: threshold,
+            madeCutCount: bucketMade,
+            missedCutCount: bucketMissed,
+          });
+        }
+
+        await this.prisma.$transaction(async (tx) => {
+          await tx.tournament.update({
+            where: { id: tournamentId },
+            data: { divisionCutLines: existingMap },
+          });
+
+          if (qualifiedIds.length > 0) {
+            await tx.registration.updateMany({
+              where: { id: { in: qualifiedIds } },
+              data: { madeCut: true },
+            });
+          }
+
+          if (missedIds.length > 0) {
+            await tx.registration.updateMany({
+              where: { id: { in: missedIds } },
+              data: { madeCut: false },
+            });
+          }
+
+          await tx.auditLog.create({
+            data: {
+              action: 'APPLY_CUT',
+              resource: 'Tournament',
+              before: { tournamentId, status: 'PRE_CUT' },
+              after: {
+                tournamentId,
+                divisionCutLines: existingMap,
+                bucketResults,
+                madeCutCount: qualifiedIds.length,
+                missedCutCount: missedIds.length,
+                appliedAt: new Date().toISOString(),
+              },
+            },
+          });
+        });
+
+        const jobs: any[] = [];
+        for (const player of passedPlayers) {
+          jobs.push({
+            name: 'SEND_EMAIL',
+            data: {
+              template: 'TOURNAMENT_CUT_PASSED',
+              to: player.email,
+              data: {
+                tournamentName: tournament.name,
+                playerName: player.name,
+                idempotencyKey: `cut-result:${tournamentId}:${player.email}:PASSED`,
+              },
+            },
+          });
+        }
+        for (const player of missedPlayers) {
+          jobs.push({
+            name: 'SEND_EMAIL',
+            data: {
+              template: 'TOURNAMENT_CUT_MISSED',
+              to: player.email,
+              data: {
+                tournamentName: tournament.name,
+                playerName: player.name,
+                idempotencyKey: `cut-result:${tournamentId}:${player.email}:MISSED`,
+              },
+            },
+          });
+        }
+        if (jobs.length > 0) {
+          this.jobsService.queueEmailBulk(jobs).catch((err) => {
+            console.error('Failed to queue cut emails:', err);
+          });
+        }
+
+        return {
+          success: true,
+          tournamentId,
+          divisionCutLines: existingMap,
+          bucketResults,
+          madeCutCount: qualifiedIds.length,
+          missedCutCount: missedIds.length,
+          message: 'Per-division cut applied and saved successfully.',
+        };
+      }
+
+      const effectiveCutLine =
+        options?.cutLine && options.cutLine > 0
+          ? options.cutLine
+          : tournament.cutLine;
+      if (!tournament.enableCut || !effectiveCutLine || effectiveCutLine <= 0) {
         throw new ConflictException(
-          'Tournament does not have a cut rule enabled or configured.',
+          'Tournament does not have a valid exact cut line configured.',
         );
       }
 
-      const cutTarget = tournament.cutLine; // e.g. Top 50 or percentage
-      if (tournament.registrations.length === 0) {
+      const cutTarget = Math.max(1, Math.floor(effectiveCutLine)); // Exact Top N players advancing
+
+      const targetGender = options?.gender?.toUpperCase();
+      const targetCategory = options?.category?.toUpperCase();
+      const eligibleRegistrations = tournament.registrations.filter((reg) => {
+        if (targetGender && targetGender !== 'ALL') {
+          const userGender = (reg.user.gender || '').toUpperCase();
+          if (userGender !== targetGender) return false;
+        }
+        if (targetCategory && targetCategory !== 'ALL') {
+          const playerCat = this.getPlayerGolfCategory(reg.user);
+          if (playerCat !== targetCategory) return false;
+        }
+        return true;
+      });
+
+      if (eligibleRegistrations.length === 0) {
         return {
           success: true,
           message: 'No registered players found to evaluate for cut.',
@@ -1527,7 +1828,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       });
 
       // Compute player scores
-      const playerScores = tournament.registrations.map((reg) => {
+      const playerScores = eligibleRegistrations.map((reg) => {
         const pScores = scores.filter((s) => s.userId === reg.userId);
         const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
         const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
@@ -1545,6 +1846,10 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           userId: reg.userId,
           email: reg.user.email,
           name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
+          category: this.getPlayerGolfCategory(reg.user),
+          isPro: Boolean(
+            reg.user.isPro || reg.user.classification === 'PROFESSIONAL',
+          ),
           scoreValue,
           thru: pScores.length,
         };
@@ -1557,14 +1862,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         playerScores.sort((a, b) => a.scoreValue - b.scoreValue);
       }
 
-      let targetCount = cutTarget;
-      if (targetCount < 0) {
-        const percentage = Math.abs(targetCount);
-        targetCount = Math.max(
-          1,
-          Math.floor((playerScores.length * percentage) / 100),
-        );
-      }
+      const targetCount = cutTarget;
 
       const cutLineIndex = Math.min(targetCount - 1, playerScores.length - 1);
       const thresholdValue = playerScores[cutLineIndex]?.scoreValue ?? 0;

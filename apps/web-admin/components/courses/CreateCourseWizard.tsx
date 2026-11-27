@@ -105,7 +105,7 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
   const [step, setStep] = useState(1);
   const [showValidation, setShowValidation] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(false);
+  const [fetching, setFetching] = useState(Boolean(courseId));
   const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [ruleModal, setRuleModal] = useState<{
@@ -1299,14 +1299,31 @@ export function CreateCourseWizard({ isOpen, onClose, onSuccess, courseId, isPag
           <div className="flex-1 min-w-0 bg-white border border-[#E1EFE5] rounded-3xl shadow-xs flex flex-col overflow-hidden">
             <div className="min-h-[400px] flex-1">
               {fetching ? (
-                <div className="space-y-6 p-6 animate-pulse">
-                  <div className="h-5 w-32 bg-gray-100 rounded-lg" />
-                  <div className="h-12 w-full bg-background rounded-xl" />
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="h-12 w-full bg-background rounded-xl" />
-                    <div className="h-12 w-full bg-background rounded-xl" />
+                <div className="animate-pulse">
+                  <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#E1EFE5]" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-44 rounded-lg bg-[#E1EFE5]" />
+                      <div className="h-3 w-64 rounded-md bg-[#EDF4EF]" />
+                    </div>
                   </div>
-                  <div className="h-32 w-full bg-background rounded-xl" />
+                  <div className="p-6 space-y-6">
+                    <div className="space-y-2">
+                      <div className="h-3 w-32 rounded bg-[#E8EFEA]" />
+                      <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <div className="h-3 w-24 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="h-3 w-24 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                    </div>
+                    <div className="h-28 w-full rounded-xl bg-[#EEF4F0]" />
+                  </div>
                 </div>
               ) : (
                 renderStep()

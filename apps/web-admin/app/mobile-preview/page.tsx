@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatRegistrationCode } from "@/lib/utils";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament } from "@/lib/utils";
 import {
   Smartphone,
   CheckCircle2,
@@ -828,6 +828,8 @@ export default function MobilePreviewPage() {
     initial: string;
     avatar?: string;
     profilePhoto?: string;
+    isPro?: boolean;
+    classification?: string;
   }[]>([]);
   const [isLoadingCompetitors, setIsLoadingCompetitors] = useState(false);
 
@@ -1126,6 +1128,8 @@ export default function MobilePreviewPage() {
         id: p.id,
         name: p.name,
         initials: p.initials,
+        isPro: p.isPro,
+        classification: p.classification,
         club: activeTournament?.organizerClub || activeTournament?.clubName || "Home Club",
         hcp: String(p.handicap ?? "0.0"),
         score: hasStarted
@@ -4829,6 +4833,8 @@ export default function MobilePreviewPage() {
                 initial: getTwoInitials(fullName),
                 avatar: photoUrl,
                 profilePhoto: photoUrl,
+                isPro: Boolean(m.isPro || m.classification === "PROFESSIONAL"),
+                classification: m.classification,
               };
             });
             setGolfCompetitors((prev) => {
@@ -4886,6 +4892,8 @@ export default function MobilePreviewPage() {
                 initial: getTwoInitials(fullName),
                 avatar: photoUrl,
                 profilePhoto: photoUrl,
+                isPro: Boolean(m.isPro || m.classification === "PROFESSIONAL"),
+                classification: m.classification,
               };
             });
             setGolfCompetitors((prev) => {
@@ -5730,11 +5738,12 @@ export default function MobilePreviewPage() {
   const [regShowPassword, setRegShowPassword] = useState(false);
   const [regShowConfirm, setRegShowConfirm] = useState(false);
 
-  const currentDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
-  const currentInitials = (currentDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "TP");
-
   // Step 2
   const [regClassification, setRegClassification] = useState<"BEGINNER" | "AMATEUR" | "PROFESSIONAL" | null>(null);
+  const rawTopDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
+  const topLevelIsPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.classification === "PROFESSIONAL" || regClassification === "PROFESSIONAL");
+  const currentDisplayName = formatPlayerName(rawTopDisplayName, { isPro: topLevelIsPro });
+  const currentInitials = (rawTopDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "TP");
   const [showClassificationModal, setShowClassificationModal] = useState(false);
   const [regHandicap, setRegHandicap] = useState("");
   const [regNoHandicap, setRegNoHandicap] = useState(false);
@@ -6329,6 +6338,7 @@ export default function MobilePreviewPage() {
               stimp: "12.5 Stimp",
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
+              rawDivisions: Array.isArray(t.divisions) ? t.divisions : [],
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
               hcpLimit: (() => {
                 const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;
@@ -6845,6 +6855,27 @@ export default function MobilePreviewPage() {
         }
       }
 
+      const amateurOnly = isAmateurOnlyTournament(
+        (t as any).rawDivisions?.length ? (t as any).rawDivisions : t.divisions
+      );
+      const playerIsPro = Boolean(
+        player.isPro ||
+        String(player.classification || "").toUpperCase() === "PROFESSIONAL" ||
+        regClassification === "PROFESSIONAL"
+      );
+      if (amateurOnly && playerIsPro) {
+        checks.push({
+          label: "Division",
+          requirement: "Required: Amateur",
+          userValue: "Professional (PRO.)",
+          passed: false,
+        });
+        failures.push({
+          reason: "Professionals are not permitted to register for Amateur tournaments.",
+          buttonLabel: "Amateurs Only",
+        });
+      }
+
       if (Array.isArray(t.playerTypes) && t.playerTypes.length > 0) {
         const userRole = String(player.role || "PLAYER").toUpperCase();
         const allowed = t.playerTypes.map((p: any) => String(p).toUpperCase());
@@ -7210,6 +7241,8 @@ export default function MobilePreviewPage() {
                 putts: totalPutts,
                 thru: regScores.length,
                 roundStarted: isStarted,
+                isPro: Boolean(reg.user?.isPro || reg.user?.classification === "PROFESSIONAL"),
+                classification: reg.user?.classification,
               };
             });
             setRegisteredPlayers(mapped);
@@ -8117,15 +8150,16 @@ export default function MobilePreviewPage() {
 
   // Reusable Screen Content Renderer for any phone slot
   const renderScreenContent = (targetScreen: ScreenId, phoneIdx: number) => {
-    const currentDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
+    const rawDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
+    const currentIsPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.classification === "PROFESSIONAL" || regClassification === "PROFESSIONAL");
+    const currentDisplayName = formatPlayerName(rawDisplayName, { isPro: currentIsPro });
     const currentFirstName = (() => {
       if (authenticatedPlayer?.firstName?.trim()) return authenticatedPlayer.firstName.trim();
       if (regFirstName?.trim()) return regFirstName.trim();
-      if (currentDisplayName.trim()) return currentDisplayName.trim().split(" ")[0];
+      if (rawDisplayName.trim()) return rawDisplayName.trim().split(" ")[0];
       return "Player";
     })();
-    const currentInitials = (currentDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "TP");
-    const currentIsPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.classification === "PROFESSIONAL" || regClassification === "PROFESSIONAL");
+    const currentInitials = (rawDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "TP");
     const currentClub = (authenticatedPlayer?.club && !authenticatedPlayer.club.toLowerCase().includes("openclub") && !authenticatedPlayer.club.toLowerCase().includes("open club")
       ? authenticatedPlayer.club
       : (regHomeClub.trim() ? regHomeClub.trim() : "Home Golf Club")).trim();
@@ -8138,9 +8172,11 @@ export default function MobilePreviewPage() {
         : currentCity
           ? currentCity.toUpperCase()
           : "IKOYI GOLF CLUB";
-    const currentHandicap = (authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null)
-      ? formatHandicap(authenticatedPlayer.handicap, "0.00")
-      : (regHandicap ? formatHandicap(regHandicap, regHandicap) : (currentIsPro ? "+2.40" : "36.00"));
+    const currentHandicap = currentIsPro
+      ? "0.00"
+      : (authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null)
+        ? formatHandicap(authenticatedPlayer.handicap, "0.00")
+        : (regHandicap ? formatHandicap(regHandicap, regHandicap) : "36.00");
 
     const isTablet = DEVICE_MODELS[phoneSlots[phoneIdx]?.model || "iphone-16-pro"]?.category === "tablet";
 
@@ -8335,7 +8371,7 @@ export default function MobilePreviewPage() {
                             </div>
                             <div>
                               <h3 className="text-xs font-bold text-white">
-                                {player.name}
+                                {formatPlayerName(player.name, player)}
                               </h3>
                               <span className="text-[10px] text-slate-400">
                                 Handicap: {player.handicap} • Seed #{player.seed}
@@ -9416,6 +9452,7 @@ export default function MobilePreviewPage() {
               fieldCount: t.fieldCount || 0,
               maxPlayers: t.maxPlayers || 120,
               divisions: t.divisions || "Grand Final Series",
+              rawDivisions: Array.isArray((t as any).rawDivisions) ? (t as any).rawDivisions : [],
               description: t.description,
               hcpLimit: t.hcpLimit && t.hcpLimit !== "No Limit"
                 ? t.hcpLimit
@@ -11672,7 +11709,7 @@ export default function MobilePreviewPage() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <h4 className="text-[14.5px] font-bold text-[#0F172A] leading-tight">
-                                    {player.name}
+                                    {formatPlayerName(player.name, player)}
                                   </h4>
                                   <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
                                     {player.club && (
@@ -15267,7 +15304,7 @@ export default function MobilePreviewPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <h3 className="text-[15px] font-bold text-[#0F172A] truncate">
-                              {competitor.name}
+                              {formatPlayerName(competitor.name, competitor)}
                             </h3>
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#009A60] border border-[#C6F0DB]">
                               HCP {formatHandicap(competitor.hcp, "0.00")}
@@ -16120,7 +16157,7 @@ export default function MobilePreviewPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                 <h4 className="text-[14px] font-bold text-[#0F172A] leading-tight">
-                                  {player.name}
+                                  {formatPlayerName(player.name, player)}
                                 </h4>
                                 {isConnected && (
                                   <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#EAF7EE] text-[#009A60] text-[9px] font-bold border border-[#C6F0DB] shrink-0 select-none">Friend</span>
@@ -17205,7 +17242,7 @@ export default function MobilePreviewPage() {
                               {/* Middle Golfer Info */}
                               <div className="min-w-0 flex-1">
                                 <h4 className="text-[14.5px] font-bold text-[#0F172A] leading-tight truncate">
-                                  {friend.name}
+                                  {formatPlayerName(friend.name, friend)}
                                 </h4>
                                 <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
                                   <span className="truncate">{friend.club || "OpenClub Golfer"}</span>
@@ -18311,9 +18348,11 @@ export default function MobilePreviewPage() {
           const isEmptyStateActive = hcpTrackerStateMode === "empty" && realDbRoundsCount < 20;
 
           const rawHcp = handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap;
-          const displayHcpIndex = isEmptyStateActive
-            ? (rawHcp !== undefined && rawHcp !== null && Number(rawHcp) > 0 ? Number(rawHcp).toFixed(2) : "36.00")
-            : (realDbRoundsCount >= 20 && rawHcp !== undefined && rawHcp !== null ? Number(rawHcp).toFixed(2) : "11.80");
+          const displayHcpIndex = currentIsPro
+            ? "0.00"
+            : isEmptyStateActive
+              ? (rawHcp !== undefined && rawHcp !== null && Number(rawHcp) > 0 ? Number(rawHcp).toFixed(2) : "36.00")
+              : (realDbRoundsCount >= 20 && rawHcp !== undefined && rawHcp !== null ? Number(rawHcp).toFixed(2) : "11.80");
 
           const activeRoundsList =
             handicapProfile && Array.isArray(handicapProfile.recentRounds) && handicapProfile.recentRounds.length >= 20
@@ -20259,7 +20298,7 @@ export default function MobilePreviewPage() {
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                  <div className="text-xs font-bold text-slate-900 leading-tight">{player.name}</div>
+                                  <div className="text-xs font-bold text-slate-900 leading-tight">{formatPlayerName(player.name, player)}</div>
                                   {(acceptedFriendIds.includes(player.id) || acceptedFriendIds.includes(player.name)) && (
                                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#EAF7EE] text-[#009A60] text-[9px] font-bold border border-[#C6F0DB] shrink-0 select-none">Friend</span>
                                   )}
@@ -20586,7 +20625,7 @@ export default function MobilePreviewPage() {
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-bold text-slate-900 truncate">{player.name}</span>
+                                  <span className="text-xs font-bold text-slate-900 truncate">{formatPlayerName(player.name, player)}</span>
                                   <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md border ${player.toPar < 0
                                     ? "bg-emerald-50 text-[#009A60] border-emerald-200"
                                     : player.toPar === 0
@@ -20738,7 +20777,7 @@ export default function MobilePreviewPage() {
                             )}
                           </div>
                           <p className="text-sm font-bold text-[#0F172A]">
-                            {authenticatedPlayer?.name || "Player"}
+                            {formatPlayerName(authenticatedPlayer?.name || "Player", authenticatedPlayer)}
                           </p>
                           <p className="text-xs font-medium text-[#64748B] mt-0.5">
                             <span>{authenticatedPlayer?.club || "OpenClub"}</span>
@@ -21842,7 +21881,7 @@ export default function MobilePreviewPage() {
                     <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 h-9 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] font-bold text-xs shrink-0">
-                          {getTwoInitials(currentDisplayName)}
+                          {currentInitials}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -23185,7 +23224,7 @@ export default function MobilePreviewPage() {
                   Digital Marker Signature
                 </span>
                 <span className="text-xl font-serif italic text-emerald-400 tracking-wider">
-                  {authenticatedPlayer?.name || currentDisplayName || "Attested Marker"}
+                  {currentDisplayName || formatPlayerName(authenticatedPlayer?.name || "Attested Marker", authenticatedPlayer)}
                 </span>
               </div>
             </div>

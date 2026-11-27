@@ -309,6 +309,24 @@ export class RegistrationsService {
         );
       }
 
+      // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
+      const tournamentDivisions = Array.isArray(tournament.divisions)
+        ? tournament.divisions.map((d) => String(d).trim()).filter(Boolean)
+        : [];
+      const isAmateurOnlyTournament =
+        tournamentDivisions.length > 0 &&
+        !tournamentDivisions.some((d) =>
+          /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
+        );
+      const isUserPro = Boolean(
+        user.isPro || user.classification === 'PROFESSIONAL',
+      );
+      if (isAmateurOnlyTournament && isUserPro) {
+        throw new BadRequestException(
+          'Professionals are not permitted to register for Amateur-only tournaments.',
+        );
+      }
+
       // 6. Validate Eligibility (Handicap)
       if (tournament.hasHandicapRestriction) {
         if (user.handicap === null) {
@@ -900,6 +918,9 @@ export class RegistrationsService {
               gender: true,
               dob: true,
               handicap: true,
+              classification: true,
+              isPro: true,
+              proTourId: true,
               club: { select: { id: true, name: true } },
             },
           },

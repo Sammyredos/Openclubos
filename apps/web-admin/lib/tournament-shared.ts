@@ -37,6 +37,7 @@ export type TournamentRow = {
   scoringType: "NET" | "GROSS" | "BOTH";
   enableCut?: boolean;
   cutAfterRound?: number;
+  cutLine?: number | null;
   lockedGroupingsDays: number[];
   type?: string;
   minHandicap?: number;

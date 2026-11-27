@@ -290,7 +290,17 @@ export class TournamentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.CLUB_ADMIN, UserRole.SUPER_ADMIN)
   @AuditLog('Tournament', 'APPLY_CUT')
-  async applyCut(@Request() req: any, @Param('id') id: string) {
-    return this.tournamentsService.applyCut(id, req.user);
+  async applyCut(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body()
+    body?: {
+      cuts?: Array<{ division: string; gender: string; cutLine: number }>;
+      gender?: string;
+      category?: string;
+      cutLine?: number;
+    },
+  ) {
+    return this.tournamentsService.applyCut(id, req.user, body);
   }
 }

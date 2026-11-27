@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense, useMemo } from "react";
+import React, { useState, useEffect, Suspense, useMemo, useRef } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { PenalizeActionDropdown } from "@/components/penalize-action-dropdown";
 import NextLink from "next/link";
@@ -64,10 +64,12 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, getGolfCategory, formatTitleCase } from "@/lib/utils";
+import { cn, formatWithCommas, subscribeAdminEvents, getGolfCategory, formatTitleCase, formatPlayerName, GOLF_DIVISIONS, matchesTournamentDivision, normalizeTournamentDivisions } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
+import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlayerActionDropdown } from "@/components/player-action-dropdown";
@@ -131,11 +133,15 @@ type TournamentRow = {
   scoringType: "NET" | "GROSS" | "BOTH";
   enableCut?: boolean;
   cutAfterRound?: number;
+  cutLine?: number | null;
   lockedGroupingsDays: number[];
   type?: string;
   minHandicap?: number;
   maxHandicap?: number;
   startType?: string;
+  divisions?: string[];
+  genderRestriction?: string;
+  divisionCutLines?: Record<string, number> | null;
 };
 
 const STATUS_META: Record<TournamentStatus, { label: string; color: string; badge: string }> = {
@@ -431,7 +437,10 @@ function ViewTournamentPageInner() {
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardSortBy, setLeaderboardSortBy] = useState<"NET" | "GROSS">("NET");
   const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState<string>("ALL");
-  const [leaderboardGenderFilter, setLeaderboardGenderFilter] = useState<string>("ALL");
+  const [leaderboardGenderFilter, setLeaderboardGenderFilter] = useState<"MALE" | "FEMALE">("MALE");
+  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
+  const leaderboardScrollRef = useRef<HTMLDivElement | null>(null);
+  const isHoveringLeaderboardRef = useRef(false);
   const [leaderboardPage, setLeaderboardPage] = useState(1);
   const [leaderboardSearch, setLeaderboardSearch] = useState("");
   const debouncedLeaderboardSearch = useDebounce(leaderboardSearch, 300);
@@ -615,12 +624,18 @@ function ViewTournamentPageInner() {
 
   const [applyingCut, setApplyingCut] = useState(false);
   const [showCutModal, setShowCutModal] = useState(false);
-  const handleApplyCut = async () => {
+  const handleApplyCut = async (cuts?: { division: string; gender: 'MALE' | 'FEMALE' | 'ALL'; cutLine: number }[]) => {
     if (!tournamentId) return;
     try {
       setApplyingCut(true);
-      await applyCut(tournamentId);
-      toast.success("Cut applied successfully");
+      const res = await applyCut(tournamentId, cuts && cuts.length > 0 ? { cuts } : undefined);
+      if (res?.divisionCutLines) {
+        setSelectedTournament((prev) =>
+          prev ? { ...prev, divisionCutLines: res.divisionCutLines } : prev
+        );
+      }
+      setShowCutModal(false);
+      toast.success(res?.message || "Cut applied successfully");
       await loadLeaderboardData(); // Reload data to show MC status
     } catch (err: any) {
       toast.error(err.message || "Failed to apply cut");
@@ -641,12 +656,12 @@ function ViewTournamentPageInner() {
           tournamentId,
           status: "APPROVED",
           paymentStatus: "PAID",
-          take: 100,
+          take: 500,
         }),
         getRegistrations({
           tournamentId,
           status: "DISQUALIFIED",
-          take: 100,
+          take: 500,
         })
       ]);
 
@@ -780,6 +795,83 @@ function ViewTournamentPageInner() {
     return !hasAnyCutProcessed;
   }, [selectedTournament, leaderboardData]);
 
+  const projectedCutInfo = useMemo(() => {
+    if (!selectedTournament?.enableCut || !selectedTournament.cutLine) return null;
+    if (!leaderboardData || leaderboardData.length === 0) return null;
+    const hasAnyCutProcessed = leaderboardData.some((entry: any) => entry.madeCut === true || entry.madeCut === false);
+    if (hasAnyCutProcessed) return null;
+
+    const eligible = leaderboardData.filter(
+      (entry: any) =>
+        entry.status !== "DISQUALIFIED" &&
+        entry.grossStrokes > 0 &&
+        String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter &&
+        (leaderboardCategoryFilter === "ALL" || matchesTournamentDivision(entry, leaderboardCategoryFilter))
+    );
+    if (eligible.length === 0) return null;
+
+    const divKey =
+      leaderboardCategoryFilter !== "ALL"
+        ? `${leaderboardCategoryFilter}:${leaderboardGenderFilter}`
+        : null;
+    const savedDivCut =
+      divKey && selectedTournament.divisionCutLines
+        ? selectedTournament.divisionCutLines[divKey]
+        : undefined;
+    const effectiveCut =
+      typeof savedDivCut === "number" && savedDivCut > 0
+        ? savedDivCut
+        : selectedTournament.cutLine;
+    const targetCount = Math.max(1, Math.floor(Math.abs(effectiveCut)));
+
+    if (eligible.length <= targetCount) return null;
+
+    const getScore = (e: any) => (leaderboardSortBy === "NET" ? e.netStrokes : e.grossStrokes);
+    const thresholdScore = getScore(eligible[targetCount - 1]);
+    const missedIds = new Set<string>();
+    for (const entry of eligible) {
+      if (getScore(entry) > thresholdScore) {
+        missedIds.add(entry.user.id);
+      }
+    }
+    if (missedIds.size === 0) return null;
+
+    return {
+      targetCount,
+      thresholdScore,
+      missedIds,
+    };
+  }, [selectedTournament, leaderboardData, leaderboardSortBy, leaderboardGenderFilter]);
+
+  useEffect(() => {
+    if (!isAutoScrolling) return;
+    let rafId: number;
+    let lastTime = performance.now();
+    let pauseUntil = 0;
+
+    const step = (now: number) => {
+      const el = leaderboardScrollRef.current;
+      const dt = Math.min(50, now - lastTime);
+      lastTime = now;
+
+      if (el && !isHoveringLeaderboardRef.current && now >= pauseUntil) {
+        const maxScroll = el.scrollHeight - el.clientHeight;
+        if (maxScroll > 0) {
+          if (el.scrollTop >= maxScroll - 1) {
+            pauseUntil = now + 2000;
+            el.scrollTo({ top: 0, behavior: "smooth" });
+          } else {
+            el.scrollTop += (dt * 0.045); // Smooth ~45px/sec scroll
+          }
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isAutoScrolling, leaderboardGenderFilter, leaderboardCategoryFilter, leaderboardSortBy]);
+
   useEffect(() => {
     const unsubscribe = subscribeAdminEvents((event) => {
       if (event.type === "users-changed") {
@@ -831,7 +923,11 @@ function ViewTournamentPageInner() {
         scoringType: t.scoringType as "NET" | "GROSS" | "BOTH",
         enableCut: t.enableCut,
         cutAfterRound: t.cutAfterRound,
+        cutLine: (t as any).cutLine ?? null,
         lockedGroupingsDays: t.lockedGroupingsDays || [],
+        divisions: Array.isArray(t.divisions) ? t.divisions : [],
+        genderRestriction: (t as any).genderRestriction || "MIXED",
+        divisionCutLines: (t as any).divisionCutLines || null,
       };
       setSelectedTournament(mapped);
       setRegistrationsTournamentTotal(registrations);
@@ -893,14 +989,23 @@ function ViewTournamentPageInner() {
           enableWaitlist: t.enableWaitlist,
           enableCut: t.enableCut,
           cutAfterRound: t.cutAfterRound,
+          cutLine: (t as any).cutLine ?? null,
           createdAt: t.createdAt,
           registrations,
           scoringType: t.scoringType as "NET" | "GROSS" | "BOTH",
           lockedGroupingsDays: t.lockedGroupingsDays || [],
+          divisions: Array.isArray(t.divisions) ? t.divisions : [],
+          genderRestriction: (t as any).genderRestriction || "MIXED",
+          divisionCutLines: (t as any).divisionCutLines || null,
         };
         setSelectedTournament(mapped);
         setRegistrationsTournamentTotal(registrations);
         setLeaderboardSortBy(t.scoringType === "NET" ? "NET" : "GROSS");
+        if ((t as any).genderRestriction === "FEMALE_ONLY") {
+          setLeaderboardGenderFilter("FEMALE");
+        } else {
+          setLeaderboardGenderFilter("MALE");
+        }
       } catch (e: unknown) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : "Failed to fetch tournament details");
@@ -1379,7 +1484,18 @@ function ViewTournamentPageInner() {
 
         {/* Main Layout Grid Skeleton */}
         <div className="flex-1 min-w-0 space-y-6">
-          <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden min-h-[600px] p-6 sm:p-8 space-y-6">
+          {/* 4-Column Stat Strip Skeleton */}
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E1EFE5] overflow-hidden">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={`stat-sk-${i}`} className="px-6 py-5 flex flex-col justify-between space-y-2.5">
+                <Skeleton className="h-3.5 w-24 rounded" />
+                <Skeleton className="h-8 w-20 rounded-lg" />
+                <Skeleton className="h-3 w-32 rounded" />
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-3xl border border-[#E1EFE5] bg-white shadow-xs overflow-hidden min-h-[600px] p-6 sm:p-8 space-y-6">
             {/* Tab Header & Action Bar Skeleton */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e1efe5] pb-4">
               <div className="space-y-1.5">
@@ -1591,7 +1707,17 @@ function ViewTournamentPageInner() {
         )}
 
         {/* 4-Column Leaderboard Summary Stat Strip */}
-        {(() => {
+        {leaderboardLoading ? (
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E1EFE5] overflow-hidden">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={`lb-stat-sk-${i}`} className="px-6 py-5 flex flex-col justify-between space-y-2.5">
+                <Skeleton className="h-3.5 w-24 rounded" />
+                <Skeleton className="h-8 w-20 rounded-lg" />
+                <Skeleton className="h-3 w-32 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : (() => {
           const totalRounds = getTournamentDays();
           const courseHoles = Array.isArray((courseDetails as any)?.holes) ? (courseDetails as any).holes : [];
           const coursePar =
@@ -1609,7 +1735,10 @@ function ViewTournamentPageInner() {
             selectedTournament.statusKey === "COMPLETED"
               ? totalRounds
               : Math.min(totalRounds, maxRoundScored);
-          const activeLeader = leaderboardData.find(
+          const genderLeaderboard = leaderboardData.filter(
+            (entry: any) => String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter
+          );
+          const activeLeader = genderLeaderboard.find(
             (entry: any) => entry.status !== "DISQUALIFIED" && entry.madeCut !== false && entry.grossStrokes > 0
           );
           const leaderScore = activeLeader
@@ -1618,9 +1747,9 @@ function ViewTournamentPageInner() {
               : activeLeader.grossStrokes
             : null;
           const leaderName = activeLeader
-            ? `${activeLeader.user?.firstName || ""} ${activeLeader.user?.lastName || ""}`.trim()
+            ? formatPlayerName(`${activeLeader.user?.firstName || ""} ${activeLeader.user?.lastName || ""}`.trim(), activeLeader.user)
             : "";
-          const playersEnteredCount = leaderboardData.length > 0 ? leaderboardData.length : selectedTournament.registrations;
+          const playersEnteredCount = genderLeaderboard.length;
 
           return (
             <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E1EFE5] overflow-hidden">
@@ -1681,31 +1810,48 @@ function ViewTournamentPageInner() {
                 </p>
               </div>
 
-              <div className="inline-flex items-center p-1 bg-[#E8F1EC]/60 rounded-xl border border-[#E1EFE5] gap-1 self-start sm:self-auto">
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setLeaderboardSortBy("GROSS")}
+                  onClick={() => setIsAutoScrolling((prev) => !prev)}
                   className={cn(
-                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
-                    leaderboardSortBy === "GROSS"
-                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                      : "text-[#475569] hover:text-[#0F172A] font-medium"
+                    "h-10 px-4 rounded-xl border text-[13.5px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer shadow-xs",
+                    isAutoScrolling
+                      ? "bg-[#E8F5ED] border-[#009A60] text-[#009A60]"
+                      : "bg-white border-[#E1EFE5] text-[#475569] hover:border-[#009A60] hover:text-[#009A60]"
                   )}
+                  title={isAutoScrolling ? "Pause Auto-Scroll" : "Start Auto-Scroll through standings"}
                 >
-                  Gross
+                  <Activity className={cn("w-4 h-4", isAutoScrolling && "animate-pulse")} />
+                  <span>{isAutoScrolling ? "Auto-Scroll: ON" : "Auto-Scroll"}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setLeaderboardSortBy("NET")}
-                  className={cn(
-                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
-                    leaderboardSortBy === "NET"
-                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                      : "text-[#475569] hover:text-[#0F172A] font-medium"
-                  )}
-                >
-                  Net
-                </button>
+
+                <div className="inline-flex items-center p-1 bg-[#E8F1EC]/60 rounded-xl border border-[#E1EFE5] gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLeaderboardSortBy("GROSS")}
+                    className={cn(
+                      "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
+                      leaderboardSortBy === "GROSS"
+                        ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A] font-medium"
+                    )}
+                  >
+                    Gross
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeaderboardSortBy("NET")}
+                    className={cn(
+                      "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer",
+                      leaderboardSortBy === "NET"
+                        ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                        : "text-[#475569] hover:text-[#0F172A] font-medium"
+                    )}
+                  >
+                    Net
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1727,17 +1873,16 @@ function ViewTournamentPageInner() {
                 <SearchableSelect
                   value={leaderboardGenderFilter}
                   onValueChange={(v) => {
-                    setLeaderboardGenderFilter(v);
+                    setLeaderboardGenderFilter(v as "MALE" | "FEMALE");
                     setLeaderboardPage(1);
                   }}
                   options={[
-                    { value: "ALL", label: "All Genders" },
                     { value: "MALE", label: "Male" },
                     { value: "FEMALE", label: "Female" },
                   ]}
-                  className="min-w-[140px]"
+                  className="min-w-[130px]"
                   triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
-                  placeholder="All Genders"
+                  placeholder="Male"
                   searchable={false}
                 />
                 <SearchableSelect
@@ -1746,16 +1891,14 @@ function ViewTournamentPageInner() {
                     setLeaderboardCategoryFilter(v);
                     setLeaderboardPage(1);
                   }}
-                  options={[
-                    { value: "ALL", label: "All Divisions" },
-                    { value: "Category 1", label: "Category 1" },
-                    { value: "Category 2", label: "Category 2" },
-                    { value: "Category 3", label: "Category 3" },
-                    { value: "Category 4", label: "Category 4" },
-                    { value: "Category 5/6", label: "Category 5/6" },
-                    { value: "Professional", label: "Professional" },
-                    { value: "Open", label: "Open" },
-                  ]}
+                  options={(() => {
+                    const normalized = normalizeTournamentDivisions(selectedTournament?.divisions);
+                    const list = normalized.length > 0 ? normalized : [...GOLF_DIVISIONS];
+                    return [
+                      { value: "ALL", label: "All Divisions" },
+                      ...list.map((div) => ({ value: div, label: div })),
+                    ];
+                  })()}
                   className="min-w-[150px]"
                   triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                   placeholder="All Divisions"
@@ -1820,17 +1963,17 @@ function ViewTournamentPageInner() {
                     `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q);
                   if (!matchesSearch) return false;
                 }
-                if (leaderboardGenderFilter !== "ALL" && entry.user?.gender?.toUpperCase() !== leaderboardGenderFilter.toUpperCase()) return false;
-                if (leaderboardCategoryFilter !== "ALL" && getGolfCategory(entry.user.handicap) !== leaderboardCategoryFilter) return false;
-                return true;
-              });
+                  if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
+                  if (leaderboardCategoryFilter !== "ALL" && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                  return true;
+                });
 
               if (filteredData.length === 0 && !q) {
                 return (
                   <EmptyState
                     icon={Trophy}
                     title="No Leaderboard Data"
-                    description="No scores have been recorded for this tournament yet."
+                    description={`No ${leaderboardGenderFilter === "FEMALE" ? "female" : "male"} scores have been recorded for this tournament yet.`}
                   />
                 );
               }
@@ -1845,11 +1988,20 @@ function ViewTournamentPageInner() {
                 );
               }
 
+              const visibleRows = isAutoScrolling
+                ? filteredData
+                : filteredData.slice((leaderboardPage - 1) * leaderboardPerPage, leaderboardPage * leaderboardPerPage);
+
               return (
                 <div className="overflow-hidden">
-                  <div className="overflow-x-auto">
+                  <div
+                    ref={leaderboardScrollRef}
+                    onMouseEnter={() => { isHoveringLeaderboardRef.current = true; }}
+                    onMouseLeave={() => { isHoveringLeaderboardRef.current = false; }}
+                    className={cn("overflow-x-auto", isAutoScrolling && "max-h-[620px] overflow-y-auto")}
+                  >
                     <table className="w-full text-left border-collapse">
-                      <thead>
+                      <thead className={cn(isAutoScrolling && "sticky top-0 z-10")}>
                         <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
                           <th className="px-6 py-4 w-16 text-center">POS</th>
                           <th className="px-6 py-4">PLAYER</th>
@@ -1865,9 +2017,13 @@ function ViewTournamentPageInner() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                        {filteredData.slice((leaderboardPage - 1) * leaderboardPerPage, leaderboardPage * leaderboardPerPage).map((entry, index, array) => {
-                          const rank = (leaderboardPage - 1) * leaderboardPerPage + index + 1;
+                        {visibleRows.map((entry, index, array) => {
+                          const rank = isAutoScrolling ? index + 1 : (leaderboardPage - 1) * leaderboardPerPage + index + 1;
                           const isFirstMissedCut = entry.madeCut === false && (index === 0 || array[index - 1].madeCut !== false);
+                          const isProjectedMissedCut = Boolean(projectedCutInfo?.missedIds.has(entry.user.id));
+                          const isFirstProjectedMissedCut =
+                            isProjectedMissedCut &&
+                            (index === 0 || !projectedCutInfo?.missedIds.has(array[index - 1].user.id));
                           const initials = `${(entry.user.firstName || "").charAt(0)}${(entry.user.lastName || "").charAt(0)}`.toUpperCase() || "PL";
                           const displayTotal = leaderboardSortBy === "NET" ? entry.netStrokes : entry.grossStrokes;
                           return (
@@ -1879,6 +2035,20 @@ function ViewTournamentPageInner() {
                                       <div className="flex items-center gap-2 bg-white px-4 py-1.5 rounded-full shadow-2xs border border-rose-200">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" y1="4" x2="8.12" y2="15.88" /><line x1="14.47" y1="14.48" x2="20" y2="20" /><line x1="8.12" y1="8.12" x2="12" y2="12" /></svg>
                                         <span className="text-[11px] font-semibold text-rose-600 uppercase tracking-[0.14em]">Cut Line</span>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                              {!isFirstMissedCut && isFirstProjectedMissedCut && projectedCutInfo && (
+                                <tr>
+                                  <td colSpan={20} className="px-0 py-0 bg-amber-50/40">
+                                    <div className="flex items-center justify-center py-2.5 border-y-2 border-dashed border-amber-300">
+                                      <div className="flex items-center gap-2 bg-white px-4 py-1 rounded-full shadow-2xs border border-amber-200">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-600"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" y1="4" x2="8.12" y2="15.88" /><line x1="14.47" y1="14.48" x2="20" y2="20" /><line x1="8.12" y1="8.12" x2="12" y2="12" /></svg>
+                                        <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-[0.14em]">
+                                          Projected Cut Line · Top {projectedCutInfo.targetCount} &amp; Ties ({projectedCutInfo.thresholdScore})
+                                        </span>
                                       </div>
                                     </div>
                                   </td>
@@ -1923,7 +2093,7 @@ function ViewTournamentPageInner() {
                                     )}
                                     <div className="min-w-0">
                                       <div className="text-[15px] font-medium text-[#0F172A] truncate">
-                                        {entry.user.firstName} {entry.user.lastName}
+                                        {formatPlayerName(`${entry.user.firstName || ""} ${entry.user.lastName || ""}`.trim(), entry.user)}
                                       </div>
                                       <div className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">
                                         {entry.user.email}
@@ -1933,7 +2103,7 @@ function ViewTournamentPageInner() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                   <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100/90 text-[#475569] uppercase tracking-wide whitespace-nowrap">
-                                    {getGolfCategory(entry.user.handicap)}
+                                    {getGolfCategory(entry.user.handicap, entry.user)}
                                   </span>
                                 </td>
                                 {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => {
@@ -1990,6 +2160,8 @@ function ViewTournamentPageInner() {
                                     <span className="inline-block text-[11px] font-semibold bg-rose-50 text-rose-600 px-3 py-1 rounded-full uppercase tracking-wide">WD</span>
                                   ) : entry.madeCut === false ? (
                                     <span className="inline-block text-[11px] font-semibold bg-rose-50 text-rose-600 px-3 py-1 rounded-full uppercase tracking-wide whitespace-nowrap">MISSED CUT</span>
+                                  ) : isProjectedMissedCut ? (
+                                    <span className="inline-block text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 px-3 py-1 rounded-full uppercase tracking-wide whitespace-nowrap" title="Projected to miss cut">PROJ. MC</span>
                                   ) : (entry as any).isInactive || (entry as any).inactiveMins >= 60 || (entry as any).status === "INACTIVE" ? (
                                     <span className="inline-block text-[11px] font-semibold bg-amber-50 text-amber-700 px-3 py-1 rounded-full uppercase tracking-wide whitespace-nowrap" title="Player inactive for over 60 minutes">INACTIVE</span>
                                   ) : entry.grossStrokes > 0 ? (
@@ -2013,16 +2185,20 @@ function ViewTournamentPageInner() {
               );
             })()}
 
-            {(() => {
+            {!isAutoScrolling && (() => {
               const q = leaderboardSearch.trim().toLowerCase();
-              const filteredData = q
-                ? leaderboardData.filter(entry =>
-                  entry.user.firstName?.toLowerCase().includes(q) ||
-                  entry.user.lastName?.toLowerCase().includes(q) ||
-                  entry.user.email?.toLowerCase().includes(q) ||
-                  `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q)
-                )
-                : leaderboardData;
+              const filteredData = leaderboardData.filter(entry => {
+                if (q) {
+                  const matchesSearch = entry.user.firstName?.toLowerCase().includes(q) ||
+                    entry.user.lastName?.toLowerCase().includes(q) ||
+                    entry.user.email?.toLowerCase().includes(q) ||
+                    `${entry.user.firstName} ${entry.user.lastName}`.toLowerCase().includes(q);
+                  if (!matchesSearch) return false;
+                }
+                if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
+                if (leaderboardCategoryFilter !== "ALL" && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                return true;
+              });
 
               if (filteredData.length > 0) {
                 return (
@@ -2734,38 +2910,15 @@ function ViewTournamentPageInner() {
         </div>
       </Modal>
 
-      <Modal
+      <ApplyCutModal
         isOpen={showCutModal}
-        onClose={() => setShowCutModal(false)}
-        title="Apply Tournament Cut?"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setShowCutModal(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="rounded-lg font-normal px-8 text-white border bg-red-500 hover:bg-red-600 border-red-650/30"
-              onClick={() => {
-                setShowCutModal(false);
-                handleApplyCut();
-              }}
-              disabled={applyingCut}
-            >
-              {applyingCut ? "Applying..." : "Apply Cut"}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500 border border-red-100">
-            <AlertTriangle className="h-10 w-10" />
-          </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Apply Tournament Cut?</h4>
-          <p className="text-gray-500 max-w-sm">
-            Are you sure you want to apply the cut? This will <span className="font-normal text-gray-700 capitalize">permanently eliminate</span> players below the cut line from future groupings and <span className="font-normal text-gray-700 uppercase">cannot be easily undone</span>.
-          </p>
-        </div>
-      </Modal>
+        onClose={() => !applyingCut && setShowCutModal(false)}
+        tournament={selectedTournament}
+        leaderboardData={leaderboardData}
+        leaderboardSortBy={leaderboardSortBy}
+        applyingCut={applyingCut}
+        onConfirm={(cuts) => handleApplyCut(cuts)}
+      />
     </div>
   );
 }

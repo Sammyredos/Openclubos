@@ -239,15 +239,160 @@ export function getAvatarUrl(user?: {
   return `https://api.dicebear.com/7.x/initials/svg?seed=${seed}&backgroundColor=10b981`;
 }
 
-export function getGolfCategory(handicap: number | null | undefined): string {
-  if (handicap === null || handicap === undefined) return "Open";
-  if (handicap < 0) return "Professional";
-  if (handicap >= 0 && handicap <= 5) return "Category 1";
-  if (handicap >= 6 && handicap <= 12) return "Category 2";
-  if (handicap >= 13 && handicap <= 20) return "Category 3";
-  if (handicap >= 21 && handicap <= 28) return "Category 4";
-  if (handicap >= 29) return "Category 5/6";
-  return "Open";
+export function isProGolfer(
+  user?: { isPro?: boolean | null; classification?: string | null; handicap?: number | null } | object | null
+): boolean {
+  if (!user || typeof user !== "object") return false;
+  const u = user as { isPro?: boolean | null; classification?: string | null };
+  if (u.isPro === true) return true;
+  if (String(u.classification || "").toUpperCase() === "PROFESSIONAL") return true;
+  return false;
+}
+
+export function formatPlayerName(
+  name: string,
+  user?: { isPro?: boolean | null; classification?: string | null } | object | null
+): string {
+  const clean = (name || "").trim();
+  if (!clean) return "";
+  if (!isProGolfer(user)) return clean;
+  if (/^pro\.\s*/i.test(clean)) return clean;
+  return `PRO. ${clean}`;
+}
+
+export const GOLF_DIVISIONS = [
+  "PRO Tour",
+  "Amateur",
+  "Seniors",
+  "Veteran",
+  "Juniors",
+  "Guest",
+] as const;
+
+export function isProOnlyTournament(divisions?: string[] | string | null): boolean {
+  const list = Array.isArray(divisions)
+    ? divisions
+    : typeof divisions === "string"
+      ? divisions.split(/[&,]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+  const cleaned = list.map((d) => String(d).trim()).filter(Boolean);
+  if (cleaned.length === 0) return false;
+  return cleaned.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+}
+
+export function isAmateurOnlyTournament(divisions?: string[] | string | null): boolean {
+  const list = Array.isArray(divisions)
+    ? divisions
+    : typeof divisions === "string"
+      ? divisions.split(/[&,]/).map((s) => s.trim()).filter(Boolean)
+      : [];
+  const cleaned = list.map((d) => String(d).trim()).filter(Boolean);
+  if (cleaned.length === 0) return false;
+  // Exclude generic fallback labels when no divisions were explicitly configured
+  if (cleaned.length === 1 && /^(championship|grand final series)$/i.test(cleaned[0])) {
+    return false;
+  }
+  return !cleaned.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+}
+
+export function getPlayerAge(dob?: string | Date | null): number | null {
+  if (!dob) return null;
+  const birth = new Date(dob);
+  if (isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+}
+
+export function normalizeTournamentDivisions(divisions?: string[] | null): string[] {
+  if (!Array.isArray(divisions) || divisions.length === 0) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of divisions) {
+    const val = String(raw || "").trim();
+    if (!val) continue;
+    let normalized = val;
+    if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(val)) {
+      normalized = "PRO Tour";
+    } else if (/^(amateurs?|category\s*\d+(\s*\/\s*\d+)?|open)$/i.test(val)) {
+      normalized = "Amateur";
+    } else if (/^seniors?$/i.test(val)) {
+      normalized = "Seniors";
+    } else if (/^veterans?$/i.test(val)) {
+      normalized = "Veteran";
+    } else if (/^juniors?$/i.test(val)) {
+      normalized = "Juniors";
+    } else if (/^guests?$/i.test(val)) {
+      normalized = "Guest";
+    }
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(normalized);
+    }
+  }
+  return result;
+}
+
+export function matchesTournamentDivision(
+  entry: {
+    user?: {
+      isPro?: boolean | null;
+      classification?: string | null;
+      handicap?: number | null;
+      dob?: string | Date | null;
+      role?: string | null;
+    } | null;
+    isGuest?: boolean | null;
+    division?: string | null;
+  },
+  divisionFilter: string
+): boolean {
+  if (!divisionFilter || divisionFilter === "ALL") return true;
+  const div = divisionFilter.trim().toLowerCase();
+  const user = entry?.user;
+  const pro = isProGolfer(user);
+
+  if (div === "pro tour" || div === "professional" || div === "professionals") {
+    return pro;
+  }
+  if (div === "amateur" || div === "amateurs") {
+    return !pro;
+  }
+  if (div === "seniors" || div === "senior") {
+    if (entry.division && entry.division.toLowerCase() === div) return true;
+    const age = getPlayerAge(user?.dob);
+    return age !== null && age >= 55;
+  }
+  if (div === "veteran" || div === "veterans") {
+    if (entry.division && entry.division.toLowerCase() === div) return true;
+    const age = getPlayerAge(user?.dob);
+    return age !== null && age >= 65;
+  }
+  if (div === "juniors" || div === "junior") {
+    if (entry.division && entry.division.toLowerCase() === div) return true;
+    const age = getPlayerAge(user?.dob);
+    return age !== null && age < 18;
+  }
+  if (div === "guest" || div === "guests") {
+    if (entry.division && entry.division.toLowerCase() === div) return true;
+    return Boolean(entry.isGuest || String(user?.role || "").toUpperCase() === "GUEST");
+  }
+  return getGolfCategory(user?.handicap, user).toLowerCase() === div;
+}
+
+export function getGolfCategory(
+  handicap: number | null | undefined,
+  user?: { isPro?: boolean | null; classification?: string | null } | object | null
+): string {
+  if (isProGolfer(user)) return "PRO Tour";
+  if (handicap === null || handicap === undefined) return "Amateur";
+  if (handicap <= 5) return "Category 1";
+  if (handicap <= 12) return "Category 2";
+  if (handicap <= 20) return "Category 3";
+  if (handicap <= 28) return "Category 4";
+  return "Category 5/6";
 }
 
 export const CURRENCY_SYMBOLS: Record<string, string> = {

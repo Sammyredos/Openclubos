@@ -17,7 +17,7 @@ export function HeroSection() {
         <div className="inline-flex items-center gap-2 bg-[#F5FAF6] border border-[#E1EFE5] px-4 py-2 rounded-full mb-8 shadow-xs">
           <span className="flex h-2 w-2 rounded-full bg-[#009A60]" />
           <span className="text-xs font-bold text-[#009A60] tracking-wider uppercase">
-            Introducing Openclub OS 2.0
+            Introducing Openclub OS
           </span>
         </div>
 

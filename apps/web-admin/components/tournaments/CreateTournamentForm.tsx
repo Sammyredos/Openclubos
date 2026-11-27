@@ -16,7 +16,7 @@ import { TimePicker } from "@/components/ui/time-picker";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { incrementAIUsage } from "@/lib/api/auth";
 import { toast } from "sonner";
-import { cn, formatTitleCase, getCurrencySymbol } from "@/lib/utils";
+import { cn, formatTitleCase, getCurrencySymbol, GOLF_DIVISIONS, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import { useRouter, usePathname } from "next/navigation";
 import { getRandomCourseBanner } from "@/lib/tournament-banners";
 import { InformationCircleIcon, ExclamationTriangleIcon, ShieldCheckIcon } from "@heroicons/react/24/solid";
@@ -55,7 +55,7 @@ const STEPS = [
   "Format & Divisions",
   "Eligibility",
   "Payments",
-  "Grouping",
+  "Start Tee Times",
   "Publish",
 ];
 
@@ -114,7 +114,6 @@ const DEFAULT_FORM = {
   enableWaitlist: false,
   enableCut: false,
   cutAfterRound: "",
-  cutFormat: "" as "" | "NUMBER" | "PERCENTAGE",
   cutLine: "",
   requiresPayment: false,
   entryFee: "",
@@ -162,7 +161,7 @@ function validateStep(step: number, f: FormData, isMultiDay = false, originalSta
     if (!f.format) return "Tournament format is required.";
     if (!f.scoringType) return "Scoring type is required.";
     if (!f.holes || f.holes < 1) return "Number of holes is required and must be at least 1.";
-    if (f.divisions.length === 0) return "At least one division is required.";
+    if (!f.divisions || f.divisions.length === 0) return "Please select at least one division.";
   }
   if (step === 4) {
     if (f.maxPlayers && Number(f.maxPlayers) <= 0) return "Max total players must be greater than zero.";
@@ -175,12 +174,10 @@ function validateStep(step: number, f: FormData, isMultiDay = false, originalSta
     }
     if (f.enableCut) {
       if (!f.cutAfterRound || Number(f.cutAfterRound) <= 0) return "Cut Players after What Day is required and must be greater than 0.";
-      if (!f.cutFormat) return "Please select a cut method.";
       if (!f.cutLine || Number(f.cutLine) <= 0) {
-        return f.cutFormat === "PERCENTAGE" ? "Percentage to advance is required and must be greater than 0." : "Number of players to advance is required and must be greater than 0.";
+        return "Number of players to advance is required and must be greater than 0.";
       }
-      if (f.cutFormat === "PERCENTAGE" && Number(f.cutLine) > 100) return "Percentage cannot exceed 100.";
-      if (f.cutFormat === "NUMBER" && f.maxPlayers && Number(f.maxPlayers) > 0) {
+      if (f.maxPlayers && Number(f.maxPlayers) > 0) {
         const maxPlayersNum = Number(f.maxPlayers);
         const cutLineNum = Number(f.cutLine);
         if (maxPlayersNum > 1 ? cutLineNum >= maxPlayersNum : cutLineNum > maxPlayersNum) {
@@ -264,6 +261,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     onAction?: () => void;
   } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(Boolean(tournamentId));
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [nameCheckLoading, setNameCheckLoading] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -461,16 +459,22 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         .catch(() => { });
     }
 
-    getCourses()
+    if (tournamentId) {
+      setInitialLoading(true);
+    }
+
+    const coursesPromise = getCourses()
       .then((d: any) => {
         const arr = Array.isArray(d) ? d : d.items || [];
         setCourses(arr);
+        return arr;
+      })
+      .catch(() => []);
 
-        if (tournamentId) {
-          setLoading(true);
-          getTournament(tournamentId)
-            .then((t) => {
-              setOriginalStatus(t.status);
+    if (tournamentId) {
+      Promise.all([coursesPromise, getTournament(tournamentId)])
+        .then(([, t]) => {
+          setOriginalStatus(t.status);
 
               const loadedVenue = t.venue || "NG";
               let loadedLocation = t.location || "";
@@ -510,7 +514,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 format: t.format || "STROKE_PLAY",
                 scoringType: t.scoringType || "GROSS",
                 holes: t.holes || 18,
-                divisions: t.divisions || [],
+                divisions: normalizeTournamentDivisions(t.divisions || []),
                 allowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
                 allowGuests: t.allowGuests ?? false,
                 allowExternalPlayers: t.allowExternalPlayers ?? false,
@@ -522,7 +526,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 enableWaitlist: t.enableWaitlist ?? false,
                 enableCut: t.enableCut ?? false,
                 cutAfterRound: t.cutAfterRound != null ? String(t.cutAfterRound) : "",
-                cutFormat: (t.cutLine && t.cutLine < 0) ? "PERCENTAGE" : "NUMBER",
                 cutLine: t.cutLine != null ? String(Math.abs(t.cutLine)) : "",
                 requiresPayment: Boolean(t.entryFee && Number(t.entryFee) > 0),
                 entryFee: t.entryFee != null && Number(t.entryFee) > 0 ? String(t.entryFee) : "",
@@ -541,18 +544,18 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 genderRestriction: t.genderRestriction || "MIXED",
               });
               if (t.endDate) setIsMultiDay(true);
-            })
-            .catch(() => { })
-            .finally(() => setLoading(false));
-        } else {
-          let orgId = "";
-          if (typeof window !== "undefined") {
-            orgId = new URLSearchParams(window.location.search).get("organizerId") || "";
-          }
-          setFormData({ ...DEFAULT_FORM, clubId: user?.role === "CLUB_ADMIN" ? (user.clubId || user.club?.id || "") : orgId });
+        })
+        .catch(() => { })
+        .finally(() => setInitialLoading(false));
+    } else {
+      coursesPromise.then(() => {
+        let orgId = "";
+        if (typeof window !== "undefined") {
+          orgId = new URLSearchParams(window.location.search).get("organizerId") || "";
         }
-      })
-      .catch(() => { });
+        setFormData({ ...DEFAULT_FORM, clubId: user?.role === "CLUB_ADMIN" ? (user.clubId || user.club?.id || "") : orgId });
+      });
+    }
   }, [tournamentId]);
 
   useEffect(() => {
@@ -632,7 +635,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
       if (
         f.enableCut &&
-        f.cutFormat === "NUMBER" &&
         f.maxPlayers &&
         Number(f.maxPlayers) > 0 &&
         f.cutLine &&
@@ -871,7 +873,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         enableWaitlist: f.enableWaitlist,
         enableCut: f.enableCut,
         cutAfterRound: f.enableCut && f.cutAfterRound !== "" ? Number(f.cutAfterRound) : null,
-        cutLine: f.enableCut && f.cutLine !== "" ? (f.cutFormat === "PERCENTAGE" ? -Number(f.cutLine) : Number(f.cutLine)) : null,
+        cutLine: f.enableCut && f.cutLine !== "" ? Math.abs(Number(f.cutLine)) : null,
         requiresPayment: Boolean(f.entryFee && Number(f.entryFee) > 0),
         entryFee: f.entryFee && Number(f.entryFee) > 0 ? Number(f.entryFee) : null,
         currency: f.currency ? f.currency.toUpperCase() : "NGN",
@@ -1431,87 +1433,57 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               <hr className="border-t border-[#E1EFE5]" />
 
               {/* ── Divisions ── */}
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div>
                   <h4 className="text-[16px] font-semibold text-[#0F172A]">
                     Divisions <span className="text-red-500">*</span>
                   </h4>
-                  <p className="text-[14px] font-normal text-[#64748B]">Select common divisions or type a custom one.</p>
+                  <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
+                    Select the golfing divisions competing in this tournament. All handicap categories (Category 1 – 5/6) are classed under <span className="font-medium text-[#0F172A]">Amateur</span>. Only selected divisions will appear on the leaderboard filter.
+                  </p>
                 </div>
+
                 <div className="flex flex-wrap gap-2">
-                  {["Men", "Ladies", "Juniors", "Seniors", "Professionals", "Amateurs", "Mixed"].map((preset) => {
-                    const selected = formData.divisions.includes(preset);
+                  {GOLF_DIVISIONS.map((div) => {
+                    const selected = formData.divisions.includes(div);
                     return (
                       <button
-                        key={preset}
+                        key={div}
                         type="button"
                         onClick={() => {
-                          if (selected) {
-                            set("divisions", formData.divisions.filter((d) => d !== preset));
-                          } else {
-                            set("divisions", [...formData.divisions, preset]);
-                          }
+                          set(
+                            "divisions",
+                            selected
+                              ? formData.divisions.filter((d) => d !== div)
+                              : [...formData.divisions, div]
+                          );
                         }}
                         className={cn(
-                          "px-3.5 py-1.5 rounded-full text-[14px] font-medium border transition-all cursor-pointer",
+                          "px-4 py-2 rounded-full text-[13px] font-medium border transition-all cursor-pointer flex items-center gap-1.5",
                           selected
-                            ? "bg-[#009A60] text-white border-[#009A60]"
-                            : "bg-white text-[#475569] border-[#E1EFE5] hover:border-emerald-300"
+                            ? "bg-[#E8F5ED] border-[#009A60] text-[#009A60] font-semibold shadow-2xs"
+                            : "bg-white border-[#E1EFE5] text-[#475569] hover:border-[#009A60]/50 hover:text-[#0F172A]"
                         )}
                       >
-                        {selected ? "✓ " : ""}
-                        {preset}
+                        <span>{div}</span>
+                        {selected && <X className="w-3.5 h-3.5 text-[#009A60]" />}
                       </button>
                     );
                   })}
                 </div>
-                <div className="flex gap-2 pt-1">
-                  <Input
-                    placeholder="Add custom division..."
-                    className="flex-1"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        const val = (e.target as HTMLInputElement).value.trim();
-                        if (val && !formData.divisions.includes(val)) {
-                          set("divisions", [...formData.divisions, val]);
-                        }
-                        (e.target as HTMLInputElement).value = "";
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="px-5 h-11 bg-white hover:bg-[#E8F5ED] border border-[#E1EFE5] text-[#334155] hover:text-[#009A60] text-[14px] font-medium rounded-xl transition-colors whitespace-nowrap shadow-xs cursor-pointer"
-                    onClick={(e) => {
-                      const input = e.currentTarget.previousElementSibling as HTMLInputElement;
-                      const val = input.value.trim();
-                      if (val && !formData.divisions.includes(val)) {
-                        set("divisions", [...formData.divisions, val]);
-                        input.value = "";
-                      }
-                    }}
-                  >
-                    Add
-                  </button>
-                </div>
-                {formData.divisions.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {formData.divisions.map((d) => (
-                      <span
-                        key={d}
-                        className="flex items-center gap-1.5 text-[14px] font-normal bg-[#E8F5ED] text-[#009A60] px-3.5 py-1 rounded-full border border-emerald-200"
-                      >
-                        {d}
-                        <button
-                          type="button"
-                          onClick={() => set("divisions", formData.divisions.filter((x) => x !== d))}
-                          className="w-4 h-4 rounded-full bg-emerald-200 hover:bg-emerald-300 flex items-center justify-center text-[#009A60] transition-colors leading-none cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
+
+                {formData.divisions.length === 0 && showValidation && (
+                  <p className="text-[12px] font-medium text-rose-500">
+                    Please select at least one division.
+                  </p>
+                )}
+
+                {isProOnlyTournament(formData.divisions) && (
+                  <div className="flex items-start gap-2.5 rounded-xl bg-[#F5FAF6] border border-[#E1EFE5] px-4 py-3 text-[13px] text-[#334155]">
+                    <ShieldCheckIcon className="w-4.5 h-4.5 text-[#009A60] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="font-semibold text-[#0F172A]">PRO Tour Event:</strong> Verified Professionals and eligible Amateurs (controlled via Handicap Restrictions &amp; Visibility) can register. Under R&amp;A/USGA rules, Amateur entrants compete for trophy/Low Amateur honours and do not receive cash prize money.
+                    </span>
                   </div>
                 )}
               </div>
@@ -1758,49 +1730,29 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       </Field>
                       <Field label="Cut Method" required>
                         <SearchableSelect
-                          value={formData.cutFormat}
-                          onValueChange={(v) => {
-                            set("cutFormat", v);
-                            set("cutLine", ""); // reset value on type change
-                          }}
-                          options={[
-                            { value: "NUMBER", label: "Exact Number" },
-                            { value: "PERCENTAGE", label: "Percentage (%)" }
-                          ]}
+                          value="NUMBER"
+                          onValueChange={() => {}}
+                          options={[{ value: "NUMBER", label: "Exact Number" }]}
+                          searchable={false}
                           className="w-full"
                         />
                       </Field>
                     </div>
-                    {formData.cutFormat && (
-                      <div className="mt-4 animate-in slide-in-from-top-2 fade-in duration-200">
-                        <Field label={formData.cutFormat === "PERCENTAGE" ? "Percentage to Advance (%)" : "Number of Players to Advance"} required>
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              value={formData.cutLine}
-                              onChange={(e) => set("cutLine", e.target.value)}
-                              placeholder={formData.cutFormat === "PERCENTAGE" ? "e.g. 20" : "e.g. 30"}
-                              min="1"
-                              max={formData.cutFormat === "PERCENTAGE" ? "100" : undefined}
-                              className={cn(formData.cutFormat === "PERCENTAGE" ? "pr-8" : "")}
-                            />
-                            {formData.cutFormat === "PERCENTAGE" && (
-                              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                                <span className="text-[#64748B] text-[14px] font-normal">%</span>
-                              </div>
-                            )}
-                          </div>
-                        </Field>
-                      </div>
-                    )}
-                    {formData.cutFormat && (
-                      <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5 animate-in fade-in">
-                        <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                        {formData.cutFormat === "PERCENTAGE"
-                          ? "The specified percentage of the total active players will advance to the next day."
-                          : "Players below this exact rank will miss the cut and be excluded from future Tee-Offs."}
-                      </p>
-                    )}
+                    <div className="mt-4 animate-in slide-in-from-top-2 fade-in duration-200">
+                      <Field label="Number of Players to Advance" required>
+                        <Input
+                          type="number"
+                          value={formData.cutLine}
+                          onChange={(e) => set("cutLine", e.target.value)}
+                          placeholder="e.g. 30"
+                          min="1"
+                        />
+                      </Field>
+                    </div>
+                    <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5 animate-in fade-in">
+                      <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                      Players below this exact rank (plus ties at the cut line) will miss the cut and be excluded from future rounds.
+                    </p>
                   </div>
                 )}
               </div>
@@ -2222,15 +2174,39 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         {/* Right Column - Active Step Content */}
         <div className="flex-1 min-w-0 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
           <div className="min-h-[400px] flex-1">
-            {loading ? (
-              <div className="space-y-6 bg-background border border-[#E1EFE5] rounded-xl p-6 animate-pulse">
-                <div className="h-5 w-32 bg-gray-100 rounded-lg" />
-                <div className="h-12 w-full bg-background rounded-xl" />
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="h-12 w-full bg-background rounded-xl" />
-                  <div className="h-12 w-full bg-background rounded-xl" />
+            {initialLoading || loading ? (
+              <div className="animate-pulse">
+                <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#E1EFE5]" />
+                  <div className="space-y-2">
+                    <div className="h-4 w-44 rounded-lg bg-[#E1EFE5]" />
+                    <div className="h-3 w-72 rounded-md bg-[#EDF4EF]" />
+                  </div>
                 </div>
-                <div className="h-32 w-full bg-background rounded-xl" />
+                <div className="p-6 space-y-6">
+                  <div className="space-y-2.5">
+                    <div className="h-3 w-36 rounded bg-[#E8EFEA]" />
+                    <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                    <div className="h-3 w-64 rounded bg-[#F1F6F3]" />
+                  </div>
+                  <div className="border-t border-[#E1EFE5] pt-6 space-y-4">
+                    <div className="h-4 w-40 rounded bg-[#E1EFE5]" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <div className="h-3 w-24 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="h-3 w-28 rounded bg-[#E8EFEA]" />
+                        <div className="h-11 w-full rounded-xl bg-[#EEF4F0]" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="border-t border-[#E1EFE5] pt-6 space-y-2.5">
+                    <div className="h-3 w-32 rounded bg-[#E8EFEA]" />
+                    <div className="h-28 w-full rounded-xl bg-[#EEF4F0]" />
+                  </div>
+                </div>
               </div>
             ) : (
               renderStepContent()

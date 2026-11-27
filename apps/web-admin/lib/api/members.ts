@@ -34,6 +34,9 @@ export interface AdminUser {
   role: 'SUPER_ADMIN' | 'CLUB_ADMIN' | 'PLAYER' | 'MARKER' | 'MANAGER';
   status: 'ACTIVE' | 'EXPIRED' | 'SUSPENDED' | 'PENDING';
   handicap?: number | null;
+  classification?: 'BEGINNER' | 'AMATEUR' | 'PROFESSIONAL' | null;
+  isPro?: boolean | null;
+  proTourId?: string | null;
   clubId?: string | null;
   managerScope?: string | null;
   club?: { id: string; name: string; logo?: string | null; address?: string | null; state?: string | null; city?: string | null } | null;

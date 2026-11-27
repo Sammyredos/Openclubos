@@ -21,9 +21,12 @@ model User {
   deletedAt    DateTime?
   profilePhoto String?
   phone        String?
-  status       MemberStatus @default(ACTIVE)
-  handicap     Float        @default(0.0)
-  dob          String?
+  status         MemberStatus         @default(ACTIVE)
+  handicap       Float                @default(0.0)
+  classification PlayerClassification @default(AMATEUR)
+  isPro          Boolean              @default(false)
+  proTourId      String?
+  dob            String?
   gender       Gender?
   state        String?
   city         String?
@@ -82,6 +85,12 @@ enum MemberStatus {
   EXPIRED
   SUSPENDED
   PENDING
+}
+
+enum PlayerClassification {
+  BEGINNER
+  AMATEUR
+  PROFESSIONAL
 }
 
 enum UserRole {
@@ -260,9 +269,10 @@ model Tournament {
   genderRestriction      GenderRestriction @default(MIXED)
 
   // Cut Rules
-  enableCut     Boolean @default(false)
-  cutAfterRound Int?
-  cutLine       Int?
+  enableCut        Boolean @default(false)
+  cutAfterRound    Int?
+  cutLine          Int?
+  divisionCutLines Json?
 
   // Step 5: Player Limits
   maxPlayers         Int?

@@ -68,6 +68,7 @@ export type UpdateTournamentPayload = {
   enableCut?: boolean;
   cutAfterRound?: number | null;
   cutLine?: number | null;
+  divisionCutLines?: Record<string, number> | null;
   requiresPayment?: boolean;
   entryFee?: number | null;
   currency?: string | null;
@@ -193,9 +194,24 @@ export async function deleteTournament(id: string) {
   return text ? JSON.parse(text) : null;
 }
 
-export async function applyCut(id: string) {
+export interface DivisionCutRule {
+  division: string;
+  gender: 'MALE' | 'FEMALE' | 'ALL';
+  cutLine: number;
+}
+
+export async function applyCut(
+  id: string,
+  payload?: { cuts?: DivisionCutRule[] }
+) {
   const res = await authedFetch(`/tournaments/${id}/apply-cut`, {
     method: 'POST',
+    ...(payload
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      : {}),
   });
   if (!res.ok) {
     await handleAuthFailure(res);

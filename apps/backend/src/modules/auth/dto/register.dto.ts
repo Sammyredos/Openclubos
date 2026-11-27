@@ -77,6 +77,10 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  proTourId?: string;
+
+  @IsOptional()
+  @IsString()
   clientPlatform?: string;
 
   @IsOptional()

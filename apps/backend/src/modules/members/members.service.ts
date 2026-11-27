@@ -942,6 +942,15 @@ export class MembersService {
       data.managerScope = null;
     }
 
+    if (data.classification !== undefined) {
+      data.isPro = data.classification === 'PROFESSIONAL';
+    } else if (typeof data.isPro === 'boolean') {
+      data.classification = data.isPro ? 'PROFESSIONAL' : 'AMATEUR';
+    }
+    if (data.proTourId === '') {
+      data.proTourId = null;
+    }
+
     if (
       nextRole === UserRole.CLUB_ADMIN &&
       (updateMemberDto.managerScope === '' ||

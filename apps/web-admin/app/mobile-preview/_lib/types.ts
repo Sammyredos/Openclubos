@@ -26,6 +26,7 @@ export interface RealTournament {
   isFeatured?: boolean;
   bannerUrl?: string | null;
   divisions?: string;
+  rawDivisions?: string[];
   gender?: string;
   genderRestriction?: string;
   visibility?: string;
@@ -80,6 +81,8 @@ export interface LeaderboardPlayer {
   email?: string;
   thru?: number;
   roundStarted?: boolean;
+  isPro?: boolean;
+  classification?: string;
 }
 
 export interface AuthenticatedPlayer {
