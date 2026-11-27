@@ -11772,11 +11772,10 @@ export default function MobilePreviewPage() {
                       {/* Join Tournament Pill Button / Registered / Waitlisted / Closed / Ineligible State */}
                       {isUserRegistered ? (
                         <div
-                          className={`flex-1 h-13 rounded-full px-4 border font-semibold text-[13px] flex items-center justify-between gap-2 ${
-                            isUserWaitlisted
+                          className={`flex-1 h-13 rounded-full px-4 border font-semibold text-[13px] flex items-center justify-between gap-2 ${isUserWaitlisted
                               ? "bg-sky-50 border-sky-200 text-sky-700"
                               : "bg-[#EAF7EE] border-[#C6F0DB] text-[#009A60]"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
                             {isUserWaitlisted ? (
@@ -11793,11 +11792,10 @@ export default function MobilePreviewPage() {
                                 navigator.clipboard?.writeText(displayRegCode);
                                 showToast(`Registration ID ${displayRegCode} copied`, "success", "COPIED");
                               }}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
-                                isUserWaitlisted
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${isUserWaitlisted
                                   ? "bg-white/90 text-sky-800 hover:bg-white border border-sky-200/80"
                                   : "bg-white/90 text-[#0F172A] hover:bg-white border border-[#C6F0DB]"
-                              }`}
+                                }`}
                               title="Copy Registration ID"
                             >
                               <span className="tracking-tight">{displayRegCode}</span>

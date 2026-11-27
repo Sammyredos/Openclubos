@@ -115,7 +115,7 @@ export default function SuperAdminNotificationsPage() {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) liveItems = parsed;
         }
-      } catch {}
+      } catch { }
       const combinedMap = new Map<string, AppNotification>();
       liveItems.forEach((item) => combinedMap.set(item.id, item));
       listRes.items.forEach((item) => combinedMap.set(item.id, item));
@@ -125,7 +125,7 @@ export default function SuperAdminNotificationsPage() {
       // Auto mark as read once notification page has been opened
       const hasUnread = allItems.some((n) => !n.isRead);
       if (hasUnread) {
-        markAllNotificationsAsRead().catch(() => {});
+        markAllNotificationsAsRead().catch(() => { });
         try {
           const raw = localStorage.getItem("openclub_live_admin_notifications");
           if (raw) {
@@ -135,7 +135,7 @@ export default function SuperAdminNotificationsPage() {
               localStorage.setItem("openclub_live_admin_notifications", JSON.stringify(updated));
             }
           }
-        } catch {}
+        } catch { }
         const markedReadItems = allItems.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() }));
         setNotifications(markedReadItems);
         setUnreadCount(0);
@@ -171,7 +171,7 @@ export default function SuperAdminNotificationsPage() {
     if (unreadCount === 0 || isMarkingAll) return;
     setIsMarkingAll(true);
     try {
-      await markAllNotificationsAsRead().catch(() => {});
+      await markAllNotificationsAsRead().catch(() => { });
       try {
         const raw = localStorage.getItem("openclub_live_admin_notifications");
         if (raw) {
@@ -181,7 +181,7 @@ export default function SuperAdminNotificationsPage() {
             localStorage.setItem("openclub_live_admin_notifications", JSON.stringify(updated));
           }
         }
-      } catch {}
+      } catch { }
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() }))
       );
@@ -586,15 +586,15 @@ export default function SuperAdminNotificationsPage() {
                             notif.type === "WITHDRAWAL_APPROVED" ||
                             notif.type === "WITHDRAWAL_REJECTED" ||
                             notif.type === "TOURNAMENT_UPDATE") && (
-                            <button
-                              type="button"
-                              onClick={() => handleActionClick(notif)}
-                              className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white transition-colors text-[14px] font-medium cursor-pointer shadow-md shadow-[#009A60]/20"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>View</span>
-                            </button>
-                          )}
+                              <button
+                                type="button"
+                                onClick={() => handleActionClick(notif)}
+                                className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white transition-colors text-[14px] font-medium cursor-pointer shadow-md shadow-[#009A60]/20"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View</span>
+                              </button>
+                            )}
 
                           {!notif.isRead && (
                             <button
