@@ -49,5 +49,24 @@ void main() {
       expect(formatDateWithOrdinal('TBD'), 'TBD');
       expect(formatDateWithOrdinal(null), '');
     });
+
+    test('formatHandicap formats WHS Handicap Index to 1 decimal place', () {
+      expect(formatHandicap(12), '12.0');
+      expect(formatHandicap('12.00'), '12.0');
+      expect(formatHandicap(14.4), '14.4');
+      expect(formatHandicap(0), '0.0');
+      expect(formatHandicap('0.00'), '0.0');
+      expect(formatHandicap('+2.4'), '+2.4');
+      expect(formatHandicap(-1.5), '+1.5');
+      expect(formatHandicap(null), '0.0');
+      expect(formatHandicap(null, fallback: '36.0'), '36.0');
+    });
+
+    test('formatPlayerName prepends PRO. prefix for professional golfers', () {
+      expect(formatPlayerName('Bofik Nigeria', {'isPro': true}), 'PRO. Bofik Nigeria');
+      expect(formatPlayerName('Bofik Nigeria', {'classification': 'PROFESSIONAL'}), 'PRO. Bofik Nigeria');
+      expect(formatPlayerName('PRO. Bofik Nigeria', {'isPro': true}), 'PRO. Bofik Nigeria');
+      expect(formatPlayerName('Jane Doe', {'classification': 'AMATEUR', 'isPro': false}), 'Jane Doe');
+    });
   });
 }

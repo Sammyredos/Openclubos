@@ -64,12 +64,13 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, getGolfCategory, formatTitleCase, formatPlayerName, GOLF_DIVISIONS, matchesTournamentDivision, normalizeTournamentDivisions } from "@/lib/utils";
+import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTitleCase, formatPlayerName, GOLF_DIVISIONS, matchesTournamentDivision, normalizeTournamentDivisions, compareGolfCountback, computeLeaderboardPositions } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
 import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
+import { PlayerScorecardModal, type ScorecardPlayerEntry } from "@/components/tournaments/PlayerScorecardModal";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlayerActionDropdown } from "@/components/player-action-dropdown";
@@ -624,18 +625,26 @@ function ViewTournamentPageInner() {
 
   const [applyingCut, setApplyingCut] = useState(false);
   const [showCutModal, setShowCutModal] = useState(false);
+  const [selectedScorecardPlayer, setSelectedScorecardPlayer] = useState<ScorecardPlayerEntry | null>(null);
   const handleApplyCut = async (cuts?: { division: string; gender: 'MALE' | 'FEMALE' | 'ALL'; cutLine: number }[]) => {
     if (!tournamentId) return;
     try {
       setApplyingCut(true);
       const res = await applyCut(tournamentId, cuts && cuts.length > 0 ? { cuts } : undefined);
-      if (res?.divisionCutLines) {
+      if (res?.divisionCutLines || res?.cutLine) {
         setSelectedTournament((prev) =>
-          prev ? { ...prev, divisionCutLines: res.divisionCutLines } : prev
+          prev
+            ? {
+                ...prev,
+                divisionCutLines: res?.divisionCutLines ?? prev.divisionCutLines,
+                cutLine: typeof res?.cutLine === "number" ? res.cutLine : prev.cutLine,
+              }
+            : prev
         );
       }
       setShowCutModal(false);
       toast.success(res?.message || "Cut applied successfully");
+      broadcastAdminEvent("tournaments-changed");
       await loadLeaderboardData(); // Reload data to show MC status
     } catch (err: any) {
       toast.error(err.message || "Failed to apply cut");
@@ -683,6 +692,8 @@ function ViewTournamentPageInner() {
             madeCut: reg.madeCut,
             registrationId: reg.id,
             rounds: {}, // Track gross score per round
+            roundHoles: {} as Record<number, number>, // Track holes played per round
+            holeScores: [] as { round: number; holeNumber: number; par: number; strokes: number; points?: number }[],
             holeCounts: {}, // Track how many times each hole was played
           };
         }
@@ -702,9 +713,6 @@ function ViewTournamentPageInner() {
         p.holeCounts[holeKey] = (p.holeCounts[holeKey] || 0) + 1;
         const roundNum = p.holeCounts[holeKey];
 
-        // Filter by selected day if not "all"
-
-
         p.grossStrokes += s.strokes || 0;
         p.toPar += (s.strokes - (s.hole?.par || 4));
         p.points += s.points || 0;
@@ -712,8 +720,16 @@ function ViewTournamentPageInner() {
         // Track holes completed uniquely by round and hole
         p.holesCompleted.add(`${roundNum}-${s.holeId}`);
 
-        // Track per round score
+        // Track per round score & hole count
         p.rounds[roundNum] = (p.rounds[roundNum] || 0) + (s.strokes || 0);
+        p.roundHoles[roundNum] = (p.roundHoles[roundNum] || 0) + 1;
+        p.holeScores.push({
+          round: roundNum,
+          holeNumber: s.hole?.number || p.roundHoles[roundNum],
+          par: s.hole?.par || 4,
+          strokes: s.strokes || 0,
+          points: s.points || 0,
+        });
       });
 
       const leaderboard = Object.values(playersMap)
@@ -722,6 +738,9 @@ function ViewTournamentPageInner() {
           const handicapIndex = p.user?.handicap || 0;
           const extra = p.extraStrokes || 0;
           const holesPlayed = p.holesCompleted.size;
+          const roundNums = Object.keys(p.roundHoles).map(Number).filter((n) => !isNaN(n));
+          const latestRound = roundNums.length > 0 ? Math.max(...roundNums) : 0;
+          const currentRoundHoles = latestRound > 0 ? (p.roundHoles[latestRound] || 0) : 0;
 
           // In golf, Playing Handicap is rounded to the nearest integer.
           // For multi-round tournaments, the handicap is scaled based on holes played (e.g., 2x for 36 holes).
@@ -741,6 +760,10 @@ function ViewTournamentPageInner() {
             grossStrokes: gross, // Update with penalty included
             toPar: leaderboardSortBy === "NET" ? netToPar : grossToPar, // Update dynamically
             holesCount: p.holesCompleted.size,
+            currentRoundHoles,
+            latestRound,
+            roundScores: p.rounds,
+            holeScores: p.holeScores,
             netStrokes: net,
           };
         })
@@ -759,9 +782,17 @@ function ViewTournamentPageInner() {
           if (a.grossStrokes === 0 && b.grossStrokes === 0) return 0;
 
           if (leaderboardSortBy === "NET") {
-            return a.netStrokes - b.netStrokes || a.grossStrokes - b.grossStrokes;
+            return (
+              a.netStrokes - b.netStrokes ||
+              a.toPar - b.toPar ||
+              compareGolfCountback(a, b, "NET")
+            );
           } else {
-            return a.toPar - b.toPar || a.grossStrokes - b.grossStrokes || a.netStrokes - b.netStrokes;
+            return (
+              a.toPar - b.toPar ||
+              a.grossStrokes - b.grossStrokes ||
+              compareGolfCountback(a, b, "GROSS")
+            );
           }
         });
 
@@ -874,8 +905,13 @@ function ViewTournamentPageInner() {
 
   useEffect(() => {
     const unsubscribe = subscribeAdminEvents((event) => {
-      if (event.type === "users-changed") {
+      if (
+        event.type === "users-changed" ||
+        event.type === "tournaments-changed" ||
+        event.type === "registrations-changed"
+      ) {
         reloadSingleTournament();
+        loadLeaderboardData();
         if (activeTab === "players") {
           setRegistrationsInitialized(false);
         } else if (activeTab === "groupings") {
@@ -2045,9 +2081,11 @@ function ViewTournamentPageInner() {
                   );
                 }
 
+                const allPositions = computeLeaderboardPositions(filteredData, leaderboardSortBy);
+                const pageOffset = isAutoScrolling ? 0 : (leaderboardPage - 1) * leaderboardPerPage;
                 const visibleRows = isAutoScrolling
                   ? filteredData
-                  : filteredData.slice((leaderboardPage - 1) * leaderboardPerPage, leaderboardPage * leaderboardPerPage);
+                  : filteredData.slice(pageOffset, leaderboardPage * leaderboardPerPage);
 
                 return (
                   <div className="overflow-hidden">
@@ -2066,7 +2104,7 @@ function ViewTournamentPageInner() {
                             {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => (
                               <th key={`h-r${i}`} className="px-4 py-4 text-center">R{i + 1}</th>
                             ))}
-                            <th className="px-4 py-4 text-center">HOLES</th>
+                            <th className="px-4 py-4 text-center">THRU</th>
                             <th className="px-4 py-4 text-center">{leaderboardSortBy === "NET" ? "TOTAL NET" : "TOTAL GROSS"}</th>
                             <th className="px-4 py-4 text-center">HCP</th>
                             <th className="px-4 py-4 text-center">TO PAR</th>
@@ -2075,7 +2113,8 @@ function ViewTournamentPageInner() {
                         </thead>
                         <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
                           {visibleRows.map((entry, index, array) => {
-                            const rank = isAutoScrolling ? index + 1 : (leaderboardPage - 1) * leaderboardPerPage + index + 1;
+                            const posInfo = allPositions[pageOffset + index] || { rankNum: pageOffset + index + 1, isTied: false, label: String(pageOffset + index + 1) };
+                            const rank = posInfo.rankNum ?? (pageOffset + index + 1);
                             const isFirstMissedCut = entry.madeCut === false && (index === 0 || array[index - 1].madeCut !== false);
                             const isProjectedMissedCut = Boolean(projectedCutInfo?.missedIds.has(entry.user.id));
                             const isFirstProjectedMissedCut =
@@ -2111,25 +2150,51 @@ function ViewTournamentPageInner() {
                                     </td>
                                   </tr>
                                 )}
-                                <tr className="hover:bg-[#F8FBF9] transition-colors group">
+                                <tr
+                                  onClick={() => setSelectedScorecardPlayer({ ...entry, rank })}
+                                  className="hover:bg-[#F8FBF9] transition-colors group cursor-pointer"
+                                  title="Click to view player scorecard"
+                                >
                                   <td className="px-6 py-4 text-center">
                                     <div className="flex items-center justify-center">
                                       {entry.status === "DISQUALIFIED" ? (
                                         <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg uppercase">DQ</span>
-                                      ) : rank === 1 ? (
-                                        <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center mx-auto">
-                                          <Trophy className="w-4 h-4 text-amber-500" />
+                                      ) : entry.madeCut === false ? (
+                                        <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg uppercase">MC</span>
+                                      ) : posInfo.rankNum === 1 ? (
+                                        <div
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold text-[13px]"
+                                          title={posInfo.isTied ? "Tied for 1st (ordered by USGA/R&A countback)" : "1st Place"}
+                                        >
+                                          <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                          <span>{posInfo.label}</span>
                                         </div>
-                                      ) : rank === 2 ? (
-                                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center mx-auto">
-                                          <Medal className="w-4 h-4 text-slate-500" />
+                                      ) : posInfo.rankNum === 2 ? (
+                                        <div
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[13px]"
+                                          title={posInfo.isTied ? "Tied for 2nd (ordered by USGA/R&A countback)" : "2nd Place"}
+                                        >
+                                          <Medal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                          <span>{posInfo.label}</span>
                                         </div>
-                                      ) : rank === 3 ? (
-                                        <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center mx-auto">
-                                          <Medal className="w-4 h-4 text-orange-500" />
+                                      ) : posInfo.rankNum === 3 ? (
+                                        <div
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 font-semibold text-[13px]"
+                                          title={posInfo.isTied ? "Tied for 3rd (ordered by USGA/R&A countback)" : "3rd Place"}
+                                        >
+                                          <Medal className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                                          <span>{posInfo.label}</span>
                                         </div>
                                       ) : (
-                                        <span className="text-[14px] font-medium text-[#64748B]">{rank}</span>
+                                        <span
+                                          className={cn(
+                                            "text-[14px]",
+                                            posInfo.isTied ? "font-semibold text-[#0F172A]" : "font-medium text-[#64748B]"
+                                          )}
+                                          title={posInfo.isTied ? `Tied for ${posInfo.rankNum} (ordered by USGA/R&A countback)` : undefined}
+                                        >
+                                          {posInfo.label}
+                                        </span>
                                       )}
                                     </div>
                                   </td>
@@ -2149,8 +2214,13 @@ function ViewTournamentPageInner() {
                                         </div>
                                       )}
                                       <div className="min-w-0">
-                                        <div className="text-[15px] font-medium text-[#0F172A] truncate">
-                                          {entry.user.firstName} {entry.user.lastName}
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-[15px] font-medium text-[#0F172A] group-hover:text-[#009A60] transition-colors truncate">
+                                            {formatPlayerName(`${entry.user.firstName || ""} ${entry.user.lastName || ""}`.trim(), entry.user)}
+                                          </span>
+                                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-medium text-[#009A60] bg-[#E8F5ED]/75 group-hover:bg-[#009A60] group-hover:text-white transition-colors shrink-0">
+                                            Scorecard ›
+                                          </span>
                                         </div>
                                         <div className="text-[12px] text-[#94A3B8] font-normal truncate mt-0.5">
                                           {entry.user.email}
@@ -2183,9 +2253,27 @@ function ViewTournamentPageInner() {
                                     );
                                   })}
                                   <td className="px-4 py-4 text-center">
-                                    <span className="text-[14px] font-normal text-[#0F172A]">
-                                      {entry.grossStrokes > 0 ? entry.holesCount : "—"}
-                                    </span>
+                                    {(() => {
+                                      const roundHoles = entry.currentRoundHoles ?? (entry.holesCount > 0 ? (entry.holesCount % 18 || 18) : 0);
+                                      if (entry.grossStrokes <= 0 || roundHoles <= 0) {
+                                        return <span className="text-[14px] font-normal text-[#94A3B8]">—</span>;
+                                      }
+                                      if (roundHoles >= 18) {
+                                        return (
+                                          <span
+                                            className="inline-flex items-center justify-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] px-2.5 py-0.5 rounded-md"
+                                            title={`Finished Round ${entry.latestRound || 1} (18/18 holes)`}
+                                          >
+                                            F
+                                          </span>
+                                        );
+                                      }
+                                      return (
+                                        <span className="text-[14px] font-semibold text-[#0F172A]" title={`Playing Hole ${roundHoles}`}>
+                                          {roundHoles}
+                                        </span>
+                                      );
+                                    })()}
                                   </td>
                                   <td className="px-4 py-4 text-center">
                                     <div className="flex flex-col items-center justify-center gap-1">
@@ -2199,7 +2287,7 @@ function ViewTournamentPageInner() {
                                   </td>
                                   <td className="px-4 py-4 text-center">
                                     <span className="inline-block text-[12px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
-                                      {Number(entry.user.handicap || 0).toFixed(2)}
+                                      {Number(entry.user.handicap || 0).toFixed(1)}
                                     </span>
                                   </td>
                                   <td className="px-4 py-4 text-center">
@@ -2224,6 +2312,8 @@ function ViewTournamentPageInner() {
                                     ) : entry.grossStrokes > 0 ? (
                                       entry.holesCount >= (18 * getTournamentDays()) || selectedTournament.statusKey === "COMPLETED" ? (
                                         <span className="inline-block text-[11px] font-semibold bg-indigo-50 text-indigo-600 px-3 py-1 rounded-full uppercase tracking-wide">FINISHED</span>
+                                      ) : (entry.currentRoundHoles ?? (entry.holesCount % 18 || 18)) >= 18 ? (
+                                        <span className="inline-block text-[11px] font-semibold bg-[#E8F5ED] text-[#009A60] px-3 py-1 rounded-full uppercase tracking-wide whitespace-nowrap" title={`Completed Round ${entry.latestRound || 1}`}>THRU F</span>
                                       ) : (
                                         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-[#DC2626] text-white px-3 py-1 rounded-full uppercase tracking-wide">
                                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -2979,6 +3069,15 @@ function ViewTournamentPageInner() {
         leaderboardSortBy={leaderboardSortBy}
         applyingCut={applyingCut}
         onConfirm={(cuts) => handleApplyCut(cuts)}
+      />
+
+      <PlayerScorecardModal
+        isOpen={Boolean(selectedScorecardPlayer)}
+        onClose={() => setSelectedScorecardPlayer(null)}
+        player={selectedScorecardPlayer}
+        tournamentName={selectedTournament.name}
+        totalDays={getTournamentDays()}
+        scoringType={leaderboardSortBy}
       />
     </div>
   );

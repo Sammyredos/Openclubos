@@ -3185,9 +3185,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         : (city.isNotEmpty && state.isNotEmpty)
             ? '$city, $state'.toUpperCase()
             : (city.isNotEmpty ? city.toUpperCase() : 'IKOYI GOLF CLUB');
-    final handicapValue = _user?['handicap'] != null
-        ? (_user!['handicap'] as num).toStringAsFixed(1)
-        : (isPro ? '+2.4' : '36.0');
+    final handicapValue = formatHandicap(
+      _user?['handicap'],
+      fallback: isPro ? '0.0' : '36.0',
+    );
 
     return Scaffold(
       key: _scaffoldKey,
@@ -5079,37 +5080,30 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     final upcomingTournaments = _tournaments.where(isUpcoming).toList();
     upcomingTournaments.sort((a, b) => getTimestamp(a).compareTo(getTimestamp(b)));
 
-    // 1st Precedence: User's Club Tournaments
-    final clubMatches = upcomingTournaments.where(matchesClub).toList();
-    if (clubMatches.isNotEmpty) {
-      return {
-        'title': 'Upcoming Tournaments',
-        'list': clubMatches,
-      };
+    // Precedence evaluation: Home Club -> City -> State -> Platform-wide,
+    // backfilling so players see at least 3 upcoming tournaments whenever available.
+    final tieredLists = [
+      upcomingTournaments.where(matchesClub).toList(),
+      upcomingTournaments.where(matchesCity).toList(),
+      upcomingTournaments.where(matchesState).toList(),
+      upcomingTournaments,
+    ];
+    final seenIds = <String>{};
+    final combined = <dynamic>[];
+    for (final tier in tieredLists) {
+      for (final item in tier) {
+        final id = (item is Map ? (item['id'] ?? item['name']) : item)?.toString() ?? '';
+        if (id.isNotEmpty && !seenIds.contains(id)) {
+          seenIds.add(id);
+          combined.add(item);
+        }
+      }
+      if (combined.length >= 3) break;
     }
 
-    // 2nd Precedence: City / LGA Tournaments
-    final cityMatches = upcomingTournaments.where(matchesCity).toList();
-    if (cityMatches.isNotEmpty) {
-      return {
-        'title': 'Upcoming Tournaments',
-        'list': cityMatches,
-      };
-    }
-
-    // 3rd Precedence: State Tournaments
-    final stateMatches = upcomingTournaments.where(matchesState).toList();
-    if (stateMatches.isNotEmpty) {
-      return {
-        'title': 'Upcoming Tournaments',
-        'list': stateMatches,
-      };
-    }
-
-    // 4th Precedence: National / General
     return {
       'title': 'Upcoming Tournaments',
-      'list': upcomingTournaments,
+      'list': combined,
     };
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/formatters.dart';
 import '../../../utils/tournament_eligibility.dart';
 import '../../../widgets/skeleton_loader.dart';
 
@@ -155,19 +156,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
 
     if (isOverMax && maxHcp != null && userHcp != null) {
       final num diff = userHcp - maxHcp;
-      final String diffText = diff == diff.roundToDouble()
-          ? diff.toInt().toString()
-          : diff.toStringAsFixed(1);
+      final String diffText = formatHandicap(diff);
       final num scaleMax = (maxHcp > 36 || userHcp > 36) ? 54 : 36;
       description = 'Your handicap is higher than the maximum this tournament allows.';
       leftLabel = 'Your handicap';
-      leftValue = userHcp == userHcp.roundToDouble()
-          ? userHcp.toInt().toString()
-          : userHcp.toStringAsFixed(1);
+      leftValue = formatHandicap(userHcp);
       rightLabel = 'Maximum allowed';
-      rightValue = maxHcp == maxHcp.roundToDouble()
-          ? maxHcp.toInt().toString()
-          : maxHcp.toStringAsFixed(1);
+      rightValue = formatHandicap(maxHcp);
       pillText = '$diffText over the limit';
       showBar = true;
       barEndLabel = '${scaleMax.toInt()}';
@@ -176,19 +171,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       markerFraction = greenFraction;
     } else if (isUnderMin && minHcp != null && userHcp != null) {
       final num diff = minHcp - userHcp;
-      final String diffText = diff == diff.roundToDouble()
-          ? diff.toInt().toString()
-          : diff.toStringAsFixed(1);
+      final String diffText = formatHandicap(diff);
       final num scaleMax = (minHcp > 36 || userHcp > 36) ? 54 : 36;
       description = 'Your handicap is lower than the minimum this tournament requires.';
       leftLabel = 'Your handicap';
-      leftValue = userHcp == userHcp.roundToDouble()
-          ? userHcp.toInt().toString()
-          : userHcp.toStringAsFixed(1);
+      leftValue = formatHandicap(userHcp);
       rightLabel = 'Minimum required';
-      rightValue = minHcp == minHcp.roundToDouble()
-          ? minHcp.toInt().toString()
-          : minHcp.toStringAsFixed(1);
+      rightValue = formatHandicap(minHcp);
       pillText = '$diffText below the minimum';
       showBar = true;
       barEndLabel = '${scaleMax.toInt()}';
@@ -861,8 +850,8 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     final rawHcp = _currentUser?['handicap'];
     final parsedHcp = rawHcp != null ? double.tryParse(rawHcp.toString()) : null;
     final hcpLabel = parsedHcp != null
-        ? 'HCP ${parsedHcp.toStringAsFixed(2)}'
-        : (rawHcp != null && rawHcp.toString().isNotEmpty ? 'HCP $rawHcp' : 'Open HCP');
+        ? 'HCP ${formatHandicap(parsedHcp)}'
+        : (rawHcp != null && rawHcp.toString().isNotEmpty ? 'HCP ${formatHandicap(rawHcp)}' : 'Open HCP');
     final genderRaw = (_currentUser?['gender'] ?? '').toString().toUpperCase();
     final divisionPrefix = genderRaw == 'FEMALE'
         ? 'Ladies'

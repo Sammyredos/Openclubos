@@ -101,7 +101,7 @@ export function formatHandicap(
   const cleaned = trimmed.replace(/\s*HCP$/i, "").trim();
   const num = Number(cleaned);
   if (!Number.isFinite(num)) return trimmed;
-  return num.toFixed(2);
+  return num.toFixed(1);
 }
 
 export function formatRegistrationCode(
@@ -393,6 +393,145 @@ export function getGolfCategory(
   if (handicap <= 20) return "Category 3";
   if (handicap <= 28) return "Category 4";
   return "Category 5/6";
+}
+
+export interface CountbackHoleScore {
+  round: number;
+  holeNumber: number;
+  strokes: number;
+  par?: number;
+}
+
+export interface CountbackCandidate {
+  status?: string;
+  madeCut?: boolean | null;
+  grossStrokes: number;
+  netStrokes: number;
+  toPar: number;
+  latestRound?: number;
+  holeScores?: CountbackHoleScore[];
+  user?: {
+    handicap?: number | null;
+    firstName?: string | null;
+    lastName?: string | null;
+  };
+}
+
+/**
+ * Official USGA & The R&A Committee Procedures (Section 5A) Matching Scorecards / Count-Back:
+ * Breaks ties on the latest round in order:
+ * 1. Last 9 holes (10-18)  [Net: deduct 1/2 playing handicap]
+ * 2. Last 6 holes (13-18)  [Net: deduct 1/3 playing handicap]
+ * 3. Last 3 holes (16-18)  [Net: deduct 1/6 playing handicap]
+ * 4. 18th hole (18)        [Net: deduct 1/18 playing handicap]
+ * 5. Front 9 retrogression (4-9, 7-9, hole 9)
+ */
+export function compareGolfCountback(
+  a: CountbackCandidate,
+  b: CountbackCandidate,
+  scoringType: "NET" | "GROSS"
+): number {
+  const segmentSum = (
+    player: CountbackCandidate,
+    startHole: number,
+    endHole: number,
+    hcpDivisor: number
+  ): number => {
+    const scores = player.holeScores || [];
+    const targetRound =
+      player.latestRound ||
+      scores.reduce((max, s) => (s.round > max ? s.round : max), 1);
+    const seg = scores.filter(
+      (s) => s.round === targetRound && s.holeNumber >= startHole && s.holeNumber <= endHole
+    );
+    if (seg.length === 0) return Number.POSITIVE_INFINITY;
+    const raw = seg.reduce((sum, s) => sum + (s.strokes || 0), 0);
+    if (scoringType === "NET") {
+      const hcp = Math.round(Number(player.user?.handicap || 0));
+      return raw - hcp / hcpDivisor;
+    }
+    return raw;
+  };
+
+  const segments: Array<[number, number, number]> = [
+    [10, 18, 2],  // Back 9 (1/2 hcp)
+    [13, 18, 3],  // Last 6 (1/3 hcp)
+    [16, 18, 6],  // Last 3 (1/6 hcp)
+    [18, 18, 18], // Hole 18 (1/18 hcp)
+    [4, 9, 3],    // Front 9 last 6
+    [7, 9, 6],    // Front 9 last 3
+    [9, 9, 18],   // Hole 9
+  ];
+
+  for (const [startH, endH, div] of segments) {
+    const aVal = segmentSum(a, startH, endH, div);
+    const bVal = segmentSum(b, startH, endH, div);
+    if (aVal !== bVal && Number.isFinite(aVal) && Number.isFinite(bVal)) {
+      return aVal - bVal;
+    }
+  }
+
+  // Fallback: lower handicap (stronger scratch player) then alphabetical
+  const aHcp = Number(a.user?.handicap || 0);
+  const bHcp = Number(b.user?.handicap || 0);
+  if (aHcp !== bHcp) return aHcp - bHcp;
+  const aName = `${a.user?.firstName || ""} ${a.user?.lastName || ""}`.trim();
+  const bName = `${b.user?.firstName || ""} ${b.user?.lastName || ""}`.trim();
+  return aName.localeCompare(bName);
+}
+
+/**
+ * Standard golf competition ranking with ties (T1, T1, T1, 4, T5, T5, 7...).
+ * Assumes rows are already sorted by primary score + countback.
+ */
+export function computeLeaderboardPositions<T extends CountbackCandidate>(
+  rows: T[],
+  scoringType: "NET" | "GROSS"
+): Array<{ rankNum: number | null; isTied: boolean; label: string }> {
+  const getPrimaryScore = (r: T): number | null => {
+    if (r.status === "DISQUALIFIED" || r.madeCut === false || r.grossStrokes <= 0) return null;
+    return scoringType === "NET" ? r.netStrokes : r.grossStrokes;
+  };
+
+  const results: Array<{ rankNum: number | null; isTied: boolean; label: string }> = rows.map(
+    (r) => {
+      if (r.status === "DISQUALIFIED") return { rankNum: null, isTied: false, label: "DQ" };
+      if (r.madeCut === false) return { rankNum: null, isTied: false, label: "MC" };
+      if (r.grossStrokes <= 0) return { rankNum: null, isTied: false, label: "—" };
+      return { rankNum: null, isTied: false, label: "—" };
+    }
+  );
+
+  // Assign competition ranks among active scored players
+  let activePosition = 0;
+  let i = 0;
+  while (i < rows.length) {
+    const score = getPrimaryScore(rows[i]);
+    if (score === null) {
+      i++;
+      continue;
+    }
+    // Find full tie group with identical primary score & toPar
+    let j = i;
+    while (
+      j < rows.length &&
+      getPrimaryScore(rows[j]) === score &&
+      rows[j].toPar === rows[i].toPar
+    ) {
+      j++;
+    }
+    const groupSize = j - i;
+    const rankNum = activePosition + 1;
+    const isTied = groupSize > 1;
+    const label = isTied ? `T${rankNum}` : String(rankNum);
+    for (let k = i; k < j; k++) {
+      results[k] = { rankNum, isTied, label };
+    }
+    activePosition += groupSize;
+    i = j;
+  }
+
+  return results;
 }
 
 export const CURRENCY_SYMBOLS: Record<string, string> = {

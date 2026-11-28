@@ -143,3 +143,39 @@ String formatDateWithOrdinal(dynamic dateInput) {
   return str;
 }
 
+/// Formats a golf Handicap Index to the World Handicap System (WHS) standard
+/// of 1 decimal place (e.g. `12.0`, `0.0`, `+2.4`), never 2 decimals (`12.00`).
+String formatHandicap(dynamic value, {String fallback = '0.0'}) {
+  if (value == null) return fallback;
+  final raw = value.toString().trim();
+  if (raw.isEmpty || raw == '—' || raw == '-') return fallback;
+  final hasExplicitPlus = raw.startsWith('+');
+  final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-]'), '');
+  final numVal = double.tryParse(cleaned);
+  if (numVal == null || numVal.isNaN || !numVal.isFinite) return fallback;
+  if (hasExplicitPlus || numVal < 0) {
+    final absVal = numVal.abs();
+    return absVal == 0 ? '0.0' : '+${absVal.toStringAsFixed(1)}';
+  }
+  return numVal.toStringAsFixed(1);
+}
+
+/// Returns true if the player map represents a Professional Golfer.
+bool isProGolfer(Map<String, dynamic>? user) {
+  if (user == null) return false;
+  if (user['isPro'] == true) return true;
+  final cls = (user['classification'] ?? user['category'] ?? '').toString().trim().toUpperCase();
+  return cls == 'PROFESSIONAL' || cls == 'PRO';
+}
+
+/// Prepends `PRO. ` to a golfer's name when they are a Professional Golfer.
+String formatPlayerName(String? name, Map<String, dynamic>? user) {
+  final clean = (name ?? '').trim();
+  if (clean.isEmpty) return '';
+  if (!isProGolfer(user)) return clean;
+  if (RegExp(r'^pro\.\s*', caseSensitive: false).hasMatch(clean)) return clean;
+  return 'PRO. $clean';
+}
+
+
+

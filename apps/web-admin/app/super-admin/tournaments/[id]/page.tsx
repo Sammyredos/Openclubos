@@ -69,13 +69,12 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode } from "@/lib/utils";
+import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode, formatPlayerName } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
 import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
-import { GolfCourseInfoCard } from "@/components/tournaments/GolfCourseInfoCard";
 import {
   FlagIcon as SolidFlag,
   MapPinIcon as SolidMapPin,
@@ -752,13 +751,20 @@ function ViewTournamentPageInner() {
     try {
       setApplyingCut(true);
       const res = await applyCut(tournamentId, cuts && cuts.length > 0 ? { cuts } : undefined);
-      if (res?.divisionCutLines) {
+      if (res?.divisionCutLines || res?.cutLine) {
         setSelectedTournament((prev) =>
-          prev ? { ...prev, divisionCutLines: res.divisionCutLines } : prev
+          prev
+            ? {
+                ...prev,
+                divisionCutLines: res?.divisionCutLines ?? prev.divisionCutLines,
+                cutLine: typeof res?.cutLine === "number" ? res.cutLine : prev.cutLine,
+              }
+            : prev
         );
       }
       setShowCutModal(false);
       toast.success(res?.message || "Cut applied successfully");
+      broadcastAdminEvent("tournaments-changed");
       await Promise.all([loadLeaderboardData(), loadGroupingsData()]); // Reload leaderboard & post-cut groupings
     } catch (err: any) {
       toast.error(err.message || "Failed to apply cut");
@@ -943,6 +949,7 @@ function ViewTournamentPageInner() {
         event.type === "tournaments-changed"
       ) {
         reloadSingleTournament();
+        loadLeaderboardData();
         if (activeTab === "groupings") {
           loadGroupingsData();
         } else if (activeTab === "waitlist") {
@@ -1916,9 +1923,6 @@ function ViewTournamentPageInner() {
         </div>
       </div>
 
-      {/* Golf Course Information Card */}
-      <GolfCourseInfoCard course={courseDetails} />
-
       {/* Notice / Alert Banners */}
       {selectedTournament.statusKey === "COMPLETED" && (
         <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
@@ -2198,7 +2202,7 @@ function ViewTournamentPageInner() {
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="text-[16px] font-medium text-[#0F172A] truncate">
-                                        {fullName(r.user?.firstName ?? null, r.user?.lastName ?? null)}
+                                        {formatPlayerName(fullName(r.user?.firstName ?? null, r.user?.lastName ?? null), r.user as any)}
                                       </span>
                                       {((r.user as any)?.role === "CLUB_ADMIN" || (r.user as any)?.role === "MANAGER") && (
                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-[0.12em] bg-purple-100 text-purple-700">
@@ -2290,7 +2294,7 @@ function ViewTournamentPageInner() {
                               <td className="px-6 py-4">
                                 <div>
                                   <p className="text-[15px] font-semibold text-[#0F172A]">
-                                    {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(2) : "0.00"}
+                                    {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(1) : "0.0"}
                                   </p>
                                   <p className={cn(
                                     "text-[12px] font-normal mt-0.5",
@@ -2732,7 +2736,7 @@ function ViewTournamentPageInner() {
                                     </div>
                                     <div className="min-w-0">
                                       <p className="text-[16px] font-medium text-[#0F172A] truncate">
-                                        {fullName(player.firstName ?? null, player.lastName ?? null)}
+                                        {formatPlayerName(fullName(player.firstName ?? null, player.lastName ?? null), player as any)}
                                       </p>
                                       <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">{player.email}</p>
                                     </div>
@@ -2764,7 +2768,7 @@ function ViewTournamentPageInner() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                   <span className="text-[15px] font-semibold text-[#0F172A]">
-                                    {player.handicap != null ? `HCP ${Number(player.handicap).toFixed(2)}` : "—"}
+                                    {player.handicap != null ? `HCP ${Number(player.handicap).toFixed(1)}` : "—"}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
@@ -3006,7 +3010,7 @@ function ViewTournamentPageInner() {
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-2">
                                         <p className="text-[16px] font-medium text-[#0F172A] truncate">
-                                          {fullName(item.user?.firstName ?? null, item.user?.lastName ?? null)}
+                                          {formatPlayerName(fullName(item.user?.firstName ?? null, item.user?.lastName ?? null), item.user as any)}
                                         </p>
                                         {item.status === "REJECTED" && (
                                           <span className="px-2 py-0.5 rounded-full text-[12px] font-semibold bg-rose-50 text-rose-600 uppercase">Rejected</span>
@@ -3036,7 +3040,7 @@ function ViewTournamentPageInner() {
                                 <td className="px-6 py-4">
                                   <div>
                                     <p className="text-[15px] font-semibold text-[#0F172A]">
-                                      {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(2) : "0.00"}
+                                      {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(1) : "0.0"}
                                     </p>
                                     <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
                                       {(item.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(item.user?.handicap) || "HCP"}
@@ -3650,7 +3654,7 @@ function ViewTournamentPageInner() {
                                                   <td className="py-3 px-3 align-middle">
                                                     <div className="min-w-0">
                                                       <p className="text-sm font-bold text-[#0F172A] truncate">
-                                                        {player.user?.firstName} {player.user?.lastName}
+                                                        {formatPlayerName(`${player.user?.firstName || ""} ${player.user?.lastName || ""}`.trim(), player.user as any)}
                                                       </p>
                                                       <p className="text-xs text-[#94A3B8] truncate mt-0.5">
                                                         {player.user?.gender ? formatTitleCase(player.user.gender) : "Golfer"}
@@ -3668,7 +3672,7 @@ function ViewTournamentPageInner() {
                                                   <td className="py-3 px-3 align-middle text-right">
                                                     <div>
                                                       <p className="text-sm font-bold text-[#0F172A]">
-                                                        {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(2) : "0.00"}
+                                                        {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
                                                       </p>
                                                       <p className="text-xs font-bold text-[#009A60] mt-0.5 whitespace-nowrap">
                                                         {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
@@ -3715,7 +3719,7 @@ function ViewTournamentPageInner() {
                                                         emptyMessage="No unassigned players found"
                                                         options={groupingsData.unassigned.map((p: any) => {
                                                           const name = `${p.user?.firstName || ""} ${p.user?.lastName || ""}`.trim() || "Golfer";
-                                                          const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(2) : "0.00";
+                                                          const hcp = p.user?.handicap !== undefined && p.user?.handicap !== null ? Number(p.user.handicap).toFixed(1) : "0.0";
                                                           const cat = getGolfCategory(p.user?.handicap, p.user) || "Category 1";
                                                           const gender = p.user?.gender ? p.user.gender.toUpperCase() : undefined;
                                                           let age: string | undefined;
@@ -3842,7 +3846,7 @@ function ViewTournamentPageInner() {
                                                         </div>
                                                         <div className="min-w-0">
                                                           <p className="text-[16px] font-medium text-[#0F172A] truncate">
-                                                            {player.user?.firstName} {player.user?.lastName}
+                                                            {formatPlayerName(`${player.user?.firstName || ""} ${player.user?.lastName || ""}`.trim(), player.user as any)}
                                                           </p>
                                                           <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">{player.user?.email}</p>
                                                         </div>
@@ -3868,7 +3872,7 @@ function ViewTournamentPageInner() {
                                                     <td className="px-6 py-4 align-middle">
                                                       <div>
                                                         <p className="text-[15px] font-semibold text-[#0F172A]">
-                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(2) : "0.00"}
+                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
                                                         </p>
                                                         <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
                                                           {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
@@ -4156,7 +4160,7 @@ function ViewTournamentPageInner() {
                                     <td className="px-6 py-4 text-center">
                                       <div>
                                         <p className="text-[15px] font-semibold text-[#0F172A]">
-                                          {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(2) : "0.00"}
+                                          {r.user?.handicap !== undefined && r.user?.handicap !== null ? Number(r.user.handicap).toFixed(1) : "0.0"}
                                         </p>
                                         {typeof r.extraStrokes === "number" && r.extraStrokes > 0 ? (
                                           <p className="text-[12px] font-medium text-rose-600 mt-0.5">
@@ -4240,7 +4244,7 @@ function ViewTournamentPageInner() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-[#0F172A] truncate">
-                    {fullName(viewingRegistration.user?.firstName ?? null, viewingRegistration.user?.lastName ?? null)}
+                    {formatPlayerName(fullName(viewingRegistration.user?.firstName ?? null, viewingRegistration.user?.lastName ?? null), viewingRegistration.user as any)}
                   </h3>
                   {((viewingRegistration.user as any)?.role === "CLUB_ADMIN" || (viewingRegistration.user as any)?.role === "MANAGER") && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
@@ -4278,7 +4282,7 @@ function ViewTournamentPageInner() {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Handicap</span>
                 <p className="text-sm font-bold text-[#0F172A] mt-1">
                   {viewingRegistration.user?.handicap !== undefined && viewingRegistration.user?.handicap !== null
-                    ? `${Number(viewingRegistration.user.handicap).toFixed(2)} HCP`
+                    ? `${Number(viewingRegistration.user.handicap).toFixed(1)} HCP`
                     : "0.00 Scratch"}
                 </p>
               </div>

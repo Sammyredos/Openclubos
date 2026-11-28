@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../core/api/api_client.dart';
+import '../core/formatters.dart';
 import 'sync_contacts_screen.dart';
 import 'chat_screen.dart';
 
@@ -399,9 +400,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
   }
 
   void _showFriendActionSheet(Map<String, dynamic> player) {
-    final compName = player['name']?.toString() ?? 'Golfer';
+    final compName = formatPlayerName(player['name']?.toString() ?? 'Golfer', player);
     final compClub = player['club']?.toString() ?? 'Ikoyi Golf Club';
-    final compHcp = player['hcp']?.toString() ?? '12';
+    final compHcp = formatHandicap(player['hcp'], fallback: '12.0');
 
     // Resolve display photo with candidates lookup fallback
     final compPhoto = player['avatar']?.toString() ??
@@ -1493,10 +1494,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
   }
 
   void _showMyQrCodeDialog(BuildContext context, List<Map<String, dynamic>> allRealCompetitors) {
-    final name = widget.user?['fullName'] ?? widget.user?['name'] ?? 'Golfer';
+    final name = formatPlayerName((widget.user?['fullName'] ?? widget.user?['name'] ?? 'Golfer').toString(), widget.user);
     final club = widget.user?['club'] ?? widget.user?['golfClub'] ?? 'OpenClub';
     final rawHcp = widget.user?['handicap'] ?? widget.user?['hcp'] ?? widget.user?['handicapIndex'];
-    final hcp = rawHcp != null ? rawHcp.toString() : '0.0';
+    final hcp = formatHandicap(rawHcp);
     final qrPayload = '${UniqueQrCodePainter.appBaseUrl}/invite/$_userInviteCode';
     final initials = name.toString().trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).map((s) => s[0]).take(2).join('').toUpperCase();
 
@@ -3076,12 +3077,12 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       // Recommended Real Competitor Cards (Strictly using App's Own Box Shadow)
                       ...filteredList.map((player) {
                         final compId = player['id']?.toString() ?? '';
-                        final name = player['name']?.toString() ?? 'Golfer';
+                        final name = formatPlayerName(player['name']?.toString() ?? 'Golfer', player);
                         final isSent = _localSentIds.contains(compId);
                         final isConnected = _localAcceptedIds.contains(compId) || _localAcceptedIds.contains(name.toLowerCase());
                         final isIncoming = _isIncomingPlayer(player);
                         final club = player['club']?.toString() ?? '';
-                        final hcp = player['hcp']?.toString() ?? '12';
+                        final hcp = formatHandicap(player['hcp'], fallback: '12.0');
                         final initial = (player['initial'] ?? (name.isNotEmpty ? name[0] : 'G')).toString().toUpperCase();
 
                         return Container(

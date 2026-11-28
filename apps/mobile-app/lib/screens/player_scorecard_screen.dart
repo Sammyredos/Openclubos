@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/formatters.dart';
 
 class PlayerScorecardScreen extends StatefulWidget {
   final Map<String, dynamic> competitor;
@@ -280,7 +281,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                                 border: Border.all(color: kSoftMintBorder),
                                               ),
                                               child: Text(
-                                                'HCP ${(competitor['hcp'] as String?) ?? '0.0'}',
+                                                'HCP ${formatHandicap(competitor['hcp'])}',
                                                 style: GoogleFonts.plusJakartaSans(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,

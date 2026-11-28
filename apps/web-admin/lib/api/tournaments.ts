@@ -208,9 +208,9 @@ export async function applyCut(
     method: 'POST',
     ...(payload
       ? {
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        }
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
       : {}),
   });
   if (!res.ok) {

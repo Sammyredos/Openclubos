@@ -1648,7 +1648,11 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             const pScores = scores.filter((s) => s.userId === reg.userId);
             const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
             const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
-            const net = gross - (reg.user.handicap || 0);
+            const playingHandicap = Math.round(reg.user.handicap || 0);
+            const totalHandicap = Math.round(
+              playingHandicap * (pScores.length / 18),
+            );
+            const net = gross - totalHandicap;
             const scoreValue =
               tournament.format === 'STABLEFORD'
                 ? points
@@ -1705,10 +1709,18 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           });
         }
 
+        const totalUpdatedCutLine = validCuts.reduce(
+          (sum, c) => sum + c.cutLine,
+          0,
+        );
+
         await this.prisma.$transaction(async (tx) => {
           await tx.tournament.update({
             where: { id: tournamentId },
-            data: { divisionCutLines: existingMap },
+            data: {
+              divisionCutLines: existingMap,
+              cutLine: totalUpdatedCutLine,
+            },
           });
 
           if (qualifiedIds.length > 0) {
@@ -1723,6 +1735,17 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
               where: { id: { in: missedIds } },
               data: { madeCut: false },
             });
+            if (tournament.cutAfterRound != null) {
+              await tx.groupPlayer.deleteMany({
+                where: {
+                  registrationId: { in: missedIds },
+                  group: {
+                    tournamentId,
+                    day: { gt: tournament.cutAfterRound },
+                  },
+                },
+              });
+            }
           }
 
           await tx.auditLog.create({
@@ -1780,6 +1803,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         return {
           success: true,
           tournamentId,
+          cutLine: totalUpdatedCutLine,
           divisionCutLines: existingMap,
           bucketResults,
           madeCutCount: qualifiedIds.length,
@@ -1832,7 +1856,11 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         const pScores = scores.filter((s) => s.userId === reg.userId);
         const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
         const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
-        const net = gross - (reg.user.handicap || 0);
+        const playingHandicap = Math.round(reg.user.handicap || 0);
+        const totalHandicap = Math.round(
+          playingHandicap * (pScores.length / 18),
+        );
+        const net = gross - totalHandicap;
 
         const scoreValue =
           tournament.format === 'STABLEFORD'
@@ -2005,6 +2033,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
   }
 
   async getGroupings(tournamentId: string, day: number) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { enableCut: true, cutAfterRound: true },
+    });
+    const isPostCutDay = Boolean(
+      tournament?.enableCut &&
+        tournament.cutAfterRound != null &&
+        day > tournament.cutAfterRound,
+    );
+
     const groups = await this.prisma.group.findMany({
       where: { tournamentId, day },
       include: {
@@ -2028,6 +2066,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         tournamentId,
         status: 'APPROVED',
         paymentStatus: 'PAID',
+        ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
         id: {
           notIn:
             assignedRegistrationIds.length > 0
@@ -2057,6 +2096,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
               firstName: p.registration.user.firstName,
               lastName: p.registration.user.lastName,
               handicap: p.registration.user.handicap,
+              classification: p.registration.user.classification,
+              isPro: Boolean(p.registration.user.isPro || p.registration.user.classification === 'PROFESSIONAL'),
               profilePhoto: p.registration.user.profilePhoto,
               gender: p.registration.user.gender,
               dob: p.registration.user.dob,
@@ -2073,6 +2114,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           firstName: r.user.firstName,
           lastName: r.user.lastName,
           handicap: r.user.handicap,
+          classification: r.user.classification,
+          isPro: Boolean(r.user.isPro || r.user.classification === 'PROFESSIONAL'),
           profilePhoto: r.user.profilePhoto,
           gender: r.user.gender,
           dob: r.user.dob,
@@ -2196,11 +2239,21 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         });
       }
 
+      const tournament = await this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+      });
+      const isPostCutDay = Boolean(
+        tournament?.enableCut &&
+          tournament.cutAfterRound != null &&
+          day > tournament.cutAfterRound,
+      );
+
       const unassigned = await this.prisma.registration.findMany({
         where: {
           tournamentId,
           status: 'APPROVED',
           paymentStatus: 'PAID',
+          ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
           groupings: {
             none: {
               group: { day },
@@ -2214,9 +2267,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         return this.getGroupings(tournamentId, day);
       }
 
-      const tournament = await this.prisma.tournament.findUnique({
-        where: { id: tournamentId },
-      });
       const maxPlayersPerGroup = tournament?.maxPlayersPerGroup || 4;
       const interval = tournament?.teeIntervalMinutes || 10;
       const startType = tournament?.startType || 'TEE_TIMES';

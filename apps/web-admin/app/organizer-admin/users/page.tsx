@@ -49,6 +49,7 @@ import { Label } from "@/components/ui/label";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { toast } from "sonner";
 import { deleteMember, forceLogoutUser, getMembers, updateMember, inviteManager, type AdminUser } from "@/lib/api/members";
+import { formatPlayerName } from "@/lib/utils";
 import { forgotPasswordRequest, getAuthToken } from "@/lib/api/auth";
 import { exportToCsv, exportToPdf } from "@/lib/export";
 import dynamic from "next/dynamic";
@@ -56,9 +57,9 @@ import { WizardSkeleton } from "@/components/ui/wizard-skeleton";
 
 
 
-function fullName(firstName: string | null, lastName: string | null) {
+function fullName(firstName: string | null, lastName: string | null, user?: { isPro?: boolean | null; classification?: string | null } | null) {
   const name = `${firstName || ""} ${lastName || ""}`.trim();
-  return name || "—";
+  return name ? formatPlayerName(name, user) : "—";
 }
 
 function formatJoinedDate(iso: string) {
@@ -933,7 +934,7 @@ export default function OrganizerAdminMembersPage() {
                         />
                         <div className="flex flex-col min-w-0">
                           <span className="text-[16px] font-medium text-[#0F172A] leading-snug truncate max-w-[200px]">
-                            {fullName(u.firstName, u.lastName)}
+                            {fullName(u.firstName, u.lastName, u)}
                           </span>
                           <span className="text-[12px] text-[#94A3B8] font-normal mt-0.5 truncate max-w-[200px]">
                             {u.email}
@@ -1038,7 +1039,7 @@ export default function OrganizerAdminMembersPage() {
                       className="h-10 w-10 rounded-full border border-[#efefef] bg-background object-cover"
                     />
                     <div className="min-w-0">
-                      <p className="text-[14px] font-normal text-gray-900 truncate">{fullName(u.firstName, u.lastName)}</p>
+                      <p className="text-[14px] font-normal text-gray-900 truncate">{fullName(u.firstName, u.lastName, u)}</p>
                       <p className="text-[12px] text-gray-400 font-normal truncate capitalize">
                         {u.role === "CLUB_ADMIN"
                           ? (u as any).managerScope === "FULL" ? "admin manager"
@@ -1242,7 +1243,7 @@ export default function OrganizerAdminMembersPage() {
             />
             <div className="min-w-0">
               <p className="text-[14px] font-normal text-gray-900 truncate">
-                {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null)}
+                {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}
               </p>
               <p className="text-[12px] text-gray-400 font-normal truncate">{selectedUser?.email || "—"}</p>
             </div>
@@ -1616,7 +1617,7 @@ export default function OrganizerAdminMembersPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-3 mb-2">
                     <h4 className="text-[16px] font-normal text-gray-900 truncate">
-                      {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null)}
+                      {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}
                     </h4>
                     {selectedUser && <StatusPill status={selectedUser.status} />}
                   </div>
@@ -1681,7 +1682,7 @@ export default function OrganizerAdminMembersPage() {
                         <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100/50 shadow-sm">
                           <p className="text-[10px] font-normal text-openclub-800 capitalize tracking-widest mb-2">Handicap</p>
                           <div className="flex items-end justify-between">
-                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap != null ? Number(selectedUser.handicap).toFixed(2) : "0.00"}</p>
+                            <p className="text-[16px] font-normal text-emerald-900">{selectedUser?.handicap != null ? Number(selectedUser.handicap).toFixed(1) : "0.0"}</p>
                             <Shield className="w-5 h-5 text-emerald-300" />
                           </div>
                         </div>
@@ -1721,7 +1722,7 @@ export default function OrganizerAdminMembersPage() {
                         <div className="p-5 space-y-4">
                           <div className="flex flex-col gap-1">
                             <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Full Name</span>
-                            <span className="text-[14px] text-gray-900 font-normal">{fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null)}</span>
+                            <span className="text-[14px] text-gray-900 font-normal">{fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}</span>
                           </div>
                           <div className="flex flex-col gap-1">
                             <span className="text-[11px] text-gray-400 font-normal uppercase tracking-wider">Email Address</span>

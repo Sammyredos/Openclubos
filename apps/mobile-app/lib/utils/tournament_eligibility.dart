@@ -1,3 +1,5 @@
+import '../core/formatters.dart';
+
 class EligibilityCheckItem {
   final String label;
   final String requirement;
@@ -214,12 +216,15 @@ TournamentEligibilityResult checkTournamentEligibility({
       final maxH = tournament['maxHandicap'] != null
           ? num.tryParse(tournament['maxHandicap'].toString())
           : null;
-      final reqLabel = (minH != null && maxH != null)
-          ? 'Required: $minH – $maxH'
-          : maxH != null
-              ? 'Required: $maxH or lower'
-              : minH != null
-                  ? 'Required: $minH or higher'
+      final minStr = minH != null ? formatHandicap(minH) : null;
+      final maxStr = maxH != null ? formatHandicap(maxH) : null;
+      final userHcpStr = userHandicap != null ? formatHandicap(userHandicap) : null;
+      final reqLabel = (minStr != null && maxStr != null)
+          ? 'Required: $minStr – $maxStr'
+          : maxStr != null
+              ? 'Required: $maxStr or lower'
+              : minStr != null
+                  ? 'Required: $minStr or higher'
                   : 'Required: Verified handicap';
 
       if (userHandicap == null) {
@@ -237,29 +242,29 @@ TournamentEligibilityResult checkTournamentEligibility({
         checks.add(EligibilityCheckItem(
           label: 'Handicap',
           requirement: reqLabel,
-          userValue: '$userHandicap',
+          userValue: userHcpStr!,
           passed: false,
         ));
         failures.add({
-          'reason': 'Your handicap ($userHandicap) is below the minimum required ($minH).',
+          'reason': 'Your handicap ($userHcpStr) is below the minimum required ($minStr).',
           'buttonLabel': 'Handicap Not Eligible',
         });
       } else if (maxH != null && userHandicap > maxH) {
         checks.add(EligibilityCheckItem(
           label: 'Handicap',
           requirement: reqLabel,
-          userValue: '$userHandicap',
+          userValue: userHcpStr!,
           passed: false,
         ));
         failures.add({
-          'reason': 'Your handicap ($userHandicap) exceeds the maximum allowed ($maxH).',
+          'reason': 'Your handicap ($userHcpStr) exceeds the maximum allowed ($maxStr).',
           'buttonLabel': 'Handicap Not Eligible',
         });
       } else {
         checks.add(EligibilityCheckItem(
           label: 'Handicap',
           requirement: reqLabel,
-          userValue: '$userHandicap',
+          userValue: userHcpStr!,
           passed: true,
         ));
       }
@@ -271,15 +276,17 @@ TournamentEligibilityResult checkTournamentEligibility({
               ? 36
               : 54;
       if (effectiveHandicap > platformMax) {
+        final effStr = formatHandicap(effectiveHandicap);
+        final maxStr = formatHandicap(platformMax);
         checks.add(EligibilityCheckItem(
           label: 'Handicap',
-          requirement: 'Required: $platformMax or lower',
-          userValue: '$effectiveHandicap',
+          requirement: 'Required: $maxStr or lower',
+          userValue: effStr,
           passed: false,
         ));
         failures.add({
           'reason':
-              'Your handicap ($effectiveHandicap) exceeds the platform maximum ($platformMax). Please update your handicap in your profile.',
+              'Your handicap ($effStr) exceeds the platform maximum ($maxStr). Please update your handicap in your profile.',
           'buttonLabel': 'Handicap Exceeds Limit',
         });
       }

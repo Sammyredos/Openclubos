@@ -36,6 +36,7 @@ interface CutBucketRow {
   genderLabel: string;
   players: any[];
   defaultCutLine: number;
+  autoAdjustedFrom?: number | null;
 }
 
 export function ApplyCutModal({
@@ -75,8 +76,16 @@ export function ApplyCutModal({
           return matchesTournamentDivision(entry, division);
         });
         const savedVal = savedMap[key];
-        const defaultCutLine =
-          typeof savedVal === "number" && savedVal > 0 ? savedVal : defaultBaseCut;
+        const hasSaved = typeof savedVal === "number" && savedVal > 0;
+        let defaultCutLine = hasSaved ? savedVal : defaultBaseCut;
+        let autoAdjustedFrom: number | null = null;
+
+        // If the tournament's default cut line doesn't fit this division's field size,
+        // auto-adjust to half the available players so the cut actually works out of the box
+        if (!hasSaved && players.length > 1 && defaultCutLine >= players.length) {
+          autoAdjustedFrom = defaultCutLine;
+          defaultCutLine = Math.max(1, Math.floor(players.length / 2));
+        }
 
         rows.push({
           key,
@@ -85,25 +94,66 @@ export function ApplyCutModal({
           genderLabel: gender === "FEMALE" ? "Female" : "Male",
           players,
           defaultCutLine,
+          autoAdjustedFrom,
         });
       }
     }
+    // Float divisions with available players to the top so active groups are immediately visible
+    rows.sort((a, b) => {
+      const aHas = a.players.length > 0 ? 1 : 0;
+      const bHas = b.players.length > 0 ? 1 : 0;
+      return bHas - aHas;
+    });
     return rows;
   }, [tournament, leaderboardData, defaultBaseCut]);
 
   const [selectedKeys, setSelectedKeys] = useState<Record<string, boolean>>({});
   const [cutValues, setCutValues] = useState<Record<string, string>>({});
+  const wasOpenRef = React.useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const nextSelected: Record<string, boolean> = {};
-    const nextValues: Record<string, string> = {};
-    for (const b of buckets) {
-      nextSelected[b.key] = b.players.length > 0;
-      nextValues[b.key] = String(b.defaultCutLine);
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
     }
-    setSelectedKeys(nextSelected);
-    setCutValues(nextValues);
+
+    if (!wasOpenRef.current) {
+      // First frame modal opens: initialize selections and pre-saved cut numbers
+      const nextSelected: Record<string, boolean> = {};
+      const nextValues: Record<string, string> = {};
+      for (const b of buckets) {
+        nextSelected[b.key] = b.players.length > 0;
+        nextValues[b.key] = String(b.defaultCutLine);
+      }
+      setSelectedKeys(nextSelected);
+      setCutValues(nextValues);
+      wasOpenRef.current = true;
+    } else {
+      // While modal stays open, preserve user-edited cutValues and only auto-enable
+      // newly loaded buckets if their players just finished fetching
+      setSelectedKeys((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const b of buckets) {
+          if (next[b.key] === undefined && b.players.length > 0) {
+            next[b.key] = true;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+      setCutValues((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const b of buckets) {
+          if (next[b.key] === undefined) {
+            next[b.key] = String(b.defaultCutLine);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
   }, [isOpen, buckets]);
 
   const toggleBucket = (key: string, hasPlayers: boolean) => {
@@ -120,7 +170,12 @@ export function ApplyCutModal({
       leaderboardSortBy === "NET"
         ? (e.netStrokes ?? e.netTotal ?? e.grossStrokes ?? e.grossTotal ?? 0)
         : (e.grossStrokes ?? e.grossTotal ?? 0);
-    const sorted = [...bucket.players].sort((a, b) => getScore(a) - getScore(b));
+    const scored = bucket.players.filter((e) => (e.grossStrokes ?? e.grossTotal ?? 0) > 0);
+    if (scored.length === 0) {
+      const adv = Math.min(Math.floor(cutNum), total);
+      return { advancing: adv, missed: Math.max(0, total - adv) };
+    }
+    const sorted = [...scored].sort((a, b) => getScore(a) - getScore(b));
     const idx = Math.min(Math.floor(cutNum) - 1, sorted.length - 1);
     const threshold = getScore(sorted[idx]);
     let advancing = 0;
@@ -276,6 +331,16 @@ export function ApplyCutModal({
                         ? `${bucket.players.length} players · ${proj.advancing} advance, ${proj.missed} MC`
                         : `${bucket.players.length} players`}
                   </p>
+                  {hasPlayers && isChecked && Number.isFinite(parsedVal) && parsedVal >= bucket.players.length && (
+                    <p className="text-[10.5px] font-medium text-amber-600 mt-0.5">
+                      Limit ≥ {bucket.players.length} players — 0 will miss cut
+                    </p>
+                  )}
+                  {hasPlayers && bucket.autoAdjustedFrom && String(bucket.defaultCutLine) === rawVal && (
+                    <p className="text-[10.5px] font-medium text-[#009A60] mt-0.5">
+                      Auto-adjusted from {bucket.autoAdjustedFrom} to fit {bucket.players.length} players
+                    </p>
+                  )}
                 </div>
               </button>
 

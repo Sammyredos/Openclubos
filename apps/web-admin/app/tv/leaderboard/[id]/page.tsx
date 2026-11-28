@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { getTournament } from "@/lib/api/tournaments";
 import { getTournamentScores } from "@/lib/api/scores";
 import { getRegistrations } from "@/lib/api/registrations";
 import { Trophy, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatPlayerName, getGolfCategory, compareGolfCountback, computeLeaderboardPositions } from "@/lib/utils";
 
 export default function TVLeaderboardPage() {
   const params = useParams();
@@ -15,47 +15,112 @@ export default function TVLeaderboardPage() {
   const [leaderboardData, setLeaderboardData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tournament, setTournament] = useState<any>(null);
+  const [activeGender, setActiveGender] = useState<"MALE" | "FEMALE">("MALE");
+  const [clock, setClock] = useState<string>("");
 
-  // Auto-scrolling state
   useEffect(() => {
-    let scrollInterval: NodeJS.Timeout;
-    
-    // Start scrolling after a short delay to let data load
-    const startScroll = () => {
-      let scrollAmount = 0;
-      scrollInterval = setInterval(() => {
-        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-        
-        if (maxScroll <= 0) return; // No need to scroll
+    const updateClock = () =>
+      setClock(new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
+    updateClock();
+    const t = setInterval(updateClock, 15000);
+    return () => clearInterval(t);
+  }, []);
 
-        scrollAmount += 2; // Scroll speed (pixels per interval)
-        
-        if (scrollAmount >= maxScroll + 200) { // Wait a bit at the bottom
-          scrollAmount = -200; // Reset with delay at top
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else if (scrollAmount > 0) {
+  const maleRows = useMemo(
+    () =>
+      leaderboardData.filter(
+        (p) => String(p.user?.gender || "MALE").toUpperCase() === "MALE"
+      ),
+    [leaderboardData]
+  );
+
+  const femaleRows = useMemo(
+    () =>
+      leaderboardData.filter(
+        (p) => String(p.user?.gender || "MALE").toUpperCase() === "FEMALE"
+      ),
+    [leaderboardData]
+  );
+
+  // Default to FEMALE only if there are no male players
+  useEffect(() => {
+    if (maleRows.length === 0 && femaleRows.length > 0 && activeGender === "MALE") {
+      setActiveGender("FEMALE");
+    } else if (femaleRows.length === 0 && maleRows.length > 0 && activeGender === "FEMALE") {
+      setActiveGender("MALE");
+    }
+  }, [maleRows.length, femaleRows.length, activeGender]);
+
+  const visibleRows = activeGender === "FEMALE" ? femaleRows : maleRows;
+  const hasBothGenders = maleRows.length > 0 && femaleRows.length > 0;
+
+  // Smooth auto-scroll: Male first -> pause at bottom -> switch to Female -> loop
+  useEffect(() => {
+    if (loading || visibleRows.length === 0) return;
+
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+
+    let scrollInterval: ReturnType<typeof setInterval> | null = null;
+    let switchTimeout: ReturnType<typeof setTimeout> | null = null;
+    let startTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    startTimeout = setTimeout(() => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+
+      // If the list fits on screen without scrolling, pause then rotate to other gender
+      if (maxScroll <= 10) {
+        if (hasBothGenders) {
+          switchTimeout = setTimeout(() => {
+            setActiveGender((prev) => (prev === "MALE" ? "FEMALE" : "MALE"));
+          }, 8000);
+        }
+        return;
+      }
+
+      let scrollAmount = 0;
+      let bottomPauseTicks = 0;
+
+      scrollInterval = setInterval(() => {
+        const currentMax = document.documentElement.scrollHeight - window.innerHeight;
+        if (scrollAmount < currentMax) {
+          scrollAmount += 2;
           window.scrollTo(0, scrollAmount);
+        } else {
+          bottomPauseTicks++;
+          // Pause ~3 seconds at bottom (60 * 50ms)
+          if (bottomPauseTicks >= 60) {
+            if (scrollInterval) clearInterval(scrollInterval);
+            if (hasBothGenders) {
+              setActiveGender((prev) => (prev === "MALE" ? "FEMALE" : "MALE"));
+            } else {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              scrollAmount = 0;
+              bottomPauseTicks = 0;
+            }
+          }
         }
       }, 50);
+    }, 2500);
+
+    return () => {
+      if (startTimeout) clearTimeout(startTimeout);
+      if (scrollInterval) clearInterval(scrollInterval);
+      if (switchTimeout) clearTimeout(switchTimeout);
     };
-
-    setTimeout(startScroll, 3000);
-
-    return () => clearInterval(scrollInterval);
-  }, [leaderboardData]);
+  }, [activeGender, visibleRows.length, loading, hasBothGenders]);
 
   const loadData = async () => {
     if (!tournamentId) return;
     try {
       const [tData, scores] = await Promise.all([
         getTournament(tournamentId),
-        getTournamentScores(tournamentId)
+        getTournamentScores(tournamentId),
       ]);
       setTournament(tData);
 
       const [approvedRes, dqRes] = await Promise.all([
-        getRegistrations({ tournamentId, status: "APPROVED", paymentStatus: "PAID", take: 100 }),
-        getRegistrations({ tournamentId, status: "DISQUALIFIED", take: 100 })
+        getRegistrations({ tournamentId, status: "APPROVED", paymentStatus: "PAID", take: 500 }),
+        getRegistrations({ tournamentId, status: "DISQUALIFIED", take: 500 }),
       ]);
 
       const allRegs = [...(approvedRes.items || []), ...(dqRes.items || [])];
@@ -69,6 +134,9 @@ export default function TVLeaderboardPage() {
             grossStrokes: 0,
             toPar: 0,
             holesCompleted: new Set(),
+            holeCounts: {} as Record<string, number>,
+            roundHoles: {} as Record<number, number>,
+            holeScores: [] as { round: number; holeNumber: number; par: number; strokes: number }[],
             points: 0,
             extraStrokes: reg.extraStrokes || 0,
             madeCut: reg.madeCut,
@@ -80,11 +148,21 @@ export default function TVLeaderboardPage() {
         const uid = s.userId;
         if (!playersMap[uid]) return;
         const p = playersMap[uid];
+        const holeKey = s.holeId;
+        p.holeCounts[holeKey] = (p.holeCounts[holeKey] || 0) + 1;
+        const roundNum = p.holeCounts[holeKey];
 
         p.grossStrokes += s.strokes || 0;
         p.toPar += (s.strokes - (s.hole?.par || 4));
         p.points += s.points || 0;
-        p.holesCompleted.add(`${s.holeId}`);
+        p.holesCompleted.add(`${roundNum}-${s.holeId}`);
+        p.roundHoles[roundNum] = (p.roundHoles[roundNum] || 0) + 1;
+        p.holeScores.push({
+          round: roundNum,
+          holeNumber: s.hole?.number || p.roundHoles[roundNum],
+          par: s.hole?.par || 4,
+          strokes: s.strokes || 0,
+        });
       });
 
       const leaderboard = Object.values(playersMap)
@@ -93,6 +171,9 @@ export default function TVLeaderboardPage() {
           const handicapIndex = p.user?.handicap || 0;
           const extra = p.extraStrokes || 0;
           const holesPlayed = p.holesCompleted.size;
+          const roundNums = Object.keys(p.roundHoles).map(Number).filter((n) => !isNaN(n));
+          const latestRound = roundNums.length > 0 ? Math.max(...roundNums) : 0;
+          const currentRoundHoles = latestRound > 0 ? (p.roundHoles[latestRound] || 0) : 0;
 
           const playingHandicap = Math.round(handicapIndex);
           const totalHandicap = Math.round(playingHandicap * (holesPlayed / 18));
@@ -107,6 +188,8 @@ export default function TVLeaderboardPage() {
             grossStrokes: gross,
             toPar: tData.scoringType === "NET" ? netToPar : grossToPar,
             holesCount: holesPlayed,
+            currentRoundHoles,
+            latestRound,
             netStrokes: net,
           };
         })
@@ -120,9 +203,17 @@ export default function TVLeaderboardPage() {
           if (a.grossStrokes === 0 && b.grossStrokes === 0) return 0;
 
           if (tData.scoringType === "NET") {
-            return a.netStrokes - b.netStrokes || a.grossStrokes - b.grossStrokes;
+            return (
+              a.netStrokes - b.netStrokes ||
+              a.toPar - b.toPar ||
+              compareGolfCountback(a, b, "NET")
+            );
           } else {
-            return a.toPar - b.toPar || a.grossStrokes - b.grossStrokes || a.netStrokes - b.netStrokes;
+            return (
+              a.toPar - b.toPar ||
+              a.grossStrokes - b.grossStrokes ||
+              compareGolfCountback(a, b, "GROSS")
+            );
           }
         });
 
@@ -136,7 +227,6 @@ export default function TVLeaderboardPage() {
 
   useEffect(() => {
     loadData();
-    // Refresh every 30 seconds
     const interval = setInterval(loadData, 30000);
     return () => clearInterval(interval);
   }, [tournamentId]);
@@ -153,48 +243,73 @@ export default function TVLeaderboardPage() {
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-200 font-sans absolute inset-0 z-50 overflow-x-hidden">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-[#0B1120]/95 backdrop-blur-md border-b border-white/10 px-12 py-8 flex items-center justify-between shadow-2xl">
+      <div className="sticky top-0 z-10 bg-[#0B1120]/95 backdrop-blur-md border-b border-white/10 px-12 py-7 flex items-center justify-between gap-6 shadow-2xl">
         <div>
-          <h1 className="text-5xl font-bold tracking-tight text-white uppercase drop-shadow-lg">
-            {tournament?.name}
-          </h1>
-          <p className="text-2xl text-emerald-400 font-semibold mt-3 flex items-center gap-3">
-            <Trophy className="w-7 h-7" />
-            LIVE LEADERBOARD {tournament?.scoringType === 'NET' ? '(NET)' : '(GROSS)'}
-          </p>
-        </div>
-        <div className="text-right">
-          <div className="text-6xl font-bold text-white/90">
-            {new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+          <div className="flex items-center gap-4 flex-wrap">
+            <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-white uppercase drop-shadow-lg">
+              {tournament?.name}
+            </h1>
+            {tournament?.status === "ONGOING" && (
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#DC2626] text-white text-lg font-bold uppercase tracking-wider shadow-lg">
+                <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+                LIVE
+              </span>
+            )}
           </div>
+          <div className="text-2xl text-emerald-400 font-semibold mt-3 flex items-center gap-4 flex-wrap">
+            <span className="inline-flex items-center gap-2.5">
+              <Trophy className="w-7 h-7" />
+              {activeGender === "FEMALE" ? "LADIES' LEADERBOARD" : "MEN'S LEADERBOARD"}{" "}
+              {tournament?.scoringType === "NET" ? "(NET)" : "(GROSS)"}
+            </span>
+            {hasBothGenders && (
+              <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full p-1 text-base">
+                <button
+                  type="button"
+                  onClick={() => setActiveGender("MALE")}
+                  className={cn(
+                    "px-4 py-1 rounded-full font-semibold transition-colors cursor-pointer",
+                    activeGender === "MALE" ? "bg-[#009A60] text-white" : "text-slate-400 hover:text-white"
+                  )}
+                >
+                  Men ({maleRows.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveGender("FEMALE")}
+                  className={cn(
+                    "px-4 py-1 rounded-full font-semibold transition-colors cursor-pointer",
+                    activeGender === "FEMALE" ? "bg-[#009A60] text-white" : "text-slate-400 hover:text-white"
+                  )}
+                >
+                  Ladies ({femaleRows.length})
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <div className="text-5xl xl:text-6xl font-bold text-white/90">{clock}</div>
         </div>
       </div>
 
       {/* Table Header */}
-      <div className="px-12 mt-8 mb-4 flex text-2xl font-bold text-slate-400 uppercase tracking-widest px-8">
+      <div className="px-12 mt-8 mb-4 flex text-2xl font-bold text-slate-400 uppercase tracking-widest">
         <div className="w-32 text-center">POS</div>
         <div className="flex-1">PLAYER</div>
-        <div className="w-48 text-center">THRU</div>
-        <div className="w-48 text-center">TOTAL</div>
-        <div className="w-48 text-center">SCORE</div>
+        <div className="w-40 text-center">THRU</div>
+        <div className="w-44 text-center">TOTAL</div>
+        <div className="w-44 text-center">TO PAR</div>
       </div>
 
       {/* Leaderboard Rows */}
       <div className="px-12 pb-24 space-y-4">
-        {leaderboardData.map((player, index) => {
-          let posDisplay: string | number = index + 1;
-          
-          // Handle ties logically
-          if (index > 0) {
-            const prev = leaderboardData[index - 1];
-            if (player.toPar === prev.toPar && player.grossStrokes === prev.grossStrokes) {
-              posDisplay = "-";
-            }
-          }
-
-          if (player.status === "DISQUALIFIED") posDisplay = "DQ";
-          else if (player.madeCut === false) posDisplay = "MC";
-          else if (player.grossStrokes === 0) posDisplay = "-";
+        {(() => {
+          const tvScoring: "NET" | "GROSS" = tournament?.scoringType === "NET" ? "NET" : "GROSS";
+          const tvPositions = computeLeaderboardPositions(visibleRows, tvScoring);
+          return visibleRows.map((player, index) => {
+          const posInfo = tvPositions[index] || { rankNum: index + 1, isTied: false, label: String(index + 1) };
+          const posDisplay = posInfo.label;
 
           const formatToPar = (val: number) => {
             if (val === 0) return "E";
@@ -206,48 +321,76 @@ export default function TVLeaderboardPage() {
           const isUnderPar = toParVal < 0;
           const isOverPar = toParVal > 0;
           const toParStr = formatToPar(toParVal);
+          const displayName = formatPlayerName(
+            `${player.user.firstName || ""} ${player.user.lastName || ""}`.trim(),
+            player.user
+          );
+          const thruDisplay =
+            player.grossStrokes <= 0 || player.currentRoundHoles <= 0
+              ? "-"
+              : player.currentRoundHoles >= 18
+                ? "F"
+                : player.currentRoundHoles;
 
           return (
-            <div 
+            <div
               key={player.user.id}
               className={cn(
                 "flex items-center px-8 py-6 rounded-2xl border bg-[#111827]/80 backdrop-blur-sm transition-colors",
-                posDisplay === 1 ? "border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.15)] bg-emerald-950/20" : "border-white/5",
+                posInfo.rankNum === 1 ? "border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.15)] bg-emerald-950/20" : "border-white/5",
                 player.status === "DISQUALIFIED" || player.madeCut === false ? "opacity-50" : ""
               )}
             >
               <div className="w-32 text-center text-4xl font-bold text-white/60">
                 {posDisplay}
               </div>
-              <div className="flex-1 flex items-center gap-6">
+              <div className="flex-1 flex items-center gap-6 min-w-0">
                 <div className="w-16 h-16 rounded-full bg-slate-800 overflow-hidden border-2 border-white/10 shrink-0 flex items-center justify-center">
-                  <img src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email)}`} alt="" className="w-full h-full object-cover" />
+                  <img
+                    src={
+                      player.user?.profilePhoto ||
+                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.user?.id)}`
+                    }
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <div>
-                  <div className="text-4xl font-bold text-white tracking-wide uppercase">
-                    {player.user.firstName} {player.user.lastName}
+                <div className="min-w-0">
+                  <div className="text-4xl font-bold text-white tracking-wide uppercase truncate">
+                    {displayName}
+                  </div>
+                  <div className="text-lg text-slate-400 font-medium mt-1">
+                    {getGolfCategory(player.user?.handicap, player.user)} · HCP{" "}
+                    {Number(player.user?.handicap || 0).toFixed(1)}
                   </div>
                 </div>
               </div>
-              <div className="w-48 text-center text-4xl font-bold text-slate-300">
-                {player.holesCount > 0 ? (player.holesCount === 18 ? "F" : player.holesCount) : "-"}
+              <div className="w-40 text-center text-4xl font-bold text-slate-300">
+                {thruDisplay}
               </div>
-              <div className="w-48 text-center text-4xl font-bold text-slate-300">
-                {player.grossStrokes > 0 ? (tournament?.scoringType === 'NET' ? player.netStrokes : player.grossStrokes) : "-"}
+              <div className="w-44 text-center text-4xl font-bold text-slate-300">
+                {player.grossStrokes > 0
+                  ? tournament?.scoringType === "NET"
+                    ? player.netStrokes
+                    : player.grossStrokes
+                  : "-"}
               </div>
-              <div className={cn(
-                "w-48 text-center text-4xl font-bold flex items-center justify-center gap-2",
-                isUnderPar ? "text-rose-500" : isOverPar ? "text-emerald-500" : "text-white"
-              )}>
+              <div
+                className={cn(
+                  "w-44 text-center text-4xl font-bold flex items-center justify-center gap-2",
+                  isUnderPar ? "text-emerald-400" : isOverPar ? "text-rose-400" : "text-white"
+                )}
+              >
                 {player.grossStrokes > 0 ? toParStr : "-"}
               </div>
             </div>
           );
-        })}
+        });
+        })()}
 
-        {leaderboardData.length === 0 && (
+        {visibleRows.length === 0 && (
           <div className="text-center py-20 text-3xl text-slate-500 uppercase tracking-widest font-bold">
-            No active players found
+            No {activeGender === "FEMALE" ? "female" : "male"} players found
           </div>
         )}
       </div>

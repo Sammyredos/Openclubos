@@ -837,6 +837,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             firstName: true,
             lastName: true,
             handicap: true,
+            classification: true,
+            isPro: true,
           },
         },
         hole: {
@@ -876,6 +878,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             firstName: true,
             lastName: true,
             handicap: true,
+            classification: true,
+            isPro: true,
             profilePhoto: true,
             registrations: {
               where: { tournamentId },
@@ -919,6 +923,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             firstName: true,
             lastName: true,
             handicap: true,
+            classification: true,
+            isPro: true,
             profilePhoto: true,
           },
         },
@@ -1107,13 +1113,16 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         (acc, curr) => acc + (curr.points || 0),
         0,
       );
-      const netScore = grossScore - (reg.user.handicap || 0);
+      const playingHandicap = Math.round(Number(reg.user.handicap || 0));
+      const netScore = grossScore - playingHandicap;
 
       return {
         playerId: reg.user.id,
         playerName:
           `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim() ||
           'Player',
+        classification: reg.user.classification,
+        isPro: Boolean(reg.user.isPro || reg.user.classification === 'PROFESSIONAL'),
         grossScore,
         netScore,
         totalPoints,

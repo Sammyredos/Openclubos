@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../core/api/api_client.dart';
+import '../core/formatters.dart';
 import '../widgets/skeleton_loader.dart';
 
 class HandicapTrackerScreen extends StatefulWidget {
@@ -168,10 +169,22 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
     final dbIdx = _profileData?['handicapIndex'];
     if (dbIdx != null) {
       final parsedDb = double.tryParse(dbIdx.toString());
-      if (parsedDb != null && parsedDb > 0) return parsedDb.toStringAsFixed(1);
+      if (parsedDb != null && parsedDb > 0) return formatHandicap(parsedDb);
     }
     final parsed = double.tryParse(widget.handicapIndex);
-    if (parsed != null && parsed > 0) return parsed.toStringAsFixed(1);
+    if (parsed != null && parsed > 0) return formatHandicap(parsed);
+    if (widget.handicapIndex.trim().startsWith('+')) {
+      return formatHandicap(widget.handicapIndex);
+    }
+    if (Hive.isBoxOpen('auth_box')) {
+      final userMap = Hive.box('auth_box').get('user');
+      if (userMap is Map) {
+        final isPro = userMap['isPro'] == true ||
+            userMap['classification']?.toString().toUpperCase() == 'PROFESSIONAL' ||
+            userMap['category']?.toString().toUpperCase() == 'PRO';
+        if (isPro) return '0.0';
+      }
+    }
     return _isEmptyState ? '36.0' : '11.8';
   }
 

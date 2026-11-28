@@ -20,7 +20,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { InvitePlayerDto } from './dto/invite-player.dto';
 import { RegisterTournamentDto } from './dto/register-tournament.dto';
 
-const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 1000;
 
 @Injectable()
 export class RegistrationsService {
