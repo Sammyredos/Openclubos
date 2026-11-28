@@ -711,9 +711,13 @@ function ViewTournamentPageInner() {
         const p = playersMap[uid];
         const holeKey = s.holeId;
 
-        // Count how many times this hole has been played by this user
+        // Count how many times this hole has been played by this user; prefer actual flight day when present
         p.holeCounts[holeKey] = (p.holeCounts[holeKey] || 0) + 1;
-        const roundNum = p.holeCounts[holeKey];
+        const scoreDay = Number(s.group?.day || 0);
+        const roundNum =
+          scoreDay > 0
+            ? scoreDay
+            : (p.startingDay > 1 ? p.startingDay - 1 : 0) + p.holeCounts[holeKey];
 
         p.grossStrokes += s.strokes || 0;
         p.toPar += (s.strokes - (s.hole?.par || 4));
@@ -1986,10 +1990,46 @@ function ViewTournamentPageInner() {
                     onValueChange={(v) => {
                       setLeaderboardCategoryFilter(v);
                       setLeaderboardPage(1);
+                      if (v !== "ALL" && leaderboardData.length > 0) {
+                        const hasInCurrentGender = leaderboardData.some(
+                          (entry: any) =>
+                            String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter &&
+                            matchesTournamentDivision(entry, v)
+                        );
+                        if (!hasInCurrentGender) {
+                          const otherGender = leaderboardGenderFilter === "MALE" ? "FEMALE" : "MALE";
+                          const hasInOtherGender = leaderboardData.some(
+                            (entry: any) =>
+                              String(entry.user?.gender || "MALE").toUpperCase() === otherGender &&
+                              matchesTournamentDivision(entry, v)
+                          );
+                          if (hasInOtherGender) {
+                            setLeaderboardGenderFilter(otherGender);
+                          }
+                        }
+                      }
                     }}
                     options={(() => {
                       const normalized = normalizeTournamentDivisions(selectedTournament?.divisions);
-                      const list = normalized.length > 0 ? normalized : [...GOLF_DIVISIONS];
+                      const knownOrder = GOLF_DIVISIONS as readonly string[];
+                      const playerDivs = new Set<string>();
+                      (leaderboardData || []).forEach((p: any) => {
+                        const raw = String(p?.division || "").trim();
+                        if (raw) {
+                          const norm = normalizeTournamentDivisions([raw])[0];
+                          if (norm && knownOrder.includes(norm)) playerDivs.add(norm);
+                        }
+                      });
+                      const merged = Array.from(new Set([...normalized, ...Array.from(playerDivs)]));
+                      merged.sort((a, b) => {
+                        const ia = knownOrder.indexOf(a);
+                        const ib = knownOrder.indexOf(b);
+                        if (ia !== -1 && ib !== -1) return ia - ib;
+                        if (ia !== -1) return -1;
+                        if (ib !== -1) return 1;
+                        return a.localeCompare(b);
+                      });
+                      const list = merged.length > 0 ? merged : [...GOLF_DIVISIONS];
                       return [
                         { value: "ALL", label: "All Divisions" },
                         ...list.map((div) => ({ value: div, label: div })),
@@ -2233,7 +2273,9 @@ function ViewTournamentPageInner() {
                                   </td>
                                   <td className="px-6 py-4 text-center">
                                     <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100/90 text-[#475569] uppercase tracking-wide whitespace-nowrap">
-                                      {getGolfCategory(entry.user.handicap, entry.user)}
+                                      {entry.division && (GOLF_DIVISIONS as readonly string[]).includes(normalizeTournamentDivisions([entry.division])[0] || "")
+                                        ? normalizeTournamentDivisions([entry.division])[0]
+                                        : getGolfCategory(entry.user.handicap, entry.user)}
                                     </span>
                                   </td>
                                   {getTournamentDays() > 1 && Array.from({ length: getTournamentDays() }).map((_, i) => {

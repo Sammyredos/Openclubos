@@ -526,6 +526,43 @@ export class RegistrationsService {
             },
           });
 
+      // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, PRO Tour, Amateur),
+      // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
+      if (effectivePlayerType) {
+        const rawDiv = String(effectivePlayerType).trim();
+        let normalizedDiv: string | null = null;
+        if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
+          normalizedDiv = 'PRO Tour';
+        } else if (/^amateurs?$/i.test(rawDiv)) {
+          normalizedDiv = 'Amateur';
+        } else if (/^seniors?$/i.test(rawDiv)) {
+          normalizedDiv = 'Seniors';
+        } else if (/^veterans?$/i.test(rawDiv)) {
+          normalizedDiv = 'Veteran';
+        } else if (/^juniors?$/i.test(rawDiv)) {
+          normalizedDiv = 'Juniors';
+        } else if (/^guests?$/i.test(rawDiv)) {
+          normalizedDiv = 'Guest';
+        }
+
+        if (normalizedDiv) {
+          const currentDivs = Array.isArray(tournament.divisions)
+            ? tournament.divisions
+            : [];
+          const hasDiv = currentDivs.some(
+            (d) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
+          );
+          if (!hasDiv) {
+            await this.prisma.tournament.update({
+              where: { id: tournamentId },
+              data: {
+                divisions: [...currentDivs, normalizedDiv],
+              },
+            });
+          }
+        }
+      }
+
       if (user?.email && previousStatus !== status) {
         if (status === RegistrationStatus.APPROVED) {
           this.jobsService

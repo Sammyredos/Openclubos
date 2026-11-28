@@ -1629,8 +1629,12 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           existingMap[`${c.division}:${c.gender}`] = c.cutLine;
         }
 
+        const cutRoundFilter =
+          tournament.cutAfterRound && tournament.cutAfterRound > 0
+            ? { day: { lte: tournament.cutAfterRound } }
+            : {};
         const scores = await this.prisma.score.findMany({
-          where: { group: { tournamentId } },
+          where: { group: { tournamentId, ...cutRoundFilter } },
         });
 
         const passedPlayers: { email: string; name: string }[] = [];
@@ -1648,6 +1652,13 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
 
         for (const cutRule of validCuts) {
           const bucketRegs = tournament.registrations.filter((reg) => {
+            if (
+              tournament.cutAfterRound &&
+              tournament.cutAfterRound > 0 &&
+              (reg.startingDay ?? 1) > tournament.cutAfterRound
+            ) {
+              return false;
+            }
             if (cutRule.gender && cutRule.gender !== 'ALL') {
               const userGender = (reg.user.gender || 'MALE').toUpperCase();
               if (userGender !== cutRule.gender) return false;
@@ -1669,13 +1680,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
 
           const bucketScores = bucketRegs.map((reg) => {
             const pScores = scores.filter((s) => s.userId === reg.userId);
-            const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+            const hasScores = pScores.length > 0;
+            const rawGross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+            const extraStrokes = reg.extraStrokes || 0;
+            const gross = hasScores ? rawGross + extraStrokes : 0;
             const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
             const playingHandicap = Math.round(reg.user.handicap || 0);
             const totalHandicap = Math.round(
               playingHandicap * (pScores.length / 18),
             );
-            const net = gross - totalHandicap;
+            const net = hasScores ? gross - totalHandicap : 0;
             const scoreValue =
               tournament.format === 'STABLEFORD'
                 ? points
@@ -1687,21 +1701,28 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
               email: reg.user.email,
               name: `${reg.user.firstName || ''} ${reg.user.lastName || ''}`.trim(),
               scoreValue,
+              hasScores,
             };
           });
 
+          const scoredPlayers = bucketScores.filter((p) => p.hasScores);
+          const unscoredPlayers = bucketScores.filter((p) => !p.hasScores);
+
           if (tournament.format === 'STABLEFORD') {
-            bucketScores.sort((a, b) => b.scoreValue - a.scoreValue);
+            scoredPlayers.sort((a, b) => b.scoreValue - a.scoreValue);
           } else {
-            bucketScores.sort((a, b) => a.scoreValue - b.scoreValue);
+            scoredPlayers.sort((a, b) => a.scoreValue - b.scoreValue);
           }
 
-          const cutIdx = Math.min(cutRule.cutLine - 1, bucketScores.length - 1);
-          const threshold = bucketScores[cutIdx]?.scoreValue ?? 0;
+          const cutIdx =
+            scoredPlayers.length > 0
+              ? Math.min(cutRule.cutLine - 1, scoredPlayers.length - 1)
+              : -1;
+          const threshold = cutIdx >= 0 ? scoredPlayers[cutIdx].scoreValue : 0;
           let bucketMade = 0;
           let bucketMissed = 0;
 
-          for (const player of bucketScores) {
+          for (const player of scoredPlayers) {
             const madeCut =
               tournament.format === 'STABLEFORD'
                 ? player.scoreValue >= threshold
@@ -1719,6 +1740,15 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
               if (player.email) {
                 missedPlayers.push({ email: player.email, name: player.name });
               }
+            }
+          }
+
+          // Unscored / no-show players always miss the cut and never take a Top-N slot
+          for (const player of unscoredPlayers) {
+            bucketMissed++;
+            missedIds.push(player.registrationId);
+            if (player.email) {
+              missedPlayers.push({ email: player.email, name: player.name });
             }
           }
 
@@ -1850,6 +1880,13 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const targetGender = options?.gender?.toUpperCase();
       const targetCategory = options?.category?.toUpperCase();
       const eligibleRegistrations = tournament.registrations.filter((reg) => {
+        if (
+          tournament.cutAfterRound &&
+          tournament.cutAfterRound > 0 &&
+          (reg.startingDay ?? 1) > tournament.cutAfterRound
+        ) {
+          return false;
+        }
         if (targetGender && targetGender !== 'ALL') {
           const userGender = (reg.user.gender || '').toUpperCase();
           if (userGender !== targetGender) return false;
@@ -1870,20 +1907,27 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         };
       }
 
+      const cutRoundFilter =
+        tournament.cutAfterRound && tournament.cutAfterRound > 0
+          ? { day: { lte: tournament.cutAfterRound } }
+          : {};
       const scores = await this.prisma.score.findMany({
-        where: { group: { tournamentId } },
+        where: { group: { tournamentId, ...cutRoundFilter } },
       });
 
       // Compute player scores
       const playerScores = eligibleRegistrations.map((reg) => {
         const pScores = scores.filter((s) => s.userId === reg.userId);
-        const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+        const hasScores = pScores.length > 0;
+        const rawGross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+        const extraStrokes = reg.extraStrokes || 0;
+        const gross = hasScores ? rawGross + extraStrokes : 0;
         const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
         const playingHandicap = Math.round(reg.user.handicap || 0);
         const totalHandicap = Math.round(
           playingHandicap * (pScores.length / 18),
         );
-        const net = gross - totalHandicap;
+        const net = hasScores ? gross - totalHandicap : 0;
 
         const scoreValue =
           tournament.format === 'STABLEFORD'
@@ -1903,20 +1947,28 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           ),
           scoreValue,
           thru: pScores.length,
+          hasScores,
         };
       });
 
-      // Sort players: Stableford is descending (highest points wins), Stroke Play is ascending (lowest score wins)
+      const scoredPlayers = playerScores.filter((p) => p.hasScores);
+      const unscoredPlayers = playerScores.filter((p) => !p.hasScores);
+
+      // Sort scored players: Stableford is descending (highest points wins), Stroke Play is ascending (lowest score wins)
       if (tournament.format === 'STABLEFORD') {
-        playerScores.sort((a, b) => b.scoreValue - a.scoreValue);
+        scoredPlayers.sort((a, b) => b.scoreValue - a.scoreValue);
       } else {
-        playerScores.sort((a, b) => a.scoreValue - b.scoreValue);
+        scoredPlayers.sort((a, b) => a.scoreValue - b.scoreValue);
       }
 
       const targetCount = cutTarget;
 
-      const cutLineIndex = Math.min(targetCount - 1, playerScores.length - 1);
-      const thresholdValue = playerScores[cutLineIndex]?.scoreValue ?? 0;
+      const cutLineIndex =
+        scoredPlayers.length > 0
+          ? Math.min(targetCount - 1, scoredPlayers.length - 1)
+          : -1;
+      const thresholdValue =
+        cutLineIndex >= 0 ? scoredPlayers[cutLineIndex].scoreValue : 0;
 
       const passedPlayers: { email: string; name: string }[] = [];
       const missedPlayers: { email: string; name: string }[] = [];
@@ -1924,7 +1976,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const missedIds: string[] = [];
       let anyCutChanged = false;
 
-      for (const player of playerScores) {
+      for (const player of scoredPlayers) {
         const madeCut =
           tournament.format === 'STABLEFORD'
             ? player.scoreValue >= thresholdValue
@@ -1943,6 +1995,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           if (player.email)
             missedPlayers.push({ email: player.email, name: player.name });
         }
+      }
+
+      // Unscored / no-show players always miss the cut and never take a Top-N slot
+      for (const player of unscoredPlayers) {
+        if (player.currentMadeCut !== false) {
+          anyCutChanged = true;
+        }
+        missedIds.push(player.registrationId);
+        if (player.email)
+          missedPlayers.push({ email: player.email, name: player.name });
       }
 
       // Database-backed idempotent short-circuit: if cut was already applied in PostgreSQL

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams } from "next/navigation";
 import { getTournament } from "@/lib/api/tournaments";
 import { getTournamentScores } from "@/lib/api/scores";
@@ -36,6 +36,7 @@ export default function TVLeaderboardPage() {
   const [tournament, setTournament] = useState<any>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [clock, setClock] = useState<string>("");
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const updateClock = () =>
@@ -51,17 +52,17 @@ export default function TVLeaderboardPage() {
     if (leaderboardData.length === 0) return [];
 
     const configuredDivs = normalizeTournamentDivisions(tournament?.divisions || []);
+    const knownOrder = GOLF_DIVISIONS as readonly string[];
     const explicitPlayerDivs = new Set<string>();
     leaderboardData.forEach((p) => {
       const raw = String(p.division || "").trim();
       if (raw) {
         const norm = normalizeTournamentDivisions([raw])[0];
-        if (norm) explicitPlayerDivs.add(norm);
+        if (norm && knownOrder.includes(norm)) explicitPlayerDivs.add(norm);
       }
     });
 
     const divisionPool = Array.from(new Set([...configuredDivs, ...Array.from(explicitPlayerDivs)]));
-    const knownOrder = GOLF_DIVISIONS as readonly string[];
     divisionPool.sort((a, b) => {
       const ia = knownOrder.indexOf(a);
       const ib = knownOrder.indexOf(b);
@@ -159,53 +160,78 @@ export default function TVLeaderboardPage() {
   useEffect(() => {
     if (loading || visibleRows.length === 0) return;
 
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    const container = scrollContainerRef.current;
+    if (!container) return;
 
-    let scrollInterval: ReturnType<typeof setInterval> | null = null;
+    container.scrollTop = 0;
+
+    let rafId: number | null = null;
     let switchTimeout: ReturnType<typeof setTimeout> | null = null;
     let startTimeout: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
 
     startTimeout = setTimeout(() => {
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (cancelled) return;
+      const el = scrollContainerRef.current;
+      if (!el) return;
+
+      const maxScroll = el.scrollHeight - el.clientHeight;
 
       // If the list fits on screen without scrolling, pause then advance to the next division
       if (maxScroll <= 10) {
         if (hasMultipleSlides) {
           switchTimeout = setTimeout(() => {
-            setActiveSlideIndex((prev) => (prev + 1) % divisionSlides.length);
+            if (!cancelled) {
+              setActiveSlideIndex((prev) => (prev + 1) % divisionSlides.length);
+            }
           }, 8000);
         }
         return;
       }
 
-      let scrollAmount = 0;
-      let bottomPauseTicks = 0;
+      const pixelsPerSecond = 45; // Steady, comfortable TV reading speed
+      let scrollPos = 0;
+      let lastTime = performance.now();
 
-      scrollInterval = setInterval(() => {
-        const currentMax = document.documentElement.scrollHeight - window.innerHeight;
-        if (scrollAmount < currentMax) {
-          scrollAmount += 2;
-          window.scrollTo(0, scrollAmount);
+      const step = (now: number) => {
+        if (cancelled) return;
+        const target = scrollContainerRef.current;
+        if (!target) return;
+
+        const dt = Math.min(now - lastTime, 100) / 1000;
+        lastTime = now;
+
+        const currentMax = target.scrollHeight - target.clientHeight;
+        if (scrollPos < currentMax) {
+          scrollPos = Math.min(currentMax, scrollPos + pixelsPerSecond * dt);
+          target.scrollTop = scrollPos;
+          rafId = requestAnimationFrame(step);
         } else {
-          bottomPauseTicks++;
-          // Pause ~3 seconds at bottom (60 * 50ms)
-          if (bottomPauseTicks >= 60) {
-            if (scrollInterval) clearInterval(scrollInterval);
+          // Reached the very bottom of the table — pause 3 seconds before advancing
+          switchTimeout = setTimeout(() => {
+            if (cancelled) return;
             if (hasMultipleSlides) {
               setActiveSlideIndex((prev) => (prev + 1) % divisionSlides.length);
             } else {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-              scrollAmount = 0;
-              bottomPauseTicks = 0;
+              target.scrollTo({ top: 0, behavior: "smooth" });
+              startTimeout = setTimeout(() => {
+                if (cancelled) return;
+                scrollPos = 0;
+                lastTime = performance.now();
+                rafId = requestAnimationFrame(step);
+              }, 2500);
             }
-          }
+          }, 3000);
         }
-      }, 50);
+      };
+
+      rafId = requestAnimationFrame(step);
     }, 2500);
 
     return () => {
+      cancelled = true;
       if (startTimeout) clearTimeout(startTimeout);
-      if (scrollInterval) clearInterval(scrollInterval);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       if (switchTimeout) clearTimeout(switchTimeout);
     };
   }, [activeSlide?.key, visibleRows.length, loading, hasMultipleSlides, divisionSlides.length]);
@@ -344,7 +370,10 @@ export default function TVLeaderboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-200 font-sans absolute inset-0 z-50 overflow-x-hidden">
+    <div
+      ref={scrollContainerRef}
+      className="fixed inset-0 z-50 bg-[#0B1120] text-slate-200 font-sans overflow-y-auto overflow-x-hidden"
+    >
       {/* Header */}
       <div className="sticky top-0 z-10 bg-[#0B1120]/95 backdrop-blur-md border-b border-white/10 px-12 py-7 flex items-center justify-between gap-6 shadow-2xl">
         <div>

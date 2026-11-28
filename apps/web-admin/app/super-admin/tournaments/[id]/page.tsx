@@ -5199,13 +5199,28 @@ function ViewTournamentPageInner() {
         const day1DivisionSet = new Set<string>(
           normalizeTournamentDivisions(selectedTournament.divisions || [])
         );
-        for (const reg of registrations) {
-          if (((reg as any).startingDay ?? 1) === 1 && reg.playerType) {
+        const day1ExplicitDivs = new Set<string>();
+        const lateExplicitDivs = new Set<string>();
+        const regPoolForDivs = registrationsAll.length > 0 ? registrationsAll : registrations;
+        for (const reg of regPoolForDivs) {
+          if (reg.playerType) {
+            const startDay = (reg as any).startingDay ?? 1;
             for (const d of normalizeTournamentDivisions([reg.playerType])) {
               if ((GOLF_DIVISIONS as readonly string[]).includes(d)) {
-                day1DivisionSet.add(d);
+                if (startDay === 1) {
+                  day1ExplicitDivs.add(d);
+                  day1DivisionSet.add(d);
+                } else {
+                  lateExplicitDivs.add(d);
+                }
               }
             }
+          }
+        }
+        // Divisions added solely for post-start late-entry players (e.g., Guest) remain selectable for additional late-entry players
+        for (const lateDiv of lateExplicitDivs) {
+          if (!day1ExplicitDivs.has(lateDiv)) {
+            day1DivisionSet.delete(lateDiv);
           }
         }
         const availableEnrolDivisions = GOLF_DIVISIONS.filter((d) => !day1DivisionSet.has(d));

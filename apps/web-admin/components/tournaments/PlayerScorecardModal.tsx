@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { X, Trophy } from "lucide-react";
-import { cn, formatPlayerName, getGolfCategory } from "@/lib/utils";
+import { cn, formatPlayerName, getGolfCategory, GOLF_DIVISIONS, normalizeTournamentDivisions } from "@/lib/utils";
 
 export interface ScorecardHoleEntry {
   round: number;
@@ -27,6 +27,8 @@ export interface ScorecardPlayerEntry {
   rank?: number;
   status?: string;
   madeCut?: boolean | null;
+  division?: string | null;
+  startingDay?: number;
   grossStrokes: number;
   netStrokes: number;
   toPar: number;
@@ -72,27 +74,28 @@ export function PlayerScorecardModal({
   scoringType,
 }: PlayerScorecardModalProps) {
   const days = Math.max(1, totalDays || 1);
+  const startDay = Math.max(1, Math.min(player?.startingDay ?? 1, days));
 
   const availableRounds = useMemo(() => {
     const list: number[] = [];
-    for (let d = 1; d <= days; d++) list.push(d);
+    for (let d = startDay; d <= days; d++) list.push(d);
     return list;
-  }, [days]);
+  }, [startDay, days]);
 
-  const [selectedRound, setSelectedRound] = useState<number>(1);
+  const [selectedRound, setSelectedRound] = useState<number>(startDay);
 
   useEffect(() => {
     if (!isOpen || !player) return;
-    // Default to the latest round that has recorded scores
+    // Default to the latest round that has recorded scores within the player's active rounds
     const roundsWithScores = (player.holeScores || [])
       .map((h) => h.round)
-      .filter((r) => r >= 1 && r <= days);
+      .filter((r) => r >= startDay && r <= days);
     if (roundsWithScores.length > 0) {
       setSelectedRound(Math.max(...roundsWithScores));
     } else {
-      setSelectedRound(1);
+      setSelectedRound(startDay);
     }
-  }, [isOpen, player, days]);
+  }, [isOpen, player, startDay, days]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -110,7 +113,13 @@ export function PlayerScorecardModal({
     player.user
   );
   const initials = `${player.user.firstName?.[0] || ""}${player.user.lastName?.[0] || ""}`.toUpperCase() || "OC";
-  const division = getGolfCategory(player.user.handicap, player.user);
+  const explicitDiv = player.division
+    ? normalizeTournamentDivisions([player.division])[0]
+    : "";
+  const division =
+    explicitDiv && (GOLF_DIVISIONS as readonly string[]).includes(explicitDiv)
+      ? explicitDiv
+      : getGolfCategory(player.user.handicap, player.user);
 
   const roundHoleMap = new Map<number, ScorecardHoleEntry>();
   for (const h of player.holeScores || []) {
@@ -236,7 +245,7 @@ export function PlayerScorecardModal({
         </div>
 
         {/* Round Selector Tabs */}
-        {days > 1 && (
+        {availableRounds.length > 1 && (
           <div className="px-6 py-2 flex items-center gap-2 overflow-x-auto">
             {availableRounds.map((d) => {
               const active = selectedRound === d;
