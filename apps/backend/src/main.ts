@@ -37,21 +37,29 @@ async function bootstrap() {
     app.use(helmet({ contentSecurityPolicy: false }));
   }
 
-  // Increase JSON payload limit to handle Base64 image uploads safely
-  app.use(json({ limit: '10mb' }));
-  app.use(urlencoded({ extended: true, limit: '10mb' }));
+  // Scope 10MB JSON payload limit strictly to upload/media routes; keep 2MB default elsewhere to reduce DoS surface
+  app.use('/api/uploads', json({ limit: '10mb' }));
+  app.use('/api/uploads', urlencoded({ extended: true, limit: '10mb' }));
+  app.use('/api/tournaments', json({ limit: '10mb' }));
+  app.use('/api/clubs', json({ limit: '10mb' }));
+  app.use('/api/members', json({ limit: '10mb' }));
+  app.use(json({ limit: '2mb' }));
+  app.use(urlencoded({ extended: true, limit: '2mb' }));
 
-  if (process.env.NODE_ENV === 'production' && !process.env.FRONTEND_URL) {
+  const configuredOrigins = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (process.env.NODE_ENV === 'production' && configuredOrigins.length === 0) {
     throw new Error(
       'FRONTEND_URL environment variable is required in production.',
     );
   }
 
-  // CORS — strict frontend URL in production, permissive local origins in development
+  // CORS — strict allowlist (supports comma-separated FRONTEND_URL origins) in production, permissive local origins in development
   const allowedOrigins =
-    process.env.NODE_ENV === 'production'
-      ? [process.env.FRONTEND_URL as string]
-      : true;
+    process.env.NODE_ENV === 'production' ? configuredOrigins : true;
 
   app.enableCors({
     origin: allowedOrigins,
@@ -60,8 +68,8 @@ async function bootstrap() {
       'Content-Type',
       'Authorization',
       'X-XSRF-TOKEN',
-      'x-user-id',
-      'x-player-id',
+      'x-idempotency-key',
+      'idempotency-key',
       'x-client-platform',
       'x-requested-with',
       'Accept',

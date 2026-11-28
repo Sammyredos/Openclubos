@@ -26,7 +26,10 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   final Dio _dio = Dio(BaseOptions(
-    baseUrl: 'http://localhost:3001/api',
+    baseUrl: const String.fromEnvironment(
+      'API_BASE_URL',
+      defaultValue: 'http://localhost:4000/api',
+    ),
     headers: {'Content-Type': 'application/json'},
   ));
 

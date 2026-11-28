@@ -1,0 +1,495 @@
+"use client";
+
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import {
+  Smartphone,
+  CheckCircle2,
+  Trophy,
+  Flag,
+  FileCode2,
+  RotateCcw,
+  Sparkles,
+  Award,
+  Calendar,
+  CalendarPlus,
+  DollarSign,
+  UserCheck,
+  LogOut,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  Delete,
+  Compass,
+  Plus,
+  Minus,
+  Check,
+  CheckCheck,
+  ShieldCheck,
+  ShieldAlert,
+  ExternalLink,
+  Copy,
+  QrCode,
+  Link2,
+  TableProperties,
+  ArrowLeft,
+  ArrowRight,
+  Info,
+  Sliders,
+  Maximize2,
+  Minimize2,
+  Building2,
+  AlertTriangle,
+  AlertCircle,
+  ZoomIn,
+  Lock,
+  Users,
+  Eye,
+  EyeOff,
+  Mail,
+  UserPlus,
+  MapPin,
+  MapPinOff,
+  GraduationCap,
+  Search,
+  Camera,
+  Upload,
+  Download,
+  Mars,
+  Venus,
+  Loader2,
+  Bell,
+  Clock,
+  Activity,
+  CloudSun,
+  Target,
+  Send,
+  KeyRound,
+  X,
+  Menu,
+  Shield,
+  Home,
+  CalendarCheck,
+  Star,
+  Flame,
+  Share2,
+  Bookmark,
+  Heart,
+  Banknote,
+  Phone,
+  RefreshCw,
+  BookUser,
+  Contact,
+  Bot,
+  Lightbulb,
+  SlidersHorizontal,
+  UserMinus,
+  Ban,
+  MoreHorizontal,
+  Trash2,
+  Database,
+  Crown,
+  User,
+  Play,
+  MessageSquare,
+  Layers,
+  Mic,
+  MoreVertical,
+  Tag,
+} from "lucide-react";
+import {
+  UserPlusIcon as SolidUserPlus,
+  BellIcon as SolidBell,
+  ChatBubbleLeftIcon as SolidChatBubble,
+  Bars3Icon as SolidBars3,
+  QrCodeIcon as SolidQrCode,
+  ExclamationTriangleIcon as SolidExclamationTriangle,
+  LockClosedIcon as SolidLockClosed,
+} from "@heroicons/react/24/solid";
+import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
+import { forfeitTournamentRound } from "@/lib/api/scores";
+import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
+import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
+import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
+import { Country, State, City } from "country-state-city";
+import { io } from "socket.io-client";
+import jsQR from "jsqr";
+import QRCode from "qrcode";
+import { toast } from "sonner";
+
+// Extracted modules (phase 1 split)
+import type {
+  RealTournament,
+  CourseHole,
+  HoleScore,
+  LeaderboardPlayer,
+  AuthenticatedPlayer,
+  ScreenId,
+  DeviceModelId,
+  DeviceColorId,
+  ViewMode,
+  DeviceModelSpec,
+  ChassisColorSpec,
+  GroupPlayer,
+  DummyKeyboardConfig,
+} from "../../_lib/types";
+import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import {
+  getTwoInitials,
+  addMinutesToTimeString,
+  parseTeeTimeStatus,
+  generateUniqueQrMatrix,
+  getAppOrigin,
+  getAppHostname,
+  getUserInviteCode,
+  getUserNameSlug,
+  formatCompactFee,
+  formatTournamentDuration,
+} from "../../_lib/helpers";
+import { DART_CODE_MAP } from "../../_lib/dart-snippets";
+import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
+import { LuxuryClubCrest } from "../LuxuryClubCrest";
+import { SplashScreen } from "../SplashScreen";
+import { ScoringScreen } from "../ScoringScreen";
+
+
+
+export function ChatScreen({ ctx }: { ctx: any }) {
+  const {
+    targetScreen,
+    showToast,
+    switchScreen,
+    dbAcceptedFriends,
+    golfCompetitors,
+    activeChatFriend,
+    format24HourTime,
+    formatChatDateBadge,
+    conversationsByFriendId,
+    setShowE2eeModal,
+    chatInputText,
+    setChatInputText,
+    chatScrollRef,
+    handleSendMessage,
+    handleSendPreset,
+    isPlayerOnline
+  } = ctx;
+
+  return (
+    <>
+        {targetScreen === "chat" && (() => {
+          const activeFriend = activeChatFriend || (dbAcceptedFriends.length > 0 ? {
+            id: dbAcceptedFriends[0].id,
+            name: dbAcceptedFriends[0].name,
+            avatar: dbAcceptedFriends[0].avatar || "",
+            club: dbAcceptedFriends[0].club || "Metropolitan Golf Club",
+            hcp: dbAcceptedFriends[0].hcp || "12.4",
+          } : golfCompetitors.length > 0 ? {
+            id: golfCompetitors[0].id,
+            name: golfCompetitors[0].name,
+            avatar: golfCompetitors[0].avatar || "",
+            club: golfCompetitors[0].club || "Metropolitan Golf Club",
+            hcp: golfCompetitors[0].hcp || "12.4",
+          } : null);
+
+          if (!activeFriend) {
+            return (
+              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-sans">
+                <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
+                  <div className="w-full px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("my-friends")}
+                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                      title="Back to Friends"
+                      aria-label="Back"
+                    >
+                      <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                    </button>
+                    <h3 className="text-[15.5px] font-bold text-[#0F172A]">Direct Messages</h3>
+                    <div className="w-10" />
+                  </div>
+                </div>
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] mb-4 shadow-2xs">
+                    <MessageSquare className="w-8 h-8 stroke-[2]" />
+                  </div>
+                  <h4 className="text-base font-bold text-[#0F172A] mb-1.5">No Conversation Selected</h4>
+                  <p className="text-xs text-[#64748B] max-w-xs mb-5">
+                    Select a friend from your friends list or members directory to start chatting.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("my-friends")}
+                    className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98 capitalize"
+                  >
+                    View My Friends
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          const rawId = String(activeFriend.id || "").toLowerCase().trim();
+          const rawName = String(activeFriend.name || "").toLowerCase().trim();
+          const firstName = rawName.split(/\s+/)[0] || "";
+          const slugName = rawName.replace(/\s+/g, "-");
+          const currentChatMessages = (rawId && conversationsByFriendId[rawId])
+            || (slugName && conversationsByFriendId[slugName])
+            || (firstName && conversationsByFriendId[firstName])
+            || (rawName && conversationsByFriendId[rawName])
+            || [];
+
+          return (
+            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden font-sans">
+              {/* 1. FIXED TOP NAVIGATION BAR */}
+              <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
+                <div className="w-full px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
+                  {/* Left: Replicated Circular Back Button + Avatar + Name */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("my-friends")}
+                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                      title="Back to Friends"
+                      aria-label="Back"
+                    >
+                      <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                    </button>
+
+                    {/* Recipient Avatar with Online Indicator Dot */}
+                    <div className="relative shrink-0">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-[#EAF7EE] border border-slate-200 shadow-2xs flex items-center justify-center">
+                        {activeFriend.avatar ? (
+                          <img
+                            src={activeFriend.avatar}
+                            alt={activeFriend.name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = "none";
+                              const fallback = (e.currentTarget.parentElement?.querySelector(".chat-fallback") as HTMLElement);
+                              if (fallback) fallback.style.display = "flex";
+                            }}
+                          />
+                        ) : null}
+                        <div className={`chat-fallback w-full h-full items-center justify-center ${activeFriend.avatar ? "hidden" : "flex"}`}>
+                          <span className="text-xs font-bold text-[#009A60]">
+                            {getTwoInitials(activeFriend.name)}
+                          </span>
+                        </div>
+                      </div>
+                      {/* Online Indicator Green Dot (Only when online, zero color when offline) */}
+                      {isPlayerOnline(activeFriend) && (
+                        <span className="w-3 h-3 rounded-full bg-[#009A60] border-2 border-white absolute -bottom-0.5 -right-0.5 shadow-2xs pointer-events-none" />
+                      )}
+                    </div>
+
+                    {/* Recipient Name & Status (Full Name Display, No E2EE Call Subtitle) */}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[15.5px] font-bold text-[#0F172A] leading-tight break-words">
+                        {activeFriend.name}
+                      </h3>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        {isPlayerOnline(activeFriend) ? (
+                          <span className="text-[10px] font-bold text-[#009A60] tracking-wider uppercase">
+                            ONLINE
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400 tracking-wider uppercase">
+                            OFFLINE
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: More Options Button (Call Button Removed) */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => showToast(`Options for conversation with ${activeFriend.name}`, "alert", "CONVERSATION")}
+                      className="h-10 w-10 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[#0F172A] active:scale-95 transition-all cursor-pointer shadow-2xs shrink-0"
+                      title="More Options"
+                      aria-label="More Options"
+                    >
+                      <MoreVertical className="w-4 h-4 text-[#0F172A] stroke-[2]" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. SCROLLABLE MESSAGE STREAM */}
+              <div ref={chatScrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5 scrollbar-hide no-scrollbar">
+                {/* Message List or Initial State */}
+                {currentChatMessages.length === 0 ? (
+                  <>
+                    <div className="flex justify-center my-1.5">
+                      <span className="px-3.5 py-1 rounded-full bg-[#E8EEE9] text-[10px] font-bold tracking-widest text-[#5B6B7F] uppercase shadow-2xs">
+                        TODAY
+                      </span>
+                    </div>
+                    <div className="py-2 space-y-3.5 animate-in fade-in duration-200">
+                      {/* Clean Image 2 End-to-End Encrypted Card (Compact, Non-Bulky Sizing) */}
+                      <div className="w-full max-w-sm mx-auto bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5 text-center">
+                        {/* Compact Squircle Shield Badge */}
+                        <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-2.5 shadow-2xs text-[#009A60]">
+                          <ShieldCheck className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+
+                        <span className="text-[10px] font-bold tracking-[0.14em] text-[#009A60] uppercase block mb-1.5">
+                          END-TO-END ENCRYPTED
+                        </span>
+
+                        <p className="text-[10.5px] font-medium text-[#64748B] leading-relaxed capitalize max-w-[260px] mx-auto mb-2.5">
+                          Messages and calls stay between you and {activeFriend.name.split(" ")[0]}. Not even OpenclubOS can access them.
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowE2eeModal(true)}
+                          className="text-[9.5px] font-bold text-[#009A60] tracking-wider capitalize underline underline-offset-2 hover:text-[#008251] transition-colors cursor-pointer inline-block"
+                        >
+                          Tap to verify identity
+                        </button>
+                      </div>
+
+                      {/* Quick Reply Templates (Image 4): Clean white bg, compact matching styling */}
+                      <div className="w-full max-w-sm mx-auto space-y-1.5 pt-0.5">
+                        {[
+                          "Ready For 18 Holes Tomorrow? ⛳",
+                          "What Are The Pin Positions? 📍",
+                          "Great Playing With You! 👋",
+                        ].map((promptText) => (
+                          <button
+                            key={promptText}
+                            type="button"
+                            onClick={() => handleSendPreset(promptText)}
+                            className="w-full bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs text-[11px] font-medium text-[#64748B] hover:text-[#0F172A] flex items-center justify-start text-left capitalize transition-all active:scale-[0.98] cursor-pointer"
+                          >
+                            <span>{promptText}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  /* Once a text has started: NO E2EE CARD AT ALL, only the message bubbles! */
+                  currentChatMessages.map((msg: any, idx: any) => {
+                    const isIncoming = msg.sender === "them";
+                    const msgDateLabel = formatChatDateBadge(msg.createdAt);
+                    const prevMsg = idx > 0 ? currentChatMessages[idx - 1] : null;
+                    const prevDateLabel = prevMsg ? formatChatDateBadge(prevMsg.createdAt) : null;
+                    const showDatePill = idx === 0 || msgDateLabel !== prevDateLabel;
+
+                    return (
+                      <React.Fragment key={msg.id || `msg-${idx}`}>
+                        {showDatePill && (
+                          <div className="flex justify-center my-1.5">
+                            <span className="px-3.5 py-1 rounded-full bg-[#E8EEE9] text-[10px] font-bold tracking-widest text-[#5B6B7F] uppercase shadow-2xs">
+                              {msgDateLabel}
+                            </span>
+                          </div>
+                        )}
+
+                        {isIncoming ? (
+                          <div className="flex items-end gap-2.5 max-w-[85%]">
+                            {/* Sender Avatar */}
+                            <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-200 shrink-0 mb-1 border border-slate-200/80 shadow-2xs">
+                              {activeFriend.avatar ? (
+                                <img
+                                  src={activeFriend.avatar}
+                                  alt={activeFriend.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[#009A60]">
+                                  {getTwoInitials(activeFriend.name)}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Incoming Bubble */}
+                            <div className="flex flex-col items-start min-w-0">
+                              <div className="bg-white text-[#0F172A] px-4 py-3 rounded-2xl rounded-bl-xs shadow-2xs border border-slate-200/70 text-[13.5px] leading-relaxed">
+                                <p className="whitespace-pre-wrap">{msg.text}</p>
+                                {msg.attachmentImage && (
+                                  <div className="mt-2.5 rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs bg-slate-50">
+                                    <img
+                                      src={msg.attachmentImage}
+                                      alt="Pin Placement"
+                                      className="w-full max-h-60 object-cover"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-medium mt-1 ml-1">
+                                {format24HourTime(msg.time, msg.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Outgoing Bubble (Current Player) */
+                          <div className="flex flex-col items-end max-w-[82%] ml-auto">
+                            <div className="bg-[#009A60] text-white px-4 py-3 rounded-2xl rounded-br-xs shadow-2xs text-[13.5px] leading-relaxed font-normal">
+                              <p className="whitespace-pre-wrap">{msg.text}</p>
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium mt-1 mr-1">
+                              <span>{format24HourTime(msg.time, msg.createdAt)}</span>
+                              <CheckCheck className="w-3.5 h-3.5 text-[#009A60] stroke-[2.2]" />
+                            </div>
+                          </div>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* 3. PINNED BOTTOM COMPOSER BAR */}
+              <div className="w-full shrink-0 bg-white border-t border-slate-200/80 px-4 py-3 shadow-sm">
+                <div className="flex items-center gap-2">
+                  {/* Attachment Plus Button */}
+                  <button
+                    type="button"
+                    onClick={() => showToast("Attachment sheet: photos, golf rounds & scorecard", "alert", "ATTACH")}
+                    className="h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center active:scale-95 transition-all cursor-pointer shrink-0"
+                    title="Attach Image or Hole Info"
+                    aria-label="Attach"
+                  >
+                    <Plus className="w-5 h-5 text-slate-600 stroke-[2.2]" />
+                  </button>
+
+                  {/* Text Input Field */}
+                  <input
+                    type="text"
+                    value={chatInputText}
+                    onChange={(e) => setChatInputText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
+                    }}
+                    placeholder="Type a message..."
+                    className="flex-1 h-11 px-4 rounded-full bg-[#f5faf6] border border-[#e1efe5] text-[13.5px] text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all font-medium"
+                  />
+
+                  {/* Send Button */}
+                  <button
+                    type="button"
+                    onClick={handleSendMessage}
+                    className="h-10 w-10 rounded-full bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center active:scale-95 shadow-xs transition-all cursor-pointer shrink-0"
+                    title="Send Message"
+                    aria-label="Send"
+                  >
+                    <Send className="w-4 h-4 text-white stroke-[2.2]" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+    </>
+  );
+}

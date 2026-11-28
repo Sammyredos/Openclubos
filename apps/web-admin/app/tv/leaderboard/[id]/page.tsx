@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
-import { getTournament } from "@/lib/api/tournaments";
-import { getTournamentScores } from "@/lib/api/scores";
-import { getRegistrations } from "@/lib/api/registrations";
+import { io } from "socket.io-client";
+import { getCachedTournamentLeaderboard } from "@/lib/api/scores";
 import { Trophy, Loader2 } from "lucide-react";
 import {
   cn,
@@ -236,129 +235,71 @@ export default function TVLeaderboardPage() {
     };
   }, [activeSlide?.key, visibleRows.length, loading, hasMultipleSlides, divisionSlides.length]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!tournamentId) return;
     try {
-      const [tData, scores] = await Promise.all([
-        getTournament(tournamentId),
-        getTournamentScores(tournamentId),
-      ]);
+      const data = await getCachedTournamentLeaderboard(tournamentId);
+      const tData = data?.tournament;
       setTournament(tData);
 
-      const [approvedRes, dqRes] = await Promise.all([
-        getRegistrations({ tournamentId, status: "APPROVED", paymentStatus: "PAID", take: 500 }),
-        getRegistrations({ tournamentId, status: "DISQUALIFIED", take: 500 }),
-      ]);
+      const entries: any[] = Array.isArray(data?.entries) ? data.entries : [];
+      const sorted = [...entries].sort((a, b) => {
+        if (a.status === "DISQUALIFIED" && b.status !== "DISQUALIFIED") return 1;
+        if (b.status === "DISQUALIFIED" && a.status !== "DISQUALIFIED") return -1;
+        if (a.madeCut === false && b.madeCut !== false) return 1;
+        if (b.madeCut === false && a.madeCut !== false) return -1;
+        if (a.grossStrokes === 0 && b.grossStrokes > 0) return 1;
+        if (b.grossStrokes === 0 && a.grossStrokes > 0) return -1;
+        if (a.grossStrokes === 0 && b.grossStrokes === 0) return 0;
 
-      const allRegs = [...(approvedRes.items || []), ...(dqRes.items || [])];
-      const playersMap: Record<string, any> = {};
-
-      allRegs.forEach((reg: any) => {
-        if (reg.user) {
-          playersMap[reg.user.id] = {
-            user: reg.user,
-            status: reg.status,
-            division: reg.playerType || null,
-            isGuest: Boolean(reg.isGuest),
-            grossStrokes: 0,
-            toPar: 0,
-            holesCompleted: new Set(),
-            holeCounts: {} as Record<string, number>,
-            roundHoles: {} as Record<number, number>,
-            holeScores: [] as { round: number; holeNumber: number; par: number; strokes: number }[],
-            points: 0,
-            extraStrokes: reg.extraStrokes || 0,
-            madeCut: reg.madeCut,
-          };
+        if (tData?.scoringType === "NET") {
+          return (
+            a.netStrokes - b.netStrokes ||
+            a.toPar - b.toPar ||
+            compareGolfCountback(a, b, "NET")
+          );
         }
+        return (
+          a.toPar - b.toPar ||
+          a.grossStrokes - b.grossStrokes ||
+          compareGolfCountback(a, b, "GROSS")
+        );
       });
 
-      scores.forEach((s: any) => {
-        const uid = s.userId;
-        if (!playersMap[uid]) return;
-        const p = playersMap[uid];
-        const holeKey = s.holeId;
-        p.holeCounts[holeKey] = (p.holeCounts[holeKey] || 0) + 1;
-        const roundNum = p.holeCounts[holeKey];
-
-        p.grossStrokes += s.strokes || 0;
-        p.toPar += (s.strokes - (s.hole?.par || 4));
-        p.points += s.points || 0;
-        p.holesCompleted.add(`${roundNum}-${s.holeId}`);
-        p.roundHoles[roundNum] = (p.roundHoles[roundNum] || 0) + 1;
-        p.holeScores.push({
-          round: roundNum,
-          holeNumber: s.hole?.number || p.roundHoles[roundNum],
-          par: s.hole?.par || 4,
-          strokes: s.strokes || 0,
-        });
-      });
-
-      const leaderboard = Object.values(playersMap)
-        .map((p: any) => {
-          const rawGross = p.grossStrokes;
-          const handicapIndex = p.user?.handicap || 0;
-          const extra = p.extraStrokes || 0;
-          const holesPlayed = p.holesCompleted.size;
-          const roundNums = Object.keys(p.roundHoles).map(Number).filter((n) => !isNaN(n));
-          const latestRound = roundNums.length > 0 ? Math.max(...roundNums) : 0;
-          const currentRoundHoles = latestRound > 0 ? (p.roundHoles[latestRound] || 0) : 0;
-
-          const playingHandicap = Math.round(handicapIndex);
-          const totalHandicap = Math.round(playingHandicap * (holesPlayed / 18));
-
-          const gross = rawGross > 0 ? (rawGross + extra) : 0;
-          const grossToPar = rawGross > 0 ? (p.toPar + extra) : 0;
-          const net = gross > 0 ? (gross - totalHandicap) : 0;
-          const netToPar = gross > 0 ? (grossToPar - totalHandicap) : 0;
-
-          return {
-            ...p,
-            grossStrokes: gross,
-            toPar: tData.scoringType === "NET" ? netToPar : grossToPar,
-            holesCount: holesPlayed,
-            currentRoundHoles,
-            latestRound,
-            netStrokes: net,
-          };
-        })
-        .sort((a, b) => {
-          if (a.status === "DISQUALIFIED" && b.status !== "DISQUALIFIED") return 1;
-          if (b.status === "DISQUALIFIED" && a.status !== "DISQUALIFIED") return -1;
-          if (a.madeCut === false && b.madeCut !== false) return 1;
-          if (b.madeCut === false && a.madeCut !== false) return -1;
-          if (a.grossStrokes === 0 && b.grossStrokes > 0) return 1;
-          if (b.grossStrokes === 0 && a.grossStrokes > 0) return -1;
-          if (a.grossStrokes === 0 && b.grossStrokes === 0) return 0;
-
-          if (tData.scoringType === "NET") {
-            return (
-              a.netStrokes - b.netStrokes ||
-              a.toPar - b.toPar ||
-              compareGolfCountback(a, b, "NET")
-            );
-          } else {
-            return (
-              a.toPar - b.toPar ||
-              a.grossStrokes - b.grossStrokes ||
-              compareGolfCountback(a, b, "GROSS")
-            );
-          }
-        });
-
-      setLeaderboardData(leaderboard);
+      setLeaderboardData(sorted);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [tournamentId]);
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
-  }, [tournamentId]);
+    // Live Socket.IO room subscription for instant score updates + 60s fallback refresh
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/api\/?$/, "");
+    const socket = io(apiBase || undefined, {
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+    });
+    socket.on("connect", () => {
+      if (tournamentId) socket.emit("joinTournament", tournamentId);
+    });
+    const handleLiveUpdate = () => {
+      loadData();
+    };
+    socket.on(`leaderboard:${tournamentId}`, handleLiveUpdate);
+    socket.on(`scores:${tournamentId}`, handleLiveUpdate);
+
+    const interval = setInterval(loadData, 60000);
+    return () => {
+      if (tournamentId) socket.emit("leaveTournament", tournamentId);
+      socket.off(`leaderboard:${tournamentId}`, handleLiveUpdate);
+      socket.off(`scores:${tournamentId}`, handleLiveUpdate);
+      socket.disconnect();
+      clearInterval(interval);
+    };
+  }, [tournamentId, loadData]);
 
   if (loading) {
     return (

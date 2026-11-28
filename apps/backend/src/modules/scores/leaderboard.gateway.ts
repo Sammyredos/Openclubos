@@ -1,5 +1,11 @@
-import { WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { Server } from 'socket.io';
+import {
+  ConnectedSocket,
+  MessageBody,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
+import { Server, Socket } from 'socket.io';
 
 const resolveCorsOrigin = () => {
   if (process.env.NODE_ENV !== 'production') {
@@ -22,16 +28,41 @@ export class LeaderboardGateway {
   @WebSocketServer()
   server: Server;
 
+  @SubscribeMessage('joinTournament')
+  handleJoinTournament(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() tournamentId: string,
+  ) {
+    if (typeof tournamentId === 'string' && tournamentId.trim()) {
+      client.join(`tournament:${tournamentId.trim()}`);
+    }
+    return { joined: tournamentId };
+  }
+
+  @SubscribeMessage('leaveTournament')
+  handleLeaveTournament(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() tournamentId: string,
+  ) {
+    if (typeof tournamentId === 'string' && tournamentId.trim()) {
+      client.leave(`tournament:${tournamentId.trim()}`);
+    }
+    return { left: tournamentId };
+  }
+
   broadcastLeaderboardUpdate(tournamentId: string, data: any) {
     if (this.server) {
-      this.server.emit(`leaderboard:${tournamentId}`, data);
+      this.server
+        .to(`tournament:${tournamentId}`)
+        .emit(`leaderboard:${tournamentId}`, data);
     }
   }
 
   broadcastScoreUpdate(tournamentId: string, data: any) {
     if (this.server) {
-      this.server.emit(`scores:${tournamentId}`, data);
-      this.server.emit(`leaderboard:${tournamentId}`, data);
+      const room = `tournament:${tournamentId}`;
+      this.server.to(room).emit(`scores:${tournamentId}`, data);
+      this.server.to(room).emit(`leaderboard:${tournamentId}`, data);
     }
   }
 }

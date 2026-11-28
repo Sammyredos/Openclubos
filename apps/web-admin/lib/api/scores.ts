@@ -48,6 +48,14 @@ export const getPublicLeaderboardData = async (tournamentId: string) => {
   }
 };
 
+export const getCachedTournamentLeaderboard = async (tournamentId: string) => {
+  const response = await axios.get(
+    `${API_URL}/scores/tournament/${tournamentId}/cached-leaderboard`,
+    getHeaders()
+  );
+  return response.data;
+};
+
 export const forfeitTournamentRound = async (tournamentId: string, reason?: string) => {
   try {
     const response = await axios.post(

@@ -898,6 +898,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           select: {
             id: true,
             name: true,
+            day: true,
             startTime: true,
           },
         },
@@ -973,10 +974,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         // Atomically swap active version pointer
         await this.redisClient.set(activeVerKey, version.toString());
 
-        // Remove old version key
+        // Remove old version key & invalidate full cached leaderboard snapshot
         if (oldVersion && oldVersion !== version.toString()) {
           await this.redisClient.del(`lb:${tournamentId}:v${oldVersion}`);
         }
+        await this.redisClient.del(`lb_full:${tournamentId}`);
 
         this.logger.log(
           `Reconciled leaderboard for tournament ${tournamentId} to Redis version ${version}`,
@@ -1095,16 +1097,237 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * High-performance, Redis-cached server-side leaderboard standings.
+   * Eliminates client-side O(N*M) score aggregation and multi-thousand-row transfers.
+   */
+  async getCachedTournamentLeaderboard(tournamentId: string) {
+    const cacheKey = `lb_full:${tournamentId}`;
+
+    if (this.redisClient && this.redisClient.isOpen) {
+      try {
+        const cached = await this.redisClient.get(cacheKey);
+        if (cached) {
+          return JSON.parse(cached);
+        }
+      } catch (err: any) {
+        this.logger.warn(`Redis cache read failed for ${cacheKey}: ${err.message}`);
+      }
+    }
+
+    const [tournament, registrations, scores] = await Promise.all([
+      this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          scoringType: true,
+          format: true,
+          divisions: true,
+          enableCut: true,
+          cutAfterRound: true,
+          cutLine: true,
+          divisionCutLines: true,
+          startDate: true,
+          endDate: true,
+        },
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          tournamentId,
+          OR: [
+            { status: 'APPROVED', paymentStatus: 'PAID' },
+            { status: 'DISQUALIFIED' },
+          ],
+        },
+        select: {
+          id: true,
+          status: true,
+          madeCut: true,
+          extraStrokes: true,
+          playerType: true,
+          startingDay: true,
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              gender: true,
+              dob: true,
+              handicap: true,
+              classification: true,
+              isPro: true,
+              profilePhoto: true,
+            },
+          },
+        },
+      }),
+      this.prisma.score.findMany({
+        where: { group: { tournamentId } },
+        orderBy: { id: 'asc' },
+        select: {
+          strokes: true,
+          points: true,
+          userId: true,
+          holeId: true,
+          hole: { select: { par: true, number: true } },
+          group: { select: { day: true } },
+        },
+      }),
+    ]);
+
+    if (!tournament) {
+      throw new NotFoundException('Tournament not found');
+    }
+
+    // Group scores by userId in O(M) instead of O(N*M)
+    const scoresByUser = new Map<string, typeof scores>();
+    for (const s of scores) {
+      let arr = scoresByUser.get(s.userId);
+      if (!arr) {
+        arr = [];
+        scoresByUser.set(s.userId, arr);
+      }
+      arr.push(s);
+    }
+
+    const entries = registrations
+      .filter((reg) => Boolean(reg.user))
+      .map((reg) => {
+        const userScores = scoresByUser.get(reg.user.id) || [];
+        const holeCounts: Record<string, number> = {};
+        const rounds: Record<number, number> = {};
+        const roundHoles: Record<number, number> = {};
+        const holesCompleted = new Set<string>();
+        const holeScores: Array<{
+          round: number;
+          holeNumber: number;
+          par: number;
+          strokes: number;
+          points: number;
+        }> = [];
+
+        let rawGross = 0;
+        let rawToPar = 0;
+        let points = 0;
+        const startingDay = reg.startingDay ?? 1;
+
+        for (const s of userScores) {
+          holeCounts[s.holeId] = (holeCounts[s.holeId] || 0) + 1;
+          const scoreDay = Number(s.group?.day || 0);
+          const roundNum =
+            scoreDay > 0
+              ? scoreDay
+              : (startingDay > 1 ? startingDay - 1 : 0) + holeCounts[s.holeId];
+
+          const par = s.hole?.par || 4;
+          const strokes = s.strokes || 0;
+          rawGross += strokes;
+          rawToPar += strokes - par;
+          points += s.points || 0;
+          holesCompleted.add(`${roundNum}-${s.holeId}`);
+          rounds[roundNum] = (rounds[roundNum] || 0) + strokes;
+          roundHoles[roundNum] = (roundHoles[roundNum] || 0) + 1;
+          holeScores.push({
+            round: roundNum,
+            holeNumber: s.hole?.number || roundHoles[roundNum],
+            par,
+            strokes,
+            points: s.points || 0,
+          });
+        }
+
+        const extra = reg.extraStrokes || 0;
+        const holesCount = holesCompleted.size;
+        const roundNums = Object.keys(roundHoles)
+          .map(Number)
+          .filter((n) => !Number.isNaN(n));
+        const latestRound = roundNums.length > 0 ? Math.max(...roundNums) : 0;
+        const currentRoundHoles =
+          latestRound > 0 ? roundHoles[latestRound] || 0 : 0;
+
+        const playingHandicap = Math.round(Number(reg.user.handicap || 0));
+        const totalHandicap = Math.round(playingHandicap * (holesCount / 18));
+
+        const grossStrokes = rawGross > 0 ? rawGross + extra : 0;
+        const grossToPar = rawGross > 0 ? rawToPar + extra : 0;
+        const netStrokes = grossStrokes > 0 ? grossStrokes - totalHandicap : 0;
+        const netToPar = grossStrokes > 0 ? grossToPar - totalHandicap : 0;
+
+        return {
+          user: reg.user,
+          registrationId: reg.id,
+          status: reg.status,
+          division: reg.playerType || null,
+          startingDay,
+          madeCut: reg.madeCut,
+          extraStrokes: extra,
+          grossStrokes,
+          netStrokes,
+          grossToPar,
+          netToPar,
+          toPar: tournament.scoringType === 'NET' ? netToPar : grossToPar,
+          points,
+          holesCount,
+          currentRoundHoles,
+          latestRound,
+          rounds,
+          roundHoles,
+          holeScores,
+        };
+      })
+      .sort((a, b) => {
+        if (a.status === 'DISQUALIFIED' && b.status !== 'DISQUALIFIED') return 1;
+        if (b.status === 'DISQUALIFIED' && a.status !== 'DISQUALIFIED') return -1;
+        if (a.madeCut === false && b.madeCut !== false) return 1;
+        if (b.madeCut === false && a.madeCut !== false) return -1;
+        if (a.grossStrokes === 0 && b.grossStrokes > 0) return 1;
+        if (b.grossStrokes === 0 && a.grossStrokes > 0) return -1;
+        if (a.grossStrokes === 0 && b.grossStrokes === 0) return 0;
+
+        if (tournament.scoringType === 'NET') {
+          return a.netStrokes - b.netStrokes || a.toPar - b.toPar;
+        }
+        return a.toPar - b.toPar || a.grossStrokes - b.grossStrokes;
+      });
+
+    const result = {
+      tournament,
+      entries,
+      cachedAt: new Date().toISOString(),
+    };
+
+    if (this.redisClient && this.redisClient.isOpen) {
+      try {
+        await this.redisClient.set(cacheKey, JSON.stringify(result), { EX: 15 });
+      } catch (err: any) {
+        this.logger.warn(`Redis cache write failed for ${cacheKey}: ${err.message}`);
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Computes official standings from raw PostgreSQL registration and score entities
    */
   computeLeaderboardStandings(
     tournamentId: string,
     data: { registrations: any[]; scores: any[] },
   ) {
+    const scoresByUser = new Map<string, any[]>();
+    for (const s of data.scores) {
+      let arr = scoresByUser.get(s.userId);
+      if (!arr) {
+        arr = [];
+        scoresByUser.set(s.userId, arr);
+      }
+      arr.push(s);
+    }
+
     const playerScores = data.registrations.map((reg) => {
-      const playerScoresList = data.scores.filter(
-        (s) => s.userId === reg.user.id,
-      );
+      const playerScoresList = scoresByUser.get(reg.user.id) || [];
       const grossScore = playerScoresList.reduce(
         (acc, curr) => acc + curr.strokes,
         0,

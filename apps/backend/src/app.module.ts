@@ -22,6 +22,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
 import { ImageSanitizationInterceptor } from './common/interceptors/image-sanitization.interceptor';
 import { BullBoardAuthMiddleware } from './common/middleware/bull-board-auth.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
+import { CsrfOriginMiddleware } from './common/middleware/csrf-origin.middleware';
 import { PrismaModule } from './common/prisma.module';
 import { ImageSecurityService } from './common/services/image-security.service';
 import { SecretsService } from './common/services/secrets.service';
@@ -175,6 +176,10 @@ if (process.env.SENTRY_DSN) {
         }),
         redact: [
           'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers["x-paystack-signature"]',
+          'req.headers["stripe-signature"]',
+          'req.headers["verif-hash"]',
           'req.body.password',
           'req.body.token',
         ],
@@ -206,7 +211,7 @@ if (process.env.SENTRY_DSN) {
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+    consumer.apply(CorrelationIdMiddleware, CsrfOriginMiddleware).forRoutes('*');
     consumer
       .apply(BullBoardAuthMiddleware)
       .forRoutes('/queues', '/api/queues', 'api/queues');

@@ -108,6 +108,14 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  FLUTTERWAVE_WEBHOOK_HASH?: string;
+
+  @IsOptional()
+  @IsString()
+  STRIPE_WEBHOOK_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
   AWS_S3_BUCKET?: string;
 
   @IsOptional()

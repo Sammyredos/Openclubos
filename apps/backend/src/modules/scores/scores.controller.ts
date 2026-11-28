@@ -70,6 +70,11 @@ export class ScoresController {
     return this.scoresService.getPublicLeaderboardData(tournamentId);
   }
 
+  @Get('tournament/:tournamentId/cached-leaderboard')
+  getCachedTournamentLeaderboard(@Param('tournamentId') tournamentId: string) {
+    return this.scoresService.getCachedTournamentLeaderboard(tournamentId);
+  }
+
   @Get('tournament/:tournamentId')
   findByTournament(
     @Param('tournamentId') tournamentId: string,

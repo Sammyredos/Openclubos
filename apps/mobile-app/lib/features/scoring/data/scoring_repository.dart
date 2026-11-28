@@ -13,9 +13,15 @@ class ScoringRepository {
 
   ScoringRepository(this._dio);
 
-  Future<Score> upsertScore(Score score) async {
+  Future<Score> upsertScore(Score score, {String? idempotencyKey}) async {
     try {
-      final response = await _dio.post('/scores', data: score.toJson());
+      final response = await _dio.post(
+        '/scores',
+        data: score.toJson(),
+        options: idempotencyKey != null
+            ? Options(headers: {'x-idempotency-key': idempotencyKey})
+            : null,
+      );
       return Score.fromJson(response.data);
     } catch (e) {
       rethrow;

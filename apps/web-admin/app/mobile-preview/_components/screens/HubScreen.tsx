@@ -1,0 +1,1220 @@
+"use client";
+
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import {
+  Smartphone,
+  CheckCircle2,
+  Trophy,
+  Flag,
+  FileCode2,
+  RotateCcw,
+  Sparkles,
+  Award,
+  Calendar,
+  CalendarPlus,
+  DollarSign,
+  UserCheck,
+  LogOut,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  Delete,
+  Compass,
+  Plus,
+  Minus,
+  Check,
+  CheckCheck,
+  ShieldCheck,
+  ShieldAlert,
+  ExternalLink,
+  Copy,
+  QrCode,
+  Link2,
+  TableProperties,
+  ArrowLeft,
+  ArrowRight,
+  Info,
+  Sliders,
+  Maximize2,
+  Minimize2,
+  Building2,
+  AlertTriangle,
+  AlertCircle,
+  ZoomIn,
+  Lock,
+  Users,
+  Eye,
+  EyeOff,
+  Mail,
+  UserPlus,
+  MapPin,
+  MapPinOff,
+  GraduationCap,
+  Search,
+  Camera,
+  Upload,
+  Download,
+  Mars,
+  Venus,
+  Loader2,
+  Bell,
+  Clock,
+  Activity,
+  CloudSun,
+  Target,
+  Send,
+  KeyRound,
+  X,
+  Menu,
+  Shield,
+  Home,
+  CalendarCheck,
+  Star,
+  Flame,
+  Share2,
+  Bookmark,
+  Heart,
+  Banknote,
+  Phone,
+  RefreshCw,
+  BookUser,
+  Contact,
+  Bot,
+  Lightbulb,
+  SlidersHorizontal,
+  UserMinus,
+  Ban,
+  MoreHorizontal,
+  Trash2,
+  Database,
+  Crown,
+  User,
+  Play,
+  MessageSquare,
+  Layers,
+  Mic,
+  MoreVertical,
+  Tag,
+} from "lucide-react";
+import {
+  UserPlusIcon as SolidUserPlus,
+  BellIcon as SolidBell,
+  ChatBubbleLeftIcon as SolidChatBubble,
+  Bars3Icon as SolidBars3,
+  QrCodeIcon as SolidQrCode,
+  ExclamationTriangleIcon as SolidExclamationTriangle,
+  LockClosedIcon as SolidLockClosed,
+} from "@heroicons/react/24/solid";
+import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
+import { forfeitTournamentRound } from "@/lib/api/scores";
+import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
+import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
+import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
+import { Country, State, City } from "country-state-city";
+import { io } from "socket.io-client";
+import jsQR from "jsqr";
+import QRCode from "qrcode";
+import { toast } from "sonner";
+
+// Extracted modules (phase 1 split)
+import type {
+  RealTournament,
+  CourseHole,
+  HoleScore,
+  LeaderboardPlayer,
+  AuthenticatedPlayer,
+  ScreenId,
+  DeviceModelId,
+  DeviceColorId,
+  ViewMode,
+  DeviceModelSpec,
+  ChassisColorSpec,
+  GroupPlayer,
+  DummyKeyboardConfig,
+} from "../../_lib/types";
+import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import {
+  getTwoInitials,
+  addMinutesToTimeString,
+  parseTeeTimeStatus,
+  generateUniqueQrMatrix,
+  getAppOrigin,
+  getAppHostname,
+  getUserInviteCode,
+  getUserNameSlug,
+  formatCompactFee,
+  formatTournamentDuration,
+} from "../../_lib/helpers";
+import { DART_CODE_MAP } from "../../_lib/dart-snippets";
+import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
+import { LuxuryClubCrest } from "../LuxuryClubCrest";
+import { SplashScreen } from "../SplashScreen";
+import { ScoringScreen } from "../ScoringScreen";
+
+
+
+export function HubScreen({ ctx }: { ctx: any }) {
+  const {
+    targetScreen,
+    showToast,
+    playingNowCarouselRef,
+    parseHandicapDisplay,
+    parseTournamentDateBadge,
+    switchScreen,
+    setShowAddFriendsModal,
+    setShowQrCodeModal,
+    setQrModalTab,
+    setShowMenuDrawer,
+    setActiveBottomNavTab,
+    openTournamentDetails,
+    incomingFriendRequests,
+    friendsOnCourse,
+    setSelectedPlayerForScorecard,
+    setScorecardViewSection,
+    unreadMessagesCount,
+    liveTournaments,
+    recentRounds,
+    activeCompetitorsData,
+    authenticatedPlayer,
+    isPlayerOnline,
+    unreadNotificationsCount,
+    currentDisplayName,
+    currentInitials,
+    renderBottomNav,
+    currentIsPro,
+    currentFirstName,
+    currentLocation,
+    currentHandicap
+  } = ctx;
+
+  return (
+    <>
+        {targetScreen === "hub" && (
+          <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f4f6f3] relative overflow-x-hidden">
+            {/* --- 1. TOP SCENIC SUNSET GOLF HERO (SAGAMU GOLF COURSE, AFRICA) --- */}
+            <div className="relative w-full h-[325px] shrink-0 overflow-hidden">
+              {/* Course Landscape Photo: Sagamu Golf Club, Ogun State, Africa */}
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-transform duration-700"
+                style={{ backgroundImage: "url('/images/competitor/sagamu_golf_course.jpg')" }}
+              />
+
+              {/* Protective Contrast Dark Gradient (Crystal clear photo, NO white haze) */}
+              <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/30 to-black/55 pointer-events-none" />
+
+              {/* Header Content */}
+              <div className="relative z-10 px-4 pt-3 pb-8 flex flex-col justify-between h-full w-full">
+                {/* Top Action Bar: 4 ICONS WITH CIRCULAR FADED WHITE CARD BACKGROUNDS */}
+                <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0 pt-0.5">
+                  {/* User Plus (Add Friends) - Opens New Screen */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("add-friends")}
+                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Add Friends"
+                    aria-label="Add Friends"
+                  >
+                    <SolidUserPlus className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
+                  </button>
+
+                  {/* Notification Bell with Badge */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("notifications")}
+                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Notifications"
+                    aria-label="Notifications"
+                  >
+                    <SolidBell className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
+                    {incomingFriendRequests.length > 0 ? (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] border-2 border-white text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                        {incomingFriendRequests.length}
+                      </span>
+                    ) : unreadNotificationsCount > 0 ? (
+                      <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-xs" />
+                    ) : null}
+                  </button>
+
+                  {/* Direct Messages Icon with Live Database Unread Notification Badge (Opens Friends/Chats List like WhatsApp) */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("my-friends")}
+                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Direct Messages"
+                    aria-label="Direct Messages"
+                  >
+                    <SolidChatBubble className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
+                    {unreadMessagesCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] rounded-full bg-[#009A60] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                        {unreadMessagesCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Hamburger Menu (Profile Drawer) */}
+                  <button
+                    type="button"
+                    onClick={() => setShowMenuDrawer(true)}
+                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Menu"
+                    aria-label="Menu"
+                  >
+                    <SolidBars3 className="h-5 w-5 sm:h-[22px] sm:w-[22px] text-white" />
+                  </button>
+                </div>
+
+                {/* Competitor Profile Block: Avatar positioned directly at the top of the welcome text */}
+                <div className="flex flex-col items-start min-w-0 pb-1">
+                  {/* Player Avatar at Top of Sporty Welcome Text with Green Verified Check Badge */}
+                  <div className="relative mb-2.5 shrink-0">
+                    <div className="w-[56px] h-[56px] rounded-full border-2 border-white overflow-hidden shadow-xl bg-gradient-to-br from-[#009A60] to-[#0A5536] flex items-center justify-center select-none">
+                      {authenticatedPlayer?.avatar && (authenticatedPlayer.avatar.startsWith('/') || authenticatedPlayer.avatar.startsWith('http') || authenticatedPlayer.avatar.startsWith('data:')) ? (
+                        <img
+                          src={authenticatedPlayer.avatar}
+                          alt={currentDisplayName}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.target as HTMLElement;
+                            target.style.display = "none";
+                            const parent = target.parentElement;
+                            if (parent && !parent.querySelector('.fallback-initials')) {
+                              const span = document.createElement('span');
+                              span.className = 'fallback-initials text-[19px] font-bold tracking-tight text-white drop-shadow-sm select-none';
+                              span.innerText = currentInitials;
+                              parent.appendChild(span);
+                            }
+                          }}
+                        />
+                      ) : (
+                        <span className="text-[19px] font-bold tracking-tight text-white drop-shadow-sm select-none">
+                          {currentInitials}
+                        </span>
+                      )}
+                    </div>
+                    {/* Green Check Status Badge (at 5 o'clock) */}
+                    <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center shadow-xs">
+                      <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                    </div>
+                  </div>
+
+                  {/* Sporty Welcome Eyebrow Text */}
+                  <span className="text-[10.5px] font-semibold uppercase tracking-widest text-white/95 block mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">
+                    READY TO TEE OFF
+                  </span>
+
+                  {/* Player First Name & Faded White QR Code Action Button */}
+                  <div className="w-full max-w-full overflow-hidden min-w-0">
+                    <div
+                      className="flex items-center gap-2.5 sm:gap-3 whitespace-nowrap min-w-0"
+                      title={`${currentIsPro ? "PRO. " : ""}${currentFirstName}`}
+                    >
+                      {currentIsPro && (
+                        <span className="shrink-0 text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-emerald-500/35 text-emerald-300 border border-emerald-400/50 tracking-wider shadow-xs">
+                          PRO.
+                        </span>
+                      )}
+                      <h2
+                        className="font-bold text-white tracking-tight leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate min-w-0"
+                        style={{
+                          fontSize: "clamp(18px, 5.5vw, 25px)",
+                        }}
+                      >
+                        {currentFirstName}
+                      </h2>
+
+                      {/* Compact Faded White QR Code Action Button: Player card radius (rounded-2xl), icon-only display with extra left padding/spacing */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQrModalTab("display");
+                          setShowQrCodeModal(true);
+                        }}
+                        className="ml-3 sm:ml-4 w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer shrink-0 group"
+                        title="My QR Code & Scanner"
+                        aria-label="My QR Code & Scanner"
+                      >
+                        <SolidQrCode className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-white group-hover:scale-105 transition-transform shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Location Badge */}
+                  <div className="mt-2 flex items-center gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/25 shadow-xs">
+                      <MapPin className="h-3 w-3 text-white/90 shrink-0 stroke-[1.8]" />
+                      <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
+                        {currentLocation}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* --- 2. DUAL FLOATING ACTION CARDS (BALANCED EQUAL WIDTH, HEIGHT 66PX, MORE ROUNDED [26PX]) --- */}
+            <div className="-mt-5 px-4 relative z-10 w-full">
+              <div className="flex items-center gap-2.5">
+                {/* Left Card: Friends - Opens My Friends Screen (Equal flex-1) */}
+                <button
+                  type="button"
+                  onClick={() => switchScreen("my-friends")}
+                  className="flex-1 h-[68px] bg-white rounded-[26px] px-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-slate-200/80 flex items-center justify-center gap-2.5 hover:shadow-md transition-all cursor-pointer group active:scale-98 min-w-0 relative overflow-hidden"
+                  title="My Friends"
+                >
+                  {/* Fitted Background Pattern: Golf Network Nodes & Soft Radial Glow */}
+                  <svg
+                    className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-60"
+                    viewBox="0 0 170 68"
+                    fill="none"
+                    preserveAspectRatio="none"
+                  >
+                    <defs>
+                      <radialGradient id="friendsCardGlow" cx="90%" cy="20%" r="70%">
+                        <stop offset="0%" stopColor="#009A60" stopOpacity="0.10" />
+                        <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
+                      </radialGradient>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#friendsCardGlow)" />
+                    {/* Connection network arcs */}
+                    <path d="M-10 62 Q 55 58, 95 38 T 165 12" stroke="#009A60" strokeWidth="1.1" fill="none" opacity="0.18" />
+                    <path d="M-15 48 Q 50 44, 90 26 T 170 4" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.14" />
+                    {/* Connection node circles */}
+                    <circle cx="152" cy="18" r="14" stroke="#009A60" strokeWidth="0.9" strokeDasharray="2 2" opacity="0.16" />
+                    <circle cx="152" cy="18" r="26" stroke="#009A60" strokeWidth="0.7" opacity="0.10" />
+                  </svg>
+
+                  <Users className="h-5.5 w-5.5 text-[#009A60] stroke-[1.9] shrink-0 group-hover:scale-105 transition-transform relative z-10" />
+                  <div className="flex flex-col text-left min-w-0 justify-center relative z-10">
+                    <span className="text-[16px] font-bold text-[#009A60] whitespace-nowrap tracking-tight leading-tight">
+                      Friends
+                    </span>
+                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight mt-0.5">
+                      Connect & play with
+                    </span>
+                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight">
+                      golf companions
+                    </span>
+                  </div>
+                </button>
+
+                {/* Right Card: HCP (Equal flex-1, matching Book a Pro icon & description) */}
+                <button
+                  type="button"
+                  onClick={() => switchScreen("handicap-tracker")}
+                  className="flex-1 h-[68px] bg-white rounded-[26px] px-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-slate-200/80 flex items-center justify-center gap-2.5 hover:shadow-md transition-all cursor-pointer group active:scale-98 min-w-0 relative overflow-hidden"
+                >
+                  {/* Fitted Background Pattern: Official USGA Slope Rating Micro-Diamond Lattice & Course Elevation Delta */}
+                  <svg
+                    className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-60"
+                    viewBox="0 0 170 68"
+                    fill="none"
+                    preserveAspectRatio="none"
+                  >
+                    <defs>
+                      <pattern id="hcpDiamondLattice" width="16" height="16" patternUnits="userSpaceOnUse">
+                        <path d="M 8 0 L 16 8 L 8 16 L 0 8 Z" fill="none" stroke="#009A60" strokeWidth="0.7" strokeOpacity="0.08" />
+                      </pattern>
+                      <radialGradient id="hcpCardGlow" cx="15%" cy="85%" r="65%">
+                        <stop offset="0%" stopColor="#009A60" stopOpacity="0.10" />
+                        <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
+                      </radialGradient>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#hcpDiamondLattice)" />
+                    <rect width="100%" height="100%" fill="url(#hcpCardGlow)" />
+                    {/* Handicap slope rating delta wave lines */}
+                    <path d="M-10 48 L 45 42 L 85 28 L 130 34 L 180 16" stroke="#009A60" strokeWidth="1.0" fill="none" opacity="0.18" />
+                    <circle cx="85" cy="28" r="3" fill="#009A60" opacity="0.22" />
+                    <circle cx="130" cy="34" r="2.5" fill="#009A60" opacity="0.22" />
+                  </svg>
+
+                  <Award className="h-5.5 w-5.5 text-[#009A60] stroke-[1.9] shrink-0 group-hover:scale-105 transition-transform relative z-10" />
+                  <div className="flex flex-col text-left min-w-0 justify-center relative z-10">
+                    <span className="text-[16px] font-bold text-[#009A60] whitespace-nowrap tracking-tight leading-tight">
+                      {currentHandicap} HCP
+                    </span>
+                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight mt-0.5">
+                      Your verified
+                    </span>
+                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight">
+                      handicap index
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) --- */}
+            <div className="w-full px-4 pt-6 pb-4">
+              <div className="flex items-center justify-between mb-1.5 mt-0.5">
+                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                  Friends Playing Now
+                </h3>
+              </div>
+
+              {friendsOnCourse.length > 0 ? (
+                /* Circular Display Row (Interactive Drag-to-Scroll & Mouse Wheel Support) */
+                <div
+                  ref={playingNowCarouselRef}
+                  onWheel={(e) => {
+                    if (e.deltaY !== 0) {
+                      e.currentTarget.scrollLeft += e.deltaY;
+                    }
+                  }}
+                  onMouseDown={(e) => {
+                    const el = e.currentTarget;
+                    el.dataset.isDown = "true";
+                    el.dataset.startX = String(e.pageX - el.offsetLeft);
+                    el.dataset.scrollLeft = String(el.scrollLeft);
+                    el.dataset.moved = "false";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.dataset.isDown = "false";
+                  }}
+                  onMouseUp={(e) => {
+                    e.currentTarget.dataset.isDown = "false";
+                  }}
+                  onMouseMove={(e) => {
+                    const el = e.currentTarget;
+                    if (el.dataset.isDown !== "true") return;
+                    e.preventDefault();
+                    const x = e.pageX - el.offsetLeft;
+                    const startX = Number(el.dataset.startX);
+                    const scrollLeftStart = Number(el.dataset.scrollLeft);
+                    const walk = (x - startX) * 1.4;
+                    if (Math.abs(walk) > 6) {
+                      el.dataset.moved = "true";
+                    }
+                    el.scrollLeft = scrollLeftStart - walk;
+                  }}
+                  className="flex items-start gap-3.5 overflow-x-auto scrollbar-hide no-scrollbar pt-0.5 pb-1 scroll-smooth cursor-grab active:cursor-grabbing select-none"
+                  style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                >
+                  {/* Circle 1: OpenClub Brand / Invite Action */}
+                  <div className="flex flex-col items-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (playingNowCarouselRef.current?.dataset.moved === "true") {
+                          playingNowCarouselRef.current.dataset.moved = "false";
+                          return;
+                        }
+                        setShowAddFriendsModal(true);
+                      }}
+                      className="w-[54px] h-[54px] rounded-full border-2 border-[#009A60] bg-white flex flex-col items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(0,154,96,0.12)] hover:bg-emerald-50/40 transition-all cursor-pointer group active:scale-95"
+                      title="Invite Friends"
+                    >
+                      <span className="text-[8px] font-bold tracking-wider text-[#009A60] leading-none">OPEN</span>
+                      <span className="text-[8.5px] font-bold tracking-wider text-[#009A60] my-0.5 leading-none">CLUB</span>
+                      <span className="text-[7px] font-bold tracking-widest text-[#009A60]/75 leading-none">GOLF</span>
+                    </button>
+                    <span className="text-[11px] font-semibold text-[#009A60] mt-1.5 max-w-[56px] truncate text-center leading-tight">
+                      Invite
+                    </span>
+                  </div>
+
+                  {/* Friends on Course Avatars with Player First Name Underneath (5 Max) */}
+                  {friendsOnCourse.slice(0, 5).map((friend: any) => {
+                    const friendFirstName = friend.name ? friend.name.split(" ")[0] : "";
+                    return (
+                      <div key={friend.id} className="flex flex-col items-center shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (playingNowCarouselRef.current?.dataset.moved === "true") {
+                              playingNowCarouselRef.current.dataset.moved = "false";
+                              return;
+                            }
+                            const competitor = activeCompetitorsData.find((c: any) => c.name.toLowerCase() === friend.name.toLowerCase()) || activeCompetitorsData[0];
+                            if (competitor) {
+                              setSelectedPlayerForScorecard(competitor);
+                              setScorecardViewSection("all");
+                              switchScreen("player-scorecard");
+                            }
+                          }}
+                          className={`w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,154,96,0.18)] ${friend.bg || "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white"} flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95`}
+                          title={`${friend.name} (${friend.score}) - Tap to view scorecard`}
+                        >
+                          {(friend as any).avatar ? (
+                            <img src={(friend as any).avatar} alt={friend.name} className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            <span className="text-white font-bold text-[14px]">
+                              {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
+                            </span>
+                          )}
+                          {isPlayerOnline(friend) && (
+                            <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#00E676] border-2 border-white shadow-2xs pointer-events-none" />
+                          )}
+                        </button>
+                        <span className="text-[12px] font-medium text-slate-700 mt-1.5 max-w-[56px] truncate text-center leading-tight">
+                          {friendFirstName}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                /* Signature Soft-Mint Card with Broken Border */
+                <div className="w-full rounded-2xl border-2 border-dashed border-[#A7F3D0] bg-[#EAF7EE] p-4 flex flex-col gap-3 shadow-2xs select-none">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full border border-[#009A60] bg-white flex items-center justify-center shrink-0 text-[#009A60] shadow-xs">
+                      <Users className="w-5 h-5 text-[#009A60]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-[15px] font-bold text-[#0F172A] leading-tight">
+                        No Friends Playing Yet
+                      </h4>
+                      <p className="text-[12px] text-[#64748B] font-medium leading-tight mt-1">
+                        Add fellow golfers to see when they're playing.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("add-friends")}
+                    className="w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.99] text-[13px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                  >
+                    + Add Friends
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* --- 2.75 OPENCLUBOS SYSTEM PROMOTIONAL CARD (HOST. SCORE. WIN.) --- */}
+            <div className="w-full px-4 pb-2.5">
+              <div className="w-full bg-white rounded-[22px] border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.04)] p-4 flex items-center justify-between gap-3 select-none relative overflow-hidden group">
+                {/* Fitted Background Pattern: High-Tech Tournament OS Dot-Matrix & Circuit Bracket Telemetry */}
+                <svg
+                  className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-55"
+                  viewBox="0 0 360 110"
+                  fill="none"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <pattern id="osTechDots" width="18" height="18" patternUnits="userSpaceOnUse">
+                      <circle cx="9" cy="9" r="1.1" fill="#009A60" fillOpacity="0.16" />
+                    </pattern>
+                    <radialGradient id="osCardGlow" cx="82%" cy="50%" r="55%">
+                      <stop offset="0%" stopColor="#009A60" stopOpacity="0.08" />
+                      <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#osTechDots)" />
+                  <rect width="100%" height="100%" fill="url(#osCardGlow)" />
+                  {/* High-tech Tournament Bracket & Circuit Telemetry Lines */}
+                  <path d="M 120 0 L 165 34 L 245 34 L 275 80" stroke="#009A60" strokeWidth="1" strokeDasharray="3 3" opacity="0.18" fill="none" />
+                  <circle cx="165" cy="34" r="2.5" fill="#009A60" opacity="0.25" />
+                  <circle cx="245" cy="34" r="2.5" fill="#009A60" opacity="0.25" />
+                  <path d="M 210 110 L 238 78 L 320 78" stroke="#009A60" strokeWidth="0.8" opacity="0.14" fill="none" />
+                  <circle cx="238" cy="78" r="2" fill="#009A60" opacity="0.2" />
+                </svg>
+
+                {/* Left Column */}
+                <div className="relative z-10 flex flex-col min-w-0 flex-1">
+                  {/* Brand Tag + System Pill */}
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="text-[10.5px] font-bold tracking-wider text-[#009A60] uppercase">
+                      OPENCLUBOS
+                    </span>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[8px] font-bold uppercase tracking-wider bg-[#009A60] text-white">
+                      SYSTEM
+                    </span>
+                  </div>
+
+                  {/* Title */}
+                  <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight leading-tight">
+                    Host. Score. Win.
+                  </h3>
+
+                  {/* Subtitle */}
+                  <p className="text-[13px] font-bold text-[#F97316] tracking-tight mt-0.5 mb-3">
+                    Full Tournament OS
+                  </p>
+
+                  {/* Action Button */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveBottomNavTab("tournaments");
+                        showToast("Accessing OpenClub Full Tournament OS", "success", "TOURNAMENT OS");
+                      }}
+                      className="h-8 px-4 rounded-xl bg-[#064E3B] hover:bg-[#065F46] active:scale-95 text-white font-bold text-[10px] tracking-wider uppercase transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center"
+                    >
+                      EXPLORE
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column: Abstract Tournament Leaderboard Illustration Card */}
+                <div className="relative z-10 w-[102px] h-[78px] rounded-[18px] bg-[#F4F9F6] border border-emerald-100/60 p-2.5 flex flex-col justify-center gap-2.5 shrink-0 shadow-2xs">
+                  {/* Row 1: Green Active Dot + Mint Bar */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0 shadow-2xs" />
+                    <span className="h-2 rounded-full bg-[#009A60]/30 w-14" />
+                  </div>
+
+                  {/* Row 2: Soft Blue Dot + Soft Pastel Blue Bar */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#93C5FD] shrink-0" />
+                    <span className="h-2 rounded-full bg-[#E0EDFA] w-12" />
+                  </div>
+
+                  {/* Row 3: Soft Slate Dot + Subtle Bar */}
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#CBD5E1] shrink-0" />
+                    <span className="h-2 rounded-full bg-[#F1F5F9] w-10" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* --- 3. CLUB TOURNAMENTS SECTION (PRECEDENCE: CLUB -> CITY/LGA -> STATE -> COUNTRY) --- */}
+            {(() => {
+              const userClub = (authenticatedPlayer?.club || "Ikoyi Club 1938").trim();
+              const userCity = (authenticatedPlayer?.city || "Eti Osa").trim();
+              const userState = (authenticatedPlayer?.state || "Lagos").trim();
+
+              const cleanClubTitle = (raw: string) => {
+                if (!raw) return "Your Club Tournaments";
+                const base = raw.replace(/\s*1938\b/i, "").trim();
+                return base.toLowerCase().includes("tournament")
+                  ? base
+                  : `${base} Tournaments`;
+              };
+
+              // Filter functions
+              const matchesClub = (t: RealTournament) => {
+                if (!userClub) return false;
+                const u = userClub.toLowerCase();
+                const uShort = u.replace(/\s*(club|1938|golf)\b/g, "").trim();
+                const c = (t.organizerClub || "").toLowerCase();
+                const co = (t.courseName || "").toLowerCase();
+                const v = (t.venue || "").toLowerCase();
+                const n = (t.name || "").toLowerCase();
+                return c.includes(u) || co.includes(u) || v.includes(u) || n.includes(u) ||
+                  (uShort.length > 2 && (c.includes(uShort) || co.includes(uShort) || v.includes(uShort) || n.includes(uShort)));
+              };
+
+              const matchesCity = (t: RealTournament) => {
+                const targetCity = /eti[\s-]?osa/i.test(userCity) || !userCity ? "lagos" : userCity.toLowerCase();
+                const c = (t.organizerCity || "").toLowerCase();
+                const v = (t.venue || "").toLowerCase();
+                return c.includes(targetCity) || v.includes(targetCity);
+              };
+
+              const matchesState = (t: RealTournament) => {
+                const targetState = userState ? userState.toLowerCase() : "lagos";
+                const c = (t.organizerCity || "").toLowerCase();
+                return c.includes(targetState) || c.includes("lagos");
+              };
+
+              // 1. Filter ONLY upcoming tournaments & sort in ascending chronological order
+              const isUpcomingTournament = (t: RealTournament) => {
+                const statusStr = String(t.status || "").toUpperCase();
+                // Exclude any tournament that is completed, closed, past, or cancelled
+                if (
+                  statusStr === "COMPLETED" ||
+                  statusStr === "CLOSED" ||
+                  statusStr === "CANCELLED" ||
+                  statusStr === "PAST" ||
+                  statusStr === "ARCHIVED" ||
+                  (t as any).isOpen === false
+                ) {
+                  return false;
+                }
+
+                // If tournament name or description denotes completion
+                const nameLower = (t.name || "").toLowerCase();
+                const descLower = (t.description || "").toLowerCase();
+                if (nameLower.includes("completed") || descLower.includes("completed")) {
+                  return false;
+                }
+
+                // Check if end date or start date has already passed
+                if (t.endDate) {
+                  const end = new Date(t.endDate).getTime();
+                  if (!isNaN(end)) {
+                    const endOfDay = new Date(t.endDate);
+                    endOfDay.setHours(23, 59, 59, 999);
+                    if (endOfDay.getTime() < Date.now()) return false;
+                  }
+                } else if (t.startDate) {
+                  const start = new Date(t.startDate).getTime();
+                  if (!isNaN(start)) {
+                    const endOfDay = new Date(t.startDate);
+                    endOfDay.setHours(23, 59, 59, 999);
+                    if (endOfDay.getTime() < Date.now() && statusStr !== "LIVE" && statusStr !== "ONGOING") {
+                      return false;
+                    }
+                  }
+                }
+
+                // Exclude tournaments whose registration is closed
+                const rawSt = String((t as any).rawStatus || "").toUpperCase();
+                if (rawSt && rawSt !== "REGISTRATION_OPEN" && rawSt !== "OPEN" && rawSt !== "UPCOMING") {
+                  return false;
+                }
+                if ((t as any).isOpen === false || statusStr === "CLOSED") {
+                  return false;
+                }
+                const closeAt = (t as any).registrationCloseAt || (t as any).registrationDeadline;
+                if (closeAt) {
+                  const closeMs = new Date(closeAt).getTime();
+                  if (!isNaN(closeMs) && Date.now() > closeMs) {
+                    return false;
+                  }
+                }
+                const maxP = Number((t as any).maxPlayers || 0);
+                const curP = Number((t as any).currentPlayers ?? (t as any).playersCount ?? 0);
+                if (maxP > 0 && curP >= maxP && !(t as any).enableWaitlist) {
+                  return false;
+                }
+
+                return true;
+              };
+
+              const getUpcomingTournamentTimestamp = (t: RealTournament): number => {
+                if (t.startDate) {
+                  const time = new Date(t.startDate).getTime();
+                  if (!isNaN(time)) return time;
+                }
+                if (t.endDate) {
+                  const time = new Date(t.endDate).getTime();
+                  if (!isNaN(time)) return time;
+                }
+                if (t.dates && t.dates !== "Upcoming") {
+                  const parts = t.dates.trim().split(/\s+/);
+                  if (parts.length >= 2) {
+                    const months: Record<string, number> = {
+                      JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
+                      JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11,
+                    };
+                    const monthStr = parts[0].toUpperCase().slice(0, 3);
+                    const monthIdx = months[monthStr] ?? 0;
+                    const dayNum = parseInt(parts[1].replace(/[^0-9]/g, ""), 10) || 1;
+                    const currentYear = new Date().getFullYear();
+                    let d = new Date(currentYear, monthIdx, dayNum).getTime();
+                    if (d < Date.now()) {
+                      d = new Date(currentYear + 1, monthIdx, dayNum).getTime();
+                    }
+                    return d;
+                  }
+                }
+                return Number.MAX_SAFE_INTEGER;
+              };
+
+              // Strictly upcoming tournaments, sorted in ascending order of upcoming date (e.g. Oct before Nov)
+              const upcomingTournaments = liveTournaments
+                .filter(isUpcomingTournament)
+                .sort((a: any, b: any) => getUpcomingTournamentTimestamp(a) - getUpcomingTournamentTimestamp(b));
+
+              // Precedence evaluation on upcomingTournaments:
+              // Prioritize Home Club -> City -> State -> Platform-wide, backfilling so players see at least 3 tournaments whenever available.
+              const sectionTitle = "Upcoming Tournaments";
+              const tieredLists = [
+                upcomingTournaments.filter(matchesClub),
+                upcomingTournaments.filter(matchesCity),
+                upcomingTournaments.filter(matchesState),
+                upcomingTournaments,
+              ];
+              const seenIds = new Set<string>();
+              const rawList: RealTournament[] = [];
+              for (const tier of tieredLists) {
+                for (const item of tier) {
+                  if (!seenIds.has(item.id)) {
+                    seenIds.add(item.id);
+                    rawList.push(item);
+                  }
+                }
+                if (rawList.length >= 3) break;
+              }
+
+              const parseTournamentDateBadge = (t: RealTournament, idx: number) => {
+                if (t.startDate) {
+                  try {
+                    const dt = new Date(t.startDate);
+                    if (!isNaN(dt.getTime())) {
+                      const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+                      return {
+                        month: months[dt.getMonth()],
+                        day: String(dt.getDate()).padStart(2, "0"),
+                      };
+                    }
+                  } catch {
+                    // fallback
+                  }
+                }
+                if (t.dates && t.dates !== "Upcoming") {
+                  const parts = t.dates.trim().split(/\s+/);
+                  if (parts.length >= 2) {
+                    const maybeDay = parts[1].replace(/[^0-9]/g, "");
+                    if (maybeDay) {
+                      return { month: parts[0].toUpperCase(), day: maybeDay.padStart(2, "0") };
+                    }
+                    return { month: parts[0].toUpperCase(), day: "15" };
+                  }
+                }
+                const presets = [
+                  { day: "15", month: "OCT" },
+                  { day: "28", month: "OCT" },
+                  { day: "15", month: "NOV" },
+                  { day: "22", month: "NOV" },
+                  { day: "02", month: "DEC" },
+                  { day: "18", month: "DEC" },
+                ];
+                return presets[idx % presets.length];
+              };
+
+              if (rawList.length === 0) {
+                return null;
+              }
+
+              return (
+                <div className="w-full px-4 pt-3 pb-1" id="featured">
+                  {/* Section Header */}
+                  <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                      {sectionTitle}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("tournaments")}
+                      className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                    >
+                      View More
+                    </button>
+                  </div>
+
+                  {/* Tournament Rows */}
+                  <div className="space-y-1.5">
+                    {rawList.slice(0, 3).map((tourn, idx) => {
+                      const dateBadge = parseTournamentDateBadge(tourn, idx);
+                      const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Ikoyi Golf Club";
+                      const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap);
+                      const handicapEligibility = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
+                      const rawFeeNum = Number(tourn.rawFee || 0);
+                      const isFreeEntry = rawFeeNum <= 0 && (!tourn.entryFee || tourn.entryFee.toLowerCase().includes("free"));
+                      const compactFeeLabel = isFreeEntry
+                        ? "FREE"
+                        : rawFeeNum > 0
+                          ? formatCompactFee(rawFeeNum, tourn.currency || "NGN")
+                          : (tourn.entryFee || "FREE");
+                      const getDivisionSolidClass = (div: string) => {
+                        if (div === "PRO Tour") return "bg-[#0F172A] text-white border-[#0F172A]";
+                        if (div === "Amateur") return "bg-[#009A60] text-white border-[#009A60]";
+                        if (div === "Seniors") return "bg-[#0369A1] text-white border-[#0369A1]";
+                        if (div === "Veteran") return "bg-[#B45309] text-white border-[#B45309]";
+                        if (div === "Juniors") return "bg-[#6D28D9] text-white border-[#6D28D9]";
+                        return "bg-[#475569] text-white border-[#475569]";
+                      };
+
+                      return (
+                        <div
+                          key={tourn.id}
+                          onClick={() => openTournamentDetails(tourn)}
+                          className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#009A60] shadow-2xs transition-all duration-200 group cursor-pointer"
+                        >
+                          {/* Date Block */}
+                          <div className="w-13 h-13 bg-[#EAF7EE] rounded-xl flex flex-col items-center justify-center text-[#009A60] border border-[#C6F0DB]/70 shrink-0">
+                            <span className="text-[18px] font-bold leading-none">{dateBadge.day}</span>
+                            <span className="text-[9.5px] font-bold uppercase tracking-wider mt-0.5">{dateBadge.month}</span>
+                          </div>
+
+                          {/* Info Block */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <h4 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate group-hover:text-[#009A60] transition-colors">
+                                {tourn.name}
+                              </h4>
+                              <span
+                                className="text-[15px] font-semibold text-[#009A60] tracking-tight leading-none shrink-0 tabular-nums"
+                                style={{ fontWeight: 600 }}
+                              >
+                                {compactFeeLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[#64748B]">
+                              <div className="flex items-center min-w-0">
+                                {/* Circular Golf Club Logo without green box background (replaces MapPin) */}
+                                {tourn.clubLogo ? (
+                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                    <img
+                                      src={tourn.clubLogo}
+                                      alt={venueText}
+                                      className="w-full h-full object-contain rounded-full"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                    <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
+                                  </div>
+                                )}
+                                <span className="truncate">{venueText}</span>
+                                <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
+                                <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">{handicapEligibility}</span>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#009A60] group-hover:translate-x-0.5 transition-all shrink-0" />
+                            </div>
+                            {(() => {
+                              const rawDivs = Array.isArray((tourn as any).rawDivisions) && (tourn as any).rawDivisions.length > 0
+                                ? (tourn as any).rawDivisions
+                                : (typeof tourn.divisions === "string" && tourn.divisions.trim() && tourn.divisions !== "Championship" && tourn.divisions !== "Grand Final Series"
+                                  ? tourn.divisions.split(/\s*[&,]\s*/).filter(Boolean)
+                                  : []);
+                              const divs = normalizeTournamentDivisions(rawDivs);
+                              if (divs.length === 0) return null;
+                              const visible = divs.slice(0, 2);
+                              const extra = divs.length - visible.length;
+                              return (
+                                <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                                  {visible.map((div) => (
+                                    <span
+                                      key={div}
+                                      className={`inline-flex items-center px-2 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] border ${getDivisionSolidClass(div)}`}
+                                    >
+                                      {div}
+                                    </span>
+                                  ))}
+                                  {extra > 0 && (
+                                    <span className="inline-flex items-center px-1.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] bg-[#334155] text-white border border-[#334155]">
+                                      +{extra}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* --- 3.25 HANDICAP TRACKER CARD (COMPACT DEEP GREEN WHS CARD MATCHING FIND FROM CONTACTS PALETTE) --- */}
+            <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
+              <div
+                onClick={() => switchScreen("handicap-tracker")}
+                className="w-full rounded-[24px] bg-gradient-to-br from-[#073824] via-[#052417] to-[#02180F] hover:from-[#09422b] hover:via-[#062c1d] hover:to-[#031d12] border border-[#0D3826] px-4 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
+              >
+                {/* Subtle Linear Gradient Highlight & Mint Ambient Glow */}
+                <div className="absolute inset-0 bg-gradient-to-br from-[#10B981]/10 via-transparent to-[#000000]/30 pointer-events-none" />
+                <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[#10B981]/12 blur-xl pointer-events-none" />
+
+                {/* Micro Dot Pattern Texture */}
+                <div
+                  className="absolute inset-0 opacity-[0.07] pointer-events-none"
+                  style={{
+                    backgroundImage: "radial-gradient(#10B981 0.75px, transparent 0.75px)",
+                    backgroundSize: "16px 16px",
+                  }}
+                />
+
+                {/* Fitted Topographic Contour & Elevation Pattern */}
+                <svg
+                  className="absolute inset-0 w-full h-full pointer-events-none opacity-20 transition-opacity duration-300 group-hover:opacity-28"
+                  viewBox="0 0 360 84"
+                  fill="none"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <linearGradient id="hcpCardPatternGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#10B981" stopOpacity="0.4" />
+                      <stop offset="50%" stopColor="#00C853" stopOpacity="0.25" />
+                      <stop offset="100%" stopColor="#009A60" stopOpacity="0.15" />
+                    </linearGradient>
+                  </defs>
+                  {/* Elevation contour curves in cohesive emerald */}
+                  <path
+                    d="M-20 54 Q 65 18, 145 48 T 290 26 T 385 52"
+                    stroke="url(#hcpCardPatternGradient)"
+                    strokeWidth="1.2"
+                    fill="none"
+                  />
+                  <path
+                    d="M-10 72 Q 80 32, 175 66 T 320 42 T 395 68"
+                    stroke="url(#hcpCardPatternGradient)"
+                    strokeWidth="1.0"
+                    fill="none"
+                  />
+                  <path
+                    d="M-15 28 Q 90 64, 210 22 T 375 40"
+                    stroke="url(#hcpCardPatternGradient)"
+                    strokeWidth="1.1"
+                    fill="none"
+                  />
+                  {/* Concentric elevation rings around action zone */}
+                  <circle
+                    cx="310"
+                    cy="42"
+                    r="32"
+                    stroke="#10B981"
+                    strokeWidth="1"
+                    strokeOpacity="0.3"
+                  />
+                  <circle
+                    cx="310"
+                    cy="42"
+                    r="54"
+                    stroke="#10B981"
+                    strokeWidth="0.8"
+                    strokeOpacity="0.2"
+                  />
+                  <circle
+                    cx="310"
+                    cy="42"
+                    r="76"
+                    stroke="#00C853"
+                    strokeWidth="0.6"
+                    strokeOpacity="0.12"
+                  />
+                </svg>
+
+                {/* Title & Description */}
+                <h3 className="relative z-10 text-[19px] font-bold text-white tracking-tight leading-snug">
+                  Handicap
+                </h3>
+                <p className="relative z-10 text-[12.5px] text-[#8FAEA2] font-normal leading-snug mt-1 max-w-[295px]">
+                  Track your performance trends and official handicap adjustments in real-time.
+                </p>
+
+                {/* Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button */}
+                <div className="relative z-10 flex items-center justify-between mt-3">
+                  <span className="text-[10.5px] font-bold tracking-[0.15em] text-[#00C853] uppercase">
+                    VIEW ANALYTICS
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-[#093321] group-hover:bg-[#0D442D] border border-[#124B33] flex items-center justify-center text-[#8FAEA2] group-hover:text-white transition-colors shrink-0">
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* --- 3.5 ROUNDS SECTION (UX PILOT DESIGN) --- */}
+            <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
+              {/* Section Header */}
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                  Rounds ({recentRounds.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    showToast("Viewing all past round scorecards", "success", "ROUNDS HISTORY");
+                  }}
+                  className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                >
+                  View History
+                </button>
+              </div>
+
+              {/* Upcoming Rounds Tactical Dark Card */}
+              <div className="relative bg-[#1A1A1A] rounded-[24px] p-4 sm:p-5 overflow-hidden shadow-xs border border-white/5">
+                {/* Radial Dot Pattern Texture */}
+                <div
+                  className="absolute inset-0 opacity-10 pointer-events-none"
+                  style={{
+                    backgroundImage: "radial-gradient(#00C853 0.8px, transparent 0.8px)",
+                    backgroundSize: "18px 18px",
+                  }}
+                />
+
+                <div className="relative z-10 flex items-center justify-between gap-3.5">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    {/* Dashed Count Box */}
+                    <div className="w-13 h-13 rounded-2xl border-2 border-dashed border-[#009A60]/50 bg-black/30 flex items-center justify-center shrink-0">
+                      <span className="text-xl font-bold text-[#009A60] select-none leading-none">
+                        {recentRounds.length}
+                      </span>
+                    </div>
+
+                    {/* Titles */}
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-white font-bold text-[15px] leading-tight">
+                        Upcoming Rounds
+                      </h4>
+                      <p className="text-white/50 text-[12px] mt-0.5 truncate">
+                        {recentRounds.length > 0 ? `${recentRounds.length} Completed Rounds Logged` : "No Rounds Scheduled Yet"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Circular Plus Action Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      showToast("Schedule a new tournament or practice round.", "success", "SCHEDULE ROUND");
+                      switchScreen("scoring");
+                    }}
+                    className="w-11 h-11 bg-[#009A60] hover:bg-[#008753] active:scale-95 text-white rounded-full flex items-center justify-center shadow-md shadow-[#009A60]/25 transition-transform cursor-pointer shrink-0"
+                    title="Schedule New Round"
+                    aria-label="Schedule New Round"
+                  >
+                    <Plus className="w-5 h-5 stroke-[2.4]" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Completed Rounds Scorecard Cards (Preserving Live Data & History) */}
+              {recentRounds.length > 0 && (
+                <div className="space-y-3 mt-3">
+                  {recentRounds.map((round: any) => (
+                    <div
+                      key={round.id}
+                      onClick={() => {
+                        showToast(`${round.clubName} • Net Score ${round.netScore}`, "success", "ROUND DETAILS");
+                      }}
+                      className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#009A60] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
+                    >
+                      {/* Mint Date Badge */}
+                      <div className="w-13 h-13 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB]/70 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[9.5px] font-bold text-[#009A60] tracking-wider leading-none">
+                          {round.month}
+                        </span>
+                        <span className="text-[17px] font-bold text-[#009A60] leading-none mt-1">
+                          {round.day}
+                        </span>
+                      </div>
+
+                      {/* Middle Info */}
+                      <div className="min-w-0 flex-1 ml-3 pr-2">
+                        <h4 className="text-[15px] font-bold text-[#0F172A] leading-snug truncate group-hover:text-[#009A60] transition-colors">
+                          {round.clubName}
+                        </h4>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[12px] text-slate-500 font-normal">
+                            {round.holes} Holes
+                          </span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-[11px] font-bold text-[#009A60] tracking-wide">
+                            {round.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right Net Score Column */}
+                      <div className="flex flex-col items-end shrink-0 pl-1">
+                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none">
+                          {round.netScore}
+                        </span>
+                        <span className="text-[8.5px] font-bold text-slate-400 tracking-wider uppercase mt-1 leading-none">
+                          NET SCORE
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Consistent Persistent Bottom Navigation Bar */}
+            {renderBottomNav("hub")}
+          </div>
+        )}
+    </>
+  );
+}

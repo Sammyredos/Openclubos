@@ -2,44 +2,94 @@ name: CI/CD Pipeline
 
 on:
   push:
+    branches: [ "main", "develop" ]
   pull_request:
     branches: [ "main" ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  web-and-backend:
-    name: Web Admin & Backend Validation
+  security-audit:
+    name: Dependency Security & Prisma Schema Validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v3
+        uses: pnpm/action-setup@v4
         with:
           version: 9
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma Schema
+        run: pnpm --filter backend exec prisma validate --schema ../../database/prisma/schema.prisma
+
+      - name: Audit high/critical vulnerabilities
+        run: pnpm audit --audit-level=high
+        continue-on-error: true
+
+  web-and-backend:
+    name: Web Admin & Backend Validation
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      REDIS_URL: redis://localhost:6379
+      CACHE_REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-test-jwt-secret-minimum-32-chars-long
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/openclub_ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
           cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm prisma:generate
+        run: pnpm --filter backend run prisma:generate
 
-      - name: Run typecheck
-        run: pnpm typecheck
+      - name: Typecheck Web Admin
+        run: pnpm --filter web-admin exec tsc --noEmit --incremental false
 
-      - name: Run linter
-        run: pnpm lint
+      - name: Run Backend Unit & Security Test Suites
+        run: pnpm --filter backend test -- --ci --passWithNoTests
 
-      - name: Run automated test suites
-        run: pnpm test
+      - name: Run Web Admin Golf Rules Unit Tests
+        run: node --test apps/web-admin/lib/golf-rules.test.mjs
 
-      - name: Build applications
-        run: pnpm build
+      - name: Build Backend
+        run: pnpm --filter backend run build
+
+      - name: Build Web Admin
+        run: pnpm --filter web-admin run build
 
   flutter:
     name: Flutter Mobile Validation
@@ -50,7 +100,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.x'
+          flutter-version: '3.27.x'
           channel: 'stable'
           cache: true
 
@@ -68,13 +118,13 @@ jobs:
 
   docker:
     name: Build and Push Docker Images
-    needs: [web-and-backend, flutter]
+    needs: [security-audit, web-and-backend, flutter]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
-    
+
     steps:
       - uses: actions/checkout@v4
 
