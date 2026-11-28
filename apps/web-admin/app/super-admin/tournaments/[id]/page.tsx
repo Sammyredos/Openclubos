@@ -3436,7 +3436,7 @@ function ViewTournamentPageInner() {
                               )}
                             </button>
                             <a
-                              href={`/tv/tournaments/${selectedTournament?.id}`}
+                              href={`/tv/tournaments/${selectedTournament?.id}?day=${selectedDay}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => {
@@ -5259,22 +5259,22 @@ function ViewTournamentPageInner() {
             metrics={
               confirmEnrolPlayer
                 ? [
-                    {
-                      label: "Handicap",
-                      value: confirmEnrolPlayer.handicap != null ? Number(confirmEnrolPlayer.handicap).toFixed(1) : "—",
-                    },
-                    {
-                      label: "Payment",
-                      value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
-                      highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
-                    },
-                    {
-                      label: hasStartedForEnrol ? "Division" : "Status",
-                      value: hasStartedForEnrol
-                        ? effectiveEnrolDivision
-                        : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
-                    },
-                  ]
+                  {
+                    label: "Handicap",
+                    value: confirmEnrolPlayer.handicap != null ? Number(confirmEnrolPlayer.handicap).toFixed(1) : "—",
+                  },
+                  {
+                    label: "Payment",
+                    value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
+                    highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
+                  },
+                  {
+                    label: hasStartedForEnrol ? "Division" : "Status",
+                    value: hasStartedForEnrol
+                      ? effectiveEnrolDivision
+                      : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
+                  },
+                ]
                 : undefined
             }
             contextNote={

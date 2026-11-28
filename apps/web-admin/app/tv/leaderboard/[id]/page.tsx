@@ -6,7 +6,26 @@ import { getTournament } from "@/lib/api/tournaments";
 import { getTournamentScores } from "@/lib/api/scores";
 import { getRegistrations } from "@/lib/api/registrations";
 import { Trophy, Loader2 } from "lucide-react";
-import { cn, formatPlayerName, getGolfCategory, compareGolfCountback, computeLeaderboardPositions } from "@/lib/utils";
+import {
+  cn,
+  formatPlayerName,
+  formatHandicap,
+  getGolfCategory,
+  compareGolfCountback,
+  computeLeaderboardPositions,
+  GOLF_DIVISIONS,
+  normalizeTournamentDivisions,
+  matchesTournamentDivision,
+} from "@/lib/utils";
+
+interface DivisionSlide {
+  key: string;
+  division: string | null;
+  gender: "MALE" | "FEMALE";
+  title: string;
+  shortLabel: string;
+  rows: any[];
+}
 
 export default function TVLeaderboardPage() {
   const params = useParams();
@@ -15,7 +34,7 @@ export default function TVLeaderboardPage() {
   const [leaderboardData, setLeaderboardData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tournament, setTournament] = useState<any>(null);
-  const [activeGender, setActiveGender] = useState<"MALE" | "FEMALE">("MALE");
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [clock, setClock] = useState<string>("");
 
   useEffect(() => {
@@ -26,35 +45,117 @@ export default function TVLeaderboardPage() {
     return () => clearInterval(t);
   }, []);
 
-  const maleRows = useMemo(
-    () =>
-      leaderboardData.filter(
-        (p) => String(p.user?.gender || "MALE").toUpperCase() === "MALE"
-      ),
-    [leaderboardData]
-  );
+  // Build ordered, non-empty (division, gender) slides so TV scrolls through every
+  // available division completely before advancing to the next division continuously.
+  const divisionSlides = useMemo<DivisionSlide[]>(() => {
+    if (leaderboardData.length === 0) return [];
 
-  const femaleRows = useMemo(
-    () =>
-      leaderboardData.filter(
-        (p) => String(p.user?.gender || "MALE").toUpperCase() === "FEMALE"
-      ),
-    [leaderboardData]
-  );
+    const configuredDivs = normalizeTournamentDivisions(tournament?.divisions || []);
+    const explicitPlayerDivs = new Set<string>();
+    leaderboardData.forEach((p) => {
+      const raw = String(p.division || "").trim();
+      if (raw) {
+        const norm = normalizeTournamentDivisions([raw])[0];
+        if (norm) explicitPlayerDivs.add(norm);
+      }
+    });
 
-  // Default to FEMALE only if there are no male players
-  useEffect(() => {
-    if (maleRows.length === 0 && femaleRows.length > 0 && activeGender === "MALE") {
-      setActiveGender("FEMALE");
-    } else if (femaleRows.length === 0 && maleRows.length > 0 && activeGender === "FEMALE") {
-      setActiveGender("MALE");
+    const divisionPool = Array.from(new Set([...configuredDivs, ...Array.from(explicitPlayerDivs)]));
+    const knownOrder = GOLF_DIVISIONS as readonly string[];
+    divisionPool.sort((a, b) => {
+      const ia = knownOrder.indexOf(a);
+      const ib = knownOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
+    const slides: DivisionSlide[] = [];
+    const genders: Array<"MALE" | "FEMALE"> = ["MALE", "FEMALE"];
+
+    if (divisionPool.length > 0) {
+      const assignedIds = new Set<string>();
+
+      for (const div of divisionPool) {
+        for (const gender of genders) {
+          const rows = leaderboardData.filter(
+            (p) =>
+              String(p.user?.gender || "MALE").toUpperCase() === gender &&
+              matchesTournamentDivision(p, div)
+          );
+          if (rows.length > 0) {
+            rows.forEach((r) => assignedIds.add(r.user?.id));
+            const genderTitle = gender === "FEMALE" ? "LADIES" : "MEN";
+            const genderShort = gender === "FEMALE" ? "Ladies" : "Men";
+            slides.push({
+              key: `${div}-${gender}`,
+              division: div,
+              gender,
+              title: `${div.toUpperCase()} · ${genderTitle}'S LEADERBOARD`,
+              shortLabel: `${div} · ${genderShort}`,
+              rows,
+            });
+          }
+        }
+      }
+
+      // Catch-all for any players not matched by configured divisions
+      const unassigned = leaderboardData.filter((p) => !assignedIds.has(p.user?.id));
+      if (unassigned.length > 0) {
+        for (const gender of genders) {
+          const rows = unassigned.filter(
+            (p) => String(p.user?.gender || "MALE").toUpperCase() === gender
+          );
+          if (rows.length > 0) {
+            const genderTitle = gender === "FEMALE" ? "LADIES'" : "MEN'S";
+            const genderShort = gender === "FEMALE" ? "Ladies" : "Men";
+            slides.push({
+              key: `OPEN-${gender}`,
+              division: "Open",
+              gender,
+              title: `OPEN · ${genderTitle} LEADERBOARD`,
+              shortLabel: `Open · ${genderShort}`,
+              rows,
+            });
+          }
+        }
+      }
+    } else {
+      for (const gender of genders) {
+        const rows = leaderboardData.filter(
+          (p) => String(p.user?.gender || "MALE").toUpperCase() === gender
+        );
+        if (rows.length > 0) {
+          slides.push({
+            key: `ALL-${gender}`,
+            division: null,
+            gender,
+            title: gender === "FEMALE" ? "LADIES' LEADERBOARD" : "MEN'S LEADERBOARD",
+            shortLabel: gender === "FEMALE" ? "Ladies" : "Men",
+            rows,
+          });
+        }
+      }
     }
-  }, [maleRows.length, femaleRows.length, activeGender]);
 
-  const visibleRows = activeGender === "FEMALE" ? femaleRows : maleRows;
-  const hasBothGenders = maleRows.length > 0 && femaleRows.length > 0;
+    return slides;
+  }, [leaderboardData, tournament?.divisions]);
 
-  // Smooth auto-scroll: Male first -> pause at bottom -> switch to Female -> loop
+  // Clamp activeSlideIndex if slide count shrinks after a background refresh
+  useEffect(() => {
+    if (divisionSlides.length > 0 && activeSlideIndex >= divisionSlides.length) {
+      setActiveSlideIndex(0);
+    }
+  }, [divisionSlides.length, activeSlideIndex]);
+
+  const safeSlideIndex =
+    divisionSlides.length > 0 ? activeSlideIndex % divisionSlides.length : 0;
+  const activeSlide = divisionSlides[safeSlideIndex] || null;
+  const visibleRows = activeSlide?.rows || [];
+  const hasMultipleSlides = divisionSlides.length > 1;
+
+  // Smooth auto-scroll: scroll through the entire active division slide -> pause at bottom -> advance to next division -> loop continuously
   useEffect(() => {
     if (loading || visibleRows.length === 0) return;
 
@@ -67,11 +168,11 @@ export default function TVLeaderboardPage() {
     startTimeout = setTimeout(() => {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
 
-      // If the list fits on screen without scrolling, pause then rotate to other gender
+      // If the list fits on screen without scrolling, pause then advance to the next division
       if (maxScroll <= 10) {
-        if (hasBothGenders) {
+        if (hasMultipleSlides) {
           switchTimeout = setTimeout(() => {
-            setActiveGender((prev) => (prev === "MALE" ? "FEMALE" : "MALE"));
+            setActiveSlideIndex((prev) => (prev + 1) % divisionSlides.length);
           }, 8000);
         }
         return;
@@ -90,8 +191,8 @@ export default function TVLeaderboardPage() {
           // Pause ~3 seconds at bottom (60 * 50ms)
           if (bottomPauseTicks >= 60) {
             if (scrollInterval) clearInterval(scrollInterval);
-            if (hasBothGenders) {
-              setActiveGender((prev) => (prev === "MALE" ? "FEMALE" : "MALE"));
+            if (hasMultipleSlides) {
+              setActiveSlideIndex((prev) => (prev + 1) % divisionSlides.length);
             } else {
               window.scrollTo({ top: 0, behavior: "smooth" });
               scrollAmount = 0;
@@ -107,7 +208,7 @@ export default function TVLeaderboardPage() {
       if (scrollInterval) clearInterval(scrollInterval);
       if (switchTimeout) clearTimeout(switchTimeout);
     };
-  }, [activeGender, visibleRows.length, loading, hasBothGenders]);
+  }, [activeSlide?.key, visibleRows.length, loading, hasMultipleSlides, divisionSlides.length]);
 
   const loadData = async () => {
     if (!tournamentId) return;
@@ -131,6 +232,8 @@ export default function TVLeaderboardPage() {
           playersMap[reg.user.id] = {
             user: reg.user,
             status: reg.status,
+            division: reg.playerType || null,
+            isGuest: Boolean(reg.isGuest),
             grossStrokes: 0,
             toPar: 0,
             holesCompleted: new Set(),
@@ -259,31 +362,31 @@ export default function TVLeaderboardPage() {
           <div className="text-2xl text-emerald-400 font-semibold mt-3 flex items-center gap-4 flex-wrap">
             <span className="inline-flex items-center gap-2.5">
               <Trophy className="w-7 h-7" />
-              {activeGender === "FEMALE" ? "LADIES' LEADERBOARD" : "MEN'S LEADERBOARD"}{" "}
+              {activeSlide?.title || "LEADERBOARD"}{" "}
               {tournament?.scoringType === "NET" ? "(NET)" : "(GROSS)"}
             </span>
-            {hasBothGenders && (
-              <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full p-1 text-base">
-                <button
-                  type="button"
-                  onClick={() => setActiveGender("MALE")}
-                  className={cn(
-                    "px-4 py-1 rounded-full font-semibold transition-colors cursor-pointer",
-                    activeGender === "MALE" ? "bg-[#009A60] text-white" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  Men ({maleRows.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveGender("FEMALE")}
-                  className={cn(
-                    "px-4 py-1 rounded-full font-semibold transition-colors cursor-pointer",
-                    activeGender === "FEMALE" ? "bg-[#009A60] text-white" : "text-slate-400 hover:text-white"
-                  )}
-                >
-                  Ladies ({femaleRows.length})
-                </button>
+            {hasMultipleSlides && (
+              <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-sm font-semibold text-white/90 tracking-wider">
+                {safeSlideIndex + 1} / {divisionSlides.length}
+              </span>
+            )}
+            {divisionSlides.length > 0 && (
+              <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full p-1 text-base flex-wrap">
+                {divisionSlides.map((slide, idx) => (
+                  <button
+                    key={slide.key}
+                    type="button"
+                    onClick={() => setActiveSlideIndex(idx)}
+                    className={cn(
+                      "px-4 py-1 rounded-full font-semibold transition-colors cursor-pointer",
+                      idx === safeSlideIndex
+                        ? "bg-[#009A60] text-white"
+                        : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    {slide.shortLabel} ({slide.rows.length})
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -361,7 +464,7 @@ export default function TVLeaderboardPage() {
                   </div>
                   <div className="text-lg text-slate-400 font-medium mt-1">
                     {getGolfCategory(player.user?.handicap, player.user)} · HCP{" "}
-                    {Number(player.user?.handicap || 0).toFixed(1)}
+                    {formatHandicap(player.user?.handicap)}
                   </div>
                 </div>
               </div>
@@ -390,7 +493,7 @@ export default function TVLeaderboardPage() {
 
         {visibleRows.length === 0 && (
           <div className="text-center py-20 text-3xl text-slate-500 uppercase tracking-widest font-bold">
-            No {activeGender === "FEMALE" ? "female" : "male"} players found
+            No players found
           </div>
         )}
       </div>

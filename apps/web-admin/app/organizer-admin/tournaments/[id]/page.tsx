@@ -3391,7 +3391,7 @@ function ViewTournamentPageInner() {
                               )}
                             </button>
                             <a
-                              href={`/tv/tournaments/${selectedTournament?.id}`}
+                              href={`/tv/tournaments/${selectedTournament?.id}?day=${selectedDay}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => {
