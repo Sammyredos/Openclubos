@@ -19,8 +19,8 @@ export function TopNav() {
   const pathname = usePathname();
   const isOrganizerAdmin = user?.role === "CLUB_ADMIN";
   const isOrganizer = isOrganizerAdmin || user?.role === "MANAGER" || pathname.startsWith("/organizer-admin");
-  const isDashboard = pathname === "/organizer-admin/dashboard" || pathname === "/organizer-admin";
-  const showWithdrawButton = isOrganizer && isDashboard;
+  const isWizardSubpage = pathname.endsWith("/create") || pathname.endsWith("/edit");
+  const showWithdrawButton = isOrganizer && pathname.startsWith("/organizer-admin") && !isWizardSubpage;
 
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [dynamicTournamentName, setDynamicTournamentName] = useState<string | null>(null);

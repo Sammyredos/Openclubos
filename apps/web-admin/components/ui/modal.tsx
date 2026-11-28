@@ -47,40 +47,46 @@ export function Modal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/50 backdrop-blur-sm animate-in fade-in duration-200 font-sans"
+      onClick={onClose}
+    >
       <div
         className={cn(
-          "bg-white rounded-2xl shadow-[0px_0px_4px_0px_rgba(0,0,0,0.15)] border-none w-full overflow-hidden animate-in zoom-in-95 duration-200",
+          "bg-white rounded-3xl border border-[#E1EFE5] shadow-2xl w-full overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col font-sans",
           size === "md" ? "max-w-lg" : size === "lg" ? "max-w-2xl" : "max-w-4xl",
           className
         )}
+        onClick={(e) => e.stopPropagation()}
       >
         <div
           className={cn(
-            "flex items-center justify-between px-6 py-5 bg-white",
-            !hideHeaderBorder && "border-b border-[#e1efe5]",
+            "flex items-center justify-between gap-3 px-6 py-4 bg-white shrink-0",
+            !hideHeaderBorder && "border-b border-[#E1EFE5]",
             headerClassName
           )}
         >
           {typeof title === "string" ? (
-            <h3 className="text-[18px] font-semibold text-[#0F172A]">{title}</h3>
+            <h3 className="text-[18px] font-semibold text-[#0F172A] leading-snug truncate">{title}</h3>
           ) : (
             <div className="flex items-center flex-1 min-w-0">{title}</div>
           )}
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-500 hover:text-gray-800 transition-colors ml-3 shrink-0 cursor-pointer"
+            aria-label="Close modal"
+            className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F8FBF9] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center transition-colors shadow-2xs ml-3 shrink-0 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className={cn("px-6 py-6 overflow-y-auto scrollbar-hide max-h-[calc(100vh-200px)]", contentClassName)}>
+        <div className={cn("px-6 py-6 overflow-y-auto scrollbar-hide text-[15px] font-normal text-[#64748B] leading-relaxed flex-1", contentClassName)}>
           {children}
         </div>
 
         {footer && (
-          <div className="px-6 py-5 bg-white border-t border-[#e1efe5] grid grid-cols-2 gap-4 w-full">
+          <div className="px-6 py-4 bg-white border-t border-[#E1EFE5] grid grid-cols-2 gap-3 w-full shrink-0">
             {footer}
           </div>
         )}

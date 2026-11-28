@@ -354,6 +354,19 @@ export function matchesTournamentDivision(
   const user = entry?.user;
   const pro = isProGolfer(user);
 
+  // If the registration has an explicit tournament division assigned (e.g., late-entry player placed in Guest / Seniors / etc.),
+  // match strictly against that assigned division so late-entry players don't mix into Day-1 championship divisions.
+  const rawExplicitDiv = String(entry?.division || "").trim();
+  const normalizedExplicit = rawExplicitDiv ? normalizeTournamentDivisions([rawExplicitDiv])[0] : "";
+  const isExplicitGolfDivision = Boolean(
+    normalizedExplicit &&
+    (GOLF_DIVISIONS as readonly string[]).includes(normalizedExplicit)
+  );
+  if (isExplicitGolfDivision) {
+    const normalizedFilter = normalizeTournamentDivisions([divisionFilter])[0] || divisionFilter;
+    return normalizedExplicit.toLowerCase() === normalizedFilter.toLowerCase();
+  }
+
   if (div === "pro tour" || div === "professional" || div === "professionals") {
     return pro;
   }

@@ -42,6 +42,7 @@ import {
   Check,
   Sparkles,
   Loader2,
+  Lock,
 } from "lucide-react";
 
 type FormProps = {
@@ -544,6 +545,17 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 genderRestriction: t.genderRestriction || "MIXED",
               });
               if (t.endDate) setIsMultiDay(true);
+              const loadedStatusUpper = String(t.status || "").toUpperCase();
+              const loadedStartMs = t.startDate ? new Date(t.startDate).setHours(0, 0, 0, 0) : NaN;
+              const todayStartMs = new Date().setHours(0, 0, 0, 0);
+              if (
+                loadedStatusUpper === "ONGOING" ||
+                loadedStatusUpper === "IN_PROGRESS" ||
+                loadedStatusUpper === "COMPLETED" ||
+                (!Number.isNaN(loadedStartMs) && loadedStartMs <= todayStartMs)
+              ) {
+                setStep(6);
+              }
         })
         .catch(() => { })
         .finally(() => setInitialLoading(false));
@@ -563,6 +575,22 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       setFormData(prev => ({ ...prev, clubId: (user.clubId || user.club?.id)! }));
     }
   }, [user, tournamentId, formData.clubId]);
+
+  const isTournamentStarted = useMemo(() => {
+    if (!tournamentId) return false;
+    const statusUpper = String(originalStatus || "").toUpperCase();
+    if (statusUpper === "ONGOING" || statusUpper === "IN_PROGRESS" || statusUpper === "COMPLETED") {
+      return true;
+    }
+    if (formData.startDate) {
+      const startMs = new Date(formData.startDate).setHours(0, 0, 0, 0);
+      const todayMs = new Date().setHours(0, 0, 0, 0);
+      if (!Number.isNaN(startMs) && startMs <= todayMs) return true;
+    }
+    return false;
+  }, [tournamentId, originalStatus, formData.startDate]);
+
+  const isStepLocked = isTournamentStarted && step !== 6;
 
   const set = (field: string, value: any) => setFormData((p) => ({ ...p, [field]: value }));
 
@@ -847,6 +875,19 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     const toastId = toast.loading(tournamentId ? "Saving changes..." : "Creating tournament...");
     try {
       const f = formData;
+      if (tournamentId && isTournamentStarted) {
+        const teeTimesOnlyPayload: any = {
+          autoGrouping: f.autoGrouping ?? true,
+          startType: f.startType || "TEE_TIMES",
+          teeStartTime: f.teeStartTime || "08:00",
+          teeIntervalMinutes: f.startType === "TEE_TIMES" ? (Number(f.teeIntervalMinutes) || 10) : 10,
+        };
+        await updateTournament(tournamentId, teeTimesOnlyPayload as UpdateTournamentPayload);
+        toast.success("Start Tee Times updated successfully!", { id: toastId });
+        router.push(redirectPath);
+        return;
+      }
+
       const basePayload: any = {
         name: formatTitleCase(f.name.trim()),
         description: f.description || null,
@@ -2134,6 +2175,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   {STEPS.map((name, i) => {
                     const active = step === i + 1;
                     const past = step > i + 1;
+                    const locked = isTournamentStarted && i + 1 !== 6;
                     return (
                       <button
                         key={i}
@@ -2143,24 +2185,27 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                           "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
                           active
                             ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
-                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]",
+                          locked && !active && "opacity-70"
                         )}
                       >
                         <div
                           className={cn(
                             "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
-                            active
-                              ? "bg-[#009A60] text-white"
-                              : past
-                                ? "bg-[#E8F5ED] text-[#009A60]"
-                                : "bg-[#F1F5F9] text-[#94A3B8]"
+                            locked
+                              ? "bg-[#F1F5F9] text-[#94A3B8]"
+                              : active
+                                ? "bg-[#009A60] text-white"
+                                : past
+                                  ? "bg-[#E8F5ED] text-[#009A60]"
+                                  : "bg-[#F1F5F9] text-[#94A3B8]"
                           )}
                         >
-                          {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
+                          {locked ? <Lock className="w-3.5 h-3.5" /> : past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : i + 1}
                         </div>
                         <span
                           className={cn(
-                            "text-[15px] leading-tight truncate",
+                            "text-[15px] leading-tight truncate flex-1",
                             active
                               ? "font-semibold text-[#009A60]"
                               : past
@@ -2232,7 +2277,36 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 </div>
               </div>
             ) : (
-              renderStepContent()
+              <>
+                {isTournamentStarted && (
+                  <div className="mx-6 mt-5 mb-1 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <p className="text-[13px] font-normal text-amber-900 leading-snug">
+                        <span className="font-semibold">Tournament has started.</span>{" "}
+                        {isStepLocked
+                          ? "This section is read-only. Only Start Tee Times settings can be updated."
+                          : "General tournament details are locked. You can update Start Tee Times below."}
+                      </p>
+                    </div>
+                    {isStepLocked && (
+                      <button
+                        type="button"
+                        onClick={() => setStep(6)}
+                        className="shrink-0 px-3 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-medium transition-colors cursor-pointer"
+                      >
+                        Edit Tee Times
+                      </button>
+                    )}
+                  </div>
+                )}
+                <fieldset
+                  disabled={isStepLocked}
+                  className={cn("min-w-0 border-0 p-0 m-0", isStepLocked && "opacity-65 pointer-events-none select-none")}
+                >
+                  {renderStepContent()}
+                </fieldset>
+              </>
             )}
           </div>
 
@@ -2255,7 +2329,24 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               >
                 Cancel
               </Button>
-              {step < STEPS.length ? (
+              {isTournamentStarted ? (
+                step === 6 ? (
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={loading}
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
+                  >
+                    {loading ? "Saving..." : "Save Tee Times"}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => setStep(6)}
+                    className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
+                  >
+                    Go to Start Tee Times →
+                  </Button>
+                )
+              ) : step < STEPS.length ? (
                 <Button
                   onClick={handleNext}
                   disabled={nameCheckLoading}

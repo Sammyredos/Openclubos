@@ -760,6 +760,29 @@ export class TournamentsService implements OnModuleInit {
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
 
+    // Once a tournament has started, lock all general settings and only allow Start Tee Times updates (plus system day-lock updates)
+    const hasTournamentStarted =
+      existing.status === TournamentStatus.ONGOING ||
+      existing.status === TournamentStatus.COMPLETED ||
+      (existing.startDate != null &&
+        new Date(existing.startDate).setHours(0, 0, 0, 0) <=
+          new Date().setHours(0, 0, 0, 0));
+
+    if (hasTournamentStarted) {
+      const allowedKeys = new Set([
+        'autoGrouping',
+        'startType',
+        'teeStartTime',
+        'teeIntervalMinutes',
+        'lockedGroupingsDays',
+      ]);
+      for (const key of Object.keys(data)) {
+        if (!allowedKeys.has(key)) {
+          delete data[key];
+        }
+      }
+    }
+
     // Role-based restrictions: Location and host venue can only be modified by SUPER_ADMIN on an already created tournament
     const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
     if (!isSuperAdmin) {
@@ -2067,7 +2090,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         status: 'APPROVED',
         paymentStatus: 'PAID',
         startingDay: { lte: day },
-        ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
+        ...(isPostCutDay ? { OR: [{ madeCut: null }, { madeCut: true }] } : {}),
         id: {
           notIn:
             assignedRegistrationIds.length > 0
@@ -2255,7 +2278,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           status: 'APPROVED',
           paymentStatus: 'PAID',
           startingDay: { lte: day },
-          ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
+          ...(isPostCutDay ? { OR: [{ madeCut: null }, { madeCut: true }] } : {}),
           groupings: {
             none: {
               group: { day },
@@ -2410,17 +2433,55 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         const scores = await this.prisma.score.findMany({
           where: { group: { tournamentId } },
         });
-        const playerGrossMap = new Map<string, number>();
+        const playerStatsMap = new Map<
+          string,
+          { holes: number; gross: number }
+        >();
+        let maxHolesPlayed = 0;
         for (const reg of unassigned) {
           const pScores = scores.filter((s) => s.userId === reg.userId);
+          const holes = pScores.length;
           const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
-          playerGrossMap.set(reg.userId, gross);
+          playerStatsMap.set(reg.userId, { holes, gross });
+          if (holes > maxHolesPlayed) maxHolesPlayed = holes;
         }
-        // Sort descending: highest gross score (last place) tees off first, lowest gross score (leader) tees off last
+        // 3-tier Reverse Leaderboard Order (works for Day 2, Day 3, Day 4+):
+        // Tier 1: Unscored (0 holes played) -> tee off FIRST (highest handicap first)
+        // Tier 2: Late-entry / partial-round players (fewer holes than main field) -> tee off NEXT (fewer holes first, then higher gross first)
+        // Tier 3: Full-field contenders -> Reverse Leaderboard Order (highest cumulative gross -> lowest gross / leaders LAST)
         unassigned.sort((a, b) => {
-          const scoreA = playerGrossMap.get(a.userId) ?? 999;
-          const scoreB = playerGrossMap.get(b.userId) ?? 999;
-          return scoreB - scoreA;
+          const statsA = playerStatsMap.get(a.userId) ?? { holes: 0, gross: 0 };
+          const statsB = playerStatsMap.get(b.userId) ?? { holes: 0, gross: 0 };
+
+          const tierA =
+            statsA.holes === 0
+              ? 0
+              : statsA.holes < maxHolesPlayed
+                ? 1
+                : 2;
+          const tierB =
+            statsB.holes === 0
+              ? 0
+              : statsB.holes < maxHolesPlayed
+                ? 1
+                : 2;
+
+          if (tierA !== tierB) return tierA - tierB;
+
+          if (tierA === 0) {
+            // Both unscored: higher handicap tees off earlier
+            const hcpA = Number(a.user?.handicap ?? 36);
+            const hcpB = Number(b.user?.handicap ?? 36);
+            return hcpB - hcpA;
+          }
+
+          if (tierA === 1 && statsA.holes !== statsB.holes) {
+            // Fewer holes played tees off earlier than more holes played
+            return statsA.holes - statsB.holes;
+          }
+
+          // Higher gross score tees off earlier; lowest gross (leaders) tees off last
+          return statsB.gross - statsA.gross;
         });
 
         // Backfill existing groups first

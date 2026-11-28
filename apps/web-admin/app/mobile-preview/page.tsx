@@ -591,7 +591,6 @@ export default function MobilePreviewPage() {
   const [tournamentSearchQuery, setTournamentSearchQuery] = useState("");
   const [showTournamentFilterModal, setShowTournamentFilterModal] = useState(false);
   const [tournamentFormatFilter, setTournamentFormatFilter] = useState<string>("All");
-  const [tournamentDivisionFilter, setTournamentDivisionFilter] = useState<string>("All");
   const [tournamentFeeFilter, setTournamentFeeFilter] = useState<string>("All");
   const [tournamentClubFilter, setTournamentClubFilter] = useState<string>("All");
   const [isHostClubDropdownOpen, setIsHostClubDropdownOpen] = useState(false);
@@ -9186,30 +9185,33 @@ export default function MobilePreviewPage() {
                                 {tourn.name}
                               </h4>
                               <span
-                                className="text-[16px] font-black text-[#009A60] tracking-tight leading-none shrink-0 tabular-nums"
-                                style={{ fontWeight: 900 }}
+                                className="text-[15px] font-semibold text-[#009A60] tracking-tight leading-none shrink-0 tabular-nums"
+                                style={{ fontWeight: 600 }}
                               >
                                 {compactFeeLabel}
                               </span>
                             </div>
-                            <div className="flex items-center text-[12px] font-medium text-[#64748B]">
-                              {/* Circular Golf Club Logo without green box background (replaces MapPin) */}
-                              {tourn.clubLogo ? (
-                                <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
-                                  <img
-                                    src={tourn.clubLogo}
-                                    alt={venueText}
-                                    className="w-full h-full object-contain rounded-full"
-                                  />
-                                </div>
-                              ) : (
-                                <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
-                                  <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
-                                </div>
-                              )}
-                              <span className="truncate">{venueText}</span>
-                              <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
-                              <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">{handicapEligibility}</span>
+                            <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[#64748B]">
+                              <div className="flex items-center min-w-0">
+                                {/* Circular Golf Club Logo without green box background (replaces MapPin) */}
+                                {tourn.clubLogo ? (
+                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                    <img
+                                      src={tourn.clubLogo}
+                                      alt={venueText}
+                                      className="w-full h-full object-contain rounded-full"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                    <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
+                                  </div>
+                                )}
+                                <span className="truncate">{venueText}</span>
+                                <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
+                                <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">{handicapEligibility}</span>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#009A60] group-hover:translate-x-0.5 transition-all shrink-0" />
                             </div>
                             {(() => {
                               const rawDivs = Array.isArray((tourn as any).rawDivisions) && (tourn as any).rawDivisions.length > 0
@@ -9226,13 +9228,13 @@ export default function MobilePreviewPage() {
                                   {visible.map((div) => (
                                     <span
                                       key={div}
-                                      className={`inline-flex items-center px-2 py-[2px] rounded-full text-[9.5px] font-semibold leading-tight border ${getDivisionSolidClass(div)}`}
+                                      className={`inline-flex items-center px-2 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] border ${getDivisionSolidClass(div)}`}
                                     >
                                       {div}
                                     </span>
                                   ))}
                                   {extra > 0 && (
-                                    <span className="inline-flex items-center px-1.5 py-[2px] rounded-full text-[9.5px] font-semibold leading-tight bg-[#334155] text-white border border-[#334155]">
+                                    <span className="inline-flex items-center px-1.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] bg-[#334155] text-white border border-[#334155]">
                                       +{extra}
                                     </span>
                                   )}
@@ -9240,9 +9242,6 @@ export default function MobilePreviewPage() {
                               );
                             })()}
                           </div>
-
-                          {/* Arrow Chevron */}
-                          <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#009A60] group-hover:translate-x-0.5 transition-all shrink-0" />
                         </div>
                       );
                     })}
@@ -9581,17 +9580,6 @@ export default function MobilePreviewPage() {
                 if (fmt === "stableford" && !tFmt.includes("stableford")) return false;
               }
 
-              // 3.5 Division Filter (PRO Tour, Amateur, Seniors, Veteran, Juniors, Guest)
-              if (tournamentDivisionFilter !== "All") {
-                const rawDivs = Array.isArray((t as any).rawDivisions) && (t as any).rawDivisions.length > 0
-                  ? (t as any).rawDivisions
-                  : (typeof t.divisions === "string" && t.divisions.trim() && t.divisions !== "Championship" && t.divisions !== "Grand Final Series"
-                    ? t.divisions.split(/\s*[&,]\s*/).filter(Boolean)
-                    : []);
-                const normalizedDivs = normalizeTournamentDivisions(rawDivs);
-                if (!normalizedDivs.includes(tournamentDivisionFilter)) return false;
-              }
-
               // 4. Fee Filter
               if (tournamentFeeFilter !== "All") {
                 if (tournamentFeeFilter === "Free" && t.feeAmount > 0 && !t.fee.toLowerCase().includes("free")) return false;
@@ -9622,7 +9610,7 @@ export default function MobilePreviewPage() {
             return activeOnly.length > 0 ? activeOnly : combinedTournaments;
           })();
 
-          const isCustomFilterActive = tournamentFilter !== "All" || tournamentFormatFilter !== "All" || tournamentDivisionFilter !== "All" || tournamentFeeFilter !== "All" || tournamentClubFilter !== "All" || filterFeeMax < 250000 || filterProximityKm !== 25 || filterWhen !== "Anytime" || tournamentSortOrder !== "date";
+          const isCustomFilterActive = tournamentFilter !== "All" || tournamentFormatFilter !== "All" || tournamentFeeFilter !== "All" || tournamentClubFilter !== "All" || filterFeeMax < 250000 || filterProximityKm !== 25 || filterWhen !== "Anytime" || tournamentSortOrder !== "date";
 
           return (
             <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 relative select-none font-sans">
@@ -9794,28 +9782,6 @@ export default function MobilePreviewPage() {
                           </button>
                         );
                       })}
-
-                      {tournamentDivisionFilter !== "All" && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            const container = e.currentTarget.closest('[data-pills-container]') as HTMLElement | null;
-                            if (container?.dataset.moved === "true") {
-                              container.dataset.moved = "false";
-                              return;
-                            }
-                            setTournamentDivisionFilter("All");
-                          }}
-                          className={`rounded-full pl-3.5 pr-2 py-1.5 text-[12px] font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer ${tournamentDivisionFilter === "PRO Tour"
-                            ? "bg-[#0F172A] text-white border border-[#0F172A]"
-                            : "bg-[#009A60] text-white border border-[#009A60]"
-                            }`}
-                          title="Remove division filter"
-                        >
-                          <span>{tournamentDivisionFilter}</span>
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
 
                       {tournamentFormatFilter !== "All" && (
                         <button
@@ -10518,7 +10484,7 @@ export default function MobilePreviewPage() {
                                           {visible.map((div) => (
                                             <span
                                               key={div}
-                                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold leading-tight border ${getDivSolid(div)}`}
+                                              className={`inline-flex items-center px-2.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.15] border ${getDivSolid(div)}`}
                                             >
                                               {div}
                                             </span>
@@ -10967,8 +10933,7 @@ export default function MobilePreviewPage() {
                       setFilterProximityKm(25);
                       setTournamentClubFilter("All");
                       setFilterWhen("Anytime");
-                      setTournamentDivisionFilter("All");
-                      setTournamentFormatFilter("All");
+                      setTournamentFormatFilter("Stroke Play");
                       setFilterFeeMin(0);
                       setFilterFeeMax(250000);
                       setFilterHandicapRange("10 – 18");
@@ -11133,39 +11098,6 @@ export default function MobilePreviewPage() {
                               }`}
                           >
                             {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* 3.5. TOURNAMENT DIVISIONS */}
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase block">
-                        DIVISIONS
-                      </span>
-                      <span className="text-[10px] font-bold text-[#009A60]">
-                        {tournamentDivisionFilter === "All" ? "All divisions" : tournamentDivisionFilter}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(["All", "PRO Tour", "Amateur", "Seniors", "Veteran", "Juniors", "Guest"] as const).map((div) => {
-                        const isActive = tournamentDivisionFilter === div;
-                        const activeColor = div === "PRO Tour"
-                          ? "bg-[#0F172A] text-white border-[#0F172A]"
-                          : "bg-[#009A60] text-white border-[#009A60]";
-                        return (
-                          <button
-                            key={div}
-                            type="button"
-                            onClick={() => setTournamentDivisionFilter(isActive && div !== "All" ? "All" : div)}
-                            className={`px-4 py-2 rounded-xl text-xs cursor-pointer transition-all border ${isActive
-                              ? `${activeColor} shadow-xs font-bold`
-                              : "bg-[#f5faf6] border-[#e1efe5] text-[#5B6B7F] hover:text-[#009A60] hover:bg-[#e8f5ed]/40 font-medium"
-                              }`}
-                          >
-                            {div}
                           </button>
                         );
                       })}
@@ -11620,7 +11552,7 @@ export default function MobilePreviewPage() {
                               {divs.map((div) => (
                                 <span
                                   key={div}
-                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold leading-tight border ${getDivSolid(div)}`}
+                                  className={`inline-flex items-center px-2.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.15] border ${getDivSolid(div)}`}
                                 >
                                   {div}
                                 </span>

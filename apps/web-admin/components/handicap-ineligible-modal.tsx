@@ -43,12 +43,12 @@ export function HandicapIneligibleModal({
   const isOverMax = !isUnderMin && userHandicap > maxHandicap;
   const limitValue = isUnderMin ? (minHandicap ?? 0) : maxHandicap;
   const rawDiff = Math.abs(userHandicap - limitValue);
-  const diffLabel = formatHandicap(rawDiff, "0.00");
+  const diffLabel = formatHandicap(rawDiff, "0.0");
   const scaleMax = Math.max(userHandicap, limitValue) > 36 ? 54 : 36;
   const limitPct = Math.min(100, Math.max(0, (limitValue / scaleMax) * 100));
   const userPct = Math.min(100, Math.max(0, (userHandicap / scaleMax) * 100));
-  const displayUserHcp = formatHandicap(userHandicap, "0.00");
-  const displayLimit = formatHandicap(limitValue, "0.00");
+  const displayUserHcp = formatHandicap(userHandicap, "0.0");
+  const displayLimit = formatHandicap(limitValue, "0.0");
 
   return (
     <div
@@ -66,10 +66,10 @@ export function HandicapIneligibleModal({
               <Ban className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[16px] font-semibold text-[#0F172A] leading-snug">
+              <h3 className="text-[18px] font-semibold text-[#0F172A] leading-snug truncate">
                 Registration blocked
               </h3>
-              <p className="text-[12px] font-normal text-[#94A3B8] leading-snug mt-0.5">
+              <p className="text-[14px] font-normal text-[#94A3B8] leading-snug mt-0.5 truncate">
                 {tournamentName
                   ? `${tournamentName} · Eligibility`
                   : playerName
@@ -97,13 +97,13 @@ export function HandicapIneligibleModal({
             </div>
           </div>
 
-          <h4 className="text-[18px] font-semibold text-[#0F172A] leading-snug">
+          <h4 className="text-[16px] font-semibold text-[#0F172A] leading-snug">
             {playerName
               ? `${playerName} can't join this tournament`
               : "You can't join this tournament"}
           </h4>
 
-          <p className="text-[14px] font-normal text-[#64748B] leading-relaxed mt-2">
+          <p className="text-[15px] font-normal text-[#64748B] leading-relaxed mt-2">
             {message ||
               (isUnderMin
                 ? "This handicap is lower than the minimum this tournament requires."

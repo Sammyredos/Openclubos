@@ -97,24 +97,24 @@ export function WaitlistModal({
       title="Tournament Waitlist"
       size="xl"
       footer={
-        <Button variant="outline" onClick={onClose} className="rounded-xl font-normal">
+        <Button variant="outline" onClick={onClose} className="col-span-2 h-11 rounded-xl border-[#E1EFE5] text-[14px] font-medium text-[#334155]">
           Close Waitlist
         </Button>
       }
     >
       <div className="space-y-6">
         {/* Header Section */}
-        <div className="flex items-center gap-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl p-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center text-openclub-800 flex-shrink-0">
+        <div className="flex items-center gap-4 bg-[#F5FAF6] border border-[#E1EFE5] rounded-2xl p-4">
+          <div className="w-12 h-12 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] flex-shrink-0">
             <Clock className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-openclub-800 font-normal capitalize tracking-wider">Queue Management</p>
-            <h4 className="text-[17px] font-normal text-gray-900 truncate">{tournamentName}</h4>
+            <p className="text-[11px] text-[#009A60] font-medium uppercase tracking-[0.14em]">Queue Management</p>
+            <h4 className="text-[16px] font-semibold text-[#0F172A] truncate mt-0.5">{tournamentName}</h4>
           </div>
           <div className="text-right">
-            <p className="text-[16px] font-normal text-openclub-800 leading-none">{formatWithCommas(waitlist.length)}</p>
-            <p className="text-[11px] text-openclub-800/70 font-normal uppercase tracking-widest mt-1">Waiting</p>
+            <p className="text-[18px] font-semibold text-[#009A60] leading-none">{formatWithCommas(waitlist.length)}</p>
+            <p className="text-[11px] text-[#94A3B8] font-medium uppercase tracking-[0.14em] mt-1">Waiting</p>
           </div>
         </div>
 

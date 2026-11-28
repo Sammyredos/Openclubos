@@ -690,6 +690,8 @@ function ViewTournamentPageInner() {
             points: 0,
             extraStrokes: reg.extraStrokes || 0,
             madeCut: reg.madeCut,
+            division: reg.playerType || null,
+            startingDay: reg.startingDay ?? 1,
             registrationId: reg.id,
             rounds: {}, // Track gross score per round
             roundHoles: {} as Record<number, number>, // Track holes played per round
@@ -819,12 +821,13 @@ function ViewTournamentPageInner() {
   }, [activeTab, tournamentId, selectedDay, waitlistPage, waitlistDebouncedSearch, waitlistFilter, registrationsRefreshTrigger, selectedTournament?.id, selectedTournament?.enableCut, leaderboardSortBy]);
 
   const isCutPending = useMemo(() => {
+    if (leaderboardLoading) return false;
     if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
     if (!selectedTournament.lockedGroupingsDays?.includes(selectedTournament.cutAfterRound)) return false;
     if (!leaderboardData || leaderboardData.length === 0) return false;
     const hasAnyCutProcessed = leaderboardData.some((entry: any) => entry.madeCut === true || entry.madeCut === false);
     return !hasAnyCutProcessed;
-  }, [selectedTournament, leaderboardData]);
+  }, [selectedTournament, leaderboardData, leaderboardLoading]);
 
   const projectedCutInfo = useMemo(() => {
     if (!selectedTournament?.enableCut || !selectedTournament.cutLine) return null;

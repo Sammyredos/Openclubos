@@ -69,7 +69,7 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode, formatPlayerName } from "@/lib/utils";
+import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode, formatPlayerName, GOLF_DIVISIONS, normalizeTournamentDivisions } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
@@ -370,6 +370,8 @@ function ViewTournamentPageInner() {
   const [isSearchingPlayers, setIsSearchingPlayers] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [manualPaymentType, setManualPaymentType] = useState<"UNPAID" | "CASH">("UNPAID");
+  const [confirmEnrolPlayer, setConfirmEnrolPlayer] = useState<any | null>(null);
+  const [enrolDivision, setEnrolDivision] = useState<string>("Guest");
   const [registeredUserIdsForSearch, setRegisteredUserIdsForSearch] = useState<string[]>([]);
   const [newlyRegisteredUserIds, setNewlyRegisteredUserIds] = useState<string[]>([]);
 
@@ -454,6 +456,7 @@ function ViewTournamentPageInner() {
   // Leaderboard States
   const [leaderboardData, setLeaderboardData] = useState<any[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardLoaded, setLeaderboardLoaded] = useState(false);
   const [selectedLeaderboardDay, setSelectedLeaderboardDay] = useState<number | "all">("all");
   const [leaderboardSortBy, setLeaderboardSortBy] = useState<"NET" | "GROSS">("NET");
   const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState<string>("ALL");
@@ -755,10 +758,10 @@ function ViewTournamentPageInner() {
         setSelectedTournament((prev) =>
           prev
             ? {
-                ...prev,
-                divisionCutLines: res?.divisionCutLines ?? prev.divisionCutLines,
-                cutLine: typeof res?.cutLine === "number" ? res.cutLine : prev.cutLine,
-              }
+              ...prev,
+              divisionCutLines: res?.divisionCutLines ?? prev.divisionCutLines,
+              cutLine: typeof res?.cutLine === "number" ? res.cutLine : prev.cutLine,
+            }
             : prev
         );
       }
@@ -907,6 +910,7 @@ function ViewTournamentPageInner() {
       console.error("Failed to load leaderboard", err);
     } finally {
       setLeaderboardLoading(false);
+      setLeaderboardLoaded(true);
     }
   };
 
@@ -923,22 +927,26 @@ function ViewTournamentPageInner() {
   }, [activeTab, tournamentId, selectedDay, selectedLeaderboardDay, waitlistPage, waitlistDebouncedSearch, waitlistFilter, registrationsRefreshTrigger, selectedTournament?.id, selectedTournament?.enableCut, leaderboardSortBy]);
 
   const hasOfficialCutApplied = useMemo(() => {
+    if (registrations.some((r: any) => r.madeCut === true || r.madeCut === false)) return true;
     if (!leaderboardData || leaderboardData.length === 0) return false;
     return leaderboardData.some((entry: any) => entry.madeCut === true || entry.madeCut === false);
-  }, [leaderboardData]);
+  }, [leaderboardData, registrations]);
 
   const isCutPending = useMemo(() => {
     if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
     if (!selectedTournament.lockedGroupingsDays?.includes(selectedTournament.cutAfterRound)) return false;
+    if (!leaderboardLoaded || leaderboardLoading) return false;
     if (!leaderboardData || leaderboardData.length === 0) return false;
     return !hasOfficialCutApplied;
-  }, [selectedTournament, leaderboardData, hasOfficialCutApplied]);
+  }, [selectedTournament, leaderboardData, hasOfficialCutApplied, leaderboardLoaded, leaderboardLoading]);
 
   const isCutRequiredForSelectedDay = useMemo(() => {
     if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
     if (selectedDay <= selectedTournament.cutAfterRound) return false;
-    return !hasOfficialCutApplied;
-  }, [selectedTournament, selectedDay, hasOfficialCutApplied]);
+    if (hasOfficialCutApplied) return false;
+    if (!leaderboardLoaded || leaderboardLoading) return false;
+    return true;
+  }, [selectedTournament, selectedDay, hasOfficialCutApplied, leaderboardLoaded, leaderboardLoading]);
 
   useEffect(() => {
     const unsubscribe = subscribeAdminEvents((event) => {
@@ -1376,7 +1384,7 @@ function ViewTournamentPageInner() {
     };
   }, [activeTab, registerPlayerSearch]);
 
-  const handleRegisterPlayer = async (userId: string) => {
+  const handleRegisterPlayer = async (userId: string, divisionOverride?: string) => {
     if (!selectedTournament?.id) return;
     setIsRegistering(true);
     try {
@@ -1384,6 +1392,7 @@ function ViewTournamentPageInner() {
       await registerForTournament({
         tournamentId: selectedTournament.id,
         userId,
+        ...(divisionOverride ? { playerType: divisionOverride } : {}),
         paymentStatus: (!selectedTournament.requiresPayment || manualPaymentType === "CASH") ? "PAID" : "UNPAID",
         status: (!selectedTournament.requiresPayment || manualPaymentType === "CASH") ? "APPROVED" : "PENDING",
       });
@@ -2775,7 +2784,7 @@ function ViewTournamentPageInner() {
                                   <Button
                                     disabled={isAlreadyRegistered || isRegistering}
                                     size="sm"
-                                    onClick={() => handleRegisterPlayer(player.id)}
+                                    onClick={() => setConfirmEnrolPlayer(player)}
                                     className={cn(
                                       "rounded-xl font-medium text-[14px] px-4 h-9 shadow-xs cursor-pointer",
                                       isAlreadyRegistered
@@ -5178,6 +5187,198 @@ function ViewTournamentPageInner() {
         isActionLoading={mutating}
         actionVariant="default"
       />
+
+      {/* Quick Player Registration Confirmation Modal */}
+      {(() => {
+        const hasStartedForEnrol = Boolean(
+          selectedTournament &&
+          (selectedTournament.statusKey === "ONGOING" ||
+            (selectedTournament.startDate &&
+              new Date(selectedTournament.startDate).setHours(0, 0, 0, 0) <= new Date().setHours(0, 0, 0, 0)))
+        );
+        const day1DivisionSet = new Set<string>(
+          normalizeTournamentDivisions(selectedTournament.divisions || [])
+        );
+        for (const reg of registrations) {
+          if (((reg as any).startingDay ?? 1) === 1 && reg.playerType) {
+            for (const d of normalizeTournamentDivisions([reg.playerType])) {
+              if ((GOLF_DIVISIONS as readonly string[]).includes(d)) {
+                day1DivisionSet.add(d);
+              }
+            }
+          }
+        }
+        const availableEnrolDivisions = GOLF_DIVISIONS.filter((d) => !day1DivisionSet.has(d));
+        const effectiveEnrolDivision =
+          !day1DivisionSet.has(enrolDivision)
+            ? enrolDivision
+            : availableEnrolDivisions.includes("Guest")
+              ? "Guest"
+              : (availableEnrolDivisions[0] || "Guest");
+
+        return (
+          <ActionModal
+            isOpen={Boolean(confirmEnrolPlayer)}
+            onClose={() => { if (!isRegistering) setConfirmEnrolPlayer(null); }}
+            title="Confirm Player Registration"
+            subtitle={`Quick Registration · ${selectedTournament.name}`}
+            iconType={!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "success" : "warning"}
+            heading={
+              !selectedTournament.requiresPayment
+                ? "Enrol player as Free Entry?"
+                : manualPaymentType === "CASH"
+                  ? "Enrol player as Paid?"
+                  : "Enrol player as Unpaid?"
+            }
+            description={
+              confirmEnrolPlayer ? (
+                !selectedTournament.requiresPayment ? (
+                  <>
+                    <strong className="font-semibold text-[#0F172A]">
+                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                    </strong>{" "}
+                    will be enrolled as <strong className="font-semibold text-[#009A60]">Approved &amp; Paid (Free Entry)</strong> and immediately eligible for Flights &amp; Tee Times.
+                  </>
+                ) : manualPaymentType === "CASH" ? (
+                  <>
+                    <strong className="font-semibold text-[#0F172A]">
+                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                    </strong>{" "}
+                    will be registered as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and immediately eligible for Flights &amp; Tee Times.
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-semibold text-[#0F172A]">
+                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                    </strong>{" "}
+                    will be registered as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
+                  </>
+                )
+              ) : null
+            }
+            metrics={
+              confirmEnrolPlayer
+                ? [
+                    {
+                      label: "Handicap",
+                      value: confirmEnrolPlayer.handicap != null ? Number(confirmEnrolPlayer.handicap).toFixed(1) : "—",
+                    },
+                    {
+                      label: "Payment",
+                      value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
+                      highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
+                    },
+                    {
+                      label: hasStartedForEnrol ? "Division" : "Status",
+                      value: hasStartedForEnrol
+                        ? effectiveEnrolDivision
+                        : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
+                    },
+                  ]
+                : undefined
+            }
+            contextNote={
+              hasStartedForEnrol
+                ? { left: "Player joins remaining days in their selected division", right: `DIVISION: ${effectiveEnrolDivision.toUpperCase()}` }
+                : !selectedTournament.requiresPayment || manualPaymentType === "CASH"
+                  ? { left: "Player will be immediately eligible for Flights & Tee Times", right: "ELIGIBLE FOR FLIGHTS" }
+                  : { left: "You can mark them Paid anytime from Registrations", right: "PAYMENT PENDING" }
+            }
+            cancelLabel="Cancel"
+            actionLabel={
+              !selectedTournament.requiresPayment || manualPaymentType === "CASH"
+                ? "Enrol as Paid"
+                : "Enrol as Unpaid"
+            }
+            actionVariant="default"
+            showArrow
+            isActionLoading={isRegistering}
+            onAction={async () => {
+              if (!confirmEnrolPlayer) return;
+              const targetId = confirmEnrolPlayer.id;
+              await handleRegisterPlayer(targetId, hasStartedForEnrol ? effectiveEnrolDivision : undefined);
+              setConfirmEnrolPlayer(null);
+            }}
+          >
+            <div className="space-y-3 text-left">
+              {selectedTournament.requiresPayment && (
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                    Payment Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setManualPaymentType("CASH")}
+                      className={cn(
+                        "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                        manualPaymentType === "CASH"
+                          ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
+                          : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                      )}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
+                      Paid (Cash / Direct)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManualPaymentType("UNPAID")}
+                      className={cn(
+                        "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                        manualPaymentType === "UNPAID"
+                          ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
+                          : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                      )}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      Unpaid (Pending)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {hasStartedForEnrol && (
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                    Ranking Division
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {GOLF_DIVISIONS.map((div) => {
+                      const isDay1Locked = day1DivisionSet.has(div);
+                      const active = !isDay1Locked && effectiveEnrolDivision === div;
+                      return (
+                        <button
+                          key={div}
+                          type="button"
+                          disabled={isDay1Locked}
+                          title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place player in ${div}`}
+                          onClick={() => { if (!isDay1Locked) setEnrolDivision(div); }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center gap-1",
+                            isDay1Locked
+                              ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
+                              : active
+                                ? div === "PRO Tour"
+                                  ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
+                                  : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
+                                : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
+                          )}
+                        >
+                          {isDay1Locked && <Lock className="w-3 h-3 shrink-0" />}
+                          <span>{div}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[12px] text-[#64748B] mt-1.5">
+                    Divisions that started on Day 1 are locked to keep championship rankings separate.
+                  </p>
+                </div>
+              )}
+            </div>
+          </ActionModal>
+        );
+      })()}
 
       {/* Handicap Ineligibility Modal */}
       <HandicapIneligibleModal
