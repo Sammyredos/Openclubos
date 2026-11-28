@@ -436,7 +436,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     .join()
                                     .toUpperCase()
                                 : 'VC',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.dmSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF009A60),
@@ -470,7 +470,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       children: [
                         Text(
                           widget.friendName,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F172A),
@@ -479,7 +479,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         const SizedBox(height: 2),
                         Text(
                           widget.isOnline ? 'ONLINE' : 'OFFLINE',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
@@ -523,7 +523,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             child: Text(
                               'TODAY',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -570,7 +570,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 'END-TO-END ENCRYPTED',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.4,
@@ -581,7 +581,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               Text(
                                 'Messages And Calls Stay Between You And ${widget.friendName.split(" ").first}. Not Even OpenclubOS Can Access Them.',
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF64748B),
@@ -591,7 +591,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 'Tap To Verify Identity',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.6,
@@ -633,7 +633,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                   child: Text(
                                     preset,
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF64748B),
@@ -666,7 +666,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                               child: Text(
                                 dateLabel,
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.2,
@@ -704,7 +704,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             child: Center(
                               child: Text(
                                 'VC',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF009A60),
@@ -741,7 +741,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     children: [
                                       Text(
                                         msg['text'] as String,
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w400,
                                           color: const Color(0xFF0F172A),
@@ -769,7 +769,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   padding: const EdgeInsets.only(left: 4, top: 4),
                                   child: Text(
                                     _format24HourTime(msg['time'], msg['createdAt']),
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF94A3B8),
@@ -815,7 +815,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                   child: Text(
                                     msg['text'] as String,
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w400,
                                       color: Colors.white,
@@ -830,7 +830,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     children: [
                                       Text(
                                         _format24HourTime(msg['time'], msg['createdAt']),
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w500,
                                           color: const Color(0xFF94A3B8),
@@ -867,7 +867,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             child: Text(
                               dateLabel,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -920,14 +920,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: TextField(
                         controller: _textController,
                         onSubmitted: (_) => _sendMessage(),
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFF0F172A),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Type a message...',
-                          hintStyle: GoogleFonts.plusJakartaSans(
+                          hintStyle: GoogleFonts.dmSans(
                             fontSize: 13.5,
                             color: const Color(0xFF8CA0BA),
                           ),
@@ -981,7 +981,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         child: Text(
           text,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.dmSans(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
             color: const Color(0xFF0F172A),

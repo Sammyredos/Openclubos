@@ -165,7 +165,7 @@ class _SplashScreenState extends State<SplashScreen>
                         // Main Brand Title: OPENCLUBOS
                         RichText(
                           text: TextSpan(
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.dmSans(
                               fontSize: 29,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.5,
@@ -196,7 +196,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   const EdgeInsets.symmetric(horizontal: 14),
                               child: Text(
                                 'EVOLUTION OF GOLF',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 2.8,
@@ -224,7 +224,7 @@ class _SplashScreenState extends State<SplashScreen>
                       // Centralized SYSTEM LOAD (v2.x removed)
                       Text(
                         'SYSTEM LOAD',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 2.2,
@@ -264,7 +264,7 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Text(
                           'PRECISION MANAGEMENT FOR THE MODERN GOLFERS',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 2.2,

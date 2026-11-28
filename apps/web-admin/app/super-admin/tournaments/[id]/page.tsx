@@ -2330,7 +2330,7 @@ function ViewTournamentPageInner() {
 
                                   {selectedTournament.statusKey !== "CANCELLED" && selectedTournament.statusKey !== "COMPLETED" && (
                                     <>
-                                      {selectedTournament.entryFee !== null && !isPaid && new Date(selectedTournament.startDate).setHours(0, 0, 0, 0) >= new Date().setHours(0, 0, 0, 0) && (() => {
+                                      {selectedTournament.entryFee !== null && !isPaid && (() => {
                                         const isUnaccepted = (!r.user?.firstName?.trim() && !r.user?.lastName?.trim()) || fullName(r.user?.firstName ?? null, r.user?.lastName ?? null) === "—";
                                         return (
                                           <div className="inline-flex rounded-md shadow-sm h-8">

@@ -2066,6 +2066,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         tournamentId,
         status: 'APPROVED',
         paymentStatus: 'PAID',
+        startingDay: { lte: day },
         ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
         id: {
           notIn:
@@ -2253,6 +2254,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           tournamentId,
           status: 'APPROVED',
           paymentStatus: 'PAID',
+          startingDay: { lte: day },
           ...(isPostCutDay ? { NOT: { madeCut: false } } : {}),
           groupings: {
             none: {

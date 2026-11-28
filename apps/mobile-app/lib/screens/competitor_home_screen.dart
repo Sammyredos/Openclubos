@@ -1785,7 +1785,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'Active Players',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF0F172A),
@@ -1793,7 +1793,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               ),
                               Text(
                                 'Currently competing on the course',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 12.5,
                                   color: const Color(0xFF64748B),
                                 ),
@@ -1833,10 +1833,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           Expanded(
                             child: TextField(
                               controller: searchController,
-                              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF0F172A)),
+                              style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF0F172A)),
                               decoration: InputDecoration(
                                 hintText: 'Search player, flight, or hole...',
-                                hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF8CA0BA)),
+                                hintStyle: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF8CA0BA)),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
@@ -1862,7 +1862,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       children: [
                         Text(
                           searchQuery.isEmpty ? 'ON-COURSE COMPETITORS (${onCourseCompetitors.length})' : 'RESULTS (${filteredList.length})',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
@@ -1875,7 +1875,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(width: 4),
                             Text(
                               'Live Telemetry',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF009A60),
@@ -1902,7 +1902,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 8),
                                     Text(
                                       'No active competitors matching "$searchQuery"',
-                                      style: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF64748B)),
+                                      style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF64748B)),
                                     ),
                                   ],
                                 ),
@@ -1943,7 +1943,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             alignment: Alignment.center,
                                             child: Text(
                                               (player['initials'] as String?) ?? 'P',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
@@ -1977,7 +1977,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 Flexible(
                                                   child: Text(
                                                     player['name'] as String,
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       fontSize: 13.5,
                                                       fontWeight: FontWeight.w700,
                                                       color: const Color(0xFF0F172A),
@@ -2005,7 +2005,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   child: Text(
                                                     toParLabel,
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: toPar < 0
@@ -2021,7 +2021,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               'Hole ${player['currentHole']} • Thru ${player['thru']} • Gross ${player['gross']}',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 11,
                                                 color: const Color(0xFF64748B),
                                               ),
@@ -2058,7 +2058,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             children: [
                                               Text(
                                                 'Score',
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style: GoogleFonts.dmSans(
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w700,
                                                   color: Colors.white,
@@ -2172,7 +2172,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'My Bookings',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF0F172A),
@@ -2180,7 +2180,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               ),
                               Text(
                                 'Sessions & lessons booked with a Pro',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 12.5,
                                   color: const Color(0xFF64748B),
                                 ),
@@ -2227,7 +2227,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 10),
                                     Text(
                                       'No active bookings with a Pro',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
@@ -2236,7 +2236,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Book a PGA certified professional for private coaching',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 12,
                                         color: const Color(0xFF64748B),
                                       ),
@@ -2282,7 +2282,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             alignment: Alignment.center,
                                             child: Text(
                                               'MD',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60),
@@ -2296,7 +2296,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               children: [
                                                 Text(
                                                   b['proName'] ?? 'Club Pro',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 13.5,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF0F172A),
@@ -2304,7 +2304,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 ),
                                                 Text(
                                                   '${b['proRole'] ?? 'Teaching Pro'} • ${b['proClub'] ?? 'OpenClub'}',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 11,
                                                     color: const Color(0xFF64748B),
                                                   ),
@@ -2321,7 +2321,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             ),
                                             child: Text(
                                               (b['status'] ?? 'CONFIRMED').toString(),
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60),
@@ -2343,7 +2343,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           children: [
                                             Text(
                                               b['serviceName'] ?? 'Golf Lesson',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF0F172A),
@@ -2356,7 +2356,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 const SizedBox(width: 4),
                                                 Text(
                                                   '${b['date']} • ${b['time']}',
-                                                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF475569)),
+                                                  style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF475569)),
                                                 ),
                                               ],
                                             ),
@@ -2368,7 +2368,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 Expanded(
                                                   child: Text(
                                                     b['location'] ?? 'Academy',
-                                                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B)),
+                                                    style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B)),
                                                     overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ),
@@ -2400,7 +2400,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 alignment: Alignment.center,
                                                 child: Text(
                                                   'Add to Calendar',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF009A60),
@@ -2428,7 +2428,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               alignment: Alignment.center,
                                               child: Text(
                                                 'Reschedule',
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style: GoogleFonts.dmSans(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   color: const Color(0xFF475569),
@@ -2479,7 +2479,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(width: 6),
                             Text(
                               'Book Another Session with a Pro',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
@@ -2559,7 +2559,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'Settings & Preferences',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF0F172A),
@@ -2567,7 +2567,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               ),
                               Text(
                                 'Manage preferences & database sync',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 12,
                                   color: const Color(0xFF64748B),
                                   fontWeight: FontWeight.w500,
@@ -2630,7 +2630,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(width: 6),
                                     Text(
                                       'PostgreSQL Database Active',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
@@ -2641,7 +2641,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Real-time competitor profile sync enabled',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
                                   ),
@@ -2657,7 +2657,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     // Settings List
                     Text(
                       'NOTIFICATIONS & ALERTS',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.dmSans(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF8CA0BA),
@@ -2677,8 +2677,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           SwitchListTile(
                             dense: true,
                             activeColor: const Color(0xFF009A60),
-                            title: Text('Tournament Push Alerts', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Tee times & live scoring notifications', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            title: Text('Tournament Push Alerts', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                            subtitle: Text('Tee times & live scoring notifications', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
                             value: pushAlerts,
                             onChanged: (val) => setModalState(() => pushAlerts = val),
                           ),
@@ -2686,8 +2686,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           SwitchListTile(
                             dense: true,
                             activeColor: const Color(0xFF009A60),
-                            title: Text('Weekly Email Digest', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Club recaps & handicap revisions', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            title: Text('Weekly Email Digest', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                            subtitle: Text('Club recaps & handicap revisions', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
                             value: emailDigest,
                             onChanged: (val) => setModalState(() => emailDigest = val),
                           ),
@@ -2695,8 +2695,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           SwitchListTile(
                             dense: true,
                             activeColor: const Color(0xFF009A60),
-                            title: Text('Friend Activity', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Notify when friends tee off', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            title: Text('Friend Activity', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                            subtitle: Text('Notify when friends tee off', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
                             value: friendActivity,
                             onChanged: (val) => setModalState(() => friendActivity = val),
                           ),
@@ -2707,7 +2707,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
 
                     Text(
                       'GAMEPLAY PREFERENCES',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.dmSans(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF8CA0BA),
@@ -2731,8 +2731,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Distance Units', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                                  Text('GPS & scorecard yardages', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                                  Text('Distance Units', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                                  Text('GPS & scorecard yardages', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
                                 ],
                               ),
                               Container(
@@ -2753,7 +2753,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                           boxShadow: distanceUnit == 'Yards' ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 2)] : null,
                                         ),
-                                        child: Text('Yards', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                                        child: Text('Yards', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
                                       ),
                                     ),
                                     GestureDetector(
@@ -2765,7 +2765,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                           boxShadow: distanceUnit == 'Meters' ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 2)] : null,
                                         ),
-                                        child: Text('Meters', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                                        child: Text('Meters', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
                                       ),
                                     ),
                                   ],
@@ -2778,8 +2778,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             contentPadding: EdgeInsets.zero,
                             dense: true,
                             activeColor: const Color(0xFF009A60),
-                            title: Text('Auto-Sync Handicap', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Sync revisions with official database', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            title: Text('Auto-Sync Handicap', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
+                            subtitle: Text('Sync revisions with official database', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
                             value: autoSyncHandicap,
                             onChanged: (val) => setModalState(() => autoSyncHandicap = val),
                           ),
@@ -2817,7 +2817,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         alignment: Alignment.center,
                         child: Text(
                           'Save Settings to Database',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -2893,7 +2893,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 // Title: Handicap Index
                 Text(
                   '$hcpValue HCP',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.dmSans(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F172A),
@@ -2912,7 +2912,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                   ),
                   child: Text(
                     'Official Handicap Index',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.dmSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF009A60),
@@ -2936,7 +2936,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'FORMULA',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2946,7 +2946,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               'Best 8 of 20',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F172A),
@@ -2961,7 +2961,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'MAX INDEX',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2971,7 +2971,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               '54.0 Max',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F172A),
@@ -2986,7 +2986,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'SAFEGUARDS',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2996,7 +2996,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               'Soft/Hard Cap',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF009A60),
@@ -3029,7 +3029,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           Expanded(
                             child: Text(
                               'Portable Index: Automatically converts into your Course Handicap on any course based on slope rating.',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 11.5,
                                 color: const Color(0xFF475569),
                                 height: 1.4,
@@ -3047,7 +3047,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           Expanded(
                             child: Text(
                               'Net Double Bogey: Disaster holes are capped so one tough hole never skews your verified rating.',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 11.5,
                                 color: const Color(0xFF475569),
                                 height: 1.4,
@@ -3077,7 +3077,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                     child: Text(
                       'Understand, Keep In Play',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.dmSans(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -3120,12 +3120,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
               children: [
                 Text(
                   sender,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
+                  style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   preview,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: const Color(0xFF64748B)),
+                  style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF64748B)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -3133,7 +3133,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(time, style: GoogleFonts.plusJakartaSans(fontSize: 10, color: const Color(0xFF94A3B8))),
+          Text(time, style: GoogleFonts.dmSans(fontSize: 10, color: const Color(0xFF94A3B8))),
         ],
       ),
     );
@@ -3314,7 +3314,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 child: Center(
                                                   child: Text(
                                                     '${_incomingFriendRequests.length}',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: Colors.white,
                                                       fontSize: 9.5,
                                                       fontWeight: FontWeight.w700,
@@ -3396,7 +3396,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               child: Center(
                                                 child: Text(
                                                   '$_unreadMessagesCount',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     color: Colors.white,
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.w700,
@@ -3472,7 +3472,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                       errorBuilder: (ctx, err, stack) => Center(
                                                         child: Text(
                                                           initials,
-                                                          style: GoogleFonts.plusJakartaSans(
+                                                          style: GoogleFonts.dmSans(
                                                             fontSize: 19,
                                                             fontWeight: FontWeight.w700,
                                                             color: Colors.white,
@@ -3491,11 +3491,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                                 base64Decode(base64Str),
                                                                 fit: BoxFit.cover,
                                                                 errorBuilder: (_, __, ___) => Center(
-                                                                  child: Text(initials, style: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
+                                                                  child: Text(initials, style: GoogleFonts.dmSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
                                                                 ),
                                                               );
                                                             } catch (_) {
-                                                              return Center(child: Text(initials, style: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)));
+                                                              return Center(child: Text(initials, style: GoogleFonts.dmSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)));
                                                             }
                                                           },
                                                         )
@@ -3505,7 +3505,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                           errorBuilder: (ctx, err, stack) => Center(
                                                             child: Text(
                                                               initials,
-                                                              style: GoogleFonts.plusJakartaSans(
+                                                              style: GoogleFonts.dmSans(
                                                                 fontSize: 19,
                                                                 fontWeight: FontWeight.w700,
                                                                 color: Colors.white,
@@ -3517,7 +3517,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               : Center(
                                                   child: Text(
                                                     initials,
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       fontSize: 19,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.white,
@@ -3556,7 +3556,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   // 2. Sporty Welcome Eyebrow
                                   Text(
                                     'READY TO TEE OFF',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 1.2,
@@ -3599,7 +3599,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               ),
                                               child: Text(
                                                 'PRO.',
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style: GoogleFonts.dmSans(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.8,
@@ -3610,7 +3610,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           ],
                                           Text(
                                             firstName,
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 24,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: -0.4,
@@ -3693,7 +3693,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           locationText,
-                                          style: GoogleFonts.plusJakartaSans(
+                                          style: GoogleFonts.dmSans(
                                             color: Colors.white,
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w600,
@@ -3775,7 +3775,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 children: [
                                                   Text(
                                                     'Book a Pro',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF009A60),
                                                       fontSize: 17,
                                                       fontWeight: FontWeight.w700,
@@ -3787,7 +3787,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   const SizedBox(height: 1),
                                                   Text(
                                                     'Book the club pro',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3799,7 +3799,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   Text(
                                                     'for golfing sessions',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3884,7 +3884,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 children: [
                                                   Text(
                                                     '$handicapValue HCP',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF009A60),
                                                       fontSize: 17,
                                                       fontWeight: FontWeight.w700,
@@ -3896,7 +3896,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   const SizedBox(height: 1),
                                                   Text(
                                                     'Your verified',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3908,7 +3908,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   Text(
                                                     'handicap index',
-                                                    style: GoogleFonts.plusJakartaSans(
+                                                    style: GoogleFonts.dmSans(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3947,7 +3947,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'Friends Activity',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F172A),
@@ -3993,7 +3993,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           children: [
                                             Text(
                                               'OPEN',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 7.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60),
@@ -4004,7 +4004,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               'CLUB',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 8,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60),
@@ -4015,7 +4015,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 1),
                                             Text(
                                               'GOLF',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 6.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60).withOpacity(0.85),
@@ -4029,7 +4029,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       const SizedBox(height: 6),
                                       Text(
                                         'Invite',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: const Color(0xFF009A60),
@@ -4084,7 +4084,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 alignment: Alignment.center,
                                                 child: Text(
                                                   f['initials'] as String,
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.w700,
                                                     color: Colors.white,
@@ -4114,7 +4114,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w500,
                                                 color: const Color(0xFF334155),
@@ -4172,7 +4172,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         children: [
                                           Text(
                                             'No Friends Playing Yet',
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w700,
                                               color: const Color(0xFF0F172A),
@@ -4182,7 +4182,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           const SizedBox(height: 2),
                                           Text(
                                             "Add fellow golfers to see when they're playing.",
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w400,
                                               color: const Color(0xFF64748B),
@@ -4213,7 +4213,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     alignment: Alignment.center,
                                     child: Text(
                                       '+ Add Friends',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -4258,7 +4258,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   children: [
                                     Text(
                                       'OPENCLUBOS',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -4274,7 +4274,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       ),
                                       child: Text(
                                         'SYSTEM',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 7.5,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: 0.8,
@@ -4287,7 +4287,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 5),
                                 Text(
                                   'Host. Score. Win.',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF0F172A),
@@ -4297,7 +4297,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Full Tournament OS',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFFF97316),
@@ -4331,7 +4331,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     alignment: Alignment.center,
                                     child: Text(
                                       'EXPLORE',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -4465,7 +4465,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     sectionTitle,
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF0F172A),
@@ -4484,7 +4484,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     },
                                     child: Text(
                                       'View More',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF009A60),
@@ -4564,7 +4564,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     // Title & Description
                                     Text(
                                       'Handicap',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 19,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -4575,7 +4575,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Track your performance trends and official handicap adjustments in real-time.',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w400,
                                         color: const Color(0xFF8FAEA2),
@@ -4590,7 +4590,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       children: [
                                         Text(
                                           'VIEW ANALYTICS',
-                                          style: GoogleFonts.plusJakartaSans(
+                                          style: GoogleFonts.dmSans(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
                                             letterSpacing: 1.3,
@@ -4648,7 +4648,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             children: [
               Text(
                 'Rounds (${_recentRounds.length})',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.dmSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F172A),
@@ -4666,7 +4666,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 },
                 child: Text(
                   'View History',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.dmSans(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF009A60),
@@ -4712,7 +4712,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                     child: Text(
                       '${_recentRounds.length}',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.dmSans(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF009A60),
@@ -4729,7 +4729,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     children: [
                       Text(
                         'Upcoming Rounds',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -4740,7 +4740,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         _recentRounds.isNotEmpty
                             ? '${_recentRounds.length} Completed Rounds Logged'
                             : 'No rounds scheduled yet',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 12.5,
                           color: Colors.white54,
                         ),
@@ -4836,7 +4836,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     round['month'] ?? 'OCT',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: const Color(0xFF009A60),
@@ -4845,7 +4845,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   ),
                                   Text(
                                     round['day'] ?? '12',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF009A60),
@@ -4864,7 +4864,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     round['clubName'] ?? 'Ikoyi Club 1938',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF0F172A),
@@ -4875,7 +4875,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     children: [
                                       Text(
                                         '${round['holes'] ?? 18} Holes',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 12.5,
                                           color: const Color(0xFF94A3B8),
                                         ),
@@ -4888,7 +4888,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       const SizedBox(width: 6),
                                       Text(
                                         round['status'] ?? 'COMPLETED',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                           color: const Color(0xFF009A60),
@@ -4907,7 +4907,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               children: [
                                 Text(
                                   '${round['netScore'] ?? 72}',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF0F172A),
@@ -4918,7 +4918,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   'NET SCORE',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF94A3B8),
@@ -5217,7 +5217,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     children: [
                       Text(
                         dayText,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF009A60),
@@ -5227,7 +5227,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       const SizedBox(height: 3),
                       Text(
                         monthText,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF009A60),
@@ -5247,7 +5247,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     children: [
                       Text(
                         name,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.dmSans(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
@@ -5309,7 +5309,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     venue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF64748B),
@@ -5320,7 +5320,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 6),
                                   child: Text(
                                     '|',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w400,
                                       color: const Color(0xFFCBD5E1),
@@ -5329,7 +5329,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 ),
                                 Text(
                                   handicapEligibility,
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     color: const Color(0xFF009A60),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -5371,11 +5371,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         const SizedBox(width: 6),
         Text(
           '$label: ',
-          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: const Color(0xFF94A3B8)),
+          style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF94A3B8)),
         ),
         Text(
           value,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.dmSans(
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: const Color(0xFF0F172A),
@@ -5545,7 +5545,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     ),
                                     child: Text(
                                       gender.toUpperCase(),
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
@@ -5562,7 +5562,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   ),
                                   child: Text(
                                     divisions.toUpperCase(),
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 9,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF6EE7B7),
@@ -5585,7 +5585,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       titleLines['line1']!,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: isTablet ? 17 : 15,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -5598,7 +5598,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         titleLines['line2']!,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: GoogleFonts.dmSans(
                                           fontSize: isTablet ? 17 : 15,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
@@ -5726,7 +5726,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               children: [
                                 Text(
                                   'Register Now',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
@@ -5779,7 +5779,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(width: 4),
                                 Text(
                                   'Share',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF0F172A),
@@ -5821,7 +5821,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     backgroundColor: const Color(0xFF009A60),
                     child: Text(
                       '${firstName.isNotEmpty ? firstName[0] : 'S'}${lastName.isNotEmpty ? lastName[0] : 'O'}'.toUpperCase(),
-                      style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -5831,7 +5831,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       children: [
                         Text(
                           '$firstName $lastName'.trim(),
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F172A),
@@ -5839,7 +5839,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         ),
                         Text(
                           email,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF64748B)),
+                          style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF64748B)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -5854,22 +5854,22 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             // Navigation Items
             ListTile(
               leading: const Icon(Icons.person_outline_rounded, color: Color(0xFF009A60), size: 22),
-              title: Text('My Competitor Profile', style: GoogleFonts.plusJakartaSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              title: Text('My Competitor Profile', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
               leading: const Icon(Icons.shield_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('Verified Handicap Index', style: GoogleFonts.plusJakartaSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              title: Text('Verified Handicap Index', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
               leading: const Icon(Icons.golf_course_rounded, color: Color(0xFF009A60), size: 22),
-              title: Text('Home Club Directory', style: GoogleFonts.plusJakartaSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              title: Text('Home Club Directory', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
               leading: const Icon(Icons.calendar_month_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('My Pro Bookings', style: GoogleFonts.plusJakartaSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              title: Text('My Pro Bookings', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
               trailing: _proBookings.isNotEmpty
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -5879,7 +5879,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       ),
                       child: Text(
                         '${_proBookings.length} Active',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF009A60)),
+                        style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF009A60)),
                       ),
                     )
                   : null,
@@ -5890,7 +5890,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.settings_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('Settings & Preferences', style: GoogleFonts.plusJakartaSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              title: Text('Settings & Preferences', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 _showSettingsModal();
@@ -5903,7 +5903,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             // Sign Out
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.roseAccent, size: 22),
-              title: Text('Sign Out', style: GoogleFonts.plusJakartaSans(color: Colors.roseAccent, fontSize: 14.5, fontWeight: FontWeight.w700)),
+              title: Text('Sign Out', style: GoogleFonts.dmSans(color: Colors.roseAccent, fontSize: 14.5, fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(context);
                 _handleLogout();
@@ -6099,7 +6099,7 @@ extension on _CompetitorHomeScreenState {
                 const SizedBox(height: 2),
                 Text(
                   'PLAY GOLF',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.dmSans(
                     fontSize: 10,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                     color: isActive ? const Color(0xFF009A60) : const Color(0xFF717171),
@@ -6196,7 +6196,7 @@ extension on _CompetitorHomeScreenState {
             const SizedBox(height: 3),
             Text(
               label,
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.dmSans(
                 fontSize: 10,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? activeColor : inactiveColor,
@@ -6252,7 +6252,7 @@ class _BlinkingLiveBadgeState extends State<_BlinkingLiveBadge> with SingleTicke
         ),
         child: Text(
           'LIVE',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.dmSans(
             fontSize: 9,
             fontWeight: FontWeight.w700,
             color: Colors.white,

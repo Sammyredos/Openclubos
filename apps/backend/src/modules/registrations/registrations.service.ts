@@ -147,6 +147,51 @@ export class RegistrationsService {
     }
   }
 
+  /**
+   * Computes which tournament day (1-based) a player joins on.
+   * Before or on Day 1 => 1. On Day 2 of a 4-day event => 2 (clamped to totalDays).
+   */
+  private computeStartingDay(tournament?: {
+    startDate?: Date | string | null;
+    endDate?: Date | string | null;
+  } | null): number {
+    if (!tournament?.startDate) return 1;
+    const start = new Date(tournament.startDate);
+    if (Number.isNaN(start.getTime())) return 1;
+    const startMidnight = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate(),
+    );
+    const now = new Date();
+    const todayMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const diffDays = Math.floor(
+      (todayMidnight.getTime() - startMidnight.getTime()) / 86400000,
+    );
+    if (diffDays <= 0) return 1;
+    const rawDay = diffDays + 1;
+    if (tournament.endDate) {
+      const end = new Date(tournament.endDate);
+      if (!Number.isNaN(end.getTime())) {
+        const endMidnight = new Date(
+          end.getFullYear(),
+          end.getMonth(),
+          end.getDate(),
+        );
+        const totalDays = Math.max(
+          1,
+          Math.floor((endMidnight.getTime() - startMidnight.getTime()) / 86400000) + 1,
+        );
+        return Math.min(rawDay, totalDays);
+      }
+    }
+    return rawDay;
+  }
+
   async register(
     userId: string,
     dto: RegisterTournamentDto,
@@ -456,6 +501,7 @@ export class RegistrationsService {
 
       const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
       const previousStatus = existing?.status;
+      const computedStartingDay = this.computeStartingDay(tournament);
 
       // 8. Create or Update Registration
       const registration = existing
@@ -476,6 +522,7 @@ export class RegistrationsService {
               status,
               paymentStatus: paymentStatusVal,
               paymentReference: effectiveRef,
+              startingDay: computedStartingDay,
             },
           });
 
@@ -1049,9 +1096,13 @@ export class RegistrationsService {
             }),
           ]);
 
-          if (tournament && new Date() > new Date(tournament.startDate)) {
+          if (
+            tournament &&
+            (tournament.status === TournamentStatus.COMPLETED ||
+              tournament.status === TournamentStatus.CANCELLED)
+          ) {
             throw new BadRequestException(
-              'Cannot approve waitlist. The tournament has already started.',
+              'Cannot approve waitlist. The tournament is already completed or cancelled.',
             );
           }
 
@@ -1070,9 +1121,25 @@ export class RegistrationsService {
           }
         }
 
+        const tournamentForDay =
+          takesSlot(status) && !takesSlot(registration.status)
+            ? await this.prisma.tournament.findUnique({
+                where: { id: registration.tournamentId },
+                select: { startDate: true, endDate: true },
+              })
+            : null;
+        const waitlistStartingDay = tournamentForDay
+          ? this.computeStartingDay(tournamentForDay)
+          : undefined;
+
         const updated = await this.prisma.registration.update({
           where: { id: registrationId },
-          data: { status },
+          data: {
+            status,
+            ...(waitlistStartingDay !== undefined
+              ? { startingDay: waitlistStartingDay }
+              : {}),
+          },
         });
 
         // Queue status-change emails only when status actually transitions

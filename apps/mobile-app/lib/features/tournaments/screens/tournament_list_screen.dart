@@ -163,7 +163,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                 children: [
                   Text(
                     'Discover Tournaments',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.dmSans(
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF0F172A),
@@ -221,14 +221,14 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                         child: TextField(
                           controller: _searchController,
                           onChanged: (val) => setState(() => _searchQuery = val),
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.dmSans(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: const Color(0xFF0F172A),
                           ),
                           decoration: InputDecoration(
                             hintText: 'Search golf tournaments, clubs, courses...',
-                            hintStyle: GoogleFonts.plusJakartaSans(
+                            hintStyle: GoogleFonts.dmSans(
                               fontSize: 12.5,
                               color: const Color(0xFF8CA0BA),
                             ),
@@ -289,7 +289,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                             ),
                             child: Text(
                               filter,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.dmSans(
                                 fontSize: 12,
                                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                                 color: isActive ? const Color(0xFF009A60) : const Color(0xFF64748B),
@@ -312,7 +312,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 'AVAILABLE NOW (${filteredList.length})',
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.dmSans(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
@@ -350,7 +350,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           const SizedBox(height: 16),
                           Text(
                             'No Tournaments Found',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.dmSans(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF0F172A),
@@ -360,7 +360,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           Text(
                             'No tournament events match your search term or active filter criteria.',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.dmSans(
                               fontSize: 12,
                               color: const Color(0xFF64748B),
                               height: 1.4,
@@ -383,7 +383,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                               ),
                               child: Text(
                                 'Clear Search & Filters',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
@@ -594,7 +594,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                         ),
                                         child: Text(
                                           isLive ? 'LIVE NOW' : 'JOINABLE',
-                                          style: GoogleFonts.plusJakartaSans(
+                                          style: GoogleFonts.dmSans(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             letterSpacing: 0.8,
@@ -704,7 +704,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                             tournament['name'] ?? 'Tournament Championship',
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w700,
                                               color: Colors.white,
@@ -722,7 +722,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                               const SizedBox(width: 5),
                                               Text(
                                                 '${dateBadge['month']} ${dateBadge['day']}, 2026',
-                                                style: GoogleFonts.plusJakartaSans(
+                                                style: GoogleFonts.dmSans(
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w600,
                                                   color: Colors.white70,
@@ -809,7 +809,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                       venue.toString(),
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
-                                                      style: GoogleFonts.plusJakartaSans(
+                                                      style: GoogleFonts.dmSans(
                                                         fontSize: 15,
                                                         fontWeight: FontWeight.w700,
                                                         color: const Color(0xFF0F172A),
@@ -820,7 +820,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                       city.toString(),
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
-                                                      style: GoogleFonts.plusJakartaSans(
+                                                      style: GoogleFonts.dmSans(
                                                         fontSize: 12,
                                                         fontWeight: FontWeight.w500,
                                                         color: const Color(0xFF8CA0BA),
@@ -839,7 +839,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                           children: [
                                             Text(
                                               feeDisplay,
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 17.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF009A60),
@@ -848,7 +848,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                             const SizedBox(height: 3),
                                             Text(
                                               'ENTRY FEE',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style: GoogleFonts.dmSans(
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF8CA0BA),
@@ -877,7 +877,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                               children: [
                                                 Text(
                                                   'DURATION',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF8CA0BA),
@@ -889,7 +889,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                   durationDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF0F172A),
@@ -906,7 +906,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                               children: [
                                                 Text(
                                                   'FORMAT',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF8CA0BA),
@@ -918,7 +918,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                   formatDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF0F172A),
@@ -935,7 +935,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                               children: [
                                                 Text(
                                                   'HANDICAP',
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF8CA0BA),
@@ -947,7 +947,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                   handicapDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.plusJakartaSans(
+                                                  style: GoogleFonts.dmSans(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
                                                     color: const Color(0xFF009A60),

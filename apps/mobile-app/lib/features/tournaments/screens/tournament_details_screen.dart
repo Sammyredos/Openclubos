@@ -356,7 +356,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       children: [
                         Text(
                           'Registration blocked',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.dmSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF0F172A),
@@ -364,7 +364,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         ),
                         Text(
                           '${t['name'] ?? 'Tournament'} · Eligibility',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.dmSans(
                             fontSize: 12,
                             color: const Color(0xFF94A3B8),
                           ),
@@ -422,7 +422,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   Text(
                     heading,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF0F172A),
@@ -434,7 +434,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         ? "You don't meet ${eligibility.failedCount} of the requirements for this tournament."
                         : description,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 13.5,
                       height: 1.5,
                       color: const Color(0xFF64748B),
@@ -468,7 +468,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               children: [
                                 Text(
                                   'ELIGIBILITY CHECK',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                     letterSpacing: 1.4,
@@ -486,7 +486,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   ),
                                   child: Text(
                                     '${eligibility.failedCount} of ${eligibility.checks.length} not met',
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFFB45309),
@@ -547,7 +547,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       children: [
                                         Text(
                                           item.label,
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.dmSans(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w600,
                                             color: const Color(0xFF0F172A),
@@ -555,7 +555,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         ),
                                         Text(
                                           item.requirement,
-                                          style: GoogleFonts.inter(
+                                          style: GoogleFonts.dmSans(
                                             fontSize: 11.5,
                                             color: const Color(0xFF94A3B8),
                                           ),
@@ -566,7 +566,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   const SizedBox(width: 8),
                                   Text(
                                     item.userValue,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: item.passed
@@ -601,7 +601,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 children: [
                                   Text(
                                     leftLabel,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       color: const Color(0xFF64748B),
                                     ),
@@ -611,7 +611,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     leftValue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: isCompactNumeric ? 22 : 16,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFFD97706),
@@ -632,7 +632,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 children: [
                                   Text(
                                     rightLabel,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       color: const Color(0xFF64748B),
                                     ),
@@ -642,7 +642,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     rightValue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: isCompactNumeric ? 22 : 16,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFF0F172A),
@@ -712,7 +712,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             children: [
                               Text(
                                 barStartLabel,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 11,
                                   color: const Color(0xFF94A3B8),
                                 ),
@@ -728,7 +728,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 ),
                                 child: Text(
                                   pillText,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFFB45309),
@@ -737,7 +737,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               ),
                               Text(
                                 barEndLabel,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 11,
                                   color: const Color(0xFF94A3B8),
                                 ),
@@ -766,7 +766,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               ),
                               child: Text(
                                 pillText,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: const Color(0xFFB45309),
@@ -806,7 +806,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       ),
                       child: Text(
                         'Got it',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.dmSans(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -821,7 +821,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     },
                     child: Text(
                       'Browse Tournaments →',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.dmSans(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF009A60),
@@ -906,7 +906,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       children: [
                         Text(
                           'Registration confirmed',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.dmSans(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF0F172A),
@@ -916,7 +916,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                           '$name · ${isWaitlist ? 'Waitlisted' : 'Approved'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.dmSans(
                             fontSize: 12,
                             color: const Color(0xFF94A3B8),
                           ),
@@ -974,7 +974,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   Text(
                     isWaitlist ? "You're on the waitlist!" : "You're in!",
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF0F172A),
@@ -986,7 +986,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         ? "You've been added to the waitlist. We'll notify you if a spot opens."
                         : 'Registration Approved. See you on the Tee.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 13.5,
                       height: 1.45,
                       color: const Color(0xFF64748B),
@@ -1016,13 +1016,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             children: [
                               Text(
                                 'Entry fee',
-                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
                               ),
                               Row(
                                 children: [
                                   Text(
                                     isFree ? 'Free' : feeText,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFF0F172A),
@@ -1037,7 +1037,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     ),
                                     child: Text(
                                       isFree ? 'FREE' : 'PAID',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w600,
                                         color: const Color(0xFF009A60),
@@ -1059,7 +1059,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             children: [
                               Text(
                                 'Tee time',
-                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -1069,7 +1069,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 ),
                                 child: Text(
                                   'PENDING',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFF0284C7),
@@ -1089,13 +1089,13 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             children: [
                               Text(
                                 'Registration ID',
-                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
                               ),
                               Row(
                                 children: [
                                   Text(
                                     regCode,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFF0F172A),
@@ -1147,7 +1147,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         Expanded(
                           child: Text(
                             "We'll notify you when flights and tee times are published. We sent your entry details to your email already.",
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.dmSans(
                               fontSize: 12.5,
                               height: 1.4,
                               color: const Color(0xFF64748B),
@@ -1190,7 +1190,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       ),
                       child: Text(
                         'View my registration',
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.dmSans(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1211,7 +1211,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         const SizedBox(width: 6),
                         Text(
                           'Add to calendar',
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.dmSans(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF009A60),
@@ -1242,7 +1242,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+            style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -1251,7 +1251,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: GoogleFonts.inter(
+              style: GoogleFonts.dmSans(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF0F172A),
@@ -1515,7 +1515,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 ),
                                 child: Text(
                                   categoryText,
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.dmSans(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.8,
@@ -1528,7 +1528,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               // Tournament Title
                               Text(
                                 name,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.dmSans(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
                                   height: 1.25,
@@ -1549,7 +1549,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   const SizedBox(width: 6),
                                   Text(
                                     dateText.toUpperCase(),
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
@@ -1594,7 +1594,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   children: [
                                     Text(
                                       'DURATION',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -1606,7 +1606,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       durationText,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
@@ -1623,7 +1623,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   children: [
                                     Text(
                                       'FORMAT',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -1635,7 +1635,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       formatText,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF0F172A),
@@ -1652,7 +1652,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   children: [
                                     Text(
                                       'HANDICAP',
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -1664,7 +1664,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       handicapText,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.dmSans(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF009A60),
@@ -1709,7 +1709,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         children: [
                                           Text(
                                             'CLUB',
-                                            style: GoogleFonts.inter(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.8,
@@ -1721,7 +1721,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                             clubName,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.inter(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.w700,
                                               color: const Color(0xFF0F172A),
@@ -1762,7 +1762,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         children: [
                                           Text(
                                             'ENTRY FEE',
-                                            style: GoogleFonts.inter(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.8,
@@ -1774,7 +1774,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                             feeText,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.inter(
+                                            style: GoogleFonts.dmSans(
                                               fontSize: 14.5,
                                               fontWeight: FontWeight.w700,
                                               color: const Color(0xFF009A60),
@@ -1827,7 +1827,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   ),
                                   child: Text(
                                     tab,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
@@ -1901,7 +1901,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       ),
                       child: Text(
                         eligibility.buttonLabel,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.dmSans(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1927,7 +1927,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       ),
       child: Text(
         label,
-        style: GoogleFonts.inter(
+        style: GoogleFonts.dmSans(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.5,
@@ -1943,7 +1943,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'TOURNAMENT SCHEDULE',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.dmSans(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -1985,7 +1985,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.dmSans(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F172A),
@@ -1994,7 +1994,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.dmSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: const Color(0xFF64748B),
@@ -2021,7 +2021,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'COMPETITION RULES',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.dmSans(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -2047,7 +2047,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   alignment: Alignment.center,
                   child: Text(
                     idx.toString().padLeft(2, '0'),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF009A60),
@@ -2058,7 +2058,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                 Expanded(
                   child: Text(
                     rule,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       height: 1.45,
@@ -2087,7 +2087,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'CONFIRMED FIELD',
-          style: GoogleFonts.inter(
+          style: GoogleFonts.dmSans(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -2118,7 +2118,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       alignment: Alignment.center,
                       child: Text(
                         p['name']!.toString().split(' ').map((n) => n[0]).take(2).join(),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.dmSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF009A60),
@@ -2149,7 +2149,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     children: [
                       Text(
                         p['name']!.toString(),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.dmSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF0F172A),
@@ -2160,7 +2160,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         children: [
                           Text(
                             p['club']!.toString(),
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.dmSans(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: const Color(0xFF64748B),
@@ -2171,7 +2171,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                           const SizedBox(width: 6),
                           Text(
                             '${p['hcp']} HCP',
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.dmSans(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF64748B),
@@ -2191,7 +2191,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   ),
                   child: Text(
                     'Verified',
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.dmSans(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF009A60),
@@ -2220,7 +2220,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
           const SizedBox(height: 10),
           Text(
             'Official Tournament Partners',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.dmSans(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF0F172A),
@@ -2230,7 +2230,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
           Text(
             'Powered by OpenClubOS Tournament Engine with live scoring and verified handicap authentication.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.dmSans(
               fontSize: 12.5,
               fontWeight: FontWeight.w400,
               color: const Color(0xFF64748B),
