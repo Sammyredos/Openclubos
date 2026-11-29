@@ -27,4 +27,12 @@ export class InvitePlayerDto {
 
   @IsOptional()
   handicap?: number;
+
+  @IsString()
+  @IsOptional()
+  playerType?: string;
+
+  @IsString()
+  @IsOptional()
+  paymentStatus?: 'PAID' | 'UNPAID';
 }

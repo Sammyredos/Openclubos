@@ -154,6 +154,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     handleEmailPaste,
     addEmails,
     removeEmail,
+    handleOpenInviteConfirm,
     handleSendInvite
   } = ctx;
 
@@ -208,7 +209,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                     </Button>
                     <Button
                       type="button"
-                      onClick={handleSendInvite}
+                      onClick={handleOpenInviteConfirm}
                       disabled={isSubmittingInvite || isConcluded || (inviteEmails.length === 0 && !emailInput.trim())}
                       className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
                     >

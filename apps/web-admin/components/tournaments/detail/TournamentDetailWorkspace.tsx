@@ -91,6 +91,9 @@ import {
   ArrowPathIcon as SolidRefresh,
   ShieldCheckIcon as SolidShieldCheck,
   ExclamationTriangleIcon as SolidExclamationTriangle,
+  CheckCircleIcon as SolidCheckCircle,
+  TrophyIcon as SolidTrophy,
+  StarIcon as SolidStar,
 } from "@heroicons/react/24/solid";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -279,6 +282,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
+  const [confirmInviteEmails, setConfirmInviteEmails] = useState<string[] | null>(null);
+  const [invitePaymentType, setInvitePaymentType] = useState<"UNPAID" | "CASH">("UNPAID");
+  const [inviteDivision, setInviteDivision] = useState<string>("Guest");
 
   const handleEmailKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === "," || e.key === " ") {
@@ -306,7 +312,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setInviteEmails(prev => prev.filter(e => e !== emailToRemove));
   };
 
-  const handleSendInvite = async () => {
+  const handleOpenInviteConfirm = () => {
     if (!selectedTournament?.id) {
       toast.error("Tournament information not loaded.");
       return;
@@ -323,6 +329,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       const newPending = pendingEmails.filter(e => !finalEmails.includes(e));
       if (newPending.length > 0) {
         finalEmails = [...finalEmails, ...newPending];
+        setInviteEmails(finalEmails);
       }
       setEmailInput("");
     }
@@ -331,6 +338,34 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       toast.error("Please add at least one valid player email address.");
       return;
     }
+
+    setConfirmInviteEmails(finalEmails);
+  };
+
+  const handleSendInvite = async (
+    emailsOverride?: string[],
+    paymentTypeOverride?: "UNPAID" | "CASH",
+    divisionOverride?: string
+  ) => {
+    if (!selectedTournament?.id) {
+      toast.error("Tournament information not loaded.");
+      return;
+    }
+    const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
+    if (isConcluded) {
+      toast.error("Invitations are disabled because this tournament has concluded or been cancelled.");
+      return;
+    }
+
+    const finalEmails = emailsOverride && emailsOverride.length > 0 ? emailsOverride : [...inviteEmails];
+    if (finalEmails.length === 0) {
+      toast.error("Please add at least one valid player email address.");
+      return;
+    }
+
+    const effectivePayType = paymentTypeOverride ?? invitePaymentType;
+    const effectivePaymentStatus: "PAID" | "UNPAID" =
+      !selectedTournament.requiresPayment || effectivePayType === "CASH" ? "PAID" : "UNPAID";
 
     const toastId = toast.loading(`Sending ${finalEmails.length} invitation(s)...`);
     try {
@@ -341,6 +376,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         finalEmails.map(email => invitePlayerToTournament({
           tournamentId: selectedTournament.id!,
           email,
+          paymentStatus: effectivePaymentStatus,
+          ...(divisionOverride ? { playerType: divisionOverride } : {}),
         }))
       );
 
@@ -367,6 +404,11 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           toast.error(`Sent ${successes} invite(s). Failed ${failures.length}: ${combinedMessage}`, { id: toastId });
         }
         setInviteEmails(failedEmails);
+      }
+
+      if (successes > 0) {
+        await reloadSingleTournament();
+        setRegistrationsRefreshTrigger(prev => prev + 1);
       }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to send invitations";
@@ -1928,6 +1970,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     handleEmailPaste,
     addEmails,
     removeEmail,
+    handleOpenInviteConfirm,
     handleSendInvite,
     registerPlayerSearch,
     setRegisterPlayerSearch,
@@ -3333,188 +3376,395 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               ? "Guest"
               : (availableEnrolDivisions[0] || "Guest");
 
-        return (
-          <ActionModal
-            isOpen={Boolean(confirmEnrolPlayer)}
-            onClose={() => { if (!isRegistering) setConfirmEnrolPlayer(null); }}
-            title="Confirm Player Registration"
-            subtitle={`Quick Registration · ${selectedTournament.name}`}
-            iconType={!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "success" : "warning"}
-            heading={
-              !selectedTournament.requiresPayment
-                ? "Enrol player as Free Entry?"
-                : manualPaymentType === "CASH"
-                  ? "Enrol player as Paid?"
-                  : "Enrol player as Unpaid?"
-            }
-            description={
-              confirmEnrolPlayer ? (
-                !selectedTournament.requiresPayment ? (
-                  <>
-                    <strong className="font-semibold text-[#0F172A]">
-                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
-                    </strong>{" "}
-                    will be enrolled as <strong className="font-semibold text-[#009A60]">Approved &amp; Paid (Free Entry)</strong> and immediately eligible for Flights &amp; Tee Times.
-                  </>
-                ) : manualPaymentType === "CASH" ? (
-                  <>
-                    <strong className="font-semibold text-[#0F172A]">
-                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
-                    </strong>{" "}
-                    will be registered as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and immediately eligible for Flights &amp; Tee Times.
-                  </>
-                ) : (
-                  <>
-                    <strong className="font-semibold text-[#0F172A]">
-                      {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
-                    </strong>{" "}
-                    will be registered as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
-                  </>
-                )
-              ) : null
-            }
-            metrics={
-              confirmEnrolPlayer
-                ? [
-                  {
-                    label: "Handicap",
-                    value: confirmEnrolPlayer.handicap != null ? Number(confirmEnrolPlayer.handicap).toFixed(1) : "—",
-                  },
-                  {
-                    label: "Payment",
-                    value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
-                    highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
-                  },
-                  {
-                    label: hasStartedForEnrol ? "Division" : "Status",
-                    value: hasStartedForEnrol
-                      ? effectiveEnrolDivision
-                      : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
-                  },
-                ]
-                : undefined
-            }
-            contextNote={
-              hasStartedForEnrol
-                ? { left: "Player joins remaining days in their selected division", right: `DIVISION: ${effectiveEnrolDivision.toUpperCase()}` }
-                : !selectedTournament.requiresPayment || manualPaymentType === "CASH"
-                  ? { left: "Player will be immediately eligible for Flights & Tee Times", right: "ELIGIBLE FOR FLIGHTS" }
-                  : { left: "You can mark them Paid anytime from Registrations", right: "PAYMENT PENDING" }
-            }
-            cancelLabel="Cancel"
-            actionLabel={
-              !selectedTournament.requiresPayment || manualPaymentType === "CASH"
-                ? "Enrol as Paid"
-                : "Enrol as Unpaid"
-            }
-            actionVariant="default"
-            showArrow
-            isActionLoading={isRegistering}
-            onAction={async () => {
-              if (!confirmEnrolPlayer) return;
-              const targetId = confirmEnrolPlayer.id;
-              await handleRegisterPlayer(targetId, hasStartedForEnrol ? effectiveEnrolDivision : undefined);
-              setConfirmEnrolPlayer(null);
-            }}
-          >
-            <div className="space-y-3 text-left">
-              {selectedTournament.requiresPayment && (
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
-                    Payment Status
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setManualPaymentType("CASH")}
-                      className={cn(
-                        "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
-                        manualPaymentType === "CASH"
-                          ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
-                          : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
-                      )}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
-                      Paid (Cash / Direct)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setManualPaymentType("UNPAID")}
-                      className={cn(
-                        "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
-                        manualPaymentType === "UNPAID"
-                          ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
-                          : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
-                      )}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                      Unpaid (Pending)
-                    </button>
-                  </div>
-                </div>
-              )}
+        const renderDivisionIcon = (div: string, isDay1Locked: boolean) => {
+          if (isDay1Locked) return <SolidLock className="w-3.5 h-3.5 shrink-0" />;
+          switch (div) {
+            case "PRO Tour":
+              return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
+            case "Amateur":
+              return <SolidFlag className="w-3.5 h-3.5 shrink-0" />;
+            case "Seniors":
+              return <SolidStar className="w-3.5 h-3.5 shrink-0" />;
+            case "Veteran":
+              return <SolidShieldCheck className="w-3.5 h-3.5 shrink-0" />;
+            case "Juniors":
+              return <SolidSparkles className="w-3.5 h-3.5 shrink-0" />;
+            case "Guest":
+              return <SolidUserPlus className="w-3.5 h-3.5 shrink-0" />;
+            default:
+              return <SolidUsers className="w-3.5 h-3.5 shrink-0" />;
+          }
+        };
 
-              {hasStartedForEnrol && (
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
-                    Ranking Division
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {GOLF_DIVISIONS.map((div) => {
-                      const isDay1Locked = day1DivisionSet.has(div);
-                      const active = !isDay1Locked && effectiveEnrolDivision === div;
-                      return (
-                        <button
-                          key={div}
-                          type="button"
-                          disabled={isDay1Locked}
-                          title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place player in ${div}`}
-                          onClick={() => { if (!isDay1Locked) setEnrolDivision(div); }}
-                          className={cn(
-                            "px-3 py-1.5 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center gap-1",
-                            isDay1Locked
-                              ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
-                              : active
-                                ? div === "PRO Tour"
-                                  ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
-                                  : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
-                                : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
-                          )}
-                        >
-                          {isDay1Locked && <Lock className="w-3 h-3 shrink-0" />}
-                          <span>{div}</span>
-                        </button>
-                      );
-                    })}
+        return (
+          <>
+            <ActionModal
+              isOpen={Boolean(confirmEnrolPlayer)}
+              onClose={() => { if (!isRegistering) setConfirmEnrolPlayer(null); }}
+              title="Confirm Player Registration"
+              subtitle={`Quick Registration · ${selectedTournament.name}`}
+              iconType={!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "success" : "warning"}
+              heading={
+                !selectedTournament.requiresPayment
+                  ? "Enrol player as Free Entry?"
+                  : manualPaymentType === "CASH"
+                    ? "Enrol player as Paid?"
+                    : "Enrol player as Unpaid?"
+              }
+              description={
+                confirmEnrolPlayer ? (
+                  !selectedTournament.requiresPayment ? (
+                    <>
+                      <strong className="font-semibold text-[#0F172A]">
+                        {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                      </strong>{" "}
+                      will be enrolled as <strong className="font-semibold text-[#009A60]">Approved &amp; Paid (Free Entry)</strong> and immediately eligible for Flights &amp; Tee Times.
+                    </>
+                  ) : manualPaymentType === "CASH" ? (
+                    <>
+                      <strong className="font-semibold text-[#0F172A]">
+                        {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                      </strong>{" "}
+                      will be registered as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and immediately eligible for Flights &amp; Tee Times.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-semibold text-[#0F172A]">
+                        {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                      </strong>{" "}
+                      will be registered as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
+                    </>
+                  )
+                ) : null
+              }
+              metrics={
+                confirmEnrolPlayer
+                  ? [
+                    {
+                      label: "Handicap",
+                      value: confirmEnrolPlayer.handicap != null ? Number(confirmEnrolPlayer.handicap).toFixed(1) : "—",
+                    },
+                    {
+                      label: "Payment",
+                      value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
+                      highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
+                    },
+                    {
+                      label: hasStartedForEnrol ? "Division" : "Status",
+                      value: hasStartedForEnrol
+                        ? effectiveEnrolDivision
+                        : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
+                    },
+                  ]
+                  : undefined
+              }
+              contextNote={
+                hasStartedForEnrol
+                  ? { left: "Player joins remaining days in their selected division", right: `DIVISION: ${effectiveEnrolDivision.toUpperCase()}` }
+                  : !selectedTournament.requiresPayment || manualPaymentType === "CASH"
+                    ? { left: "Player will be immediately eligible for Flights & Tee Times", right: "ELIGIBLE FOR FLIGHTS" }
+                    : { left: "You can mark them Paid anytime from Registrations", right: "PAYMENT PENDING" }
+              }
+              cancelLabel="Cancel"
+              actionLabel={
+                !selectedTournament.requiresPayment || manualPaymentType === "CASH"
+                  ? "Enrol as Paid"
+                  : "Enrol as Unpaid"
+              }
+              actionVariant="default"
+              showArrow
+              isActionLoading={isRegistering}
+              onAction={async () => {
+                if (!confirmEnrolPlayer) return;
+                const targetId = confirmEnrolPlayer.id;
+                await handleRegisterPlayer(targetId, hasStartedForEnrol ? effectiveEnrolDivision : undefined);
+                setConfirmEnrolPlayer(null);
+              }}
+            >
+              <div className="space-y-3 text-left">
+                {selectedTournament.requiresPayment && (
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                      Payment Status
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setManualPaymentType("CASH")}
+                        className={cn(
+                          "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                          manualPaymentType === "CASH"
+                            ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
+                            : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
+                        Paid (Cash / Direct)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setManualPaymentType("UNPAID")}
+                        className={cn(
+                          "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                          manualPaymentType === "UNPAID"
+                            ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
+                            : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
+                        Unpaid (Pending)
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-[12px] text-[#64748B] mt-1.5">
-                    Divisions that started on Day 1 are locked to keep championship rankings separate.
-                  </p>
-                </div>
-              )}
-            </div>
-          </ActionModal>
-        );
+                )}
+
+                {hasStartedForEnrol && (
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                      Ranking Division
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {GOLF_DIVISIONS.map((div) => {
+                        const isDay1Locked = day1DivisionSet.has(div);
+                        const active = !isDay1Locked && effectiveEnrolDivision === div;
+                        return (
+                          <button
+                            key={div}
+                            type="button"
+                            disabled={isDay1Locked}
+                            title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place player in ${div}`}
+                            onClick={() => { if (!isDay1Locked) setEnrolDivision(div); }}
+                            className={cn(
+                              "h-9 px-2.5 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
+                              isDay1Locked
+                                ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
+                                : active
+                                  ? div === "PRO Tour"
+                                    ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
+                                    : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
+                                  : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
+                            )}
+                          >
+                            {renderDivisionIcon(div, isDay1Locked)}
+                            <span>{div}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[12px] text-[#64748B] mt-1.5">
+                      Divisions that started on Day 1 are locked to keep championship rankings separate.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </ActionModal>
+
+            {/* Invite Players Confirmation Modal (reuses the same Day-1 lock & 3-column division grid) */}
+                {(() => {
+                  const inviteCount = confirmInviteEmails?.length || 0;
+                  const effectiveInviteDivision =
+                    !day1DivisionSet.has(inviteDivision)
+                      ? inviteDivision
+                      : availableEnrolDivisions.includes("Guest")
+                        ? "Guest"
+                        : (availableEnrolDivisions[0] || "Guest");
+                  const inviteIsPaid = !selectedTournament.requiresPayment || invitePaymentType === "CASH";
+
+                  return (
+                    <ActionModal
+                      isOpen={Boolean(confirmInviteEmails && confirmInviteEmails.length > 0)}
+                      onClose={() => { if (!isSubmittingInvite) setConfirmInviteEmails(null); }}
+                      title="Confirm Player Invitation"
+                      subtitle={`Invite Players · ${selectedTournament.name}`}
+                      iconType={inviteIsPaid ? "success" : "warning"}
+                      heading={
+                        !selectedTournament.requiresPayment
+                          ? `Send ${inviteCount} tournament invitation${inviteCount === 1 ? "" : "s"}?`
+                          : invitePaymentType === "CASH"
+                            ? `Invite ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Paid?`
+                            : `Invite ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Unpaid?`
+                      }
+                      description={
+                        inviteCount > 0 ? (
+                          !selectedTournament.requiresPayment ? (
+                            <>
+                              <strong className="font-semibold text-[#0F172A]">
+                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                              </strong>{" "}
+                              will receive direct email invitation{inviteCount === 1 ? "" : "s"} with a registration link for this tournament.
+                            </>
+                          ) : invitePaymentType === "CASH" ? (
+                            <>
+                              <strong className="font-semibold text-[#0F172A]">
+                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                              </strong>{" "}
+                              will be invited as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and ready for Flights &amp; Tee Times once their profile is active.
+                            </>
+                          ) : (
+                            <>
+                              <strong className="font-semibold text-[#0F172A]">
+                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                              </strong>{" "}
+                              will be invited as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
+                            </>
+                          )
+                        ) : null
+                      }
+                      metrics={
+                        inviteCount > 0
+                          ? [
+                            { label: "Invitees", value: inviteCount },
+                            {
+                              label: "Payment",
+                              value: !selectedTournament.requiresPayment
+                                ? "Free"
+                                : invitePaymentType === "CASH"
+                                  ? "Paid"
+                                  : "Unpaid",
+                              highlight: inviteIsPaid,
+                            },
+                            {
+                              label: hasStartedForEnrol ? "Division" : "Status",
+                              value: hasStartedForEnrol
+                                ? effectiveInviteDivision
+                                : inviteIsPaid
+                                  ? "Approved"
+                                  : "Pending",
+                            },
+                          ]
+                          : undefined
+                      }
+                      contextNote={
+                        hasStartedForEnrol
+                          ? {
+                            left: "Players join remaining days in their selected division",
+                            right: `DIVISION: ${effectiveInviteDivision.toUpperCase()}`,
+                          }
+                          : undefined
+                      }
+                      cancelLabel="Cancel"
+                      actionLabel={
+                        !selectedTournament.requiresPayment
+                          ? `Send Invitation${inviteCount === 1 ? "" : "s"}`
+                          : invitePaymentType === "CASH"
+                            ? `Invite as Paid`
+                            : `Invite as Unpaid`
+                      }
+                      actionVariant="default"
+                      showArrow
+                      isActionLoading={isSubmittingInvite}
+                      onAction={async () => {
+                        if (!confirmInviteEmails || confirmInviteEmails.length === 0) return;
+                        const emailsToSend = [...confirmInviteEmails];
+                        await handleSendInvite(
+                          emailsToSend,
+                          invitePaymentType,
+                          hasStartedForEnrol ? effectiveInviteDivision : undefined
+                        );
+                        setConfirmInviteEmails(null);
+                      }}
+                    >
+                      <div className="space-y-3 text-left">
+                        {selectedTournament.requiresPayment && (
+                          <div>
+                            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                              Payment Status
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setInvitePaymentType("CASH")}
+                                className={cn(
+                                  "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                                  invitePaymentType === "CASH"
+                                    ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
+                                    : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                                )}
+                              >
+                                <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
+                                Paid (Cash / Direct)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInvitePaymentType("UNPAID")}
+                                className={cn(
+                                  "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                                  invitePaymentType === "UNPAID"
+                                    ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
+                                    : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                                )}
+                              >
+                                <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
+                                Unpaid (Pending)
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {hasStartedForEnrol && (
+                          <div>
+                            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
+                              Ranking Division
+                            </label>
+                            <div className="grid grid-cols-3 gap-2">
+                              {GOLF_DIVISIONS.map((div) => {
+                                const isDay1Locked = day1DivisionSet.has(div);
+                                const active = !isDay1Locked && effectiveInviteDivision === div;
+                                return (
+                                  <button
+                                    key={div}
+                                    type="button"
+                                    disabled={isDay1Locked}
+                                    title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place invited players in ${div}`}
+                                    onClick={() => { if (!isDay1Locked) setInviteDivision(div); }}
+                                    className={cn(
+                                      "h-9 px-2.5 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
+                                      isDay1Locked
+                                        ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
+                                        : active
+                                          ? div === "PRO Tour"
+                                            ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
+                                            : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
+                                          : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
+                                    )}
+                                  >
+                                    {renderDivisionIcon(div, isDay1Locked)}
+                                    <span>{div}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="text-[12px] text-[#64748B] mt-1.5">
+                              Divisions that started on Day 1 are locked to keep championship rankings separate.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </ActionModal>
+                        );
+            })()}
+                      </>
+                      );
       })()}
 
-      {/* Handicap Ineligibility Modal */}
-      <HandicapIneligibleModal
-        isOpen={handicapModalData.isOpen}
-        onClose={() => setHandicapModalData(prev => ({ ...prev, isOpen: false }))}
-        playerName={handicapModalData.playerName}
-        userHandicap={handicapModalData.userHandicap}
-        maxHandicap={handicapModalData.maxHandicap}
-        minHandicap={handicapModalData.minHandicap}
-        message={handicapModalData.message}
-      />
-    </div >
-  );
-}
+                      {/* Handicap Ineligibility Modal */}
+                      <HandicapIneligibleModal
+                        isOpen={handicapModalData.isOpen}
+                        onClose={() => setHandicapModalData(prev => ({ ...prev, isOpen: false }))}
+                        playerName={handicapModalData.playerName}
+                        userHandicap={handicapModalData.userHandicap}
+                        maxHandicap={handicapModalData.maxHandicap}
+                        minHandicap={handicapModalData.minHandicap}
+                        message={handicapModalData.message}
+                      />
+                    </div >
+                  );
+                }
 
-export function TournamentDetailWorkspace({ role }: { role: TournamentDetailRole }) {
+export function TournamentDetailWorkspace({role}: {role: TournamentDetailRole }) {
   return (
-    <Suspense fallback={null}>
-      <TournamentDetailWorkspaceInner role={role} />
-    </Suspense>
-  );
+                <Suspense fallback={null}>
+                  <TournamentDetailWorkspaceInner role={role} />
+                </Suspense>
+                );
 }

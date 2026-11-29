@@ -48,7 +48,12 @@ function getAuthHeaders(extra?: HeadersInit): Record<string, string> {
   };
 }
 
-export async function invitePlayerToTournament(data: { tournamentId: string; email: string }) {
+export async function invitePlayerToTournament(data: {
+  tournamentId: string;
+  email: string;
+  playerType?: string;
+  paymentStatus?: 'PAID' | 'UNPAID';
+}) {
   
   const res = await fetch(`${API_BASE}/registrations/invite`, { credentials: 'include',
     method: 'POST',

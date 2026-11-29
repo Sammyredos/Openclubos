@@ -841,6 +841,15 @@ export class RegistrationsService {
           !tournament.entryFee ||
           Number(tournament.entryFee) === 0;
         const isCompleteProfile = !!(user.gender && user.handicap !== null);
+        const requestedPaid = dto.paymentStatus === 'PAID';
+        const effectivePaymentStatus =
+          isFree || requestedPaid ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+        const effectiveStatus =
+          effectivePaymentStatus === PaymentStatus.PAID && isCompleteProfile
+            ? RegistrationStatus.APPROVED
+            : RegistrationStatus.PENDING;
+        const effectivePlayerType = dto.playerType?.trim() || 'PLAYER';
+        const computedStartingDay = this.computeStartingDay(tournament);
 
         const registration = existing
           ? existing
@@ -848,16 +857,49 @@ export class RegistrationsService {
               data: {
                 userId: user.id,
                 tournamentId,
-                playerType: 'PLAYER',
-                status:
-                  isFree && isCompleteProfile
-                    ? RegistrationStatus.APPROVED
-                    : RegistrationStatus.PENDING,
-                paymentStatus: isFree
-                  ? PaymentStatus.PAID
-                  : PaymentStatus.UNPAID,
+                playerType: effectivePlayerType,
+                status: effectiveStatus,
+                paymentStatus: effectivePaymentStatus,
+                startingDay: computedStartingDay,
               },
             });
+
+        // Auto-sync official golf ranking divisions (e.g., Guest, Seniors, Veteran, Juniors, PRO Tour, Amateur)
+        // into tournament.divisions so invited late-entry players rank immediately on the leaderboard dropdown.
+        const rawDiv = String(effectivePlayerType).trim();
+        let normalizedDiv: string | null = null;
+        if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
+          normalizedDiv = 'PRO Tour';
+        } else if (/^amateurs?$/i.test(rawDiv)) {
+          normalizedDiv = 'Amateur';
+        } else if (/^seniors?$/i.test(rawDiv)) {
+          normalizedDiv = 'Seniors';
+        } else if (/^veterans?$/i.test(rawDiv)) {
+          normalizedDiv = 'Veteran';
+        } else if (/^juniors?$/i.test(rawDiv)) {
+          normalizedDiv = 'Juniors';
+        } else if (/^guests?$/i.test(rawDiv)) {
+          normalizedDiv = 'Guest';
+        }
+
+        if (normalizedDiv) {
+          const currentDivs = Array.isArray(tournament.divisions)
+            ? tournament.divisions
+            : [];
+          const hasDiv = currentDivs.some(
+            (d) =>
+              String(d || '').trim().toLowerCase() ===
+              normalizedDiv!.toLowerCase(),
+          );
+          if (!hasDiv) {
+            await this.prisma.tournament.update({
+              where: { id: tournamentId },
+              data: {
+                divisions: [...currentDivs, normalizedDiv],
+              },
+            });
+          }
+        }
 
         const isPendingUser = isNewUser || user.status === 'PENDING';
         const inviteUrl = isPendingUser

@@ -91,6 +91,7 @@ import {
   ArrowPathIcon as SolidRefresh,
   ShieldCheckIcon as SolidShieldCheck,
   ExclamationTriangleIcon as SolidExclamationTriangle,
+  CheckCircleIcon as SolidCheckCircle,
 } from "@heroicons/react/24/solid";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -183,7 +184,7 @@ export function QuickRegisterTab({ ctx }: { ctx: any }) {
                             : "text-[#475569] font-medium hover:text-rose-600"
                         )}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
                         Unpaid
                       </button>
                       <button
@@ -196,7 +197,7 @@ export function QuickRegisterTab({ ctx }: { ctx: any }) {
                             : "text-[#475569] font-medium hover:text-[#009A60]"
                         )}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#009A60]" />
+                        <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
                         Paid (Cash / Direct)
                       </button>
                     </div>
