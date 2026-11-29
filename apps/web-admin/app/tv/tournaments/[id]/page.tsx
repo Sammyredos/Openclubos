@@ -11,6 +11,10 @@ import {
   getGolfCategory,
   formatTeeTime,
 } from "@/lib/utils";
+import {
+  TvTitleSponsorBadge,
+  TvSponsorFooterBar,
+} from "@/components/tv/TvSponsorOverlay";
 
 type Tournament = any;
 type GroupingData = any;
@@ -266,6 +270,10 @@ function TVGroupingsContent() {
         </div>
 
         <div className="flex items-center gap-5 shrink-0">
+          <TvTitleSponsorBadge
+            sponsors={tournament?.sponsors}
+            settings={tournament?.tvSponsorSettings}
+          />
           {totalPages > 1 && (
             <div className="bg-white/5 border border-white/10 rounded-full px-5 py-2.5 flex items-center gap-2">
               <span className="text-slate-400 text-base font-medium">Page</span>
@@ -411,6 +419,12 @@ function TVGroupingsContent() {
           </div>
         )}
       </main>
+
+      {/* Sponsor Broadcast Bar */}
+      <TvSponsorFooterBar
+        sponsors={tournament?.sponsors}
+        settings={tournament?.tvSponsorSettings}
+      />
 
       {/* Footer */}
       <footer className="bg-[#070B14] border-t border-white/10 text-slate-400 py-3 px-10 flex items-center justify-between text-sm shrink-0">

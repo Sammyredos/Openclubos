@@ -3,6 +3,21 @@ import { getTournamentScores } from './scores';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
+export interface TournamentSponsor {
+  id: string;
+  name: string;
+  logoUrl?: string;
+  tier: 'TITLE' | 'GOLD' | 'PARTNER';
+  tagline?: string;
+  isActive?: boolean;
+}
+
+export interface TvSponsorSettings {
+  showHeaderBadge?: boolean;
+  showFooterTicker?: boolean;
+  rotationSeconds?: number;
+}
+
 export interface Tournament {
   id: string;
   name: string;
@@ -38,6 +53,8 @@ export interface Tournament {
   startType?: 'TEE_TIMES' | 'SHOTGUN';
   teeStartTime?: string | null;
   teeIntervalMinutes?: number;
+  sponsors?: TournamentSponsor[] | null;
+  tvSponsorSettings?: TvSponsorSettings | null;
 }
 
 export type UpdateTournamentPayload = {
@@ -86,6 +103,8 @@ export type UpdateTournamentPayload = {
   clubId?: string;
   courseId?: string;
   lockedGroupingsDays?: number[];
+  sponsors?: TournamentSponsor[] | null;
+  tvSponsorSettings?: TvSponsorSettings | null;
 };
 
 type QueryValue = string | number | boolean | null | undefined;

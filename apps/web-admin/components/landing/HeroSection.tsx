@@ -28,7 +28,7 @@ export function HeroSection() {
 
         {/* Subtitle */}
         <p className="text-lg sm:text-xl md:text-2xl text-[#5B6B7F] max-w-3xl mx-auto mb-12 font-medium leading-relaxed">
-          Automate registrations, generate live pairings, broadcast TV leaderboards, and process club payments. Built specifically for PGA professionals and tournament directors.
+          Automate registrations, generate live pairings, broadcast TV leaderboards, and process club payments. Built for all professionals and tournament directors.
         </p>
 
         {/* CTA Button Group */}

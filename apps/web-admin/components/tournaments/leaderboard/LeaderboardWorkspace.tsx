@@ -141,6 +141,8 @@ type TournamentRow = {
   maxHandicap?: number;
   startType?: string;
   divisions?: string[];
+  sponsors?: any[] | null;
+  tvSponsorSettings?: any | null;
   genderRestriction?: string;
   divisionCutLines?: Record<string, number> | null;
 };
@@ -868,6 +870,8 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
         divisions: Array.isArray(t.divisions) ? t.divisions : [],
         genderRestriction: (t as any).genderRestriction || "MIXED",
         divisionCutLines: (t as any).divisionCutLines || null,
+        sponsors: Array.isArray((t as any).sponsors) ? (t as any).sponsors : [],
+        tvSponsorSettings: (t as any).tvSponsorSettings || null,
       };
       setSelectedTournament(mapped);
       setRegistrationsTournamentTotal(registrations);
@@ -937,6 +941,8 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
           divisions: Array.isArray(t.divisions) ? t.divisions : [],
           genderRestriction: (t as any).genderRestriction || "MIXED",
           divisionCutLines: (t as any).divisionCutLines || null,
+          sponsors: Array.isArray((t as any).sponsors) ? (t as any).sponsors : [],
+          tvSponsorSettings: (t as any).tvSponsorSettings || null,
         };
         setSelectedTournament(mapped);
         setRegistrationsTournamentTotal(registrations);
@@ -1638,6 +1644,104 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
               Publish Now
             </Button>
           )}
+
+          <button
+            type="button"
+            onClick={async () => {
+              if (!selectedTournament) return;
+              try {
+                const { exportOfficialResultsPdf } = await import("@/lib/match-day-pdf");
+                const totalDays = selectedTournament.endDate
+                  ? Math.max(
+                      1,
+                      Math.round(
+                        (new Date(selectedTournament.endDate).getTime() -
+                          new Date(selectedTournament.startDate).getTime()) /
+                          86400000
+                      ) + 1
+                    )
+                  : 1;
+
+                const filtered = (leaderboardData || []).filter((entry: any) => {
+                  const genderMatch =
+                    String(entry.user?.gender || "MALE").toUpperCase() ===
+                    leaderboardGenderFilter;
+                  const divMatch =
+                    leaderboardCategoryFilter === "ALL" ||
+                    String(entry.playerType || "").toLowerCase() ===
+                      leaderboardCategoryFilter.toLowerCase();
+                  return genderMatch && divMatch;
+                });
+
+                const rows = filtered.map((entry: any, idx: number) => {
+                  const isDQ = entry.status === "DISQUALIFIED";
+                  const isCut = entry.madeCut === false;
+                  const totalVal =
+                    entry.grossStrokes > 0
+                      ? leaderboardSortBy === "NET"
+                        ? entry.netStrokes
+                        : entry.grossStrokes
+                      : null;
+                  const toParNum =
+                    leaderboardSortBy === "NET"
+                      ? (entry.netToPar ?? entry.toPar ?? 0)
+                      : (entry.grossToPar ?? entry.toPar ?? 0);
+                  const toParStr =
+                    totalVal === null
+                      ? "—"
+                      : toParNum === 0
+                        ? "E"
+                        : toParNum > 0
+                          ? `+${toParNum}`
+                          : `${toParNum}`;
+                  const roundScores = Array.from({ length: totalDays }, (_, dIdx) => {
+                    const dayNum = dIdx + 1;
+                    const rs = entry.dailyScores?.[dayNum];
+                    if (rs === undefined || rs === null) return "—";
+                    return typeof rs === "object" ? (rs.gross ?? rs.total ?? "—") : rs;
+                  });
+                  return {
+                    position: isDQ ? "DQ" : isCut ? "CUT" : String(idx + 1),
+                    playerName:
+                      `${entry.user?.firstName || ""} ${entry.user?.lastName || ""}`.trim() ||
+                      entry.user?.email ||
+                      "Player",
+                    division: entry.playerType || "General",
+                    handicap:
+                      entry.user?.handicap !== undefined && entry.user?.handicap !== null
+                        ? Number(entry.user.handicap).toFixed(1)
+                        : "0.0",
+                    roundScores,
+                    thru: entry.thru ? (entry.thru >= 18 ? "F" : String(entry.thru)) : "—",
+                    total: totalVal !== null ? String(totalVal) : "—",
+                    toPar: toParStr,
+                    status: isDQ ? "DQ" : isCut ? "CUT" : "ACTIVE",
+                  };
+                });
+
+                exportOfficialResultsPdf({
+                  tournament: selectedTournament,
+                  rows,
+                  totalDays,
+                  divisionLabel:
+                    leaderboardCategoryFilter === "ALL"
+                      ? "All Divisions"
+                      : leaderboardCategoryFilter,
+                  genderLabel: leaderboardGenderFilter === "FEMALE" ? "Ladies" : "Men",
+                  scoringLabel: leaderboardSortBy,
+                  courseName: courseDetails?.name,
+                });
+                toast.success("Official Results PDF downloaded!");
+              } catch {
+                toast.error("Failed to generate results PDF");
+              }
+            }}
+            className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] text-[#334155] text-[14px] font-medium transition-colors flex items-center gap-2 cursor-pointer shadow-xs"
+            title="Export Official Results PDF"
+          >
+            <Download className="w-4 h-4 text-[#009A60]" />
+            <span>Results PDF</span>
+          </button>
 
           <NextLink
             href={`/tv/leaderboard/${selectedTournament.id}`}

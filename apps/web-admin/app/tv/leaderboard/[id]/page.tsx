@@ -3,6 +3,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { io } from "socket.io-client";
+import {
+  TvTitleSponsorBadge,
+  TvSponsorFooterBar,
+} from "@/components/tv/TvSponsorOverlay";
 import { getCachedTournamentLeaderboard } from "@/lib/api/scores";
 import { Trophy, Loader2 } from "lucide-react";
 import {
@@ -361,8 +365,14 @@ export default function TVLeaderboardPage() {
             )}
           </div>
         </div>
-        <div className="text-right shrink-0">
-          <div className="text-5xl xl:text-6xl font-bold text-white/90">{clock}</div>
+        <div className="flex items-center gap-6 shrink-0">
+          <TvTitleSponsorBadge
+            sponsors={tournament?.sponsors}
+            settings={tournament?.tvSponsorSettings}
+          />
+          <div className="text-right">
+            <div className="text-5xl xl:text-6xl font-bold text-white/90">{clock}</div>
+          </div>
         </div>
       </div>
 
@@ -467,6 +477,12 @@ export default function TVLeaderboardPage() {
           </div>
         )}
       </div>
+
+      <TvSponsorFooterBar
+        sponsors={tournament?.sponsors}
+        settings={tournament?.tvSponsorSettings}
+        fixed
+      />
     </div>
   );
 }

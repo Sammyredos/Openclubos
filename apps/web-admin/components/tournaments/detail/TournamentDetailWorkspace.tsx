@@ -64,6 +64,10 @@ import {
   MessageCircle,
   Copy,
   Phone,
+  ClipboardList,
+  Printer,
+  QrCode,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
@@ -75,6 +79,7 @@ import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
 import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
+import { TvSponsorsModal } from "@/components/tournaments/TvSponsorsModal";
 import {
   FlagIcon as SolidFlag,
   MapPinIcon as SolidMapPin,
@@ -94,6 +99,7 @@ import {
   CheckCircleIcon as SolidCheckCircle,
   TrophyIcon as SolidTrophy,
   StarIcon as SolidStar,
+  TvIcon as SolidTv,
 } from "@heroicons/react/24/solid";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -194,6 +200,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isSponsorsModalOpen, setIsSponsorsModalOpen] = useState(false);
   const [isPublishTournamentModalOpen, setIsPublishTournamentModalOpen] = useState(false);
 
   // Sync ?action=cancel / ?action=delete query parameters from Dashboard More menu
@@ -1094,6 +1101,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         teeStartTime: t.teeStartTime || null,
         teeIntervalMinutes: t.teeIntervalMinutes || 10,
         autoGrouping: t.autoGrouping ?? true,
+        sponsors: Array.isArray((t as any).sponsors) ? (t as any).sponsors : [],
+        tvSponsorSettings: (t as any).tvSponsorSettings || null,
       };
       setSelectedTournament(mapped);
       setRegistrationsTournamentTotal(registrations);
@@ -1168,6 +1177,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           teeStartTime: t.teeStartTime || null,
           teeIntervalMinutes: t.teeIntervalMinutes || 10,
           autoGrouping: t.autoGrouping ?? true,
+          sponsors: Array.isArray((t as any).sponsors) ? (t as any).sponsors : [],
+          tvSponsorSettings: (t as any).tvSponsorSettings || null,
         };
         setSelectedTournament(mapped);
         setRegistrationsTournamentTotal(registrations);
@@ -2242,23 +2253,306 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               </Button>
             )}
 
-            {selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED" && (
-              <NextLink
-                href={`${basePath}/tournaments/${selectedTournament.id}/edit`}
-                className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer no-underline"
+            {/* Manage Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (activeDropdown === "header_manage") {
+                    setActiveDropdown(null);
+                    setDropdownAnchorEl(null);
+                  } else {
+                    setActiveDropdown("header_manage");
+                    setDropdownAnchorEl(e.currentTarget);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl border border-[#0F172A] bg-[#0F172A] hover:bg-[#1E293B] text-[14px] font-medium text-white transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
               >
-                <Edit2 className="w-3.5 h-3.5" />
-                Edit Tournament
-              </NextLink>
-            )}
+                <Settings2 className="w-4 h-4 text-white/90" />
+                <span>Manage</span>
+                <ChevronDown className="w-3.5 h-3.5 text-white/70" />
+              </button>
 
-            <button
-              onClick={handleExportCSV}
-              className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
-            >
-              <SolidDownload className="w-3.5 h-3.5" />
-              Export
-            </button>
+              <FloatingMenu
+                open={activeDropdown === "header_manage"}
+                anchorEl={dropdownAnchorEl}
+                onClose={() => {
+                  setActiveDropdown(null);
+                  setDropdownAnchorEl(null);
+                }}
+                placement="bottom-end"
+                className="w-56 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] overflow-hidden"
+              >
+                <div className="p-1.5 flex flex-col gap-0.5">
+                  <p className="px-3 pt-1.5 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                    Tournament Settings
+                  </p>
+                  {selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED" && (
+                    <NextLink
+                      href={`${basePath}/tournaments/${selectedTournament.id}/edit`}
+                      onClick={() => {
+                        setActiveDropdown(null);
+                        setDropdownAnchorEl(null);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap no-underline hover:no-underline"
+                    >
+                      <Edit2 className="w-4 h-4 text-[#64748B] shrink-0" />
+                      Edit Tournament
+                    </NextLink>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      setIsSponsorsModalOpen(true);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <SolidTv className="w-4 h-4 text-[#009A60] shrink-0" />
+                    <span>TV Sponsors</span>
+                    {Array.isArray(selectedTournament.sponsors) &&
+                      selectedTournament.sponsors.filter((s: any) => s.isActive !== false).length > 0 && (
+                        <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold leading-none">
+                          {selectedTournament.sponsors.filter((s: any) => s.isActive !== false).length}
+                        </span>
+                      )}
+                  </button>
+                  {selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED" && (
+                    <>
+                      <div className="my-1 border-t border-[#E1EFE5]" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDropdown(null);
+                          setDropdownAnchorEl(null);
+                          setIsCancelModalOpen(true);
+                        }}
+                        className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                      >
+                        <Ban className="w-4 h-4 text-rose-500 shrink-0" />
+                        Cancel Tournament
+                      </button>
+                    </>
+                  )}
+                </div>
+              </FloatingMenu>
+            </div>
+
+            {/* Broadcast & Print Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (activeDropdown === "header_broadcast") {
+                    setActiveDropdown(null);
+                    setDropdownAnchorEl(null);
+                  } else {
+                    setActiveDropdown("header_broadcast");
+                    setDropdownAnchorEl(e.currentTarget);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+              >
+                <MonitorPlay className="w-4 h-4 text-[#009A60]" />
+                <span>Broadcast &amp; Print</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+              </button>
+
+              <FloatingMenu
+                open={activeDropdown === "header_broadcast"}
+                anchorEl={dropdownAnchorEl}
+                onClose={() => {
+                  setActiveDropdown(null);
+                  setDropdownAnchorEl(null);
+                }}
+                placement="bottom-end"
+                className="w-64 bg-white rounded-2xl shadow-2xl border border-[#E1EFE5] overflow-hidden"
+              >
+                <div className="p-1.5 flex flex-col gap-0.5">
+                  <p className="px-3 pt-1.5 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                    Clubhouse TV
+                  </p>
+                  <a
+                    href={`/tv/leaderboard/${selectedTournament.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap no-underline hover:no-underline"
+                  >
+                    <MonitorPlay className="w-4 h-4 text-violet-600 shrink-0" />
+                    TV Leaderboard
+                  </a>
+                  <a
+                    href={`/tv/tournaments/${selectedTournament.id}?day=${selectedDay}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap no-underline hover:no-underline"
+                  >
+                    <MonitorPlay className="w-4 h-4 text-[#009A60] shrink-0" />
+                    TV Flights &amp; Tee Offs (Day {selectedDay})
+                  </a>
+
+                  <div className="my-1 border-t border-[#E1EFE5]" />
+                  <p className="px-3 pt-1 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                    Share Flights (Day {selectedDay})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      setJustGrouped(false);
+                      handlePublishGroupingsEmail();
+                    }}
+                    disabled={groupingsGenerating || groupingsLoading}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <Mail className="w-4 h-4 text-[#15803D] shrink-0" />
+                    <span>Send Flights via Mail</span>
+                    {publishClickCount > 0 && (
+                      <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-medium">
+                        {publishClickCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      setJustGrouped(false);
+                      handlePublishGroupingsWhatsApp();
+                    }}
+                    disabled={groupingsGenerating || groupingsLoading}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                    <span>Send Flights via WhatsApp</span>
+                    {publishWhatsAppClickCount > 0 && (
+                      <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-medium">
+                        {publishWhatsAppClickCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="my-1 border-t border-[#E1EFE5]" />
+                  <p className="px-3 pt-1 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                    Match-Day Exports
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      try {
+                        const grpData = groupingsData?.groups?.length
+                          ? groupingsData
+                          : await getGroupings(selectedTournament.id, selectedDay);
+                        if (!grpData?.groups?.length) {
+                          toast.error(`No flights generated for Day ${selectedDay} yet`);
+                          return;
+                        }
+                        const { exportStarterSheetPdf } = await import("@/lib/match-day-pdf");
+                        exportStarterSheetPdf({
+                          tournament: selectedTournament,
+                          day: selectedDay,
+                          groups: grpData.groups,
+                          courseName: courseDetails?.name,
+                        });
+                        toast.success(`Round ${selectedDay} Starter Sheet downloaded!`);
+                      } catch {
+                        toast.error("Failed to generate starter sheet");
+                      }
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <ClipboardList className="w-4 h-4 text-[#009A60] shrink-0" />
+                    Starter Sheet (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      try {
+                        const grpData = groupingsData?.groups?.length
+                          ? groupingsData
+                          : await getGroupings(selectedTournament.id, selectedDay);
+                        if (!grpData?.groups?.length) {
+                          toast.error(`No flights generated for Day ${selectedDay} yet`);
+                          return;
+                        }
+                        const { exportCartSignsPdf } = await import("@/lib/match-day-pdf");
+                        exportCartSignsPdf({
+                          tournament: selectedTournament,
+                          day: selectedDay,
+                          groups: grpData.groups,
+                          courseName: courseDetails?.name,
+                        });
+                        toast.success(`Round ${selectedDay} Cart Signs downloaded!`);
+                      } catch {
+                        toast.error("Failed to generate cart signs");
+                      }
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-sky-600 shrink-0" />
+                    Cart Signs (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      try {
+                        const grpData = groupingsData?.groups?.length
+                          ? groupingsData
+                          : await getGroupings(selectedTournament.id, selectedDay);
+                        if (!grpData?.groups?.length) {
+                          toast.error(`No flights generated for Day ${selectedDay} yet`);
+                          return;
+                        }
+                        const { exportFlightScorecardsPdf } = await import("@/lib/match-day-pdf");
+                        await exportFlightScorecardsPdf({
+                          tournament: selectedTournament,
+                          day: selectedDay,
+                          groups: grpData.groups,
+                          holes: (courseDetails as any)?.holes,
+                          courseName: courseDetails?.name,
+                        });
+                        toast.success(`Round ${selectedDay} Scorecards downloaded!`);
+                      } catch {
+                        toast.error("Failed to generate flight scorecards");
+                      }
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4 text-amber-600 shrink-0" />
+                    Flight Scorecards (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDropdown(null);
+                      setDropdownAnchorEl(null);
+                      handleExportCSV();
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-slate-600 shrink-0" />
+                    Export Roster (CSV)
+                  </button>
+                </div>
+              </FloatingMenu>
+            </div>
 
             <button
               onClick={() => {
@@ -3757,6 +4051,29 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                         minHandicap={handicapModalData.minHandicap}
                         message={handicapModalData.message}
                       />
+
+                      {/* TV Sponsors & Broadcast Overlays Modal */}
+                      {selectedTournament && (
+                        <TvSponsorsModal
+                          isOpen={isSponsorsModalOpen}
+                          onClose={() => setIsSponsorsModalOpen(false)}
+                          tournamentId={selectedTournament.id}
+                          tournamentName={selectedTournament.name}
+                          initialSponsors={selectedTournament.sponsors}
+                          initialSettings={selectedTournament.tvSponsorSettings}
+                          onSaved={(nextSponsors, nextSettings) => {
+                            setSelectedTournament((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    sponsors: nextSponsors,
+                                    tvSponsorSettings: nextSettings,
+                                  }
+                                : prev
+                            );
+                          }}
+                        />
+                      )}
                     </div >
                   );
                 }

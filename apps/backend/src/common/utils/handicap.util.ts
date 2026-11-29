@@ -60,6 +60,122 @@ export function calculatePlayingHandicap(
   return Math.round(courseHandicap * (allowancePercent / 100.0));
 }
 
+export interface AutoTeeBoxInput {
+  name?: string | null;
+  color?: string | null;
+  yardage?: number | null;
+  rating?: number | null;
+  slope?: number | null;
+}
+
+export interface AutoCourseRatingInput {
+  par?: number | null;
+  courseRating?: number | null;
+  slopeRating?: number | null;
+  teeBoxes?: AutoTeeBoxInput[] | null;
+}
+
+/**
+ * Official WHS Handicap Allowance % auto-mapped from tournament format.
+ */
+export function getWHSFormatAllowance(format?: string | null): number {
+  switch (String(format || '').toUpperCase()) {
+    case 'STROKE_PLAY':
+    case 'STABLEFORD':
+      return 95;
+    case 'MATCH_PLAY':
+      return 100;
+    case 'BEST_BALL':
+      return 85;
+    case 'SCRAMBLE':
+      return 100;
+    default:
+      return 95;
+  }
+}
+
+/**
+ * Auto-detect whether a tournament format qualifies for individual WHS Handicap Index tracking.
+ * Team/social formats (SCRAMBLE, BEST_BALL) are automatically excluded.
+ */
+export function isQualifyingWHSFormat(format?: string | null): boolean {
+  if (!format) return true; // Casual / non-tournament rounds qualify by default
+  const upper = String(format).toUpperCase();
+  return upper !== 'SCRAMBLE' && upper !== 'BEST_BALL';
+}
+
+/**
+ * Silently select the gender-appropriate Tee Box rating/slope from a course,
+ * falling back to Course-level rating/slope if tee boxes are unavailable.
+ */
+export function resolveAutoTeeBox(
+  course?: AutoCourseRatingInput | null,
+  gender?: string | null,
+): { courseRating: number | null; slopeRating: number | null; par: number } {
+  const par = course?.par && course.par > 0 ? course.par : 72;
+  const teeBoxes = Array.isArray(course?.teeBoxes)
+    ? course!.teeBoxes.filter((tb) => (tb.slope && tb.slope > 0) || (tb.rating && tb.rating > 0))
+    : [];
+
+  if (teeBoxes.length > 0) {
+    const isFemale = String(gender || '').toUpperCase() === 'FEMALE';
+    const matchesLadies = (tb: AutoTeeBoxInput) =>
+      /red|lad(y|ies)|women|forward/i.test(`${tb.name || ''} ${tb.color || ''}`);
+    const matchesMens = (tb: AutoTeeBoxInput) =>
+      /white|blue|champ|men|back|gold/i.test(`${tb.name || ''} ${tb.color || ''}`);
+
+    let chosen: AutoTeeBoxInput | undefined;
+    if (isFemale) {
+      chosen =
+        teeBoxes.find(matchesLadies) ||
+        [...teeBoxes].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0];
+    } else {
+      chosen =
+        teeBoxes.find(matchesMens) ||
+        teeBoxes.find((tb) => !matchesLadies(tb)) ||
+        [...teeBoxes].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0];
+    }
+
+    if (chosen) {
+      return {
+        courseRating: chosen.rating ?? course?.courseRating ?? null,
+        slopeRating: chosen.slope ?? course?.slopeRating ?? null,
+        par,
+      };
+    }
+  }
+
+  return {
+    courseRating: course?.courseRating ?? null,
+    slopeRating: course?.slopeRating ?? null,
+    par,
+  };
+}
+
+/**
+ * Silently compute a player's WHS Playing Handicap for a tournament using
+ * gender-matched Tee Box rating/slope and format-based WHS allowance %.
+ * Gracefully falls back to rounded raw handicap when course rating/slope is missing.
+ */
+export function resolveSilentPlayingHandicap(
+  handicapIndex: number,
+  course?: AutoCourseRatingInput | null,
+  format?: string | null,
+  gender?: string | null,
+): number {
+  const idx = Number(handicapIndex || 0);
+  if (!Number.isFinite(idx) || idx === 0) return 0;
+
+  const { courseRating, slopeRating, par } = resolveAutoTeeBox(course, gender);
+  if (!slopeRating || slopeRating <= 0) {
+    return Math.round(idx);
+  }
+
+  const courseHandicap = calculateCourseHandicap(idx, slopeRating, courseRating, par);
+  const allowance = getWHSFormatAllowance(format);
+  return calculatePlayingHandicap(courseHandicap, allowance);
+}
+
 /**
  * 3. Determine handicap strokes received on a specific hole.
  * Holes are ranked by Stroke Index (1 to 18).

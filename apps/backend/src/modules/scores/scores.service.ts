@@ -23,6 +23,9 @@ import {
   calculateHandicapIndex,
   calculateExceptionalScoreReduction,
   calculatePlayingConditionsAdjustment,
+  isQualifyingWHSFormat,
+  resolveAutoTeeBox,
+  resolveSilentPlayingHandicap,
 } from '../../common/utils/handicap.util';
 import { CreateScoreDto } from './dto/create-score.dto';
 import { OverrideScoreDto } from './dto/override-score.dto';
@@ -1130,6 +1133,22 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           divisionCutLines: true,
           startDate: true,
           endDate: true,
+          course: {
+            select: {
+              par: true,
+              courseRating: true,
+              slopeRating: true,
+              teeBoxes: {
+                select: {
+                  name: true,
+                  color: true,
+                  yardage: true,
+                  rating: true,
+                  slope: true,
+                },
+              },
+            },
+          },
         },
       }),
       this.prisma.registration.findMany({
@@ -1247,7 +1266,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const currentRoundHoles =
           latestRound > 0 ? roundHoles[latestRound] || 0 : 0;
 
-        const playingHandicap = Math.round(Number(reg.user.handicap || 0));
+        const playingHandicap = resolveSilentPlayingHandicap(
+          Number(reg.user.handicap || 0),
+          tournament.course,
+          tournament.format,
+          reg.user.gender,
+        );
         const totalHandicap = Math.round(playingHandicap * (holesCount / 18));
 
         const grossStrokes = rawGross > 0 ? rawGross + extra : 0;
@@ -1571,28 +1595,55 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Golfer not found');
     }
 
-    // Retrieve player's recorded tournament/round scores
-    const completedScores = await this.prisma.score.findMany({
-      where: {
-        userId,
-        status: {
-          in: [
-            ScoreStatus.ENTERED,
-            ScoreStatus.CONFIRMED,
-            ScoreStatus.LOCKED,
-          ],
-        },
-      },
-      include: {
-        hole: {
-          include: {
-            course: true,
+    // Retrieve player's recorded tournament/round scores + any disqualified tournaments
+    const [completedScores, disqualifiedRegs] = await Promise.all([
+      this.prisma.score.findMany({
+        where: {
+          userId,
+          status: {
+            in: [
+              ScoreStatus.ENTERED,
+              ScoreStatus.CONFIRMED,
+              ScoreStatus.LOCKED,
+            ],
           },
         },
-      },
-      orderBy: { recordedAt: 'desc' },
-      take: 360, // up to 20 full 18-hole rounds
-    });
+        include: {
+          hole: {
+            include: {
+              course: {
+                include: {
+                  teeBoxes: true,
+                },
+              },
+            },
+          },
+          group: {
+            select: {
+              tournamentId: true,
+              tournament: {
+                select: {
+                  format: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: { recordedAt: 'desc' },
+        take: 360, // up to 20 full 18-hole rounds
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          userId,
+          status: RegistrationStatus.DISQUALIFIED,
+        },
+        select: { tournamentId: true },
+      }),
+    ]);
+
+    const disqualifiedTournamentIds = new Set(
+      disqualifiedRegs.map((r) => r.tournamentId),
+    );
 
     // Group scores by course & date to assemble round differentials
     const roundsMap = new Map<
@@ -1614,7 +1665,18 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
 
     for (const score of completedScores) {
       if (!score.hole || !score.hole.course) continue;
+      // Silently exclude non-qualifying tournament formats (e.g., SCRAMBLE, BEST_BALL) and DQ rounds
+      const scoreTournamentId = (score as any).group?.tournamentId;
+      const scoreTournamentFormat = (score as any).group?.tournament?.format;
+      if (scoreTournamentId && disqualifiedTournamentIds.has(scoreTournamentId)) {
+        continue;
+      }
+      if (!isQualifyingWHSFormat(scoreTournamentFormat)) {
+        continue;
+      }
+
       const course = score.hole.course;
+      const resolvedTee = resolveAutoTeeBox(course as any, user.gender);
       const recordedDate =
         score.recordedAt instanceof Date
           ? score.recordedAt
@@ -1626,9 +1688,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           courseId: course.id,
           date: recordedDate,
           courseName: course.name || 'Championship Golf Course',
-          courseRating: course.courseRating || course.par || 72,
-          slopeRating: course.slopeRating || 113,
-          par: course.par || 72,
+          courseRating: resolvedTee.courseRating || resolvedTee.par || 72,
+          slopeRating: resolvedTee.slopeRating || 113,
+          par: resolvedTee.par || 72,
           holeScoresMap: new Map(),
         });
       }

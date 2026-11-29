@@ -17,6 +17,7 @@ import {
   Max,
   IsUUID,
   IsBoolean,
+  IsObject,
 } from 'class-validator';
 
 export class CreateTournamentDto {
@@ -197,4 +198,13 @@ export class CreateTournamentDto {
   @IsOptional()
   @IsEnum(TournamentStatus)
   status?: TournamentStatus;
+
+  // TV Sponsors & Broadcast Overlays
+  @IsOptional()
+  @IsArray()
+  sponsors?: Record<string, any>[];
+
+  @IsOptional()
+  @IsObject()
+  tvSponsorSettings?: Record<string, any>;
 }

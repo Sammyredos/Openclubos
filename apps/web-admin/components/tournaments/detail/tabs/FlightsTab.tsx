@@ -147,6 +147,7 @@ export function FlightsTab({ ctx }: { ctx: any }) {
     activeTab,
     error,
     selectedTournament,
+    courseDetails,
     activeDropdown,
     setActiveDropdown,
     dropdownAnchorEl,
@@ -409,116 +410,6 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                           <SolidRefresh className="w-4 h-4" />
                           <span>Reset All</span>
                         </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            if (activeDropdown === "more_actions") {
-                              setActiveDropdown(null);
-                              setDropdownAnchorEl(null);
-                            } else {
-                              setActiveDropdown("more_actions");
-                              setDropdownAnchorEl(e.currentTarget);
-                            }
-                          }}
-                          disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
-                          className="h-10 px-3.5 gap-1.5 inline-flex items-center justify-center rounded-xl bg-white text-[#334155] hover:bg-slate-50 transition-colors border border-[#E1EFE5] shadow-xs shrink-0 relative disabled:opacity-50 disabled:cursor-not-allowed font-medium text-[14px] cursor-pointer"
-                        >
-                          <MoreHorizontal className="w-4 h-4 text-[#64748B]" />
-                          <span>More</span>
-                          <ChevronDown className="w-4 h-4 text-[#64748B]" />
-                          {groupingsData && groupingsData.unassigned.length === 0 && groupingsData.groups.length > 0 && (
-                            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 border-2 border-white"></span>
-                            </span>
-                          )}
-                        </button>
-
-                        <FloatingMenu
-                          open={activeDropdown === "more_actions"}
-                          anchorEl={dropdownAnchorEl}
-                          onClose={() => {
-                            setActiveDropdown(null);
-                            setDropdownAnchorEl(null);
-                          }}
-                          placement="bottom-end"
-                          className="w-48 bg-white rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.08)] border border-gray-100 overflow-hidden"
-                        >
-                          <div className="p-1.5 flex flex-col gap-0.5">
-                            <button
-                              onClick={async () => {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                                if (!selectedTournament || !groupingsData?.groups) return;
-                                try {
-                                  const { generateCartSigns } = await import('@/lib/pdf-generator');
-                                  await generateCartSigns(selectedTournament, groupingsData.groups);
-                                  toast.success("Cart signs downloaded!");
-                                } catch (err) {
-                                  toast.error("Failed to generate cart signs");
-                                }
-                              }}
-                              disabled={groupingsLoading || !groupingsData?.groups?.length}
-                              className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                            >
-                              <Download className="w-4 h-4 text-slate-500" />
-                              Print Cart Signs
-                            </button>
-                            <button
-                              onClick={() => {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                                setJustGrouped(false);
-                                handlePublishGroupingsEmail();
-                              }}
-                              disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                              className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                            >
-                              <Mail className="w-4 h-4 text-[#15803D]" />
-                              Send via Mail
-                              {publishClickCount > 0 && (
-                                <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
-                                  {publishClickCount}
-                                </span>
-                              )}
-                            </button>
-                            <button
-                              onClick={() => {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                                setJustGrouped(false);
-                                handlePublishGroupingsWhatsApp();
-                              }}
-                              disabled={groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length}
-                              className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-left transition-colors font-normal"
-                            >
-                              <MessageCircle className="w-4 h-4 text-[#25D366]" />
-                              Send via WhatsApp
-                              {publishWhatsAppClickCount > 0 && (
-                                <span className="ml-auto bg-emerald-50 text-emerald-600 border border-emerald-100 px-1.5 py-0.5 rounded-md text-[10px] font-normal">
-                                  {publishWhatsAppClickCount}
-                                </span>
-                              )}
-                            </button>
-                            <a
-                              href={`/tv/tournaments/${selectedTournament?.id}?day=${selectedDay}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => {
-                                setActiveDropdown(null);
-                                setDropdownAnchorEl(null);
-                              }}
-                              className={cn(
-                                "flex items-center gap-2.5 px-3 py-2 text-[13px] text-gray-700 hover:bg-gray-50 rounded-lg text-left transition-colors font-normal no-underline hover:no-underline",
-                                (groupingsGenerating || groupingsLoading || !groupingsData?.groups?.length) ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
-                              )}
-                            >
-                              <MonitorPlay className="w-4 h-4 text-violet-600" />
-                              Display on TV
-                            </a>
-                          </div>
-                        </FloatingMenu>
                       </div>
                     </div>
                     {/* Sub-tabs and Search Bar */}

@@ -292,6 +292,8 @@ export class TournamentsService implements OnModuleInit {
       publishImmediately: dto.publishImmediately ?? false,
       visibility: dto.visibility ?? 'PUBLIC',
       isFeatured: false,
+      sponsors: dto.sponsors ?? undefined,
+      tvSponsorSettings: dto.tvSponsorSettings ?? undefined,
       status:
         dto.status ?? (dto.publishImmediately ? 'REGISTRATION_OPEN' : 'DRAFT'),
     } as any;
@@ -752,6 +754,9 @@ export class TournamentsService implements OnModuleInit {
     }
     if (dto.lockedGroupingsDays !== undefined)
       data.lockedGroupingsDays = dto.lockedGroupingsDays;
+    if (dto.sponsors !== undefined) data.sponsors = dto.sponsors;
+    if (dto.tvSponsorSettings !== undefined)
+      data.tvSponsorSettings = dto.tvSponsorSettings;
 
     const existing = await this.prisma.tournament.findUnique({ where: { id } });
     if (!existing) {
@@ -760,7 +765,7 @@ export class TournamentsService implements OnModuleInit {
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
 
-    // Once a tournament has started, lock all general settings and only allow Start Tee Times updates (plus system day-lock updates)
+    // Once a tournament has started, lock all general settings and only allow Start Tee Times, system day-lock, and TV sponsor updates
     const hasTournamentStarted =
       existing.status === TournamentStatus.ONGOING ||
       existing.status === TournamentStatus.COMPLETED ||
@@ -775,6 +780,8 @@ export class TournamentsService implements OnModuleInit {
         'teeStartTime',
         'teeIntervalMinutes',
         'lockedGroupingsDays',
+        'sponsors',
+        'tvSponsorSettings',
       ]);
       for (const key of Object.keys(data)) {
         if (!allowedKeys.has(key)) {
@@ -2176,6 +2183,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           registrations: g.players.map((p) => ({
             id: p.registration.id,
             paymentStatus: p.registration.paymentStatus,
+            playerType: p.registration.playerType,
+            startingDay: p.registration.startingDay,
             user: {
               id: p.registration.user.id,
               email: p.registration.user.email,
@@ -2194,6 +2203,8 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       unassigned: unassignedRegistrations.map((r) => ({
         id: r.id,
         paymentStatus: r.paymentStatus,
+        playerType: r.playerType,
+        startingDay: r.startingDay,
         user: {
           id: r.user.id,
           email: r.user.email,

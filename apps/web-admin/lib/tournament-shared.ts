@@ -1,5 +1,6 @@
 import { Globe, Eye, Shield, type LucideIcon } from "lucide-react";
 import { formatWithCommas } from "./utils";
+import type { TournamentSponsor, TvSponsorSettings } from "./api/tournaments";
 
 export type TournamentStatus =
   | "DRAFT"
@@ -49,6 +50,8 @@ export type TournamentRow = {
   teeStartTime?: string | null;
   teeIntervalMinutes?: number;
   autoGrouping?: boolean;
+  sponsors?: TournamentSponsor[] | null;
+  tvSponsorSettings?: TvSponsorSettings | null;
 };
 
 export const STATUS_META: Record<
