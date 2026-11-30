@@ -735,11 +735,22 @@ export class RegistrationsService {
   }
 
   async invitePlayer(dto: InvitePlayerDto, inviter: any) {
-    const { tournamentId, email } = dto;
-    const normalizedEmail = (email || '').trim().toLowerCase();
+    const { tournamentId } = dto;
+    const rawEmail = (dto.email || '').trim().toLowerCase();
+    const rawPhone = (dto.phone || '').trim();
+    const phoneDigits = rawPhone.replace(/\D+/g, '');
+
+    if (!rawEmail && !rawPhone) {
+      throw new BadRequestException(
+        'Either an email address or phone number is required.',
+      );
+    }
+
+    const isSyntheticPhoneEmail = !rawEmail;
+    const lockIdentifier = rawEmail || phoneDigits || rawPhone;
 
     return this.withLock(
-      `invite:${tournamentId}:${normalizedEmail}`,
+      `invite:${tournamentId}:${lockIdentifier}`,
       async () => {
         const tournament = await this.prisma.tournament.findUnique({
           where: { id: tournamentId },
@@ -756,8 +767,32 @@ export class RegistrationsService {
           }
         }
 
-        let user = await this.prisma.user.findUnique({ where: { email } });
+        let user = rawEmail
+          ? await this.prisma.user.findUnique({ where: { email: rawEmail } })
+          : await this.prisma.user.findFirst({
+              where: {
+                phone: { equals: rawPhone, mode: 'insensitive' },
+              },
+            });
         const isNewUser = !user;
+
+        let effectiveEmail = rawEmail;
+        if (!effectiveEmail) {
+          if (user?.email) {
+            effectiveEmail = user.email;
+          } else {
+            const baseLocal = `player.${phoneDigits || require('crypto').randomBytes(4).toString('hex')}`;
+            let candidate = `${baseLocal}@phone.openclub.os`;
+            const collision = await this.prisma.user.findUnique({
+              where: { email: candidate },
+              select: { id: true },
+            });
+            if (collision) {
+              candidate = `${baseLocal}.${require('crypto').randomBytes(3).toString('hex')}@phone.openclub.os`;
+            }
+            effectiveEmail = candidate;
+          }
+        }
 
         if (user) {
           if (
@@ -827,7 +862,7 @@ export class RegistrationsService {
           );
           user = await this.prisma.user.create({
             data: {
-              email,
+              email: effectiveEmail,
               password: hashedPassword,
               role: 'PLAYER',
               status: 'PENDING',
@@ -1003,18 +1038,24 @@ export class RegistrationsService {
           }
         }
 
-        const isPendingUser = isNewUser || user.status === 'PENDING';
-        const inviteUrl = isPendingUser
-          ? `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invite?token=${inviteToken}&from=/tournaments/${tournamentId}/register`
-          : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/tournaments/${tournamentId}/register`;
+        if (!isSyntheticPhoneEmail) {
+          const isPendingUser = isNewUser || user.status === 'PENDING';
+          const inviteUrl = isPendingUser
+            ? `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invite?token=${inviteToken}&from=/tournaments/${tournamentId}/register`
+            : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/tournaments/${tournamentId}/register`;
 
-        await this.jobsService.queueEmail('TOURNAMENT_PLAYER_INVITE', email, {
-          tournamentName: tournament.name,
-          clubName: tournament.club?.name || 'Tournament Organizer',
-          inviteUrl,
-          isNewUser,
-          expiresIn: '10 minutes',
-        });
+          await this.jobsService.queueEmail(
+            'TOURNAMENT_PLAYER_INVITE',
+            effectiveEmail,
+            {
+              tournamentName: tournament.name,
+              clubName: tournament.club?.name || 'Tournament Organizer',
+              inviteUrl,
+              isNewUser,
+              expiresIn: '10 minutes',
+            },
+          );
+        }
 
         return registration;
       },

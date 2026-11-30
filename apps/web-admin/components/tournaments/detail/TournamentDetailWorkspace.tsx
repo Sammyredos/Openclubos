@@ -420,9 +420,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         inviteSuccessCallbackRef.current = null;
       } else {
         const errorReasons = failures.map((f, i) => {
-          const email = failedPlayers[i]?.email || "";
+          const contact = failedPlayers[i]?.email || failedPlayers[i]?.phone || "";
           const reason = f.reason instanceof Error ? f.reason.message : "Failed to send invitation";
-          return finalPlayers.length > 1 ? `${email}: ${reason}` : reason;
+          return finalPlayers.length > 1 ? `${contact}: ${reason}` : reason;
         });
 
         const distinctReasons = Array.from(new Set(errorReasons));
@@ -434,7 +434,11 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           toast.error(`Sent ${successes} invite(s). Failed ${failures.length}: ${combinedMessage}`, { id: toastId });
         }
         if (isEmailOnlyTab) {
-          setInviteEmails(failedPlayers.map((p) => p.email));
+          setInviteEmails(
+            failedPlayers
+              .map((p) => p.email)
+              .filter((e): e is string => Boolean(e))
+          );
         }
       }
 
@@ -2636,51 +2640,160 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Left Column - Sidebar Navigation */}
         <div className="w-full lg:w-[270px] shrink-0 lg:sticky lg:top-24">
-          <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
-              Tournament Menu
-            </p>
-            <div className="space-y-1.5">
-              {visibleTabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                const isShotgun = selectedTournament?.startType === "SHOTGUN";
-                const label = tab.id === "groupings"
-                  ? (isShotgun ? "Holes & Start Times" : "Flights & Tee Times")
-                  : tab.label;
-                const IconComponent = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
-                      isActive
-                        ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
-                        : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all duration-200",
-                        isActive
-                          ? "bg-[#009A60] text-white"
-                          : "bg-[#F1F5F9] text-[#94A3B8]"
-                      )}
-                    >
-                      <IconComponent className="w-4 h-4" />
-                    </div>
-                    <span
-                      className={cn(
-                        "text-[15px] leading-tight truncate",
-                        isActive ? "font-semibold text-[#009A60]" : "font-normal text-[#64748B]"
-                      )}
-                    >
-                      {label}
-                    </span>
-                  </button>
-                );
-              })}
+          <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs space-y-5">
+            {/* Roster & Entry Group */}
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-2.5">
+                Roster &amp; Entry
+              </p>
+              <div className="space-y-1.5">
+                {visibleTabs
+                  .filter((t) => ["players", "invite", "register", "waitlist"].includes(t.id))
+                  .sort((a, b) => {
+                    const order = ["players", "invite", "register", "waitlist"];
+                    return order.indexOf(a.id) - order.indexOf(b.id);
+                  })
+                  .map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    const IconComponent = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={cn(
+                          "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                          isActive
+                            ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all duration-200",
+                            isActive
+                              ? "bg-[#009A60] text-white"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
+                          )}
+                        >
+                          <IconComponent className="w-4 h-4" />
+                        </div>
+                        <span
+                          className={cn(
+                            "text-[15px] leading-tight truncate",
+                            isActive ? "font-semibold text-[#009A60]" : "font-normal text-[#64748B]"
+                          )}
+                        >
+                          {tab.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* Match Day Group */}
+            <div className="pt-4 border-t border-[#E1EFE5]">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-2.5">
+                Match Day
+              </p>
+              <div className="space-y-1.5">
+                {visibleTabs
+                  .filter((t) => t.id === "groupings")
+                  .map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    const isShotgun = selectedTournament?.startType === "SHOTGUN";
+                    const label = isShotgun ? "Holes & Start Times" : "Flights & Tee Times";
+                    const IconComponent = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={cn(
+                          "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                          isActive
+                            ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all duration-200",
+                            isActive
+                              ? "bg-[#009A60] text-white"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
+                          )}
+                        >
+                          <IconComponent className="w-4 h-4" />
+                        </div>
+                        <span
+                          className={cn(
+                            "text-[15px] leading-tight truncate",
+                            isActive ? "font-semibold text-[#009A60]" : "font-normal text-[#64748B]"
+                          )}
+                        >
+                          {label}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                {/* Direct Leaderboard Shortcut (opens in new tab) */}
+                <NextLink
+                  href={`${basePath}/leaderboard/${selectedTournament.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center gap-3.5 px-3.5 py-3 border border-transparent rounded-2xl transition-all duration-200 cursor-pointer text-left text-[#64748B] hover:bg-[#F8FBF9] no-underline hover:no-underline"
+                >
+                  <div className="w-7 h-7 shrink-0 rounded-lg bg-[#F1F5F9] text-[#94A3B8] flex items-center justify-center">
+                    <SolidTrophy className="w-4 h-4" />
+                  </div>
+                  <span className="text-[15px] leading-tight truncate font-normal text-[#64748B] flex-1">
+                    Leaderboard
+                  </span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                </NextLink>
+
+                {visibleTabs
+                  .filter((t) => t.id === "penalize")
+                  .map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    const IconComponent = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={cn(
+                          "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
+                          isActive
+                            ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
+                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all duration-200",
+                            isActive
+                              ? "bg-[#009A60] text-white"
+                              : "bg-[#F1F5F9] text-[#94A3B8]"
+                          )}
+                        >
+                          <IconComponent className="w-4 h-4" />
+                        </div>
+                        <span
+                          className={cn(
+                            "text-[15px] leading-tight truncate",
+                            isActive ? "font-semibold text-[#009A60]" : "font-normal text-[#64748B]"
+                          )}
+                        >
+                          {tab.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
           </div>
         </div>
@@ -3883,7 +3996,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                   const inviteCount = confirmInvitePlayers?.length || 0;
                   const firstInvitee = confirmInvitePlayers?.[0];
                   const firstInviteeLabel = firstInvitee
-                    ? `${firstInvitee.firstName || ""} ${firstInvitee.lastName || ""}`.trim() || firstInvitee.email
+                    ? `${firstInvitee.firstName || ""} ${firstInvitee.lastName || ""}`.trim() || firstInvitee.email || firstInvitee.phone || "Player"
                     : "";
                   const effectiveInviteDivision =
                     !day1DivisionSet.has(inviteDivision)

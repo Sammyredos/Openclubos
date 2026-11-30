@@ -6,8 +6,8 @@ export class InvitePlayerDto {
   tournamentId: string;
 
   @IsEmail()
-  @IsNotEmpty()
-  email: string;
+  @IsOptional()
+  email?: string;
 
   @IsString()
   @IsOptional()

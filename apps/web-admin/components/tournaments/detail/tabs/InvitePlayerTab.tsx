@@ -13,7 +13,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Award,
+  Ban,
 } from "lucide-react";
+import { LuxuryClubCrest } from "@/app/mobile-preview/_components/LuxuryClubCrest";
 import {
   TrophyIcon as SolidTrophy,
   FlagIcon as SolidFlag,
@@ -196,6 +198,9 @@ function pickColumn(row: Record<string, any>, aliases: string[]): string {
 export function InvitePlayerTab({ ctx }: { ctx: any }) {
   const {
     activeTab,
+    router,
+    pathname,
+    searchParams,
     selectedTournament,
     registrationsAll,
     inviteEmails,
@@ -209,7 +214,17 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     handleOpenInviteConfirm,
   } = ctx;
 
-  const [subTab, setSubTab] = useState<InviteSubTab>("manual");
+  const subParam = searchParams?.get("sub");
+  const subTab: InviteSubTab =
+    subParam === "mail" || subParam === "import" || subParam === "manual"
+      ? subParam
+      : "manual";
+
+  const setSubTab = (nextSub: InviteSubTab) => {
+    if (router && pathname) {
+      router.replace(`${pathname}?tab=invite&sub=${nextSub}`, { scroll: false });
+    }
+  };
 
   // Available divisions for this tournament
   const availableDivisions = useMemo(() => {
@@ -242,14 +257,34 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
   }, []);
 
   const courseOptions = useMemo(() => {
-    const names = Array.from(
-      new Set(
-        coursesList
-          .map((c) => String(c.name || "").trim())
-          .filter(Boolean)
-      )
-    ).sort((a, b) => a.localeCompare(b));
-    return names.map((name) => ({ value: name, label: name }));
+    const byName = new Map<string, Course>();
+    for (const c of coursesList) {
+      const name = String(c.name || "").trim();
+      if (name && !byName.has(name.toLowerCase())) {
+        byName.set(name.toLowerCase(), c);
+      }
+    }
+    const sortedCourses = Array.from(byName.values()).sort((a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""))
+    );
+    return [
+      {
+        value: "__NONE__",
+        label: "None",
+        sublabel: "No home golf club",
+        icon: Ban,
+      },
+      ...sortedCourses.map((c) => {
+        const logo = (c as any).coverImage || (c as any).club?.logo || undefined;
+        const loc = [c.city, c.state].filter(Boolean).join(", ");
+        return {
+          value: c.name.trim(),
+          label: c.name.trim(),
+          ...(loc ? { sublabel: loc } : {}),
+          ...(logo ? { image: logo } : { icon: LuxuryClubCrest }),
+        };
+      }),
+    ];
   }, [coursesList]);
 
   // Existing tournament registrations lookup sets (Email, Phone, Full Name)
@@ -375,11 +410,13 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           const fullNorm = normalizeFullName(fn, ln);
 
           let error: string | undefined;
-          if (!em || !EMAIL_REGEX.test(em)) {
-            error = "Valid email required";
-          } else if (existingRosterSets.emails.has(em)) {
+          if (!em && !ph) {
+            error = "Email or phone required";
+          } else if (em && !EMAIL_REGEX.test(em)) {
+            error = "Invalid email format";
+          } else if (em && existingRosterSets.emails.has(em)) {
             error = "Email already registered";
-          } else if (seenEmails.has(em)) {
+          } else if (em && seenEmails.has(em)) {
             error = "Duplicate email in file";
           } else if (!fn) {
             error = "First name missing";
@@ -403,7 +440,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             rowIndex: idx + 2,
             firstName: fn || undefined,
             lastName: ln || undefined,
-            email: em,
+            email: em || undefined,
             phone: ph || undefined,
             handicap: hcpNum,
             homeClub: club || undefined,
@@ -460,16 +497,21 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
 
     if (!fn) errs.firstName = "First name is required.";
     if (!ln) errs.surname = "Surname is required.";
-    if (!em || !EMAIL_REGEX.test(em)) {
-      errs.email = "Please enter a valid email address.";
-    } else if (existingRosterSets.emails.has(em)) {
-      errs.email = "This email is already registered in this tournament.";
-    }
 
-    if (!ph) {
-      errs.phone = "Phone number is required.";
-    } else if (phDigits.length >= 7 && existingRosterSets.phones.has(phDigits)) {
-      errs.phone = "This phone number is already registered in this tournament.";
+    if (!em && !ph) {
+      errs.email = "Enter an email address or phone number.";
+      errs.phone = "Enter an email address or phone number.";
+    } else {
+      if (em) {
+        if (!EMAIL_REGEX.test(em)) {
+          errs.email = "Please enter a valid email address.";
+        } else if (existingRosterSets.emails.has(em)) {
+          errs.email = "This email is already registered in this tournament.";
+        }
+      }
+      if (ph && phDigits.length >= 7 && existingRosterSets.phones.has(phDigits)) {
+        errs.phone = "This phone number is already registered in this tournament.";
+      }
     }
 
     if (fn && ln && existingRosterSets.names.has(fullNorm)) {
@@ -477,11 +519,15 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     }
 
     if (!selectedDivision) {
-      errs.division = "Please select a division.";
+      errs.division = "Player division is required.";
     }
 
-    if (!isProDivision && handicapInput.trim() !== "" && parsedManualHandicap === null) {
-      errs.handicap = "Handicap must be between 0 and 54.";
+    if (!isProDivision) {
+      if (handicapInput.trim() === "") {
+        errs.handicap = "Handicap is required.";
+      } else if (parsedManualHandicap === null) {
+        errs.handicap = "Handicap must be between 0 and 54.";
+      }
     }
 
     setManualErrors(errs);
@@ -490,10 +536,11 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     const player: InvitePlayerInput = {
       firstName: fn,
       lastName: ln,
-      email: em,
-      phone: ph,
-      handicap: isProDivision ? 0 : (parsedManualHandicap ?? 0),
-      homeClub: homeClub.trim() || undefined,
+      ...(em ? { email: em } : {}),
+      ...(ph ? { phone: ph } : {}),
+      handicap: isProDivision ? 0 : (parsedManualHandicap as number),
+      homeClub:
+        homeClub && homeClub !== "__NONE__" ? homeClub.trim() : undefined,
       gender,
       classification: isProDivision ? "PROFESSIONAL" : "AMATEUR",
       playerType: selectedDivision,
@@ -706,7 +753,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                   Bulk Import Players from Excel / CSV
                 </p>
                 <p className="text-[13px] text-[#64748B] mt-0.5">
-                  Required columns: <strong className="font-medium text-[#0F172A]">First Name, Surname, Email</strong>. Optional: Phone Number, Handicap, Home Club, Gender.
+                  Required columns: <strong className="font-medium text-[#0F172A]">First Name, Surname, Email or Phone Number</strong>. Optional: Handicap, Home Club, Gender.
                 </p>
               </div>
             </div>
@@ -827,7 +874,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                             <p className="text-[14px] font-medium text-[#0F172A]">
                               {`${row.firstName || ""} ${row.lastName || ""}`.trim() || "—"}
                             </p>
-                            <p className="text-[12px] text-[#94A3B8]">{row.email || "Missing email"}</p>
+                            <p className="text-[12px] text-[#94A3B8]">{row.email || "No email provided"}</p>
                           </td>
                           <td className="px-4 py-3 text-[13px] text-[#475569]">
                             {row.phone || "—"}
@@ -888,14 +935,15 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         </div>
       )}
 
-      {/* TAB 3: MANUAL PLAYER ENTRY (Exact TopNav h-10 control styling, no box shadow, no queue) */}
+      {/* TAB 3: MANUAL PLAYER ENTRY (Exact TopNav h-10 control styling, full-bleed #FAFCFB footer) */}
       {subTab === "manual" && (
-        <form onSubmit={handleSubmitManualEntry} className="p-5 sm:p-6 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <form onSubmit={handleSubmitManualEntry}>
+          <div className="p-5 sm:p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* First Name */}
             <div>
               <label htmlFor="manual-first-name" className={CONTROL_LABEL_CLASS}>
-                First Name
+                First Name <span className="text-rose-500">*</span>
               </label>
               <input
                 id="manual-first-name"
@@ -920,7 +968,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             {/* Surname */}
             <div>
               <label htmlFor="manual-surname" className={CONTROL_LABEL_CLASS}>
-                Surname
+                Surname <span className="text-rose-500">*</span>
               </label>
               <input
                 id="manual-surname"
@@ -943,9 +991,17 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
 
             {/* Email */}
             <div>
-              <label htmlFor="manual-email" className={CONTROL_LABEL_CLASS}>
-                Email Address
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label
+                  htmlFor="manual-email"
+                  className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]"
+                >
+                  Email Address
+                </label>
+                <span className="text-[11px] font-normal text-[#94A3B8]">
+                  Email or phone required
+                </span>
+              </div>
               <input
                 id="manual-email"
                 type="email"
@@ -953,6 +1009,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                 onChange={(e) => {
                   setManualEmail(e.target.value);
                   clearFieldError("email");
+                  clearFieldError("phone");
                 }}
                 disabled={isConcluded || isSubmittingInvite}
                 placeholder="golfer@example.com"
@@ -967,9 +1024,17 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
 
             {/* Phone Number */}
             <div>
-              <label htmlFor="manual-phone" className={CONTROL_LABEL_CLASS}>
-                Phone Number
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label
+                  htmlFor="manual-phone"
+                  className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]"
+                >
+                  Phone Number
+                </label>
+                <span className="text-[11px] font-normal text-[#94A3B8]">
+                  Email or phone required
+                </span>
+              </div>
               <input
                 id="manual-phone"
                 type="tel"
@@ -977,6 +1042,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                 onChange={(e) => {
                   setPhone(e.target.value);
                   clearFieldError("phone");
+                  clearFieldError("email");
                 }}
                 disabled={isConcluded || isSubmittingInvite}
                 placeholder="+234 801 234 5678"
@@ -989,10 +1055,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* Player Division Selector (Consistent Segmented Tab UI) */}
-            <div className="md:col-span-2">
+            {/* Player Division Selector (Left) + Gender (Right) side by side */}
+            <div>
               <label className={CONTROL_LABEL_CLASS}>
-                Player Division
+                Player Division <span className="text-rose-500">*</span>
               </label>
               <div className="inline-flex flex-wrap p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] max-w-full">
                 {availableDivisions.map((div) => {
@@ -1030,6 +1096,41 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
               )}
             </div>
 
+            {/* Gender with Icons — right beside Player Division */}
+            <div>
+              <label className={CONTROL_LABEL_CLASS}>Gender</label>
+              <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
+                <button
+                  type="button"
+                  disabled={isConcluded || isSubmittingInvite}
+                  onClick={() => setGender("MALE")}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed",
+                    gender === "MALE"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
+                  )}
+                >
+                  <MaleIcon className="w-4 h-4 shrink-0" />
+                  <span>Male</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isConcluded || isSubmittingInvite}
+                  onClick={() => setGender("FEMALE")}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed",
+                    gender === "FEMALE"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
+                  )}
+                >
+                  <FemaleIcon className="w-4 h-4 shrink-0" />
+                  <span>Female</span>
+                </button>
+              </div>
+            </div>
+
             {/* Handicap + Live Classification Badge (hidden when Professional is selected since Pros are automatically Scratch 0.0) */}
             {!isProDivision && (
               <div>
@@ -1038,7 +1139,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                     htmlFor="manual-handicap"
                     className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]"
                   >
-                    Handicap (0.0 – 54.0)
+                    Handicap (0.0 – 54.0) <span className="text-rose-500">*</span>
                   </label>
                   <span
                     className={cn(
@@ -1073,62 +1174,28 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
               </div>
             )}
 
-            {/* Home Club — Dropdown List of Golf Courses */}
+            {/* Home Golf Club — Dropdown List of Golf Courses with Logos + None Option */}
             <div>
-              <label className={CONTROL_LABEL_CLASS}>Home Club</label>
+              <label className={CONTROL_LABEL_CLASS}>Home Golf Club</label>
               <SearchableSelect
                 value={homeClub}
                 onValueChange={(v) => setHomeClub(v)}
                 options={courseOptions}
-                placeholder="Select golf course..."
+                placeholder="Select home golf club..."
                 disabled={isConcluded || isSubmittingInvite}
                 className="w-full"
                 triggerClassName="w-full h-10 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] px-3.5 text-[15px] font-normal text-[#334155] focus:ring-[3px] focus:ring-[#12A862]/25"
               />
             </div>
-
-            {/* Gender with Icons — sits side-by-side with Home Club when Professional (no Handicap) is selected */}
-            <div>
-              <label className={CONTROL_LABEL_CLASS}>Gender</label>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={isConcluded || isSubmittingInvite}
-                  onClick={() => setGender("MALE")}
-                  className={cn(
-                    "h-10 rounded-xl border text-[15px] transition-all cursor-pointer inline-flex items-center justify-center gap-2",
-                    gender === "MALE"
-                      ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
-                      : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] hover:bg-[#EDF2EF] font-normal"
-                  )}
-                >
-                  <MaleIcon className="w-4 h-4 shrink-0" />
-                  <span>Male</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isConcluded || isSubmittingInvite}
-                  onClick={() => setGender("FEMALE")}
-                  className={cn(
-                    "h-10 rounded-xl border text-[15px] transition-all cursor-pointer inline-flex items-center justify-center gap-2",
-                    gender === "FEMALE"
-                      ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
-                      : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] hover:bg-[#EDF2EF] font-normal"
-                  )}
-                >
-                  <FemaleIcon className="w-4 h-4 shrink-0" />
-                  <span>Female</span>
-                </button>
-              </div>
             </div>
           </div>
 
-          {/* Action Row */}
-          <div className="pt-4 border-t border-[#E1EFE5] flex items-center justify-end">
+          {/* Full-Bleed Footer Bar (consistent with Registered Players tab) */}
+          <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex items-center justify-end gap-4 font-sans">
             <button
               type="submit"
               disabled={isConcluded || isSubmittingInvite}
-              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] active:scale-[0.98] text-white text-[14px] font-medium transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] active:scale-[0.98] text-white text-[14px] font-medium transition-all cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               <span>Add Player</span>

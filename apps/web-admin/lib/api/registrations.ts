@@ -49,7 +49,7 @@ function getAuthHeaders(extra?: HeadersInit): Record<string, string> {
 }
 
 export interface InvitePlayerInput {
-  email: string;
+  email?: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
