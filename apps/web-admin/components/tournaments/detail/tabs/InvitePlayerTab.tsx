@@ -1,152 +1,204 @@
 "use client";
 
-import { useDebounce } from "@/hooks/use-debounce";
-import React, { useState, useEffect, Suspense, useMemo } from "react";
-import { PenalizeActionDropdown } from "@/components/penalize-action-dropdown";
-import { motion, AnimatePresence } from "framer-motion";
-import NextLink from "next/link";
-import { useRouter, useParams, useSearchParams, usePathname } from "next/navigation";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Papa from "papaparse";
 import {
-  Trophy,
-  Users,
-  UserPlus,
-  Calendar,
-  Wallet,
-  Search,
-  Plus,
-  Download,
-  Filter,
-  Eye,
-  Edit2,
-  MoreHorizontal,
-  ArrowUpRight,
-  Ban,
-  CheckCircle2,
-  Trash2,
-  AlertTriangle,
-  UserCog,
-  Link,
-  Globe,
-  Lock,
-  Shield,
-  Check,
-  Eraser,
-  RotateCcw,
-  UserMinus,
-  Clock,
-  X,
-  ArrowLeft,
-  Loader2,
-  Flag,
-  Route,
-  Activity,
-  Award,
-  Sparkles,
-  RefreshCcw,
-  Home,
-  Send,
-  ChevronDown,
   Mail,
-  ArrowUpDown,
-  Layers,
-  Info,
-  ArrowRight,
-  MapPin,
-  ChevronRight,
-  Shuffle,
-  SlidersHorizontal,
-  ArrowUp,
-  ArrowDown,
-  Settings2,
-  MonitorPlay,
-  Banknote,
-  Landmark,
-  MessageCircle,
-  Copy,
-  Phone,
+  Plus,
+  UserPlus,
+  Trash2,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  AlertCircle,
+  CheckCircle2,
+  Award,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input, SearchableSelect } from "@/components/ui/input";
-import { FilterSelect } from "@/components/ui/filter-select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatWithCommas, subscribeAdminEvents, broadcastAdminEvent, getGolfCategory, formatTeeTime, formatTitleCase, formatDateRange, formatTournamentFee, formatRegistrationCode, formatPlayerName, GOLF_DIVISIONS, normalizeTournamentDivisions } from "@/lib/utils";
-import { Pagination } from "@/components/ui/pagination";
-import { Label } from "@/components/ui/label";
-import { Modal } from "@/components/ui/modal";
-import { ActionModal } from "@/components/ui/action-modal";
-import { ApplyCutModal } from "@/components/tournaments/ApplyCutModal";
 import {
+  TrophyIcon as SolidTrophy,
   FlagIcon as SolidFlag,
-  MapPinIcon as SolidMapPin,
-  CalendarDaysIcon as SolidCalendar,
-  GlobeAltIcon as SolidGlobe,
-  PaperAirplaneIcon as SolidSend,
-  ArrowDownTrayIcon as SolidDownload,
-  LinkIcon as SolidLink,
-  ClockIcon as SolidClock,
-  UserPlusIcon as SolidUserPlus,
-  LockClosedIcon as SolidLock,
-  UsersIcon as SolidUsers,
-  SparklesIcon as SolidSparkles,
-  ArrowPathIcon as SolidRefresh,
+  StarIcon as SolidStar,
   ShieldCheckIcon as SolidShieldCheck,
-  ExclamationTriangleIcon as SolidExclamationTriangle,
+  SparklesIcon as SolidSparkles,
+  UserPlusIcon as SolidUserPlus,
+  UsersIcon as SolidUsers,
 } from "@heroicons/react/24/solid";
-import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PlayerActionDropdown } from "@/components/player-action-dropdown";
-import { HandicapIneligibleModal } from "@/components/handicap-ineligible-modal";
-import { AutoTeeRuleModal } from "@/components/tournaments/auto-tee-rule-modal";
+import { Button } from "@/components/ui/button";
+import { SearchableSelect } from "@/components/ui/input";
 import {
-  cancelTournament,
-  deleteTournament,
-  getTournament,
-  updateTournament,
-  getGroupings,
-  generateGroupings,
-  movePlayerInGroupings,
-  updateGroupingTime,
-  clearGroupings,
-  publishGroupingsEmail,
-  publishGroupingsWhatsApp,
-  applyCut,
-  type GroupingData,
-  type GroupingItem,
-  type GroupingPlayer,
-} from "@/lib/api/tournaments";
-import { getTournamentScores } from "@/lib/api/scores";
-import { getAdminUsers } from "@/lib/api/members";
-import { getCourse, type Course } from "@/lib/api/courses";
-import { getClub, type Club } from "@/lib/api/clubs";
-import {
-  addRegistrationStrokes,
-  clearRegistrationStrokes,
-  getRegistrations,
-  updateRegistrationStatus,
-  deleteRegistration,
-  confirmRegistrationPayment,
-  type RegistrationListItem,
-} from "@/lib/api/registrations";
+  cn,
+  getGolfCategory,
+  GOLF_DIVISIONS,
+  normalizeTournamentDivisions,
+} from "@/lib/utils";
+import type { InvitePlayerInput } from "@/lib/api/registrations";
+import { getCourses, type Course } from "@/lib/api/courses";
 import { toast } from "sonner";
-import { FloatingMenu } from "@/components/ui/floating-menu";
 
-import {
-  type TournamentStatus,
-  type TournamentRow,
-  STATUS_META,
-  VISIBILITY_META,
-  formatPlayers,
-  formatNaira,
-  fullName,
-} from "@/lib/tournament-shared";
+type InviteSubTab = "mail" | "import" | "manual";
 
+interface ParsedImportRow extends InvitePlayerInput {
+  rowIndex: number;
+  error?: string;
+}
+
+interface ManualFieldErrors {
+  firstName?: string;
+  surname?: string;
+  email?: string;
+  phone?: string;
+  division?: string;
+  handicap?: string;
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Exact TopNav "Search anything here..." control height (h-10), typography, and bg — no box shadow
+const CONTROL_INPUT_CLASS =
+  "w-full h-10 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] px-3.5 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-[#F5F7F6] focus:border-[#E8ECEA] focus:ring-[3px] focus:ring-[#12A862]/25 disabled:opacity-50 disabled:cursor-not-allowed";
+
+const CONTROL_LABEL_CLASS =
+  "block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2";
+
+function normalizePhoneDigits(phone?: string | null): string {
+  return String(phone || "").replace(/\D+/g, "");
+}
+
+function normalizeFullName(first?: string | null, last?: string | null): string {
+  return `${String(first || "").trim()} ${String(last || "").trim()}`
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function MaleIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <circle cx="10" cy="14" r="5" />
+      <path d="M19 5l-5.4 5.4" />
+      <path d="M15 5h4v4" />
+    </svg>
+  );
+}
+
+function FemaleIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <circle cx="12" cy="9" r="5" />
+      <path d="M12 14v7" />
+      <path d="M9 18h6" />
+    </svg>
+  );
+}
+
+function renderDivisionIcon(div: string) {
+  switch (div) {
+    case "Professional":
+      return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
+    case "Amateur":
+      return <SolidFlag className="w-3.5 h-3.5 shrink-0" />;
+    case "Seniors":
+      return <SolidStar className="w-3.5 h-3.5 shrink-0" />;
+    case "Veteran":
+      return <SolidShieldCheck className="w-3.5 h-3.5 shrink-0" />;
+    case "Juniors":
+      return <SolidSparkles className="w-3.5 h-3.5 shrink-0" />;
+    case "Guest":
+      return <SolidUserPlus className="w-3.5 h-3.5 shrink-0" />;
+    default:
+      return <SolidUsers className="w-3.5 h-3.5 shrink-0" />;
+  }
+}
+
+function getClassificationBadgeMeta(
+  handicapVal: number | null,
+  isPro: boolean
+): { label: string; className: string } {
+  if (isPro) {
+    return {
+      label: "Professional",
+      className: "bg-[#0F172A] text-white border-[#0F172A]",
+    };
+  }
+  if (handicapVal === null || Number.isNaN(handicapVal)) {
+    return {
+      label: "Amateur",
+      className: "bg-[#E8F5ED] text-[#009A60] border-[#E1EFE5]",
+    };
+  }
+  const cat = getGolfCategory(handicapVal);
+  if (handicapVal === 0) {
+    return {
+      label: "Scratch · Category 1",
+      className: "bg-[#E8F5ED] text-[#009A60] border-emerald-200",
+    };
+  }
+  if (cat === "Category 1") {
+    return {
+      label: "Category 1 (0–5)",
+      className: "bg-[#E8F5ED] text-[#009A60] border-emerald-200",
+    };
+  }
+  if (cat === "Category 2") {
+    return {
+      label: "Category 2 (6–12)",
+      className: "bg-sky-50 text-sky-700 border-sky-200",
+    };
+  }
+  if (cat === "Category 3") {
+    return {
+      label: "Category 3 (13–20)",
+      className: "bg-amber-50 text-amber-700 border-amber-200",
+    };
+  }
+  if (cat === "Category 4") {
+    return {
+      label: "Category 4 (21–28)",
+      className: "bg-purple-50 text-purple-700 border-purple-200",
+    };
+  }
+  return {
+    label: "Category 5/6 (29+)",
+    className: "bg-slate-100 text-slate-700 border-slate-200",
+  };
+}
+
+function normalizeHeaderKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function pickColumn(row: Record<string, any>, aliases: string[]): string {
+  for (const [rawKey, val] of Object.entries(row)) {
+    const norm = normalizeHeaderKey(rawKey);
+    if (aliases.includes(norm) && val !== undefined && val !== null) {
+      return String(val).trim();
+    }
+  }
+  return "";
+}
 
 export function InvitePlayerTab({ ctx }: { ctx: any }) {
   const {
     activeTab,
     selectedTournament,
+    registrationsAll,
     inviteEmails,
-    setInviteEmails,
     emailInput,
     setEmailInput,
     isSubmittingInvite,
@@ -155,154 +207,935 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     addEmails,
     removeEmail,
     handleOpenInviteConfirm,
-    handleSendInvite
   } = ctx;
 
+  const [subTab, setSubTab] = useState<InviteSubTab>("manual");
+
+  // Available divisions for this tournament
+  const availableDivisions = useMemo(() => {
+    const normalized = normalizeTournamentDivisions(selectedTournament?.divisions);
+    const knownOrder = GOLF_DIVISIONS as readonly string[];
+    const list = normalized.length > 0 ? [...normalized] : [...GOLF_DIVISIONS];
+    list.sort((a, b) => {
+      const ia = knownOrder.indexOf(a);
+      const ib = knownOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    return list;
+  }, [selectedTournament?.divisions]);
+
+  // Golf courses list for Home Club dropdown
+  const [coursesList, setCoursesList] = useState<Course[]>([]);
+  useEffect(() => {
+    let active = true;
+    getCourses()
+      .then((list) => {
+        if (active && Array.isArray(list)) setCoursesList(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const courseOptions = useMemo(() => {
+    const names = Array.from(
+      new Set(
+        coursesList
+          .map((c) => String(c.name || "").trim())
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b));
+    return names.map((name) => ({ value: name, label: name }));
+  }, [coursesList]);
+
+  // Existing tournament registrations lookup sets (Email, Phone, Full Name)
+  const existingRosterSets = useMemo(() => {
+    const emails = new Set<string>();
+    const phones = new Set<string>();
+    const names = new Set<string>();
+    const list = Array.isArray(registrationsAll) ? registrationsAll : [];
+    for (const r of list) {
+      if (r?.status === "REJECTED") continue;
+      const u = r?.user;
+      if (!u) continue;
+      if (u.email) emails.add(String(u.email).trim().toLowerCase());
+      const digits = normalizePhoneDigits(u.phone);
+      if (digits.length >= 7) phones.add(digits);
+      const full = normalizeFullName(u.firstName, u.lastName);
+      if (full && u.firstName && u.lastName) names.add(full);
+    }
+    return { emails, phones, names };
+  }, [registrationsAll]);
+
+  // Tab 2: CSV / Excel Import state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importedRows, setImportedRows] = useState<ParsedImportRow[]>([]);
+
+  // Tab 3: Manual Player Entry state
+  const [firstName, setFirstName] = useState("");
+  const [surname, setSurname] = useState("");
+  const [manualEmail, setManualEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [selectedDivision, setSelectedDivision] = useState<string>("");
+  const [handicapInput, setHandicapInput] = useState("");
+  const [homeClub, setHomeClub] = useState("");
+  const [gender, setGender] = useState<"MALE" | "FEMALE">("MALE");
+  const [manualErrors, setManualErrors] = useState<ManualFieldErrors>({});
+
+  // Default selectedDivision to the first available tournament division
+  useEffect(() => {
+    if (
+      availableDivisions.length > 0 &&
+      (!selectedDivision || !availableDivisions.includes(selectedDivision))
+    ) {
+      setSelectedDivision(availableDivisions[0]);
+    }
+  }, [availableDivisions, selectedDivision]);
+
+  const isProDivision = selectedDivision === "Professional";
+
+  const parsedManualHandicap = useMemo(() => {
+    if (handicapInput.trim() === "") return null;
+    const n = Number(handicapInput);
+    return Number.isFinite(n) && n >= 0 && n <= 54 ? n : null;
+  }, [handicapInput]);
+
+  const manualClassificationBadge = useMemo(
+    () => getClassificationBadgeMeta(parsedManualHandicap, isProDivision),
+    [parsedManualHandicap, isProDivision]
+  );
+
+  const validImportRows = useMemo(
+    () => importedRows.filter((r) => !r.error),
+    [importedRows]
+  );
+
+  if (activeTab !== "invite" || !selectedTournament) return null;
+
+  const isConcluded =
+    selectedTournament.statusKey === "CANCELLED" ||
+    selectedTournament.statusKey === "COMPLETED" ||
+    (selectedTournament as any).status === "COMPLETED" ||
+    (selectedTournament as any).status === "CANCELLED";
+
+  const handleDownloadTemplate = () => {
+    const csvContent = [
+      "First Name,Surname,Email,Phone Number,Handicap,Home Club,Gender",
+      "Chidi,Okafor,chidi.okafor@example.com,+2348012345678,10.4,Ikoyi Club 1938,Male",
+      "Amina,Bello,amina.bello@example.com,+2348098765432,16.2,IBB Golf Club,Female",
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "openclubos_player_import_template.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("CSV template downloaded");
+  };
+
+  const handleCsvFileSelected = (file: File | undefined) => {
+    if (!file) return;
+    if (!/\.(csv|tsv|txt)$/i.test(file.name)) {
+      toast.error("Please upload a .csv file (in Excel, use Save As → CSV UTF-8).");
+      return;
+    }
+    setImportFileName(file.name);
+    Papa.parse<Record<string, any>>(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const seenEmails = new Set<string>();
+        const seenPhones = new Set<string>();
+        const seenNames = new Set<string>();
+
+        const parsed: ParsedImportRow[] = (results.data || []).map((rawRow, idx) => {
+          const fn = pickColumn(rawRow, ["firstname", "first", "givenname"]);
+          const ln = pickColumn(rawRow, ["surname", "lastname", "last", "familyname"]);
+          const em = pickColumn(rawRow, ["email", "emailaddress", "mail"]).toLowerCase();
+          const ph = pickColumn(rawRow, ["phonenumber", "phone", "mobile", "tel"]);
+          const hcpStr = pickColumn(rawRow, ["handicap", "hcp", "handicapindex"]);
+          const club = pickColumn(rawRow, ["homeclub", "club", "clubname", "golfclub"]);
+          const genRaw = pickColumn(rawRow, ["gender", "sex"]);
+
+          const hcpNum = hcpStr !== "" && !Number.isNaN(Number(hcpStr)) ? Number(hcpStr) : undefined;
+          const genNorm: "MALE" | "FEMALE" | undefined = /^f/i.test(genRaw)
+            ? "FEMALE"
+            : /^m/i.test(genRaw)
+              ? "MALE"
+              : undefined;
+          const phDigits = normalizePhoneDigits(ph);
+          const fullNorm = normalizeFullName(fn, ln);
+
+          let error: string | undefined;
+          if (!em || !EMAIL_REGEX.test(em)) {
+            error = "Valid email required";
+          } else if (existingRosterSets.emails.has(em)) {
+            error = "Email already registered";
+          } else if (seenEmails.has(em)) {
+            error = "Duplicate email in file";
+          } else if (!fn) {
+            error = "First name missing";
+          } else if (fullNorm && fn && ln && existingRosterSets.names.has(fullNorm)) {
+            error = "Name already registered";
+          } else if (fullNorm && fn && ln && seenNames.has(fullNorm)) {
+            error = "Duplicate name in file";
+          } else if (phDigits.length >= 7 && existingRosterSets.phones.has(phDigits)) {
+            error = "Phone already registered";
+          } else if (phDigits.length >= 7 && seenPhones.has(phDigits)) {
+            error = "Duplicate phone in file";
+          } else if (hcpNum !== undefined && (hcpNum < 0 || hcpNum > 54)) {
+            error = "Handicap must be 0–54";
+          }
+
+          if (em) seenEmails.add(em);
+          if (phDigits.length >= 7) seenPhones.add(phDigits);
+          if (fullNorm && fn && ln) seenNames.add(fullNorm);
+
+          return {
+            rowIndex: idx + 2,
+            firstName: fn || undefined,
+            lastName: ln || undefined,
+            email: em,
+            phone: ph || undefined,
+            handicap: hcpNum,
+            homeClub: club || undefined,
+            gender: genNorm,
+            classification: "AMATEUR",
+            error,
+          };
+        });
+
+        setImportedRows(parsed);
+        const validCount = parsed.filter((r) => !r.error).length;
+        if (parsed.length === 0) {
+          toast.error("No player rows found in that file.");
+        } else {
+          toast.success(`Parsed ${parsed.length} row(s): ${validCount} ready to invite`);
+        }
+      },
+      error: () => {
+        toast.error("Failed to parse CSV file. Please check the file format.");
+      },
+    });
+  };
+
+  const clearFieldError = (field: keyof ManualFieldErrors) => {
+    setManualErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const resetManualForm = () => {
+    setFirstName("");
+    setSurname("");
+    setManualEmail("");
+    setPhone("");
+    setSelectedDivision(availableDivisions[0] || "");
+    setHandicapInput("");
+    setHomeClub("");
+    setGender("MALE");
+    setManualErrors({});
+  };
+
+  const handleSubmitManualEntry = (e: React.FormEvent) => {
+    e.preventDefault();
+    const fn = firstName.trim();
+    const ln = surname.trim();
+    const em = manualEmail.trim().toLowerCase();
+    const ph = phone.trim();
+    const phDigits = normalizePhoneDigits(ph);
+    const fullNorm = normalizeFullName(fn, ln);
+    const errs: ManualFieldErrors = {};
+
+    if (!fn) errs.firstName = "First name is required.";
+    if (!ln) errs.surname = "Surname is required.";
+    if (!em || !EMAIL_REGEX.test(em)) {
+      errs.email = "Please enter a valid email address.";
+    } else if (existingRosterSets.emails.has(em)) {
+      errs.email = "This email is already registered in this tournament.";
+    }
+
+    if (!ph) {
+      errs.phone = "Phone number is required.";
+    } else if (phDigits.length >= 7 && existingRosterSets.phones.has(phDigits)) {
+      errs.phone = "This phone number is already registered in this tournament.";
+    }
+
+    if (fn && ln && existingRosterSets.names.has(fullNorm)) {
+      errs.surname = "A player with this full name is already registered in this tournament.";
+    }
+
+    if (!selectedDivision) {
+      errs.division = "Please select a division.";
+    }
+
+    if (!isProDivision && handicapInput.trim() !== "" && parsedManualHandicap === null) {
+      errs.handicap = "Handicap must be between 0 and 54.";
+    }
+
+    setManualErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    const player: InvitePlayerInput = {
+      firstName: fn,
+      lastName: ln,
+      email: em,
+      phone: ph,
+      handicap: isProDivision ? 0 : (parsedManualHandicap ?? 0),
+      homeClub: homeClub.trim() || undefined,
+      gender,
+      classification: isProDivision ? "PROFESSIONAL" : "AMATEUR",
+      playerType: selectedDivision,
+    };
+
+    handleOpenInviteConfirm([player], () => {
+      resetManualForm();
+    });
+  };
+
   return (
-    <>
-          {activeTab === "invite" && selectedTournament && (() => {
-            const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
-            return (
-              <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-[16px] font-semibold text-[#0F172A]">Invite Players</h2>
-                    <p className="text-[14px] font-normal text-[#64748B] mt-0.5">Send direct email invitations with unique registration links for this tournament.</p>
-                  </div>
+    <div className="bg-white rounded-3xl border border-[#E1EFE5] overflow-hidden">
+      {/* Header */}
+      <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-[16px] font-semibold text-[#0F172A]">Add &amp; Invite</h2>
+          <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
+            Invite via email, bulk import from Excel/CSV, or enter player details manually.
+          </p>
+        </div>
+      </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Queue:</span>
-                    <span className="px-3.5 py-1.5 rounded-xl text-[12px] font-semibold bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]">
-                      {inviteEmails.length} Email{inviteEmails.length === 1 ? "" : "s"} Added
+      {/* Sub-Tabs Strip — exact Flights & Tee Times tab typography & UI */}
+      <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+          <button
+            type="button"
+            onClick={() => setSubTab("manual")}
+            className={cn(
+              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              subTab === "manual"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                : "text-[#475569] font-medium hover:text-[#0F172A]"
+            )}
+          >
+            <span>Manual Player Entry</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab("mail")}
+            className={cn(
+              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              subTab === "mail"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                : "text-[#475569] font-medium hover:text-[#0F172A]"
+            )}
+          >
+            <span>Invite via Mail</span>
+            <span
+              className={cn(
+                "text-[11px] px-1.5 py-0.5 rounded-full font-medium",
+                subTab === "mail" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+              )}
+            >
+              {inviteEmails.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab("import")}
+            className={cn(
+              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              subTab === "import"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                : "text-[#475569] font-medium hover:text-[#0F172A]"
+            )}
+          >
+            <span>Import Excel / CSV</span>
+            <span
+              className={cn(
+                "text-[11px] px-1.5 py-0.5 rounded-full font-medium",
+                subTab === "import" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
+              )}
+            >
+              {validImportRows.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* TAB 1: INVITE VIA MAIL */}
+      {subTab === "mail" && (
+        <>
+          <div className="p-4 sm:p-5 bg-white border-b border-[#E1EFE5]">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  placeholder={
+                    isConcluded
+                      ? "Invitations closed for concluded tournament"
+                      : "Enter player email and press Enter or comma..."
+                  }
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  onKeyDown={handleEmailKeyDown}
+                  onPaste={handleEmailPaste}
+                  disabled={isSubmittingInvite || isConcluded}
+                  className="w-full pl-10 pr-4 h-10 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:outline-none focus:bg-[#F5F7F6] focus:border-[#E8ECEA] focus:ring-[3px] focus:ring-[#12A862]/25 transition-all disabled:cursor-not-allowed"
+                />
+              </div>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (emailInput.trim()) addEmails(emailInput);
+                }}
+                disabled={!emailInput.trim() || isSubmittingInvite || isConcluded}
+                className="h-10 px-4 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[#334155] hover:bg-[#EDF2EF] text-[14px] font-medium transition-colors cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4 mr-1.5" />
+                Add Email
+              </Button>
+              <Button
+                type="button"
+                onClick={() => handleOpenInviteConfirm()}
+                disabled={
+                  isSubmittingInvite ||
+                  isConcluded ||
+                  (inviteEmails.length === 0 && !emailInput.trim())
+                }
+                className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
+              >
+                <UserPlus className="w-4 h-4" />
+                {isSubmittingInvite ? "Sending..." : "Send Invitations"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="bg-white min-h-[280px]">
+            {inviteEmails.length > 0 ? (
+              <div className="overflow-x-auto relative bg-white">
+                <table className="w-full text-left border-collapse min-w-[640px]">
+                  <thead>
+                    <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
+                      <th className="px-6 py-4 font-medium">RECIPIENT</th>
+                      <th className="px-6 py-4 font-medium">STATUS</th>
+                      <th className="px-6 py-4 font-medium text-right">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                    {inviteEmails.map((email: string) => (
+                      <tr key={email} className="transition-all hover:bg-[#F8FBF9]">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-slate-50">
+                              <img
+                                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`}
+                                alt=""
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div>
+                              <p className="text-[15px] font-medium text-[#0F172A]">{email}</p>
+                              <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5">
+                                Tournament Invite Recipient
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold uppercase border bg-amber-50 text-amber-700 border-amber-200/70">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            Queued
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeEmail(email)}
+                            disabled={isSubmittingInvite}
+                            className="inline-flex items-center justify-center p-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Remove email"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-16 px-4 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center mx-auto mb-3 border border-[#E1EFE5]">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <p className="text-[15px] font-semibold text-[#0F172A]">No emails queued yet</p>
+                <p className="text-[13px] font-normal text-[#64748B] mt-1">
+                  Enter one or more player email addresses above (comma or space separated) to send direct invites.
+                </p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* TAB 2: IMPORT VIA EXCEL / CSV */}
+      {subTab === "import" && (
+        <div className="p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA]">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-[14px] font-semibold text-[#0F172A]">
+                  Bulk Import Players from Excel / CSV
+                </p>
+                <p className="text-[13px] text-[#64748B] mt-0.5">
+                  Required columns: <strong className="font-medium text-[#0F172A]">First Name, Surname, Email</strong>. Optional: Phone Number, Handicap, Home Club, Gender.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer shrink-0"
+            >
+              <Download className="w-4 h-4" />
+              Download CSV Template
+            </button>
+          </div>
+
+          {/* Dropzone */}
+          <div
+            onClick={() => {
+              if (!isConcluded && !isSubmittingInvite) fileInputRef.current?.click();
+            }}
+            className={cn(
+              "rounded-2xl border-2 border-dashed border-[#E8ECEA] hover:border-[#009A60] bg-[#F5F7F6] hover:bg-[#F0F7F3] transition-all p-8 text-center cursor-pointer",
+              (isConcluded || isSubmittingInvite) && "opacity-50 pointer-events-none"
+            )}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.tsv,.txt"
+              className="hidden"
+              onChange={(e) => {
+                handleCsvFileSelected(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center mx-auto mb-3">
+              <Upload className="w-5 h-5" />
+            </div>
+            <p className="text-[15px] font-semibold text-[#0F172A]">
+              {importFileName ? `Selected: ${importFileName}` : "Click to upload CSV file"}
+            </p>
+            <p className="text-[13px] text-[#64748B] mt-1">
+              Export your Excel sheet as <strong>CSV (UTF-8)</strong> and upload it here to validate duplicates before inviting.
+            </p>
+          </div>
+
+          {/* Parsed Preview Table */}
+          {importedRows.length > 0 && (
+            <div className="rounded-2xl border border-[#E1EFE5] overflow-hidden">
+              <div className="px-5 py-3.5 bg-[#FAFCFB] border-b border-[#E1EFE5] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-[13px]">
+                  <span className="font-semibold text-[#0F172A]">
+                    Preview ({importedRows.length} rows)
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] font-semibold text-[12px]">
+                    {validImportRows.length} Ready
+                  </span>
+                  {importedRows.length - validImportRows.length > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold text-[12px]">
+                      {importedRows.length - validImportRows.length} Issues
                     </span>
-                  </div>
-                </div>
-
-                {/* Input / Control Bar matching Quick Player Registration */}
-                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5]">
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div className="relative flex-1">
-                      <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="email"
-                        placeholder={isConcluded ? "Invitations closed for concluded tournament" : "Enter player email and press Enter or comma..."}
-                        value={emailInput}
-                        onChange={(e) => setEmailInput(e.target.value)}
-                        onKeyDown={handleEmailKeyDown}
-                        onPaste={handleEmailPaste}
-                        disabled={isSubmittingInvite || isConcluded}
-                        className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none disabled:cursor-not-allowed"
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        if (emailInput.trim()) {
-                          addEmails(emailInput);
-                        }
-                      }}
-                      disabled={!emailInput.trim() || isSubmittingInvite || isConcluded}
-                      className="h-10 px-4 rounded-xl border border-[#E1EFE5] bg-white text-[#334155] hover:bg-slate-50 text-[14px] font-medium shadow-xs transition-colors cursor-pointer shrink-0"
-                    >
-                      <Plus className="w-4 h-4 mr-1.5" />
-                      Add Email
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={handleOpenInviteConfirm}
-                      disabled={isSubmittingInvite || isConcluded || (inviteEmails.length === 0 && !emailInput.trim())}
-                      className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      {isSubmittingInvite ? "Sending..." : "Send Invitations"}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="bg-white">
-                  <div className="min-h-[300px]">
-                    {inviteEmails.length > 0 ? (
-                      <div className="overflow-x-auto relative bg-white">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
-                          <thead>
-                            <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
-                              <th className="px-6 py-4 font-medium">RECIPIENT</th>
-                              <th className="px-6 py-4 font-medium">STATUS</th>
-                              <th className="px-6 py-4 font-medium text-right">ACTIONS</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                            {inviteEmails.map((email: any) => (
-                              <tr key={email} className="transition-all hover:bg-[#F8FBF9]">
-                                <td className="px-6 py-4">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-slate-50">
-                                      <img
-                                        src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`}
-                                        alt=""
-                                        className="w-full h-full object-cover"
-                                      />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <p className="text-[16px] font-medium text-[#0F172A] truncate">
-                                        {email}
-                                      </p>
-                                      <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">Invited Golfer</p>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-4">
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold uppercase bg-sky-50 text-sky-700">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                                    Ready to Send
-                                  </span>
-                                </td>
-                                <td className="px-6 py-4 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => removeEmail(email)}
-                                    disabled={isSubmittingInvite || isConcluded}
-                                    className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[14px] font-medium transition-colors cursor-pointer"
-                                  >
-                                    Remove
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="py-16 text-center">
-                        <EmptyState
-                          variant="minimal"
-                          icon={Mail}
-                          title="No Recipients in Queue"
-                          description="Type an email address in the field above or paste a list of emails to send tournament invitations."
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-[12px] text-[#64748B] font-normal">
-                    Invited players will receive an email invitation containing tournament schedule, format, and personal join link.
-                  </p>
-                  {inviteEmails.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setInviteEmails([])}
-                      disabled={isSubmittingInvite}
-                      className="text-[14px] font-medium text-rose-600 hover:text-rose-700 transition-colors self-start sm:self-auto cursor-pointer"
-                    >
-                      Clear All
-                    </button>
                   )}
                 </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportedRows([]);
+                      setImportFileName(null);
+                    }}
+                    className="h-9 px-3.5 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] hover:bg-[#EDF2EF] text-[13px] font-medium text-[#475569] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={validImportRows.length === 0 || isSubmittingInvite || isConcluded}
+                    onClick={() => {
+                      const cleanPayload: InvitePlayerInput[] = validImportRows.map(
+                        ({ rowIndex: _r, error: _e, ...rest }) => rest
+                      );
+                      handleOpenInviteConfirm(cleanPayload, () => {
+                        setImportedRows([]);
+                        setImportFileName(null);
+                      });
+                    }}
+                    className="h-9 px-4 rounded-xl bg-[#009A60] hover:bg-[#008754] disabled:opacity-50 text-white text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    Import &amp; Invite {validImportRows.length} Player{validImportRows.length === 1 ? "" : "s"}
+                  </button>
+                </div>
               </div>
-            );
-          })()}
-    </>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[760px]">
+                  <thead>
+                    <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
+                      <th className="px-4 py-3">Player</th>
+                      <th className="px-4 py-3">Phone</th>
+                      <th className="px-4 py-3">Handicap &amp; Classification</th>
+                      <th className="px-4 py-3">Home Club</th>
+                      <th className="px-4 py-3">Gender</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E1EFE5]/60">
+                    {importedRows.map((row, idx) => {
+                      const badge = getClassificationBadgeMeta(
+                        row.handicap !== undefined ? row.handicap : null,
+                        row.classification === "PROFESSIONAL"
+                      );
+                      return (
+                        <tr
+                          key={`${row.rowIndex}-${row.email}-${idx}`}
+                          className={cn("hover:bg-[#F8FBF9]", row.error && "bg-rose-50/40")}
+                        >
+                          <td className="px-4 py-3">
+                            <p className="text-[14px] font-medium text-[#0F172A]">
+                              {`${row.firstName || ""} ${row.lastName || ""}`.trim() || "—"}
+                            </p>
+                            <p className="text-[12px] text-[#94A3B8]">{row.email || "Missing email"}</p>
+                          </td>
+                          <td className="px-4 py-3 text-[13px] text-[#475569]">
+                            {row.phone || "—"}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[14px] font-semibold text-[#0F172A]">
+                                {row.handicap !== undefined ? row.handicap.toFixed(1) : "—"}
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap",
+                                  badge.className
+                                )}
+                              >
+                                {badge.label}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-[13px] text-[#475569]">
+                            {row.homeClub || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-[13px] text-[#475569]">
+                            {row.gender === "FEMALE" ? "Female" : row.gender === "MALE" ? "Male" : "—"}
+                          </td>
+                          <td className="px-4 py-3">
+                            {row.error ? (
+                              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-rose-600">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                {row.error}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#009A60]">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                Ready
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImportedRows((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: MANUAL PLAYER ENTRY (Exact TopNav h-10 control styling, no box shadow, no queue) */}
+      {subTab === "manual" && (
+        <form onSubmit={handleSubmitManualEntry} className="p-5 sm:p-6 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* First Name */}
+            <div>
+              <label htmlFor="manual-first-name" className={CONTROL_LABEL_CLASS}>
+                First Name
+              </label>
+              <input
+                id="manual-first-name"
+                type="text"
+                value={firstName}
+                onChange={(e) => {
+                  setFirstName(e.target.value);
+                  clearFieldError("firstName");
+                  clearFieldError("surname");
+                }}
+                disabled={isConcluded || isSubmittingInvite}
+                placeholder="e.g., Chidi"
+                className={CONTROL_INPUT_CLASS}
+              />
+              {manualErrors.firstName && (
+                <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                  {manualErrors.firstName}
+                </p>
+              )}
+            </div>
+
+            {/* Surname */}
+            <div>
+              <label htmlFor="manual-surname" className={CONTROL_LABEL_CLASS}>
+                Surname
+              </label>
+              <input
+                id="manual-surname"
+                type="text"
+                value={surname}
+                onChange={(e) => {
+                  setSurname(e.target.value);
+                  clearFieldError("surname");
+                }}
+                disabled={isConcluded || isSubmittingInvite}
+                placeholder="e.g., Okafor"
+                className={CONTROL_INPUT_CLASS}
+              />
+              {manualErrors.surname && (
+                <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                  {manualErrors.surname}
+                </p>
+              )}
+            </div>
+
+            {/* Email */}
+            <div>
+              <label htmlFor="manual-email" className={CONTROL_LABEL_CLASS}>
+                Email Address
+              </label>
+              <input
+                id="manual-email"
+                type="email"
+                value={manualEmail}
+                onChange={(e) => {
+                  setManualEmail(e.target.value);
+                  clearFieldError("email");
+                }}
+                disabled={isConcluded || isSubmittingInvite}
+                placeholder="golfer@example.com"
+                className={CONTROL_INPUT_CLASS}
+              />
+              {manualErrors.email && (
+                <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                  {manualErrors.email}
+                </p>
+              )}
+            </div>
+
+            {/* Phone Number */}
+            <div>
+              <label htmlFor="manual-phone" className={CONTROL_LABEL_CLASS}>
+                Phone Number
+              </label>
+              <input
+                id="manual-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearFieldError("phone");
+                }}
+                disabled={isConcluded || isSubmittingInvite}
+                placeholder="+234 801 234 5678"
+                className={CONTROL_INPUT_CLASS}
+              />
+              {manualErrors.phone && (
+                <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                  {manualErrors.phone}
+                </p>
+              )}
+            </div>
+
+            {/* Player Division Selector (Consistent Segmented Tab UI) */}
+            <div className="md:col-span-2">
+              <label className={CONTROL_LABEL_CLASS}>
+                Player Division
+              </label>
+              <div className="inline-flex flex-wrap p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] max-w-full">
+                {availableDivisions.map((div) => {
+                  const active = selectedDivision === div;
+                  return (
+                    <button
+                      key={div}
+                      type="button"
+                      disabled={isConcluded || isSubmittingInvite}
+                      onClick={() => {
+                        setSelectedDivision(div);
+                        clearFieldError("division");
+                        if (div === "Professional") {
+                          setHandicapInput("");
+                          clearFieldError("handicap");
+                        }
+                      }}
+                      className={cn(
+                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed",
+                        active
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] font-medium hover:text-[#0F172A]"
+                      )}
+                    >
+                      {renderDivisionIcon(div)}
+                      <span>{div}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {manualErrors.division && (
+                <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                  {manualErrors.division}
+                </p>
+              )}
+            </div>
+
+            {/* Handicap + Live Classification Badge (hidden when Professional is selected since Pros are automatically Scratch 0.0) */}
+            {!isProDivision && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    htmlFor="manual-handicap"
+                    className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]"
+                  >
+                    Handicap (0.0 – 54.0)
+                  </label>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
+                      manualClassificationBadge.className
+                    )}
+                  >
+                    <Award className="w-3 h-3" />
+                    {manualClassificationBadge.label}
+                  </span>
+                </div>
+                <input
+                  id="manual-handicap"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="54"
+                  value={handicapInput}
+                  onChange={(e) => {
+                    setHandicapInput(e.target.value);
+                    clearFieldError("handicap");
+                  }}
+                  disabled={isConcluded || isSubmittingInvite}
+                  placeholder="12.4"
+                  className={CONTROL_INPUT_CLASS}
+                />
+                {manualErrors.handicap && (
+                  <p className="text-[12px] text-rose-500 font-medium mt-1.5">
+                    {manualErrors.handicap}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Home Club — Dropdown List of Golf Courses */}
+            <div>
+              <label className={CONTROL_LABEL_CLASS}>Home Club</label>
+              <SearchableSelect
+                value={homeClub}
+                onValueChange={(v) => setHomeClub(v)}
+                options={courseOptions}
+                placeholder="Select golf course..."
+                disabled={isConcluded || isSubmittingInvite}
+                className="w-full"
+                triggerClassName="w-full h-10 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] px-3.5 text-[15px] font-normal text-[#334155] focus:ring-[3px] focus:ring-[#12A862]/25"
+              />
+            </div>
+
+            {/* Gender with Icons — sits side-by-side with Home Club when Professional (no Handicap) is selected */}
+            <div>
+              <label className={CONTROL_LABEL_CLASS}>Gender</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={isConcluded || isSubmittingInvite}
+                  onClick={() => setGender("MALE")}
+                  className={cn(
+                    "h-10 rounded-xl border text-[15px] transition-all cursor-pointer inline-flex items-center justify-center gap-2",
+                    gender === "MALE"
+                      ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
+                      : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] hover:bg-[#EDF2EF] font-normal"
+                  )}
+                >
+                  <MaleIcon className="w-4 h-4 shrink-0" />
+                  <span>Male</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isConcluded || isSubmittingInvite}
+                  onClick={() => setGender("FEMALE")}
+                  className={cn(
+                    "h-10 rounded-xl border text-[15px] transition-all cursor-pointer inline-flex items-center justify-center gap-2",
+                    gender === "FEMALE"
+                      ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
+                      : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] hover:bg-[#EDF2EF] font-normal"
+                  )}
+                >
+                  <FemaleIcon className="w-4 h-4 shrink-0" />
+                  <span>Female</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Row */}
+          <div className="pt-4 border-t border-[#E1EFE5] flex items-center justify-end">
+            <button
+              type="submit"
+              disabled={isConcluded || isSubmittingInvite}
+              className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] active:scale-[0.98] text-white text-[14px] font-medium transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Add Player</span>
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

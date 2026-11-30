@@ -135,6 +135,7 @@ import {
   deleteRegistration,
   confirmRegistrationPayment,
   type RegistrationListItem,
+  type InvitePlayerInput,
 } from "@/lib/api/registrations";
 import { toast } from "sonner";
 import { FloatingMenu } from "@/components/ui/floating-menu";
@@ -160,7 +161,7 @@ import { CommitteeActionsTab } from "./tabs/CommitteeActionsTab";
 const TABS = [
   { id: "players", label: "Registered Players", icon: SolidUsers },
   { id: "register", label: "Quick Player Registration", icon: SolidUserPlus },
-  { id: "invite", label: "Invite a Player", icon: SolidSend },
+  { id: "invite", label: "Add & Invite", icon: SolidSend },
   { id: "waitlist", label: "Waitlisted Players", icon: SolidClock },
   { id: "groupings", label: "Flights & Tee Times", icon: SolidCalendar },
   { id: "penalize", label: "Committee Actions", icon: SolidShieldCheck },
@@ -289,7 +290,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
-  const [confirmInviteEmails, setConfirmInviteEmails] = useState<string[] | null>(null);
+  const [confirmInvitePlayers, setConfirmInvitePlayers] = useState<InvitePlayerInput[] | null>(null);
+  const inviteSuccessCallbackRef = React.useRef<(() => void) | null>(null);
   const [invitePaymentType, setInvitePaymentType] = useState<"UNPAID" | "CASH">("UNPAID");
   const [inviteDivision, setInviteDivision] = useState<string>("Guest");
 
@@ -319,7 +321,10 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setInviteEmails(prev => prev.filter(e => e !== emailToRemove));
   };
 
-  const handleOpenInviteConfirm = () => {
+  const handleOpenInviteConfirm = (
+    playersOverride?: InvitePlayerInput[],
+    onSuccess?: () => void
+  ) => {
     if (!selectedTournament?.id) {
       toast.error("Tournament information not loaded.");
       return;
@@ -327,6 +332,15 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
     if (isConcluded) {
       toast.error("Invitations are disabled because this tournament has concluded or been cancelled.");
+      return;
+    }
+
+    if (Array.isArray(playersOverride) && playersOverride.length > 0) {
+      if (playersOverride[0]?.playerType) {
+        setInviteDivision(playersOverride[0].playerType);
+      }
+      inviteSuccessCallbackRef.current = onSuccess || null;
+      setConfirmInvitePlayers(playersOverride);
       return;
     }
 
@@ -346,11 +360,12 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       return;
     }
 
-    setConfirmInviteEmails(finalEmails);
+    inviteSuccessCallbackRef.current = onSuccess || null;
+    setConfirmInvitePlayers(finalEmails.map((email) => ({ email })));
   };
 
   const handleSendInvite = async (
-    emailsOverride?: string[],
+    playersOverride?: InvitePlayerInput[],
     paymentTypeOverride?: "UNPAID" | "CASH",
     divisionOverride?: string
   ) => {
@@ -364,25 +379,29 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       return;
     }
 
-    const finalEmails = emailsOverride && emailsOverride.length > 0 ? emailsOverride : [...inviteEmails];
-    if (finalEmails.length === 0) {
+    const finalPlayers: InvitePlayerInput[] =
+      playersOverride && playersOverride.length > 0
+        ? playersOverride
+        : inviteEmails.map((email) => ({ email }));
+    if (finalPlayers.length === 0) {
       toast.error("Please add at least one valid player email address.");
       return;
     }
 
+    const isEmailOnlyTab = !(playersOverride && playersOverride.length > 0);
     const effectivePayType = paymentTypeOverride ?? invitePaymentType;
     const effectivePaymentStatus: "PAID" | "UNPAID" =
       !selectedTournament.requiresPayment || effectivePayType === "CASH" ? "PAID" : "UNPAID";
 
-    const toastId = toast.loading(`Sending ${finalEmails.length} invitation(s)...`);
+    const toastId = toast.loading(`Sending ${finalPlayers.length} invitation(s)...`);
     try {
       setIsSubmittingInvite(true);
       const { invitePlayerToTournament } = await import("@/lib/api/registrations");
 
       const results = await Promise.allSettled(
-        finalEmails.map(email => invitePlayerToTournament({
+        finalPlayers.map(player => invitePlayerToTournament({
           tournamentId: selectedTournament.id!,
-          email,
+          ...player,
           paymentStatus: effectivePaymentStatus,
           ...(divisionOverride ? { playerType: divisionOverride } : {}),
         }))
@@ -390,16 +409,20 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
       const successes = results.filter(r => r.status === "fulfilled").length;
       const failures = results.filter(r => r.status === "rejected") as PromiseRejectedResult[];
-      const failedEmails = finalEmails.filter((_, idx) => results[idx].status === "rejected");
+      const failedPlayers = finalPlayers.filter((_, idx) => results[idx].status === "rejected");
 
       if (failures.length === 0) {
         toast.success(`Successfully sent ${successes} invitation(s)`, { id: toastId });
-        setInviteEmails([]);
+        if (isEmailOnlyTab || !inviteSuccessCallbackRef.current) {
+          setInviteEmails([]);
+        }
+        inviteSuccessCallbackRef.current?.();
+        inviteSuccessCallbackRef.current = null;
       } else {
         const errorReasons = failures.map((f, i) => {
-          const email = failedEmails[i] || "";
+          const email = failedPlayers[i]?.email || "";
           const reason = f.reason instanceof Error ? f.reason.message : "Failed to send invitation";
-          return finalEmails.length > 1 ? `${email}: ${reason}` : reason;
+          return finalPlayers.length > 1 ? `${email}: ${reason}` : reason;
         });
 
         const distinctReasons = Array.from(new Set(errorReasons));
@@ -410,7 +433,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         } else {
           toast.error(`Sent ${successes} invite(s). Failed ${failures.length}: ${combinedMessage}`, { id: toastId });
         }
-        setInviteEmails(failedEmails);
+        if (isEmailOnlyTab) {
+          setInviteEmails(failedPlayers.map((p) => p.email));
+        }
       }
 
       if (successes > 0) {
@@ -2241,12 +2266,12 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {selectedTournament.statusKey === "DRAFT" && (
               <Button
                 onClick={() => setIsPublishTournamentModalOpen(true)}
                 disabled={mutating}
-                className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <SolidSend className="w-3.5 h-3.5" />
                 Publish Now
@@ -2266,11 +2291,11 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                     setDropdownAnchorEl(e.currentTarget);
                   }
                 }}
-                className="px-4 py-2.5 rounded-xl border border-[#0F172A] bg-[#0F172A] hover:bg-[#1E293B] text-[14px] font-medium text-white transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] hover:bg-[#EDF2EF] text-[14px] font-medium text-[#334155] hover:text-[#009A60] transition-colors flex items-center gap-2 cursor-pointer"
               >
-                <Settings2 className="w-4 h-4 text-white/90" />
+                <Settings2 className="w-4 h-4 text-[#009A60]" />
                 <span>Manage</span>
-                <ChevronDown className="w-3.5 h-3.5 text-white/70" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
               </button>
 
               <FloatingMenu
@@ -2352,7 +2377,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                     setDropdownAnchorEl(e.currentTarget);
                   }
                 }}
-                className="px-4 py-2.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#334155] hover:text-[#009A60] hover:border-[#009A60] transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] hover:bg-[#EDF2EF] text-[14px] font-medium text-[#334155] hover:text-[#009A60] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <MonitorPlay className="w-4 h-4 text-[#009A60]" />
                 <span>Broadcast &amp; Print</span>
@@ -2561,7 +2586,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                 navigator.clipboard.writeText(link);
                 toast.success("Tournament link copied to clipboard");
               }}
-              className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 transition-colors flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-colors flex items-center gap-2 cursor-pointer"
             >
               <SolidLink className="w-3.5 h-3.5" />
               Copy Tournament Link
@@ -3673,7 +3698,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         const renderDivisionIcon = (div: string, isDay1Locked: boolean) => {
           if (isDay1Locked) return <SolidLock className="w-3.5 h-3.5 shrink-0" />;
           switch (div) {
-            case "PRO Tour":
+            case "Professional":
               return <SolidTrophy className="w-3.5 h-3.5 shrink-0" />;
             case "Amateur":
               return <SolidFlag className="w-3.5 h-3.5 shrink-0" />;
@@ -3833,7 +3858,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                               isDay1Locked
                                 ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
                                 : active
-                                  ? div === "PRO Tour"
+                                  ? div === "Professional"
                                     ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
                                     : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
                                   : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
@@ -3855,7 +3880,11 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
             {/* Invite Players Confirmation Modal (reuses the same Day-1 lock & 3-column division grid) */}
                 {(() => {
-                  const inviteCount = confirmInviteEmails?.length || 0;
+                  const inviteCount = confirmInvitePlayers?.length || 0;
+                  const firstInvitee = confirmInvitePlayers?.[0];
+                  const firstInviteeLabel = firstInvitee
+                    ? `${firstInvitee.firstName || ""} ${firstInvitee.lastName || ""}`.trim() || firstInvitee.email
+                    : "";
                   const effectiveInviteDivision =
                     !day1DivisionSet.has(inviteDivision)
                       ? inviteDivision
@@ -3866,10 +3895,10 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
                   return (
                     <ActionModal
-                      isOpen={Boolean(confirmInviteEmails && confirmInviteEmails.length > 0)}
-                      onClose={() => { if (!isSubmittingInvite) setConfirmInviteEmails(null); }}
+                      isOpen={Boolean(confirmInvitePlayers && confirmInvitePlayers.length > 0)}
+                      onClose={() => { if (!isSubmittingInvite) setConfirmInvitePlayers(null); }}
                       title="Confirm Player Invitation"
-                      subtitle={`Invite Players · ${selectedTournament.name}`}
+                      subtitle={`Add & Invite · ${selectedTournament.name}`}
                       iconType={inviteIsPaid ? "success" : "warning"}
                       heading={
                         !selectedTournament.requiresPayment
@@ -3883,21 +3912,21 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                           !selectedTournament.requiresPayment ? (
                             <>
                               <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
                               will receive direct email invitation{inviteCount === 1 ? "" : "s"} with a registration link for this tournament.
                             </>
                           ) : invitePaymentType === "CASH" ? (
                             <>
                               <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
                               will be invited as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and ready for Flights &amp; Tee Times once their profile is active.
                             </>
                           ) : (
                             <>
                               <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? confirmInviteEmails![0] : `${inviteCount} players`}
+                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
                               will be invited as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
                             </>
@@ -3948,14 +3977,14 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                       showArrow
                       isActionLoading={isSubmittingInvite}
                       onAction={async () => {
-                        if (!confirmInviteEmails || confirmInviteEmails.length === 0) return;
-                        const emailsToSend = [...confirmInviteEmails];
+                        if (!confirmInvitePlayers || confirmInvitePlayers.length === 0) return;
+                        const playersToSend = [...confirmInvitePlayers];
                         await handleSendInvite(
-                          emailsToSend,
+                          playersToSend,
                           invitePaymentType,
                           hasStartedForEnrol ? effectiveInviteDivision : undefined
                         );
-                        setConfirmInviteEmails(null);
+                        setConfirmInvitePlayers(null);
                       }}
                     >
                       <div className="space-y-3 text-left">
@@ -4016,7 +4045,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                                       isDay1Locked
                                         ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
                                         : active
-                                          ? div === "PRO Tour"
+                                          ? div === "Professional"
                                             ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
                                             : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
                                           : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"

@@ -526,13 +526,13 @@ export class RegistrationsService {
             },
           });
 
-      // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, PRO Tour, Amateur),
+      // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur),
       // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
       if (effectivePlayerType) {
         const rawDiv = String(effectivePlayerType).trim();
         let normalizedDiv: string | null = null;
         if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
-          normalizedDiv = 'PRO Tour';
+          normalizedDiv = 'Professional';
         } else if (/^amateurs?$/i.test(rawDiv)) {
           normalizedDiv = 'Amateur';
         } else if (/^seniors?$/i.test(rawDiv)) {
@@ -786,8 +786,38 @@ export class RegistrationsService {
           : require('crypto').randomBytes(32).toString('hex');
         const inviteTokenExpires = new Date(now + 10 * 60 * 1000); // 10 minutes
 
+        const normalizedGender =
+          dto.gender && ['MALE', 'FEMALE'].includes(dto.gender.trim().toUpperCase())
+            ? (dto.gender.trim().toUpperCase() as 'MALE' | 'FEMALE')
+            : undefined;
+        const parsedHandicap =
+          dto.handicap !== undefined && dto.handicap !== null && !Number.isNaN(Number(dto.handicap))
+            ? Number(dto.handicap)
+            : undefined;
+        const normalizedClassification =
+          dto.classification &&
+          ['AMATEUR', 'PROFESSIONAL', 'BEGINNER'].includes(
+            dto.classification.trim().toUpperCase(),
+          )
+            ? (dto.classification.trim().toUpperCase() as
+                | 'AMATEUR'
+                | 'PROFESSIONAL'
+                | 'BEGINNER')
+            : undefined;
+
+        let matchedClubId: string | undefined;
+        if (dto.homeClub && dto.homeClub.trim()) {
+          const matchedClub = await this.prisma.club.findFirst({
+            where: {
+              name: { equals: dto.homeClub.trim(), mode: 'insensitive' },
+            },
+            select: { id: true },
+          });
+          if (matchedClub) matchedClubId = matchedClub.id;
+        }
+
         if (!user) {
-          // Create shadow account
+          // Create shadow account with any provided player details
           const randomPassword = require('crypto')
             .randomBytes(16)
             .toString('hex');
@@ -803,17 +833,44 @@ export class RegistrationsService {
               status: 'PENDING',
               inviteToken,
               inviteTokenExpires,
+              ...(dto.firstName?.trim() ? { firstName: dto.firstName.trim() } : {}),
+              ...(dto.lastName?.trim() ? { lastName: dto.lastName.trim() } : {}),
+              ...(dto.phone?.trim() ? { phone: dto.phone.trim() } : {}),
+              ...(normalizedGender ? { gender: normalizedGender } : {}),
+              ...(parsedHandicap !== undefined ? { handicap: parsedHandicap } : {}),
+              ...(normalizedClassification
+                ? {
+                    classification: normalizedClassification,
+                    isPro: normalizedClassification === 'PROFESSIONAL',
+                  }
+                : {}),
+              ...(matchedClubId ? { clubId: matchedClubId } : {}),
             },
           });
-        } else if (user.status === 'PENDING' && !hasFreshUnexpiredToken) {
-          // Refresh invite token and expiry when expired or older than 2 minutes
-          user = await this.prisma.user.update({
-            where: { id: user.id },
-            data: {
-              inviteToken,
-              inviteTokenExpires,
-            },
-          });
+        } else if (user.status === 'PENDING') {
+          // Refresh invite token (if needed) and fill in any newly supplied player details
+          const updateData: any = {};
+          if (!hasFreshUnexpiredToken) {
+            updateData.inviteToken = inviteToken;
+            updateData.inviteTokenExpires = inviteTokenExpires;
+          }
+          if (dto.firstName?.trim() && !user.firstName) updateData.firstName = dto.firstName.trim();
+          if (dto.lastName?.trim() && !user.lastName) updateData.lastName = dto.lastName.trim();
+          if (dto.phone?.trim() && !user.phone) updateData.phone = dto.phone.trim();
+          if (normalizedGender && !user.gender) updateData.gender = normalizedGender;
+          if (parsedHandicap !== undefined) updateData.handicap = parsedHandicap;
+          if (normalizedClassification) {
+            updateData.classification = normalizedClassification;
+            updateData.isPro = normalizedClassification === 'PROFESSIONAL';
+          }
+          if (matchedClubId && !user.clubId) updateData.clubId = matchedClubId;
+
+          if (Object.keys(updateData).length > 0) {
+            user = await this.prisma.user.update({
+              where: { id: user.id },
+              data: updateData,
+            });
+          }
         }
 
         const existing = await this.prisma.registration.findUnique({
@@ -833,6 +890,51 @@ export class RegistrationsService {
           // Idempotent short-circuit if a pending invite for this tournament was just issued within the last 2 minutes
           if (hasFreshUnexpiredToken) {
             return existing;
+          }
+        }
+
+        // Tournament-level duplicate guard for same Phone Number or same Full Name
+        const normPhoneDigits = (dto.phone || user.phone || '').replace(/\D+/g, '');
+        const normFirst = (dto.firstName || user.firstName || '').trim().toLowerCase();
+        const normLast = (dto.lastName || user.lastName || '').trim().toLowerCase();
+        const hasFullName = Boolean(normFirst && normLast);
+
+        if (!existing && (normPhoneDigits.length >= 7 || hasFullName)) {
+          const tournamentRegs = await this.prisma.registration.findMany({
+            where: {
+              tournamentId,
+              userId: { not: user.id },
+              status: { not: RegistrationStatus.REJECTED },
+            },
+            select: {
+              user: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  phone: true,
+                },
+              },
+            },
+          });
+
+          for (const reg of tournamentRegs) {
+            if (normPhoneDigits.length >= 7 && reg.user?.phone) {
+              const existingDigits = reg.user.phone.replace(/\D+/g, '');
+              if (existingDigits && existingDigits === normPhoneDigits) {
+                throw new ConflictException(
+                  'A player with this phone number is already registered for this tournament.',
+                );
+              }
+            }
+            if (hasFullName && reg.user?.firstName && reg.user?.lastName) {
+              const exFirst = reg.user.firstName.trim().toLowerCase();
+              const exLast = reg.user.lastName.trim().toLowerCase();
+              if (exFirst === normFirst && exLast === normLast) {
+                throw new ConflictException(
+                  'A player with this full name is already registered for this tournament.',
+                );
+              }
+            }
           }
         }
 
@@ -864,12 +966,12 @@ export class RegistrationsService {
               },
             });
 
-        // Auto-sync official golf ranking divisions (e.g., Guest, Seniors, Veteran, Juniors, PRO Tour, Amateur)
+        // Auto-sync official golf ranking divisions (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur)
         // into tournament.divisions so invited late-entry players rank immediately on the leaderboard dropdown.
         const rawDiv = String(effectivePlayerType).trim();
         let normalizedDiv: string | null = null;
         if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
-          normalizedDiv = 'PRO Tour';
+          normalizedDiv = 'Professional';
         } else if (/^amateurs?$/i.test(rawDiv)) {
           normalizedDiv = 'Amateur';
         } else if (/^seniors?$/i.test(rawDiv)) {

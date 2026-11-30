@@ -2,27 +2,11 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
 import Providers from "./providers";
-import localFont from "next/font/local";
+import { DM_Sans } from "next/font/google";
 
-const uncutSans = localFont({
-  src: [
-    {
-      path: "./fonts/UncutSans-Regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/UncutSans-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "./fonts/UncutSans-Semibold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-  ],
-  variable: "--font-uncut-sans",
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
   display: "swap",
 });
 
@@ -42,7 +26,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full antialiased [text-rendering:optimizeLegibility] ${uncutSans.variable}`}
+      className={`h-full antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
       style={{
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
@@ -51,7 +35,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className={`min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility] ${uncutSans.variable}`}
+        className={`min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
         style={{
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",

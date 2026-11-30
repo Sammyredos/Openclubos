@@ -30,6 +30,14 @@ export class InvitePlayerDto {
 
   @IsString()
   @IsOptional()
+  homeClub?: string;
+
+  @IsString()
+  @IsOptional()
+  classification?: string;
+
+  @IsString()
+  @IsOptional()
   playerType?: string;
 
   @IsString()

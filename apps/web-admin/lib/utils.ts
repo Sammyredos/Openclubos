@@ -261,7 +261,7 @@ export function formatPlayerName(
 }
 
 export const GOLF_DIVISIONS = [
-  "PRO Tour",
+  "Professional",
   "Amateur",
   "Seniors",
   "Veteran",
@@ -315,7 +315,7 @@ export function normalizeTournamentDivisions(divisions?: string[] | null): strin
     if (!val) continue;
     let normalized = val;
     if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(val)) {
-      normalized = "PRO Tour";
+      normalized = "Professional";
     } else if (/^(amateurs?|category\s*\d+(\s*\/\s*\d+)?|open)$/i.test(val)) {
       normalized = "Amateur";
     } else if (/^seniors?$/i.test(val)) {
@@ -399,7 +399,7 @@ export function getGolfCategory(
   handicap: number | null | undefined,
   user?: { isPro?: boolean | null; classification?: string | null } | object | null
 ): string {
-  if (isProGolfer(user)) return "PRO Tour";
+  if (isProGolfer(user)) return "Professional";
   if (handicap === null || handicap === undefined) return "Amateur";
   if (handicap <= 5) return "Category 1";
   if (handicap <= 12) return "Category 2";

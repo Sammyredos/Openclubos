@@ -48,9 +48,20 @@ function getAuthHeaders(extra?: HeadersInit): Record<string, string> {
   };
 }
 
-export async function invitePlayerToTournament(data: {
-  tournamentId: string;
+export interface InvitePlayerInput {
   email: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  handicap?: number;
+  homeClub?: string;
+  gender?: 'MALE' | 'FEMALE';
+  classification?: 'AMATEUR' | 'PROFESSIONAL' | 'BEGINNER';
+  playerType?: string;
+}
+
+export async function invitePlayerToTournament(data: InvitePlayerInput & {
+  tournamentId: string;
   playerType?: string;
   paymentStatus?: 'PAID' | 'UNPAID';
 }) {

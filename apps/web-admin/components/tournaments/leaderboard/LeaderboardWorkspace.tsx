@@ -442,8 +442,77 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
   const [leaderboardData, setLeaderboardData] = useState<any[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardSortBy, setLeaderboardSortBy] = useState<"NET" | "GROSS">("NET");
-  const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState<string>("ALL");
+  const [leaderboardCategoryFilter, setLeaderboardCategoryFilter] = useState<string>("");
+  const [amateurCategoryFilter, setAmateurCategoryFilter] = useState<string>("ALL");
   const [leaderboardGenderFilter, setLeaderboardGenderFilter] = useState<"MALE" | "FEMALE">("MALE");
+
+  const AMATEUR_HANDICAP_CATEGORIES = useMemo(
+    () => [
+      { value: "ALL", label: "All" },
+      { value: "Category 1", label: "Category 1" },
+      { value: "Category 2", label: "Category 2" },
+      { value: "Category 3", label: "Category 3" },
+      { value: "Category 4", label: "Category 4" },
+      { value: "Category 5/6", label: "Category 5/6" },
+    ],
+    []
+  );
+
+  const availableDivisions = useMemo(() => {
+    const normalized = normalizeTournamentDivisions(selectedTournament?.divisions);
+    const knownOrder = GOLF_DIVISIONS as readonly string[];
+    const playerDivs = new Set<string>();
+    (leaderboardData || []).forEach((p: any) => {
+      const raw = String(p?.division || "").trim();
+      if (raw) {
+        const norm = normalizeTournamentDivisions([raw])[0];
+        if (norm && knownOrder.includes(norm)) playerDivs.add(norm);
+      }
+    });
+    const merged = Array.from(new Set([...normalized, ...Array.from(playerDivs)]));
+    merged.sort((a, b) => {
+      const ia = knownOrder.indexOf(a);
+      const ib = knownOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    return merged.length > 0 ? merged : [...GOLF_DIVISIONS];
+  }, [selectedTournament?.divisions, leaderboardData]);
+
+  // Auto-select the first available division (Professional first if present, else first configured division)
+  useEffect(() => {
+    if (availableDivisions.length === 0) return;
+    if (!leaderboardCategoryFilter || !availableDivisions.includes(leaderboardCategoryFilter)) {
+      const firstDiv = availableDivisions[0];
+      setLeaderboardCategoryFilter(firstDiv);
+      setAmateurCategoryFilter("ALL");
+      if (leaderboardData.length > 0) {
+        const hasInCurrentGender = leaderboardData.some(
+          (entry: any) =>
+            String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter &&
+            matchesTournamentDivision(entry, firstDiv)
+        );
+        if (!hasInCurrentGender) {
+          const otherGender = leaderboardGenderFilter === "MALE" ? "FEMALE" : "MALE";
+          const hasInOtherGender = leaderboardData.some(
+            (entry: any) =>
+              String(entry.user?.gender || "MALE").toUpperCase() === otherGender &&
+              matchesTournamentDivision(entry, firstDiv)
+          );
+          if (hasInOtherGender) {
+            setLeaderboardGenderFilter(otherGender);
+          }
+        }
+      }
+    }
+  }, [availableDivisions, leaderboardCategoryFilter, leaderboardData, leaderboardGenderFilter]);
+
+  const matchesAmateurCategory = (entry: any) => {
+    if (leaderboardCategoryFilter !== "Amateur" || amateurCategoryFilter === "ALL") return true;
+    return getGolfCategory(entry?.user?.handicap, entry?.user) === amateurCategoryFilter;
+  };
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const leaderboardScrollRef = useRef<HTMLDivElement | null>(null);
   const isHoveringLeaderboardRef = useRef(false);
@@ -1667,10 +1736,10 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     String(entry.user?.gender || "MALE").toUpperCase() ===
                     leaderboardGenderFilter;
                   const divMatch =
-                    leaderboardCategoryFilter === "ALL" ||
-                    String(entry.playerType || "").toLowerCase() ===
-                      leaderboardCategoryFilter.toLowerCase();
-                  return genderMatch && divMatch;
+                    !leaderboardCategoryFilter ||
+                    matchesTournamentDivision(entry, leaderboardCategoryFilter);
+                  const amateurCatMatch = matchesAmateurCategory(entry);
+                  return genderMatch && divMatch && amateurCatMatch;
                 });
 
                 const rows = filtered.map((entry: any, idx: number) => {
@@ -1724,9 +1793,9 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                   rows,
                   totalDays,
                   divisionLabel:
-                    leaderboardCategoryFilter === "ALL"
-                      ? "All Divisions"
-                      : leaderboardCategoryFilter,
+                    leaderboardCategoryFilter === "Amateur" && amateurCategoryFilter !== "ALL"
+                      ? `Amateur — ${amateurCategoryFilter}`
+                      : leaderboardCategoryFilter || availableDivisions[0] || "Division",
                   genderLabel: leaderboardGenderFilter === "FEMALE" ? "Ladies" : "Men",
                   scoringLabel: leaderboardSortBy,
                   courseName: courseDetails?.name,
@@ -1987,11 +2056,12 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     searchable={false}
                   />
                   <SearchableSelect
-                    value={leaderboardCategoryFilter}
+                    value={leaderboardCategoryFilter || availableDivisions[0] || ""}
                     onValueChange={(v) => {
                       setLeaderboardCategoryFilter(v);
+                      setAmateurCategoryFilter("ALL");
                       setLeaderboardPage(1);
-                      if (v !== "ALL" && leaderboardData.length > 0) {
+                      if (v && leaderboardData.length > 0) {
                         const hasInCurrentGender = leaderboardData.some(
                           (entry: any) =>
                             String(entry.user?.gender || "MALE").toUpperCase() === leaderboardGenderFilter &&
@@ -2010,38 +2080,58 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                         }
                       }
                     }}
-                    options={(() => {
-                      const normalized = normalizeTournamentDivisions(selectedTournament?.divisions);
-                      const knownOrder = GOLF_DIVISIONS as readonly string[];
-                      const playerDivs = new Set<string>();
-                      (leaderboardData || []).forEach((p: any) => {
-                        const raw = String(p?.division || "").trim();
-                        if (raw) {
-                          const norm = normalizeTournamentDivisions([raw])[0];
-                          if (norm && knownOrder.includes(norm)) playerDivs.add(norm);
-                        }
-                      });
-                      const merged = Array.from(new Set([...normalized, ...Array.from(playerDivs)]));
-                      merged.sort((a, b) => {
-                        const ia = knownOrder.indexOf(a);
-                        const ib = knownOrder.indexOf(b);
-                        if (ia !== -1 && ib !== -1) return ia - ib;
-                        if (ia !== -1) return -1;
-                        if (ib !== -1) return 1;
-                        return a.localeCompare(b);
-                      });
-                      const list = merged.length > 0 ? merged : [...GOLF_DIVISIONS];
-                      return [
-                        { value: "ALL", label: "All Divisions" },
-                        ...list.map((div) => ({ value: div, label: div })),
-                      ];
-                    })()}
-                    className="min-w-[150px]"
+                    options={availableDivisions.map((div) => ({ value: div, label: div }))}
+                    className="min-w-[155px]"
                     triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
-                    placeholder="All Divisions"
+                    placeholder="Select Division"
                   />
                 </div>
               </div>
+
+              {/* Amateur Handicap Category Horizontal Pill Bar */}
+              {leaderboardCategoryFilter === "Amateur" && (
+                <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E1EFE5] flex items-center gap-2 overflow-x-auto">
+                  <div className="inline-flex items-center gap-1.5">
+                    {AMATEUR_HANDICAP_CATEGORIES.map((cat) => {
+                      const active = amateurCategoryFilter === cat.value;
+                      const count = (leaderboardData || []).filter((entry: any) => {
+                        if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
+                        if (!matchesTournamentDivision(entry, "Amateur")) return false;
+                        if (cat.value === "ALL") return true;
+                        return getGolfCategory(entry?.user?.handicap, entry?.user) === cat.value;
+                      }).length;
+                      return (
+                        <button
+                          key={cat.value}
+                          type="button"
+                          onClick={() => {
+                            setAmateurCategoryFilter(cat.value);
+                            setLeaderboardPage(1);
+                          }}
+                          className={cn(
+                            "px-3.5 py-1.5 rounded-xl text-[13px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border",
+                            active
+                              ? "bg-[#009A60] text-white border-[#009A60] font-semibold"
+                              : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] font-medium hover:text-[#0F172A] hover:border-[#009A60]/40"
+                          )}
+                        >
+                          <span>{cat.label}</span>
+                          <span
+                            className={cn(
+                              "text-[11px] px-1.5 py-0.5 rounded-full font-medium leading-none",
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-[#E8F5ED] text-[#009A60]"
+                            )}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {leaderboardLoading ? (
                 <div className="overflow-hidden">
@@ -2101,7 +2191,8 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     if (!matchesSearch) return false;
                   }
                     if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
-                    if (leaderboardCategoryFilter !== "ALL" && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                    if (leaderboardCategoryFilter && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                    if (!matchesAmateurCategory(entry)) return false;
                     return true;
                   });
 
@@ -2392,7 +2483,8 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                     if (!matchesSearch) return false;
                   }
                   if (String(entry.user?.gender || "MALE").toUpperCase() !== leaderboardGenderFilter) return false;
-                  if (leaderboardCategoryFilter !== "ALL" && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                  if (leaderboardCategoryFilter && !matchesTournamentDivision(entry, leaderboardCategoryFilter)) return false;
+                  if (!matchesAmateurCategory(entry)) return false;
                   return true;
                 });
 

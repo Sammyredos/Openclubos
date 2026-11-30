@@ -956,14 +956,21 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('ACCOUNT_EXPIRED');
     }
 
+    // Enforce email verification for all unverified accounts (including newly registered CLUB_ADMIN organizers).
+    // Legacy seeded demo accounts without a pending verification token remain exempt so dev seed logins still work.
+    const isLegacySeedAccount =
+      !user?.emailVerificationToken &&
+      Boolean(
+        user?.email &&
+          (user.email.endsWith('@oakwood.com') ||
+            user.email.endsWith('@openclub.os')),
+      );
+
     if (
       user &&
       !user.emailVerified &&
       user.role !== UserRole.SUPER_ADMIN &&
-      user.role !== UserRole.CLUB_ADMIN &&
-      !user.email.endsWith('@oakwood.com') &&
-      !user.email.endsWith('@example.com') &&
-      !user.email.endsWith('@openclub.os')
+      !isLegacySeedAccount
     ) {
       throw new UnauthorizedException('Email not verified');
     }
