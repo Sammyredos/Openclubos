@@ -64,6 +64,7 @@ export async function invitePlayerToTournament(data: InvitePlayerInput & {
   tournamentId: string;
   playerType?: string;
   paymentStatus?: 'PAID' | 'UNPAID';
+  paymentReference?: string;
 }) {
   
   const res = await fetch(`${API_BASE}/registrations/invite`, { credentials: 'include',
@@ -256,6 +257,27 @@ export async function confirmRegistrationPayment(registrationId: string, payment
     await handleAuthFailure(res);
     const error: unknown = await res.json().catch(() => null);
     throw new Error(getErrorMessage(error) || 'Failed to confirm payment');
+  }
+  return res.json();
+}
+
+export async function overrideRegistrationPaymentStatus(
+  registrationId: string,
+  paymentStatus: 'PAID' | 'UNPAID' | 'REFUNDED',
+): Promise<Registration> {
+  const res = await fetch(`${API_BASE}/registrations/${registrationId}/payment-override`, {
+    credentials: 'include',
+    method: 'PATCH',
+    headers: getAuthHeaders({
+      'Content-Type': 'application/json',
+    }),
+    body: JSON.stringify({ paymentStatus }),
+  });
+
+  if (!res.ok) {
+    await handleAuthFailure(res);
+    const error: unknown = await res.json().catch(() => null);
+    throw new Error(getErrorMessage(error) || 'Failed to override payment status');
   }
   return res.json();
 }

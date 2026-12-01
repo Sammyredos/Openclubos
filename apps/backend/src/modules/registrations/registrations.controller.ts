@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   Request,
+  BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PaymentStatus, RegistrationStatus, UserRole } from '@prisma/client';
@@ -208,6 +209,43 @@ export class RegistrationsController {
       );
     }
     return this.registrationsService.confirmPayment(id, paymentReference);
+  }
+
+  @Patch(':id/payment-override')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
+  async overridePaymentStatus(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body('paymentStatus') paymentStatus: 'PAID' | 'UNPAID' | 'REFUNDED',
+  ) {
+    if (!['PAID', 'UNPAID', 'REFUNDED'].includes(String(paymentStatus))) {
+      throw new BadRequestException(
+        'Invalid paymentStatus. Must be PAID, UNPAID, or REFUNDED.',
+      );
+    }
+    const role = req.user?.role as UserRole;
+    if (role !== UserRole.SUPER_ADMIN) {
+      const registration = await this.registrationsService.findOne(id);
+      if (registration.tournament.clubId !== req.user?.clubId) {
+        throw new ForbiddenException(
+          'You do not have access to this registration',
+        );
+      }
+      if (
+        paymentStatus === 'REFUNDED' &&
+        !registration.tournament.isRefundable
+      ) {
+        throw new ForbiddenException(
+          'Registrations can only be marked as refunded when the tournament has a refundable entry fee.',
+        );
+      }
+      if (paymentStatus !== 'REFUNDED' && paymentStatus !== 'UNPAID') {
+        throw new ForbiddenException(
+          'Organizers can only reset payment to Unpaid or mark Refunded on refundable tournaments.',
+        );
+      }
+    }
+    return this.registrationsService.overridePaymentStatus(id, paymentStatus);
   }
 
   @Delete(':id')

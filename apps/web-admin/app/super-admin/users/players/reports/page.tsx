@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, formatNumber } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Label } from "@/components/ui/label";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { Pagination } from "@/components/ui/pagination";
@@ -601,7 +601,7 @@ function PlayerReportsContent() {
 
       {/* --- MODERATION ACTION CONFIRMATION MODAL --- */}
       {actionModal && (
-        <Modal
+        <ActionModal
           isOpen={true}
           onClose={() => setActionModal(null)}
           title={
@@ -611,25 +611,54 @@ function PlayerReportsContent() {
                 ? "Send Conduct Warning"
                 : "Dismiss Player Report"
           }
-          className="max-w-md"
+          subtitle="Player Reports · Moderation"
+          iconType={
+            actionModal.action === "SUSPEND"
+              ? "danger"
+              : actionModal.action === "WARN"
+                ? "warning"
+                : "info"
+          }
+          heading={
+            actionModal.action === "SUSPEND"
+              ? "Suspend this player?"
+              : actionModal.action === "WARN"
+                ? "Send a conduct warning?"
+                : "Dismiss this report?"
+          }
+          description={
+            <>
+              Taking moderation action on{" "}
+              <strong className="font-semibold text-[#0F172A]">{actionModal.report.reportedName}</strong>{" "}
+              for <strong className="font-semibold text-[#0F172A]">{actionModal.report.reason}</strong>.
+            </>
+          }
+          actionLabel={
+            actionModal.action === "SUSPEND"
+              ? "Confirm Suspension"
+              : actionModal.action === "WARN"
+                ? "Send Warning"
+                : "Confirm Dismissal"
+          }
+          actionVariant={
+            actionModal.action === "SUSPEND"
+              ? "destructive"
+              : actionModal.action === "WARN"
+                ? "warning"
+                : "default"
+          }
+          isActionLoading={isSubmittingAction}
+          onAction={handleExecuteAction}
         >
-          <div className="space-y-4 pt-2">
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-              <p>
-                <strong className="text-gray-700">Reported Golfer:</strong> {actionModal.report.reportedName}
-              </p>
-              <p>
-                <strong className="text-gray-700">Infraction Reason:</strong> {actionModal.report.reason}
-              </p>
-              {actionModal.report.details && (
-                <p>
-                  <strong className="text-gray-700">Details:</strong> {actionModal.report.details}
-                </p>
-              )}
-            </div>
+          <div className="space-y-3 text-left">
+            {actionModal.report.details && (
+              <div className="p-3 bg-[#F5FAF6] rounded-2xl border border-[#E1EFE5] text-[12px] text-[#475569]">
+                <strong className="text-[#0F172A]">Details:</strong> {actionModal.report.details}
+              </div>
+            )}
 
             <div>
-              <Label className="text-xs font-bold text-gray-700 block mb-1.5">
+              <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] block mb-1.5">
                 Moderation Notes / Message to Player
               </Label>
               <textarea
@@ -643,42 +672,11 @@ function PlayerReportsContent() {
                       ? "Enter specific conduct warning message..."
                       : "Enter notes explaining dismissal (internal)..."
                 }
-                className="w-full bg-[#f5faf6] border border-[#e1efe5] rounded-xl p-3 text-xs text-[#0F172A] placeholder:text-[#8CA0BA] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 focus:outline-hidden resize-none"
+                className="w-full bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl p-3 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:ring-[3px] focus:ring-[#12A862]/25 focus:outline-none resize-none"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setActionModal(null)}
-                disabled={isSubmittingAction}
-                className="h-10 text-xs font-bold"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleExecuteAction}
-                disabled={isSubmittingAction}
-                className={cn(
-                  "h-10 text-xs font-bold text-white",
-                  actionModal.action === "SUSPEND"
-                    ? "bg-red-600 hover:bg-red-700"
-                    : actionModal.action === "WARN"
-                      ? "bg-amber-600 hover:bg-amber-700"
-                      : "bg-gray-800 hover:bg-gray-900"
-                )}
-              >
-                {isSubmittingAction
-                  ? "Processing..."
-                  : actionModal.action === "SUSPEND"
-                    ? "Confirm Suspension"
-                    : actionModal.action === "WARN"
-                      ? "Send Warning"
-                      : "Confirm Dismissal"}
-              </Button>
-            </div>
           </div>
-        </Modal>
+        </ActionModal>
       )}
     </div>
   );

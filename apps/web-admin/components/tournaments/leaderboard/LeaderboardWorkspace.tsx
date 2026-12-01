@@ -191,7 +191,8 @@ const CLIENT_REGISTRATIONS_MAX = 250;
 export type LeaderboardRole = "SUPER_ADMIN" | "ORGANIZER";
 
 function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
-  const basePath = role === "SUPER_ADMIN" ? "/super-admin" : "/organizer-admin";
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const basePath = isSuperAdmin ? "/super-admin" : "/organizer-admin";
   const params = useParams();
   const tournamentId = params.id as string;
   const router = useRouter();
@@ -311,7 +312,9 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
       toast.error("Tournament information not loaded.");
       return;
     }
-    const isConcluded = selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED" || (selectedTournament as any).status === "CANCELLED";
+    const isCancelled = selectedTournament.statusKey === "CANCELLED" || (selectedTournament as any).status === "CANCELLED";
+    const isCompleted = selectedTournament.statusKey === "COMPLETED" || (selectedTournament as any).status === "COMPLETED";
+    const isConcluded = isCancelled || (isCompleted && !isSuperAdmin);
     if (isConcluded) {
       toast.error("Invitations are disabled because this tournament has concluded or been cancelled.");
       return;
@@ -2088,10 +2091,10 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                 </div>
               </div>
 
-              {/* Amateur Handicap Category Horizontal Pill Bar */}
+              {/* Amateur Handicap Category Segmented Tab Bar */}
               {leaderboardCategoryFilter === "Amateur" && (
-                <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E1EFE5] flex items-center gap-2 overflow-x-auto">
-                  <div className="inline-flex items-center gap-1.5">
+                <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex items-center overflow-x-auto">
+                  <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
                     {AMATEUR_HANDICAP_CATEGORIES.map((cat) => {
                       const active = amateurCategoryFilter === cat.value;
                       const count = (leaderboardData || []).filter((entry: any) => {
@@ -2109,10 +2112,10 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                             setLeaderboardPage(1);
                           }}
                           className={cn(
-                            "px-3.5 py-1.5 rounded-xl text-[13px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border",
+                            "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
                             active
-                              ? "bg-[#009A60] text-white border-[#009A60] font-semibold"
-                              : "bg-[#F5F7F6] text-[#475569] border-[#E8ECEA] font-medium hover:text-[#0F172A] hover:border-[#009A60]/40"
+                              ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                              : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                           )}
                         >
                           <span>{cat.label}</span>
@@ -2120,8 +2123,8 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
                             className={cn(
                               "text-[11px] px-1.5 py-0.5 rounded-full font-medium leading-none",
                               active
-                                ? "bg-white/20 text-white"
-                                : "bg-[#E8F5ED] text-[#009A60]"
+                                ? "bg-[#E8F5ED] text-[#009A60]"
+                                : "bg-black/5 text-[#64748B]"
                             )}
                           >
                             {count}

@@ -25,6 +25,7 @@ export type TournamentRow = {
   entryFee: number | null;
   currency?: string | null;
   requiresPayment: boolean;
+  isRefundable?: boolean;
   startDate: string;
   endDate: string | null;
   maxPlayers: number | null;

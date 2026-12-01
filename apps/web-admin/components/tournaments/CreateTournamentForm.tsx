@@ -590,7 +590,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     return false;
   }, [tournamentId, originalStatus, formData.startDate]);
 
-  const isStepLocked = isTournamentStarted && step !== 6;
+  const isStartLockedForRole = isTournamentStarted && !isSuperAdmin;
+  const isStepLocked = isStartLockedForRole && step !== 6;
 
   const set = (field: string, value: any) => setFormData((p) => ({ ...p, [field]: value }));
 
@@ -875,7 +876,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     const toastId = toast.loading(tournamentId ? "Saving changes..." : "Creating tournament...");
     try {
       const f = formData;
-      if (tournamentId && isTournamentStarted) {
+      if (tournamentId && isStartLockedForRole) {
         const teeTimesOnlyPayload: any = {
           autoGrouping: f.autoGrouping ?? true,
           startType: f.startType || "TEE_TIMES",
@@ -2175,7 +2176,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   {STEPS.map((name, i) => {
                     const active = step === i + 1;
                     const past = step > i + 1;
-                    const locked = isTournamentStarted && i + 1 !== 6;
+                    const locked = isStartLockedForRole && i + 1 !== 6;
                     return (
                       <button
                         key={i}
@@ -2279,14 +2280,25 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             ) : (
               <>
                 {isTournamentStarted && (
-                  <div className="mx-6 mt-5 mb-1 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-between gap-3">
+                  <div
+                    className={cn(
+                      "mx-6 mt-5 mb-1 px-4 py-3 rounded-2xl border flex items-center justify-between gap-3",
+                      isSuperAdmin
+                        ? "bg-[#E8F5ED] border-[#009A60]/25"
+                        : "bg-amber-50 border-amber-200/80"
+                    )}
+                  >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-                      <p className="text-[13px] font-normal text-amber-900 leading-snug">
-                        <span className="font-semibold">Tournament has started.</span>{" "}
-                        {isStepLocked
-                          ? "This section is read-only. Only Start Tee Times settings can be updated."
-                          : "General tournament details are locked. You can update Start Tee Times below."}
+                      <Lock className={cn("w-4 h-4 shrink-0", isSuperAdmin ? "text-[#009A60]" : "text-amber-600")} />
+                      <p className={cn("text-[13px] font-normal leading-snug", isSuperAdmin ? "text-[#0F172A]" : "text-amber-900")}>
+                        <span className="font-semibold">
+                          {isSuperAdmin ? "Super Admin Override Active." : "Tournament has started."}
+                        </span>{" "}
+                        {isSuperAdmin
+                          ? "Organizers are locked out of general settings after start, but you can edit all tournament steps."
+                          : isStepLocked
+                            ? "This section is read-only. Only Start Tee Times settings can be updated."
+                            : "General tournament details are locked. You can update Start Tee Times below."}
                       </p>
                     </div>
                     {isStepLocked && (
@@ -2329,7 +2341,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               >
                 Cancel
               </Button>
-              {isTournamentStarted ? (
+              {isStartLockedForRole ? (
                 step === 6 ? (
                   <Button
                     onClick={handleSubmit}

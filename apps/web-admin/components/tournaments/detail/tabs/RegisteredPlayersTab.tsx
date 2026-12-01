@@ -144,6 +144,7 @@ import {
 export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
   const {
     role,
+    isSuperAdmin,
     activeTab,
     setActiveTab,
     selectedTournament,
@@ -175,6 +176,7 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
     setMarkPaidDropdownAnchorEl,
     closeMarkPaidDropdown,
     handleMarkPaid,
+    handleOverridePaymentStatus,
     openRemovePlayer
   } = ctx;
 
@@ -182,9 +184,19 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
     <>
           {activeTab === "players" && (
             <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+              {/* Header */}
+              <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-[#0F172A]">Registered Players</h2>
+                  <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
+                    Manage tournament entrants, review registration and payment statuses, or update player details.
+                  </p>
+                </div>
+              </div>
+
               {/* Filtered Tabs & Actions Header Row */}
-              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+              <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
                   {[
                     { label: "All Players", val: "All Status", count: statusCounts.all },
                     { label: "Approved", val: "APPROVED", count: statusCounts.approved },
@@ -204,10 +216,10 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                           setRegistrationsStatusFilter(tab.val as any);
                         }}
                         className={cn(
-                          "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                          "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                           isSelected
-                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                            : "text-[#475569] hover:text-[#0F172A] font-medium"
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                            : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 font-medium border border-transparent"
                         )}
                       >
                         <span>{tab.label}</span>
@@ -236,13 +248,20 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                   </button>
                   <button
                     type="button"
-                    disabled={selectedTournament.statusKey === "CANCELLED" || selectedTournament.statusKey === "COMPLETED"}
+                    disabled={
+                      selectedTournament.statusKey === "CANCELLED" ||
+                      (selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin)
+                    }
                     onClick={() => setActiveTab("invite")}
                     className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    title={selectedTournament.statusKey === "COMPLETED" ? "Tournament is completed" : undefined}
+                    title={
+                      selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin
+                        ? "Tournament is completed"
+                        : undefined
+                    }
                   >
                     <SolidUserPlus className="w-3.5 h-3.5" />
-                    <span>Invite Player</span>
+                    <span>Add &amp; Invite</span>
                   </button>
                 </div>
               </div>
@@ -365,9 +384,13 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                   </div>
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-[16px] font-medium text-[#0F172A] truncate">
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingRegistration(r)}
+                                        className="text-[16px] font-medium text-[#0F172A] hover:text-[#009A60] transition-colors truncate text-left cursor-pointer"
+                                      >
                                         {formatPlayerName(fullName(r.user?.firstName ?? null, r.user?.lastName ?? null), r.user as any)}
-                                      </span>
+                                      </button>
                                       {((r.user as any)?.role === "CLUB_ADMIN" || (r.user as any)?.role === "MANAGER") && (
                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-[0.12em] bg-purple-100 text-purple-700">
                                           STAFF
@@ -483,22 +506,14 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                               {/* ACTIONS */}
                               <td className="px-6 py-4 text-right">
                                 <div className="flex items-center justify-end gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingRegistration(r)}
-                                    title="View player"
-                                    className="w-8 h-8 rounded-full bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center transition-colors shadow-xs cursor-pointer"
-                                  >
-                                    <Eye className="w-4 h-4 text-white" />
-                                  </button>
-
-                                  {selectedTournament.statusKey !== "CANCELLED" && selectedTournament.statusKey !== "COMPLETED" && (
+                                  {selectedTournament.statusKey !== "CANCELLED" && (selectedTournament.statusKey !== "COMPLETED" || isSuperAdmin) && (
                                     <>
                                       {selectedTournament.entryFee !== null && !isPaid && (() => {
                                         const isUnaccepted = (!r.user?.firstName?.trim() && !r.user?.lastName?.trim()) || fullName(r.user?.firstName ?? null, r.user?.lastName ?? null) === "—";
                                         return (
-                                          <div className="inline-flex rounded-md shadow-sm h-8">
+                                          <div className="relative inline-flex">
                                             <button
+                                              type="button"
                                               onClick={(e) => {
                                                 if (isUnaccepted) return;
                                                 if (activeMarkPaidDropdown === r.id) {
@@ -510,38 +525,19 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                               }}
                                               disabled={markingPaidId === r.id || isUnaccepted}
                                               className={cn(
-                                                "h-8 pl-3 pr-2.5 inline-flex items-center justify-center gap-1.5 rounded-l-md bg-[#009A60] text-white transition-colors border border-[#009A60] border-r-[rgba(255,255,255,0.2)]",
+                                                "h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] text-white text-[14px] font-medium transition-colors cursor-pointer",
                                                 isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754]",
                                                 markingPaidId === r.id && "opacity-50"
                                               )}
                                               title={isUnaccepted ? "Cannot mark as paid until player accepts invitation" : "Mark as Paid"}
                                             >
                                               {markingPaidId === r.id ? (
-                                                <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                                                <Loader2 className="w-4 h-4 animate-spin text-white" />
                                               ) : (
-                                                <Wallet className="w-3.5 h-3.5" />
+                                                <Wallet className="w-4 h-4" />
                                               )}
-                                              <span className="text-[14px] font-medium leading-none whitespace-nowrap">Mark Paid</span>
-                                            </button>
-                                            <button
-                                              onClick={(e) => {
-                                                if (isUnaccepted) return;
-                                                if (activeMarkPaidDropdown === r.id) {
-                                                  closeMarkPaidDropdown();
-                                                } else {
-                                                  setActiveMarkPaidDropdown(r.id);
-                                                  setMarkPaidDropdownAnchorEl(e.currentTarget);
-                                                }
-                                              }}
-                                              disabled={markingPaidId === r.id || isUnaccepted}
-                                              className={cn(
-                                                "h-8 px-1.5 inline-flex items-center justify-center rounded-r-md bg-[#009A60] text-white transition-colors border border-[#009A60] border-l-0",
-                                                isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754]",
-                                                markingPaidId === r.id && "opacity-50"
-                                              )}
-                                              title={isUnaccepted ? "Payment Options" : "Payment Options"}
-                                            >
-                                              <ChevronDown className="w-3.5 h-3.5" />
+                                              <span className="whitespace-nowrap">Mark Paid</span>
+                                              <ChevronDown className="w-3.5 h-3.5 text-white/85" />
                                             </button>
                                             <FloatingMenu
                                               open={activeMarkPaidDropdown === r.id}
@@ -549,7 +545,7 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                               onClose={closeMarkPaidDropdown}
                                               placement="bottom-end"
                                             >
-                                              <div className="w-40 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
+                                              <div className="w-44 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
                                                 <button
                                                   className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E8F5ED] hover:text-[#009A60] rounded-lg transition-colors cursor-pointer"
                                                   onClick={() => {
@@ -570,11 +566,78 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                                   <Landmark className="w-4 h-4 text-blue-500" />
                                                   Bank Transfer
                                                 </button>
+                                                <div className="my-1 border-t border-[#E1EFE5]" />
+                                                <button
+                                                  className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-[#009A60] hover:bg-[#E8F5ED] rounded-lg transition-colors cursor-pointer"
+                                                  onClick={() => {
+                                                    handleMarkPaid(r.id, "WAIVED");
+                                                    closeMarkPaidDropdown();
+                                                  }}
+                                                >
+                                                  <Shield className="w-4 h-4 text-[#009A60]" />
+                                                  Waive Fee
+                                                </button>
                                               </div>
                                             </FloatingMenu>
                                           </div>
                                         );
                                       })()}
+                                      {!isFreeTournament && r.paymentStatus === "PAID" && (
+                                        <div className="relative inline-flex">
+                                          <button
+                                            type="button"
+                                            disabled={markingPaidId === r.id}
+                                            onClick={(e) => {
+                                              const key = `override_${r.id}`;
+                                              if (activeMarkPaidDropdown === key) {
+                                                closeMarkPaidDropdown();
+                                              } else {
+                                                setActiveMarkPaidDropdown(key);
+                                                setMarkPaidDropdownAnchorEl(e.currentTarget);
+                                              }
+                                            }}
+                                            title="Payment Actions"
+                                            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7F6] hover:bg-[#EDF2EF] border border-[#E8ECEA] text-[14px] font-medium text-[#334155] hover:text-[#009A60] transition-colors cursor-pointer disabled:opacity-50"
+                                          >
+                                            <Shield className="w-4 h-4 text-[#009A60]" />
+                                            <span>Payment</span>
+                                            <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                                          </button>
+                                          <FloatingMenu
+                                            open={activeMarkPaidDropdown === `override_${r.id}`}
+                                            anchorEl={markPaidDropdownAnchorEl}
+                                            onClose={closeMarkPaidDropdown}
+                                            placement="bottom-end"
+                                          >
+                                            <div className="w-44 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
+                                              {selectedTournament.isRefundable && (
+                                                <button
+                                                  type="button"
+                                                  className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                                  onClick={() => {
+                                                    handleOverridePaymentStatus?.(r.id, "REFUNDED", "Refunded");
+                                                    closeMarkPaidDropdown();
+                                                  }}
+                                                >
+                                                  <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                                                  Mark Refunded
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                onClick={() => {
+                                                  handleOverridePaymentStatus?.(r.id, "UNPAID", "Unpaid");
+                                                  closeMarkPaidDropdown();
+                                                }}
+                                              >
+                                                <Ban className="w-3.5 h-3.5 text-rose-500" />
+                                                Reset to Unpaid
+                                              </button>
+                                            </div>
+                                          </FloatingMenu>
+                                        </div>
+                                      )}
                                       <Button
                                         size="sm"
                                         variant="outline"

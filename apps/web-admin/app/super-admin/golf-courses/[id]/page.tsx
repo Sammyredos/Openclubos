@@ -37,6 +37,7 @@ import { getCourse, updateCourse, deleteCourse, Course } from "@/lib/api/courses
 import { Country } from "country-state-city";
 import { cn, formatAddress } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { Input } from "@/components/ui/input";
 
@@ -677,98 +678,51 @@ export default function GolfCourseDetailPage() {
       </div>
 
       {/* Status Confirm Modal */}
-      <Modal 
-        isOpen={isStatusModalOpen} 
-        onClose={() => setIsStatusModalOpen(false)} 
-        title=""
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsStatusModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className={cn(
-                "text-white rounded-lg font-normal px-8",
-                statusAction === "activate"
-                  ? "bg-[#15803D] hover:bg-[#166534] border-openclub-800/30"
-                  : "bg-red-500 hover:bg-red-600 border-red-600/30",
-              )}
-              onClick={confirmStatusChange}
-              disabled={mutating}
-            >
-              {statusAction === "activate" ? "Yes, Activate" : "Yes, Deactivate"}
-            </Button>
-          </>
+      <ActionModal
+        isOpen={isStatusModalOpen}
+        onClose={() => setIsStatusModalOpen(false)}
+        title={statusAction === "activate" ? "Activate Course" : "Deactivate Course"}
+        subtitle="Golf Courses · OpenClubOS"
+        iconType={statusAction === "activate" ? "success" : "danger"}
+        heading={statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
+        description={
+          statusAction === "activate"
+            ? "This golf course will become visible and active on the platform."
+            : "This golf course will be hidden from users until reactivated."
         }
-      >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center pt-2">
-            <div
-              className={cn(
-                "w-20 h-20 rounded-full flex items-center justify-center mb-6",
-                statusAction === "activate" ? "bg-emerald-50 text-[#15803D]" : "bg-red-50 text-red-500",
-              )}
-            >
-              {statusAction === "activate" ? (
-                <CheckCircle2 className="h-10 w-10" />
-              ) : (
-                <AlertCircle className="h-10 w-10" />
-              )}
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-              {statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
-            </h4>
-            <p className="text-gray-500 max-w-sm">
-              {statusAction === "activate"
-                ? "This golf course will become visible and active on the platform."
-                : "This golf course will be hidden from users until reactivated."}
-            </p>
-          </div>
-        </div>
-      </Modal>
+        actionLabel={statusAction === "activate" ? "Yes, Activate" : "Yes, Deactivate"}
+        actionVariant={statusAction === "activate" ? "default" : "destructive"}
+        isActionLoading={mutating}
+        onAction={confirmStatusChange}
+      />
 
       {/* Delete Confirm Modal */}
-      <Modal 
-        isOpen={isDeleteModalOpen} 
-        onClose={() => setIsDeleteModalOpen(false)} 
-        title=""
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              className="text-white rounded-lg font-normal px-8 bg-red-600 hover:bg-red-700"
-              onClick={confirmDelete}
-              disabled={mutating || deleteConfirmText.trim().toUpperCase() !== "DELETE"}
-            >
-              Delete Permanently
-            </Button>
-          </>
-        }
+      <ActionModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        title="Delete Golf Course"
+        subtitle="Golf Courses · OpenClubOS"
+        iconType="danger"
+        heading="Delete Golf Course?"
+        description="This action is permanent and cannot be undone. All data related to this course will be deleted."
+        actionLabel="Delete Permanently"
+        actionVariant="destructive"
+        actionDisabled={mutating || deleteConfirmText.trim().toUpperCase() !== "DELETE"}
+        isActionLoading={mutating}
+        onAction={confirmDelete}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center pt-2">
-            <div className="w-20 h-20 rounded-full bg-red-50 text-red-500 flex items-center justify-center mb-6">
-              <Trash2 className="h-10 w-10" />
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">Delete Golf Course?</h4>
-            <p className="text-gray-500 max-w-sm mb-4">
-              This action is permanent and cannot be undone. All data related to this course will be deleted.
-            </p>
-            <div className="w-full text-left space-y-2 mt-4">
-              <label className="text-[12px] font-normal text-gray-500 capitalize">Type "DELETE" to confirm</label>
-              <Input 
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="DELETE"
-                className="w-full border-red-200 focus-visible:ring-red-500"
-              />
-            </div>
-          </div>
+        <div className="space-y-2 text-left">
+          <label className="block text-[12px] font-semibold text-[#0F172A]">
+            Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to confirm:
+          </label>
+          <Input
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+          />
         </div>
-      </Modal>
+      </ActionModal>
     </div>
   );
 }

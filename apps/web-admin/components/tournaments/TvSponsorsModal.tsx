@@ -12,6 +12,8 @@ import {
   Image as ImageIcon,
   Eye,
   EyeOff,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import {
   TvIcon as SolidTv,
@@ -33,6 +35,7 @@ interface TvSponsorsModalProps {
   onClose: () => void;
   tournamentId: string;
   tournamentName: string;
+  isSuperAdmin?: boolean;
   initialSponsors?: TournamentSponsor[] | null;
   initialSettings?: TvSponsorSettings | null;
   onSaved: (
@@ -73,6 +76,7 @@ export function TvSponsorsModal({
   onClose,
   tournamentId,
   tournamentName,
+  isSuperAdmin = false,
   initialSponsors,
   initialSettings,
   onSaved,
@@ -87,6 +91,7 @@ export function TvSponsorsModal({
   const [tier, setTier] = useState<TournamentSponsor["tier"]>("TITLE");
   const [logoUrl, setLogoUrl] = useState("");
   const [tagline, setTagline] = useState("");
+  const [lockedByPlatform, setLockedByPlatform] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -106,6 +111,7 @@ export function TvSponsorsModal({
     );
     setLogoUrl("");
     setTagline("");
+    setLockedByPlatform(false);
   }, [isOpen, initialSponsors, initialSettings]);
 
   if (!isOpen) return null;
@@ -144,12 +150,23 @@ export function TvSponsorsModal({
       logoUrl: logoUrl.trim() || undefined,
       tagline: tagline.trim() || undefined,
       isActive: true,
+      ...(isSuperAdmin && lockedByPlatform ? { lockedByPlatform: true } : {}),
     };
     setSponsors((prev) => [...prev, newSponsor]);
     setName("");
     setLogoUrl("");
     setTagline("");
+    setLockedByPlatform(false);
     if (tier === "TITLE") setTier("GOLD");
+  };
+
+  const handleToggleLock = (id: string) => {
+    if (!isSuperAdmin) return;
+    setSponsors((prev) =>
+      prev.map((s) =>
+        s.id === id ? { ...s, lockedByPlatform: !s.lockedByPlatform } : s
+      )
+    );
   };
 
   const handleMove = (index: number, direction: -1 | 1) => {
@@ -433,7 +450,7 @@ export function TvSponsorsModal({
               <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
                 Sponsor Tier
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                 {(["TITLE", "GOLD", "PARTNER"] as const).map((t) => {
                   const active = tier === t;
                   return (
@@ -442,12 +459,10 @@ export function TvSponsorsModal({
                       type="button"
                       onClick={() => setTier(t)}
                       className={cn(
-                        "h-9 px-3 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer",
+                        "py-2 px-3 rounded-lg text-[12px] transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer",
                         active
-                          ? t === "TITLE"
-                            ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold"
-                            : "bg-[#009A60] text-white border-[#009A60] font-semibold"
-                          : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F5FAF6]"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] font-medium hover:text-[#0F172A]"
                       )}
                     >
                       {t === "TITLE" && <SolidTrophy className="w-3.5 h-3.5" />}
@@ -498,6 +513,20 @@ export function TvSponsorsModal({
                   Add
                 </button>
               </div>
+              {isSuperAdmin && (
+                <label className="mt-2.5 flex items-center gap-2 text-[12px] text-[#475569] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={lockedByPlatform}
+                    onChange={(e) => setLockedByPlatform(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
+                  />
+                  <Lock className="w-3.5 h-3.5 text-[#0F172A]" />
+                  <span>
+                    <strong className="font-semibold text-[#0F172A]">Platform Lock</strong> — prevent organizer from hiding or deleting this sponsor
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
@@ -527,6 +556,7 @@ export function TvSponsorsModal({
               <div className="divide-y divide-[#E1EFE5] rounded-2xl border border-[#E1EFE5] overflow-hidden bg-white">
                 {sponsors.map((s, idx) => {
                   const isActive = s.isActive !== false;
+                  const isLockedForRole = Boolean(s.lockedByPlatform) && !isSuperAdmin;
                   return (
                     <div
                       key={s.id}
@@ -550,7 +580,7 @@ export function TvSponsorsModal({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center flex-wrap gap-1.5">
                             <p className="text-[14px] font-medium text-[#0F172A] truncate">
                               {s.name}
                             </p>
@@ -562,6 +592,12 @@ export function TvSponsorsModal({
                             >
                               {TIER_META[s.tier].label}
                             </span>
+                            {s.lockedByPlatform && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[#0F172A]/8 text-[#0F172A] border border-[#0F172A]/15 shrink-0">
+                                <Lock className="w-2.5 h-2.5" />
+                                Platform Locked
+                              </span>
+                            )}
                           </div>
                           {s.tagline && (
                             <p className="text-[12px] text-[#64748B] truncate mt-0.5">
@@ -575,26 +611,46 @@ export function TvSponsorsModal({
                         <button
                           type="button"
                           onClick={() => handleMove(idx, -1)}
-                          disabled={idx === 0}
+                          disabled={idx === 0 || isLockedForRole}
                           title="Move up"
-                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] disabled:opacity-35 flex items-center justify-center text-[#475569] cursor-pointer"
+                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#475569] cursor-pointer"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleMove(idx, 1)}
-                          disabled={idx === sponsors.length - 1}
+                          disabled={idx === sponsors.length - 1 || isLockedForRole}
                           title="Move down"
-                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] disabled:opacity-35 flex items-center justify-center text-[#475569] cursor-pointer"
+                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#475569] cursor-pointer"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleLock(s.id)}
+                            title={s.lockedByPlatform ? "Unlock sponsor (allow organizer edits)" : "Lock sponsor (platform override)"}
+                            className={cn(
+                              "w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors",
+                              s.lockedByPlatform
+                                ? "border-[#0F172A] bg-[#0F172A] text-white"
+                                : "border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] text-[#475569]"
+                            )}
+                          >
+                            {s.lockedByPlatform ? (
+                              <Lock className="w-3.5 h-3.5" />
+                            ) : (
+                              <Unlock className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleToggleActive(s.id)}
-                          title={isActive ? "Hide on TV" : "Show on TV"}
-                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] flex items-center justify-center text-[#475569] cursor-pointer"
+                          disabled={isLockedForRole}
+                          title={isLockedForRole ? "Locked by platform admin" : isActive ? "Hide on TV" : "Show on TV"}
+                          className="w-8 h-8 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#475569] cursor-pointer"
                         >
                           {isActive ? (
                             <Eye className="w-3.5 h-3.5 text-[#009A60]" />
@@ -605,8 +661,9 @@ export function TvSponsorsModal({
                         <button
                           type="button"
                           onClick={() => handleRemove(s.id)}
-                          title="Remove sponsor"
-                          className="w-8 h-8 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-600 cursor-pointer"
+                          disabled={isLockedForRole}
+                          title={isLockedForRole ? "Locked by platform admin" : "Remove sponsor"}
+                          className="w-8 h-8 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

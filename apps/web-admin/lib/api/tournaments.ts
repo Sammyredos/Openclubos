@@ -10,6 +10,7 @@ export interface TournamentSponsor {
   tier: 'TITLE' | 'GOLD' | 'PARTNER';
   tagline?: string;
   isActive?: boolean;
+  lockedByPlatform?: boolean;
 }
 
 export interface TvSponsorSettings {

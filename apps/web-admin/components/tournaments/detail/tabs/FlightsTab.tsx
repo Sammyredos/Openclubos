@@ -145,6 +145,8 @@ export function FlightsTab({ ctx }: { ctx: any }) {
   const {
     tournamentId,
     activeTab,
+    isSuperAdmin,
+    setUnlockDayTarget,
     error,
     selectedTournament,
     courseDetails,
@@ -292,11 +294,23 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                     </div>
 
                     {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                      <div className="bg-amber-50/70 border-b border-amber-200 p-4 flex items-center gap-3 text-amber-800">
-                        <SolidLock className="w-4 h-4 shrink-0 text-amber-600" />
-                        <p className="text-[14px] font-medium">
-                          Day {selectedDay} is locked. Groupings can no longer be modified.
-                        </p>
+                      <div className="bg-amber-50/70 border-b border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-amber-800">
+                        <div className="flex items-center gap-3">
+                          <SolidLock className="w-4 h-4 shrink-0 text-amber-600" />
+                          <p className="text-[14px] font-medium">
+                            Day {selectedDay} is locked. Groupings can no longer be modified.
+                          </p>
+                        </div>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setUnlockDayTarget?.(selectedDay)}
+                            className="h-9 px-3.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100/60 text-amber-800 text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Unlock Day {selectedDay}</span>
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -413,8 +427,8 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                       </div>
                     </div>
                     {/* Sub-tabs and Search Bar */}
-                    <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+                    <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
                         <button
                           type="button"
                           onClick={() => {
@@ -422,10 +436,10 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                             setGroupsPage(1);
                           }}
                           className={cn(
-                            "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                            "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                             groupingsSubTab === "grouped"
-                              ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                              : "text-[#475569] font-medium hover:text-[#0F172A]"
+                              ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                              : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                           )}
                         >
                           <span>Assigned Tee Flights</span>
@@ -443,10 +457,10 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                             setUnassignedPage(1);
                           }}
                           className={cn(
-                            "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                            "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                             groupingsSubTab === "unassigned"
-                              ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                              : "text-[#475569] font-medium hover:text-[#0F172A]"
+                              ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                              : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                           )}
                         >
                           <span>Unassigned Players</span>

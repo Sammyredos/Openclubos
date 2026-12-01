@@ -166,9 +166,19 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
           {activeTab === "waitlist" && (
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
-                {/* Header Row */}
-                <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E1EFE5]">
-                  <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+                {/* Header */}
+                <div className="p-5 sm:p-6 border-b border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-[#0F172A]">Waitlisted Players</h2>
+                    <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
+                      Review players waiting for a spot, approve entrants into the tournament, or manage rejected entries.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Header Row: Tabs (Left) + Search & Actions (Extreme Right) */}
+                <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E1EFE5]">
+                  <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
                     <button
                       type="button"
                       onClick={() => {
@@ -177,10 +187,10 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
                         setSelectedWaitlistIds([]);
                       }}
                       className={cn(
-                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                        "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                         waitlistFilter === "PENDING"
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#475569] font-medium hover:text-[#0F172A]"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                          : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                       )}
                     >
                       <span>Pending Queue</span>
@@ -199,10 +209,10 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
                         setSelectedWaitlistIds([]);
                       }}
                       className={cn(
-                        "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+                        "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
                         waitlistFilter === "REJECTED"
-                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                          : "text-[#475569] font-medium hover:text-[#0F172A]"
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                          : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                       )}
                     >
                       <span>Rejected</span>
@@ -215,102 +225,116 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
                     </button>
                   </div>
 
-                  {selectedWaitlistIds.length > 0 && (
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsApproveWaitlistModalOpen(true)}
-                        className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Approve Selected ({selectedWaitlistIds.length})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsRemoveWaitlistModalOpen(true)}
-                        className="border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-[14px] font-medium px-4 py-2.5 flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        <span>Remove Selected</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <div className="flex flex-wrap items-center gap-3 md:ml-auto">
+                    {waitlistFilter === "PENDING" && waitlist.length > 0 && (
+                      <label className="flex items-center gap-2 cursor-pointer text-[13px] font-medium text-[#64748B] select-none whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          id="selectAllWaitlist"
+                          className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
+                          checked={selectedWaitlistIds.length === waitlist.length && waitlist.length > 0}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedWaitlistIds(waitlist.map((i: any) => i.id));
+                            } else {
+                              setSelectedWaitlistIds([]);
+                            }
+                          }}
+                        />
+                        <span>Select All</span>
+                      </label>
+                    )}
 
-                {/* Search & Actions Bar */}
-                <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      placeholder="Search waitlist by player name or email..."
-                      className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
-                      value={waitlistSearch}
-                      onChange={(e) => {
-                        setWaitlistSearch(e.target.value);
-                        setWaitlistPage(1);
-                      }}
-                    />
-                  </div>
+                    {selectedWaitlistIds.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsApproveWaitlistModalOpen(true)}
+                          className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[13px] font-medium px-3.5 shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Approve ({selectedWaitlistIds.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsRemoveWaitlistModalOpen(true)}
+                          className="h-10 border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-[13px] font-medium px-3.5 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    )}
 
-                  {waitlistFilter === "PENDING" && waitlist.length > 0 && (
-                    <label className="flex items-center gap-2 cursor-pointer text-[14px] font-medium text-[#64748B] select-none">
+                    <div className="relative w-full md:w-72">
+                      <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
-                        type="checkbox"
-                        id="selectAllWaitlist"
-                        className="w-4 h-4 rounded border-[#E1EFE5] text-[#009A60] focus:ring-[#009A60] cursor-pointer"
-                        checked={selectedWaitlistIds.length === waitlist.length && waitlist.length > 0}
+                        placeholder="Search waitlist by name or email..."
+                        className="w-full pl-10 pr-4 h-10 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/10 transition-all outline-none"
+                        value={waitlistSearch}
                         onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedWaitlistIds(waitlist.map((i: any) => i.id));
-                          } else {
-                            setSelectedWaitlistIds([]);
-                          }
+                          setWaitlistSearch(e.target.value);
+                          setWaitlistPage(1);
                         }}
                       />
-                      <span>Select All</span>
-                    </label>
-                  )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bg-white">
-                  {waitlistLoading ? (
-                    <div className="divide-y divide-[#E1EFE5]/60">
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <div key={i} className="flex items-center justify-between px-6 py-4">
-                          <div className="flex items-center gap-3 w-1/3">
-                            <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
-                            <div className="space-y-1.5 flex-1">
-                              <Skeleton className="h-4 w-3/4" />
-                              <Skeleton className="h-3 w-1/2" />
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 w-1/4 hidden sm:flex">
-                            <Skeleton className="h-5 w-16 rounded-md" />
-                            <Skeleton className="h-5 w-16 rounded-md" />
-                          </div>
-                          <div className="flex items-center justify-end gap-2 w-1/4">
-                            <Skeleton className="h-9 w-9 rounded-xl" />
-                            <Skeleton className="h-9 w-9 rounded-xl" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : waitlist.length > 0 ? (
-                    <div className="overflow-x-auto relative bg-white">
-                      <table className="w-full text-left border-collapse min-w-[700px]">
-                        <thead>
-                          <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
-                            {waitlistFilter === "PENDING" && (
-                              <th className="w-12 px-6 py-4 text-center font-medium"></th>
-                            )}
-                            <th className={cn("px-6 py-4 font-medium", waitlistFilter !== "PENDING" && "pl-6")}>Player</th>
-                            <th className="px-6 py-4 font-medium">Details</th>
-                            <th className="px-6 py-4 text-center font-medium">Handicap</th>
-                            <th className="px-6 py-4 text-right font-medium">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                          {waitlist
+                  <div className="overflow-x-auto relative bg-white">
+                    <table className="w-full text-left border-collapse min-w-[700px]">
+                      <thead>
+                        <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
+                          {waitlistFilter === "PENDING" && (
+                            <th className="w-12 px-6 py-4 text-center font-medium"></th>
+                          )}
+                          <th className={cn("px-6 py-4 font-medium", waitlistFilter !== "PENDING" && "pl-6")}>Player</th>
+                          <th className="px-6 py-4 font-medium">Details</th>
+                          <th className="px-6 py-4 text-center font-medium">Handicap</th>
+                          <th className="px-6 py-4 text-right font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                        {waitlistLoading ? (
+                          [1, 2, 3, 4, 5].map((i) => (
+                            <tr key={i}>
+                              {waitlistFilter === "PENDING" && (
+                                <td className="px-6 py-4 text-center">
+                                  <Skeleton className="h-4 w-4 rounded mx-auto" />
+                                </td>
+                              )}
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <Skeleton className="h-9 w-9 rounded-full flex-shrink-0" />
+                                  <div className="space-y-1.5 flex-1 max-w-[200px]">
+                                    <Skeleton className="h-4 w-3/4" />
+                                    <Skeleton className="h-3 w-1/2" />
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="space-y-1.5">
+                                  <Skeleton className="h-4 w-16" />
+                                  <Skeleton className="h-3 w-12" />
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="space-y-1.5 flex flex-col items-center">
+                                  <Skeleton className="h-4 w-10" />
+                                  <Skeleton className="h-3 w-14" />
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <Skeleton className="h-9 w-9 rounded-xl" />
+                                  <Skeleton className="h-9 w-9 rounded-xl" />
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        ) : waitlist.filter((w: any) => waitlistFilter === "PENDING" ? w.status === "WAITLISTED" : w.status === "REJECTED").length > 0 ? (
+                          waitlist
                             .filter((w: any) => waitlistFilter === "PENDING" ? w.status === "WAITLISTED" : w.status === "REJECTED")
                             .map((item: any) => (
                               <tr key={item.id} className={cn("hover:bg-[#F8FBF9] transition-colors", selectedWaitlistIds.includes(item.id) ? "bg-[#E8F5ED]/40" : "")}>
@@ -369,7 +393,7 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
                                     </p>
                                   </div>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td className="px-6 py-4 text-center">
                                   <div>
                                     <p className="text-[15px] font-semibold text-[#0F172A]">
                                       {item.user?.handicap !== undefined && item.user?.handicap !== null ? Number(item.user.handicap).toFixed(1) : "0.0"}
@@ -414,19 +438,21 @@ export function WaitlistTab({ ctx }: { ctx: any }) {
                                   </div>
                                 </td>
                               </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="py-16 text-center">
-                      <EmptyState
-                        icon={Clock}
-                        title={waitlistSearch ? "No waitlisted players found" : "Waitlist is empty"}
-                        description={waitlistSearch ? "Try adjusting your search terms." : "No players currently in the queue for this tournament."}
-                      />
-                    </div>
-                  )}
+                            ))
+                        ) : (
+                          <tr>
+                            <td colSpan={waitlistFilter === "PENDING" ? 5 : 4} className="py-16 text-center">
+                              <EmptyState
+                                icon={Clock}
+                                title={waitlistSearch ? "No waitlisted players found" : "Waitlist is empty"}
+                                description={waitlistSearch ? "Try adjusting your search terms." : "No players currently in the queue for this tournament."}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 {/* Pagination Footer */}

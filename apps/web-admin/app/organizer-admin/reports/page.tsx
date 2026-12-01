@@ -25,6 +25,7 @@ import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, formatNumber } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 
@@ -464,20 +465,28 @@ export default function ReportsPage() {
             <div className="space-y-1.5 pt-2">
               <Label className="text-[15px] font-medium text-gray-900">File Format</Label>
               <p className="text-[13px] text-gray-500 mb-3">Select the format you want your report to be generated in.</p>
-              <div className="flex w-full bg-white border border-gray-200 rounded-lg overflow-hidden h-10">
+              <div className="grid grid-cols-2 w-full p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                 <button
                   type="button"
                   onClick={() => setReportFormat("CSV")}
-                  className={`flex-1 text-sm transition-colors ${reportFormat === "CSV" ? "bg-[#15803D] text-white" : "bg-transparent text-gray-600 hover:bg-gray-50"
-                    }`}
+                  className={cn(
+                    "py-2 px-3 rounded-lg text-[13px] transition-all cursor-pointer",
+                    reportFormat === "CSV"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
+                  )}
                 >
                   CSV (Spreadsheet)
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportFormat("PDF")}
-                  className={`flex-1 text-sm transition-colors border-l border-gray-200 ${reportFormat === "PDF" ? "bg-[#15803D] text-white border-transparent" : "bg-transparent text-gray-600 hover:bg-gray-50"
-                    }`}
+                  className={cn(
+                    "py-2 px-3 rounded-lg text-[13px] transition-all cursor-pointer",
+                    reportFormat === "PDF"
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]"
+                  )}
                 >
                   PDF Document
                 </button>
@@ -487,30 +496,18 @@ export default function ReportsPage() {
         </form>
       </Modal>
 
-      <Modal
+      <ActionModal
         isOpen={!!deleteReportId}
         onClose={() => setDeleteReportId(null)}
         title="Delete Report"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setDeleteReportId(null)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="bg-red-500 hover:bg-red-600 border border-red-600/30 text-white rounded-lg font-normal px-8"
-              onClick={confirmDelete}
-            >
-              Delete Report
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col py-2">
-          <p className="text-gray-500 max-w-sm">
-            Are you sure you want to delete this report? This action cannot be undone.
-          </p>
-        </div>
-      </Modal>
+        subtitle="Reports · OpenClubOS"
+        iconType="danger"
+        heading="Delete this report?"
+        description="Are you sure you want to delete this report? This action cannot be undone."
+        actionLabel="Delete Report"
+        actionVariant="destructive"
+        onAction={confirmDelete}
+      />
     </div>
   );
 }

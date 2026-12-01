@@ -997,6 +997,9 @@ export class RegistrationsService {
                 playerType: effectivePlayerType,
                 status: effectiveStatus,
                 paymentStatus: effectivePaymentStatus,
+                ...(dto.paymentReference?.trim()
+                  ? { paymentReference: dto.paymentReference.trim() }
+                  : {}),
                 startingDay: computedStartingDay,
               },
             });
@@ -1210,6 +1213,10 @@ export class RegistrationsService {
     return { items, total };
   }
 
+  private isWaivedReference(ref?: string | null): boolean {
+    return /^(SUPER_ADMIN_)?WAIVED_/i.test(String(ref || '').trim());
+  }
+
   async getStats(clubId?: string) {
     const where = clubId ? { tournament: { clubId } } : {};
 
@@ -1221,6 +1228,7 @@ export class RegistrationsService {
       where,
       select: {
         paymentStatus: true,
+        paymentReference: true,
         registeredAt: true,
         tournament: {
           select: {
@@ -1233,6 +1241,8 @@ export class RegistrationsService {
     let totalRevenue = 0;
     let pendingAmount = 0;
     let refundsAmount = 0;
+    let waivedAmount = 0;
+    let waivedCount = 0;
 
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -1247,21 +1257,30 @@ export class RegistrationsService {
 
     for (const reg of registrations) {
       const fee = reg.tournament?.entryFee || 0;
-      if (reg.paymentStatus === 'PAID') totalRevenue += fee;
+      const isWaived =
+        reg.paymentStatus === 'PAID' &&
+        this.isWaivedReference(reg.paymentReference);
+
+      if (isWaived) {
+        waivedAmount += fee;
+        waivedCount += 1;
+      } else if (reg.paymentStatus === 'PAID') {
+        totalRevenue += fee;
+      }
       if (reg.paymentStatus === 'UNPAID') pendingAmount += fee;
       if (reg.paymentStatus === 'REFUNDED') refundsAmount += fee;
 
-      // Trend calculations
+      // Trend calculations (waived entries do not count toward collected revenue)
       const isCurrentPeriod = reg.registeredAt >= thirtyDaysAgo;
       const isPreviousPeriod =
         reg.registeredAt >= sixtyDaysAgo && reg.registeredAt < thirtyDaysAgo;
 
       if (isCurrentPeriod) {
         currentPeriodTxns++;
-        if (reg.paymentStatus === 'PAID') currentPeriodRev += fee;
+        if (reg.paymentStatus === 'PAID' && !isWaived) currentPeriodRev += fee;
       } else if (isPreviousPeriod) {
         previousPeriodTxns++;
-        if (reg.paymentStatus === 'PAID') previousPeriodRev += fee;
+        if (reg.paymentStatus === 'PAID' && !isWaived) previousPeriodRev += fee;
       }
     }
 
@@ -1275,6 +1294,8 @@ export class RegistrationsService {
       totalRevenue,
       pendingAmount,
       refundsAmount,
+      waivedAmount,
+      waivedCount,
       transactionsChange: parseFloat(
         calcChange(currentPeriodTxns, previousPeriodTxns).toFixed(1),
       ),
@@ -1421,7 +1442,7 @@ export class RegistrationsService {
       where: { id },
       include: {
         tournament: {
-          select: { id: true, clubId: true },
+          select: { id: true, clubId: true, isRefundable: true },
         },
       },
     });
@@ -1613,7 +1634,9 @@ export class RegistrationsService {
         },
       });
 
-      if (registration.tournament?.clubId) {
+      const isWaived = this.isWaivedReference(normalizedRef);
+
+      if (registration.tournament?.clubId && !isWaived) {
         const playerName =
           `${registration.user?.firstName || ''} ${registration.user?.lastName || ''}`.trim() ||
           'Player';
@@ -1635,7 +1658,7 @@ export class RegistrationsService {
         this.jobsService
           .queueEmail('PAYMENT_RECEIPT', registration.user.email, {
             tournamentName: registration.tournament.name,
-            amount: registration.tournament.entryFee || 0,
+            amount: isWaived ? 0 : (registration.tournament.entryFee || 0),
             currency: registration.tournament.currency || 'USD',
             reference: normalizedRef,
           })
@@ -1745,6 +1768,27 @@ export class RegistrationsService {
         }
       },
     );
+  }
+
+  async overridePaymentStatus(
+    id: string,
+    paymentStatus: 'PAID' | 'UNPAID' | 'REFUNDED',
+  ) {
+    const registration = await this.prisma.registration.findUnique({
+      where: { id },
+    });
+    if (!registration) {
+      throw new NotFoundException('Registration not found');
+    }
+    return this.prisma.registration.update({
+      where: { id },
+      data: {
+        paymentStatus: paymentStatus as PaymentStatus,
+        ...(paymentStatus === 'UNPAID'
+          ? { status: RegistrationStatus.PENDING }
+          : {}),
+      },
+    });
   }
 
   async remove(id: string) {

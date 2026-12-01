@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn, formatCurrency, formatThousandsInput } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Modal } from "@/components/ui/modal";
 
 export default function PlansPage() {
   const [plans, setPlans] = useState<any[]>([]);
@@ -237,102 +238,166 @@ export default function PlansPage() {
       </Card>
 
       {/* Edit/Create Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">{editingPlan ? "Edit Plan" : "Create Plan"}</h2>
-              <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
-            </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-[13px] font-medium text-gray-700 mb-1">Plan Name *</label>
-                <Input required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="e.g. Professional" className="h-10 text-[14px]" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[13px] font-medium text-gray-700 mb-1">Amount *</label>
-                  <Input required type="text" value={formData.amount} onChange={(e) => setFormData({...formData, amount: formatThousandsInput(e.target.value)})} placeholder="150,000" className="h-10 text-[14px]" />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-gray-700 mb-1">Currency</label>
-                  <Input required value={formData.currency} onChange={(e) => setFormData({...formData, currency: e.target.value})} className="h-10 text-[14px]" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[13px] font-medium text-gray-700 mb-1">Audience</label>
-                  <select value={formData.targetAudience} onChange={(e) => setFormData({...formData, targetAudience: e.target.value})} className="w-full h-10 px-3 py-2 text-[14px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent">
-                    <option value="ORGANIZER">Organizer</option>
-                    <option value="PLAYER">Player</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-gray-700 mb-1">Billing Cycle</label>
-                  <select value={formData.billingCycle} onChange={(e) => setFormData({...formData, billingCycle: e.target.value})} className="w-full h-10 px-3 py-2 text-[14px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent">
-                    <option value="MONTHLY">Monthly</option>
-                    <option value="ANNUAL">Annual</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-gray-700 mb-1">Description</label>
-                <textarea value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} placeholder="Detailed description of the plan" className="w-full h-20 px-3 py-2 text-[14px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent resize-y" />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium text-gray-700 mb-1">Features *</label>
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <Input 
-                      value={featureInput} 
-                      onChange={(e) => setFeatureInput(e.target.value)} 
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          if (featureInput.trim()) {
-                            setFormData({...formData, features: [...formData.features, featureInput.trim()]});
-                            setFeatureInput("");
-                          }
-                        }
-                      }}
-                      placeholder="Type a feature and press Enter" 
-                      className="h-10 text-[14px]" 
-                    />
-                    <Button 
-                      type="button"
-                      onClick={() => {
-                        if (featureInput.trim()) {
-                          setFormData({...formData, features: [...formData.features, featureInput.trim()]});
-                          setFeatureInput("");
-                        }
-                      }}
-                      className="h-10 px-4 bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    >
-                      Add
-                    </Button>
-                  </div>
-                  {formData.features.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {formData.features.map((feature, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-1.5 bg-[#f5faf6] text-[#15803D] border border-[#e1efe5] text-[12px] font-medium px-2.5 py-1 rounded-md">
-                          {feature}
-                          <button type="button" onClick={() => setFormData({...formData, features: formData.features.filter((_, i) => i !== idx)})} className="hover:text-red-500 focus:outline-none">
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="pt-4 flex justify-end gap-3 border-t border-gray-100 mt-6">
-                <Button type="button" variant="outline" onClick={handleCloseModal} className="h-10 px-4">Cancel</Button>
-                <Button type="submit" className="h-10 px-6 bg-[#15803D] hover:bg-[#15803D]/90 text-white">{editingPlan ? "Update" : "Create"}</Button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        title={editingPlan ? "Edit Subscription Plan" : "Create Subscription Plan"}
+        size="md"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCloseModal}
+              className="h-11 rounded-xl border-[#E1EFE5] text-[#475569] font-medium"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="subscription-plan-form"
+              className="h-11 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-medium"
+            >
+              {editingPlan ? "Update Plan" : "Create Plan"}
+            </Button>
+          </>
+        }
+      >
+        <form id="subscription-plan-form" onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+              Plan Name <span className="text-rose-500">*</span>
+            </label>
+            <Input
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="e.g. Professional"
+              className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] text-[14px]"
+            />
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+                Amount <span className="text-rose-500">*</span>
+              </label>
+              <Input
+                required
+                type="text"
+                value={formData.amount}
+                onChange={(e) => setFormData({ ...formData, amount: formatThousandsInput(e.target.value) })}
+                placeholder="150,000"
+                className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] text-[14px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+                Currency
+              </label>
+              <Input
+                required
+                value={formData.currency}
+                onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] text-[14px]"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+                Audience
+              </label>
+              <select
+                value={formData.targetAudience}
+                onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
+                className="w-full h-10 px-3 text-[14px] text-[#0F172A] bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+              >
+                <option value="ORGANIZER">Organizer</option>
+                <option value="PLAYER">Player</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+                Billing Cycle
+              </label>
+              <select
+                value={formData.billingCycle}
+                onChange={(e) => setFormData({ ...formData, billingCycle: e.target.value })}
+                className="w-full h-10 px-3 text-[14px] text-[#0F172A] bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+              >
+                <option value="MONTHLY">Monthly</option>
+                <option value="ANNUAL">Annual</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+              Description
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Detailed description of the plan"
+              className="w-full h-20 px-3.5 py-2.5 text-[14px] text-[#0F172A] bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 resize-y"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
+              Features <span className="text-rose-500">*</span>
+            </label>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={featureInput}
+                  onChange={(e) => setFeatureInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (featureInput.trim()) {
+                        setFormData({ ...formData, features: [...formData.features, featureInput.trim()] });
+                        setFeatureInput("");
+                      }
+                    }
+                  }}
+                  placeholder="Type a feature and press Enter"
+                  className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] text-[14px]"
+                />
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (featureInput.trim()) {
+                      setFormData({ ...formData, features: [...formData.features, featureInput.trim()] });
+                      setFeatureInput("");
+                    }
+                  }}
+                  className="h-10 px-4 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[#334155] hover:bg-[#EDF2EF]"
+                >
+                  Add
+                </Button>
+              </div>
+              {formData.features.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {formData.features.map((feature, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5] text-[12px] font-medium px-2.5 py-1 rounded-lg"
+                    >
+                      {feature}
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, features: formData.features.filter((_, i) => i !== idx) })}
+                        className="hover:text-rose-600 focus:outline-none cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

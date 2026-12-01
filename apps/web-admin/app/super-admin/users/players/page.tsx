@@ -47,6 +47,7 @@ import { broadcastAdminEvent, cn, formatCurrency, formatNumber } from "@/lib/uti
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Label } from "@/components/ui/label";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { toast } from "sonner";
@@ -1120,265 +1121,187 @@ function SuperAdminUsersContent() {
         ) : null}
       </FloatingMenu>
 
-      <Modal
+      <ActionModal
         isOpen={isForceLogoutModalOpen}
         onClose={() => setIsForceLogoutModalOpen(false)}
-        title="Force Logout User?"
-        footer={
+        title="Force Logout User"
+        subtitle="User Management · Players"
+        iconType="danger"
+        headerIcon={<LogOut className="w-5 h-5" />}
+        heroIcon={<LogOut className="w-6 h-6" />}
+        heading="Force logout this user?"
+        description={
           <>
-            <Button variant="outline" onClick={() => setIsForceLogoutModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="bg-red-500 hover:bg-red-600 border border-red-600/30 text-white rounded-lg font-normal px-8"
-              onClick={confirmForceLogout}
-              disabled={mutating}
-            >
-              Force Logout
-            </Button>
+            This will immediately end all active sessions for{" "}
+            <strong className="font-semibold text-[#0F172A]">{selectedUser?.email ?? "this user"}</strong>.
           </>
         }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500">
-            <LogOut className="h-10 w-10" />
-          </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Force logout this user?</h4>
-          <p className="text-gray-500 max-w-sm mt-1">
-            This will immediately log out <span className="font-normal text-gray-800">{selectedUser?.email ?? "this user"}</span>.
-          </p>
-        </div>
-      </Modal>
+        actionLabel="Force Logout"
+        actionVariant="destructive"
+        isActionLoading={mutating}
+        onAction={confirmForceLogout}
+      />
 
-      <Modal
+      <ActionModal
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
-        title={statusAction === "activate" ? "Activate User?" : "Suspend User?"}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsStatusModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className={cn(
-                "rounded-lg font-normal px-8 text-white border",
-                statusAction === "activate"
-                  ? "bg-[#15803D] hover:bg-[#166534] border-openclub-800/30"
-                  : "bg-red-500 hover:bg-red-600 border-red-600/30",
-              )}
-              onClick={confirmStatusChange}
-              disabled={mutating}
-            >
-              {statusAction === "activate" ? "Yes, Activate" : "Yes, Suspend"}
-            </Button>
-          </>
+        title={statusAction === "activate" ? "Activate User" : "Suspend User"}
+        subtitle="User Management · Players"
+        iconType={statusAction === "activate" ? "success" : "danger"}
+        heading={statusAction === "activate" ? "Activate this user?" : "Suspend this user?"}
+        description={
+          statusAction === "activate"
+            ? "This user will regain full access to the platform."
+            : "This user will be unable to access the platform until reactivated."
         }
+        actionLabel={statusAction === "activate" ? "Yes, Activate" : "Yes, Suspend"}
+        actionVariant={statusAction === "activate" ? "default" : "destructive"}
+        isActionLoading={mutating}
+        onAction={confirmStatusChange}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center pt-2">
-            <div
-              className={cn(
-                "w-20 h-20 rounded-full flex items-center justify-center mb-6",
-                statusAction === "activate" ? "bg-emerald-50 text-[#15803D]" : "bg-red-50 text-red-500",
-              )}
-            >
-              {statusAction === "activate" ? (
-                <CheckCircle2 className="h-10 w-10" />
-              ) : (
-                <AlertTriangle className="h-10 w-10" />
-              )}
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-              {statusAction === "activate" ? "Activate User?" : "Suspend User?"}
-            </h4>
-            <p className="text-gray-500 max-w-sm">
-              {statusAction === "activate"
-                ? "This user will regain access to the platform."
-                : "This user will be unable to access the platform until reactivated."}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#efefef] bg-background/50 px-4 py-4 flex items-center gap-3">
+        <div className="space-y-4 text-left">
+          <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center gap-3">
             <img
               src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(selectedUser?.email || selectedUser?.id || "user")}`}
               alt={selectedUser?.email || "User"}
-              className="h-11 w-11 rounded-full border border-[#efefef] bg-white"
+              className="h-10 w-10 rounded-full border border-[#E1EFE5] bg-white shrink-0"
             />
             <div className="min-w-0">
-              <p className="text-[14px] font-normal text-gray-900 truncate">
+              <p className="text-[14px] font-semibold text-[#0F172A] truncate">
                 {fullName(selectedUser?.firstName ?? null, selectedUser?.lastName ?? null, selectedUser)}
               </p>
-              <p className="text-[12px] text-gray-400 font-normal truncate">{selectedUser?.email || "—"}</p>
+              <p className="text-[12px] text-[#64748B] truncate">{selectedUser?.email || "—"}</p>
             </div>
           </div>
 
           {statusAction === "suspend" && (
-            <div className="space-y-2">
-              <Label className="font-medium text-gray-700">Reason (optional)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Reason (optional)</Label>
               <Input
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
                 placeholder="Enter reason for suspension..."
-                className="rounded-xl h-12"
+                className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA]"
               />
             </div>
           )}
         </div>
-      </Modal>
+      </ActionModal>
 
-      <Modal
+      <ActionModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Delete User Permanently?"
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="rounded-lg font-semibold">
-              Cancel
-            </Button>
-            <Button
-              disabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
-              className="bg-red-500 hover:bg-red-600 disabled:bg-red-300 border border-red-600/30 text-white rounded-lg font-semibold px-8"
-              onClick={confirmDelete}
-            >
-              {mutating ? "Deleting..." : "Delete User"}
-            </Button>
-          </>
-        }
+        title="Delete User Permanently"
+        subtitle="User Management · Players"
+        iconType="danger"
+        heading="Delete User Permanently?"
+        description="Deleting this user will permanently remove their profile, authentication records, and all associated platform data. This action cannot be undone."
+        actionLabel={mutating ? "Deleting..." : "Delete User"}
+        actionVariant="destructive"
+        actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
+        isActionLoading={mutating}
+        onAction={confirmDelete}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center py-2">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500">
-              <Trash2 className="h-10 w-10" />
-            </div>
-            <h4 className="text-base font-semibold text-gray-900 mb-2">Delete User Permanently?</h4>
-            <p className="text-sm font-normal text-gray-500 max-w-sm">Deleting this user will permanently remove their profile, authentication records, and all associated platform data. This action cannot be undone.</p>
-          </div>
-          <div className="space-y-3">
-            <Label className="font-semibold text-gray-700 text-sm">
-              Type <span className="text-red-600 font-bold">&quot;DELETE&quot;</span> to confirm:
-            </Label>
-            <Input
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="DELETE"
-              className="rounded-xl border-[#e1efe5] focus:border-red-500"
-            />
-          </div>
+        <div className="space-y-2 text-left">
+          <Label className="text-[12px] font-semibold text-[#0F172A]">
+            Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to confirm:
+          </Label>
+          <Input
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+          />
         </div>
-      </Modal>
+      </ActionModal>
 
-
-
-      <Modal
+      <ActionModal
         isOpen={isResetPasswordModalOpen}
         onClose={() => setIsResetPasswordModalOpen(false)}
         title="Reset Password"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsResetPasswordModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            {resetTab === "link" ? (
-              <Button
-                onClick={sendResetLink}
-                disabled={mutating}
-                className="bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white rounded-lg font-normal px-8"
+        subtitle="User Management · Players"
+        iconType="info"
+        headerIcon={resetTab === "link" ? <Mail className="w-5 h-5" /> : <KeyRound className="w-5 h-5" />}
+        heroIcon={resetTab === "link" ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}
+        heading={resetTab === "link" ? "Send Password Reset Link" : "Generate a New Password"}
+        description={
+          resetTab === "link" ? (
+            "The user will receive an email with secure instructions to reset their password."
+          ) : (
+            <>
+              Generates a secure password and updates it for{" "}
+              <strong className="font-semibold text-[#0F172A]">{selectedUser?.email || "—"}</strong>.
+            </>
+          )
+        }
+        actionLabel={resetTab === "link" ? "Send Reset Link" : "Generate Password"}
+        actionVariant="default"
+        isActionLoading={mutating}
+        onAction={resetTab === "link" ? sendResetLink : generateAndSetPassword}
+      >
+        <div className="space-y-4">
+          <div className="flex justify-center">
+            <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
+              <button
+                type="button"
+                onClick={() => setResetTab("link")}
+                className={cn(
+                  "px-3.5 py-2 rounded-lg text-[13px] transition-all cursor-pointer",
+                  resetTab === "link"
+                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                    : "text-[#475569] font-medium hover:text-[#0F172A]"
+                )}
               >
                 Send Reset Link
-              </Button>
-            ) : (
-              <Button
-                onClick={generateAndSetPassword}
-                disabled={mutating}
-                className="bg-[#15803D] hover:bg-[#166534] border border-openclub-800/30 text-white rounded-lg font-normal px-8"
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetTab("generate")}
+                className={cn(
+                  "px-3.5 py-2 rounded-lg text-[13px] transition-all cursor-pointer",
+                  resetTab === "generate"
+                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                    : "text-[#475569] font-medium hover:text-[#0F172A]"
+                )}
               >
                 Generate Password
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="space-y-6">
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setResetTab("link")}
-              className={cn(
-                "h-10 px-4 rounded-xl text-[13px] font-normal border transition-colors",
-                resetTab === "link"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                  : "bg-white text-gray-500 border-[#e1efe5] hover:bg-background",
-              )}
-            >
-              Send Reset Link
-            </button>
-            <button
-              type="button"
-              onClick={() => setResetTab("generate")}
-              className={cn(
-                "h-10 px-4 rounded-xl text-[13px] font-normal border transition-colors",
-                resetTab === "generate"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                  : "bg-white text-gray-500 border-[#e1efe5] hover:bg-background",
-              )}
-            >
-              Generate Password
-            </button>
+              </button>
+            </div>
           </div>
 
           {resetTab === "link" ? (
-            <div className="flex flex-col items-center text-center py-2">
-              <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-emerald-50 text-[#15803D]">
-                <Mail className="h-8 w-8" />
-              </div>
-              <h4 className="text-[16px] font-semibold text-gray-900 mb-1">Send Password Reset Link</h4>
-              <p className="text-[13px] text-gray-500 max-w-sm mb-4">
-                The user will receive an email with secure instructions to reset their password.
-              </p>
-              <div className="w-full text-left space-y-1.5">
-                <label className="text-[13px] font-semibold text-[#0F172A]">Recipient Email Address</label>
-                <input
-                  type="email"
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="user@example.com"
-                  className="w-full h-11 px-3.5 bg-[#f5faf6] border border-[#e1efe5] rounded-xl text-sm text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20"
-                />
-              </div>
+            <div className="w-full text-left space-y-1.5">
+              <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
+                Recipient Email Address
+              </label>
+              <input
+                type="email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="user@example.com"
+                className="w-full h-10 px-3.5 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+              />
             </div>
           ) : (
-            <div className="space-y-5">
-              <div className="flex flex-col items-center text-center py-2">
-                <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-emerald-50 text-[#15803D]">
-                  <KeyRound className="h-10 w-10" />
+            generatedPassword && (
+              <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center justify-between gap-3 text-left">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">Generated Password</p>
+                  <p className="text-[15px] font-semibold text-[#0F172A] break-all mt-0.5">{generatedPassword}</p>
                 </div>
-                <h4 className="text-[14px] font-normal text-gray-900 mb-2">Generate a new password</h4>
-                <p className="text-gray-500 max-w-sm">
-                  Generates a secure password and updates it for <span className="font-normal text-gray-800">{selectedUser?.email || "—"}</span>.
-                </p>
+                <button
+                  type="button"
+                  onClick={copyGeneratedPassword}
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-[#E1EFE5] bg-white text-[#475569] hover:text-[#009A60] transition-colors shrink-0 cursor-pointer"
+                  title="Copy password"
+                >
+                  {copiedPassword ? <Check className="h-4 w-4 text-[#009A60]" /> : <Clipboard className="h-4 w-4" />}
+                </button>
               </div>
-
-              {generatedPassword && (
-                <div className="rounded-xl border border-[#efefef] bg-background/60 px-4 py-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-normal text-gray-400 capitalize tracking-wider">Generated Password</p>
-                    <p className="text-[15px] font-normal text-gray-900 break-all">{generatedPassword}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={copyGeneratedPassword}
-                    className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[#e1efe5] bg-white text-gray-500 hover:bg-background transition-colors"
-                    title="Copy password"
-                  >
-                    {copiedPassword ? <Check className="h-5 w-5 text-[#15803D]" /> : <Clipboard className="h-5 w-5" />}
-                  </button>
-                </div>
-              )}
-            </div>
+            )
           )}
         </div>
-      </Modal>
+      </ActionModal>
 
       <Modal
         isOpen={isViewModalOpen}

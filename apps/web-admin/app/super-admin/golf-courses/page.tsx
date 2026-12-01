@@ -48,6 +48,7 @@ import { Course, CourseStats, getAdminCourses, deleteCourse, updateCourse } from
 import { Country } from "country-state-city";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Label } from "@/components/ui/label";
 import { FloatingMenu } from "@/components/ui/floating-menu";
 import { exportToCsv, exportToPdf } from "@/lib/export";
@@ -889,115 +890,69 @@ export default function SuperAdminGolfCoursesPage() {
       )}
 
       {/* Status Confirm Modal */}
-      <Modal
+      <ActionModal
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
-        title=""
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsStatusModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className={cn(
-                "text-white rounded-lg font-normal px-8",
-                statusAction === "activate"
-                  ? "bg-[#15803D] hover:bg-[#166534] border-openclub-800/30"
-                  : "bg-red-500 hover:bg-red-600 border-red-600/30",
-              )}
-              onClick={confirmStatusChange}
-              disabled={mutating}
-            >
-              {statusAction === "activate" ? "Yes, Activate" : "Yes, Deactivate"}
-            </Button>
-          </>
+        title={statusAction === "activate" ? "Activate Course" : "Deactivate Course"}
+        subtitle="Golf Courses · OpenClubOS"
+        iconType={statusAction === "activate" ? "success" : "danger"}
+        heading={statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
+        description={
+          statusAction === "activate"
+            ? "This golf course will become visible and active on the platform."
+            : "This golf course will be hidden from users until reactivated."
         }
+        actionLabel={statusAction === "activate" ? "Yes, Activate" : "Yes, Deactivate"}
+        actionVariant={statusAction === "activate" ? "default" : "destructive"}
+        isActionLoading={mutating}
+        onAction={confirmStatusChange}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center pt-2">
-            <div
-              className={cn(
-                "w-20 h-20 rounded-full flex items-center justify-center mb-6",
-                statusAction === "activate" ? "bg-emerald-50 text-[#15803D]" : "bg-red-50 text-red-500",
-              )}
-            >
-              {statusAction === "activate" ? (
-                <CheckCircle2 className="h-10 w-10" />
-              ) : (
-                <AlertCircle className="h-10 w-10" />
-              )}
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-              {statusAction === "activate" ? "Activate Course?" : "Deactivate Course?"}
-            </h4>
-            <p className="text-gray-500 max-w-sm">
-              {statusAction === "activate"
-                ? "This golf course will become visible and active on the platform."
-                : "This golf course will be hidden from users until reactivated."}
+        <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center gap-3 text-left">
+          <div className="w-10 h-10 rounded-xl overflow-hidden border border-[#E1EFE5] bg-white shrink-0 flex items-center justify-center">
+            {selectedCourse?.coverImage ? (
+              <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover" />
+            ) : (
+              <Mountain className="w-5 h-5 text-[#94A3B8]" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold text-[#0F172A] truncate">
+              {selectedCourse?.name || "Unknown Course"}
+            </p>
+            <p className="text-[12px] text-[#64748B] truncate">
+              {selectedCourse?.city && selectedCourse?.state ? `${selectedCourse.city}, ${selectedCourse.state}` : selectedCourse?.country || "—"}
             </p>
           </div>
-
-          <div className="rounded-xl border border-[#efefef] bg-background/50 px-4 py-4 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl overflow-hidden border border-[#efefef] bg-white flex-shrink-0 flex items-center justify-center">
-              {selectedCourse?.coverImage ? (
-                <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover" />
-              ) : (
-                <Mountain className="w-5 h-5 text-gray-300" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[14px] font-normal text-gray-900 truncate">
-                {selectedCourse?.name || "Unknown Course"}
-              </p>
-              <p className="text-[12px] text-gray-400 font-normal truncate">
-                {selectedCourse?.city && selectedCourse?.state ? `${selectedCourse.city}, ${selectedCourse.state}` : selectedCourse?.country || "—"}
-              </p>
-            </div>
-          </div>
         </div>
-      </Modal>
+      </ActionModal>
 
       {/* Delete Confirm Modal */}
-      <Modal
+      <ActionModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title=""
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              disabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
-              className="bg-red-500 hover:bg-red-600 disabled:bg-red-300 border border-red-600/30 text-white rounded-lg font-normal px-8"
-              onClick={confirmDelete}
-            >
-              Delete Course
-            </Button>
-          </>
-        }
+        title="Delete Course Permanently"
+        subtitle="Golf Courses · OpenClubOS"
+        iconType="danger"
+        heading="Delete Course Permanently?"
+        description="Deleting this golf course will permanently remove its hole data, tees, ratings, and course details. Past tournaments played here may lose course reference data. This action cannot be undone."
+        actionLabel="Delete Course"
+        actionVariant="destructive"
+        actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
+        isActionLoading={mutating}
+        onAction={confirmDelete}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center py-2">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500">
-              <Trash2 className="h-10 w-10" />
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">Delete Course Permanently?</h4>
-            <p className="text-gray-500 max-w-sm">Deleting this golf course will permanently remove its hole data, tees, ratings, and course details. Past tournaments played here may lose course reference data. This action cannot be undone.</p>
-          </div>
-          <div className="space-y-3">
-            <Label className="font-medium text-gray-700">
-              Type <span className="text-red-600">&quot;DELETE&quot;</span> to confirm:
-            </Label>
-            <Input
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="DELETE"
-              className="rounded-xl border-[#e1efe5] focus:border-red-500"
-            />
-          </div>
+        <div className="space-y-2 text-left">
+          <Label className="text-[12px] font-semibold text-[#0F172A]">
+            Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to confirm:
+          </Label>
+          <Input
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+          />
         </div>
-      </Modal>
+      </ActionModal>
 
     </div>
   );

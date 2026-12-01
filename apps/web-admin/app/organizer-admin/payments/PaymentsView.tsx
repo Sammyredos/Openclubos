@@ -102,8 +102,13 @@ function formatRequestedDateTime(iso: string) {
   }
 }
 
+function isWaivedReference(reference?: string | null) {
+  return /^(SUPER_ADMIN_)?WAIVED_/i.test(String(reference || "").trim());
+}
+
 function formatPaymentMethod(reference?: string | null) {
   if (!reference) return "Credit Card";
+  if (isWaivedReference(reference)) return "Waived";
   if (reference.startsWith("CASH")) return "Cash";
   if (reference.startsWith("BANK_TRANSFER") || reference.startsWith("TRANSFER")) return "Bank Transfer";
   return "Credit Card";
@@ -112,6 +117,8 @@ function formatPaymentMethod(reference?: string | null) {
 function StatusPill({ status }: { status: string }) {
   const meta = (() => {
     switch (status) {
+      case "WAIVED":
+        return { label: "Waived", className: "bg-sky-50 text-sky-700 border-sky-200", icon: CheckCircle2, dot: "bg-sky-500" };
       case "PAID":
       case "COMPLETED":
       case "APPROVED":
@@ -161,7 +168,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
   const [tournamentFilter, setTournamentFilter] = useState("All Tournaments");
   const [page, setPage] = useState(1);
   const [selectedTxn, setSelectedTxn] = useState<RegistrationListItem | null>(null);
-  const [stats, setStats] = useState({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, transactionsChange: 0, revenueChange: 0 });
+  const [stats, setStats] = useState({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 });
   const perPage = 10;
 
   // Wallet and Withdrawal Data
@@ -257,7 +264,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
     try {
       const [regData, statsData, walletData, withdrawalsData, accountsData, banksData] = await Promise.all([
         getRegistrations({ clubId: user.clubId, take: 1000, orderBy: 'updatedAt' }).catch(() => ({ total: 0, items: [] })),
-        getRegistrationStats({ clubId: user.clubId }).catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, transactionsChange: 0, revenueChange: 0 })),
+        getRegistrationStats({ clubId: user.clubId }).catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 })),
         getClubWallet().catch(() => null),
         getMyWithdrawals().catch(() => ({ total: 0, items: [] })),
         getClubBankAccounts().catch(() => []),
@@ -547,7 +554,8 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
         const ref = txn.paymentReference;
         let txnMethod = "Credit Card";
         if (ref) {
-          if (ref.startsWith("CASH")) txnMethod = "Cash";
+          if (isWaivedReference(ref)) txnMethod = "Waived";
+          else if (ref.startsWith("CASH")) txnMethod = "Cash";
           else if (ref.startsWith("BANK_TRANSFER") || ref.startsWith("TRANSFER")) txnMethod = "Bank Transfer";
         }
         if (txnMethod !== methodFilter) return false;
@@ -600,7 +608,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
         </div>
       ) : (
         <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
-          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+          <div className={cn("grid grid-cols-2 divide-x divide-[#E1EFE5]/70 min-w-[760px]", activeTab === "transactions" ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
             {activeTab === "transactions" ? (
               <>
                 {/* Card 1: Gross Revenue */}
@@ -610,7 +618,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                     {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
                   </div>
                   <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue || (wallet?.totalRevenue || 0))}</div>
-                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Collected (excl. waived)</div>
                 </div>
 
                 {/* Card 2: Total Transactions */}
@@ -632,7 +640,16 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
                 </div>
 
-                {/* Card 4: Refunded Entries */}
+                {/* Card 4: Waived Fees */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Waived Fees</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.waivedAmount || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats.waivedCount || 0} waived {stats.waivedCount === 1 ? "entry" : "entries"}</div>
+                </div>
+
+                {/* Card 5: Refunded Entries */}
                 <div className="p-5 flex flex-col">
                   <div className="flex items-center gap-2">
                     <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
@@ -901,7 +918,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   <SearchableSelect
                     value={methodFilter}
                     onValueChange={(v) => setMethodFilter(v)}
-                    options={["All Methods", "Credit Card", "Bank Transfer", "Cash"].map((v) => ({ value: v, label: v }))}
+                    options={["All Methods", "Credit Card", "Bank Transfer", "Cash", "Waived"].map((v) => ({ value: v, label: v }))}
                     className="min-w-[160px]"
                     triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
                     placeholder="All Methods"
@@ -1006,12 +1023,23 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                             </div>
                           </td>
                           <td className="px-4 py-4">
-                            <StatusPill status={txn.paymentStatus} />
+                            <StatusPill status={isWaivedReference(txn.paymentReference) ? "WAIVED" : txn.paymentStatus} />
                           </td>
                           <td className="px-4 py-4 text-right">
-                            <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
-                              {formatCurrency(txn.tournament?.entryFee || 0)}
-                            </span>
+                            {isWaivedReference(txn.paymentReference) ? (
+                              <div className="flex flex-col items-end">
+                                <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                                  {formatCurrency(0)}
+                                </span>
+                                <span className="text-[11px] text-[#94A3B8] line-through whitespace-nowrap">
+                                  {formatCurrency(txn.tournament?.entryFee || 0)}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                                {formatCurrency(txn.tournament?.entryFee || 0)}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-4 text-right pr-6">
                             <button

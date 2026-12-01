@@ -56,6 +56,7 @@ import { FloatingMenu } from "@/components/ui/floating-menu";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exportToCsv, exportToPdf } from "@/lib/export";
 
@@ -89,8 +90,13 @@ function formatRequestedDateTime(iso: string) {
   }
 }
 
+function isWaivedReference(reference?: string | null) {
+  return /^(SUPER_ADMIN_)?WAIVED_/i.test(String(reference || "").trim());
+}
+
 function formatPaymentMethod(reference?: string | null) {
   if (!reference) return "Credit Card";
+  if (isWaivedReference(reference)) return "Waived";
   if (reference.startsWith("CASH")) return "Cash";
   if (reference.startsWith("BANK_TRANSFER") || reference.startsWith("TRANSFER")) return "Bank Transfer";
   return "Credit Card";
@@ -99,6 +105,8 @@ function formatPaymentMethod(reference?: string | null) {
 function StatusPill({ status }: { status: string }) {
   const meta = (() => {
     switch (status) {
+      case "WAIVED":
+        return { label: "Waived", className: "bg-sky-50 text-sky-700 border-sky-200", icon: CheckCircle2, dot: "bg-sky-500" };
       case "PAID":
       case "COMPLETED":
       case "APPROVED":
@@ -146,7 +154,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [page, setPage] = useState(1);
   const [selectedTxn, setSelectedTxn] = useState<RegistrationListItem | null>(null);
-  const [stats, setStats] = useState({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, transactionsChange: 0, revenueChange: 0 });
+  const [stats, setStats] = useState({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 });
   const perPage = 10;
 
   // Withdrawal Queue Data
@@ -190,7 +198,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
     try {
       const [regData, statsData, allWithdrawalsData, wStats] = await Promise.all([
         getRegistrations({ take: 1000, orderBy: 'updatedAt' }).catch(() => ({ total: 0, items: [] })),
-        getRegistrationStats().catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, transactionsChange: 0, revenueChange: 0 })),
+        getRegistrationStats().catch(() => ({ totalTransactions: 0, totalRevenue: 0, pendingAmount: 0, refundsAmount: 0, waivedAmount: 0, waivedCount: 0, transactionsChange: 0, revenueChange: 0 })),
         getAllWithdrawals().catch(() => ({ total: 0, items: [] })),
         getAdminWithdrawalStats().catch(() => null),
       ]);
@@ -366,7 +374,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
         </div>
       ) : (
         <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
-          <div className="grid grid-cols-2 xl:grid-cols-4 divide-x divide-[#E1EFE5]/70 min-w-[760px]">
+          <div className={cn("grid grid-cols-2 divide-x divide-[#E1EFE5]/70 min-w-[760px]", activeTab === "transactions" ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
             {activeTab === "transactions" ? (
               <>
                 {/* Card 1: Gross Revenue */}
@@ -376,7 +384,7 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                     {stats.revenueChange !== 0 && <TrendBadge value={stats.revenueChange} />}
                   </div>
                   <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.totalRevenue)}</div>
-                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">All Time</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Collected (excl. waived)</div>
                 </div>
 
                 {/* Card 2: Total Transactions */}
@@ -398,7 +406,16 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                   <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Awaiting confirmation</div>
                 </div>
 
-                {/* Card 4: Refunded Entries */}
+                {/* Card 4: Waived Fees */}
+                <div className="p-5 flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Waived Fees</span>
+                  </div>
+                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.waivedAmount || 0)}</div>
+                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats.waivedCount || 0} waived {stats.waivedCount === 1 ? "entry" : "entries"}</div>
+                </div>
+
+                {/* Card 5: Refunded Entries */}
                 <div className="p-5 flex flex-col">
                   <div className="flex items-center gap-2">
                     <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
@@ -1020,12 +1037,23 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
                             </div>
                           </td>
                           <td className="px-4 py-4">
-                            <StatusPill status={txn.paymentStatus} />
+                            <StatusPill status={isWaivedReference(txn.paymentReference) ? "WAIVED" : txn.paymentStatus} />
                           </td>
                           <td className="px-4 py-4 text-right">
-                            <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
-                              {formatCurrency(txn.tournament?.entryFee || 0)}
-                            </span>
+                            {isWaivedReference(txn.paymentReference) ? (
+                              <div className="flex flex-col items-end">
+                                <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                                  {formatCurrency(0)}
+                                </span>
+                                <span className="text-[11px] text-[#94A3B8] line-through whitespace-nowrap">
+                                  {formatCurrency(txn.tournament?.entryFee || 0)}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[#0F172A] text-[15px] font-semibold whitespace-nowrap">
+                                {formatCurrency(txn.tournament?.entryFee || 0)}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-4 text-right pr-6">
                             <button
@@ -1451,71 +1479,42 @@ export function SuperAdminPaymentsView({ initialTab = "withdrawals" }: SuperAdmi
       </Modal>
 
       {/* MODAL: REJECT WITHDRAWAL */}
-      <Modal
+      <ActionModal
         isOpen={rejectingWithdrawal !== null}
         onClose={() => !isProcessingAction && setRejectingWithdrawal(null)}
-        title={
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-600 shrink-0 shadow-2xs">
-              <AlertTriangle className="w-4.5 h-4.5 text-red-600" />
-            </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">Reject Payout Request</span>
-          </div>
+        title="Reject Payout Request"
+        subtitle="Payments · Payout Requests"
+        iconType="danger"
+        heading="Reject this payout request?"
+        description={
+          rejectingWithdrawal ? (
+            <>
+              Rejecting this request will immediately unlock and return{" "}
+              <strong className="font-semibold text-[#0F172A]">{formatCurrency(rejectingWithdrawal.amount)}</strong>{" "}
+              back to the organizer&apos;s available balance.
+            </>
+          ) : null
         }
-        className="max-w-md rounded-[28px] sm:rounded-[32px] overflow-hidden"
+        actionLabel={isProcessingAction ? "Rejecting..." : "Reject & Refund"}
+        actionVariant="destructive"
+        actionDisabled={isProcessingAction || !rejectionReason.trim()}
+        isActionLoading={isProcessingAction}
+        onAction={handleReject}
       >
-        {rejectingWithdrawal && (
-          <div className="space-y-4 font-sans text-left text-sm">
-            <div className="bg-red-50/80 border border-red-200/80 rounded-2xl p-4 text-xs text-red-800 flex items-start gap-3">
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              <p className="font-normal leading-relaxed">
-                Rejecting this request will immediately <strong>unlock and return {formatCurrency(rejectingWithdrawal.amount)}</strong> back to the organizer's available balance.
-              </p>
-            </div>
-
-            {/* Encapsulated Rejection Form Card */}
-            <div className="bg-[#f5faf6] rounded-2xl border border-[#e1efe5] p-4 space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#e1efe5]">
-                <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-gray-900 leading-tight">Reason for Rejection <span className="text-red-500">*</span></h4>
-                  <p className="text-[11px] text-gray-500 font-normal">This note will be visible to the organizer</p>
-                </div>
-              </div>
-
-              <textarea
-                placeholder="e.g. Account number does not match account holder name. Please re-enter correct details."
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                rows={3}
-                className="w-full rounded-xl border border-[#e1efe5] bg-white p-3 text-xs font-medium text-[#0F172A] placeholder:text-slate-400 focus:outline-hidden focus:border-red-500 focus:ring-2 focus:ring-red-500/20 resize-none transition-all"
-                required
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                disabled={isProcessingAction}
-                onClick={() => setRejectingWithdrawal(null)}
-                className="h-10 rounded-xl text-xs font-bold px-4 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleReject}
-                disabled={isProcessingAction || !rejectionReason.trim()}
-                className="h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-5 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isProcessingAction ? "Rejecting..." : "Reject & Refund Funds"}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+        <div className="space-y-1.5 text-left">
+          <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
+            Reason for Rejection <span className="text-rose-500">*</span>
+          </label>
+          <textarea
+            placeholder="e.g. Account number does not match account holder name. Please re-enter correct details."
+            value={rejectionReason}
+            onChange={(e) => setRejectionReason(e.target.value)}
+            rows={3}
+            className="w-full rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] p-3 text-[13px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-[3px] focus:ring-rose-500/20 resize-none transition-all"
+            required
+          />
+        </div>
+      </ActionModal>
 
       {/* DETAIL MODAL: VIEW WITHDRAWAL */}
       <Modal

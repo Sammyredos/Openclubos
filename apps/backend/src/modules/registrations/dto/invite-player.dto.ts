@@ -43,4 +43,8 @@ export class InvitePlayerDto {
   @IsString()
   @IsOptional()
   paymentStatus?: 'PAID' | 'UNPAID';
+
+  @IsString()
+  @IsOptional()
+  paymentReference?: string;
 }

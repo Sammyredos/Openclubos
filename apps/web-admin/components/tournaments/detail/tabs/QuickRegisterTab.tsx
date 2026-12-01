@@ -176,29 +176,42 @@ export function QuickRegisterTab({ ctx }: { ctx: any }) {
                     <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                       <button
                         type="button"
+                        onClick={() => setManualPaymentType('CASH')}
+                        className={cn(
+                          "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
+                          manualPaymentType === 'CASH'
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
+                        )}
+                      >
+                        <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
+                        Paid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setManualPaymentType('WAIVED')}
+                        className={cn(
+                          "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
+                          manualPaymentType === 'WAIVED'
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
+                        )}
+                      >
+                        <SolidShieldCheck className="w-4 h-4 shrink-0 text-[#009A60]" />
+                        Waived
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setManualPaymentType('UNPAID')}
                         className={cn(
-                          "px-3.5 py-1.5 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
+                          "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
                           manualPaymentType === 'UNPAID'
-                            ? "bg-rose-50 text-rose-600 font-semibold border border-rose-200/80 shadow-xs"
-                            : "text-[#475569] font-medium hover:text-rose-600"
+                            ? "bg-white text-rose-600 font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
                         )}
                       >
                         <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
                         Unpaid
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setManualPaymentType('CASH')}
-                        className={cn(
-                          "px-3.5 py-1.5 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
-                          manualPaymentType === 'CASH'
-                            ? "bg-[#E8F5ED] text-[#009A60] font-semibold border border-emerald-200/80 shadow-xs"
-                            : "text-[#475569] font-medium hover:text-[#009A60]"
-                        )}
-                      >
-                        <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
-                        Paid (Cash / Direct)
                       </button>
                     </div>
                   </div>

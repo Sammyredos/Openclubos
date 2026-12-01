@@ -58,6 +58,7 @@ import { cn, formatThousandsInput, formatWithCommas, formatTitleCase, formatTour
 import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { ActionModal } from "@/components/ui/action-modal";
 import { cancelTournament, deleteTournament, getTournaments, updateTournament } from "@/lib/api/tournaments";
 
 import {
@@ -1675,218 +1676,146 @@ export default function TournamentsPage() {
         </div>
       </Modal>
 
-      <Modal
+      <ActionModal
         isOpen={isCancelModalOpen}
         onClose={() => setIsCancelModalOpen(false)}
-        title="Cancel Tournament?"
-        footer={
+        title="Cancel Tournament"
+        subtitle={selectedTournament?.name ? `Tournaments · ${selectedTournament.name}` : "Tournament Management"}
+        iconType="danger"
+        heading="Cancel this tournament?"
+        description={
           <>
-            <Button variant="outline" onClick={() => setIsCancelModalOpen(false)} className="rounded-lg font-normal">
-              Close
-            </Button>
-            <Button
-              className="rounded-lg font-normal px-8 text-white border bg-red-500 hover:bg-red-600 border-red-600/30"
-              onClick={confirmCancel}
-              disabled={mutating}
-            >
-              Yes, Cancel
-            </Button>
+            This will set <strong className="font-semibold text-[#0F172A]">{selectedTournament?.name || "this tournament"}</strong> to Cancelled and stop new registrations.
           </>
         }
-      >
-        <div className="flex flex-col items-center text-center py-4">
+        cancelLabel="Close"
+        actionLabel="Yes, Cancel"
+        actionVariant="destructive"
+        isActionLoading={mutating}
+        onAction={confirmCancel}
+      />
 
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Cancel Tournament?</h4>
-          <p className="text-gray-500 max-w-sm">
-            This will set the tournament status to Cancelled.
-          </p>
-          <p className="text-gray-500 max-w-sm mt-6">
-            Are you sure you want to cancel {selectedTournament?.name}?
-          </p>
-        </div>
-      </Modal>
-
-      <Modal
+      <ActionModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Delete Tournament Permanently?"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              disabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
-              className="bg-red-500 hover:bg-red-600 disabled:bg-red-300 border border-red-600/30 text-white rounded-lg font-normal px-8"
-              onClick={confirmDelete}
-            >
-              Delete Tournament
-            </Button>
-          </>
-        }
+        title="Delete Tournament Permanently"
+        subtitle={selectedTournament?.name ? `Tournaments · ${selectedTournament.name}` : "Tournament Management"}
+        iconType="danger"
+        heading="Delete Tournament Permanently?"
+        description="Deleting this tournament will permanently erase all associated rounds, leaderboards, player registrations, and payment records. This action cannot be undone."
+        actionLabel="Delete Tournament"
+        actionVariant="destructive"
+        actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
+        isActionLoading={mutating}
+        onAction={confirmDelete}
       >
-        <div className="space-y-6">
-          <div className="flex flex-col items-center text-center py-2">
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500">
-              <Trash2 className="h-10 w-10" />
-            </div>
-            <h4 className="text-[14px] font-normal text-gray-900 mb-2">Delete Tournament Permanently?</h4>
-            <p className="text-gray-500 max-w-sm">
-              Deleting this tournament will permanently erase all associated rounds, leaderboards, player registrations, and payment records. This action cannot be undone.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <Label className="font-medium text-gray-700">
-              Type <span className="text-red-600">&quot;DELETE&quot;</span> to confirm:
-            </Label>
-            <Input
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="DELETE"
-              className="rounded-xl border-[#e1efe5] focus:border-red-500"
-            />
-          </div>
+        <div className="space-y-2 text-left">
+          <Label className="text-[12px] font-semibold text-[#0F172A]">
+            Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to confirm:
+          </Label>
+          <Input
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+          />
         </div>
-      </Modal>
+      </ActionModal>
 
-      <Modal
+      <ActionModal
         isOpen={isDisqualifyModalOpen}
         onClose={() => {
           setIsDisqualifyModalOpen(false);
           setActionRegistration(null);
         }}
-        title="Disqualify Player?"
-        footer={
+        title="Disqualify Player"
+        subtitle={selectedTournament?.name ? `Players · ${selectedTournament.name}` : "Tournament Management"}
+        iconType="disqualify"
+        heading="Disqualify Player?"
+        description={
           <>
-            <Button variant="outline" onClick={() => setIsDisqualifyModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="rounded-lg font-normal px-8 text-white border bg-amber-500 hover:bg-amber-600 border-amber-600/30"
-              onClick={confirmDisqualify}
-            >
-              Confirm Disqualify
-            </Button>
+            Are you sure you want to disqualify{" "}
+            <strong className="font-semibold text-[#0F172A]">
+              {actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}
+            </strong>
+            ? They will be marked as DISQUALIFIED and can be re-enabled later.
           </>
         }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-amber-50 text-amber-500">
-            <Ban className="h-10 w-10" />
-          </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Disqualify Player?</h4>
-          <p className="text-gray-500 max-w-sm">
-            Are you sure you want to disqualify <strong>{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}</strong>?
-          </p>
-          <p className="text-[13px] text-amber-600 font-normal mt-4">
-            This will mark their status as DISQUALIFIED. They can be re-enabled later.
-          </p>
-        </div>
-      </Modal>
+        actionLabel="Confirm Disqualify"
+        actionVariant="warning"
+        onAction={confirmDisqualify}
+      />
 
-      <Modal
-        isOpen={isRemovePlayerModalOpen}
-        onClose={() => {
-          setIsRemovePlayerModalOpen(false);
-          setActionRegistration(null);
-        }}
-        title="Remove Player from Tournament?"
-        footer={
-          (selectedTournament?.statusKey === "ONGOING" || selectedTournament?.statusKey === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
-            <>
-              <Button variant="outline" onClick={() => setIsRemovePlayerModalOpen(false)} className="rounded-lg font-normal">
-                Cancel
-              </Button>
-              <Button
-                className="rounded-lg font-normal px-8 text-white border bg-amber-500 hover:bg-amber-600 border-amber-600/30"
-                onClick={() => {
-                  setIsRemovePlayerModalOpen(false);
-                  confirmDisqualify();
-                }}
-              >
-                Disqualify Player
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => setIsRemovePlayerModalOpen(false)} className="rounded-lg font-normal">
-                Cancel
-              </Button>
-              <Button
-                className="rounded-lg font-normal px-8 text-white border bg-red-500 hover:bg-red-600 border-red-600/30"
-                onClick={confirmRemovePlayer}
-              >
-                Remove Player
-              </Button>
-            </>
-          )
-        }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-red-50 text-red-500">
-            {(selectedTournament?.statusKey === "ONGOING" || selectedTournament?.statusKey === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
-              <Ban className="h-10 w-10 text-amber-500" />
-            ) : (
-              <UserMinus className="h-10 w-10" />
-            )}
-          </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">
-            {(selectedTournament?.statusKey === "ONGOING" || selectedTournament?.statusKey === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? "Cannot Remove Player" : "Remove Player?"}
-          </h4>
-          <p className="text-gray-500 max-w-sm">
-            {(selectedTournament?.statusKey === "ONGOING" || selectedTournament?.statusKey === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) ? (
-              <>
-                The tournament has already started. You cannot completely remove players from an ongoing tournament. Please use the <strong>Disqualify</strong> button instead.
-              </>
-            ) : (
-              <>
-                Are you sure you want to permanently remove <strong>{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}</strong> from the tournament?
-              </>
-            )}
-          </p>
-          {!(selectedTournament?.statusKey === "ONGOING" || selectedTournament?.statusKey === "COMPLETED" || (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)) && (
-            <p className="text-[13px] text-red-600 font-normal mt-4 bg-red-50 p-3 rounded-lg border border-red-100">
-              Warning: This action is permanent and will delete their registration records for this tournament.
-            </p>
-          )}
-        </div>
-      </Modal>
+      {(() => {
+        const isStartedOrLocked = Boolean(
+          selectedTournament?.statusKey === "ONGOING" ||
+          selectedTournament?.statusKey === "COMPLETED" ||
+          (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
+        );
+        return (
+          <ActionModal
+            isOpen={isRemovePlayerModalOpen}
+            onClose={() => {
+              setIsRemovePlayerModalOpen(false);
+              setActionRegistration(null);
+            }}
+            title={isStartedOrLocked ? "Cannot Remove Player" : "Remove Player"}
+            subtitle={selectedTournament?.name ? `Players · ${selectedTournament.name}` : "Tournament Management"}
+            iconType={isStartedOrLocked ? "disqualify" : "remove"}
+            heading={isStartedOrLocked ? "Cannot Remove Player" : "Remove Player from Tournament?"}
+            description={
+              isStartedOrLocked ? (
+                <>
+                  The tournament has already started. You cannot completely remove players from an ongoing tournament. Please use{" "}
+                  <strong className="font-semibold text-[#0F172A]">Disqualify</strong> instead.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to permanently remove{" "}
+                  <strong className="font-semibold text-[#0F172A]">
+                    {actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}
+                  </strong>{" "}
+                  from the tournament? This will delete their registration records.
+                </>
+              )
+            }
+            actionLabel={isStartedOrLocked ? "Disqualify Player" : "Remove Player"}
+            actionVariant={isStartedOrLocked ? "warning" : "destructive"}
+            onAction={() => {
+              if (isStartedOrLocked) {
+                setIsRemovePlayerModalOpen(false);
+                confirmDisqualify();
+              } else {
+                confirmRemovePlayer();
+              }
+            }}
+          />
+        );
+      })()}
 
-      <Modal
+      <ActionModal
         isOpen={isEnablePlayerModalOpen}
         onClose={() => {
           setIsEnablePlayerModalOpen(false);
           setActionRegistration(null);
         }}
-        title="Re-enable Player?"
-        footer={
+        title="Re-enable Player"
+        subtitle={selectedTournament?.name ? `Players · ${selectedTournament.name}` : "Tournament Management"}
+        iconType="success"
+        heading="Re-enable Player?"
+        description={
           <>
-            <Button variant="outline" onClick={() => setIsEnablePlayerModalOpen(false)} className="rounded-lg font-normal">
-              Cancel
-            </Button>
-            <Button
-              className="rounded-lg font-normal px-8 text-white border bg-openclub-700 hover:bg-openclub-800 border-openclub-800/30"
-              onClick={confirmEnablePlayer}
-            >
-              Confirm Enable
-            </Button>
+            Are you sure you want to re-enable{" "}
+            <strong className="font-semibold text-[#0F172A]">
+              {actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}
+            </strong>
+            ? Their status will return to APPROVED so they can be grouped for tee times.
           </>
         }
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mb-6 bg-emerald-50 text-openclub-700">
-            <CheckCircle2 className="h-10 w-10" />
-          </div>
-          <h4 className="text-[14px] font-normal text-gray-900 mb-2">Re-enable Player?</h4>
-          <p className="text-gray-500 max-w-sm">
-            Are you sure you want to re-enable <strong>{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}</strong>?
-          </p>
-          <p className="text-[13px] text-openclub-800 font-normal mt-4">
-            This will set their status back to APPROVED and allow them to be grouped for tee times.
-          </p>
-        </div>
-      </Modal>
+        actionLabel="Confirm Enable"
+        actionVariant="default"
+        onAction={confirmEnablePlayer}
+      />
     </div>
   );
 }

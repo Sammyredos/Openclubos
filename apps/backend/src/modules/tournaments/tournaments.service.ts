@@ -765,7 +765,61 @@ export class TournamentsService implements OnModuleInit {
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
 
-    // Once a tournament has started, lock all general settings and only allow Start Tee Times, system day-lock, and TV sponsor updates
+    // Role-based permissions: Super Admin can override post-start locks and unlock previously locked days
+    const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
+
+    // Organizers cannot remove, disable, or modify platform-locked TV sponsors
+    if (!isSuperAdmin && dto.sponsors !== undefined) {
+      const existingSponsors = Array.isArray(existing.sponsors)
+        ? (existing.sponsors as any[])
+        : [];
+      const incomingSponsors = Array.isArray(dto.sponsors)
+        ? (dto.sponsors as any[])
+        : [];
+      const lockedExisting = existingSponsors.filter(
+        (s) => s && s.lockedByPlatform === true,
+      );
+      for (const locked of lockedExisting) {
+        const match = incomingSponsors.find((s) => s && s.id === locked.id);
+        if (
+          !match ||
+          match.isActive === false ||
+          match.name !== locked.name ||
+          match.tier !== locked.tier ||
+          match.logoUrl !== locked.logoUrl ||
+          match.tagline !== locked.tagline ||
+          match.lockedByPlatform !== true
+        ) {
+          throw new ForbiddenException(
+            'Platform-locked sponsors can only be modified or removed by a Super Administrator.',
+          );
+        }
+      }
+      // Prevent organizers from marking their own sponsors as platform-locked
+      const lockedIds = new Set(lockedExisting.map((s) => s.id));
+      data.sponsors = incomingSponsors.map((s) =>
+        s && !lockedIds.has(s.id) ? { ...s, lockedByPlatform: false } : s,
+      );
+    }
+
+    // Organizers cannot unlock a day once it has been locked
+    if (!isSuperAdmin && dto.lockedGroupingsDays !== undefined) {
+      const existingLocked = Array.isArray(existing.lockedGroupingsDays)
+        ? existing.lockedGroupingsDays
+        : [];
+      const nextLockedSet = new Set(dto.lockedGroupingsDays);
+      const isRemovingLockedDay = existingLocked.some(
+        (day) => !nextLockedSet.has(day),
+      );
+      if (isRemovingLockedDay) {
+        throw new ForbiddenException(
+          'Only a Super Administrator can unlock a previously locked tournament day.',
+        );
+      }
+    }
+
+    // Once a tournament has started, lock general settings for Organizers (only allow Start Tee Times, day-lock, and TV sponsor updates).
+    // Super Administrators retain full override access to edit tournament settings after start.
     const hasTournamentStarted =
       existing.status === TournamentStatus.ONGOING ||
       existing.status === TournamentStatus.COMPLETED ||
@@ -773,7 +827,7 @@ export class TournamentsService implements OnModuleInit {
         new Date(existing.startDate).setHours(0, 0, 0, 0) <=
           new Date().setHours(0, 0, 0, 0));
 
-    if (hasTournamentStarted) {
+    if (hasTournamentStarted && !isSuperAdmin) {
       const allowedKeys = new Set([
         'autoGrouping',
         'startType',
@@ -791,7 +845,6 @@ export class TournamentsService implements OnModuleInit {
     }
 
     // Role-based restrictions: Location and host venue can only be modified by SUPER_ADMIN on an already created tournament
-    const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
     if (!isSuperAdmin) {
       const isAttemptingVenueChange =
         dto.venue !== undefined && dto.venue !== existing.venue;
@@ -1016,6 +1069,11 @@ export class TournamentsService implements OnModuleInit {
 
   async remove(id: string, actor?: TournamentActor) {
     this.assertManageRole(actor);
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can permanently delete a tournament. Organizers may cancel a tournament instead.',
+      );
+    }
     // Check tournament exists first
     const tournament = await this.prisma.tournament.findUnique({
       where: { id },

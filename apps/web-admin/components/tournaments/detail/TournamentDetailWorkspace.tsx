@@ -134,6 +134,7 @@ import {
   updateRegistrationStatus,
   deleteRegistration,
   confirmRegistrationPayment,
+  overrideRegistrationPaymentStatus,
   type RegistrationListItem,
   type InvitePlayerInput,
 } from "@/lib/api/registrations";
@@ -175,8 +176,9 @@ const CLIENT_REGISTRATIONS_MAX = 250;
 export type TournamentDetailRole = "SUPER_ADMIN" | "ORGANIZER";
 
 function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }) {
-  const basePath = role === "SUPER_ADMIN" ? "/super-admin" : "/organizer-admin";
-  const visibleTabs = role === "SUPER_ADMIN" ? TABS : TABS.filter((t) => t.id !== "register");
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const basePath = isSuperAdmin ? "/super-admin" : "/organizer-admin";
+  const visibleTabs = isSuperAdmin ? TABS : TABS.filter((t) => t.id !== "register");
   const params = useParams();
   const tournamentId = params.id as string;
   const router = useRouter();
@@ -203,6 +205,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isSponsorsModalOpen, setIsSponsorsModalOpen] = useState(false);
   const [isPublishTournamentModalOpen, setIsPublishTournamentModalOpen] = useState(false);
+  const [unlockDayTarget, setUnlockDayTarget] = useState<number | null>(null);
 
   // Sync ?action=cancel / ?action=delete query parameters from Dashboard More menu
   useEffect(() => {
@@ -292,7 +295,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
   const [confirmInvitePlayers, setConfirmInvitePlayers] = useState<InvitePlayerInput[] | null>(null);
   const inviteSuccessCallbackRef = React.useRef<(() => void) | null>(null);
-  const [invitePaymentType, setInvitePaymentType] = useState<"UNPAID" | "CASH">("UNPAID");
+  const [invitePaymentType, setInvitePaymentType] = useState<"UNPAID" | "CASH" | "WAIVED">("UNPAID");
   const [inviteDivision, setInviteDivision] = useState<string>("Guest");
 
   const handleEmailKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -366,7 +369,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
   const handleSendInvite = async (
     playersOverride?: InvitePlayerInput[],
-    paymentTypeOverride?: "UNPAID" | "CASH",
+    paymentTypeOverride?: "UNPAID" | "CASH" | "WAIVED",
     divisionOverride?: string
   ) => {
     if (!selectedTournament?.id) {
@@ -391,7 +394,15 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     const isEmailOnlyTab = !(playersOverride && playersOverride.length > 0);
     const effectivePayType = paymentTypeOverride ?? invitePaymentType;
     const effectivePaymentStatus: "PAID" | "UNPAID" =
-      !selectedTournament.requiresPayment || effectivePayType === "CASH" ? "PAID" : "UNPAID";
+      !selectedTournament.requiresPayment || effectivePayType === "CASH" || effectivePayType === "WAIVED"
+        ? "PAID"
+        : "UNPAID";
+    const effectivePaymentReference =
+      effectivePayType === "WAIVED"
+        ? `${isSuperAdmin ? "SUPER_ADMIN_WAIVED_" : "WAIVED_"}${Date.now()}`
+        : effectivePayType === "CASH"
+          ? `CASH_${Date.now()}`
+          : undefined;
 
     const toastId = toast.loading(`Sending ${finalPlayers.length} invitation(s)...`);
     try {
@@ -403,6 +414,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           tournamentId: selectedTournament.id!,
           ...player,
           paymentStatus: effectivePaymentStatus,
+          ...(effectivePaymentReference ? { paymentReference: effectivePaymentReference } : {}),
           ...(divisionOverride ? { playerType: divisionOverride } : {}),
         }))
       );
@@ -459,7 +471,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [registerPlayerResults, setRegisterPlayerResults] = useState<any[]>([]);
   const [isSearchingPlayers, setIsSearchingPlayers] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
-  const [manualPaymentType, setManualPaymentType] = useState<"UNPAID" | "CASH">("UNPAID");
+  const [manualPaymentType, setManualPaymentType] = useState<"UNPAID" | "CASH" | "WAIVED">("UNPAID");
   const [confirmEnrolPlayer, setConfirmEnrolPlayer] = useState<any | null>(null);
   const [enrolDivision, setEnrolDivision] = useState<string>("Guest");
   const [registeredUserIdsForSearch, setRegisteredUserIdsForSearch] = useState<string[]>([]);
@@ -589,9 +601,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setDropdownAnchorEl(null);
   };
 
-  const fetchWaitlistData = async () => {
+  const fetchWaitlistData = async (silent = false) => {
     if (!tournamentId) return;
-    setWaitlistLoading(true);
+    if (!silent) setWaitlistLoading(true);
     try {
       const skip = (waitlistPage - 1) * waitlistPerPage;
       const { items, total } = await getRegistrations({
@@ -604,9 +616,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       setWaitlist(items || []);
       setWaitlistTotal(typeof total === "number" ? total : 0);
     } catch (err: any) {
-      toast.error(err.message || "Failed to fetch waitlist queue");
+      if (!silent) toast.error(err.message || "Failed to fetch waitlist queue");
     } finally {
-      setWaitlistLoading(false);
+      if (!silent) setWaitlistLoading(false);
     }
   };
 
@@ -1051,7 +1063,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         if (activeTab === "groupings") {
           loadGroupingsData();
         } else if (activeTab === "waitlist") {
-          fetchWaitlistData();
+          fetchWaitlistData(true);
         }
       }
     });
@@ -1063,7 +1075,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       if (document.visibilityState === "visible") {
         reloadSingleTournament();
         if (activeTab === "waitlist") {
-          fetchWaitlistData();
+          fetchWaitlistData(true);
         }
       }
     }, 6000);
@@ -1108,6 +1120,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         entryFee: t.entryFee ?? null,
         currency: (t as any).currency || "NGN",
         requiresPayment: t.requiresPayment ?? false,
+        isRefundable: (t as any).isRefundable ?? false,
         startDate: t.startDate,
         endDate: t.endDate ?? null,
         maxPlayers: t.maxPlayers ?? null,
@@ -1184,6 +1197,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           entryFee: t.entryFee ?? null,
           currency: (t as any).currency || "NGN",
           requiresPayment: t.requiresPayment ?? false,
+        isRefundable: (t as any).isRefundable ?? false,
           startDate: t.startDate,
           endDate: t.endDate ?? null,
           maxPlayers: t.maxPlayers ?? null,
@@ -1483,12 +1497,20 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setIsRegistering(true);
     try {
       const { registerForTournament } = await import("@/lib/api/registrations");
+      const isManualPaidOrWaived = !selectedTournament.requiresPayment || manualPaymentType === "CASH" || manualPaymentType === "WAIVED";
+      const manualPaymentRef =
+        manualPaymentType === "WAIVED"
+          ? `${isSuperAdmin ? "SUPER_ADMIN_WAIVED_" : "WAIVED_"}${Date.now()}`
+          : manualPaymentType === "CASH"
+            ? `CASH_${Date.now()}`
+            : undefined;
       await registerForTournament({
         tournamentId: selectedTournament.id,
         userId,
         ...(divisionOverride ? { playerType: divisionOverride } : {}),
-        paymentStatus: (!selectedTournament.requiresPayment || manualPaymentType === "CASH") ? "PAID" : "UNPAID",
-        status: (!selectedTournament.requiresPayment || manualPaymentType === "CASH") ? "APPROVED" : "PENDING",
+        paymentStatus: isManualPaidOrWaived ? "PAID" : "UNPAID",
+        ...(manualPaymentRef ? { paymentReference: manualPaymentRef } : {}),
+        status: isManualPaidOrWaived ? "APPROVED" : "PENDING",
       });
       toast.success("Player registered successfully");
       setNewlyRegisteredUserIds(prev => [...prev, userId]);
@@ -1638,18 +1660,62 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setMarkPaidDropdownAnchorEl(null);
   };
 
-  const handleMarkPaid = async (registrationId: string, paymentMethod: "CASH" | "BANK_TRANSFER") => {
+  const handleMarkPaid = async (
+    registrationId: string,
+    paymentMethod: "CASH" | "BANK_TRANSFER" | "WAIVED"
+  ) => {
     if (markingPaidId) return;
     setMarkingPaidId(registrationId);
     try {
-      await confirmRegistrationPayment(registrationId, paymentMethod + "_" + Date.now());
-      toast.success("Player payment confirmed successfully!");
+      const refPrefix =
+        paymentMethod === "WAIVED"
+          ? isSuperAdmin
+            ? "SUPER_ADMIN_WAIVED_"
+            : "WAIVED_"
+          : `${paymentMethod}_`;
+      await confirmRegistrationPayment(registrationId, refPrefix + Date.now());
+      toast.success(
+        paymentMethod === "WAIVED"
+          ? "Entry fee waived and player approved!"
+          : "Player payment confirmed successfully!"
+      );
       await reloadSingleTournament();
       // Refresh groupings data so the newly paid player appears in the Ungrouped Players
       await loadGroupingsData();
       setRegistrationsRefreshTrigger(prev => prev + 1);
     } catch (err: any) {
-      toast.error(err.message || "Failed to mark player as paid");
+      toast.error(err.message || "Failed to update payment status");
+    } finally {
+      setMarkingPaidId(null);
+    }
+  };
+
+  const handleOverridePaymentStatus = async (
+    registrationId: string,
+    nextStatus: "PAID" | "UNPAID" | "REFUNDED",
+    label: string
+  ) => {
+    const canOrganizerUpdate =
+      nextStatus === "UNPAID" ||
+      (nextStatus === "REFUNDED" && Boolean(selectedTournament?.isRefundable));
+    if ((!isSuperAdmin && !canOrganizerUpdate) || markingPaidId) return;
+    setMarkingPaidId(registrationId);
+    try {
+      if (nextStatus === "PAID") {
+        await confirmRegistrationPayment(registrationId, `SUPER_ADMIN_WAIVED_${Date.now()}`);
+      } else {
+        await overrideRegistrationPaymentStatus(registrationId, nextStatus);
+      }
+      toast.success(
+        isSuperAdmin
+          ? `Payment status updated: ${label} (Super Admin override)`
+          : `Payment status updated: ${label}`
+      );
+      await reloadSingleTournament();
+      await loadGroupingsData();
+      setRegistrationsRefreshTrigger(prev => prev + 1);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update payment status");
     } finally {
       setMarkingPaidId(null);
     }
@@ -1742,6 +1808,30 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         toast.error(e instanceof Error ? e.message : "Failed to delete tournament", { id: toastId });
       })
       .finally(() => setMutating(false));
+  };
+
+  const confirmUnlockDay = async () => {
+    if (!selectedTournament?.id || unlockDayTarget === null) return;
+    setMutating(true);
+    const dayToUnlock = unlockDayTarget;
+    const toastId = toast.loading(`Unlocking Day ${dayToUnlock}...`);
+    try {
+      const currentLocked = Array.isArray(selectedTournament.lockedGroupingsDays)
+        ? selectedTournament.lockedGroupingsDays
+        : [];
+      const nextLocked = currentLocked.filter((d) => d !== dayToUnlock);
+      await updateTournament(selectedTournament.id, { lockedGroupingsDays: nextLocked });
+      setSelectedTournament((prev) =>
+        prev ? { ...prev, lockedGroupingsDays: nextLocked } : prev
+      );
+      setUnlockDayTarget(null);
+      toast.success(`Day ${dayToUnlock} unlocked (Super Admin override)`, { id: toastId });
+      broadcastAdminEvent("tournaments-changed");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : `Failed to unlock Day ${dayToUnlock}`, { id: toastId });
+    } finally {
+      setMutating(false);
+    }
   };
 
   useEffect(() => {
@@ -1955,6 +2045,9 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setIsDeleteModalOpen,
     isPublishTournamentModalOpen,
     setIsPublishTournamentModalOpen,
+    isSuperAdmin,
+    unlockDayTarget,
+    setUnlockDayTarget,
     registrationsLoading,
     setRegistrationsLoading,
     registrations,
@@ -2197,6 +2290,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setMarkPaidDropdownAnchorEl,
     closeMarkPaidDropdown,
     handleMarkPaid,
+    handleOverridePaymentStatus,
     openDisqualify,
     openForfeitPlayer,
     openRemovePlayer,
@@ -2361,6 +2455,26 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                       >
                         <Ban className="w-4 h-4 text-rose-500 shrink-0" />
                         Cancel Tournament
+                      </button>
+                    </>
+                  )}
+                  {isSuperAdmin && (
+                    <>
+                      {(selectedTournament.statusKey === "COMPLETED" || selectedTournament.statusKey === "CANCELLED") && (
+                        <div className="my-1 border-t border-[#E1EFE5]" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDropdown(null);
+                          setDropdownAnchorEl(null);
+                          setDeleteConfirmText("");
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
+                        Delete Permanently
                       </button>
                     </>
                   )}
@@ -2608,13 +2722,24 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
             </div>
             <div>
               <p className="text-[16px] font-semibold text-emerald-950">Tournament completed</p>
-              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">This tournament has concluded. Registrations are locked and the roster is read-only.</p>
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
+                {isSuperAdmin
+                  ? "This tournament has concluded. Super Admin override is active — you can still unlock days, edit settings, or adjust players."
+                  : "This tournament has concluded. Registrations are locked and the roster is read-only."}
+              </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full bg-white border border-[#E1EFE5] text-[#64748B] text-[12px] font-semibold shadow-xs flex items-center gap-1.5 self-start sm:self-auto">
-            <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
-            Read-only
-          </span>
+          {isSuperAdmin ? (
+            <span className="px-3 py-1 rounded-full bg-[#E8F5ED] border border-[#009A60]/25 text-[#009A60] text-[12px] font-semibold flex items-center gap-1.5 self-start sm:self-auto">
+              <Shield className="w-3.5 h-3.5 text-[#009A60]" />
+              Super Admin Override
+            </span>
+          ) : (
+            <span className="px-3 py-1 rounded-full bg-white border border-[#E1EFE5] text-[#64748B] text-[12px] font-semibold shadow-xs flex items-center gap-1.5 self-start sm:self-auto">
+              <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
+              Read-only
+            </span>
+          )}
         </div>
       )}
 
@@ -3079,78 +3204,113 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         onAction={confirmForfeit}
       />
 
+      {(() => {
+        const isStartedOrLocked = Boolean(
+          selectedTournament?.statusKey === "ONGOING" ||
+          selectedTournament?.statusKey === "COMPLETED" ||
+          selectedTournament?.status === "ONGOING" ||
+          selectedTournament?.status === "COMPLETED" ||
+          (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
+        );
+        const isRemovalBlocked = !isSuperAdmin && isStartedOrLocked;
+
+        return (
+          <ActionModal
+            isOpen={isRemovePlayerModalOpen}
+            onClose={() => {
+              setIsRemovePlayerModalOpen(false);
+              setActionRegistration(null);
+            }}
+            title={assignedFlight ? "Player Assigned to Flight" : "Remove Player"}
+            subtitle={`Registered Players · ${selectedTournament.name}`}
+            iconType={
+              isRemovalBlocked
+                ? "disqualify"
+                : assignedFlight
+                  ? "warning"
+                  : "remove"
+            }
+            heading={
+              isRemovalBlocked
+                ? "Cannot remove player"
+                : assignedFlight
+                  ? `Player assigned to ${assignedFlight.name}`
+                  : "Remove from tournament?"
+            }
+            description={
+              isRemovalBlocked ? (
+                <>
+                  The tournament has already started. You cannot completely remove players from an ongoing tournament. Please use <strong className="font-bold text-[#0F172A]">Disqualify Player</strong> instead.
+                </>
+              ) : assignedFlight ? (
+                <>
+                  <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "This player"}</strong> is currently assigned to <strong className="font-bold text-[#0F172A]">{assignedFlight.name}</strong>. Removing them will delete their registration and leave an <strong className="font-bold text-[#0F172A]">open slot</strong> in that flight.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to permanently remove <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}</strong> from <strong className="font-bold text-[#0F172A]">{selectedTournament.name}</strong>?
+                  {isSuperAdmin && isStartedOrLocked && (
+                    <span className="block mt-2 text-[12px] font-medium text-amber-700">
+                      Super Admin override: permanently removes this registration even after tournament start.
+                    </span>
+                  )}
+                </>
+              )
+            }
+            contextNote={{
+              left: (
+                <>
+                  Player: <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "Selected Player"}</strong>
+                </>
+              ),
+              right: isSuperAdmin && isStartedOrLocked
+                ? "SUPER ADMIN OVERRIDE"
+                : assignedFlight
+                  ? `VACATES ${assignedFlight.name.toUpperCase()}`
+                  : "ROSTER UPDATE",
+            }}
+            actionLabel={
+              isRemovalBlocked
+                ? "Disqualify Player"
+                : assignedFlight
+                  ? "Remove & Vacate Slot"
+                  : isSuperAdmin && isStartedOrLocked
+                    ? "Force Remove Player"
+                    : "Remove Player"
+            }
+            actionVariant={isRemovalBlocked ? "warning" : "destructive"}
+            onAction={() => {
+              if (isRemovalBlocked) {
+                setIsRemovePlayerModalOpen(false);
+                confirmDisqualify();
+              } else {
+                confirmRemovePlayer();
+              }
+            }}
+          />
+        );
+      })()}
+
       <ActionModal
-        isOpen={isRemovePlayerModalOpen}
-        onClose={() => {
-          setIsRemovePlayerModalOpen(false);
-          setActionRegistration(null);
-        }}
-        title={assignedFlight ? "Player Assigned to Flight" : "Remove Player"}
-        subtitle={`Registered Players · ${selectedTournament.name}`}
-        iconType={
-          selectedTournament?.status === "ONGOING" ||
-            selectedTournament?.status === "COMPLETED" ||
-            (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
-            ? "disqualify"
-            : assignedFlight
-              ? "warning"
-              : "remove"
-        }
-        heading={
-          selectedTournament?.status === "ONGOING" ||
-            selectedTournament?.status === "COMPLETED" ||
-            (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
-            ? "Cannot remove player"
-            : assignedFlight
-              ? `Player assigned to ${assignedFlight.name}`
-              : "Remove from tournament?"
-        }
+        isOpen={unlockDayTarget !== null}
+        onClose={() => !mutating && setUnlockDayTarget(null)}
+        title={`Unlock Day ${unlockDayTarget ?? ""}`}
+        subtitle={`Flights & Tee Times · ${selectedTournament.name}`}
+        iconType="warning"
+        heading={`Unlock Day ${unlockDayTarget ?? ""} Flights?`}
         description={
-          selectedTournament?.status === "ONGOING" ||
-            selectedTournament?.status === "COMPLETED" ||
-            (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0) ? (
-            <>
-              The tournament has already started. You cannot completely remove players from an ongoing tournament. Please use <strong className="font-bold text-[#0F172A]">Disqualify Player</strong> instead.
-            </>
-          ) : assignedFlight ? (
-            <>
-              <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "This player"}</strong> is currently assigned to <strong className="font-bold text-[#0F172A]">{assignedFlight.name}</strong>. Removing them will delete their registration and leave an <strong className="font-bold text-[#0F172A]">open slot</strong> in that flight.
-            </>
-          ) : (
-            <>
-              Are you sure you want to permanently remove <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "this player"}</strong> from <strong className="font-bold text-[#0F172A]">{selectedTournament.name}</strong>?
-            </>
-          )
+          <>
+            Super Admin override: unlocking <strong className="font-semibold text-[#0F172A]">Day {unlockDayTarget}</strong> will re-enable flight editing, player moves, and tee-time adjustments for this round.
+          </>
         }
         contextNote={{
-          left: (
-            <>
-              Player: <strong className="font-bold text-[#0F172A]">{actionRegistration ? `${actionRegistration.user?.firstName} ${actionRegistration.user?.lastName}` : "Selected Player"}</strong>
-            </>
-          ),
-          right: assignedFlight ? `VACATES ${assignedFlight.name.toUpperCase()}` : "ROSTER UPDATE",
+          left: "Organizers cannot unlock days once published",
+          right: "SUPER ADMIN OVERRIDE",
         }}
-        actionLabel={
-          selectedTournament?.status === "ONGOING" ||
-            selectedTournament?.status === "COMPLETED" ||
-            (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
-            ? "Disqualify Player"
-            : assignedFlight
-              ? "Remove & Vacate Slot"
-              : "Remove Player"
-        }
-        onAction={() => {
-          if (
-            selectedTournament?.status === "ONGOING" ||
-            selectedTournament?.status === "COMPLETED" ||
-            (selectedTournament?.lockedGroupingsDays && selectedTournament.lockedGroupingsDays.length > 0)
-          ) {
-            setIsRemovePlayerModalOpen(false);
-            confirmDisqualify();
-          } else {
-            confirmRemovePlayer();
-          }
-        }}
+        actionLabel={`Unlock Day ${unlockDayTarget ?? ""}`}
+        actionVariant="warning"
+        isActionLoading={mutating}
+        onAction={confirmUnlockDay}
       />
 
       <ActionModal
@@ -3835,13 +3995,15 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               onClose={() => { if (!isRegistering) setConfirmEnrolPlayer(null); }}
               title="Confirm Player Registration"
               subtitle={`Quick Registration · ${selectedTournament.name}`}
-              iconType={!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "success" : "warning"}
+              iconType={!selectedTournament.requiresPayment || manualPaymentType === "CASH" || manualPaymentType === "WAIVED" ? "success" : "warning"}
               heading={
                 !selectedTournament.requiresPayment
                   ? "Enrol player as Free Entry?"
                   : manualPaymentType === "CASH"
                     ? "Enrol player as Paid?"
-                    : "Enrol player as Unpaid?"
+                    : manualPaymentType === "WAIVED"
+                      ? "Enrol player as Waived?"
+                      : "Enrol player as Unpaid?"
               }
               description={
                 confirmEnrolPlayer ? (
@@ -3858,6 +4020,13 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                         {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
                       </strong>{" "}
                       will be registered as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and immediately eligible for Flights &amp; Tee Times.
+                    </>
+                  ) : manualPaymentType === "WAIVED" ? (
+                    <>
+                      <strong className="font-semibold text-[#0F172A]">
+                        {formatPlayerName(fullName(confirmEnrolPlayer.firstName ?? null, confirmEnrolPlayer.lastName ?? null), confirmEnrolPlayer)}
+                      </strong>{" "}
+                      will be registered with a <strong className="font-semibold text-[#009A60]">Waived Fee</strong> (approved for Flights &amp; Tee Times, ₦0 added to revenue).
                     </>
                   ) : (
                     <>
@@ -3878,14 +4047,20 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                     },
                     {
                       label: "Payment",
-                      value: !selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Paid" : "Unpaid",
-                      highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH",
+                      value: !selectedTournament.requiresPayment
+                        ? "Free"
+                        : manualPaymentType === "CASH"
+                          ? "Paid"
+                          : manualPaymentType === "WAIVED"
+                            ? "Waived"
+                            : "Unpaid",
+                      highlight: !selectedTournament.requiresPayment || manualPaymentType === "CASH" || manualPaymentType === "WAIVED",
                     },
                     {
                       label: hasStartedForEnrol ? "Division" : "Status",
                       value: hasStartedForEnrol
                         ? effectiveEnrolDivision
-                        : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" ? "Approved" : "Pending"),
+                        : (!selectedTournament.requiresPayment || manualPaymentType === "CASH" || manualPaymentType === "WAIVED" ? "Approved" : "Pending"),
                     },
                   ]
                   : undefined
@@ -3893,15 +4068,17 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               contextNote={
                 hasStartedForEnrol
                   ? { left: "Player joins remaining days in their selected division", right: `DIVISION: ${effectiveEnrolDivision.toUpperCase()}` }
-                  : !selectedTournament.requiresPayment || manualPaymentType === "CASH"
-                    ? { left: "Player will be immediately eligible for Flights & Tee Times", right: "ELIGIBLE FOR FLIGHTS" }
+                  : !selectedTournament.requiresPayment || manualPaymentType === "CASH" || manualPaymentType === "WAIVED"
+                    ? { left: "Player will be immediately eligible for Flights & Tee Times", right: manualPaymentType === "WAIVED" ? "FEE WAIVED" : "ELIGIBLE FOR FLIGHTS" }
                     : { left: "You can mark them Paid anytime from Registrations", right: "PAYMENT PENDING" }
               }
               cancelLabel="Cancel"
               actionLabel={
                 !selectedTournament.requiresPayment || manualPaymentType === "CASH"
                   ? "Enrol as Paid"
-                  : "Enrol as Unpaid"
+                  : manualPaymentType === "WAIVED"
+                    ? "Enrol as Waived"
+                    : "Enrol as Unpaid"
               }
               actionVariant="default"
               showArrow
@@ -3919,32 +4096,45 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                     <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
                       Payment Status
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                       <button
                         type="button"
                         onClick={() => setManualPaymentType("CASH")}
                         className={cn(
-                          "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                          "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
                           manualPaymentType === "CASH"
-                            ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
-                            : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
                         )}
                       >
                         <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
-                        Paid (Cash / Direct)
+                        Paid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setManualPaymentType("WAIVED")}
+                        className={cn(
+                          "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
+                          manualPaymentType === "WAIVED"
+                            ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
+                        )}
+                      >
+                        <SolidShieldCheck className="w-4 h-4 shrink-0 text-[#009A60]" />
+                        Waived
                       </button>
                       <button
                         type="button"
                         onClick={() => setManualPaymentType("UNPAID")}
                         className={cn(
-                          "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                          "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
                           manualPaymentType === "UNPAID"
-                            ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
-                            : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                            ? "bg-white text-rose-600 font-semibold shadow-xs"
+                            : "text-[#475569] font-medium hover:text-[#0F172A]"
                         )}
                       >
                         <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
-                        Unpaid (Pending)
+                        Unpaid
                       </button>
                     </div>
                   </div>
@@ -3998,27 +4188,45 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                   const firstInviteeLabel = firstInvitee
                     ? `${firstInvitee.firstName || ""} ${firstInvitee.lastName || ""}`.trim() || firstInvitee.email || firstInvitee.phone || "Player"
                     : "";
+                  const allHavePlayerDivision = Boolean(
+                    confirmInvitePlayers &&
+                    confirmInvitePlayers.length > 0 &&
+                    confirmInvitePlayers.every((p) => Boolean(p.playerType))
+                  );
+                  const uniqueSelectedDivisions = allHavePlayerDivision
+                    ? Array.from(new Set((confirmInvitePlayers || []).map((p) => String(p.playerType))))
+                    : [];
                   const effectiveInviteDivision =
                     !day1DivisionSet.has(inviteDivision)
                       ? inviteDivision
                       : availableEnrolDivisions.includes("Guest")
                         ? "Guest"
                         : (availableEnrolDivisions[0] || "Guest");
-                  const inviteIsPaid = !selectedTournament.requiresPayment || invitePaymentType === "CASH";
+                  const displayInviteDivision = allHavePlayerDivision
+                    ? (uniqueSelectedDivisions.length === 1 ? uniqueSelectedDivisions[0] : "Multiple")
+                    : effectiveInviteDivision;
+                  const inviteIsPaid = !selectedTournament.requiresPayment || invitePaymentType === "CASH" || invitePaymentType === "WAIVED";
+
+                  const verbCap = allHavePlayerDivision ? "Add" : "Invite";
+                  const verbPast = allHavePlayerDivision ? "added" : "invited";
 
                   return (
                     <ActionModal
                       isOpen={Boolean(confirmInvitePlayers && confirmInvitePlayers.length > 0)}
                       onClose={() => { if (!isSubmittingInvite) setConfirmInvitePlayers(null); }}
-                      title="Confirm Player Invitation"
+                      title={allHavePlayerDivision ? `Confirm Add Player${inviteCount === 1 ? "" : "s"}` : "Confirm Player Invitation"}
                       subtitle={`Add & Invite · ${selectedTournament.name}`}
                       iconType={inviteIsPaid ? "success" : "warning"}
                       heading={
                         !selectedTournament.requiresPayment
-                          ? `Send ${inviteCount} tournament invitation${inviteCount === 1 ? "" : "s"}?`
+                          ? allHavePlayerDivision
+                            ? `Add ${inviteCount} player${inviteCount === 1 ? "" : "s"} to tournament?`
+                            : `Send ${inviteCount} tournament invitation${inviteCount === 1 ? "" : "s"}?`
                           : invitePaymentType === "CASH"
-                            ? `Invite ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Paid?`
-                            : `Invite ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Unpaid?`
+                            ? `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Paid?`
+                            : invitePaymentType === "WAIVED"
+                              ? `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Waived?`
+                              : `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Unpaid?`
                       }
                       description={
                         inviteCount > 0 ? (
@@ -4027,21 +4235,30 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                               <strong className="font-semibold text-[#0F172A]">
                                 {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
-                              will receive direct email invitation{inviteCount === 1 ? "" : "s"} with a registration link for this tournament.
+                              {allHavePlayerDivision
+                                ? "will be added to this tournament and ready for Flights & Tee Times."
+                                : `will receive direct email invitation${inviteCount === 1 ? "" : "s"} with a registration link for this tournament.`}
                             </>
                           ) : invitePaymentType === "CASH" ? (
                             <>
                               <strong className="font-semibold text-[#0F172A]">
                                 {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
-                              will be invited as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and ready for Flights &amp; Tee Times once their profile is active.
+                              will be {verbPast} as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and ready for Flights &amp; Tee Times once their profile is active.
+                            </>
+                          ) : invitePaymentType === "WAIVED" ? (
+                            <>
+                              <strong className="font-semibold text-[#0F172A]">
+                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
+                              </strong>{" "}
+                              will be {verbPast} with a <strong className="font-semibold text-[#009A60]">Waived Fee</strong> (eligible for Flights &amp; Tee Times, ₦0 added to revenue).
                             </>
                           ) : (
                             <>
                               <strong className="font-semibold text-[#0F172A]">
                                 {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
                               </strong>{" "}
-                              will be invited as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
+                              will be {verbPast} as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
                             </>
                           )
                         ) : null
@@ -4049,20 +4266,22 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                       metrics={
                         inviteCount > 0
                           ? [
-                            { label: "Invitees", value: inviteCount },
+                            { label: allHavePlayerDivision ? "Players" : "Invitees", value: inviteCount },
                             {
                               label: "Payment",
                               value: !selectedTournament.requiresPayment
                                 ? "Free"
                                 : invitePaymentType === "CASH"
                                   ? "Paid"
-                                  : "Unpaid",
+                                  : invitePaymentType === "WAIVED"
+                                    ? "Waived"
+                                    : "Unpaid",
                               highlight: inviteIsPaid,
                             },
                             {
-                              label: hasStartedForEnrol ? "Division" : "Status",
-                              value: hasStartedForEnrol
-                                ? effectiveInviteDivision
+                              label: (hasStartedForEnrol || allHavePlayerDivision) ? "Division" : "Status",
+                              value: (hasStartedForEnrol || allHavePlayerDivision)
+                                ? displayInviteDivision
                                 : inviteIsPaid
                                   ? "Approved"
                                   : "Pending",
@@ -4071,7 +4290,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                           : undefined
                       }
                       contextNote={
-                        hasStartedForEnrol
+                        hasStartedForEnrol && !allHavePlayerDivision
                           ? {
                             left: "Players join remaining days in their selected division",
                             right: `DIVISION: ${effectiveInviteDivision.toUpperCase()}`,
@@ -4081,10 +4300,14 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                       cancelLabel="Cancel"
                       actionLabel={
                         !selectedTournament.requiresPayment
-                          ? `Send Invitation${inviteCount === 1 ? "" : "s"}`
+                          ? allHavePlayerDivision
+                            ? `Add Player${inviteCount === 1 ? "" : "s"}`
+                            : `Send Invitation${inviteCount === 1 ? "" : "s"}`
                           : invitePaymentType === "CASH"
-                            ? `Invite as Paid`
-                            : `Invite as Unpaid`
+                            ? `${verbCap} Player as Paid`
+                            : invitePaymentType === "WAIVED"
+                              ? `${verbCap} Player as Waived`
+                              : `${verbCap} Player as Unpaid`
                       }
                       actionVariant="default"
                       showArrow
@@ -4095,7 +4318,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                         await handleSendInvite(
                           playersToSend,
                           invitePaymentType,
-                          hasStartedForEnrol ? effectiveInviteDivision : undefined
+                          hasStartedForEnrol && !allHavePlayerDivision ? effectiveInviteDivision : undefined
                         );
                         setConfirmInvitePlayers(null);
                       }}
@@ -4106,43 +4329,56 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                             <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
                               Payment Status
                             </label>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                               <button
                                 type="button"
                                 onClick={() => setInvitePaymentType("CASH")}
                                 className={cn(
-                                  "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
                                   invitePaymentType === "CASH"
-                                    ? "bg-[#E8F5ED] text-[#009A60] border-[#009A60] font-semibold"
-                                    : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
                                 )}
                               >
                                 <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
-                                Paid (Cash / Direct)
+                                Paid
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInvitePaymentType("WAIVED")}
+                                className={cn(
+                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
+                                  invitePaymentType === "WAIVED"
+                                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
+                                )}
+                              >
+                                <SolidShieldCheck className="w-4 h-4 shrink-0 text-[#009A60]" />
+                                Waived
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setInvitePaymentType("UNPAID")}
                                 className={cn(
-                                  "h-10 rounded-xl text-[13px] font-medium border transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
                                   invitePaymentType === "UNPAID"
-                                    ? "bg-rose-50 text-rose-600 border-rose-300 font-semibold"
-                                    : "bg-white text-[#475569] border-[#E1EFE5] hover:bg-[#F8FBF9]"
+                                    ? "bg-white text-rose-600 font-semibold shadow-xs"
+                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
                                 )}
                               >
                                 <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
-                                Unpaid (Pending)
+                                Unpaid
                               </button>
                             </div>
                           </div>
                         )}
 
-                        {hasStartedForEnrol && (
+                        {hasStartedForEnrol && !allHavePlayerDivision && (
                           <div>
                             <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
                               Ranking Division
                             </label>
-                            <div className="grid grid-cols-3 gap-2">
+                            <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
                               {GOLF_DIVISIONS.map((div) => {
                                 const isDay1Locked = day1DivisionSet.has(div);
                                 const active = !isDay1Locked && effectiveInviteDivision === div;
@@ -4154,14 +4390,12 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                                     title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place invited players in ${div}`}
                                     onClick={() => { if (!isDay1Locked) setInviteDivision(div); }}
                                     className={cn(
-                                      "h-9 px-2.5 rounded-xl text-[12px] font-medium border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
+                                      "py-2 px-2.5 rounded-lg text-[12px] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
                                       isDay1Locked
-                                        ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-65"
+                                        ? "text-slate-400 cursor-not-allowed opacity-50"
                                         : active
-                                          ? div === "Professional"
-                                            ? "bg-[#0F172A] text-white border-[#0F172A] font-semibold cursor-pointer"
-                                            : "bg-[#009A60] text-white border-[#009A60] font-semibold cursor-pointer"
-                                          : "bg-[#F5FAF6] text-[#475569] border-[#E1EFE5] hover:border-[#009A60]/50 cursor-pointer"
+                                          ? "bg-white text-[#009A60] font-semibold shadow-xs cursor-pointer"
+                                          : "text-[#475569] font-medium hover:text-[#0F172A] cursor-pointer"
                                     )}
                                   >
                                     {renderDivisionIcon(div, isDay1Locked)}
@@ -4201,6 +4435,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                           onClose={() => setIsSponsorsModalOpen(false)}
                           tournamentId={selectedTournament.id}
                           tournamentName={selectedTournament.name}
+                          isSuperAdmin={isSuperAdmin}
                           initialSponsors={selectedTournament.sponsors}
                           initialSettings={selectedTournament.tvSponsorSettings}
                           onSaved={(nextSponsors, nextSettings) => {

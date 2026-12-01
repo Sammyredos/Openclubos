@@ -1427,6 +1427,31 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Courses List */}
                   <div className="overflow-y-auto flex-1 divide-y divide-[#f1f5f9] -mx-5 px-5 min-h-48 max-h-72 scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                    {(!clubSearchQuery.trim() || "no club none no home golf club".includes(clubSearchQuery.trim().toLowerCase())) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegHomeClub("No Club");
+                          setShowClubModal(false);
+                        }}
+                        className={`w-full text-left py-3 px-3 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${regHomeClub === "No Club" ? "bg-[#e8f5ed] border border-[#bce3cb]" : "hover:bg-[#f5faf6]"}`}
+                      >
+                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${regHomeClub === "No Club" ? "bg-[#009A60] text-white" : "bg-[#f5faf6] border border-[#e1efe5] text-[#64748B]"}`}>
+                          <MapPinOff className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-medium text-[#0F172A] truncate" style={{ fontWeight: 500 }}>
+                            No Club
+                          </div>
+                          <div className="text-[11px] font-normal text-[#64748B] truncate" style={{ fontWeight: 400 }}>
+                            I don&apos;t belong to a home golf club
+                          </div>
+                        </div>
+                        {regHomeClub === "No Club" && (
+                          <Check className="h-4 w-4 text-[#009A60] shrink-0" />
+                        )}
+                      </button>
+                    )}
                     {filteredCourses.length > 0 ? (
                       filteredCourses.map((c: any) => {
                         const isSelected = regHomeClub === c.name;

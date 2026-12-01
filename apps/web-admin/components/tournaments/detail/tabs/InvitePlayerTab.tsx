@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
+import { Country } from "country-state-city";
 import {
   Mail,
   Plus,
@@ -14,6 +15,8 @@ import {
   CheckCircle2,
   Award,
   Ban,
+  ChevronDown,
+  Search,
 } from "lucide-react";
 import { LuxuryClubCrest } from "@/app/mobile-preview/_components/LuxuryClubCrest";
 import {
@@ -198,6 +201,7 @@ function pickColumn(row: Record<string, any>, aliases: string[]): string {
 export function InvitePlayerTab({ ctx }: { ctx: any }) {
   const {
     activeTab,
+    isSuperAdmin,
     router,
     pathname,
     searchParams,
@@ -315,12 +319,66 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
   const [firstName, setFirstName] = useState("");
   const [surname, setSurname] = useState("");
   const [manualEmail, setManualEmail] = useState("");
+  const [phoneCountryIso, setPhoneCountryIso] = useState("NG");
+  const [phoneCountryOpen, setPhoneCountryOpen] = useState(false);
+  const [phoneCountrySearch, setPhoneCountrySearch] = useState("");
+  const phoneCountryRef = useRef<HTMLDivElement | null>(null);
   const [phone, setPhone] = useState("");
   const [selectedDivision, setSelectedDivision] = useState<string>("");
   const [handicapInput, setHandicapInput] = useState("");
   const [homeClub, setHomeClub] = useState("");
   const [gender, setGender] = useState<"MALE" | "FEMALE">("MALE");
   const [manualErrors, setManualErrors] = useState<ManualFieldErrors>({});
+
+  const phoneCountries = useMemo(() => {
+    return Country.getAllCountries()
+      .map((c) => ({
+        iso: c.isoCode,
+        name: c.name,
+        dial: c.phonecode.startsWith("+") ? c.phonecode : `+${c.phonecode}`,
+      }))
+      .sort((a, b) => {
+        if (a.iso === "NG") return -1;
+        if (b.iso === "NG") return 1;
+        return a.name.localeCompare(b.name);
+      });
+  }, []);
+
+  const selectedPhoneCountry = useMemo(
+    () =>
+      phoneCountries.find((c) => c.iso === phoneCountryIso) || {
+        iso: "NG",
+        name: "Nigeria",
+        dial: "+234",
+      },
+    [phoneCountries, phoneCountryIso]
+  );
+
+  const filteredPhoneCountries = useMemo(() => {
+    const q = phoneCountrySearch.trim().toLowerCase();
+    if (!q) return phoneCountries;
+    return phoneCountries.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.iso.toLowerCase().includes(q) ||
+        c.dial.includes(q)
+    );
+  }, [phoneCountries, phoneCountrySearch]);
+
+  useEffect(() => {
+    if (!phoneCountryOpen) return;
+    const handleOutsideClick = (ev: MouseEvent) => {
+      if (
+        phoneCountryRef.current &&
+        !phoneCountryRef.current.contains(ev.target as Node)
+      ) {
+        setPhoneCountryOpen(false);
+        setPhoneCountrySearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [phoneCountryOpen]);
 
   // Default selectedDivision to the first available tournament division
   useEffect(() => {
@@ -352,17 +410,25 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
 
   if (activeTab !== "invite" || !selectedTournament) return null;
 
-  const isConcluded =
+  const isCancelled =
     selectedTournament.statusKey === "CANCELLED" ||
-    selectedTournament.statusKey === "COMPLETED" ||
-    (selectedTournament as any).status === "COMPLETED" ||
     (selectedTournament as any).status === "CANCELLED";
+  const isCompleted =
+    selectedTournament.statusKey === "COMPLETED" ||
+    (selectedTournament as any).status === "COMPLETED";
+  const isConcluded = isCancelled || (isCompleted && !isSuperAdmin);
 
   const handleDownloadTemplate = () => {
+    const sampleDiv1 = availableDivisions.includes("Amateur")
+      ? "Amateur"
+      : availableDivisions[0] || "Amateur";
+    const sampleDiv2 = availableDivisions.includes("Professional")
+      ? "Professional"
+      : availableDivisions[1] || sampleDiv1;
     const csvContent = [
-      "First Name,Surname,Email,Phone Number,Handicap,Home Club,Gender",
-      "Chidi,Okafor,chidi.okafor@example.com,+2348012345678,10.4,Ikoyi Club 1938,Male",
-      "Amina,Bello,amina.bello@example.com,+2348098765432,16.2,IBB Golf Club,Female",
+      "First Name,Surname,Email,Phone Number,Player Division,Gender,Handicap,Home Golf Club",
+      `Chidi,Okafor,chidi.okafor@example.com,+2348012345678,${sampleDiv1},Male,10.4,Ikoyi Club 1938`,
+      `Amina,Bello,,+2348098765432,${sampleDiv2},Female,${sampleDiv2 === "Professional" ? "" : "16.2"},None`,
     ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -374,6 +440,23 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast.success("CSV template downloaded");
+  };
+
+  const resolveCsvDivision = (raw: string): string | undefined => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    const lower = trimmed.toLowerCase();
+    const direct = availableDivisions.find((d) => d.toLowerCase() === lower);
+    if (direct) return direct;
+    let canonical: string | undefined;
+    if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(trimmed)) canonical = "Professional";
+    else if (/^amateurs?$/i.test(trimmed)) canonical = "Amateur";
+    else if (/^seniors?$/i.test(trimmed)) canonical = "Seniors";
+    else if (/^veterans?$/i.test(trimmed)) canonical = "Veteran";
+    else if (/^juniors?$/i.test(trimmed)) canonical = "Juniors";
+    else if (/^guests?$/i.test(trimmed)) canonical = "Guest";
+    if (canonical && availableDivisions.includes(canonical)) return canonical;
+    return undefined;
   };
 
   const handleCsvFileSelected = (file: File | undefined) => {
@@ -396,11 +479,19 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           const ln = pickColumn(rawRow, ["surname", "lastname", "last", "familyname"]);
           const em = pickColumn(rawRow, ["email", "emailaddress", "mail"]).toLowerCase();
           const ph = pickColumn(rawRow, ["phonenumber", "phone", "mobile", "tel"]);
+          const divRaw = pickColumn(rawRow, ["playerdivision", "division", "playertype", "rankingdivision", "category"]);
           const hcpStr = pickColumn(rawRow, ["handicap", "hcp", "handicapindex"]);
-          const club = pickColumn(rawRow, ["homeclub", "club", "clubname", "golfclub"]);
+          const clubRaw = pickColumn(rawRow, ["homegolfclub", "homeclub", "club", "clubname", "golfclub"]);
           const genRaw = pickColumn(rawRow, ["gender", "sex"]);
 
-          const hcpNum = hcpStr !== "" && !Number.isNaN(Number(hcpStr)) ? Number(hcpStr) : undefined;
+          const resolvedDiv = resolveCsvDivision(divRaw);
+          const isProRow = resolvedDiv === "Professional";
+          const hcpNum = isProRow
+            ? 0
+            : hcpStr !== "" && !Number.isNaN(Number(hcpStr))
+              ? Number(hcpStr)
+              : undefined;
+          const club = clubRaw && clubRaw.toLowerCase() !== "none" ? clubRaw : undefined;
           const genNorm: "MALE" | "FEMALE" | undefined = /^f/i.test(genRaw)
             ? "FEMALE"
             : /^m/i.test(genRaw)
@@ -410,7 +501,11 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           const fullNorm = normalizeFullName(fn, ln);
 
           let error: string | undefined;
-          if (!em && !ph) {
+          if (!fn) {
+            error = "First name required";
+          } else if (!ln) {
+            error = "Surname required";
+          } else if (!em && !ph) {
             error = "Email or phone required";
           } else if (em && !EMAIL_REGEX.test(em)) {
             error = "Invalid email format";
@@ -418,8 +513,6 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             error = "Email already registered";
           } else if (em && seenEmails.has(em)) {
             error = "Duplicate email in file";
-          } else if (!fn) {
-            error = "First name missing";
           } else if (fullNorm && fn && ln && existingRosterSets.names.has(fullNorm)) {
             error = "Name already registered";
           } else if (fullNorm && fn && ln && seenNames.has(fullNorm)) {
@@ -428,6 +521,12 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             error = "Phone already registered";
           } else if (phDigits.length >= 7 && seenPhones.has(phDigits)) {
             error = "Duplicate phone in file";
+          } else if (!divRaw) {
+            error = "Player division required";
+          } else if (!resolvedDiv) {
+            error = `Invalid division (${divRaw})`;
+          } else if (!isProRow && hcpNum === undefined) {
+            error = "Handicap required";
           } else if (hcpNum !== undefined && (hcpNum < 0 || hcpNum > 54)) {
             error = "Handicap must be 0–54";
           }
@@ -443,9 +542,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             email: em || undefined,
             phone: ph || undefined,
             handicap: hcpNum,
-            homeClub: club || undefined,
+            homeClub: club,
             gender: genNorm,
-            classification: "AMATEUR",
+            classification: isProRow ? "PROFESSIONAL" : "AMATEUR",
+            playerType: resolvedDiv,
             error,
           };
         });
@@ -477,6 +577,9 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     setFirstName("");
     setSurname("");
     setManualEmail("");
+    setPhoneCountryIso("NG");
+    setPhoneCountryOpen(false);
+    setPhoneCountrySearch("");
     setPhone("");
     setSelectedDivision(availableDivisions[0] || "");
     setHandicapInput("");
@@ -490,7 +593,12 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     const fn = firstName.trim();
     const ln = surname.trim();
     const em = manualEmail.trim().toLowerCase();
-    const ph = phone.trim();
+    const rawPh = phone.trim();
+    const ph = rawPh
+      ? rawPh.startsWith("+")
+        ? rawPh
+        : `${selectedPhoneCountry.dial} ${rawPh.replace(/^0+/, "")}`
+      : "";
     const phDigits = normalizePhoneDigits(ph);
     const fullNorm = normalizeFullName(fn, ln);
     const errs: ManualFieldErrors = {};
@@ -563,17 +671,17 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         </div>
       </div>
 
-      {/* Sub-Tabs Strip — exact Flights & Tee Times tab typography & UI */}
-      <div className="p-4 sm:p-5 bg-[#F8FBF9] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5] overflow-x-auto max-w-full">
+      {/* Sub-Tabs Strip — full-width tinted bar with white active tab */}
+      <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
           <button
             type="button"
             onClick={() => setSubTab("manual")}
             className={cn(
-              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
               subTab === "manual"
-                ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                : "text-[#475569] font-medium hover:text-[#0F172A]"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             )}
           >
             <span>Manual Player Entry</span>
@@ -583,10 +691,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             type="button"
             onClick={() => setSubTab("mail")}
             className={cn(
-              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
               subTab === "mail"
-                ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                : "text-[#475569] font-medium hover:text-[#0F172A]"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             )}
           >
             <span>Invite via Mail</span>
@@ -604,10 +712,10 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             type="button"
             onClick={() => setSubTab("import")}
             className={cn(
-              "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
+              "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
               subTab === "import"
-                ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                : "text-[#475569] font-medium hover:text-[#0F172A]"
+                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             )}
           >
             <span>Import Excel / CSV</span>
@@ -753,7 +861,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                   Bulk Import Players from Excel / CSV
                 </p>
                 <p className="text-[13px] text-[#64748B] mt-0.5">
-                  Required columns: <strong className="font-medium text-[#0F172A]">First Name, Surname, Email or Phone Number</strong>. Optional: Handicap, Home Club, Gender.
+                  Required columns: <strong className="font-medium text-[#0F172A]">First Name, Surname, Email or Phone Number, Player Division, Handicap</strong> (auto-0 for Professional). Optional: Home Golf Club, Gender.
                 </p>
               </div>
             </div>
@@ -852,8 +960,9 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                     <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
                       <th className="px-4 py-3">Player</th>
                       <th className="px-4 py-3">Phone</th>
-                      <th className="px-4 py-3">Handicap &amp; Classification</th>
-                      <th className="px-4 py-3">Home Club</th>
+                      <th className="px-4 py-3">Player Division</th>
+                      <th className="px-4 py-3">Handicap</th>
+                      <th className="px-4 py-3">Home Golf Club</th>
                       <th className="px-4 py-3">Gender</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3 text-right">Remove</th>
@@ -880,6 +989,16 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                             {row.phone || "—"}
                           </td>
                           <td className="px-4 py-3">
+                            {row.playerType ? (
+                              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5] whitespace-nowrap">
+                                {renderDivisionIcon(row.playerType)}
+                                {row.playerType}
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-rose-500 font-medium">Missing</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
                             <div className="flex items-center gap-2">
                               <span className="text-[14px] font-semibold text-[#0F172A]">
                                 {row.handicap !== undefined ? row.handicap.toFixed(1) : "—"}
@@ -895,7 +1014,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                             </div>
                           </td>
                           <td className="px-4 py-3 text-[13px] text-[#475569]">
-                            {row.homeClub || "—"}
+                            {row.homeClub || "None"}
                           </td>
                           <td className="px-4 py-3 text-[13px] text-[#475569]">
                             {row.gender === "FEMALE" ? "Female" : row.gender === "MALE" ? "Male" : "—"}
@@ -1035,19 +1154,85 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                   Email or phone required
                 </span>
               </div>
-              <input
-                id="manual-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  clearFieldError("phone");
-                  clearFieldError("email");
-                }}
-                disabled={isConcluded || isSubmittingInvite}
-                placeholder="+234 801 234 5678"
-                className={CONTROL_INPUT_CLASS}
-              />
+              <div className="flex items-center gap-2">
+                <div ref={phoneCountryRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    disabled={isConcluded || isSubmittingInvite}
+                    onClick={() => setPhoneCountryOpen((o) => !o)}
+                    className="h-10 px-3 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] hover:bg-[#EDF2EF] text-[14px] text-[#0F172A] inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25"
+                    title={selectedPhoneCountry.name}
+                  >
+                    <span className="font-semibold text-[#0F172A]">{selectedPhoneCountry.iso}</span>
+                    <span className="font-normal text-[#334155]">{selectedPhoneCountry.dial}</span>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  </button>
+                  {phoneCountryOpen && (
+                    <div className="absolute left-0 top-full mt-1.5 z-40 w-64 rounded-2xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden">
+                      <div className="p-2 border-b border-[#E1EFE5]">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={phoneCountrySearch}
+                            onChange={(e) => setPhoneCountrySearch(e.target.value)}
+                            placeholder="Search country or code..."
+                            autoFocus
+                            className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#12A862]/25"
+                          />
+                        </div>
+                      </div>
+                      <div className="max-h-56 overflow-y-auto p-1">
+                        {filteredPhoneCountries.length > 0 ? (
+                          filteredPhoneCountries.map((c) => {
+                            const active = c.iso === phoneCountryIso;
+                            return (
+                              <button
+                                key={c.iso}
+                                type="button"
+                                onClick={() => {
+                                  setPhoneCountryIso(c.iso);
+                                  setPhoneCountryOpen(false);
+                                  setPhoneCountrySearch("");
+                                }}
+                                className={cn(
+                                  "w-full px-2.5 py-2 rounded-xl text-left text-[13px] flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                                  active
+                                    ? "bg-[#E8F5ED] text-[#009A60] font-semibold"
+                                    : "text-[#334155] hover:bg-[#F8FBF9]"
+                                )}
+                              >
+                                <span className="truncate">
+                                  <span className="font-semibold mr-1.5">{c.iso}</span>
+                                  {c.name}
+                                </span>
+                                <span className="text-[12px] text-[#64748B] shrink-0">{c.dial}</span>
+                              </button>
+                            );
+                          })
+                        ) : (
+                          <p className="py-4 text-center text-[12px] text-[#94A3B8]">
+                            No matching country
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <input
+                  id="manual-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    clearFieldError("phone");
+                    clearFieldError("email");
+                  }}
+                  disabled={isConcluded || isSubmittingInvite}
+                  placeholder="801 234 5678"
+                  className={CONTROL_INPUT_CLASS}
+                />
+              </div>
               {manualErrors.phone && (
                 <p className="text-[12px] text-rose-500 font-medium mt-1.5">
                   {manualErrors.phone}
