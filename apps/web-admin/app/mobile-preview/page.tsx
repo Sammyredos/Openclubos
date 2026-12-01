@@ -5965,7 +5965,7 @@ export default function MobilePreviewPage() {
       (regClassification === "AMATEUR" &&
         regHandicap.trim() !== "" &&
         !isNaN(Number(regHandicap)) &&
-        Number(regHandicap) < 36 &&
+        Number(regHandicap) <= 54 &&
         Number(regHandicap) >= 0)) &&
     regGender &&
     regDob.trim()

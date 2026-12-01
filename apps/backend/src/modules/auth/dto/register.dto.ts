@@ -5,6 +5,7 @@ import {
   MinLength,
   IsNumber,
   Min,
+  Max,
   IsOptional,
   IsUUID,
   IsEnum,
@@ -44,7 +45,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(-10)
+  @Max(54)
   handicap?: number;
 
   @IsOptional()

@@ -95,10 +95,14 @@ export class CreateTournamentDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(-10)
+  @Max(54)
   minHandicap?: number;
 
   @IsOptional()
   @IsNumber()
+  @Min(-10)
+  @Max(54)
   maxHandicap?: number;
 
   @IsOptional()
@@ -123,6 +127,10 @@ export class CreateTournamentDto {
   @IsNumber()
   @Min(1)
   cutLine?: number;
+
+  @IsOptional()
+  @IsObject()
+  divisionCutLines?: Record<string, number> | null;
 
   // Step 5: Player Limits
   @IsOptional()

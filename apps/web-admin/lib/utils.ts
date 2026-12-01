@@ -354,6 +354,24 @@ export function matchesTournamentDivision(
   const user = entry?.user;
   const pro = isProGolfer(user);
 
+  // If filtering by Amateur Handicap Category (Category 1 - Category 4), match non-Pro players in that category
+  // (including players whose explicit division is "Amateur")
+  const catMatch = div.match(/^cat(?:egory)?\s*([1-4])$/i);
+  if (catMatch) {
+    if (pro) return false;
+    const rawExplicit = String(entry?.division || "").trim();
+    const normExplicit = rawExplicit ? normalizeTournamentDivisions([rawExplicit])[0] : "";
+    if (normExplicit && normExplicit !== "Amateur" && (GOLF_DIVISIONS as readonly string[]).includes(normExplicit)) {
+      return false;
+    }
+    const hcp = typeof user?.handicap === "number" ? user.handicap : 0;
+    const targetCat = Number(catMatch[1]);
+    if (targetCat === 1) return hcp <= 5;
+    if (targetCat === 2) return hcp > 5 && hcp <= 12;
+    if (targetCat === 3) return hcp > 12 && hcp <= 20;
+    return hcp > 20;
+  }
+
   // If the registration has an explicit tournament division assigned (e.g., late-entry player placed in Guest / Seniors / etc.),
   // match strictly against that assigned division so late-entry players don't mix into Day-1 championship divisions.
   const rawExplicitDiv = String(entry?.division || "").trim();

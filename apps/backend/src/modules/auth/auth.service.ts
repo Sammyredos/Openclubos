@@ -1547,6 +1547,7 @@ export class AuthService implements OnModuleInit {
       where: { id: userId },
       select: {
         role: true,
+        updatedAt: true,
         aiTournamentDescCount: true,
         aiTournamentDescResetAt: true,
       },
@@ -1578,11 +1579,13 @@ export class AuthService implements OnModuleInit {
       resetAt = new Date(now.getTime() + 8 * 60 * 60 * 1000); // 8 hours from now
     }
 
+    // Preserve updatedAt so incrementing AI usage does not trigger JwtStrategy TOKEN_REVOKED
     const updatedUser = await this.prisma.user.update({
       where: { id: userId },
       data: {
         aiTournamentDescCount: currentCount,
         aiTournamentDescResetAt: resetAt,
+        updatedAt: user.updatedAt,
       },
       select: { aiTournamentDescCount: true, aiTournamentDescResetAt: true },
     });

@@ -699,9 +699,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                                     if (!/^\d$/.test(char)) return prev;
                                     const next = prev + char;
                                     const num = parseFloat(next);
-                                    if (!isNaN(num) && num >= 36) {
-                                      showToast("Intermediate handicap must be less than 36.0", "alert", "HANDICAP LIMIT");
-                                      return "35.9";
+                                    if (!isNaN(num) && num > 54) {
+                                      showToast("Handicap index cannot exceed WHS maximum of 54.0", "alert", "HANDICAP LIMIT");
+                                      return "54.0";
                                     }
                                     return next;
                                   });
@@ -723,9 +723,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               }
                               const num = parseFloat(val);
                               if (!isNaN(num)) {
-                                if (num >= 36) {
-                                  setRegHandicap("35.9");
-                                  showToast("Intermediate handicap must be less than 36.0", "alert", "HANDICAP LIMIT");
+                                if (num > 54) {
+                                  setRegHandicap("54.0");
+                                  showToast("Handicap index cannot exceed WHS maximum of 54.0", "alert", "HANDICAP LIMIT");
                                   return;
                                 }
                                 if (num < 0) {
@@ -735,19 +735,19 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               }
                               setRegHandicap(val);
                             }}
-                            placeholder={regClassification === "BEGINNER" ? "36" : "e.g. 2.4 (< 36)"}
+                            placeholder={regClassification === "BEGINNER" ? "36" : "e.g. 12.4 (0 – 54)"}
                             className={`w-full h-12 border rounded-xl px-3.5 pr-14 text-[13.5px] leading-normal font-medium transition-all ${regClassification === "BEGINNER"
                               ? "bg-slate-100 border-[#e1efe5] text-[#64748B] cursor-not-allowed select-none"
                               : "bg-[#f5faf6] border-[#e1efe5] text-[#0F172A] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden"
                               }`}
                           />
                           <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#009A60] tracking-wider uppercase">
-                            GHIN
+                            WHS
                           </span>
                         </div>
                         {regClassification === "AMATEUR" && (
                           <p className="text-[11px] text-[#8CA0BA] italic mt-1">
-                            Official GHIN / USGA index (must be less than 36.0 for Intermediate).
+                            Official WHS / GHIN handicap index (0.0 – 54.0).
                           </p>
                         )}
                       </div>
@@ -1245,7 +1245,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               ? "0.0 (Scratch)"
                               : regClassification === "BEGINNER"
                                 ? "36.0"
-                                : regHandicap && Number(regHandicap) < 36
+                                : regHandicap && Number(regHandicap) <= 54
                                   ? regHandicap
                                   : "4.2"}
                           </span>
@@ -1611,8 +1611,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             if (opt.id === "BEGINNER") {
                               setRegHandicap("36");
                             } else if (opt.id === "AMATEUR") {
-                              // When selecting intermediate, change back to less than 36 if it was 36 or >= 36
-                              if (!regHandicap || Number(regHandicap) >= 36) {
+                              if (!regHandicap || Number(regHandicap) > 54) {
                                 setRegHandicap("");
                               }
                             } else if (opt.id === "PROFESSIONAL") {
@@ -1660,7 +1659,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         if (regClassification === "BEGINNER") {
                           setRegHandicap("36");
                         } else if (regClassification === "AMATEUR") {
-                          if (!regHandicap || Number(regHandicap) >= 36) {
+                          if (!regHandicap || Number(regHandicap) > 54) {
                             setRegHandicap("");
                           }
                         } else if (regClassification === "PROFESSIONAL") {

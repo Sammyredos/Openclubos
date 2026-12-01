@@ -267,6 +267,9 @@ export class TournamentsService implements OnModuleInit {
       enableCut: dto.enableCut ?? false,
       cutAfterRound: dto.cutAfterRound ?? null,
       cutLine: dto.cutLine ?? null,
+      ...(dto.divisionCutLines !== undefined
+        ? { divisionCutLines: dto.divisionCutLines as any }
+        : {}),
       // Limits
       maxPlayers: dto.maxPlayers ?? null,
       maxPlayersPerGroup: dto.maxPlayersPerGroup ?? 4,
@@ -718,6 +721,8 @@ export class TournamentsService implements OnModuleInit {
     if (dto.enableCut !== undefined) data.enableCut = dto.enableCut;
     if (dto.cutAfterRound !== undefined) data.cutAfterRound = dto.cutAfterRound;
     if (dto.cutLine !== undefined) data.cutLine = dto.cutLine;
+    if (dto.divisionCutLines !== undefined)
+      data.divisionCutLines = dto.divisionCutLines;
 
     if (dto.requiresPayment !== undefined) {
       data.requiresPayment = dto.requiresPayment;
@@ -1635,6 +1640,10 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const age = calcAge(user?.dob);
       return age !== null && age < 18;
     }
+    const catMatch = div.match(/^cat(?:egory)?\s*([1-4])$/i);
+    if (catMatch) {
+      return this.getPlayerGolfCategory(user) === `CAT${catMatch[1]}`;
+    }
     return this.getPlayerGolfCategory(user).toLowerCase() === div;
   }
 
@@ -1653,6 +1662,11 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const tournament = await this.prisma.tournament.findUnique({
         where: { id: tournamentId },
         include: {
+          course: {
+            include: {
+              holes: { select: { id: true, par: true } },
+            },
+          },
           registrations: {
             where: { status: 'APPROVED' },
             include: {
@@ -1930,17 +1944,47 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         };
       }
 
+      const savedCutMap =
+        tournament.divisionCutLines &&
+        typeof tournament.divisionCutLines === 'object' &&
+        !Array.isArray(tournament.divisionCutLines)
+          ? (tournament.divisionCutLines as Record<string, number>)
+          : {};
+      const withinStrokesLimit =
+        typeof savedCutMap.__withinStrokesOfLead === 'number' &&
+        savedCutMap.__withinStrokesOfLead > 0
+          ? savedCutMap.__withinStrokesOfLead
+          : null;
+      const targetScoreToPar =
+        typeof savedCutMap.__targetScoreToPar === 'number' &&
+        Number.isFinite(savedCutMap.__targetScoreToPar)
+          ? savedCutMap.__targetScoreToPar
+          : null;
+      const targetStablefordPoints =
+        typeof savedCutMap.__targetStablefordPoints === 'number' &&
+        savedCutMap.__targetStablefordPoints > 0
+          ? savedCutMap.__targetStablefordPoints
+          : null;
+      const hasTargetScoreCut =
+        tournament.format === 'STABLEFORD'
+          ? targetStablefordPoints !== null
+          : targetScoreToPar !== null;
+
       const effectiveCutLine =
         options?.cutLine && options.cutLine > 0
           ? options.cutLine
           : tournament.cutLine;
-      if (!tournament.enableCut || !effectiveCutLine || effectiveCutLine <= 0) {
+      const hasRankCut = Boolean(effectiveCutLine && effectiveCutLine > 0);
+      if (
+        !tournament.enableCut ||
+        (!hasRankCut && withinStrokesLimit === null && !hasTargetScoreCut)
+      ) {
         throw new ConflictException(
-          'Tournament does not have a valid exact cut line configured.',
+          'Tournament does not have a valid cut line or score cut rule configured.',
         );
       }
 
-      const cutTarget = Math.max(1, Math.floor(effectiveCutLine)); // Exact Top N players advancing
+      const cutTarget = hasRankCut ? Math.max(1, Math.floor(effectiveCutLine!)) : 0; // Top N & ties advancing
 
       const targetGender = options?.gender?.toUpperCase();
       const targetCategory = options?.category?.toUpperCase();
@@ -1980,11 +2024,20 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         where: { group: { tournamentId, ...cutRoundFilter } },
       });
 
+      const holeParMap = new Map<string, number>();
+      for (const h of tournament.course?.holes ?? []) {
+        holeParMap.set(h.id, h.par || 4);
+      }
+
       // Compute player scores
       const playerScores = eligibleRegistrations.map((reg) => {
         const pScores = scores.filter((s) => s.userId === reg.userId);
         const hasScores = pScores.length > 0;
         const rawGross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+        const parPlayed = pScores.reduce(
+          (sum, s) => sum + (holeParMap.get(s.holeId) ?? 4),
+          0,
+        );
         const extraStrokes = reg.extraStrokes || 0;
         const gross = hasScores ? rawGross + extraStrokes : 0;
         const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
@@ -2000,6 +2053,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             : tournament.scoringType === 'NET'
               ? net
               : gross;
+        const toPar = hasScores ? scoreValue - parPlayed : 0;
         return {
           registrationId: reg.id,
           currentMadeCut: reg.madeCut,
@@ -2011,6 +2065,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             reg.user.isPro || reg.user.classification === 'PROFESSIONAL',
           ),
           scoreValue,
+          toPar,
           thru: pScores.length,
           hasScores,
         };
@@ -2027,13 +2082,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       }
 
       const targetCount = cutTarget;
+      const isStablefordFormat = tournament.format === 'STABLEFORD';
 
       const cutLineIndex =
-        scoredPlayers.length > 0
+        hasRankCut && scoredPlayers.length > 0
           ? Math.min(targetCount - 1, scoredPlayers.length - 1)
           : -1;
       const thresholdValue =
         cutLineIndex >= 0 ? scoredPlayers[cutLineIndex].scoreValue : 0;
+      const leaderScore =
+        scoredPlayers.length > 0 ? scoredPlayers[0].scoreValue : 0;
 
       const passedPlayers: { email: string; name: string }[] = [];
       const missedPlayers: { email: string; name: string }[] = [];
@@ -2042,10 +2100,22 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       let anyCutChanged = false;
 
       for (const player of scoredPlayers) {
-        const madeCut =
-          tournament.format === 'STABLEFORD'
+        const passesRankCut =
+          hasRankCut &&
+          (isStablefordFormat
             ? player.scoreValue >= thresholdValue
-            : player.scoreValue <= thresholdValue;
+            : player.scoreValue <= thresholdValue);
+        const passesLeadCut =
+          withinStrokesLimit !== null &&
+          (isStablefordFormat
+            ? player.scoreValue >= leaderScore - withinStrokesLimit
+            : player.scoreValue <= leaderScore + withinStrokesLimit);
+        const passesTargetScoreCut =
+          hasTargetScoreCut &&
+          (isStablefordFormat
+            ? player.scoreValue >= targetStablefordPoints!
+            : player.toPar <= targetScoreToPar!);
+        const madeCut = passesRankCut || passesLeadCut || passesTargetScoreCut;
 
         if (player.currentMadeCut !== madeCut) {
           anyCutChanged = true;
@@ -2439,46 +2509,126 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const playerChunks: (typeof unassigned)[] = [];
 
       if (rule === 'CATEGORY_RANDOM') {
-        const isPro = (p: any) =>
-          Boolean(
-            p.playerType?.toUpperCase()?.includes('PRO') ||
-            p.user?.playerType?.toUpperCase()?.includes('PRO') ||
-            (p.user?.handicap === 0 &&
-              (p.user?.lastName?.includes('PRO') ||
-                p.user?.role === 'STAFF')),
-          );
-        const isCat1 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) <= 9;
-        const isCat2 = (p: any) =>
-          !isPro(p) &&
-          (p.user?.handicap ?? 0) >= 10 &&
-          (p.user?.handicap ?? 0) <= 18;
-        const isCat3 = (p: any) =>
-          !isPro(p) &&
-          (p.user?.handicap ?? 0) >= 19 &&
-          (p.user?.handicap ?? 0) <= 28;
-        const isCat4 = (p: any) => !isPro(p) && (p.user?.handicap ?? 0) >= 29;
+        const shuffleInPlace = <T,>(arr: T[]): T[] => {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          return arr;
+        };
 
-        const pros = unassigned.filter(isPro);
-        const cat1 = unassigned.filter(isCat1);
-        const cat2 = unassigned.filter(isCat2);
-        const cat3 = unassigned.filter(isCat3);
-        const cat4 = unassigned.filter(isCat4);
+        // Unified category bucketing aligned with getPlayerGolfCategory (<= 5, <= 12, <= 20, > 20) and UI badges
+        const pros: typeof unassigned = [];
+        const cat1: typeof unassigned = [];
+        const cat2: typeof unassigned = [];
+        const cat3: typeof unassigned = [];
+        const cat4: typeof unassigned = [];
+
+        for (const p of unassigned) {
+          const isProReg =
+            Boolean(p.playerType?.toUpperCase()?.includes('PRO')) ||
+            this.getPlayerGolfCategory(p.user) === 'PRO';
+          if (isProReg) {
+            pros.push(p);
+          } else {
+            const cat = this.getPlayerGolfCategory(p.user);
+            if (cat === 'CAT1') cat1.push(p);
+            else if (cat === 'CAT2') cat2.push(p);
+            else if (cat === 'CAT3') cat3.push(p);
+            else cat4.push(p);
+          }
+        }
+
+        // Fisher-Yates shuffle within each category bucket so pairings are randomized every run
+        shuffleInPlace(pros);
+        shuffleInPlace(cat1);
+        shuffleInPlace(cat2);
+        shuffleInPlace(cat3);
+        shuffleInPlace(cat4);
+
+        // Multi-day anti-repeat pairing history: count how many prior days each pair shared a flight
+        const previousPairingCounts = new Map<string, Map<string, number>>();
+        if (day > 1) {
+          const priorGroups = await this.prisma.group.findMany({
+            where: { tournamentId, day: { lt: day } },
+            select: { players: { select: { registrationId: true } } },
+          });
+          for (const g of priorGroups) {
+            const regIds = g.players.map((gp) => gp.registrationId);
+            for (let i = 0; i < regIds.length; i++) {
+              for (let j = i + 1; j < regIds.length; j++) {
+                const a = regIds[i];
+                const b = regIds[j];
+                if (!previousPairingCounts.has(a)) {
+                  previousPairingCounts.set(a, new Map());
+                }
+                if (!previousPairingCounts.has(b)) {
+                  previousPairingCounts.set(b, new Map());
+                }
+                previousPairingCounts
+                  .get(a)!
+                  .set(b, (previousPairingCounts.get(a)!.get(b) ?? 0) + 1);
+                previousPairingCounts
+                  .get(b)!
+                  .set(a, (previousPairingCounts.get(b)!.get(a) ?? 0) + 1);
+              }
+            }
+          }
+        }
+
+        const pickBestForGroup = (
+          pool: typeof unassigned,
+          currentRegIds: string[],
+        ) => {
+          if (pool.length === 0) return null;
+          if (currentRegIds.length === 0 || previousPairingCounts.size === 0) {
+            return pool.shift()!;
+          }
+          let bestIdx = 0;
+          let bestConflict = Number.POSITIVE_INFINITY;
+          for (let i = 0; i < pool.length; i++) {
+            const candidateId = pool[i].id;
+            const history = previousPairingCounts.get(candidateId);
+            let conflict = 0;
+            if (history) {
+              for (const existingId of currentRegIds) {
+                conflict += history.get(existingId) ?? 0;
+              }
+            }
+            if (conflict < bestConflict) {
+              bestConflict = conflict;
+              bestIdx = i;
+              if (conflict === 0) break; // First zero-repeat candidate preserves shuffled randomness
+            }
+          }
+          return pool.splice(bestIdx, 1)[0];
+        };
 
         // Step 1: Backfill open seats in existing groups first
         for (const group of existingGroups) {
           const openSlots = maxPlayersPerGroup - group.players.length;
           if (openSlots > 0) {
             const playersToBackfill: typeof unassigned = [];
+            const currentRegIds: string[] = group.players.map(
+              (gp: any) => gp.registrationId || gp.id,
+            );
             for (let s = 0; s < openSlots; s++) {
-              let nextPlayer: any = null;
-              if (cat1.length > 0) nextPlayer = cat1.shift();
-              else if (cat2.length > 0) nextPlayer = cat2.shift();
-              else if (cat3.length > 0) nextPlayer = cat3.shift();
-              else if (cat4.length > 0) nextPlayer = cat4.shift();
-              else if (pros.length > 0) nextPlayer = pros.shift();
+              let nextPlayer: (typeof unassigned)[number] | null = null;
+              if (cat1.length > 0) {
+                nextPlayer = pickBestForGroup(cat1, currentRegIds);
+              } else if (cat2.length > 0) {
+                nextPlayer = pickBestForGroup(cat2, currentRegIds);
+              } else if (cat3.length > 0) {
+                nextPlayer = pickBestForGroup(cat3, currentRegIds);
+              } else if (cat4.length > 0) {
+                nextPlayer = pickBestForGroup(cat4, currentRegIds);
+              } else if (pros.length > 0) {
+                nextPlayer = pickBestForGroup(pros, currentRegIds);
+              }
 
               if (nextPlayer) {
                 playersToBackfill.push(nextPlayer);
+                currentRegIds.push(nextPlayer.id);
               }
             }
             if (playersToBackfill.length > 0) {
@@ -2493,11 +2643,23 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           }
         }
 
-        // Step 2: Chunk remaining Pro players into new groups
+        // Step 2: Chunk remaining Pro players into new groups (up to 3 Pros + 1 Cat 1)
         while (pros.length > 0) {
-          const proGroup = pros.splice(0, 3);
-          if (cat1.length > 0) {
-            proGroup.push(cat1.shift()!);
+          const proGroup: typeof unassigned = [];
+          const proGroupIds: string[] = [];
+          for (let s = 0; s < Math.min(3, maxPlayersPerGroup) && pros.length > 0; s++) {
+            const picked = pickBestForGroup(pros, proGroupIds);
+            if (picked) {
+              proGroup.push(picked);
+              proGroupIds.push(picked.id);
+            }
+          }
+          if (proGroup.length < maxPlayersPerGroup && cat1.length > 0) {
+            const pickedCat1 = pickBestForGroup(cat1, proGroupIds);
+            if (pickedCat1) {
+              proGroup.push(pickedCat1);
+              proGroupIds.push(pickedCat1.id);
+            }
           }
           playerChunks.push(proGroup);
         }
@@ -2525,64 +2687,119 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             gIdx++;
           }
 
-          // Round 2 (Seat 2): Place 1 Category 2 into each group
+          // Round 2 (Seat 2): Place 1 Category 2 into each group (avoiding repeat pairings)
           gIdx = 0;
           while (cat2.length > 0 && amateurGroups.some((g) => g.length < 2)) {
             const targetGroup = amateurGroups[gIdx % numAmateurGroups];
             if (targetGroup.length < 2) {
-              targetGroup.push(cat2.shift()!);
+              const picked = pickBestForGroup(
+                cat2,
+                targetGroup.map((p) => p.id),
+              );
+              if (picked) targetGroup.push(picked);
             }
             gIdx++;
           }
 
-          // Round 3 (Seat 3): Place 1 Category 3 into each group
+          // Round 3 (Seat 3): Place 1 Category 3 into each group (avoiding repeat pairings)
           gIdx = 0;
           while (cat3.length > 0 && amateurGroups.some((g) => g.length < 3)) {
             const targetGroup = amateurGroups[gIdx % numAmateurGroups];
             if (targetGroup.length < 3) {
-              targetGroup.push(cat3.shift()!);
+              const picked = pickBestForGroup(
+                cat3,
+                targetGroup.map((p) => p.id),
+              );
+              if (picked) targetGroup.push(picked);
             }
             gIdx++;
           }
 
-          // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly
-          const remainingPool = [...cat1, ...cat2, ...cat3, ...cat4];
-          for (const player of remainingPool) {
-            const targetGroup = amateurGroups.find(
-              (g) => g.length < maxPlayersPerGroup,
-            );
+          // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly (avoiding repeat pairings)
+          const remainingPool = shuffleInPlace([
+            ...cat4,
+            ...cat1,
+            ...cat2,
+            ...cat3,
+          ]);
+          while (remainingPool.length > 0) {
+            const openGroups = amateurGroups
+              .filter((g) => g.length < maxPlayersPerGroup)
+              .sort((a, b) => a.length - b.length);
+            const targetGroup = openGroups[0];
             if (targetGroup) {
-              targetGroup.push(player);
+              const picked = pickBestForGroup(
+                remainingPool,
+                targetGroup.map((p) => p.id),
+              );
+              if (picked) targetGroup.push(picked);
             } else {
-              amateurGroups.push([player]);
+              amateurGroups.push([remainingPool.shift()!]);
             }
           }
 
           playerChunks.push(...amateurGroups.filter((g) => g.length > 0));
         }
       } else if (rule === 'LEADERBOARD_REVERSE_GROSS') {
+        // Official Reverse Leaderboard Order (PGA Tour / USGA / R&A):
+        // 1. Seed strictly from prior completed rounds (day < currentDay)
+        // 2. Include committee penalty strokes (extraStrokes) & respect tournament format (Stroke Play Gross/Net, Stableford)
+        // 3. Apply "First In, Last Out" tiebreaker (earlier finish timestamp gets later tee time)
+        // 4. Front-load smaller flights so the final leader flight is always full and no leader plays solo
+        const isStableford = tournament?.format === 'STABLEFORD';
+        const isNet = !isStableford && tournament?.scoringType === 'NET';
+
         const scores = await this.prisma.score.findMany({
-          where: { group: { tournamentId } },
+          where: {
+            group: {
+              tournamentId,
+              ...(day > 1 ? { day: { lt: day } } : {}),
+            },
+          },
         });
+
         const playerStatsMap = new Map<
           string,
-          { holes: number; gross: number }
+          { holes: number; scoreValue: number; finishedAt: number }
         >();
         let maxHolesPlayed = 0;
+
         for (const reg of unassigned) {
           const pScores = scores.filter((s) => s.userId === reg.userId);
           const holes = pScores.length;
-          const gross = pScores.reduce((sum, s) => sum + s.strokes, 0);
-          playerStatsMap.set(reg.userId, { holes, gross });
+          const rawGross = pScores.reduce((sum, s) => sum + s.strokes, 0);
+          const gross = holes > 0 ? rawGross + (reg.extraStrokes || 0) : 0;
+          const points = pScores.reduce((sum, s) => sum + (s.points || 0), 0);
+          const playingHandicap = Math.round(Number(reg.user?.handicap || 0));
+          const totalHandicap = Math.round(playingHandicap * (holes / 18));
+          const net = holes > 0 ? gross - totalHandicap : 0;
+          const scoreValue = isStableford ? points : isNet ? net : gross;
+
+          let finishedAt = 0;
+          for (const s of pScores) {
+            const ts = (s.confirmedAt ?? s.recordedAt)?.getTime?.() ?? 0;
+            if (ts > finishedAt) finishedAt = ts;
+          }
+
+          playerStatsMap.set(reg.userId, { holes, scoreValue, finishedAt });
           if (holes > maxHolesPlayed) maxHolesPlayed = holes;
         }
+
         // 3-tier Reverse Leaderboard Order (works for Day 2, Day 3, Day 4+):
         // Tier 1: Unscored (0 holes played) -> tee off FIRST (highest handicap first)
-        // Tier 2: Late-entry / partial-round players (fewer holes than main field) -> tee off NEXT (fewer holes first, then higher gross first)
-        // Tier 3: Full-field contenders -> Reverse Leaderboard Order (highest cumulative gross -> lowest gross / leaders LAST)
+        // Tier 2: Late-entry / partial-round players -> tee off NEXT (fewer holes first, then worse score first)
+        // Tier 3: Full-field contenders -> Reverse Leaderboard Order (worst score first -> leaders LAST)
         unassigned.sort((a, b) => {
-          const statsA = playerStatsMap.get(a.userId) ?? { holes: 0, gross: 0 };
-          const statsB = playerStatsMap.get(b.userId) ?? { holes: 0, gross: 0 };
+          const statsA = playerStatsMap.get(a.userId) ?? {
+            holes: 0,
+            scoreValue: 0,
+            finishedAt: 0,
+          };
+          const statsB = playerStatsMap.get(b.userId) ?? {
+            holes: 0,
+            scoreValue: 0,
+            finishedAt: 0,
+          };
 
           const tierA =
             statsA.holes === 0
@@ -2611,8 +2828,24 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
             return statsA.holes - statsB.holes;
           }
 
-          // Higher gross score tees off earlier; lowest gross (leaders) tees off last
-          return statsB.gross - statsA.gross;
+          // Primary score comparison:
+          // Stableford: lower points first -> higher points (leaders) last
+          // Stroke Play (Gross/Net): higher score first -> lower score (leaders) last
+          const scoreDiff = isStableford
+            ? statsA.scoreValue - statsB.scoreValue
+            : statsB.scoreValue - statsA.scoreValue;
+          if (scoreDiff !== 0) return scoreDiff;
+
+          // "First In, Last Out" tiebreaker:
+          // Player who finished earlier (smaller finishedAt) gets the LATER tee time (sorted later)
+          if (statsA.finishedAt !== statsB.finishedAt) {
+            return statsB.finishedAt - statsA.finishedAt;
+          }
+
+          // Final deterministic fallback: higher handicap tees off earlier
+          const hcpA = Number(a.user?.handicap ?? 36);
+          const hcpB = Number(b.user?.handicap ?? 36);
+          return hcpB - hcpA;
         });
 
         // Backfill existing groups first
@@ -2630,8 +2863,18 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           }
         }
 
-        while (unassigned.length > 0) {
-          playerChunks.push(unassigned.splice(0, maxPlayersPerGroup));
+        // Front-load smaller flights so the final (leader) flight is always full (e.g. 13 -> [3, 3, 3, 4])
+        const remainingCount = unassigned.length;
+        if (remainingCount > 0) {
+          const numGroups = Math.ceil(remainingCount / maxPlayersPerGroup);
+          const baseSize = Math.floor(remainingCount / numGroups);
+          const largerGroupCount = remainingCount % numGroups;
+          const smallerGroupCount = numGroups - largerGroupCount;
+
+          for (let i = 0; i < numGroups; i++) {
+            const groupSize = i < smallerGroupCount ? baseSize : baseSize + 1;
+            playerChunks.push(unassigned.splice(0, groupSize));
+          }
         }
       } else if (rule === 'MANUAL_EMPTY') {
         // Create empty group slots for manual assignment

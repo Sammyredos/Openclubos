@@ -406,8 +406,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       if (formData.roles.includes("PLAYER")) {
         if (!formData.handicap) return "Playing handicap is required";
         const h = parseFloat(formData.handicap);
-        const maxHandicap = formData.gender === "FEMALE" ? 36 : 28;
-        if (h > maxHandicap) return `Handicap cannot exceed the maximum limit (${maxHandicap}.0) for ${formData.gender === "FEMALE" ? "Female" : "Male"} players`;
+        if (h < -10 || h > 54) return "Handicap must be between -10.0 and 54.0 (WHS standard)";
       }
     }
     if (s === 2) {
@@ -471,38 +470,37 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
 
       if (formData.roles.includes("PLAYER") && formData.handicap) {
         const h = parseFloat(formData.handicap);
-        const maxHandicap = formData.gender === "FEMALE" ? 36 : 28;
-        const genderLabel = formData.gender === "FEMALE" ? "Female" : "Male";
-        if (h > maxHandicap) {
+        if (h > 54 || h < -10) {
+          const clamped = h > 54 ? "54" : "0";
           setRuleModal({
-            title: "Handicap Limit Exceeded",
+            title: "WHS Handicap Limit Exceeded",
             subtitle: "Basic Information · User Setup",
             iconType: "danger",
-            heading: "Playing handicap exceeds maximum limit",
+            heading: h > 54 ? "Playing handicap exceeds WHS maximum (54.0)" : "Playing handicap is below -10.0",
             description: (
               <>
-                The entered handicap (<strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong>) exceeds the maximum allowed limit of{" "}
-                <strong className="font-semibold text-[#0F172A]">{maxHandicap}.0</strong> for{" "}
-                <strong className="font-semibold text-[#0F172A]">{genderLabel}</strong> players.
+                Under the World Handicap System (WHS), the maximum allowed handicap index is{" "}
+                <strong className="font-semibold text-[#0F172A]">54.0</strong> (and plus handicaps go down to{" "}
+                <strong className="font-semibold text-[#0F172A]">-10.0</strong>).{" "}
+                <strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong> is outside the valid range.
               </>
             ),
             metrics: [
-              { label: "Player Gender", value: genderLabel },
-              { label: "Max Handicap", value: `${maxHandicap}.0`, highlight: true },
               { label: "Entered Handicap", value: h.toFixed(1) },
+              { label: "WHS Maximum", value: "54.0", highlight: true },
             ],
             contextNote: {
               left: (
                 <>
-                  Required: <strong className="font-semibold text-[#0F172A]">Handicap ≤ {maxHandicap}.0</strong>
+                  Allowed: <strong className="font-semibold text-[#0F172A]">-10.0 to 54.0</strong>
                 </>
               ),
-              right: "HANDICAP CAP",
+              right: "WHS STANDARD",
             },
             cancelLabel: "Close",
-            actionLabel: `Set to ${maxHandicap}.0`,
+            actionLabel: `Set to ${clamped}.0`,
             onAction: () => {
-              setFormData((prev) => ({ ...prev, handicap: String(maxHandicap) }));
+              setFormData((prev) => ({ ...prev, handicap: clamped }));
               setRuleModal(null);
             },
           });
@@ -897,13 +895,15 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     <div className="relative">
                       <Input
                         type="number"
+                        min={-10}
+                        max={54}
                         step="0.1"
                         placeholder="e.g. 15.4"
                         value={formData.handicap}
                         onChange={(e) => setFormData({ ...formData, handicap: e.target.value })}
                         className={cn("pr-16 font-normal text-openclub-800", showValidation && !formData.handicap && "!border-red-500")}
                       />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-openclub-700 bg-emerald-50 px-1.5 py-0.5 rounded">MAX {formData.gender === "FEMALE" ? 36 : 28}</span>
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-openclub-700 bg-emerald-50 px-1.5 py-0.5 rounded">MAX 54</span>
                     </div>
                   </Field>
                 ) : <div />}

@@ -114,8 +114,13 @@ const DEFAULT_FORM = {
   maxPlayersPerGroup: 4,
   enableWaitlist: false,
   enableCut: false,
+  cutMethod: "OVERALL" as "OVERALL" | "DIVISION" | "WITHIN_STROKES" | "TARGET_SCORE",
   cutAfterRound: "",
   cutLine: "",
+  strokesFromLead: "10",
+  targetCutScore: "8",
+  splitAmateurCategories: false,
+  divisionCutLines: {} as Record<string, string>,
   requiresPayment: false,
   entryFee: "",
   currency: "NGN",
@@ -130,7 +135,7 @@ const DEFAULT_FORM = {
 
   publishImmediately: false,
   visibility: "PUBLIC" as const,
-  genderRestriction: "MIXED" as const,
+  genderRestriction: "MIXED" as "MIXED" | "MALE_ONLY" | "FEMALE_ONLY",
 };
 
 type FormData = typeof DEFAULT_FORM;
@@ -170,19 +175,60 @@ function validateStep(step: number, f: FormData, isMultiDay = false, originalSta
     if (f.hasHandicapRestriction) {
       if (f.minHandicap === "") return "Minimum handicap is required when restriction is enabled.";
       if (f.maxHandicap === "") return "Maximum handicap is required when restriction is enabled.";
+      if (Number(f.minHandicap) < -10 || Number(f.minHandicap) > 54)
+        return "Minimum handicap must be between -10.0 and 54.0 (WHS standard).";
+      if (Number(f.maxHandicap) < -10 || Number(f.maxHandicap) > 54)
+        return "Maximum handicap cannot exceed the WHS limit of 54.0.";
       if (Number(f.minHandicap) > Number(f.maxHandicap))
         return "Minimum handicap cannot exceed maximum handicap.";
     }
     if (f.enableCut) {
       if (!f.cutAfterRound || Number(f.cutAfterRound) <= 0) return "Cut Players after What Day is required and must be greater than 0.";
-      if (!f.cutLine || Number(f.cutLine) <= 0) {
-        return "Number of players to advance is required and must be greater than 0.";
-      }
-      if (f.maxPlayers && Number(f.maxPlayers) > 0) {
-        const maxPlayersNum = Number(f.maxPlayers);
-        const cutLineNum = Number(f.cutLine);
-        if (maxPlayersNum > 1 ? cutLineNum >= maxPlayersNum : cutLineNum > maxPlayersNum) {
-          return `Number of players to advance (${cutLineNum}) must be less than Max Total Players (${maxPlayersNum}).`;
+      if (f.cutMethod === "DIVISION") {
+        const selectedDivs = normalizeTournamentDivisions(f.divisions);
+        const activeDivs: string[] = [];
+        for (const d of selectedDivs) {
+          if (d === "Amateur" && f.splitAmateurCategories) {
+            activeDivs.push("Category 1", "Category 2", "Category 3", "Category 4");
+          } else {
+            activeDivs.push(d);
+          }
+        }
+        const activeGenders =
+          f.genderRestriction === "MALE_ONLY"
+            ? ["MALE"]
+            : f.genderRestriction === "FEMALE_ONLY"
+              ? ["FEMALE"]
+              : ["MALE", "FEMALE"];
+        const hasAnyPositive = activeDivs.some((d) =>
+          activeGenders.some((g) => Number(f.divisionCutLines?.[`${d}:${g}`] || 0) > 0)
+        );
+        if (!hasAnyPositive) {
+          return "Enter at least one division cut-off position greater than 0.";
+        }
+      } else if (f.cutMethod === "WITHIN_STROKES") {
+        if (!f.strokesFromLead || Number(f.strokesFromLead) <= 0) {
+          return "Strokes behind the leader must be greater than 0 (e.g. 10).";
+        }
+      } else if (f.cutMethod === "TARGET_SCORE") {
+        if (f.targetCutScore === "" || isNaN(Number(f.targetCutScore))) {
+          return f.format === "STABLEFORD"
+            ? "Minimum Stableford points to advance is required."
+            : "Cut score to par is required (e.g. 8 for +8, 0 for Even Par).";
+        }
+        if (f.format === "STABLEFORD" && Number(f.targetCutScore) <= 0) {
+          return "Minimum Stableford points must be greater than 0.";
+        }
+      } else {
+        if (!f.cutLine || Number(f.cutLine) <= 0) {
+          return "Cut-off position is required and must be greater than 0.";
+        }
+        if (f.maxPlayers && Number(f.maxPlayers) > 0) {
+          const maxPlayersNum = Number(f.maxPlayers);
+          const cutLineNum = Number(f.cutLine);
+          if (maxPlayersNum > 1 ? cutLineNum >= maxPlayersNum : cutLineNum > maxPlayersNum) {
+            return `Cut-off position (${cutLineNum}) must be less than Max Total Players (${maxPlayersNum}).`;
+          }
         }
       }
 
@@ -229,7 +275,7 @@ const Toggle = ({ label, checked, onChange, disabled, onClickDisabled }: { label
   </div>
 );
 
-const Field = ({ label, required, children, error, optional, className }: { label: string; required?: boolean; children: React.ReactNode; error?: string; optional?: boolean; className?: string }) => (
+const Field = ({ label, required, children, error, helperText, optional, className }: { label: string; required?: boolean; children: React.ReactNode; error?: string; helperText?: string; optional?: boolean; className?: string }) => (
   <div className={cn("space-y-1.5", className)}>
     <Label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
       {label}
@@ -237,6 +283,7 @@ const Field = ({ label, required, children, error, optional, className }: { labe
       {optional && <span className="text-[#94A3B8] font-normal ml-1 normal-case tracking-normal">(Optional)</span>}
     </Label>
     {children}
+    {helperText && !error && <p className="text-[12px] text-[#64748B] font-normal">{helperText}</p>}
     {error && <p className="text-[12px] text-rose-500 font-medium">{error}</p>}
   </div>
 );
@@ -477,85 +524,128 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         .then(([, t]) => {
           setOriginalStatus(t.status);
 
-              const loadedVenue = t.venue || "NG";
-              let loadedLocation = t.location || "";
-              if (loadedVenue === "NG" && loadedLocation) {
-                const matchedState = getNigerianStates().find(
-                  s => s.value.toLowerCase() === loadedLocation.toLowerCase()
-                );
-                if (matchedState) {
-                  loadedLocation = matchedState.value;
-                }
-              } else if (loadedVenue && loadedLocation) {
-                const matchedState = State.getStatesOfCountry(loadedVenue).find(
-                  s => s.isoCode.toLowerCase() === loadedLocation.toLowerCase() || s.name.toLowerCase() === loadedLocation.toLowerCase()
-                );
-                if (matchedState) {
-                  loadedLocation = matchedState.isoCode;
-                }
-              }
+          const loadedVenue = t.venue || "NG";
+          let loadedLocation = t.location || "";
+          if (loadedVenue === "NG" && loadedLocation) {
+            const matchedState = getNigerianStates().find(
+              s => s.value.toLowerCase() === loadedLocation.toLowerCase()
+            );
+            if (matchedState) {
+              loadedLocation = matchedState.value;
+            }
+          } else if (loadedVenue && loadedLocation) {
+            const matchedState = State.getStatesOfCountry(loadedVenue).find(
+              s => s.isoCode.toLowerCase() === loadedLocation.toLowerCase() || s.name.toLowerCase() === loadedLocation.toLowerCase()
+            );
+            if (matchedState) {
+              loadedLocation = matchedState.isoCode;
+            }
+          }
 
-              setFormData({
-                name: t.name || "",
-                clubId: t.clubId || "",
-                courseId: t.courseId || "",
-                bannerUrl: t.bannerUrl || "",
-                bannerPreview: t.bannerUrl || "",
-                description: t.description || "",
-                venue: loadedVenue,
-                location: loadedLocation,
-                startDate: t.startDate ? t.startDate.slice(0, 10) : "",
-                endDate: t.endDate ? t.endDate.slice(0, 10) : "",
-                registrationOpenAt: t.registrationOpenAt
-                  ? t.registrationOpenAt.slice(0, 10)
-                  : (t.startDate ? shiftDate(t.startDate.slice(0, 10), -14) : ""),
-                registrationCloseAt: t.registrationCloseAt
-                  ? t.registrationCloseAt.slice(0, 10)
-                  : (t.startDate ? shiftDate(t.startDate.slice(0, 10), -1) : ""),
-                format: t.format || "STROKE_PLAY",
-                scoringType: t.scoringType || "GROSS",
-                holes: t.holes || 18,
-                divisions: normalizeTournamentDivisions(t.divisions || []),
-                allowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
-                allowGuests: t.allowGuests ?? false,
-                allowExternalPlayers: t.allowExternalPlayers ?? false,
-                hasHandicapRestriction: t.hasHandicapRestriction ?? false,
-                minHandicap: t.minHandicap != null ? String(t.minHandicap) : "",
-                maxHandicap: t.maxHandicap != null ? String(t.maxHandicap) : "",
-                maxPlayers: t.maxPlayers != null ? String(t.maxPlayers) : "",
-                maxPlayersPerGroup: t.maxPlayersPerGroup || 4,
-                enableWaitlist: t.enableWaitlist ?? false,
-                enableCut: t.enableCut ?? false,
-                cutAfterRound: t.cutAfterRound != null ? String(t.cutAfterRound) : "",
-                cutLine: t.cutLine != null ? String(Math.abs(t.cutLine)) : "",
-                requiresPayment: Boolean(t.entryFee && Number(t.entryFee) > 0),
-                entryFee: t.entryFee != null && Number(t.entryFee) > 0 ? String(t.entryFee) : "",
-                currency: t.currency || "NGN",
-                paymentDeadline: t.paymentDeadline ? t.paymentDeadline.slice(0, 10) : "",
-                isRefundable: t.isRefundable ?? false,
-                autoGrouping: t.autoGrouping ?? true,
-                startType: t.startType || "TEE_TIMES",
-                teeStartTime: t.teeStartTime || "08:00",
-                teeIntervalMinutes: t.teeIntervalMinutes || 10,
+          setFormData({
+            name: t.name || "",
+            clubId: t.clubId || "",
+            courseId: t.courseId || "",
+            bannerUrl: t.bannerUrl || "",
+            bannerPreview: t.bannerUrl || "",
+            description: t.description || "",
+            venue: loadedVenue,
+            location: loadedLocation,
+            startDate: t.startDate ? t.startDate.slice(0, 10) : "",
+            endDate: t.endDate ? t.endDate.slice(0, 10) : "",
+            registrationOpenAt: t.registrationOpenAt
+              ? t.registrationOpenAt.slice(0, 10)
+              : (t.startDate ? shiftDate(t.startDate.slice(0, 10), -14) : ""),
+            registrationCloseAt: t.registrationCloseAt
+              ? t.registrationCloseAt.slice(0, 10)
+              : (t.startDate ? shiftDate(t.startDate.slice(0, 10), -1) : ""),
+            format: t.format || "STROKE_PLAY",
+            scoringType: t.scoringType || "GROSS",
+            holes: t.holes || 18,
+            divisions: normalizeTournamentDivisions(t.divisions || []),
+            allowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
+            allowGuests: t.allowGuests ?? false,
+            allowExternalPlayers: t.allowExternalPlayers ?? false,
+            hasHandicapRestriction: t.hasHandicapRestriction ?? false,
+            minHandicap: t.minHandicap != null ? String(t.minHandicap) : "",
+            maxHandicap: t.maxHandicap != null ? String(t.maxHandicap) : "",
+            maxPlayers: t.maxPlayers != null ? String(t.maxPlayers) : "",
+            maxPlayersPerGroup: t.maxPlayersPerGroup || 4,
+            enableWaitlist: t.enableWaitlist ?? false,
+            enableCut: t.enableCut ?? false,
+            cutMethod:
+              t.divisionCutLines &&
+                typeof t.divisionCutLines === "object" &&
+                (typeof (t.divisionCutLines as Record<string, number>).__targetScoreToPar === "number" ||
+                  typeof (t.divisionCutLines as Record<string, number>).__targetStablefordPoints === "number")
+                ? "TARGET_SCORE"
+                : t.divisionCutLines &&
+                    typeof t.divisionCutLines === "object" &&
+                    typeof (t.divisionCutLines as Record<string, number>).__withinStrokesOfLead === "number" &&
+                    (t.divisionCutLines as Record<string, number>).__withinStrokesOfLead > 0
+                  ? "WITHIN_STROKES"
+                  : t.divisionCutLines &&
+                      typeof t.divisionCutLines === "object" &&
+                      Object.keys(t.divisionCutLines).some((k) => !k.startsWith("__"))
+                    ? "DIVISION"
+                    : "OVERALL",
+            cutAfterRound: t.cutAfterRound != null ? String(t.cutAfterRound) : "",
+            cutLine: t.cutLine != null ? String(Math.abs(t.cutLine)) : "",
+            strokesFromLead:
+              t.divisionCutLines &&
+                typeof t.divisionCutLines === "object" &&
+                typeof (t.divisionCutLines as Record<string, number>).__withinStrokesOfLead === "number"
+                ? String((t.divisionCutLines as Record<string, number>).__withinStrokesOfLead)
+                : "10",
+            targetCutScore:
+              t.divisionCutLines &&
+                typeof t.divisionCutLines === "object" &&
+                typeof (t.divisionCutLines as Record<string, number>).__targetScoreToPar === "number"
+                ? String((t.divisionCutLines as Record<string, number>).__targetScoreToPar)
+                : t.divisionCutLines &&
+                    typeof t.divisionCutLines === "object" &&
+                    typeof (t.divisionCutLines as Record<string, number>).__targetStablefordPoints === "number"
+                  ? String((t.divisionCutLines as Record<string, number>).__targetStablefordPoints)
+                  : "8",
+            splitAmateurCategories: Boolean(
+              t.divisionCutLines &&
+              typeof t.divisionCutLines === "object" &&
+              Object.keys(t.divisionCutLines).some((k) => /^category\s*[1-4]:/i.test(k))
+            ),
+            divisionCutLines:
+              t.divisionCutLines && typeof t.divisionCutLines === "object"
+                ? Object.fromEntries(
+                  Object.entries(t.divisionCutLines).map(([k, v]) => [k, String(v)])
+                )
+                : {},
+            requiresPayment: Boolean(t.entryFee && Number(t.entryFee) > 0),
+            entryFee: t.entryFee != null && Number(t.entryFee) > 0 ? String(t.entryFee) : "",
+            currency: t.currency || "NGN",
+            paymentDeadline: t.paymentDeadline ? t.paymentDeadline.slice(0, 10) : "",
+            isRefundable: t.isRefundable ?? false,
+            autoGrouping: t.autoGrouping ?? true,
+            startType: t.startType || "TEE_TIMES",
+            teeStartTime: t.teeStartTime || "08:00",
+            teeIntervalMinutes: t.teeIntervalMinutes || 10,
 
 
 
-                publishImmediately: t.status !== "DRAFT" ? true : (t.publishImmediately ?? false),
-                visibility: t.visibility || "PUBLIC",
-                genderRestriction: t.genderRestriction || "MIXED",
-              });
-              if (t.endDate) setIsMultiDay(true);
-              const loadedStatusUpper = String(t.status || "").toUpperCase();
-              const loadedStartMs = t.startDate ? new Date(t.startDate).setHours(0, 0, 0, 0) : NaN;
-              const todayStartMs = new Date().setHours(0, 0, 0, 0);
-              if (
-                loadedStatusUpper === "ONGOING" ||
-                loadedStatusUpper === "IN_PROGRESS" ||
-                loadedStatusUpper === "COMPLETED" ||
-                (!Number.isNaN(loadedStartMs) && loadedStartMs <= todayStartMs)
-              ) {
-                setStep(6);
-              }
+            publishImmediately: t.status !== "DRAFT" ? true : (t.publishImmediately ?? false),
+            visibility: t.visibility || "PUBLIC",
+            genderRestriction: t.genderRestriction || "MIXED",
+          });
+          if (t.endDate) setIsMultiDay(true);
+          const loadedStatusUpper = String(t.status || "").toUpperCase();
+          const loadedStartMs = t.startDate ? new Date(t.startDate).setHours(0, 0, 0, 0) : NaN;
+          const todayStartMs = new Date().setHours(0, 0, 0, 0);
+          if (
+            loadedStatusUpper === "ONGOING" ||
+            loadedStatusUpper === "IN_PROGRESS" ||
+            loadedStatusUpper === "COMPLETED" ||
+            (!Number.isNaN(loadedStartMs) && loadedStartMs <= todayStartMs)
+          ) {
+            setStep(6);
+          }
         })
         .catch(() => { })
         .finally(() => setInitialLoading(false));
@@ -619,6 +709,90 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     if (targetStep === 4) {
       if (
         f.hasHandicapRestriction &&
+        f.maxHandicap !== "" &&
+        (Number(f.maxHandicap) > 54 || Number(f.maxHandicap) < -10)
+      ) {
+        const enteredMax = Number(f.maxHandicap);
+        const clampedVal = enteredMax > 54 ? "54" : "-10";
+        setRuleModal({
+          title: "WHS Handicap Limit Exceeded",
+          subtitle: `Eligibility & Capacity · ${f.name.trim() || "Tournament Setup"}`,
+          iconType: "danger",
+          heading: enteredMax > 54 ? "Maximum handicap exceeds 54.0" : "Maximum handicap is below -10.0",
+          description: (
+            <>
+              Under the World Handicap System (WHS), the maximum allowed handicap index is{" "}
+              <strong className="font-semibold text-[#0F172A]">54.0</strong> (and plus handicaps go down to{" "}
+              <strong className="font-semibold text-[#0F172A]">-10.0</strong>).{" "}
+              <strong className="font-semibold text-[#0F172A]">{f.maxHandicap}</strong> is not a valid golf handicap.
+            </>
+          ),
+          metrics: [
+            { label: "Entered Maximum", value: String(f.maxHandicap) },
+            { label: "WHS Maximum", value: "54.0", highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Allowed: <strong className="font-semibold text-[#0F172A]">-10.0 to 54.0</strong>
+              </>
+            ),
+            right: "WHS STANDARD",
+          },
+          cancelLabel: "Close",
+          actionLabel: `Set to ${clampedVal}.0`,
+          onAction: () => {
+            setFormData((prev) => ({ ...prev, maxHandicap: clampedVal }));
+            setRuleModal(null);
+          },
+        });
+        return true;
+      }
+
+      if (
+        f.hasHandicapRestriction &&
+        f.minHandicap !== "" &&
+        (Number(f.minHandicap) > 54 || Number(f.minHandicap) < -10)
+      ) {
+        const enteredMin = Number(f.minHandicap);
+        const clampedVal = enteredMin > 54 ? "54" : "0";
+        setRuleModal({
+          title: "WHS Handicap Limit Exceeded",
+          subtitle: `Eligibility & Capacity · ${f.name.trim() || "Tournament Setup"}`,
+          iconType: "danger",
+          heading: "Minimum handicap is outside WHS range",
+          description: (
+            <>
+              Under the World Handicap System (WHS), valid handicap indexes must be between{" "}
+              <strong className="font-semibold text-[#0F172A]">-10.0</strong> and{" "}
+              <strong className="font-semibold text-[#0F172A]">54.0</strong>.{" "}
+              <strong className="font-semibold text-[#0F172A]">{f.minHandicap}</strong> is outside the valid range.
+            </>
+          ),
+          metrics: [
+            { label: "Entered Minimum", value: String(f.minHandicap) },
+            { label: "WHS Range", value: "-10 to 54", highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Allowed: <strong className="font-semibold text-[#0F172A]">-10.0 to 54.0</strong>
+              </>
+            ),
+            right: "WHS STANDARD",
+          },
+          cancelLabel: "Close",
+          actionLabel: `Set to ${clampedVal}.0`,
+          onAction: () => {
+            setFormData((prev) => ({ ...prev, minHandicap: clampedVal }));
+            setRuleModal(null);
+          },
+        });
+        return true;
+      }
+
+      if (
+        f.hasHandicapRestriction &&
         f.minHandicap !== "" &&
         f.maxHandicap !== "" &&
         Number(f.minHandicap) > Number(f.maxHandicap)
@@ -664,6 +838,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
       if (
         f.enableCut &&
+        f.cutMethod === "OVERALL" &&
         f.maxPlayers &&
         Number(f.maxPlayers) > 0 &&
         f.cutLine &&
@@ -889,6 +1064,60 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         return;
       }
 
+      const buildCleanDivisionCutLines = (): Record<string, number> | null => {
+        if (!f.enableCut) return null;
+        if (f.cutMethod === "TARGET_SCORE") {
+          const scoreNum = Math.round(Number(f.targetCutScore));
+          if (!Number.isFinite(scoreNum)) return null;
+          return f.format === "STABLEFORD"
+            ? { __targetStablefordPoints: Math.max(1, scoreNum) }
+            : { __targetScoreToPar: scoreNum };
+        }
+        if (f.cutMethod === "WITHIN_STROKES") {
+          const strokes = Math.floor(Number(f.strokesFromLead));
+          return Number.isFinite(strokes) && strokes > 0
+            ? { __withinStrokesOfLead: strokes }
+            : null;
+        }
+        if (f.cutMethod !== "DIVISION") return null;
+        const selectedDivs = normalizeTournamentDivisions(f.divisions);
+        const activeDivs: string[] = [];
+        for (const d of selectedDivs) {
+          if (d === "Amateur" && f.splitAmateurCategories) {
+            activeDivs.push("Category 1", "Category 2", "Category 3", "Category 4");
+          } else {
+            activeDivs.push(d);
+          }
+        }
+        const activeGenders =
+          f.genderRestriction === "MALE_ONLY"
+            ? ["MALE"]
+            : f.genderRestriction === "FEMALE_ONLY"
+              ? ["FEMALE"]
+              : ["MALE", "FEMALE"];
+        const map: Record<string, number> = {};
+        for (const d of activeDivs) {
+          for (const g of activeGenders) {
+            const key = `${d}:${g}`;
+            const val = Number(f.divisionCutLines?.[key]);
+            if (Number.isFinite(val) && val > 0) {
+              map[key] = Math.floor(val);
+            }
+          }
+        }
+        return Object.keys(map).length > 0 ? map : null;
+      };
+      const cleanDivisionCutLines = buildCleanDivisionCutLines();
+      const computedCutLine = !f.enableCut || f.cutMethod === "TARGET_SCORE"
+        ? null
+        : f.cutMethod === "DIVISION"
+          ? cleanDivisionCutLines
+            ? Object.values(cleanDivisionCutLines).reduce((acc, v) => acc + v, 0)
+            : null
+          : f.cutLine !== ""
+            ? Math.abs(Number(f.cutLine))
+            : null;
+
       const basePayload: any = {
         name: formatTitleCase(f.name.trim()),
         description: f.description || null,
@@ -915,7 +1144,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         enableWaitlist: f.enableWaitlist,
         enableCut: f.enableCut,
         cutAfterRound: f.enableCut && f.cutAfterRound !== "" ? Number(f.cutAfterRound) : null,
-        cutLine: f.enableCut && f.cutLine !== "" ? Math.abs(Number(f.cutLine)) : null,
+        cutLine: computedCutLine,
+        divisionCutLines: cleanDivisionCutLines,
         requiresPayment: Boolean(f.entryFee && Number(f.entryFee) > 0),
         entryFee: f.entryFee && Number(f.entryFee) > 0 ? Number(f.entryFee) : null,
         currency: f.currency ? f.currency.toUpperCase() : "NGN",
@@ -1671,6 +1901,9 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       <Field label="Minimum Handicap" required>
                         <Input
                           type="number"
+                          min={-10}
+                          max={54}
+                          step="0.1"
                           value={formData.minHandicap}
                           onChange={(e) => set("minHandicap", e.target.value)}
                           placeholder="0"
@@ -1679,6 +1912,9 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       <Field label="Maximum Handicap" required>
                         <Input
                           type="number"
+                          min={-10}
+                          max={54}
+                          step="0.1"
                           value={formData.maxHandicap}
                           onChange={(e) => set("maxHandicap", e.target.value)}
                           placeholder="54"
@@ -1772,29 +2008,406 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       </Field>
                       <Field label="Cut Method" required>
                         <SearchableSelect
-                          value="NUMBER"
-                          onValueChange={() => {}}
-                          options={[{ value: "NUMBER", label: "Exact Number" }]}
+                          value={formData.cutMethod === "DIVISION" ? "OVERALL" : formData.cutMethod}
+                          onValueChange={(v) => {
+                            if (v === "OVERALL") {
+                              set("cutMethod", formData.cutMethod === "DIVISION" ? "DIVISION" : "OVERALL");
+                            } else {
+                              set("cutMethod", v as "WITHIN_STROKES" | "TARGET_SCORE");
+                            }
+                          }}
+                          options={[
+                            { value: "OVERALL", label: "Top Players & Ties" },
+                            { value: "WITHIN_STROKES", label: "Within Strokes of the Leader" },
+                            { value: "TARGET_SCORE", label: "Cut by Score (e.g. +8 or Better)" },
+                          ]}
                           searchable={false}
                           className="w-full"
                         />
                       </Field>
                     </div>
-                    <div className="mt-4 animate-in slide-in-from-top-2 fade-in duration-200">
-                      <Field label="Number of Players to Advance" required>
-                        <Input
-                          type="number"
-                          value={formData.cutLine}
-                          onChange={(e) => set("cutLine", e.target.value)}
-                          placeholder="e.g. 30"
-                          min="1"
-                        />
-                      </Field>
-                    </div>
-                    <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5 animate-in fade-in">
-                      <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                      Players below this exact rank (plus ties at the cut line) will miss the cut and be excluded from future rounds.
-                    </p>
+
+                    {formData.cutMethod === "TARGET_SCORE" ? (
+                      <div className="mt-4 space-y-3 animate-in slide-in-from-top-2 fade-in duration-200">
+                        <Field
+                          label={formData.format === "STABLEFORD" ? "Minimum Points to Advance" : "Maximum Score to Advance (To Par)"}
+                          required
+                        >
+                          {formData.format === "STABLEFORD" ? (
+                            <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                At least
+                              </span>
+                              <input
+                                type="number"
+                                value={formData.targetCutScore}
+                                onChange={(e) => set("targetCutScore", e.target.value)}
+                                placeholder="60"
+                                min={1}
+                                max={200}
+                                className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                              />
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                Points or More
+                              </span>
+                            </div>
+                          ) : (
+                            (() => {
+                              const rawStr = String(formData.targetCutScore ?? "");
+                              const parsed = Number(rawStr);
+                              const isNeg = rawStr.startsWith("-") || (rawStr !== "" && !isNaN(parsed) && parsed < 0);
+                              const isZero = rawStr !== "" && !isNaN(parsed) && parsed === 0;
+                              const displayVal =
+                                rawStr === ""
+                                  ? ""
+                                  : rawStr === "-"
+                                    ? "-"
+                                    : isZero
+                                      ? "E"
+                                      : parsed > 0
+                                        ? `+${parsed}`
+                                        : String(parsed);
+
+                              return (
+                                <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                                  <span className="px-3.5 h-full flex items-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                    Score
+                                  </span>
+                                  <div className="h-full flex items-center px-1.5 gap-1 bg-[#FAFCFB] border-r border-[#E1EFE5] shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const absVal = Math.abs(Number(rawStr) || 0);
+                                        set("targetCutScore", String(absVal));
+                                      }}
+                                      className={cn(
+                                        "w-7 h-7 rounded-lg text-[14px] font-semibold flex items-center justify-center transition-colors cursor-pointer",
+                                        !isNeg && !isZero
+                                          ? "bg-[#009A60] text-white shadow-xs"
+                                          : "bg-transparent text-[#64748B] hover:bg-[#E8F5ED] hover:text-[#009A60]"
+                                      )}
+                                      title="Over Par (+)"
+                                    >
+                                      +
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const absVal = Math.abs(Number(rawStr) || 0);
+                                        set("targetCutScore", absVal === 0 ? "-" : String(-absVal));
+                                      }}
+                                      className={cn(
+                                        "w-7 h-7 rounded-lg text-[14px] font-semibold flex items-center justify-center transition-colors cursor-pointer",
+                                        isNeg
+                                          ? "bg-[#009A60] text-white shadow-xs"
+                                          : "bg-transparent text-[#64748B] hover:bg-[#E8F5ED] hover:text-[#009A60]"
+                                      )}
+                                      title="Under Par (−)"
+                                    >
+                                      −
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={displayVal}
+                                    onChange={(e) => {
+                                      const input = e.target.value.trim();
+                                      if (input === "") {
+                                        set("targetCutScore", "");
+                                        return;
+                                      }
+                                      if (input.toUpperCase() === "E") {
+                                        set("targetCutScore", "0");
+                                        return;
+                                      }
+                                      if (input === "-" || input === "+") {
+                                        set("targetCutScore", input === "-" ? "-" : "");
+                                        return;
+                                      }
+                                      const cleaned = input.replace(/[^0-9+-]/g, "");
+                                      const num = parseInt(cleaned, 10);
+                                      if (!isNaN(num)) {
+                                        const clamped = Math.max(-30, Math.min(100, num));
+                                        set("targetCutScore", String(clamped));
+                                      }
+                                    }}
+                                    placeholder="+8"
+                                    className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                                  />
+                                  <span className="px-3.5 h-full flex items-center text-[13px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                    to Par or Better
+                                  </span>
+                                </div>
+                              );
+                            })()
+                          )}
+                        </Field>
+                        <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                          <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                          {formData.format === "STABLEFORD"
+                            ? `Anyone with ${formData.targetCutScore || 60} points or more after Day ${formData.cutAfterRound || 2} advances; anyone below misses the cut.`
+                            : (() => {
+                                const n = Number(formData.targetCutScore);
+                                const formatted =
+                                  formData.targetCutScore === "" || formData.targetCutScore === "-" || isNaN(n)
+                                    ? "+8"
+                                    : n === 0
+                                      ? "Even Par (E)"
+                                      : n > 0
+                                        ? `+${n}`
+                                        : `${n}`;
+                                return `Anyone shooting ${formatted} or better after Day ${formData.cutAfterRound || 2} advances; anyone above ${formatted} misses the cut.`;
+                              })()}
+                        </p>
+                      </div>
+                    ) : formData.cutMethod === "WITHIN_STROKES" ? (
+                      <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                          <Field label="Strokes Behind Leader" required>
+                            <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                Within
+                              </span>
+                              <input
+                                type="number"
+                                value={formData.strokesFromLead}
+                                onChange={(e) => set("strokesFromLead", e.target.value)}
+                                placeholder="10"
+                                min="1"
+                                className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                              />
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                Strokes of Lead
+                              </span>
+                            </div>
+                          </Field>
+                          <Field label="Also Include Top Position" optional>
+                            <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                Top
+                              </span>
+                              <input
+                                type="number"
+                                value={formData.cutLine}
+                                onChange={(e) => set("cutLine", e.target.value)}
+                                placeholder="e.g. 50"
+                                min="1"
+                                className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                              />
+                              <span className="px-3.5 h-full flex items-center text-[13px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                &amp; Ties
+                              </span>
+                            </div>
+                          </Field>
+                        </div>
+                        <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                          <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                          {formData.cutLine && Number(formData.cutLine) > 0
+                            ? `Masters Rule: Everyone in the Top ${formData.cutLine} & Ties OR within ${formData.strokesFromLead || 10} strokes of the leader will advance.`
+                            : `Everyone within ${formData.strokesFromLead || 10} strokes of the leader after Round ${formData.cutAfterRound || 2} will advance; players further behind will miss the cut.`}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
+                        <div className="flex p-1.5 rounded-2xl bg-[#F4F7F5] border border-[#E1EFE5] gap-1">
+                          <button
+                            type="button"
+                            onClick={() => set("cutMethod", "OVERALL")}
+                            className={cn(
+                              "flex-1 py-2 rounded-xl text-[14px] transition-all cursor-pointer",
+                              formData.cutMethod === "OVERALL"
+                                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                                : "text-[#475569] font-medium hover:text-[#0F172A] border border-transparent"
+                            )}
+                          >
+                            Overall Field
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => set("cutMethod", "DIVISION")}
+                            className={cn(
+                              "flex-1 py-2 rounded-xl text-[14px] transition-all cursor-pointer",
+                              formData.cutMethod === "DIVISION"
+                                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
+                                : "text-[#475569] font-medium hover:text-[#0F172A] border border-transparent"
+                            )}
+                          >
+                            By Division / Category
+                          </button>
+                        </div>
+
+                        {formData.cutMethod === "OVERALL" ? (
+                          <>
+                            <Field label="Cut-Off Position (Top N & Ties)" required>
+                              <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                                <span className="px-3.5 h-full flex items-center text-[13px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                  Top
+                                </span>
+                                <input
+                                  type="number"
+                                  value={formData.cutLine}
+                                  onChange={(e) => set("cutLine", e.target.value)}
+                                  placeholder="30"
+                                  min="1"
+                                  className="flex-1 min-w-0 h-full px-3.5 bg-transparent text-[15px] font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                                />
+                                <span className="px-3.5 h-full flex items-center text-[13px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                  &amp; Ties
+                                </span>
+                              </div>
+                            </Field>
+                            <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                              <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                              {formData.cutLine && Number(formData.cutLine) > 0
+                                ? `Top ${formData.cutLine} players — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut.`
+                                : "Top players through this position — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut."}
+                            </p>
+                          </>
+                        ) : (
+                          (() => {
+                            const selectedDivs = normalizeTournamentDivisions(formData.divisions);
+                            const hasAmateur = selectedDivs.includes("Amateur");
+                            const activeDivs: Array<{ id: string; label: string; sub?: string }> = [];
+                            for (const d of selectedDivs) {
+                              if (d === "Amateur" && formData.splitAmateurCategories) {
+                                activeDivs.push(
+                                  { id: "Category 1", label: "Amateur — Category 1", sub: "HCP ≤ 5" },
+                                  { id: "Category 2", label: "Amateur — Category 2", sub: "HCP 5.1 – 12" },
+                                  { id: "Category 3", label: "Amateur — Category 3", sub: "HCP 12.1 – 20" },
+                                  { id: "Category 4", label: "Amateur — Category 4", sub: "HCP > 20" }
+                                );
+                              } else {
+                                activeDivs.push({ id: d, label: d });
+                              }
+                            }
+                            const activeGenders: Array<{ key: "MALE" | "FEMALE"; label: string }> =
+                              formData.genderRestriction === "MALE_ONLY"
+                                ? [{ key: "MALE", label: "Male" }]
+                                : formData.genderRestriction === "FEMALE_ONLY"
+                                  ? [{ key: "FEMALE", label: "Female" }]
+                                  : [
+                                    { key: "MALE", label: "Male" },
+                                    { key: "FEMALE", label: "Female" },
+                                  ];
+
+                            return (
+                              <div className="space-y-3">
+                                {hasAmateur && (
+                                  <div
+                                    onClick={() => set("splitAmateurCategories", !formData.splitAmateurCategories)}
+                                    className={cn(
+                                      "rounded-xl border px-4 py-3 flex items-center justify-between gap-3 cursor-pointer select-none transition-all bg-[#F5F7F6]",
+                                      formData.splitAmateurCategories
+                                        ? "border-[#009A60] ring-1 ring-[#009A60]/15"
+                                        : "border-[#E8ECEA] hover:border-[#D1E5D8]"
+                                    )}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-[13px] font-semibold text-[#0F172A]">
+                                        Split Amateur by Handicap Category (Cat 1 – Cat 4)
+                                      </p>
+                                      <p className="text-[12px] text-[#64748B] font-normal mt-0.5">
+                                        Set separate cut lines for Category 1, 2, 3, and 4 instead of one combined Amateur cut.
+                                      </p>
+                                    </div>
+                                    <div
+                                      className={cn(
+                                        "relative w-10 h-5 rounded-full transition-colors flex-shrink-0",
+                                        formData.splitAmateurCategories ? "bg-[#009A60]" : "bg-[#94A3B8]"
+                                      )}
+                                    >
+                                      <div
+                                        className={cn(
+                                          "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all",
+                                          formData.splitAmateurCategories ? "left-5" : "left-0.5"
+                                        )}
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div className="rounded-2xl border border-[#E1EFE5] bg-white overflow-hidden">
+                                  <div className="bg-[#FAFCFB] border-b border-[#E1EFE5] px-4 py-2.5 grid grid-cols-12 gap-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                                    <div className={activeGenders.length === 2 ? "col-span-4" : "col-span-6"}>
+                                      Selected Division
+                                    </div>
+                                    {activeGenders.map((g) => (
+                                      <div
+                                        key={g.key}
+                                        className={activeGenders.length === 2 ? "col-span-4" : "col-span-6"}
+                                      >
+                                        {g.label} Cut Line
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div className="divide-y divide-[#E1EFE5]/70">
+                                    {activeDivs.map((div) => (
+                                      <div
+                                        key={div.id}
+                                        className="px-4 py-3 grid grid-cols-12 gap-3 items-center"
+                                      >
+                                        <div className={activeGenders.length === 2 ? "col-span-4" : "col-span-6"}>
+                                          <p className="text-[14px] font-medium text-[#0F172A] leading-tight">
+                                            {div.label}
+                                          </p>
+                                          {div.sub && (
+                                            <p className="text-[11px] text-[#94A3B8] font-normal mt-0.5">
+                                              {div.sub}
+                                            </p>
+                                          )}
+                                        </div>
+                                        {activeGenders.map((g) => {
+                                          const cellKey = `${div.id}:${g.key}`;
+                                          const cellVal = formData.divisionCutLines?.[cellKey] ?? "";
+                                          return (
+                                            <div
+                                              key={cellKey}
+                                              className={activeGenders.length === 2 ? "col-span-4" : "col-span-6"}
+                                            >
+                                              <div className="flex items-center h-11 rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 transition-all overflow-hidden">
+                                                <span className="px-3 h-full flex items-center text-[12px] font-semibold text-[#009A60] bg-[#E8F5ED] border-r border-[#E1EFE5] select-none shrink-0">
+                                                  Top
+                                                </span>
+                                                <input
+                                                  type="number"
+                                                  min="1"
+                                                  value={cellVal}
+                                                  placeholder="—"
+                                                  onChange={(e) => {
+                                                    const nextVal = e.target.value;
+                                                    setFormData((prev) => ({
+                                                      ...prev,
+                                                      divisionCutLines: {
+                                                        ...prev.divisionCutLines,
+                                                        [cellKey]: nextVal,
+                                                      },
+                                                    }));
+                                                  }}
+                                                  className="flex-1 min-w-0 h-full px-3 bg-transparent text-[15px] font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                                                />
+                                                <span className="px-3 h-full flex items-center text-[12px] font-medium text-[#64748B] bg-[#FAFCFB] border-l border-[#E1EFE5] select-none shrink-0">
+                                                  &amp; Ties
+                                                </span>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                                  <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                                  Only divisions selected in Format &amp; Divisions are shown. Leave any box blank to skip cutting that group; all ties at each cut line advance.
+                                </p>
+                              </div>
+                            );
+                          })()
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1948,12 +2561,34 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-                  <Field label="Players Per Tee Flight" required>
-                    <Input
-                      type="number"
-                      value={formData.maxPlayersPerGroup}
-                      min={1}
-                      onChange={(e) => set("maxPlayersPerGroup", e.target.value === "" ? "" : Number(e.target.value))}
+                  <Field
+                    label="Players Per Tee Flight"
+                    required
+                    helperText={
+                      Number(formData.maxPlayersPerGroup) === 1
+                        ? "Single player per tee time (individual or marker play)."
+                        : Number(formData.maxPlayersPerGroup) === 2
+                          ? "Two-ball pairing — standard for match play and final rounds."
+                          : Number(formData.maxPlayersPerGroup) === 3
+                            ? "Three-ball flight — common for pro tours and faster pace of play."
+                            : Number(formData.maxPlayersPerGroup) === 4
+                              ? "Four-ball flight — standard club tournament grouping."
+                              : Number(formData.maxPlayersPerGroup) === 5
+                                ? "Five-ball flight — typically reserved for casual scrambles."
+                                : undefined
+                    }
+                  >
+                    <SearchableSelect
+                      value={formData.maxPlayersPerGroup ? String(formData.maxPlayersPerGroup) : "4"}
+                      onValueChange={(v) => set("maxPlayersPerGroup", Number(v))}
+                      placeholder="Select players per tee flight..."
+                      options={[
+                        { value: "1", label: "1 Ball - (Single / Solo)" },
+                        { value: "2", label: "2 Balls - (Twosome)" },
+                        { value: "3", label: "3 Balls - (Threesome)" },
+                        { value: "4", label: "4 Balls - (Foursome)" },
+                        { value: "5", label: "5 Balls - (Fivesome)" },
+                      ]}
                     />
                   </Field>
                   {formData.startType === "TEE_TIMES" && (
@@ -2067,10 +2702,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                   <>
                     <div
                       className={cn(
-                        "rounded-2xl border px-5 py-4 cursor-pointer select-none transition-all bg-white flex items-center justify-between gap-4",
+                        "rounded-2xl border px-5 py-4 cursor-pointer select-none transition-all bg-[#F5F7F6] flex items-center justify-between gap-4",
                         formData.publishImmediately
-                          ? "border-[#009A60] bg-[#F4FDF8]"
-                          : "border-[#E1EFE5] hover:border-[#D1E5D8]"
+                          ? "border-[#009A60] ring-1 ring-[#009A60]/15"
+                          : "border-[#E8ECEA] hover:border-[#D1E5D8]"
                       )}
                       onClick={() => {
                         if (originalStatus && originalStatus !== "DRAFT") return;
@@ -2078,7 +2713,14 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       }}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
+                        <div
+                          className={cn(
+                            "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                            formData.publishImmediately
+                              ? "bg-[#E8F5ED] text-[#009A60]"
+                              : "bg-white border border-[#E1EFE5] text-[#009A60]"
+                          )}
+                        >
                           <Send className="w-4.5 h-4.5" />
                         </div>
                         <div className="min-w-0">
@@ -2091,12 +2733,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       <div
                         className={cn(
                           "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                          formData.publishImmediately ? "bg-[#009A60]" : "bg-[#D1DDD6]"
+                          formData.publishImmediately ? "bg-[#009A60]" : "bg-[#94A3B8]"
                         )}
                       >
                         <div
                           className={cn(
-                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-all",
                             formData.publishImmediately ? "left-6" : "left-1"
                           )}
                         />

@@ -1401,10 +1401,28 @@ export default function TournamentDetailPage() {
                       </label>
                       <Input
                         type="number"
+                        min={-10}
+                        max={54}
                         step="0.1"
-                        placeholder="e.g. 12.4"
+                        placeholder="e.g. 12.4 (max 54.0)"
                         value={golferForm.handicap}
-                        onChange={(e) => setGolferForm({ ...golferForm, handicap: e.target.value })}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw !== "" && raw !== "-") {
+                            const num = parseFloat(raw);
+                            if (!isNaN(num) && num > 54) {
+                              toast.error("Handicap cannot exceed the WHS maximum of 54.0");
+                              setGolferForm({ ...golferForm, handicap: "54" });
+                              return;
+                            }
+                            if (!isNaN(num) && num < -10) {
+                              toast.error("Handicap cannot be below -10.0");
+                              setGolferForm({ ...golferForm, handicap: "-10" });
+                              return;
+                            }
+                          }
+                          setGolferForm({ ...golferForm, handicap: raw });
+                        }}
                         disabled={isRegisteringGolfer}
                         className="bg-[#f5faf6] border-[#e1efe5] rounded-xl text-slate-900 focus:border-[#009A60]"
                       />

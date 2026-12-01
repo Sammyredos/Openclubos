@@ -443,7 +443,7 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
       if (formData.roles.includes("PLAYER")) {
         if (!formData.handicap) return "Playing handicap is required";
         const h = parseFloat(formData.handicap);
-        if (h > 36) return "Handicap cannot exceed the maximum limit (36.0)";
+        if (h > 54) return "Handicap cannot exceed the WHS maximum limit (54.0)";
       }
     }
     if (s === 2) {
@@ -508,34 +508,34 @@ export function CreateOrganiserWizard({ isOpen, onClose, onSuccess, editingUser:
 
       if (formData.roles.includes("PLAYER") && formData.handicap) {
         const h = parseFloat(formData.handicap);
-        if (h > 36) {
+        if (h > 54) {
           setRuleModal({
             title: "Handicap Limit Exceeded",
             subtitle: "Admin Information · Organizer Setup",
             iconType: "danger",
-            heading: "Playing handicap exceeds maximum limit",
+            heading: "Playing handicap exceeds WHS maximum",
             description: (
               <>
-                The entered handicap (<strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong>) exceeds the maximum allowed limit of{" "}
-                <strong className="font-semibold text-[#0F172A]">36.0</strong>.
+                The entered handicap (<strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong>) exceeds the maximum WHS allowed limit of{" "}
+                <strong className="font-semibold text-[#0F172A]">54.0</strong>.
               </>
             ),
             metrics: [
               { label: "Entered Handicap", value: h.toFixed(1) },
-              { label: "Max Handicap", value: "36.0", highlight: true },
+              { label: "Max Handicap", value: "54.0", highlight: true },
             ],
             contextNote: {
               left: (
                 <>
-                  Required: <strong className="font-semibold text-[#0F172A]">Handicap ≤ 36.0</strong>
+                  Required: <strong className="font-semibold text-[#0F172A]">Handicap ≤ 54.0</strong>
                 </>
               ),
-              right: "HANDICAP CAP",
+              right: "WHS CAP",
             },
             cancelLabel: "Close",
-            actionLabel: "Set to 36.0",
+            actionLabel: "Set to 54.0",
             onAction: () => {
-              setFormData((prev) => ({ ...prev, handicap: "36" }));
+              setFormData((prev) => ({ ...prev, handicap: "54" }));
               setRuleModal(null);
             },
           });

@@ -146,6 +146,7 @@ export function CommitteeActionsTab({ ctx }: { ctx: any }) {
     basePath,
     activeTab,
     selectedTournament,
+    isSuperAdmin,
     registrationsLoading,
     setRegistrationsLoading,
     registrations,
@@ -168,6 +169,11 @@ export function CommitteeActionsTab({ ctx }: { ctx: any }) {
     openForfeitPlayer,
     openEnablePlayer
   } = ctx;
+
+  const isCompletedOrganizer =
+    (selectedTournament?.statusKey === "COMPLETED" ||
+      (selectedTournament as any)?.status === "COMPLETED") &&
+    !isSuperAdmin;
 
   return (
     <>
@@ -310,7 +316,9 @@ export function CommitteeActionsTab({ ctx }: { ctx: any }) {
                                 <th className="px-6 py-4 font-medium">Status & Payment</th>
                                 <th className="px-6 py-4 font-medium">Details</th>
                                 <th className="px-6 py-4 font-medium text-center">Handicap / Penalty</th>
-                                <th className="px-6 py-4 font-medium text-right">Actions</th>
+                                {!isCompletedOrganizer && (
+                                  <th className="px-6 py-4 font-medium text-right">Actions</th>
+                                )}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
@@ -400,18 +408,20 @@ export function CommitteeActionsTab({ ctx }: { ctx: any }) {
                                         )}
                                       </div>
                                     </td>
-                                    <td className="px-6 py-4 text-right">
-                                      <div className="flex items-center justify-end">
-                                        <PenalizeActionDropdown
-                                          player={r}
-                                          selectedTournament={selectedTournament}
-                                          openStrokeModal={openStrokeModal}
-                                          openDisqualify={openDisqualify}
-                                          openEnablePlayer={openEnablePlayer}
-                                          openForfeitPlayer={openForfeitPlayer}
-                                        />
-                                      </div>
-                                    </td>
+                                    {!isCompletedOrganizer && (
+                                      <td className="px-6 py-4 text-right">
+                                        <div className="flex items-center justify-end">
+                                          <PenalizeActionDropdown
+                                            player={r}
+                                            selectedTournament={selectedTournament}
+                                            openStrokeModal={openStrokeModal}
+                                            openDisqualify={openDisqualify}
+                                            openEnablePlayer={openEnablePlayer}
+                                            openForfeitPlayer={openForfeitPlayer}
+                                          />
+                                        </div>
+                                      </td>
+                                    )}
                                   </tr>
                                 );
                               })}

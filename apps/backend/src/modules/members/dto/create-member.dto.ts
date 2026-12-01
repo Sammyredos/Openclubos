@@ -7,6 +7,7 @@ import {
   IsNumber,
   MinLength,
   Min,
+  Max,
 } from 'class-validator';
 
 export class CreateMemberDto {
@@ -37,7 +38,8 @@ export class CreateMemberDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(-10)
+  @Max(54)
   handicap: number = 0;
 
   @IsOptional()

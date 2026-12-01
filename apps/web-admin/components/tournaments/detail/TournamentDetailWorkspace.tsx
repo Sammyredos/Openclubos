@@ -2376,7 +2376,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               </Button>
             )}
 
-            {/* Manage Dropdown */}
+            {/* Manage Dropdown (hidden for Organizers on completed tournaments) */}
+            {!(selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin) && (
             <div className="relative">
               <button
                 type="button"
@@ -2481,6 +2482,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                 </div>
               </FloatingMenu>
             </div>
+            )}
 
             {/* Broadcast & Print Dropdown */}
             <div className="relative">
@@ -2773,7 +2775,12 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
               </p>
               <div className="space-y-1.5">
                 {visibleTabs
-                  .filter((t) => ["players", "invite", "register", "waitlist"].includes(t.id))
+                  .filter((t) => {
+                    if (selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin && t.id === "invite") {
+                      return false;
+                    }
+                    return ["players", "invite", "register", "waitlist"].includes(t.id);
+                  })
                   .sort((a, b) => {
                     const order = ["players", "invite", "register", "waitlist"];
                     return order.indexOf(a.id) - order.indexOf(b.id);

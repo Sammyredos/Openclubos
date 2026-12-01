@@ -198,6 +198,14 @@ export function FlightsTab({ ctx }: { ctx: any }) {
     isCutRequiredForSelectedDay
   } = ctx;
 
+  const isCompletedOrganizer =
+    (selectedTournament?.statusKey === "COMPLETED" ||
+      (selectedTournament as any)?.status === "COMPLETED") &&
+    !isSuperAdmin;
+  const isDayReadOnly =
+    isCompletedOrganizer ||
+    Boolean(selectedTournament?.lockedGroupingsDays?.includes(selectedDay));
+
   return (
     <>
           {activeTab === "groupings" && (
@@ -314,7 +322,7 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                       </div>
                     )}
 
-                    {isCutRequiredForSelectedDay && (
+                    {!isCompletedOrganizer && isCutRequiredForSelectedDay && (
                       <div className="bg-rose-50/90 border-b border-rose-200 px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5">
                           <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
@@ -356,75 +364,77 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                         <p className="text-[14px] font-normal text-[#64748B]">Organize player pairings and start times for this round.</p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
-                              if (tournamentId) {
-                                setIsCheckingPreviousDay(true);
-                                try {
-                                  const prevData = await getGroupings(tournamentId, selectedDay - 1);
-                                  if (prevData && prevData.unassigned.length > 0) {
-                                    setIsUngroupedPlayersModalOpen(true);
+                      {!isCompletedOrganizer && (
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (selectedDay > 1 && !selectedTournament?.lockedGroupingsDays?.includes(selectedDay - 1)) {
+                                if (tournamentId) {
+                                  setIsCheckingPreviousDay(true);
+                                  try {
+                                    const prevData = await getGroupings(tournamentId, selectedDay - 1);
+                                    if (prevData && prevData.unassigned.length > 0) {
+                                      setIsUngroupedPlayersModalOpen(true);
+                                      return;
+                                    }
+                                  } catch {
+                                    toast.error("Failed to verify previous day's groupings");
                                     return;
+                                  } finally {
+                                    setIsCheckingPreviousDay(false);
                                   }
-                                } catch {
-                                  toast.error("Failed to verify previous day's groupings");
-                                  return;
-                                } finally {
-                                  setIsCheckingPreviousDay(false);
                                 }
+                                setPendingGroupingRule("MANUAL_EMPTY");
+                                setIsDayLockModalOpen(true);
+                                return;
                               }
-                              setPendingGroupingRule("MANUAL_EMPTY");
-                              setIsDayLockModalOpen(true);
-                              return;
+                              handleGenerateGroupings("MANUAL_EMPTY");
+                            }}
+                            disabled={
+                              isCutRequiredForSelectedDay ||
+                              selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
+                              groupingsGenerating ||
+                              groupingsLoading ||
+                              isCheckingPreviousDay ||
+                              !groupingsData?.unassigned.length ||
+                              groupingsData.unassigned.length <= groupingsData.groups.reduce((acc: any, g: any) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
                             }
-                            handleGenerateGroupings("MANUAL_EMPTY");
-                          }}
-                          disabled={
-                            isCutRequiredForSelectedDay ||
-                            selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
-                            groupingsGenerating ||
-                            groupingsLoading ||
-                            isCheckingPreviousDay ||
-                            !groupingsData?.unassigned.length ||
-                            groupingsData.unassigned.length <= groupingsData.groups.reduce((acc: any, g: any) => acc + Math.max(0, (selectedTournament?.maxPlayersPerGroup || 4) - g.registrations.length), 0)
-                          }
-                          title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
-                          className="bg-white border border-[#E1EFE5] text-[#334155] hover:bg-slate-50 rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {(isManualGenerating || isCheckingPreviousDay) ? <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" /> : <SolidUsers className="w-4 h-4 text-[#009A60]" />}
-                          <span>Manually Tee Players</span>
-                        </button>
+                            title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
+                            className="bg-white border border-[#E1EFE5] text-[#334155] hover:bg-slate-50 rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-xs flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {(isManualGenerating || isCheckingPreviousDay) ? <Loader2 className="w-4 h-4 animate-spin text-[#009A60]" /> : <SolidUsers className="w-4 h-4 text-[#009A60]" />}
+                            <span>Manually Tee Players</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={
-                            isCutRequiredForSelectedDay ||
-                            selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
-                            groupingsGenerating ||
-                            groupingsLoading ||
-                            !groupingsData?.unassigned.length
-                          }
-                          title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
-                          onClick={() => setIsGroupingRulesModalOpen(true)}
-                          className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <SolidSparkles className="w-4 h-4 text-white" />}
-                          <span>Auto Tee Players</span>
-                        </button>
+                          <button
+                            type="button"
+                            disabled={
+                              isCutRequiredForSelectedDay ||
+                              selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ||
+                              groupingsGenerating ||
+                              groupingsLoading ||
+                              !groupingsData?.unassigned.length
+                            }
+                            title={isCutRequiredForSelectedDay ? `Apply Round ${selectedTournament?.cutAfterRound} cut-off first` : undefined}
+                            onClick={() => setIsGroupingRulesModalOpen(true)}
+                            className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl h-10 px-4 text-[14px] font-medium gap-2 shadow-md shadow-[#009A60]/20 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {(groupingsGenerating && !isManualGenerating) ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <SolidSparkles className="w-4 h-4 text-white" />}
+                            <span>Auto Tee Players</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={handleClearGroupings}
-                          disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
-                          className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-[14px] font-medium gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <SolidRefresh className="w-4 h-4" />
-                          <span>Reset All</span>
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={handleClearGroupings}
+                            disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || groupingsLoading || !groupingsData?.groups.length}
+                            className="bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl h-10 px-4 text-[14px] font-medium gap-1.5 border border-rose-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <SolidRefresh className="w-4 h-4" />
+                            <span>Reset All</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                     {/* Sub-tabs and Search Bar */}
                     <div className="px-5 sm:px-6 py-3 bg-[#F4F7F5] border-b border-[#E1EFE5] flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -509,7 +519,7 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                     <span className="font-semibold text-[#0F172A]">Auto Tee Players</span> first before assigning players.
                                   </p>
                                 </div>
-                              ) : groupingsData.unassigned.length > 0 ? (
+                              ) : !isCompletedOrganizer && groupingsData.unassigned.length > 0 ? (
                                 <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                   <div className="flex items-center gap-2.5">
                                     <SolidExclamationTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -583,7 +593,7 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                               </svg>
                                             </div>
                                             <div className="min-w-0 mt-0.5">
-                                              {editingGroupNameId === group.id ? (
+                                              {editingGroupNameId === group.id && !isDayReadOnly ? (
                                                 <Input
                                                   autoFocus
                                                   value={editingGroupNameValue}
@@ -593,8 +603,15 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                                 />
                                               ) : (
                                                 <h3
-                                                  onClick={() => { setEditingGroupNameId(group.id); setEditingGroupNameValue(group.name); }}
-                                                  className="text-[16px] font-semibold text-white truncate cursor-pointer hover:text-emerald-100 transition-colors"
+                                                  onClick={() => {
+                                                    if (isDayReadOnly) return;
+                                                    setEditingGroupNameId(group.id);
+                                                    setEditingGroupNameValue(group.name);
+                                                  }}
+                                                  className={cn(
+                                                    "text-[16px] font-semibold text-white truncate transition-colors",
+                                                    !isDayReadOnly && "cursor-pointer hover:text-emerald-100"
+                                                  )}
                                                 >
                                                   {group.name}
                                                 </h3>
@@ -660,12 +677,12 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                                     </div>
                                                   </td>
                                                   <td className="pr-4 py-3 align-middle text-right w-[44px]">
-                                                    {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
+                                                    {!isDayReadOnly && (
                                                       <PlayerActionDropdown
                                                         player={player}
                                                         group={group}
                                                         groupingsData={groupingsData}
-                                                        disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay)}
+                                                        disabled={isDayReadOnly}
                                                         onMovePlayer={handleMovePlayer}
                                                         capacity={selectedTournament?.maxPlayersPerGroup || 4}
                                                       />
@@ -681,9 +698,9 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                                     </div>
                                                   </td>
                                                   <td className="py-3 px-3 pr-4 align-middle" colSpan={3}>
-                                                    {selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? (
+                                                    {isDayReadOnly ? (
                                                       <div className="text-xs text-[#94A3B8] italic flex items-center h-10 font-semibold">
-                                                        Empty Slot (Locked)
+                                                        {isCompletedOrganizer ? "Empty Slot" : "Empty Slot (Locked)"}
                                                       </div>
                                                     ) : (
                                                       <SearchableSelect
@@ -762,34 +779,33 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: 20 }}
                               transition={{ duration: 0.2 }}
-                              className="bg-white border border-[#e1efe5] rounded-xl shadow-sm overflow-hidden"
+                              className="bg-white"
                             >
+                              {(() => {
+                                const filtered = groupingsData.unassigned.filter((p: any) => {
+                                  const query = debouncedGroupingsSearch.trim().toLowerCase();
+                                  if (!query) return true;
+                                  const tokens = query.split(/[\s-]+/).filter(Boolean);
+                                  const searchableFields = [
+                                    p.user?.firstName,
+                                    p.user?.lastName,
+                                    p.user?.email,
+                                    `${p.user?.firstName} ${p.user?.lastName}`,
+                                    `${p.user?.lastName} ${p.user?.firstName}`
+                                  ];
 
-                              <div className="p-6">
-                                {(() => {
-                                  const filtered = groupingsData.unassigned.filter((p: any) => {
-                                    const query = debouncedGroupingsSearch.trim().toLowerCase();
-                                    if (!query) return true;
-                                    const tokens = query.split(/[\s-]+/).filter(Boolean);
-                                    const searchableFields = [
-                                      p.user?.firstName,
-                                      p.user?.lastName,
-                                      p.user?.email,
-                                      `${p.user?.firstName} ${p.user?.lastName}`,
-                                      `${p.user?.lastName} ${p.user?.firstName}`
-                                    ];
+                                  return tokens.every((token: any) =>
+                                    searchableFields.some(field => field?.toLowerCase().includes(token))
+                                  );
+                                });
 
-                                    return tokens.every((token: any) =>
-                                      searchableFields.some(field => field?.toLowerCase().includes(token))
-                                    );
-                                  });
+                                const paginated = filtered.slice((unassignedPage - 1) * unassignedPerPage, unassignedPage * unassignedPerPage);
 
-                                  const paginated = filtered.slice((unassignedPage - 1) * unassignedPerPage, unassignedPage * unassignedPerPage);
-
-                                  return (
-                                    <>
-                                      {(!groupingsData?.groups || groupingsData.groups.length === 0) && (
-                                        <div className="mb-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 px-4 py-3.5 text-amber-900 text-[14px] font-normal flex items-center gap-2.5">
+                                return (
+                                  <>
+                                    {!isCompletedOrganizer && (!groupingsData?.groups || groupingsData.groups.length === 0) && (
+                                      <div className="px-6 pt-5 pb-1">
+                                        <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 px-4 py-3.5 text-amber-900 text-[14px] font-normal flex items-center gap-2.5">
                                           <SolidExclamationTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                                           <p>
                                             No flights have been created yet. Please ensure a flight has been created using{" "}
@@ -797,116 +813,115 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                                             <span className="font-semibold text-[#0F172A]">Auto Tee Players</span> before players can be assigned.
                                           </p>
                                         </div>
-                                      )}
-                                      <div className="bg-white border border-[#E1EFE5] rounded-2xl overflow-hidden shadow-xs">
-                                        <div className="overflow-x-auto">
-                                          <table className="w-full text-left">
-                                            <thead>
-                                              <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
-                                                <th className="px-6 py-4 font-medium">Player</th>
-                                                <th className="px-6 py-4 font-medium">Gender & Age</th>
-                                                <th className="px-6 py-4 font-medium">Handicap</th>
-                                                {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                                                  <th className="px-6 py-4 text-right font-medium">Actions</th>
+                                      </div>
+                                    )}
+                                    <div className="overflow-x-auto relative bg-white">
+                                      <table className="w-full text-left border-collapse min-w-[700px]">
+                                        <thead>
+                                          <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
+                                            <th className="px-6 py-4 font-medium">Player</th>
+                                            <th className="px-6 py-4 font-medium">Details</th>
+                                            <th className="px-6 py-4 font-medium text-center">Handicap</th>
+                                            {!isDayReadOnly && (
+                                              <th className="px-6 py-4 font-medium text-right">Actions</th>
+                                            )}
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
+                                          {paginated.length > 0 ? (
+                                            paginated.map((player: GroupingPlayer) => (
+                                              <tr key={player.id} className="hover:bg-[#F8FBF9] transition-colors group/row">
+                                                <td className="px-6 py-4 align-middle">
+                                                  <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-[#E1EFE5] bg-gray-50">
+                                                      <img
+                                                        src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
+                                                        alt=""
+                                                        className="w-full h-full object-cover"
+                                                      />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                      <p className="text-[16px] font-medium text-[#0F172A] truncate">
+                                                        {formatPlayerName(`${player.user?.firstName || ""} ${player.user?.lastName || ""}`.trim(), player.user as any)}
+                                                      </p>
+                                                      <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">{player.user?.email}</p>
+                                                    </div>
+                                                  </div>
+                                                </td>
+                                                <td className="px-6 py-4 align-middle">
+                                                  <div>
+                                                    <p className="text-[14px] font-medium text-[#0F172A]">
+                                                      {player.user?.gender ? formatTitleCase(player.user.gender) : "—"}
+                                                    </p>
+                                                    <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5">
+                                                      {player.user?.dob ? (() => {
+                                                        const birthDate = new Date(player.user.dob);
+                                                        const today = new Date();
+                                                        let age = today.getFullYear() - birthDate.getFullYear();
+                                                        const m = today.getMonth() - birthDate.getMonth();
+                                                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+                                                        return `${age} Years`;
+                                                      })() : "—"}
+                                                    </p>
+                                                  </div>
+                                                </td>
+                                                <td className="px-6 py-4 align-middle text-center">
+                                                  <div>
+                                                    <p className="text-[15px] font-semibold text-[#0F172A]">
+                                                      {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
+                                                    </p>
+                                                    <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
+                                                      {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
+                                                    </p>
+                                                  </div>
+                                                </td>
+                                                {!isDayReadOnly && (
+                                                  <td className="px-6 py-4 align-middle text-right">
+                                                    <div className="flex justify-end">
+                                                      <PlayerActionDropdown
+                                                        player={player}
+                                                        groupingsData={groupingsData}
+                                                        disabled={isDayReadOnly || !groupingsData?.groups?.length}
+                                                        onMovePlayer={handleMovePlayer}
+                                                        variant="assign"
+                                                        capacity={selectedTournament?.maxPlayersPerGroup || 4}
+                                                      />
+                                                    </div>
+                                                  </td>
                                                 )}
                                               </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-[#E1EFE5]/60">
-                                              {paginated.length > 0 ? (
-                                                paginated.map((player: GroupingPlayer) => (
-                                                  <tr key={player.id} className="hover:bg-[#F8FBF9] transition-colors group/row">
-                                                    <td className="px-6 py-4 align-middle">
-                                                      <div className="flex items-center gap-3 min-w-0">
-                                                        <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-[#E1EFE5] bg-gray-50">
-                                                          <img
-                                                            src={player.user?.profilePhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(player.user?.email || player.id)}`}
-                                                            alt=""
-                                                            className="w-full h-full object-cover"
-                                                          />
-                                                        </div>
-                                                        <div className="min-w-0">
-                                                          <p className="text-[16px] font-medium text-[#0F172A] truncate">
-                                                            {formatPlayerName(`${player.user?.firstName || ""} ${player.user?.lastName || ""}`.trim(), player.user as any)}
-                                                          </p>
-                                                          <p className="text-[12px] font-normal text-[#94A3B8] truncate mt-0.5">{player.user?.email}</p>
-                                                        </div>
-                                                      </div>
-                                                    </td>
-                                                    <td className="px-6 py-4 align-middle">
-                                                      <div>
-                                                        <p className="text-[14px] font-medium text-[#0F172A]">
-                                                          {player.user?.gender ? formatTitleCase(player.user.gender) : "—"}
-                                                        </p>
-                                                        <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5">
-                                                          {player.user?.dob ? (() => {
-                                                            const birthDate = new Date(player.user.dob);
-                                                            const today = new Date();
-                                                            let age = today.getFullYear() - birthDate.getFullYear();
-                                                            const m = today.getMonth() - birthDate.getMonth();
-                                                            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
-                                                            return `${age} Years`;
-                                                          })() : "—"}
-                                                        </p>
-                                                      </div>
-                                                    </td>
-                                                    <td className="px-6 py-4 align-middle">
-                                                      <div>
-                                                        <p className="text-[15px] font-semibold text-[#0F172A]">
-                                                          {player.user?.handicap !== undefined && player.user?.handicap !== null ? Number(player.user.handicap).toFixed(1) : "0.0"}
-                                                        </p>
-                                                        <p className="text-[12px] font-semibold text-[#009A60] mt-0.5">
-                                                          {(player.user?.handicap ?? 0) === 0 ? "Scratch" : getGolfCategory(player.user?.handicap) || "HCP"}
-                                                        </p>
-                                                      </div>
-                                                    </td>
-                                                    {!selectedTournament?.lockedGroupingsDays?.includes(selectedDay) && (
-                                                      <td className="px-6 py-4 align-middle text-right">
-                                                        <div className="flex justify-end">
-                                                          <PlayerActionDropdown
-                                                            player={player}
-                                                            groupingsData={groupingsData}
-                                                            disabled={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) || !groupingsData?.groups?.length}
-                                                            onMovePlayer={handleMovePlayer}
-                                                            variant="assign"
-                                                            capacity={selectedTournament?.maxPlayersPerGroup || 4}
-                                                          />
-                                                        </div>
-                                                      </td>
-                                                    )}
-                                                  </tr>
-                                                ))
-                                              ) : (
-                                                <tr>
-                                                  <td colSpan={selectedTournament?.lockedGroupingsDays?.includes(selectedDay) ? 3 : 4} className="px-4 py-12">
-                                                    <EmptyState
-                                                      variant="minimal"
-                                                      title="No players found"
-                                                      description="No unassigned players matching your search query."
-                                                    />
-                                                  </td>
-                                                </tr>
-                                              )}
-                                            </tbody>
-                                          </table>
-                                        </div>
-                                        {filtered.length > 0 && (
-                                          <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
-                                            <p className="text-xs font-semibold text-[#64748B]">
-                                              Showing <span className="font-bold text-[#0F172A]">{(unassignedPage - 1) * unassignedPerPage + 1}–{Math.min(unassignedPage * unassignedPerPage, filtered.length)}</span> of{" "}
-                                              <span className="font-bold text-[#0F172A]">{formatWithCommas(filtered.length)}</span> players
-                                            </p>
-                                            <Pagination
-                                              currentPage={unassignedPage}
-                                              totalPages={Math.max(1, Math.ceil(filtered.length / unassignedPerPage))}
-                                              onPageChange={setUnassignedPage}
-                                            />
-                                          </div>
-                                        )}
+                                            ))
+                                          ) : (
+                                            <tr>
+                                              <td colSpan={isDayReadOnly ? 3 : 4} className="px-4 py-12">
+                                                <EmptyState
+                                                  variant="minimal"
+                                                  title="No players found"
+                                                  description="No unassigned players matching your search query."
+                                                />
+                                              </td>
+                                            </tr>
+                                          )}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                    {/* Pagination Footer */}
+                                    {filtered.length > 0 && (
+                                      <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-sans">
+                                        <p className="text-[12px] font-normal text-[#64748B]">
+                                          Showing <span className="font-semibold text-[#0F172A]">{(unassignedPage - 1) * unassignedPerPage + 1}–{Math.min(unassignedPage * unassignedPerPage, filtered.length)}</span> of{" "}
+                                          <span className="font-semibold text-[#0F172A]">{formatWithCommas(filtered.length)}</span> players
+                                        </p>
+                                        <Pagination
+                                          currentPage={unassignedPage}
+                                          totalPages={Math.max(1, Math.ceil(filtered.length / unassignedPerPage))}
+                                          onPageChange={setUnassignedPage}
+                                        />
                                       </div>
-                                    </>
-                                  );
-                                })()}
-                              </div>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </motion.div>
                           )}
                         </AnimatePresence>

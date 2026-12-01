@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class InvitePlayerDto {
   @IsString()
@@ -26,6 +26,9 @@ export class InvitePlayerDto {
   gender?: string;
 
   @IsOptional()
+  @IsNumber()
+  @Min(-10)
+  @Max(54)
   handicap?: number;
 
   @IsString()

@@ -246,23 +246,17 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                       {statusCounts.waitlisted}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={
-                      selectedTournament.statusKey === "CANCELLED" ||
-                      (selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin)
-                    }
-                    onClick={() => setActiveTab("invite")}
-                    className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    title={
-                      selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin
-                        ? "Tournament is completed"
-                        : undefined
-                    }
-                  >
-                    <SolidUserPlus className="w-3.5 h-3.5" />
-                    <span>Add &amp; Invite</span>
-                  </button>
+                  {!(selectedTournament.statusKey === "COMPLETED" && !isSuperAdmin) && (
+                    <button
+                      type="button"
+                      disabled={selectedTournament.statusKey === "CANCELLED"}
+                      onClick={() => setActiveTab("invite")}
+                      className="bg-[#009A60] hover:bg-[#008754] text-white rounded-xl text-[14px] font-medium px-4 py-2.5 shadow-md shadow-[#009A60]/20 flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <SolidUserPlus className="w-3.5 h-3.5" />
+                      <span>Add &amp; Invite</span>
+                    </button>
+                  )}
                 </div>
               </div>
 

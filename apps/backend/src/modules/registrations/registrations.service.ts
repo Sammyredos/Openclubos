@@ -1350,6 +1350,18 @@ export class RegistrationsService {
           }
 
           if (
+            registration.status === RegistrationStatus.WAITLISTED &&
+            tournament &&
+            (tournament.status === TournamentStatus.ONGOING ||
+              (Array.isArray(tournament.lockedGroupingsDays) &&
+                tournament.lockedGroupingsDays.length > 0))
+          ) {
+            throw new BadRequestException(
+              'Cannot approve waitlisted players once the tournament has started or flights are locked.',
+            );
+          }
+
+          if (
             tournament &&
             tournament.maxPlayers &&
             approvedCount >= tournament.maxPlayers

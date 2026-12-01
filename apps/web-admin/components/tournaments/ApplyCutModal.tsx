@@ -64,9 +64,21 @@ export function ApplyCutModal({
           : ["MALE", "FEMALE"];
 
     const savedMap = tournament.divisionCutLines || {};
+    const hasCategoryCuts = Object.keys(savedMap).some((k) =>
+      /^category\s*[1-4]:/i.test(k)
+    );
+    const expandedDivisions: string[] = [];
+    for (const d of activeDivisions) {
+      if (d === "Amateur" && hasCategoryCuts) {
+        expandedDivisions.push("Category 1", "Category 2", "Category 3", "Category 4");
+      } else {
+        expandedDivisions.push(d);
+      }
+    }
+
     const rows: CutBucketRow[] = [];
 
-    for (const division of activeDivisions) {
+    for (const division of expandedDivisions) {
       for (const gender of genders) {
         const key = `${division}:${gender}`;
         const players = leaderboardData.filter((entry) => {
@@ -119,10 +131,17 @@ export function ApplyCutModal({
 
     if (!wasOpenRef.current) {
       // First frame modal opens: initialize selections and pre-saved cut numbers
+      const savedMap = tournament.divisionCutLines || {};
+      const hasSavedMap = Object.keys(savedMap).some(
+        (k) => !k.startsWith("__") && typeof savedMap[k] === "number" && savedMap[k] > 0
+      );
       const nextSelected: Record<string, boolean> = {};
       const nextValues: Record<string, string> = {};
       for (const b of buckets) {
-        nextSelected[b.key] = b.players.length > 0;
+        const isExplicitlySaved = typeof savedMap[b.key] === "number" && savedMap[b.key] > 0;
+        nextSelected[b.key] = hasSavedMap
+          ? isExplicitlySaved && b.players.length > 0
+          : b.players.length > 0;
         nextValues[b.key] = String(b.defaultCutLine);
       }
       setSelectedKeys(nextSelected);
@@ -223,6 +242,128 @@ export function ApplyCutModal({
     if (cuts.length === 0) return;
     onConfirm(cuts);
   };
+
+  const savedMapRoot = tournament.divisionCutLines || {};
+  const withinStrokesLimit =
+    typeof savedMapRoot.__withinStrokesOfLead === "number" &&
+    savedMapRoot.__withinStrokesOfLead > 0
+      ? savedMapRoot.__withinStrokesOfLead
+      : null;
+  const targetScoreToPar =
+    typeof savedMapRoot.__targetScoreToPar === "number" &&
+    Number.isFinite(savedMapRoot.__targetScoreToPar)
+      ? savedMapRoot.__targetScoreToPar
+      : null;
+  const targetStablefordPoints =
+    typeof savedMapRoot.__targetStablefordPoints === "number" &&
+    savedMapRoot.__targetStablefordPoints > 0
+      ? savedMapRoot.__targetStablefordPoints
+      : null;
+  const hasSavedDivisionKeys = Object.keys(savedMapRoot).some(
+    (k) => !k.startsWith("__") && typeof savedMapRoot[k] === "number" && savedMapRoot[k] > 0
+  );
+
+  if ((targetScoreToPar !== null || targetStablefordPoints !== null) && !hasSavedDivisionKeys) {
+    const activePlayers = leaderboardData.filter((e) => e.status !== "DISQUALIFIED");
+    const isStablefordCut = targetStablefordPoints !== null;
+    const scoreLabel = isStablefordCut
+      ? `${targetStablefordPoints}+ pts`
+      : targetScoreToPar === 0
+        ? "Even Par (E)"
+        : targetScoreToPar! > 0
+          ? `+${targetScoreToPar}`
+          : String(targetScoreToPar);
+
+    return (
+      <ActionModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={`Apply Round ${tournament.cutAfterRound ?? 2} Cut-Off`}
+        subtitle={`Flights & Tee Times · ${tournament.name}`}
+        iconType="warning"
+        heading={`Cut by Score (${scoreLabel} or Better)`}
+        description={
+          isStablefordCut ? (
+            <>
+              All players with <strong className="font-semibold text-[#0F172A]">{targetStablefordPoints} points or more</strong>{" "}
+              after Round {tournament.cutAfterRound ?? 2} will advance. Players below {targetStablefordPoints} points will miss the cut.
+            </>
+          ) : (
+            <>
+              All players shooting <strong className="font-semibold text-[#0F172A]">{scoreLabel} or better</strong>{" "}
+              after Round {tournament.cutAfterRound ?? 2} will advance. Players above {scoreLabel} will miss the cut.
+            </>
+          )
+        }
+        metrics={[
+          { label: "Active Field", value: String(activePlayers.length) },
+          { label: "Cut Score", value: scoreLabel, highlight: true },
+        ]}
+        contextNote={{
+          left: (
+            <>
+              Rule: <strong className="font-semibold text-[#0F172A]">Cut by Score ({scoreLabel} or Better)</strong>
+            </>
+          ),
+          right: "SCORE CUT",
+        }}
+        cancelLabel="Cancel"
+        actionLabel={applyingCut ? "Applying Cut..." : "Apply Cut-Off"}
+        isActionLoading={applyingCut}
+        showArrow
+        onAction={() => onConfirm([])}
+      />
+    );
+  }
+
+  if (withinStrokesLimit !== null && !hasSavedDivisionKeys) {
+    const rankCap = tournament.cutLine && tournament.cutLine > 0 ? tournament.cutLine : null;
+    const activePlayers = leaderboardData.filter((e) => e.status !== "DISQUALIFIED");
+    return (
+      <ActionModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={`Apply Round ${tournament.cutAfterRound ?? 2} Cut-Off`}
+        subtitle={`Flights & Tee Times · ${tournament.name}`}
+        iconType="warning"
+        heading={`Within ${withinStrokesLimit} Strokes of Lead`}
+        description={
+          <>
+            {rankCap ? (
+              <>
+                All players in the <strong className="font-semibold text-[#0F172A]">Top {rankCap} &amp; Ties</strong>{" "}
+                <strong className="font-semibold text-[#0F172A]">or within {withinStrokesLimit} strokes of the leader</strong>{" "}
+                will advance to future rounds. Everyone else will miss the cut.
+              </>
+            ) : (
+              <>
+                Every player <strong className="font-semibold text-[#0F172A]">within {withinStrokesLimit} strokes of the leader</strong>{" "}
+                after Round {tournament.cutAfterRound ?? 2} will advance. Players further behind will miss the cut.
+              </>
+            )}
+          </>
+        }
+        metrics={[
+          { label: "Active Field", value: String(activePlayers.length) },
+          { label: "Lead Rule", value: `≤ +${withinStrokesLimit}`, highlight: true },
+          ...(rankCap ? [{ label: "Also Top", value: `${rankCap} & Ties` }] : []),
+        ]}
+        contextNote={{
+          left: (
+            <>
+              Rule: <strong className="font-semibold text-[#0F172A]">Within {withinStrokesLimit} Strokes of Lead</strong>
+            </>
+          ),
+          right: "10-SHOT RULE",
+        }}
+        cancelLabel="Cancel"
+        actionLabel={applyingCut ? "Applying Cut..." : "Apply Cut-Off"}
+        isActionLoading={applyingCut}
+        showArrow
+        onAction={() => onConfirm([])}
+      />
+    );
+  }
 
   return (
     <ActionModal
