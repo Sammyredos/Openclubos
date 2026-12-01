@@ -1009,9 +1009,11 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 })}
 
                 {/* Info note */}
-                <div className="mt-1 p-2.5 rounded-xl bg-blue-50 border border-blue-100 flex gap-2 items-start">
-                  <InformationCircleIcon className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                  <p className="text-[12px] font-normal text-blue-600 leading-snug">Select a single role. Permissions will auto-apply and can be customised below.</p>
+                <div className="mt-1 rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
+                  <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
+                  <p className="text-[13px] font-medium text-[#009A60]">
+                    Select a single role. Permissions will auto-apply and can be customised below.
+                  </p>
                 </div>
               </div>
 

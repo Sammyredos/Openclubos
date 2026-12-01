@@ -1790,10 +1790,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       placeholder="e.g. 144"
                       onChange={(e) => set("maxPlayers", e.target.value)}
                     />
-                    <p className="text-[12px] text-[#009A60] font-medium mt-2 flex items-center gap-1.5 leading-tight">
+                    <div className="mt-2.5 rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                       <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                      Leave empty for unlimited players.
-                    </p>
+                      <p className="text-[13px] font-medium text-[#009A60]">
+                        Leave empty for unlimited players.
+                      </p>
+                    </div>
                   </Field>
                 </div>
 
@@ -1921,10 +1923,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                         />
                       </Field>
                     </div>
-                    <p className="text-[12px] text-[#009A60] font-medium mt-3 flex items-center gap-1.5">
+                    <div className="mt-3 rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                       <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                      Only players with a handicap within this range will be allowed to register.
-                    </p>
+                      <p className="text-[13px] font-medium text-[#009A60]">
+                        Only players with a handicap within this range will be allowed to register.
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2143,23 +2147,25 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             })()
                           )}
                         </Field>
-                        <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                        <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                           <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                          {formData.format === "STABLEFORD"
-                            ? `Anyone with ${formData.targetCutScore || 60} points or more after Day ${formData.cutAfterRound || 2} advances; anyone below misses the cut.`
-                            : (() => {
-                                const n = Number(formData.targetCutScore);
-                                const formatted =
-                                  formData.targetCutScore === "" || formData.targetCutScore === "-" || isNaN(n)
-                                    ? "+8"
-                                    : n === 0
-                                      ? "Even Par (E)"
-                                      : n > 0
-                                        ? `+${n}`
-                                        : `${n}`;
-                                return `Anyone shooting ${formatted} or better after Day ${formData.cutAfterRound || 2} advances; anyone above ${formatted} misses the cut.`;
-                              })()}
-                        </p>
+                          <p className="text-[13px] font-medium text-[#009A60]">
+                            {formData.format === "STABLEFORD"
+                              ? `Anyone with ${formData.targetCutScore || 60} points or more after Day ${formData.cutAfterRound || 2} advances; anyone below misses the cut.`
+                              : (() => {
+                                  const n = Number(formData.targetCutScore);
+                                  const formatted =
+                                    formData.targetCutScore === "" || formData.targetCutScore === "-" || isNaN(n)
+                                      ? "+8"
+                                      : n === 0
+                                        ? "Even Par (E)"
+                                        : n > 0
+                                          ? `+${n}`
+                                          : `${n}`;
+                                  return `Anyone shooting ${formatted} or better after Day ${formData.cutAfterRound || 2} advances; anyone above ${formatted} misses the cut.`;
+                                })()}
+                          </p>
+                        </div>
                       </div>
                     ) : formData.cutMethod === "WITHIN_STROKES" ? (
                       <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
@@ -2201,12 +2207,14 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             </div>
                           </Field>
                         </div>
-                        <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                        <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                           <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                          {formData.cutLine && Number(formData.cutLine) > 0
-                            ? `Masters Rule: Everyone in the Top ${formData.cutLine} & Ties OR within ${formData.strokesFromLead || 10} strokes of the leader will advance.`
-                            : `Everyone within ${formData.strokesFromLead || 10} strokes of the leader after Round ${formData.cutAfterRound || 2} will advance; players further behind will miss the cut.`}
-                        </p>
+                          <p className="text-[13px] font-medium text-[#009A60]">
+                            {formData.cutLine && Number(formData.cutLine) > 0
+                              ? `Masters Rule: Everyone in the Top ${formData.cutLine} & Ties OR within ${formData.strokesFromLead || 10} strokes of the leader will advance.`
+                              : `Everyone within ${formData.strokesFromLead || 10} strokes of the leader after Round ${formData.cutAfterRound || 2} will advance; players further behind will miss the cut.`}
+                          </p>
+                        </div>
                       </div>
                     ) : (
                       <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
@@ -2257,12 +2265,14 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                                 </span>
                               </div>
                             </Field>
-                            <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                            <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                               <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                              {formData.cutLine && Number(formData.cutLine) > 0
-                                ? `Top ${formData.cutLine} players — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut.`
-                                : "Top players through this position — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut."}
-                            </p>
+                              <p className="text-[13px] font-medium text-[#009A60]">
+                                {formData.cutLine && Number(formData.cutLine) > 0
+                                  ? `Top ${formData.cutLine} players — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut.`
+                                  : "Top players through this position — including all ties at the cut line — will advance to future rounds; players below the cut line will miss the cut."}
+                              </p>
+                            </div>
                           </>
                         ) : (
                           (() => {
@@ -2398,10 +2408,12 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                                   </div>
                                 </div>
 
-                                <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5">
+                                <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                                   <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                                  Only divisions selected in Format &amp; Divisions are shown. Leave any box blank to skip cutting that group; all ties at each cut line advance.
-                                </p>
+                                  <p className="text-[13px] font-medium text-[#009A60]">
+                                    Only divisions selected in Format &amp; Divisions are shown. Leave any box blank to skip cutting that group; all ties at each cut line advance.
+                                  </p>
+                                </div>
                               </div>
                             );
                           })()

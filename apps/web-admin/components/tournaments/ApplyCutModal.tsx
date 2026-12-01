@@ -121,11 +121,13 @@ export function ApplyCutModal({
 
   const [selectedKeys, setSelectedKeys] = useState<Record<string, boolean>>({});
   const [cutValues, setCutValues] = useState<Record<string, string>>({});
+  const [forcePerDivision, setForcePerDivision] = useState(false);
   const wasOpenRef = React.useRef(false);
 
   useEffect(() => {
     if (!isOpen) {
       wasOpenRef.current = false;
+      setForcePerDivision(false);
       return;
     }
 
@@ -274,6 +276,22 @@ export function ApplyCutModal({
           ? `+${targetScoreToPar}`
           : String(targetScoreToPar);
 
+    let advancingCount = 0;
+    for (const p of activePlayers) {
+      const hasScore = (p.grossStrokes ?? p.grossTotal ?? p.points ?? 0) > 0 || p.thru > 0;
+      if (!hasScore) continue;
+      if (isStablefordCut) {
+        if ((p.points ?? p.totalPoints ?? 0) >= targetStablefordPoints!) advancingCount++;
+      } else {
+        const toPar =
+          leaderboardSortBy === "NET"
+            ? (p.netToPar ?? p.toPar ?? 0)
+            : (p.grossToPar ?? p.toPar ?? 0);
+        if (toPar <= targetScoreToPar!) advancingCount++;
+      }
+    }
+    const missedCount = Math.max(0, activePlayers.length - advancingCount);
+
     return (
       <ActionModal
         isOpen={isOpen}
@@ -296,13 +314,14 @@ export function ApplyCutModal({
           )
         }
         metrics={[
-          { label: "Active Field", value: String(activePlayers.length) },
-          { label: "Cut Score", value: scoreLabel, highlight: true },
+          { label: "Cut Score", value: scoreLabel },
+          { label: "Advancing", value: String(advancingCount), highlight: true },
+          { label: "Missed Cut", value: String(missedCount) },
         ]}
         contextNote={{
           left: (
             <>
-              Rule: <strong className="font-semibold text-[#0F172A]">Cut by Score ({scoreLabel} or Better)</strong>
+              Cut Method: <strong className="font-semibold text-[#0F172A]">Cut by Score ({scoreLabel})</strong>
             </>
           ),
           right: "SCORE CUT",
@@ -319,6 +338,27 @@ export function ApplyCutModal({
   if (withinStrokesLimit !== null && !hasSavedDivisionKeys) {
     const rankCap = tournament.cutLine && tournament.cutLine > 0 ? tournament.cutLine : null;
     const activePlayers = leaderboardData.filter((e) => e.status !== "DISQUALIFIED");
+    const getScore = (e: any) =>
+      leaderboardSortBy === "NET"
+        ? (e.netStrokes ?? e.netTotal ?? e.grossStrokes ?? e.grossTotal ?? 0)
+        : (e.grossStrokes ?? e.grossTotal ?? 0);
+    const scored = activePlayers
+      .filter((e) => (e.grossStrokes ?? e.grossTotal ?? 0) > 0)
+      .sort((a, b) => getScore(a) - getScore(b));
+    const leaderScore = scored.length > 0 ? getScore(scored[0]) : 0;
+    const rankThreshold =
+      rankCap && scored.length > 0
+        ? getScore(scored[Math.min(rankCap - 1, scored.length - 1)])
+        : null;
+    let advancingCount = 0;
+    for (const p of scored) {
+      const s = getScore(p);
+      const passesLead = s <= leaderScore + withinStrokesLimit;
+      const passesRank = rankThreshold !== null && s <= rankThreshold;
+      if (passesLead || passesRank) advancingCount++;
+    }
+    const missedCount = Math.max(0, activePlayers.length - advancingCount);
+
     return (
       <ActionModal
         isOpen={isOpen}
@@ -326,7 +366,7 @@ export function ApplyCutModal({
         title={`Apply Round ${tournament.cutAfterRound ?? 2} Cut-Off`}
         subtitle={`Flights & Tee Times · ${tournament.name}`}
         iconType="warning"
-        heading={`Within ${withinStrokesLimit} Strokes of Lead`}
+        heading={`Within ${withinStrokesLimit} Strokes of the Leader`}
         description={
           <>
             {rankCap ? (
@@ -344,17 +384,17 @@ export function ApplyCutModal({
           </>
         }
         metrics={[
-          { label: "Active Field", value: String(activePlayers.length) },
-          { label: "Lead Rule", value: `≤ +${withinStrokesLimit}`, highlight: true },
-          ...(rankCap ? [{ label: "Also Top", value: `${rankCap} & Ties` }] : []),
+          { label: "Lead Rule", value: `≤ +${withinStrokesLimit}` },
+          { label: "Advancing", value: String(advancingCount), highlight: true },
+          { label: "Missed Cut", value: String(missedCount) },
         ]}
         contextNote={{
           left: (
             <>
-              Rule: <strong className="font-semibold text-[#0F172A]">Within {withinStrokesLimit} Strokes of Lead</strong>
+              Cut Method: <strong className="font-semibold text-[#0F172A]">Within {withinStrokesLimit} Strokes of Lead</strong>
             </>
           ),
-          right: "10-SHOT RULE",
+          right: "LEAD CUT",
         }}
         cancelLabel="Cancel"
         actionLabel={applyingCut ? "Applying Cut..." : "Apply Cut-Off"}
@@ -362,6 +402,72 @@ export function ApplyCutModal({
         showArrow
         onAction={() => onConfirm([])}
       />
+    );
+  }
+
+  if (!hasSavedDivisionKeys && !forcePerDivision && tournament.cutLine && tournament.cutLine > 0) {
+    const overallCut = Math.floor(tournament.cutLine);
+    const activePlayers = leaderboardData.filter((e) => e.status !== "DISQUALIFIED");
+    const getScore = (e: any) =>
+      leaderboardSortBy === "NET"
+        ? (e.netStrokes ?? e.netTotal ?? e.grossStrokes ?? e.grossTotal ?? 0)
+        : (e.grossStrokes ?? e.grossTotal ?? 0);
+    const scored = activePlayers
+      .filter((e) => (e.grossStrokes ?? e.grossTotal ?? 0) > 0)
+      .sort((a, b) => getScore(a) - getScore(b));
+    let advancingCount = 0;
+    if (scored.length > 0) {
+      const idx = Math.min(overallCut - 1, scored.length - 1);
+      const threshold = getScore(scored[idx]);
+      for (const p of scored) {
+        if (getScore(p) <= threshold) advancingCount++;
+      }
+    }
+    const missedCount = Math.max(0, activePlayers.length - advancingCount);
+
+    return (
+      <ActionModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={`Apply Round ${tournament.cutAfterRound ?? 2} Cut-Off`}
+        subtitle={`Flights & Tee Times · ${tournament.name}`}
+        iconType="warning"
+        heading={`Top ${overallCut} Players & Ties (Overall)`}
+        description={
+          <>
+            The <strong className="font-semibold text-[#0F172A]">Top {overallCut} players &amp; ties</strong> across the entire field
+            after Round {tournament.cutAfterRound ?? 2} will advance to future rounds. Players below the cut line will miss the cut.
+          </>
+        }
+        metrics={[
+          { label: "Active Field", value: String(activePlayers.length) },
+          { label: "Advancing", value: String(advancingCount), highlight: true },
+          { label: "Missed Cut", value: String(missedCount) },
+        ]}
+        contextNote={{
+          left: (
+            <>
+              Cut Method: <strong className="font-semibold text-[#0F172A]">Top {overallCut} &amp; Ties (Overall)</strong>
+            </>
+          ),
+          right: "OVERALL CUT",
+        }}
+        cancelLabel="Cancel"
+        actionLabel={applyingCut ? "Applying Cut..." : "Apply Cut-Off"}
+        isActionLoading={applyingCut}
+        showArrow
+        onAction={() => onConfirm([])}
+      >
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => setForcePerDivision(true)}
+            className="text-[12px] font-medium text-[#009A60] hover:text-[#008754] underline underline-offset-2 cursor-pointer"
+          >
+            Or switch to Cut by Division / Category →
+          </button>
+        </div>
+      </ActionModal>
     );
   }
 
