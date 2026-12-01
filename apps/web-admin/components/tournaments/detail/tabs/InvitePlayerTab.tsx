@@ -425,12 +425,17 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     const sampleDiv2 = availableDivisions.includes("Professional")
       ? "Professional"
       : availableDivisions[1] || sampleDiv1;
+    const allowedDivsText = availableDivisions.join(" | ");
     const csvContent = [
       "First Name,Surname,Email,Phone Number,Player Division,Gender,Handicap,Home Golf Club",
-      `Chidi,Okafor,chidi.okafor@example.com,+2348012345678,${sampleDiv1},Male,10.4,Ikoyi Club 1938`,
-      `Amina,Bello,,+2348098765432,${sampleDiv2},Female,${sampleDiv2 === "Professional" ? "" : "16.2"},None`,
+      `"# KEY: Required -> First Name, Surname, Email OR Phone Number, Player Division, Handicap (leave blank for Professional)",,,,,,,`,
+      `"# KEY: Allowed Player Divisions for this tournament -> ${allowedDivsText}",,,,,,,`,
+      `"# KEY: Phone Number -> Include spaces (e.g. +234 801 234 5678) or format column as Text so Excel doesn't show 2.35E+12",,,,,,,`,
+      `"# KEY: Gender -> Male or Female  |  Home Golf Club -> Club name or None  |  Rows starting with # are auto-ignored on upload",,,,,,,`,
+      `Chidi,Okafor,chidi.okafor@example.com,"+234 801 234 5678",${sampleDiv1},Male,10.4,Ikoyi Club 1938`,
+      `Amina,Bello,," +234 809 876 5432",${sampleDiv2},Female,${sampleDiv2 === "Professional" ? "" : "16.2"},None`,
     ].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -439,7 +444,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success("CSV template downloaded");
+    toast.success("CSV template downloaded with formatting keys");
   };
 
   const resolveCsvDivision = (raw: string): string | undefined => {
@@ -474,11 +479,21 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         const seenPhones = new Set<string>();
         const seenNames = new Set<string>();
 
-        const parsed: ParsedImportRow[] = (results.data || []).map((rawRow, idx) => {
+        const rawRows = (results.data || []).filter((rawRow) => {
+          const vals = Object.values(rawRow || {}).map((v) => String(v ?? "").trim());
+          const firstNonEmpty = vals.find((v) => v.length > 0) || "";
+          if (!firstNonEmpty) return false;
+          if (firstNonEmpty.startsWith("#")) return false;
+          return true;
+        });
+
+        const parsed: ParsedImportRow[] = rawRows.map((rawRow, idx) => {
           const fn = pickColumn(rawRow, ["firstname", "first", "givenname"]);
           const ln = pickColumn(rawRow, ["surname", "lastname", "last", "familyname"]);
           const em = pickColumn(rawRow, ["email", "emailaddress", "mail"]).toLowerCase();
-          const ph = pickColumn(rawRow, ["phonenumber", "phone", "mobile", "tel"]);
+          const phRaw = pickColumn(rawRow, ["phonenumber", "phone", "mobile", "tel"]);
+          const ph = phRaw.replace(/^'+/, "").trim();
+          const isScientificPhone = /^\d+(\.\d+)?[eE][+-]?\d+$/.test(ph);
           const divRaw = pickColumn(rawRow, ["playerdivision", "division", "playertype", "rankingdivision", "category"]);
           const hcpStr = pickColumn(rawRow, ["handicap", "hcp", "handicapindex"]);
           const clubRaw = pickColumn(rawRow, ["homegolfclub", "homeclub", "club", "clubname", "golfclub"]);
@@ -507,6 +522,8 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             error = "Surname required";
           } else if (!em && !ph) {
             error = "Email or phone required";
+          } else if (isScientificPhone) {
+            error = "Phone in scientific notation — format as Text or add spaces (e.g. +234 801 234 5678)";
           } else if (em && !EMAIL_REGEX.test(em)) {
             error = "Invalid email format";
           } else if (em && existingRosterSets.emails.has(em)) {
