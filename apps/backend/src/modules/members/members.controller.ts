@@ -74,7 +74,15 @@ export class MembersController {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
 
+    const isAdminViewer =
+      role === UserRole.SUPER_ADMIN ||
+      role === UserRole.CLUB_ADMIN ||
+      role === UserRole.MANAGER ||
+      role === UserRole.STAFF ||
+      role === UserRole.MARKER;
+
     const effectiveClubId = role === UserRole.CLUB_ADMIN ? userClubId : clubId;
+    const effectiveRole = isAdminViewer ? filterRole : UserRole.PLAYER;
     const viewerId = req.user?.id || req.user?.userId;
 
     return this.membersService.findAll({
@@ -83,7 +91,7 @@ export class MembersController {
       search,
       status,
       clubId: effectiveClubId,
-      role: filterRole,
+      role: effectiveRole,
       viewerId,
     });
   }

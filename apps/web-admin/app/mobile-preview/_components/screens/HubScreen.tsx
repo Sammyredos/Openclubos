@@ -973,13 +973,13 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                   {visible.map((div) => (
                                     <span
                                       key={div}
-                                      className={`inline-flex items-center px-2 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] border ${getDivisionSolidClass(div)}`}
+                                      className={`inline-flex items-center px-2 py-[1.5px] rounded-full text-[11px] font-medium leading-[1.1] border ${getDivisionSolidClass(div)}`}
                                     >
                                       {div}
                                     </span>
                                   ))}
                                   {extra > 0 && (
-                                    <span className="inline-flex items-center px-1.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.1] bg-[#334155] text-white border border-[#334155]">
+                                    <span className="inline-flex items-center px-1.5 py-[1.5px] rounded-full text-[11px] font-medium leading-[1.1] bg-[#334155] text-white border border-[#334155]">
                                       +{extra}
                                     </span>
                                   )}

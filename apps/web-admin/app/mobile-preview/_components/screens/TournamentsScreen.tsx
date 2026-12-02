@@ -1201,44 +1201,6 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                     </div>
                                   </div>
 
-                                  {/* Clean Division Badges Row */}
-                                  {(() => {
-                                    const rawDivs = Array.isArray((tournament as any).rawDivisions) && (tournament as any).rawDivisions.length > 0
-                                      ? (tournament as any).rawDivisions
-                                      : (typeof tournament.divisions === "string" && tournament.divisions.trim() && tournament.divisions !== "Championship" && tournament.divisions !== "Grand Final Series"
-                                        ? tournament.divisions.split(/\s*[&,]\s*/).filter(Boolean)
-                                        : []);
-                                    const divs = normalizeTournamentDivisions(rawDivs);
-                                    if (divs.length === 0) return null;
-                                    const visible = divs.slice(0, 3);
-                                    const extra = divs.length - visible.length;
-                                    const getDivSolid = (div: string) => {
-                                      if (div === "PRO Tour") return "bg-[#0F172A] text-white border-[#0F172A]";
-                                      if (div === "Amateur") return "bg-[#009A60] text-white border-[#009A60]";
-                                      if (div === "Seniors") return "bg-[#0369A1] text-white border-[#0369A1]";
-                                      if (div === "Veteran") return "bg-[#B45309] text-white border-[#B45309]";
-                                      if (div === "Juniors") return "bg-[#6D28D9] text-white border-[#6D28D9]";
-                                      return "bg-[#475569] text-white border-[#475569]";
-                                    };
-                                    return (
-                                      <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-                                        {visible.map((div) => (
-                                          <span
-                                            key={div}
-                                            className={`inline-flex items-center px-2.5 py-[1.5px] rounded-full text-[11px] font-bold leading-[1.15] border ${getDivSolid(div)}`}
-                                          >
-                                            {div}
-                                          </span>
-                                        ))}
-                                        {extra > 0 && (
-                                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold leading-tight bg-[#334155] text-white border border-[#334155]">
-                                            +{extra}
-                                          </span>
-                                        )}
-                                      </div>
-                                    );
-                                  })()}
-
                                   {/* Metric & Spec Display: Duration, Format of Play, Handicap Eligibility */}
                                   <div className="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-3 divide-x divide-slate-100 select-none text-center">
                                     {/* 1. Duration */}

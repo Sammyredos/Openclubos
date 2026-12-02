@@ -352,7 +352,7 @@ export class MembersService {
       if (role) {
         where.role = role as UserRole;
       } else {
-        where.role = { not: UserRole.SUPER_ADMIN };
+        where.role = UserRole.PLAYER;
       }
     }
 

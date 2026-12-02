@@ -3072,9 +3072,9 @@ export default function MobilePreviewPage() {
         if (!targetGolfer) {
           try {
             const queryClean = normCode.replace(/[-_]+/g, " ");
-            let res = await fetch(`${backendBase}/members?search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
+            let res = await fetch(`${backendBase}/members?role=PLAYER&search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
             if (!res || !res.ok) {
-              res = await fetch(`/api/members?search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
+              res = await fetch(`/api/members?role=PLAYER&search=${encodeURIComponent(queryClean)}&take=10`, authFetchInit).catch(() => null);
             }
             if (res && res.ok) {
               const memData = await res.json().catch(() => null);
@@ -4836,10 +4836,11 @@ export default function MobilePreviewPage() {
           headers["x-user-id"] = currentUserId;
           headers["x-player-id"] = currentUserId;
         }
-        const res = await fetch(`${backendBase}/members?take=100`, { headers }).catch(() => null);
+        const res = await fetch(`${backendBase}/members?role=PLAYER&take=100`, { headers }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
-          const items = Array.isArray(data) ? data : data?.items || [];
+          const rawItems = Array.isArray(data) ? data : data?.items || [];
+          const items = rawItems.filter((m: any) => !m.role || m.role === "PLAYER");
           if (isMounted && Array.isArray(items)) {
             const mapped = items.map((m: any) => {
               const firstName = m.firstName || "";
@@ -4895,10 +4896,11 @@ export default function MobilePreviewPage() {
           headers["x-user-id"] = currentUserId;
           headers["x-player-id"] = currentUserId;
         }
-        const res = await fetch(`${backendBase}/members?search=${encodeURIComponent(friendsSearchQuery.trim())}&take=50`, { headers }).catch(() => null);
+        const res = await fetch(`${backendBase}/members?role=PLAYER&search=${encodeURIComponent(friendsSearchQuery.trim())}&take=50`, { headers }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
-          const items = Array.isArray(data) ? data : data?.items || [];
+          const rawItems = Array.isArray(data) ? data : data?.items || [];
+          const items = rawItems.filter((m: any) => !m.role || m.role === "PLAYER");
           if (isMounted && Array.isArray(items) && items.length > 0) {
             const mapped = items.map((m: any) => {
               const firstName = m.firstName || "";
@@ -6342,7 +6344,7 @@ export default function MobilePreviewPage() {
               venue: t.venue || null,
               organizerClub: t.club?.name || t.venue || "Tournament Club",
               organizerCity: formattedCity,
-              clubLogo: t.club?.logo || t.course?.coverImage || null,
+              clubLogo: t.course?.coverImage || null,
               courseName: t.course?.name || t.venue || t.club?.name || "Championship Course",
               coursePar: t.course?.par || (t.holes === 9 ? 36 : 72),
               courseHoles: t.holes || 18,

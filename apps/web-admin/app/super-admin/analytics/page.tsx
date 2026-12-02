@@ -14,10 +14,6 @@ import {
   Calendar,
   Download,
   ChevronDown,
-  Coins,
-  Building2,
-  Flag,
-  ShieldAlert,
   Info,
   Lightbulb,
   TrendingUp,
@@ -515,13 +511,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Section 1: Financial & SaaS Health */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
-            <Coins className="w-3.5 h-3.5" />
-          </div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Financial &amp; SaaS Health</h2>
-        </div>
+      <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Platform Revenue Split */}
@@ -682,13 +672,7 @@ export default function AnalyticsPage() {
       </section>
 
       {/* Section 2: Organizer (Club) Performance & Growth */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
-            <Building2 className="w-3.5 h-3.5" />
-          </div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Organizer (Club) Performance &amp; Growth</h2>
-        </div>
+      <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Top Clubs Leaderboard */}
@@ -902,13 +886,7 @@ export default function AnalyticsPage() {
       </section>
 
       {/* Section 3: Golf-Specific Insights */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
-            <Flag className="w-3.5 h-3.5" />
-          </div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Golf-Specific Insights</h2>
-        </div>
+      <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Card 1: Handicap Distribution (WHS) */}
@@ -1125,13 +1103,7 @@ export default function AnalyticsPage() {
       </section>
 
       {/* Section 4: Trust, Safety & Operations */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-            <ShieldAlert className="w-3.5 h-3.5" />
-          </div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Trust, Safety &amp; Operations</h2>
-        </div>
+      <section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Cancellations, Withdrawals & Reports Combo Chart */}
