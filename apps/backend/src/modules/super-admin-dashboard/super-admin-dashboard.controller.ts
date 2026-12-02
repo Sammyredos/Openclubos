@@ -87,12 +87,16 @@ export class SuperAdminDashboardController {
   @Get('analytics-overview')
   analyticsOverview(
     @Query('dateRange') dateRange?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
     @Query('clubId') clubId?: string,
     @Query('format') format?: string,
     @Query('frequency') frequency?: string,
   ) {
     return this.dashboard.analyticsOverview({
       dateRange,
+      startDate,
+      endDate,
       clubId,
       format,
       frequency,

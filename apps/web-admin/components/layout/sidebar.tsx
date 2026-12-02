@@ -16,7 +16,6 @@ import {
   MapIcon as Flag,
   ChartBarIcon as BarChart3,
   DocumentTextIcon as FileText,
-  ShieldCheckIcon as ShieldCheck,
   ShieldExclamationIcon as ShieldExclamation,
   RectangleStackIcon as Layers,
   BellIcon as Bell,
@@ -178,7 +177,6 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
     items: [
       { name: "Tournaments", href: "/organizer-admin/tournaments", icon: Trophy },
       { name: "Leaderboard", href: "/organizer-admin/leaderboard", icon: BarChart3 },
-      { name: "Handicaps", href: "/organizer-admin/handicaps", icon: ShieldCheck },
     ],
   },
   {
@@ -325,7 +323,6 @@ function SidebarInner() {
               "Tournaments",
               "Leaderboard",
               "Reports",
-              "Handicaps",
               "Notifications",
               "Settings",
             ];
