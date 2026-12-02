@@ -21,13 +21,7 @@ import { EmailService } from './email.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.SUPER_ADMIN)
 export class EmailController {
-  constructor(private readonly emailService: EmailService) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new NotFoundException(
-        'Email test endpoints are disabled in production.',
-      );
-    }
-  }
+  constructor(private readonly emailService: EmailService) {}
 
   private assertNonProduction() {
     if (process.env.NODE_ENV === 'production') {

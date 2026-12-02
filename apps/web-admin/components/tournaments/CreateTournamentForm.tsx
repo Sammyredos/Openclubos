@@ -2218,15 +2218,15 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       </div>
                     ) : (
                       <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
-                        <div className="flex p-1.5 rounded-2xl bg-[#F4F7F5] border border-[#E1EFE5] gap-1">
+                        <div className="flex p-1.5 rounded-2xl bg-[#F5F7F6] border border-[#E8ECEA] gap-1">
                           <button
                             type="button"
                             onClick={() => set("cutMethod", "OVERALL")}
                             className={cn(
-                              "flex-1 py-2 rounded-xl text-[14px] transition-all cursor-pointer",
+                              "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
                               formData.cutMethod === "OVERALL"
-                                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
-                                : "text-[#475569] font-medium hover:text-[#0F172A] border border-transparent"
+                                ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                                : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                             )}
                           >
                             Overall Field
@@ -2235,10 +2235,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                             type="button"
                             onClick={() => set("cutMethod", "DIVISION")}
                             className={cn(
-                              "flex-1 py-2 rounded-xl text-[14px] transition-all cursor-pointer",
+                              "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
                               formData.cutMethod === "DIVISION"
-                                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
-                                : "text-[#475569] font-medium hover:text-[#0F172A] border border-transparent"
+                                ? "bg-[#009A60] text-white font-semibold shadow-xs"
+                                : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium"
                             )}
                           >
                             By Division / Category

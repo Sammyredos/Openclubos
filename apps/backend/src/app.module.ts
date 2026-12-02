@@ -47,6 +47,7 @@ import { ResendModule } from './modules/resend/resend.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { StripeModule } from './modules/stripe/stripe.module';
 
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 
@@ -125,6 +126,7 @@ if (process.env.SENTRY_DSN) {
     NotificationsModule,
     FriendsModule,
     ReportsModule,
+    StripeModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

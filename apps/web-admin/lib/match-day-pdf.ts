@@ -505,6 +505,39 @@ export async function exportFlightScorecardsPdf({
     }
 
     const regs = group.registrations || [];
+    const playerHandicaps: number[] = regs.map((reg: any) => {
+      const u = reg.user || reg;
+      const isPro = Boolean(u?.isPro || u?.classification === "PROFESSIONAL");
+      if (isPro) return 0;
+      return Math.max(0, Math.round(Number(u?.handicap ?? 0)));
+    });
+    const getStrokesOnHole = (playingHcp: number, strokeIndex: number): number => {
+      if (playingHcp <= 0 || strokeIndex <= 0) return 0;
+      const base = Math.floor(playingHcp / 18);
+      const rem = playingHcp % 18;
+      return base + (strokeIndex <= rem ? 1 : 0);
+    };
+    const drawStrokeDots = (
+      data: any,
+      holesSlice: Array<{ number: number; par: number; si: number }>
+    ) => {
+      if (data.section !== "body") return;
+      const playerIdx = data.row.index - 2; // Row 0 = PAR, Row 1 = STROKE INDEX
+      const holeIdx = data.column.index - 1; // Col 0 = Player Name
+      if (playerIdx < 0 || playerIdx >= playerHandicaps.length) return;
+      if (holeIdx < 0 || holeIdx >= holesSlice.length) return;
+      const dots = getStrokesOnHole(playerHandicaps[playerIdx], holesSlice[holeIdx].si);
+      if (dots <= 0) return;
+      const dotCount = Math.min(dots, 3);
+      const dotRadius = 0.7;
+      const startX = data.cell.x + data.cell.width - 2.2;
+      const dotY = data.cell.y + 2.1;
+      doc.setFillColor(...EMERALD);
+      for (let d = 0; d < dotCount; d++) {
+        doc.circle(startX - d * 2.1, dotY, dotRadius, "F");
+      }
+    };
+
     const playerRowsFront = regs.map((reg: any) => {
       const u = reg.user || reg;
       const pName = getFullPlayerName(reg);
@@ -530,6 +563,7 @@ export async function exportFlightScorecardsPdf({
       bodyStyles: { fontSize: 8.5, textColor: INK, halign: "center", cellPadding: 2.5 },
       columnStyles: { 0: { cellWidth: 62, halign: "left", fontStyle: "bold" } },
       margin: { left: 14, right: 14 },
+      didDrawCell: (data) => drawStrokeDots(data, front9),
     });
 
     const afterFrontY = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 6 : 95;
@@ -548,10 +582,23 @@ export async function exportFlightScorecardsPdf({
       bodyStyles: { fontSize: 8.5, textColor: INK, halign: "center", cellPadding: 2.5 },
       columnStyles: { 0: { cellWidth: 62, halign: "left", fontStyle: "bold" } },
       margin: { left: 14, right: 14 },
+      didDrawCell: (data) => drawStrokeDots(data, back9),
     });
 
-    // Attestation Signature Block
-    const sigY = Math.min(182, ((doc as any).lastAutoTable?.finalY || 155) + 12);
+    // Handicap Dot Legend + Attestation Signature Block
+    const tableEndY = (doc as any).lastAutoTable?.finalY || 155;
+    doc.setFillColor(...EMERALD);
+    doc.circle(16, tableEndY + 5, 0.9, "F");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      "= 1 Handicap Stroke Received (based on Playing Handicap vs. Stroke Index). Write GROSS score in each hole box.",
+      19,
+      tableEndY + 5.8
+    );
+
+    const sigY = Math.min(182, tableEndY + 10);
     doc.setDrawColor(...BORDER);
     doc.setFillColor(...SOFT_BG);
     doc.roundedRect(14, sigY, pageW - 28, 18, 2, 2, "FD");

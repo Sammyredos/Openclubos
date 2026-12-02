@@ -5,6 +5,7 @@ import {
   Body,
   UnauthorizedException,
   ForbiddenException,
+  NotFoundException,
   HttpCode,
   HttpStatus,
   Request,
@@ -253,10 +254,15 @@ export class AuthController {
   }
 
   @Post('preview-otp-email')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.OK)
   async previewOtpEmail(
     @Body() body: { email?: string; name?: string; otpCode?: string },
   ) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException('Preview OTP email endpoint is disabled in production.');
+    }
     const email = body.email || 'alex.wright@example.com';
     const name = body.name || 'Alex Wright';
     const otpCode = body.otpCode || '849201';
