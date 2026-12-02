@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import NextLink from "next/link";
 import {
   UserPlus,
   Wallet,
@@ -483,40 +484,33 @@ export default function AnalyticsPage() {
           Compared with previous period · currency in ₦
         </div>
 
-        {/* Section 0: 8-Card Executive KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
-          {kpiCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.label}
-                className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-3.5 flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center shrink-0", card.iconBg)}>
-                    <Icon className="w-3.5 h-3.5" />
-                  </div>
+        {/* Section 0: Unified OpenClubOS KPI Stat Strip (2x4 divided card) */}
+        <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y divide-[#E1EFE5]/70">
+            {kpiCards.map((card) => (
+              <div key={card.label} className="p-5 flex flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[#64748B] truncate">{card.label}</span>
                   <span
                     className={cn(
-                      "px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none whitespace-nowrap",
+                      "px-1.5 py-0.5 rounded-md text-[11px] font-semibold leading-none whitespace-nowrap shrink-0",
                       card.positive
                         ? "bg-[#E8F5ED] text-[#009A60]"
-                        : "bg-rose-50 text-rose-600",
+                        : "bg-rose-50 text-rose-500",
                     )}
                   >
-                    {card.delta}
+                    {card.positive ? "▲" : "▼"} {card.delta.replace(/^[+\-]\s*/, "")}
                   </span>
                 </div>
-                <div className="mt-3">
-                  <div className="text-[11px] font-medium text-[#64748B] truncate">{card.label}</div>
-                  <div className="text-[18px] font-semibold text-[#0F172A] tracking-tight mt-0.5 truncate">
-                    {card.value}
-                  </div>
-                  <div className="text-[10px] text-[#94A3B8] mt-0.5 truncate">{card.sub}</div>
+                <div className="text-3xl font-semibold mt-3 text-[#009A60] truncate">
+                  {card.value}
+                </div>
+                <div className="text-[12px] text-[#94A3B8] mt-1 font-normal truncate">
+                  {card.sub}
                 </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -529,13 +523,13 @@ export default function AnalyticsPage() {
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Financial &amp; SaaS Health</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Platform Revenue Split */}
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="lg:col-span-8 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-[#0F172A]">Platform Revenue Split</h3>
-                <p className="text-[13px] text-[#64748B] mt-0.5">
+                <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
                   Entry fee volume (GMV) vs. what the platform actually earns
                 </p>
               </div>
@@ -593,30 +587,30 @@ export default function AnalyticsPage() {
 
             {/* Bottom 4-col summary strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">GMV</div>
-                <div className="text-[17px] font-semibold text-[#0F172A] mt-1">{formatShortNaira(gmvTotal)}</div>
+              <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">GMV</div>
+                <div className="text-[18px] font-semibold text-[#0F172A] mt-1">{formatShortNaira(gmvTotal)}</div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Commission Earned</div>
-                <div className="text-[17px] font-semibold text-[#009A60] mt-1">{formatShortNaira(commissionTotal)}</div>
+              <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Commission Earned</div>
+                <div className="text-[18px] font-semibold text-[#009A60] mt-1">{formatShortNaira(commissionTotal)}</div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Subscription MRR</div>
-                <div className="text-[17px] font-semibold text-[#0F172A] mt-1">{formatShortNaira(mrrTotal)}</div>
+              <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Subscription MRR</div>
+                <div className="text-[18px] font-semibold text-[#0F172A] mt-1">{formatShortNaira(mrrTotal)}</div>
               </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Pending Payouts</div>
-                <div className="text-[17px] font-semibold text-amber-600 mt-1">{formatShortNaira(pendingPayouts)}</div>
+              <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Pending Payouts</div>
+                <div className="text-[18px] font-semibold text-amber-600 mt-1">{formatShortNaira(pendingPayouts)}</div>
               </div>
             </div>
           </div>
 
           {/* Right 4 Cols: Payment Conversion Funnel */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <h3 className="text-[16px] font-semibold text-[#0F172A]">Payment Conversion Funnel</h3>
-              <p className="text-[13px] text-[#64748B] mt-0.5">Registered → Approved → Paid</p>
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Registered → Approved → Paid</p>
             </div>
 
             {/* 3-Stage Trapezoid SVG Funnel */}
@@ -696,13 +690,13 @@ export default function AnalyticsPage() {
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Organizer (Club) Performance &amp; Growth</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Top Clubs Leaderboard */}
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
-            <div className="p-5 sm:p-6 pb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="lg:col-span-8 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
+            <div className="p-6 sm:p-7 pb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-[#0F172A]">Top Clubs Leaderboard</h3>
-                <p className="text-[13px] text-[#64748B] mt-0.5">Ranked by revenue · flags churn risk</p>
+                <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Ranked by revenue · flags churn risk</p>
               </div>
               <div className="inline-flex items-center bg-[#F4F7F5] border border-[#E1EFE5] p-1 rounded-xl gap-0.5">
                 {(
@@ -780,7 +774,12 @@ export default function AnalyticsPage() {
                                   {initials || "OC"}
                                 </div>
                               )}
-                              <span className="text-[14px] font-medium text-[#0F172A] truncate">{club.name}</span>
+                              <NextLink
+                                href={`/super-admin/users/organizers/${club.id}`}
+                                className="text-[14px] font-medium text-[#0F172A] hover:text-[#009A60] transition-colors truncate no-underline"
+                              >
+                                {club.name}
+                              </NextLink>
                             </div>
                           </td>
                           <td className="py-3.5 px-3 text-[14px] font-semibold text-[#0F172A] whitespace-nowrap">
@@ -828,19 +827,19 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Right 4 Cols: Fill Rate & Waitlist Demand */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <h3 className="text-[16px] font-semibold text-[#0F172A]">Fill Rate &amp; Waitlist Demand</h3>
-              <p className="text-[13px] text-[#64748B] mt-0.5">% of maxPlayers filled per tournament</p>
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">% of maxPlayers filled per tournament</p>
 
               <div className="grid grid-cols-2 gap-3 mt-4">
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Avg Fill Rate</div>
-                  <div className="text-[19px] font-semibold text-[#009A60] mt-1">{ops?.avgFillRate ?? 0}%</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Avg Fill Rate</div>
+                  <div className="text-[20px] font-semibold text-[#009A60] mt-1">{ops?.avgFillRate ?? 0}%</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">On Waitlists</div>
-                  <div className="text-[19px] font-semibold text-[#009A60] mt-1">
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-4">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">On Waitlists</div>
+                  <div className="text-[20px] font-semibold text-[#009A60] mt-1">
                     {formatNumber(ops?.waitlistedTotal ?? 0)} <span className="text-[13px] font-medium">players</span>
                   </div>
                 </div>
@@ -854,8 +853,12 @@ export default function AnalyticsPage() {
                   const barColor =
                     ev.fillRate >= 90 ? "#009A60" : ev.fillRate >= 70 ? "#47BA83" : "#F59E0B";
                   return (
-                    <div key={ev.id} className="grid grid-cols-12 items-center gap-2 text-[12px]">
-                      <div className="col-span-4 text-[#475569] truncate font-medium" title={ev.name}>
+                    <NextLink
+                      key={ev.id}
+                      href={`/super-admin/tournaments/${ev.id}`}
+                      className="grid grid-cols-12 items-center gap-2 text-[12px] group no-underline rounded-lg py-0.5 hover:bg-[#F8FBF9] transition-colors"
+                    >
+                      <div className="col-span-4 text-[#475569] group-hover:text-[#009A60] truncate font-medium transition-colors" title={ev.name}>
                         {ev.shortName}
                       </div>
                       <div className="col-span-5 h-5 rounded-md bg-[#F4F7F5] overflow-hidden">
@@ -873,7 +876,7 @@ export default function AnalyticsPage() {
                           <span className="text-[#009A60] font-medium ml-1">+{ev.waitlistCount}</span>
                         )}
                       </div>
-                    </div>
+                    </NextLink>
                   );
                 })
               ) : (
@@ -907,12 +910,12 @@ export default function AnalyticsPage() {
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Golf-Specific Insights</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Card 1: Handicap Distribution (WHS) */}
-          <div className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <h3 className="text-[16px] font-semibold text-[#0F172A]">Handicap Distribution (WHS)</h3>
-              <p className="text-[13px] text-[#64748B] mt-0.5">Player base by category</p>
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Player base by category</p>
             </div>
 
             <div className="relative h-[190px] w-full flex items-center justify-center">
@@ -973,11 +976,11 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Card 2: Format & Tee Type Popularity */}
-          <div className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-[#0F172A]">Format &amp; Tee Type Popularity</h3>
-                <p className="text-[13px] text-[#64748B] mt-0.5">Avg turnout and revenue by setup</p>
+                <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Avg turnout and revenue by setup</p>
               </div>
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="inline-flex items-center bg-[#F4F7F5] border border-[#E1EFE5] p-1 rounded-xl gap-0.5">
@@ -1064,10 +1067,10 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Card 3: Live Scoring Adoption */}
-          <div className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
               <h3 className="text-[16px] font-semibold text-[#0F172A]">Live Scoring Adoption</h3>
-              <p className="text-[13px] text-[#64748B] mt-0.5">
+              <p className="text-[14px] text-[#64748B] font-normal mt-0.5">
                 Completed rounds scored in-app vs. entered by admins
               </p>
             </div>
@@ -1130,15 +1133,15 @@ export default function AnalyticsPage() {
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Trust, Safety &amp; Operations</h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left 8 Cols: Cancellations, Withdrawals & Reports Combo Chart */}
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-8 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-[#0F172A]">
                   Cancellations, Withdrawals &amp; Reports
                 </h3>
-                <p className="text-[13px] text-[#64748B] mt-0.5">Spot problem events early</p>
+                <p className="text-[14px] text-[#64748B] font-normal mt-0.5">Spot problem events early</p>
               </div>
               <div className="flex flex-wrap items-center gap-3.5 text-[12px] text-[#64748B]">
                 <span className="inline-flex items-center gap-1.5">
@@ -1201,33 +1204,33 @@ export default function AnalyticsPage() {
           </div>
 
           {/* Right 4 Cols: Rates & Flagged Events */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E1EFE5] shadow-xs p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-5">
             <div>
               <h3 className="text-[16px] font-semibold text-[#0F172A]">Rates &amp; Flagged Events</h3>
 
-              <div className="grid grid-cols-2 gap-2.5 mt-4">
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Cancellation Rate</div>
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Cancellation Rate</div>
                   <div className="text-[18px] font-semibold text-rose-600 mt-1">{ops?.cancellationRate ?? 0}%</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Withdrawal Rate</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Withdrawal Rate</div>
                   <div className="text-[18px] font-semibold text-amber-600 mt-1">{ops?.withdrawalRate ?? 0}%</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">No-Show Rate</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">No-Show Rate</div>
                   <div className="text-[18px] font-semibold text-sky-600 mt-1">{ops?.noShowRate ?? 0}%</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Disqualifications</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Disqualifications</div>
                   <div className="text-[18px] font-semibold text-[#0F172A] mt-1">{ops?.disqualificationRate ?? 0}%</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Open Player Reports</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Open Player Reports</div>
                   <div className="text-[18px] font-semibold text-[#0F172A] mt-1">{formatNumber(ops?.openPlayerReports ?? 0)}</div>
                 </div>
-                <div className="rounded-xl bg-[#F8FAFC] border border-[#E1EFE5]/80 p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Avg Resolve Time</div>
+                <div className="rounded-2xl bg-[#FAFCFB] border border-[#E1EFE5] p-3.5">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#94A3B8]">Avg Resolve Time</div>
                   <div className="text-[18px] font-semibold text-[#009A60] mt-1">
                     {ops?.avgResolveDays ? `${ops.avgResolveDays} days` : "—"}
                   </div>
@@ -1242,10 +1245,11 @@ export default function AnalyticsPage() {
               {flaggedEvents.length > 0 ? (
                 <div className="space-y-2">
                   {flaggedEvents.map((ev) => (
-                    <div
+                    <NextLink
                       key={ev.id}
+                      href={`/super-admin/tournaments/${ev.id}`}
                       className={cn(
-                        "rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 border",
+                        "rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 border no-underline transition-opacity hover:opacity-90",
                         ev.severity === "HIGH"
                           ? "bg-[#FFF5F5] border-rose-100"
                           : "bg-[#FFFDF5] border-amber-100",
@@ -1263,7 +1267,7 @@ export default function AnalyticsPage() {
                       >
                         {ev.severity}
                       </span>
-                    </div>
+                    </NextLink>
                   ))}
                 </div>
               ) : (
@@ -1294,18 +1298,14 @@ function AnalyticsSkeleton() {
           <Skeleton className="h-10 w-28 rounded-xl" />
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 rounded-2xl" />
-        ))}
+      <Skeleton className="h-52 w-full rounded-2xl" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Skeleton className="lg:col-span-8 h-96 rounded-3xl" />
+        <Skeleton className="lg:col-span-4 h-96 rounded-3xl" />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Skeleton className="lg:col-span-8 h-96 rounded-2xl" />
-        <Skeleton className="lg:col-span-4 h-96 rounded-2xl" />
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Skeleton className="lg:col-span-8 h-96 rounded-2xl" />
-        <Skeleton className="lg:col-span-4 h-96 rounded-2xl" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Skeleton className="lg:col-span-8 h-96 rounded-3xl" />
+        <Skeleton className="lg:col-span-4 h-96 rounded-3xl" />
       </div>
     </div>
   );

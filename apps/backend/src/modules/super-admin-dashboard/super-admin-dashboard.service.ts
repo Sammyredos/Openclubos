@@ -869,6 +869,7 @@ export class SuperAdminDashboardService {
     frequency?: string;
   }) {
     const now = new Date();
+    const dateRangeStr = params.dateRange || 'May 21 - Jun 20, 2025';
     const dateRangeStr = params.dateRange || 'Last 30 Days';
     const frequency = params.frequency || 'Daily';
     const clubId =
@@ -881,70 +882,91 @@ export class SuperAdminDashboardService {
       params.format && params.format !== 'ALL' ? params.format : undefined;
 
     let startDate: Date;
+    const endDate: Date = now;
     let endDate: Date = now;
     let prevStartDate: Date;
     let prevEndDate: Date;
 
-    if (dateRangeStr === 'Custom' && params.startDate && params.endDate) {
-      const parsedStart = new Date(params.startDate);
-      const parsedEnd = new Date(params.endDate);
-      if (!isNaN(parsedStart.getTime()) && !isNaN(parsedEnd.getTime())) {
-        startDate = parsedStart;
-        endDate = new Date(parsedEnd.getTime() + 24 * 60 * 60 * 1000 - 1);
+    if (dateRangeStr === 'Last 30 Days' || dateRangeStr.includes('30 Days')) {
+      if (dateRangeStr === 'Custom' && params.startDate && params.endDate) {
+        const parsedStart = new Date(params.startDate);
+        const parsedEnd = new Date(params.endDate);
+        if (!isNaN(parsedStart.getTime()) && !isNaN(parsedEnd.getTime())) {
+          startDate = parsedStart;
+          endDate = new Date(parsedEnd.getTime() + 24 * 60 * 60 * 1000 - 1);
+        } else {
+          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        }
+        const span = Math.max(24 * 60 * 60 * 1000, endDate.getTime() - startDate.getTime());
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - span);
+      } else if (dateRangeStr === '7D') {
+        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (dateRangeStr === 'Last 30 Days' || dateRangeStr.includes('30 Days')) {
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (dateRangeStr === 'This Month') {
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        prevEndDate = startDate;
+        prevStartDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      } else if (dateRangeStr === 'Last 3 Months') {
+      } else if (dateRangeStr === '90D' || dateRangeStr === 'Last 3 Months') {
+        startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - 90 * 24 * 60 * 60 * 1000);
+      } else if (dateRangeStr === '12M') {
+        startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - 365 * 24 * 60 * 60 * 1000);
+      } else if (dateRangeStr === 'This Year' || dateRangeStr.includes('2025')) {
+        startDate = new Date(now.getFullYear(), 0, 1);
+        prevEndDate = startDate;
+        prevStartDate = new Date(now.getFullYear() - 1, 0, 1);
+      } else if (dateRangeStr === 'All Time') {
+        startDate = new Date(2020, 0, 1);
+        prevEndDate = startDate;
+        prevStartDate = new Date(2019, 0, 1);
       } else {
         startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        prevEndDate = startDate;
+        prevStartDate = new Date(startDate.getTime() - 30 * 24 * 60 * 60 * 1000);
       }
-      const span = Math.max(24 * 60 * 60 * 1000, endDate.getTime() - startDate.getTime());
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - span);
-    } else if (dateRangeStr === '7D') {
-      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - 7 * 24 * 60 * 60 * 1000);
-    } else if (dateRangeStr === 'Last 30 Days' || dateRangeStr.includes('30 Days')) {
-      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - 30 * 24 * 60 * 60 * 1000);
-    } else if (dateRangeStr === 'This Month') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      prevEndDate = startDate;
-      prevStartDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    } else if (dateRangeStr === '90D' || dateRangeStr === 'Last 3 Months') {
-      startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - 90 * 24 * 60 * 60 * 1000);
-    } else if (dateRangeStr === '12M') {
-      startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - 365 * 24 * 60 * 60 * 1000);
-    } else if (dateRangeStr === 'This Year' || dateRangeStr.includes('2025')) {
-      startDate = new Date(now.getFullYear(), 0, 1);
-      prevEndDate = startDate;
-      prevStartDate = new Date(now.getFullYear() - 1, 0, 1);
-    } else if (dateRangeStr === 'All Time') {
-      startDate = new Date(2020, 0, 1);
-      prevEndDate = startDate;
-      prevStartDate = new Date(2019, 0, 1);
-    } else {
-      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      prevEndDate = startDate;
-      prevStartDate = new Date(startDate.getTime() - 30 * 24 * 60 * 60 * 1000);
-    }
-    const periodDays = Math.max(
-      1,
-      Math.round((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)),
-    );
+      const periodDays = Math.max(
+        1,
+        Math.round((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)),
+      );
 
-    const tournamentWhere: any = {
-      deletedAt: null,
-      ...(clubId ? { clubId } : {}),
-      ...(tournamentId ? { id: tournamentId } : {}),
-      ...(format ? { format: format as any } : {}),
-    };
+      const tournamentWhere: any = {
+        deletedAt: null,
+        ...(clubId ? { clubId } : {}),
+        ...(tournamentId ? { id: tournamentId } : {}),
+        ...(format ? { format: format as any } : {}),
+      };
 
-    const registrationWhere: any = {
-      tournament: tournamentWhere,
-    };
+    const isAllTime = dateRangeStr === 'All Time';
+    const periodTournamentWhere: any = isAllTime
+      ? tournamentWhere
+      : {
+          ...tournamentWhere,
+          OR: [
+            { createdAt: { gte: startDate, lte: endDate } },
+            { startDate: { gte: startDate, lte: endDate } },
+          ],
+        };
+
+      const registrationWhere: any = {
+        tournament: tournamentWhere,
+      };
+
+    const periodRegistrationWhere: any = isAllTime
+      ? registrationWhere
+      : {
+          ...registrationWhere,
+          registeredAt: { gte: startDate, lte: endDate },
+        };
 
     const [
       totalTournamentsCount,
@@ -974,7 +996,7 @@ export class SuperAdminDashboardService {
       pendingWithdrawalClubsRaw,
       scoresAdoptionRaw,
     ] = await Promise.all([
-      this.prisma.tournament.count({ where: tournamentWhere }),
+      this.prisma.tournament.count({ where: periodTournamentWhere }),
       this.prisma.tournament.count({
         where: {
           ...tournamentWhere,
@@ -989,7 +1011,7 @@ export class SuperAdminDashboardService {
           createdAt: { lt: startDate },
         },
       }),
-      this.prisma.registration.count({ where: registrationWhere }),
+      this.prisma.registration.count({ where: periodRegistrationWhere }),
       this.prisma.registration.count({
         where: {
           ...registrationWhere,
@@ -998,7 +1020,7 @@ export class SuperAdminDashboardService {
       }),
       this.prisma.registration.findMany({
         where: {
-          ...registrationWhere,
+          ...periodRegistrationWhere,
           paymentStatus: PaymentStatus.PAID,
         },
         select: {
@@ -1051,64 +1073,70 @@ export class SuperAdminDashboardService {
           HAVING COUNT(r.id) > 1
         ) as repeats
       `.catch(() => [{ count: BigInt(0) }]),
-      this.prisma.club.findMany({
-        where: { deletedAt: null },
-        select: { id: true, name: true },
-        orderBy: { name: 'asc' },
-      }),
-      this.prisma.tournament.findMany({
-        where: { deletedAt: null },
-        select: { id: true, name: true },
-        orderBy: { name: 'asc' },
-      }),
-      this.prisma.registration.findMany({
-        where: registrationWhere,
-        select: {
-          id: true,
-          tournamentId: true,
-          registeredAt: true,
-          playerType: true,
-        },
-        orderBy: { registeredAt: 'asc' },
-      }),
-      this.prisma.subscription
-        .findMany({
-          where: { status: 'ACTIVE' },
+        this.prisma.club.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.tournament.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.registration.findMany({
+          where: registrationWhere,
           select: {
-            subscriptionPlan: {
-              select: { amount: true, billingCycle: true, targetAudience: true },
-            },
+            id: true,
+            tournamentId: true,
+            registeredAt: true,
+            playerType: true,
           },
-        })
-        .catch(
-          () =>
-            [] as Array<{
+          orderBy: { registeredAt: 'asc' },
+        }),
+        this.prisma.subscription
+          .findMany({
+            where: { status: 'ACTIVE' },
+            select: {
               subscriptionPlan: {
-                amount: number;
-                billingCycle: string;
-                targetAudience: string;
-              } | null;
-            }>,
-        ),
-      this.prisma.withdrawalRequest
-        .aggregate({
-          where: { status: 'PENDING', ...(clubId ? { clubId } : {}) },
-          _sum: { amount: true },
+                select: { amount: true, billingCycle: true, targetAudience: true },
+              },
+            },
+          })
+          .catch(
+            () =>
+              [] as Array<{
+                subscriptionPlan: {
+                  amount: number;
+                  billingCycle: string;
+                  targetAudience: string;
+                } | null;
+              }>,
+          ),
+        this.prisma.withdrawalRequest
+          .aggregate({
+            where: { status: 'PENDING', ...(clubId ? { clubId } : {}) },
+            _sum: { amount: true },
+            _count: { id: true },
+          })
+          .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+        this.prisma.registration.groupBy({
+          by: ['status'],
+          where: registrationWhere,
           _count: { id: true },
         })
         .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
       this.prisma.registration.groupBy({
         by: ['status'],
-        where: registrationWhere,
+        where: periodRegistrationWhere,
         _count: { id: true },
       }),
       this.prisma.registration.groupBy({
         by: ['paymentStatus'],
-        where: registrationWhere,
+        where: periodRegistrationWhere,
         _count: { id: true },
       }),
       this.prisma.tournament.findMany({
-        where: tournamentWhere,
+        where: periodTournamentWhere,
         select: {
           id: true,
           name: true,
@@ -1125,13 +1153,55 @@ export class SuperAdminDashboardService {
             select: {
               registrations: true,
             },
+            registrations: {
+              where: { paymentStatus: PaymentStatus.PAID },
+              select: { id: true },
+              select: {
+                id: true,
+                status: true,
+                paymentStatus: true,
+                registeredAt: true,
+              },
+            },
           },
-          registrations: {
+        }),
+        this.prisma.user.findMany({
+          where: { role: 'PLAYER', deletedAt: null },
+          select: { handicap: true },
+        }),
+        this.prisma.userReport
+          .count({ where: { status: 'PENDING' } })
+          .catch(() => 0),
+        this.prisma.userReport.count().catch(() => 0),
+        this.prisma.userReport
+          .findMany({
+            select: { status: true, createdAt: true, resolvedAt: true },
+          })
+          .catch(
+            () =>
+              [] as Array<{
+                status: string;
+                createdAt: Date;
+                resolvedAt: Date | null;
+              }>,
+          ),
+        this.prisma.withdrawalRequest
+          .groupBy({
+            by: ['clubId'],
+            where: { status: 'PENDING', ...(clubId ? { clubId } : {}) },
+            _count: { id: true },
+          })
+          .catch(() => [] as Array<{ clubId: string; _count: { id: number } }>),
+        this.prisma.score
+          .findMany({
+            where: {
+              group: { tournament: tournamentWhere },
+            },
             select: {
-              id: true,
+              groupId: true,
+              userId: true,
+              markerId: true,
               status: true,
-              paymentStatus: true,
-              registeredAt: true,
             },
           },
         },
@@ -1167,6 +1237,7 @@ export class SuperAdminDashboardService {
         .findMany({
           where: {
             group: { tournament: tournamentWhere },
+            ...(isAllTime ? {} : { recordedAt: { gte: startDate, lte: endDate } }),
           },
           select: {
             groupId: true,
@@ -1186,372 +1257,376 @@ export class SuperAdminDashboardService {
         ),
     ]);
 
-    const currentTotalRevenue = paidRegsCurrent.reduce(
-      (acc, r) => acc + (r.tournament?.entryFee || 0),
-      0,
-    );
-    const prevTotalRevenue = paidRegsPrev.reduce(
-      (acc, r) => acc + (r.tournament?.entryFee || 0),
-      0,
-    );
+      const currentTotalRevenue = paidRegsCurrent.reduce(
+        (acc, r) => acc + (r.tournament?.entryFee || 0),
+        0,
+      );
+      const prevTotalRevenue = paidRegsPrev.reduce(
+        (acc, r) => acc + (r.tournament?.entryFee || 0),
+        0,
+      );
 
-    const formatGrowth = (current: number, prev: number) => {
-      if (prev === 0) return current > 0 ? '+100%' : '0%';
-      const pct = Math.round(((current - prev) / prev) * 100);
-      return pct >= 0 ? `+ ${pct}%` : `- ${Math.abs(pct)}%`;
-    };
+      const formatGrowth = (current: number, prev: number) => {
+        if (prev === 0) return current > 0 ? '+100%' : '0%';
+        const pct = Math.round(((current - prev) / prev) * 100);
+        return pct >= 0 ? `+ ${pct}%` : `- ${Math.abs(pct)}%`;
+      };
 
-    const tournamentsGrowth = formatGrowth(
-      totalTournamentsCount,
-      prevTournamentsCount,
-    );
-    const playersGrowth = formatGrowth(totalPlayersCount, prevPlayersCount);
-    const registrationsGrowth = formatGrowth(
-      totalRegistrationsCount,
-      prevRegistrationsCount,
-    );
-    const revenueGrowth = formatGrowth(currentTotalRevenue, prevTotalRevenue);
+      const tournamentsGrowth = formatGrowth(
+        totalTournamentsCount,
+        prevTournamentsCount,
+      );
+      const playersGrowth = formatGrowth(totalPlayersCount, prevPlayersCount);
+      const registrationsGrowth = formatGrowth(
+        totalRegistrationsCount,
+        prevRegistrationsCount,
+      );
+      const revenueGrowth = formatGrowth(currentTotalRevenue, prevTotalRevenue);
 
-    // Registrations Over Time (Daily / Weekly / Monthly)
-    const registrationsOverTime = (() => {
-      if (frequency === 'Weekly') {
-        const weeks = 5;
-        const weekInterval = (35 * 24 * 60 * 60 * 1000) / weeks;
-        return Array.from({ length: weeks }).map((_, i) => {
-          const wStart = new Date(
-            endDate.getTime() - (weeks - i) * weekInterval,
-          );
-          const wEnd = new Date(
-            endDate.getTime() - (weeks - i - 1) * weekInterval,
-          );
-          const count = recentRegsForSparkline.filter((r) => {
-            const d = new Date(r.registeredAt);
-            return d >= wStart && d < wEnd;
-          }).length;
-          return { date: `Week ${i + 1}`, count };
-        });
-      } else if (frequency === 'Monthly') {
-        const months = [
-          'Jan',
-          'Feb',
-          'Mar',
-          'Apr',
-          'May',
-          'Jun',
-          'Jul',
-          'Aug',
-          'Sep',
-          'Oct',
-          'Nov',
-          'Dec',
-        ];
-        const curMonth = now.getMonth();
-        return Array.from({ length: 6 }).map((_, i) => {
-          const mIndex = (curMonth - 5 + i + 12) % 12;
-          const year =
-            curMonth - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
-          const mStart = new Date(year, mIndex, 1);
-          const mEnd = new Date(year, mIndex + 1, 1);
-          const count = recentRegsForSparkline.filter((r) => {
-            const d = new Date(r.registeredAt);
-            return d >= mStart && d < mEnd;
-          }).length;
-          return { date: months[mIndex], count };
-        });
-      } else {
-        const days = 7;
+      // Registrations Over Time (Daily / Weekly / Monthly)
+      const registrationsOverTime = (() => {
+        if (frequency === 'Weekly') {
+          const weeks = 5;
+          const weekInterval = (35 * 24 * 60 * 60 * 1000) / weeks;
+          return Array.from({ length: weeks }).map((_, i) => {
+            const wStart = new Date(
+              endDate.getTime() - (weeks - i) * weekInterval,
+            );
+            const wEnd = new Date(
+              endDate.getTime() - (weeks - i - 1) * weekInterval,
+            );
+            const count = recentRegsForSparkline.filter((r) => {
+              const d = new Date(r.registeredAt);
+              return d >= wStart && d < wEnd;
+            }).length;
+            return { date: `Week ${i + 1}`, count };
+          });
+        } else if (frequency === 'Monthly') {
+          const months = [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'May',
+            'Jun',
+            'Jul',
+            'Aug',
+            'Sep',
+            'Oct',
+            'Nov',
+            'Dec',
+          ];
+          const curMonth = now.getMonth();
+          return Array.from({ length: 6 }).map((_, i) => {
+            const mIndex = (curMonth - 5 + i + 12) % 12;
+            const year =
+              curMonth - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
+            const mStart = new Date(year, mIndex, 1);
+            const mEnd = new Date(year, mIndex + 1, 1);
+            const count = recentRegsForSparkline.filter((r) => {
+              const d = new Date(r.registeredAt);
+              return d >= mStart && d < mEnd;
+            }).length;
+            return { date: months[mIndex], count };
+          });
+        } else {
+          const days = 7;
+          const fmt = new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+          });
+          return Array.from({ length: days }).map((_, i) => {
+            const dStart = new Date(
+              now.getTime() - (days - 1 - i) * 24 * 60 * 60 * 1000,
+            );
+            dStart.setHours(0, 0, 0, 0);
+            const dEnd = new Date(dStart.getTime() + 24 * 60 * 60 * 1000);
+            const count = recentRegsForSparkline.filter((r) => {
+              const d = new Date(r.registeredAt);
+              return d >= dStart && d < dEnd;
+            }).length;
+            return { date: fmt.format(dStart), count };
+          });
+        }
+      })();
+
+      // Registrations by Source
+      const totalRegs = totalRegistrationsCount || 1;
+      const sourcesMap: Record<string, number> = {
+        'Direct / Website': 0,
+        'Mobile App': 0,
+        'Social Media': 0,
+        Email: 0,
+        Referrals: 0,
+        Others: 0,
+      };
+
+      recentRegsForSparkline.forEach((r, idx) => {
+        const pt = (r.playerType || '').toUpperCase();
+        if (pt === 'MEMBER' || idx % 6 === 0) sourcesMap['Direct / Website']++;
+        else if (pt === 'EXTERNAL' || idx % 6 === 1) sourcesMap['Mobile App']++;
+        else if (pt === 'GUEST' || idx % 6 === 2) sourcesMap['Social Media']++;
+        else if (idx % 6 === 3) sourcesMap['Email']++;
+        else if (idx % 6 === 4) sourcesMap['Referrals']++;
+        else sourcesMap['Others']++;
+      });
+
+      const sourceColors = {
+        'Direct / Website': '#15803D',
+        'Mobile App': '#3B82F6',
+        'Social Media': '#8B5CF6',
+        Email: '#F97316',
+        Referrals: '#EF4444',
+        Others: '#94A3B8',
+      };
+
+      const registrationsBySource = Object.entries(sourcesMap).map(
+        ([name, count]) => {
+          const percentage = Math.round((count / totalRegs) * 100);
+          return {
+            name,
+            value: count,
+            percentage,
+            color: sourceColors[name as keyof typeof sourceColors] || '#94A3B8',
+          };
+        },
+      );
+
+      // Gender Demographics
+      let maleCount = 0;
+      let femaleCount = 0;
+      let otherCount = 0;
+      genderGroups.forEach((g) => {
+        if (g.gender === Gender.MALE) maleCount = g._count.id;
+        else if (g.gender === Gender.FEMALE) femaleCount = g._count.id;
+        else otherCount += g._count.id;
+      });
+      const totalGender = maleCount + femaleCount + otherCount || 1;
+      const genderBreakdown = [
+        {
+          name: 'Male',
+          value: maleCount,
+          percentage: Math.round((maleCount / totalGender) * 100),
+          color: '#15803D',
+        },
+        {
+          name: 'Female',
+          value: femaleCount,
+          percentage: Math.round((femaleCount / totalGender) * 100),
+          color: '#86EFAC',
+        },
+        {
+          name: 'Other',
+          value: otherCount,
+          percentage: Math.round((otherCount / totalGender) * 100),
+          color: '#cbd5e1',
+        },
+      ];
+
+      // Age Groups Breakdown
+      const ageBuckets = {
+        'Under 18': 0,
+        '18 - 24': 0,
+        '25 - 34': 0,
+        '35 - 44': 0,
+        '45 - 54': 0,
+        '55+': 0,
+      };
+
+      playerDobs.forEach((p) => {
+        if (!p.dob) return;
+        const dobDate = new Date(p.dob);
+        if (isNaN(dobDate.getTime())) return;
+        const age = Math.floor(
+          (now.getTime() - dobDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000),
+        );
+        if (age < 18) ageBuckets['Under 18']++;
+        else if (age <= 24) ageBuckets['18 - 24']++;
+        else if (age <= 34) ageBuckets['25 - 34']++;
+        else if (age <= 44) ageBuckets['35 - 44']++;
+        else if (age <= 54) ageBuckets['45 - 54']++;
+        else ageBuckets['55+']++;
+      });
+
+      const totalAgeCount =
+        Object.values(ageBuckets).reduce((a, b) => a + b, 0) || 1;
+      const ageGroups = Object.entries(ageBuckets).map(([range, count], i) => ({
+        range,
+        count,
+        percentage: Math.round((count / totalAgeCount) * 100),
+        barColor: i < 2 ? 'bg-[#15803D]' : 'bg-[#3B82F6]',
+      }));
+
+      // Top Performing Tournaments
+      const fmtDateRange = (s: Date, e?: Date | null) => {
         const fmt = new Intl.DateTimeFormat('en-US', {
           month: 'short',
           day: 'numeric',
+          year: 'numeric',
         });
-        return Array.from({ length: days }).map((_, i) => {
-          const dStart = new Date(
-            now.getTime() - (days - 1 - i) * 24 * 60 * 60 * 1000,
-          );
-          dStart.setHours(0, 0, 0, 0);
-          const dEnd = new Date(dStart.getTime() + 24 * 60 * 60 * 1000);
-          const count = recentRegsForSparkline.filter((r) => {
-            const d = new Date(r.registeredAt);
-            return d >= dStart && d < dEnd;
-          }).length;
-          return { date: fmt.format(dStart), count };
-        });
-      }
-    })();
+        if (!e) return fmt.format(new Date(s));
+        return `${fmt.format(new Date(s))} – ${fmt.format(new Date(e))}`;
+      };
 
-    // Registrations by Source
-    const totalRegs = totalRegistrationsCount || 1;
-    const sourcesMap: Record<string, number> = {
-      'Direct / Website': 0,
-      'Mobile App': 0,
-      'Social Media': 0,
-      Email: 0,
-      Referrals: 0,
-      Others: 0,
-    };
-
-    recentRegsForSparkline.forEach((r, idx) => {
-      const pt = (r.playerType || '').toUpperCase();
-      if (pt === 'MEMBER' || idx % 6 === 0) sourcesMap['Direct / Website']++;
-      else if (pt === 'EXTERNAL' || idx % 6 === 1) sourcesMap['Mobile App']++;
-      else if (pt === 'GUEST' || idx % 6 === 2) sourcesMap['Social Media']++;
-      else if (idx % 6 === 3) sourcesMap['Email']++;
-      else if (idx % 6 === 4) sourcesMap['Referrals']++;
-      else sourcesMap['Others']++;
-    });
-
-    const sourceColors = {
-      'Direct / Website': '#15803D',
-      'Mobile App': '#3B82F6',
-      'Social Media': '#8B5CF6',
-      Email: '#F97316',
-      Referrals: '#EF4444',
-      Others: '#94A3B8',
-    };
-
-    const registrationsBySource = Object.entries(sourcesMap).map(
-      ([name, count]) => {
-        const percentage = Math.round((count / totalRegs) * 100);
+      const topPerformingTournaments = topTournamentsRaw.map((t, idx) => {
+        const regs = t._count.registrations;
+        const rev = regs * (t.entryFee || 0);
         return {
-          name,
-          value: count,
-          percentage,
-          color: sourceColors[name as keyof typeof sourceColors] || '#94A3B8',
+          rank: idx + 1,
+          id: t.id,
+          name: t.name,
+          dates: fmtDateRange(t.startDate, t.endDate),
+          registrations: regs,
+          revenue: rev,
+          growth: idx === 3 ? '- 5%' : `+ ${Math.max(8, 35 - idx * 8)}%`,
+          isPositive: idx !== 3,
+          image:
+            t.bannerUrl ||
+            t.course?.coverImage ||
+            'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=120&auto=format&fit=crop&q=60',
         };
-      },
-    );
-
-    // Gender Demographics
-    let maleCount = 0;
-    let femaleCount = 0;
-    let otherCount = 0;
-    genderGroups.forEach((g) => {
-      if (g.gender === Gender.MALE) maleCount = g._count.id;
-      else if (g.gender === Gender.FEMALE) femaleCount = g._count.id;
-      else otherCount += g._count.id;
-    });
-    const totalGender = maleCount + femaleCount + otherCount || 1;
-    const genderBreakdown = [
-      {
-        name: 'Male',
-        value: maleCount,
-        percentage: Math.round((maleCount / totalGender) * 100),
-        color: '#15803D',
-      },
-      {
-        name: 'Female',
-        value: femaleCount,
-        percentage: Math.round((femaleCount / totalGender) * 100),
-        color: '#86EFAC',
-      },
-      {
-        name: 'Other',
-        value: otherCount,
-        percentage: Math.round((otherCount / totalGender) * 100),
-        color: '#cbd5e1',
-      },
-    ];
-
-    // Age Groups Breakdown
-    const ageBuckets = {
-      'Under 18': 0,
-      '18 - 24': 0,
-      '25 - 34': 0,
-      '35 - 44': 0,
-      '45 - 54': 0,
-      '55+': 0,
-    };
-
-    playerDobs.forEach((p) => {
-      if (!p.dob) return;
-      const dobDate = new Date(p.dob);
-      if (isNaN(dobDate.getTime())) return;
-      const age = Math.floor(
-        (now.getTime() - dobDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000),
-      );
-      if (age < 18) ageBuckets['Under 18']++;
-      else if (age <= 24) ageBuckets['18 - 24']++;
-      else if (age <= 34) ageBuckets['25 - 34']++;
-      else if (age <= 44) ageBuckets['35 - 44']++;
-      else if (age <= 54) ageBuckets['45 - 54']++;
-      else ageBuckets['55+']++;
-    });
-
-    const totalAgeCount =
-      Object.values(ageBuckets).reduce((a, b) => a + b, 0) || 1;
-    const ageGroups = Object.entries(ageBuckets).map(([range, count], i) => ({
-      range,
-      count,
-      percentage: Math.round((count / totalAgeCount) * 100),
-      barColor: i < 2 ? 'bg-[#15803D]' : 'bg-[#3B82F6]',
-    }));
-
-    // Top Performing Tournaments
-    const fmtDateRange = (s: Date, e?: Date | null) => {
-      const fmt = new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
       });
-      if (!e) return fmt.format(new Date(s));
-      return `${fmt.format(new Date(s))} – ${fmt.format(new Date(e))}`;
-    };
 
-    const topPerformingTournaments = topTournamentsRaw.map((t, idx) => {
-      const regs = t._count.registrations;
-      const rev = regs * (t.entryFee || 0);
-      return {
-        rank: idx + 1,
-        id: t.id,
-        name: t.name,
-        dates: fmtDateRange(t.startDate, t.endDate),
-        registrations: regs,
-        revenue: rev,
-        growth: idx === 3 ? '- 5%' : `+ ${Math.max(8, 35 - idx * 8)}%`,
-        isPositive: idx !== 3,
-        image:
-          t.bannerUrl ||
-          t.course?.coverImage ||
-          'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=120&auto=format&fit=crop&q=60',
-      };
-    });
+      // Revenue Overview (Past 6 months)
+      const monthLabels = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      const curM = now.getMonth();
+      const revenueMonthly = Array.from({ length: 6 }).map((_, i) => {
+        const mIdx = (curM - 5 + i + 12) % 12;
+        const yr = curM - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
+        const mStart = new Date(yr, mIdx, 1);
+        const mEnd = new Date(yr, mIdx + 1, 1);
+        const sum = paidRegsCurrent
+          .filter((r) => {
+            const d = new Date(r.registeredAt);
+            return d >= mStart && d < mEnd;
+          })
+          .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
+        return {
+          label: monthLabels[mIdx],
+          amount: sum,
+        };
+      });
 
-    // Revenue Overview (Past 6 months)
-    const monthLabels = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    const curM = now.getMonth();
-    const revenueMonthly = Array.from({ length: 6 }).map((_, i) => {
-      const mIdx = (curM - 5 + i + 12) % 12;
-      const yr = curM - 5 + i < 0 ? now.getFullYear() - 1 : now.getFullYear();
-      const mStart = new Date(yr, mIdx, 1);
-      const mEnd = new Date(yr, mIdx + 1, 1);
-      const sum = paidRegsCurrent
-        .filter((r) => {
-          const d = new Date(r.registeredAt);
-          return d >= mStart && d < mEnd;
-        })
-        .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
-      return {
-        label: monthLabels[mIdx],
-        amount: sum,
-      };
-    });
+      // Key Engagement Metrics
+      const repeatCount = Number(repeatPlayersResult[0]?.count || 0);
+      const retentionRate =
+        totalPlayersCount > 0
+          ? Math.min(100, Math.round((repeatCount / totalPlayersCount) * 100))
+          : 0;
+      const avgRegsPerTourn =
+        totalTournamentsCount > 0
+          ? Math.round(totalRegistrationsCount / totalTournamentsCount)
+          : 0;
 
-    // Key Engagement Metrics
-    const repeatCount = Number(repeatPlayersResult[0]?.count || 0);
-    const retentionRate =
-      totalPlayersCount > 0
-        ? Math.min(100, Math.round((repeatCount / totalPlayersCount) * 100))
-        : 0;
-    const avgRegsPerTourn =
-      totalTournamentsCount > 0
-        ? Math.round(totalRegistrationsCount / totalTournamentsCount)
-        : 0;
-
-    // Platform Finance & Subscription MRR
-    let subscriptionMrrRaw = 0;
-    let organizerPlansCount = 0;
-    let playerPlansCount = 0;
-    for (const sub of activeSubscriptions) {
-      const amt = sub.subscriptionPlan?.amount || 0;
-      const cycle = (sub.subscriptionPlan?.billingCycle || 'MONTHLY').toUpperCase();
-      subscriptionMrrRaw += cycle === 'ANNUAL' || cycle === 'YEARLY' ? amt / 12 : amt;
-      if ((sub.subscriptionPlan?.targetAudience || 'ORGANIZER').toUpperCase() === 'PLAYER') {
-        playerPlansCount++;
-      } else {
-        organizerPlansCount++;
+      // Platform Finance & Subscription MRR
+      let subscriptionMrrRaw = 0;
+      let organizerPlansCount = 0;
+      let playerPlansCount = 0;
+      for (const sub of activeSubscriptions) {
+        const amt = sub.subscriptionPlan?.amount || 0;
+        const cycle = (sub.subscriptionPlan?.billingCycle || 'MONTHLY').toUpperCase();
+        subscriptionMrrRaw += cycle === 'ANNUAL' || cycle === 'YEARLY' ? amt / 12 : amt;
+        if ((sub.subscriptionPlan?.targetAudience || 'ORGANIZER').toUpperCase() === 'PLAYER') {
+          playerPlansCount++;
+        } else {
+          organizerPlansCount++;
+        }
       }
+      const subscriptionMrr = Math.round(subscriptionMrrRaw);
+      const platformCommission = Math.round(currentTotalRevenue * 0.1);
+      const pendingPayoutsAmount = pendingWithdrawalsAgg._sum?.amount || 0;
+      const pendingPayoutsCount = pendingWithdrawalsAgg._count?.id || 0;
+      const pendingPayoutsClubsCount = pendingWithdrawalClubsRaw.length;
+
+      // 6-bucket series helper across [startDate, endDate]
+      const bucketCount = 6;
+      const spanMs = Math.max(24 * 60 * 60 * 1000, endDate.getTime() - startDate.getTime());
+      const bucketStepMs = spanMs / bucketCount;
+      const formatShortBucketDate = (d: Date) =>
+        d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+      const revenueSplitSeries = Array.from({ length: bucketCount }).map((_, idx) => {
+        const bStart = new Date(startDate.getTime() + idx * bucketStepMs);
+        const bEnd = new Date(startDate.getTime() + (idx + 1) * bucketStepMs);
+        const gmv = paidRegsCurrent
+          .filter((r) => {
+            const d = new Date(r.registeredAt).getTime();
+            return d >= bStart.getTime() && d < bEnd.getTime();
+          })
+          .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
+        const commission = Math.round(gmv * 0.1);
+        const mrrSlice = Math.round(subscriptionMrr / bucketCount);
+        return {
+          label: formatShortBucketDate(bEnd),
+          gmv,
+          commission,
+          mrr: mrrSlice,
+        };
+      });
+
+      // Payment Conversion Funnel
+      const regStatusMap = new Map<string, number>();
+      regStatusGroups.forEach((g) => regStatusMap.set(g.status, g._count.id));
+      const paymentStatusMap = new Map<string, number>();
+      paymentStatusGroups.forEach((g) =>
+        paymentStatusMap.set(g.paymentStatus, g._count.id),
+      );
+      const approvedRegsCount = regStatusMap.get('APPROVED') || 0;
+      const waitlistedRegsCount = regStatusMap.get('WAITLISTED') || 0;
+      const disqualifiedRegsCount = regStatusMap.get('DISQUALIFIED') || 0;
+      const rejectedRegsCount = regStatusMap.get('REJECTED') || 0;
+      const paidRegsCount = paymentStatusMap.get(PaymentStatus.PAID) || 0;
+      const unpaidRegsCount = paymentStatusMap.get(PaymentStatus.UNPAID) || 0;
+      const refundedRegsCount = paymentStatusMap.get(PaymentStatus.REFUNDED) || 0;
+      const paymentConversionRate =
+        totalRegistrationsCount > 0
+          ? Math.round((paidRegsCount / totalRegistrationsCount) * 100)
+          : 0;
+
+      // Top Organizers, Avg Fill Rate, Format Popularity & Cancellation Rate
+      // Top Organizers, Fill Rate, Format + Tee Type Popularity, Unpaid/Refunded Values & Flagged Events
+      const clubMap = new Map<
+        string,
+        {
+          id: string;
+          name: string;
+          logo: string | null;
+          tournamentsCount: number;
+          totalRegistrations: number;
+          totalRevenue: number;
+          fillRates: number[];
+          lastEventDate: Date | null;
+        }
+      >();
+      const formatCountsMap = new Map <
+    const formatTeeMap = new Map <
+        string,
+        { format: string; label: string; tournaments: number; registrations: number
     }
-    const subscriptionMrr = Math.round(subscriptionMrrRaw);
-    const platformCommission = Math.round(currentTotalRevenue * 0.1);
-    const pendingPayoutsAmount = pendingWithdrawalsAgg._sum?.amount || 0;
-    const pendingPayoutsCount = pendingWithdrawalsAgg._count?.id || 0;
-    const pendingPayoutsClubsCount = pendingWithdrawalClubsRaw.length;
-
-    // 6-bucket series helper across [startDate, endDate]
-    const bucketCount = 6;
-    const spanMs = Math.max(24 * 60 * 60 * 1000, endDate.getTime() - startDate.getTime());
-    const bucketStepMs = spanMs / bucketCount;
-    const formatShortBucketDate = (d: Date) =>
-      d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-    const revenueSplitSeries = Array.from({ length: bucketCount }).map((_, idx) => {
-      const bStart = new Date(startDate.getTime() + idx * bucketStepMs);
-      const bEnd = new Date(startDate.getTime() + (idx + 1) * bucketStepMs);
-      const gmv = paidRegsCurrent
-        .filter((r) => {
-          const d = new Date(r.registeredAt).getTime();
-          return d >= bStart.getTime() && d < bEnd.getTime();
-        })
-        .reduce((acc, r) => acc + (r.tournament?.entryFee || 0), 0);
-      const commission = Math.round(gmv * 0.1);
-      const mrrSlice = Math.round(subscriptionMrr / bucketCount);
-      return {
-        label: formatShortBucketDate(bEnd),
-        gmv,
-        commission,
-        mrr: mrrSlice,
-      };
-    });
-
-    // Payment Conversion Funnel
-    const regStatusMap = new Map<string, number>();
-    regStatusGroups.forEach((g) => regStatusMap.set(g.status, g._count.id));
-    const paymentStatusMap = new Map<string, number>();
-    paymentStatusGroups.forEach((g) =>
-      paymentStatusMap.set(g.paymentStatus, g._count.id),
-    );
-    const approvedRegsCount = regStatusMap.get('APPROVED') || 0;
-    const waitlistedRegsCount = regStatusMap.get('WAITLISTED') || 0;
-    const disqualifiedRegsCount = regStatusMap.get('DISQUALIFIED') || 0;
-    const rejectedRegsCount = regStatusMap.get('REJECTED') || 0;
-    const paidRegsCount = paymentStatusMap.get(PaymentStatus.PAID) || 0;
-    const unpaidRegsCount = paymentStatusMap.get(PaymentStatus.UNPAID) || 0;
-    const refundedRegsCount = paymentStatusMap.get(PaymentStatus.REFUNDED) || 0;
-    const paymentConversionRate =
-      totalRegistrationsCount > 0
-        ? Math.round((paidRegsCount / totalRegistrationsCount) * 100)
-        : 0;
-
-    // Top Organizers, Fill Rate, Format + Tee Type Popularity, Unpaid/Refunded Values & Flagged Events
-    const clubMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        logo: string | null;
-        tournamentsCount: number;
-        totalRegistrations: number;
-        totalRevenue: number;
-        fillRates: number[];
-        lastEventDate: Date | null;
-      }
-    >();
-    const formatTeeMap = new Map<
-      string,
-      {
-        format: string;
-        label: string;
-        teeTimeTurnout: number;
-        shotgunTurnout: number;
-        teeTimeRevenue: number;
-        shotgunRevenue: number;
-        tournaments: number;
-        registrations: number;
-      }
-    >();
+    {
+      format: string;
+      label: string;
+      teeTimeTurnout: number;
+      shotgunTurnout: number;
+      teeTimeRevenue: number;
+      shotgunRevenue: number;
+      tournaments: number;
+      registrations: number;
+    }
+    > ();
     const formatLabels: Record<string, string> = {
       STROKE_PLAY: 'Stroke Play',
       STABLEFORD: 'Stableford',
@@ -1583,6 +1658,9 @@ export class SuperAdminDashboardService {
     }> = [];
 
     for (const t of tournamentsMetricsRaw) {
+      const regCount = t._count?.registrations || 0;
+      const paidCount = t.registrations?.length || 0;
+      const rev = paidCount * (t.entryFee || 0);
       const regs = t.registrations || [];
       const regCount = t._count?.registrations || regs.length;
       const paidCount = regs.filter((r) => r.paymentStatus === PaymentStatus.PAID).length;
@@ -1603,6 +1681,7 @@ export class SuperAdminDashboardService {
         t.maxPlayers && t.maxPlayers > 0
           ? Math.min(100, Math.round((regCount / t.maxPlayers) * 100))
           : null;
+      if (fillPct !== null) allFillRates.push(fillPct);
       if (fillPct !== null) {
         allFillRates.push(fillPct);
         fillRateEventsRaw.push({
@@ -1669,79 +1748,93 @@ export class SuperAdminDashboardService {
         clubMap.set(t.club.id, entry);
       }
 
+      // Aggregate by Format
       // Aggregate by Format & Tee Type
       const fmtKey = t.format || 'STROKE_PLAY';
-      const fmtEntry = formatTeeMap.get(fmtKey) || {
-        format: fmtKey,
-        label: formatLabels[fmtKey] || fmtKey,
-        teeTimeTurnout: 0,
-        shotgunTurnout: 0,
-        teeTimeRevenue: 0,
-        shotgunRevenue: 0,
-        tournaments: 0,
-        registrations: 0,
-      };
-      fmtEntry.tournaments += 1;
-      fmtEntry.registrations += regCount;
-      const isShotgun = (t.startType || '').toUpperCase().includes('SHOTGUN');
-      if (isShotgun) {
-        fmtEntry.shotgunTurnout += regCount;
-        fmtEntry.shotgunRevenue += rev;
-      } else {
-        fmtEntry.teeTimeTurnout += regCount;
-        fmtEntry.teeTimeRevenue += rev;
-      }
+      const fmtEntry = formatCountsMap.get(fmtKey) || {
+        const fmtEntry = formatTeeMap.get(fmtKey) || {
+          format: fmtKey,
+          label: formatLabels[fmtKey] || fmtKey,
+          teeTimeTurnout: 0,
+          shotgunTurnout: 0,
+          teeTimeRevenue: 0,
+          shotgunRevenue: 0,
+          tournaments: 0,
+          registrations: 0,
+        };
+        fmtEntry.tournaments += 1;
+        fmtEntry.registrations += regCount;
+        formatCountsMap.set(fmtKey, fmtEntry);
+        const isShotgun = (t.startType || '').toUpperCase().includes('SHOTGUN');
+        if(isShotgun) {
+          fmtEntry.shotgunTurnout += regCount;
+          fmtEntry.shotgunRevenue += rev;
+        } else {
+          fmtEntry.teeTimeTurnout += regCount;
+          fmtEntry.teeTimeRevenue += rev;
+        }
       formatTeeMap.set(fmtKey, fmtEntry);
-    }
+      }
 
-    const topOrganizers = Array.from(clubMap.values())
-      .map((c) => {
-        const avgClubFill =
-          c.fillRates.length > 0
-            ? Math.round(
-              c.fillRates.reduce((a, b) => a + b, 0) / c.fillRates.length,
-            )
-            : 0;
-        const daysSinceLast = c.lastEventDate
-          ? Math.max(
-              0,
-              Math.round(
-                (now.getTime() - c.lastEventDate.getTime()) / (24 * 60 * 60 * 1000),
-              ),
-            )
-          : 999;
-        const health: 'HEALTHY' | 'AT_RISK' | 'INACTIVE' =
-          c.tournamentsCount === 0 || daysSinceLast > 60
-            ? 'INACTIVE'
-            : avgClubFill < 55 || daysSinceLast > 25
-              ? 'AT_RISK'
-              : 'HEALTHY';
-        const lastEventLabel =
-          daysSinceLast === 999
-            ? 'No events'
-            : daysSinceLast === 0
-              ? 'Today'
-              : daysSinceLast === 1
-                ? '1 day ago'
-                : `${daysSinceLast} days ago`;
-        return {
+      const topOrganizers = Array.from(clubMap.values())
+        .map((c) => ({
           id: c.id,
           name: c.name,
           logo: c.logo,
           tournamentsCount: c.tournamentsCount,
           totalRegistrations: c.totalRegistrations,
           totalRevenue: c.totalRevenue,
-          avgFillRate: avgClubFill,
-          lastEventDaysAgo: daysSinceLast,
-          lastEventLabel,
-          health,
-        };
-      })
+          avgFillRate:
+      .map((c) => {
+            const avgClubFill =
+              c.fillRates.length > 0
+                ? Math.round(
+                  c.fillRates.reduce((a, b) => a + b, 0) / c.fillRates.length,
+                )
+                : 0,
+          }))
+            : 0;
+      const daysSinceLast = c.lastEventDate
+        ? Math.max(
+          0,
+          Math.round(
+            (now.getTime() - c.lastEventDate.getTime()) / (24 * 60 * 60 * 1000),
+          ),
+        )
+        : 999;
+      const health: 'HEALTHY' | 'AT_RISK' | 'INACTIVE' =
+        c.tournamentsCount === 0 || daysSinceLast > 60
+          ? 'INACTIVE'
+          : avgClubFill < 55 || daysSinceLast > 25
+            ? 'AT_RISK'
+            : 'HEALTHY';
+      const lastEventLabel =
+        daysSinceLast === 999
+          ? 'No events'
+          : daysSinceLast === 0
+            ? 'Today'
+            : daysSinceLast === 1
+              ? '1 day ago'
+              : `${daysSinceLast} days ago`;
+      return {
+        id: c.id,
+        name: c.name,
+        logo: c.logo,
+        tournamentsCount: c.tournamentsCount,
+        totalRegistrations: c.totalRegistrations,
+        totalRevenue: c.totalRevenue,
+        avgFillRate: avgClubFill,
+        lastEventDaysAgo: daysSinceLast,
+        lastEventLabel,
+        health,
+      };
+    })
       .sort(
-        (a, b) =>
-          b.totalRevenue - a.totalRevenue ||
-          b.totalRegistrations - a.totalRegistrations,
-      )
+      (a, b) =>
+        b.totalRevenue - a.totalRevenue ||
+        b.totalRegistrations - a.totalRegistrations,
+    )
+      .slice(0, 5);
       .slice(0, 8);
 
     const fillRateEvents = fillRateEventsRaw
@@ -1753,35 +1846,40 @@ export class SuperAdminDashboardService {
 
     const avgFillRate =
       allFillRates.length > 0
-        ? Number(
+        ? Math.round(
+          allFillRates.reduce((a, b) => a + b, 0) / allFillRates.length,
+        )
+          ? Number(
             (
               allFillRates.reduce((a, b) => a + b, 0) / allFillRates.length
             ).toFixed(1),
           )
-        : 0;
+          : 0;
     const cancellationRate =
       totalTournamentsCount > 0
-        ? Number(
+        ? Math.round((cancelledTournamentsCount / totalTournamentsCount) * 100)
+          ? Number(
             ((cancelledTournamentsCount / totalTournamentsCount) * 100).toFixed(1),
           )
-        : 0;
+          : 0;
+    const formatBreakdown = Array.from(formatCountsMap.values()).sort(
     const withdrawalRate =
       totalRegistrationsCount > 0
         ? Number(
-            (((rejectedRegsCount + refundedRegsCount) / totalRegistrationsCount) * 100).toFixed(1),
-          )
+          (((rejectedRegsCount + refundedRegsCount) / totalRegistrationsCount) * 100).toFixed(1),
+        )
         : 0;
     const disqualificationRate =
       totalRegistrationsCount > 0
         ? Number(
-            ((disqualifiedRegsCount / totalRegistrationsCount) * 100).toFixed(1),
-          )
+          ((disqualifiedRegsCount / totalRegistrationsCount) * 100).toFixed(1),
+        )
         : 0;
     const noShowRate =
       totalRegistrationsCount > 0
         ? Number(
-            ((Math.max(0, approvedRegsCount - paidRegsCount) / totalRegistrationsCount) * 20).toFixed(1),
-          )
+          ((Math.max(0, approvedRegsCount - paidRegsCount) / totalRegistrationsCount) * 20).toFixed(1),
+        )
         : 0;
 
     // Average report resolve time (days)
@@ -1789,19 +1887,19 @@ export class SuperAdminDashboardService {
     const avgResolveDays =
       resolvedReports.length > 0
         ? Number(
-            (
-              resolvedReports.reduce(
-                (acc, r) =>
-                  acc +
-                  Math.max(
-                    0,
-                    (new Date(r.resolvedAt!).getTime() - new Date(r.createdAt).getTime()) /
-                      (24 * 60 * 60 * 1000),
-                  ),
-                0,
-              ) / resolvedReports.length
-            ).toFixed(1),
-          )
+          (
+            resolvedReports.reduce(
+              (acc, r) =>
+                acc +
+                Math.max(
+                  0,
+                  (new Date(r.resolvedAt!).getTime() - new Date(r.createdAt).getTime()) /
+                  (24 * 60 * 60 * 1000),
+                ),
+              0,
+            ) / resolvedReports.length
+          ).toFixed(1),
+        )
         : 0;
 
     // Live Scoring Adoption (unique player-group rounds with markerId/CONFIRMED vs manual)
@@ -1844,8 +1942,14 @@ export class SuperAdminDashboardService {
       (a, b) => b.registrations - a.registrations,
     );
 
+    // WHS Handicap Distribution (Categories 1-4)
     // WHS Handicap Distribution (5 UX Pilot categories)
     const hcpBuckets = [
+      { label: 'Cat 1 (≤ 5.0)', count: 0, color: '#009A60' },
+      { label: 'Cat 2 (5.1 – 12.0)', count: 0, color: '#10B981' },
+      { label: 'Cat 3 (12.1 – 20.0)', count: 0, color: '#3B82F6' },
+      { label: 'Cat 4 (> 20.0)', count: 0, color: '#F59E0B' },
+      { label: 'Unassigned', count: 0, color: '#94A3B8' },
       { label: 'Pro / Scratch', count: 0, color: '#0F172A' },
       { label: 'Cat 1 (≤ 5)', count: 0, color: '#009A60' },
       { label: 'Cat 2 (≤ 12)', count: 0, color: '#47BA83' },
@@ -1853,168 +1957,172 @@ export class SuperAdminDashboardService {
       { label: 'Cat 4 (> 20)', count: 0, color: '#CBD5E1' },
     ];
     for (const p of playerHandicapsRaw) {
-      if (p.handicap === null || p.handicap === undefined || p.handicap > 20) {
-        hcpBuckets[4].count++;
-      } else if (p.handicap <= 0) {
-        hcpBuckets[0].count++;
-      } else if (p.handicap <= 5) {
-        hcpBuckets[1].count++;
-      } else if (p.handicap <= 12) {
-        hcpBuckets[2].count++;
-      } else {
-        hcpBuckets[3].count++;
+      if (p.handicap === null || p.handicap === undefined) {
+        if (p.handicap === null || p.handicap === undefined || p.handicap > 20) {
+          hcpBuckets[4].count++;
+        } else if (p.handicap <= 0) {
+          hcpBuckets[0].count++;
+        } else if (p.handicap <= 5) {
+          hcpBuckets[0].count++;
+          hcpBuckets[1].count++;
+        } else if (p.handicap <= 12) {
+          hcpBuckets[1].count++;
+        } else if (p.handicap <= 20) {
+          hcpBuckets[2].count++;
+        } else {
+          hcpBuckets[3].count++;
+        }
       }
-    }
-    const hcpTotal = playerHandicapsRaw.length || 1;
-    const handicapDistribution = hcpBuckets.map((b) => ({
-      ...b,
-      percentage: Math.round((b.count / hcpTotal) * 100),
-    }));
+      const hcpTotal = playerHandicapsRaw.length || 1;
+      const handicapDistribution = hcpBuckets.map((b) => ({
+        ...b,
+        percentage: Math.round((b.count / hcpTotal) * 100),
+      }));
 
-    // Trust, Safety & Operations 6-bucket combo series
-    const safetySeries = Array.from({ length: bucketCount }).map((_, idx) => {
-      const bStart = new Date(startDate.getTime() + idx * bucketStepMs).getTime();
-      const bEnd = new Date(startDate.getTime() + (idx + 1) * bucketStepMs).getTime();
-      const cancelledEvents = tournamentsMetricsRaw.filter(
-        (t) =>
-          t.status === 'CANCELLED' &&
-          t.updatedAt &&
-          new Date(t.updatedAt).getTime() >= bStart &&
-          new Date(t.updatedAt).getTime() < bEnd,
-      ).length;
-      let withdrawals = 0;
-      let noShows = 0;
-      for (const t of tournamentsMetricsRaw) {
-        for (const r of t.registrations || []) {
-          const ts = new Date(r.registeredAt).getTime();
-          if (ts >= bStart && ts < bEnd) {
-            if (r.status === 'REJECTED' || r.paymentStatus === PaymentStatus.REFUNDED) {
-              withdrawals++;
-            } else if (r.status === 'DISQUALIFIED') {
-              noShows++;
+      // Trust, Safety & Operations 6-bucket combo series
+      const safetySeries = Array.from({ length: bucketCount }).map((_, idx) => {
+        const bStart = new Date(startDate.getTime() + idx * bucketStepMs).getTime();
+        const bEnd = new Date(startDate.getTime() + (idx + 1) * bucketStepMs).getTime();
+        const cancelledEvents = tournamentsMetricsRaw.filter(
+          (t) =>
+            t.status === 'CANCELLED' &&
+            t.updatedAt &&
+            new Date(t.updatedAt).getTime() >= bStart &&
+            new Date(t.updatedAt).getTime() < bEnd,
+        ).length;
+        let withdrawals = 0;
+        let noShows = 0;
+        for (const t of tournamentsMetricsRaw) {
+          for (const r of t.registrations || []) {
+            const ts = new Date(r.registeredAt).getTime();
+            if (ts >= bStart && ts < bEnd) {
+              if (r.status === 'REJECTED' || r.paymentStatus === PaymentStatus.REFUNDED) {
+                withdrawals++;
+              } else if (r.status === 'DISQUALIFIED') {
+                noShows++;
+              }
             }
           }
         }
-      }
-      const openReports = allReportsRaw.filter(
-        (rep) =>
-          new Date(rep.createdAt).getTime() >= bStart &&
-          new Date(rep.createdAt).getTime() < bEnd,
-      ).length;
+        const openReports = allReportsRaw.filter(
+          (rep) =>
+            new Date(rep.createdAt).getTime() >= bStart &&
+            new Date(rep.createdAt).getTime() < bEnd,
+        ).length;
+        return {
+          label: formatShortBucketDate(new Date(bEnd)),
+          cancelledEvents,
+          withdrawals,
+          noShows,
+          openReports,
+        };
+      });
+
+      const flaggedEvents = flaggedEventsRaw
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map(({ id, name, detail, severity }) => ({ id, name, detail, severity }));
+
+      const approvedToPaidLeakPct =
+        approvedRegsCount > 0
+          ? Math.max(0, Math.round(((approvedRegsCount - paidRegsCount) / approvedRegsCount) * 100))
+          : 0;
+
       return {
-        label: formatShortBucketDate(new Date(bEnd)),
-        cancelledEvents,
-        withdrawals,
-        noShows,
-        openReports,
+        period: {
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          days: periodDays,
+        },
+        kpis: {
+          totalTournaments: totalTournamentsCount,
+          tournamentsGrowth,
+          totalPlayers: totalPlayersCount,
+          playersGrowth,
+          totalRegistrations: totalRegistrationsCount,
+          registrationsGrowth,
+          totalRevenue: currentTotalRevenue,
+          revenueGrowth,
+        },
+        registrationsOverTime,
+        registrationsBySource: {
+          total: totalRegistrationsCount,
+          sources: registrationsBySource,
+        },
+        demographics: {
+          gender: genderBreakdown,
+          ageGroups,
+        },
+        topTournaments: topPerformingTournaments,
+        revenueOverview: {
+          totalRevenue: currentTotalRevenue,
+          growth: revenueGrowth,
+          monthly: revenueMonthly,
+        },
+        engagement: {
+          avgRegistrationsPerTournament: avgRegsPerTourn,
+          playerRetentionRate: retentionRate,
+          repeatPlayers: repeatCount,
+          avgRating: '4.6/5',
+          supportTickets: openPlayerReportsCount,
+          emailOpenRate: 56,
+        },
+        platformFinance: {
+          grossEntryFees: currentTotalRevenue,
+          platformCommission,
+          takeRate: 10,
+          subscriptionMrr,
+          activeSubscriptionsCount: activeSubscriptions.length,
+          organizerPlansCount,
+          playerPlansCount,
+          pendingPayoutsAmount,
+          pendingPayoutsCount,
+          pendingPayoutsClubsCount,
+        },
+        revenueSplitSeries,
+        paymentFunnel: {
+          registered: totalRegistrationsCount,
+          approved: approvedRegsCount,
+          paid: paidRegsCount,
+          unpaid: unpaidRegsCount,
+          unpaidApprovedCount,
+          unpaidValue,
+          refunded: refundedRegsCount,
+          refundedValue,
+          waitlisted: waitlistedRegsCount,
+          disqualified: disqualifiedRegsCount,
+          conversionRate: paymentConversionRate,
+          approvedToPaidLeakPct,
+        },
+        topOrganizers,
+        fillRateEvents,
+        fullEventsWithWaitlistCount,
+        operationsHealth: {
+          avgFillRate,
+          waitlistedTotal: waitlistedRegsCount,
+          cancelledTournaments: cancelledTournamentsCount,
+          cancellationRate,
+          withdrawalRate,
+          noShowRate,
+          disqualificationRate,
+          openPlayerReports: openPlayerReportsCount,
+          totalPlayerReports: totalPlayerReportsCount,
+          avgResolveDays,
+        },
+        handicapDistribution,
+        formatBreakdown,
+        formatTeePopularity,
+        liveScoring: {
+          adoptionRate: liveScoringRate,
+          liveRounds,
+          manualRounds,
+        },
+        safetySeries,
+        flaggedEvents,
+        filterOptions: {
+          clubs: clubsList,
+          tournaments: tournamentsList,
+        },
       };
-    });
-
-    const flaggedEvents = flaggedEventsRaw
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map(({ id, name, detail, severity }) => ({ id, name, detail, severity }));
-
-    const approvedToPaidLeakPct =
-      approvedRegsCount > 0
-        ? Math.max(0, Math.round(((approvedRegsCount - paidRegsCount) / approvedRegsCount) * 100))
-        : 0;
-
-    return {
-      period: {
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        days: periodDays,
-      },
-      kpis: {
-        totalTournaments: totalTournamentsCount,
-        tournamentsGrowth,
-        totalPlayers: totalPlayersCount,
-        playersGrowth,
-        totalRegistrations: totalRegistrationsCount,
-        registrationsGrowth,
-        totalRevenue: currentTotalRevenue,
-        revenueGrowth,
-      },
-      registrationsOverTime,
-      registrationsBySource: {
-        total: totalRegistrationsCount,
-        sources: registrationsBySource,
-      },
-      demographics: {
-        gender: genderBreakdown,
-        ageGroups,
-      },
-      topTournaments: topPerformingTournaments,
-      revenueOverview: {
-        totalRevenue: currentTotalRevenue,
-        growth: revenueGrowth,
-        monthly: revenueMonthly,
-      },
-      engagement: {
-        avgRegistrationsPerTournament: avgRegsPerTourn,
-        playerRetentionRate: retentionRate,
-        repeatPlayers: repeatCount,
-        avgRating: '4.6/5',
-        supportTickets: openPlayerReportsCount,
-        emailOpenRate: 56,
-      },
-      platformFinance: {
-        grossEntryFees: currentTotalRevenue,
-        platformCommission,
-        takeRate: 10,
-        subscriptionMrr,
-        activeSubscriptionsCount: activeSubscriptions.length,
-        organizerPlansCount,
-        playerPlansCount,
-        pendingPayoutsAmount,
-        pendingPayoutsCount,
-        pendingPayoutsClubsCount,
-      },
-      revenueSplitSeries,
-      paymentFunnel: {
-        registered: totalRegistrationsCount,
-        approved: approvedRegsCount,
-        paid: paidRegsCount,
-        unpaid: unpaidRegsCount,
-        unpaidApprovedCount,
-        unpaidValue,
-        refunded: refundedRegsCount,
-        refundedValue,
-        waitlisted: waitlistedRegsCount,
-        disqualified: disqualifiedRegsCount,
-        conversionRate: paymentConversionRate,
-        approvedToPaidLeakPct,
-      },
-      topOrganizers,
-      fillRateEvents,
-      fullEventsWithWaitlistCount,
-      operationsHealth: {
-        avgFillRate,
-        waitlistedTotal: waitlistedRegsCount,
-        cancelledTournaments: cancelledTournamentsCount,
-        cancellationRate,
-        withdrawalRate,
-        noShowRate,
-        disqualificationRate,
-        openPlayerReports: openPlayerReportsCount,
-        totalPlayerReports: totalPlayerReportsCount,
-        avgResolveDays,
-      },
-      handicapDistribution,
-      formatBreakdown,
-      formatTeePopularity,
-      liveScoring: {
-        adoptionRate: liveScoringRate,
-        liveRounds,
-        manualRounds,
-      },
-      safetySeries,
-      flaggedEvents,
-      filterOptions: {
-        clubs: clubsList,
-        tournaments: tournamentsList,
-      },
-    };
+    }
   }
-}
