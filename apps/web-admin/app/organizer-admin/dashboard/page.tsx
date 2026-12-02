@@ -675,38 +675,39 @@ export default function OrganizerAdminDashboard() {
               <LinkIcon className="w-4 h-4 text-[#009A60]" />
               <span>Copy Tournament Link</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = moreDropdownTournament.id;
-                setMoreDropdownAnchorEl(null);
-                setMoreDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?action=cancel`);
-              }}
-              className={cn(
-                "w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors flex items-center gap-3 cursor-pointer",
-                moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED"
-                  ? "text-[#94A3B8] cursor-not-allowed"
-                  : "text-rose-600 hover:bg-rose-50"
+            {(moreDropdownTournament._count?.registrations ?? 0) === 0 &&
+              moreDropdownTournament.status !== "COMPLETED" &&
+              moreDropdownTournament.status !== "CANCELLED" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = moreDropdownTournament.id;
+                    setMoreDropdownAnchorEl(null);
+                    setMoreDropdownTournament(null);
+                    router.push(`/organizer-admin/tournaments/${id}?action=cancel`);
+                  }}
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
+                >
+                  <Ban className="w-4 h-4 text-rose-500" />
+                  <span>Cancel Tournament</span>
+                </button>
               )}
-              disabled={moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED"}
-            >
-              <Ban className={cn("w-4 h-4", moreDropdownTournament.status === "COMPLETED" || moreDropdownTournament.status === "CANCELLED" ? "text-[#94A3B8]" : "text-rose-500")} />
-              <span>{moreDropdownTournament.status === "CANCELLED" ? "Cancelled" : "Cancel Tournament"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const id = moreDropdownTournament.id;
-                setMoreDropdownAnchorEl(null);
-                setMoreDropdownTournament(null);
-                router.push(`/organizer-admin/tournaments/${id}?action=delete`);
-              }}
-              className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4 text-rose-500" />
-              <span>Delete Tournament</span>
-            </button>
+            {(moreDropdownTournament.status === "CANCELLED" ||
+              (moreDropdownTournament._count?.registrations ?? 0) === 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = moreDropdownTournament.id;
+                    setMoreDropdownAnchorEl(null);
+                    setMoreDropdownTournament(null);
+                    router.push(`/organizer-admin/tournaments/${id}?action=delete`);
+                  }}
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4 text-rose-500" />
+                  <span>Delete Tournament</span>
+                </button>
+              )}
           </>
         ) : null}
       </FloatingMenu>

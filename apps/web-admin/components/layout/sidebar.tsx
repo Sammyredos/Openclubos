@@ -17,6 +17,8 @@ import {
   ChartBarIcon as BarChart3,
   DocumentTextIcon as FileText,
   ShieldCheckIcon as ShieldCheck,
+  ShieldExclamationIcon as ShieldExclamation,
+  RectangleStackIcon as Layers,
   BellIcon as Bell,
   ChevronDownIcon as ChevronDown,
   DevicePhoneMobileIcon as Smartphone,
@@ -66,9 +68,14 @@ function SubItemsAccordion({
     >
       <div ref={contentRef} className="flex flex-col mt-1 ml-6 pl-3 border-l border-slate-200/80 gap-1 pb-1">
         {subItems.map((subItem) => {
+          const isPlayerReportsRoute =
+            pathname === "/super-admin/users/players/reports" ||
+            pathname.startsWith("/super-admin/users/players/reports/");
           const isSubActive =
             pathname === subItem.href ||
-            (subItem.href !== "/super-admin/users" && pathname.startsWith(`${subItem.href}/`));
+            (subItem.href !== "/super-admin/users" &&
+              !(subItem.href === "/super-admin/users/players" && isPlayerReportsRoute) &&
+              pathname.startsWith(`${subItem.href}/`));
 
           return (
             <Link
@@ -94,38 +101,58 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
   {
     items: [
       { name: "Overview", href: "/super-admin/dashboard", icon: Home },
+    ],
+  },
+  {
+    title: "COMPETITIONS",
+    items: [
+      { name: "Tournaments", href: "/super-admin/tournaments", icon: Trophy },
+      { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
+      { name: "Golf Courses", href: "/super-admin/golf-courses", icon: Flag },
+    ],
+  },
+  {
+    title: "PEOPLE & SAFETY",
+    items: [
       {
         name: "Users",
         href: "/super-admin/users",
         icon: User,
         subItems: [
           { name: "Players", href: "/super-admin/users/players" },
-          { name: "Player Reports", href: "/super-admin/users/players/reports" },
           { name: "Organizers", href: "/super-admin/users/organizers" },
         ],
       },
-      { name: "Golf Courses", href: "/super-admin/golf-courses", icon: Flag },
+      { name: "Player Reports", href: "/super-admin/users/players/reports", icon: ShieldExclamation },
+    ],
+  },
+  {
+    title: "REVENUE & BILLING",
+    items: [
+      {
+        name: "Payments",
+        href: "/super-admin/payments",
+        icon: CreditCard,
+        subItems: [
+          { name: "All Transactions", href: "/super-admin/payments/transactions" },
+          { name: "Payouts", href: "/super-admin/payments/withdrawals" },
+        ],
+      },
       {
         name: "Subscriptions",
         href: "/super-admin/subscriptions",
-        icon: CreditCard,
+        icon: Layers,
         subItems: [
           { name: "Plans", href: "/super-admin/subscriptions/plans" },
           { name: "Organizers", href: "/super-admin/subscriptions/organizers" },
           { name: "Players", href: "/super-admin/subscriptions/players" },
         ],
       },
-      { name: "Tournaments", href: "/super-admin/tournaments", icon: Trophy },
-      { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
-      {
-        name: "Payments",
-        href: "/super-admin/payments",
-        icon: CreditCard,
-        subItems: [
-          { name: "Payouts", href: "/super-admin/payments/withdrawals" },
-          { name: "All Transactions", href: "/super-admin/payments/transactions" },
-        ],
-      },
+    ],
+  },
+  {
+    title: "INSIGHTS & ALERTS",
+    items: [
       { name: "Analytics", href: "/super-admin/analytics", icon: PieChart },
       { name: "Notifications", href: "/super-admin/notifications", icon: Bell },
     ],
@@ -144,9 +171,26 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
   {
     items: [
       { name: "Overview", href: "/organizer-admin/dashboard", icon: Home },
-      { name: "Users", href: "/organizer-admin/users", icon: User },
+    ],
+  },
+  {
+    title: "COMPETITIONS",
+    items: [
       { name: "Tournaments", href: "/organizer-admin/tournaments", icon: Trophy },
       { name: "Leaderboard", href: "/organizer-admin/leaderboard", icon: BarChart3 },
+      { name: "Handicaps", href: "/organizer-admin/handicaps", icon: ShieldCheck },
+    ],
+  },
+  {
+    title: "CLUB",
+    items: [
+      { name: "Users", href: "/organizer-admin/users", icon: User },
+      { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
+    ],
+  },
+  {
+    title: "FINANCE",
+    items: [
       {
         name: "Payments",
         href: "/organizer-admin/payments",
@@ -156,8 +200,11 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Payouts", href: "/organizer-admin/payments/withdrawals" },
         ],
       },
-      { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
-      { name: "Handicaps", href: "/organizer-admin/handicaps", icon: ShieldCheck },
+    ],
+  },
+  {
+    title: "ALERTS",
+    items: [
       { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
     ],
   },
@@ -234,14 +281,19 @@ function SidebarInner() {
   useEffect(() => {
     const newExpanded: Record<string, boolean> = {};
     const sections = user?.role === "SUPER_ADMIN" ? SUPER_ADMIN_SECTIONS : CLUB_ADMIN_SECTIONS;
+    const isPlayerReportsRoute =
+      pathname === "/super-admin/users/players/reports" ||
+      pathname.startsWith("/super-admin/users/players/reports/");
     sections.forEach((section) => {
       section.items.forEach((item) => {
-        if (
-          item.subItems &&
-          (pathname.startsWith(item.href) ||
-            (item.name === "Users" && pathname.startsWith("/super-admin/users")))
-        ) {
-          newExpanded[item.name] = true;
+        if (item.subItems) {
+          const matchesItem =
+            item.name === "Users"
+              ? pathname.startsWith("/super-admin/users") && !isPlayerReportsRoute
+              : pathname.startsWith(item.href);
+          if (matchesItem) {
+            newExpanded[item.name] = true;
+          }
         }
       });
     });
@@ -290,9 +342,9 @@ function SidebarInner() {
 
   return (
     <aside className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] sticky top-0 select-none z-30 justify-between hidden lg:flex">
-      {/* Brand Header */}
-      <div>
-        <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5]">
+      {/* Brand Header & Scrollable Nav */}
+      <div className="flex flex-col flex-1 min-h-0">
+        <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5] shrink-0">
           {user.role === "CLUB_ADMIN" || user.role === "MANAGER" ? (
             <div className="flex items-center gap-3 w-full min-w-0">
               <div className="h-10 w-10 rounded-xl flex items-center justify-center overflow-hidden border border-[#E1EFE5] shadow-xs bg-[#F5FAF6] shrink-0">
@@ -338,7 +390,7 @@ function SidebarInner() {
         </div>
 
         {/* Navigation Sections */}
-        <nav className="py-3 px-4 overflow-y-auto scrollbar-hide flex flex-col space-y-1">
+        <nav className="flex-1 py-3 px-4 overflow-y-auto scrollbar-hide flex flex-col space-y-1">
           {sections.map((section, sIndex) => (
             <div key={sIndex} className="flex flex-col">
               {section.title && (

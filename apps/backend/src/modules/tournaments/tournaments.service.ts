@@ -214,6 +214,7 @@ export class TournamentsService implements OnModuleInit {
     const existing = await this.prisma.tournament.findFirst({
       where: {
         name: { equals: formattedName, mode: 'insensitive' },
+        deletedAt: null,
       },
     });
 
@@ -362,8 +363,14 @@ export class TournamentsService implements OnModuleInit {
     search?: string;
     publicOnly?: boolean;
     viewerUserId?: string;
+    includeDeleted?: 'true' | 'only';
   }) {
     const where: any = {};
+    if (query.includeDeleted === 'only') {
+      where.deletedAt = { not: null };
+    } else if (query.includeDeleted !== 'true') {
+      where.deletedAt = null;
+    }
     const andConditions: any[] = [];
     if (query.clubId) where.clubId = query.clubId;
     if (query.status) where.status = query.status;
@@ -444,6 +451,7 @@ export class TournamentsService implements OnModuleInit {
         visibility: true,
         lockedGroupingsDays: true,
         createdAt: true,
+        deletedAt: true,
         _count: {
           select: {
             registrations: {
@@ -468,15 +476,21 @@ export class TournamentsService implements OnModuleInit {
     take?: number;
     publicOnly?: boolean;
     viewerUserId?: string;
+    includeDeleted?: 'true' | 'only';
   }) {
     const clubId = query.clubId ?? '';
     const status = query.status ?? '';
     const search = query.search ?? '';
     const skip = query.skip ?? '';
     const takeParam = query.take ?? '';
-    const cacheKey = `tournaments:list:${clubId}:${status}:${search}:${skip}:${takeParam}`;
+    const cacheKey = `tournaments:list:${clubId}:${status}:${search}:${skip}:${takeParam}:${query.includeDeleted ?? 'active'}`;
 
     const where: any = {};
+    if (query.includeDeleted === 'only') {
+      where.deletedAt = { not: null };
+    } else if (query.includeDeleted !== 'true') {
+      where.deletedAt = null;
+    }
     const andConditions: any[] = [];
     if (query.clubId) where.clubId = query.clubId;
     if (query.status) where.status = query.status;
@@ -541,6 +555,7 @@ export class TournamentsService implements OnModuleInit {
           maxPlayersPerGroup: true,
           autoGrouping: true,
           createdAt: true,
+          deletedAt: true,
           _count: {
             select: {
               registrations: {
@@ -573,6 +588,7 @@ export class TournamentsService implements OnModuleInit {
       // 1. Transition to COMPLETED
       await this.prisma.tournament.updateMany({
         where: {
+          deletedAt: null,
           status: 'ONGOING',
           endDate: { lt: now },
         },
@@ -582,6 +598,7 @@ export class TournamentsService implements OnModuleInit {
       // 2. Transition to ONGOING
       await this.prisma.tournament.updateMany({
         where: {
+          deletedAt: null,
           status: 'REGISTRATION_OPEN',
           startDate: { lte: now },
           OR: [{ endDate: { gte: now } }, { endDate: null }],
@@ -592,6 +609,7 @@ export class TournamentsService implements OnModuleInit {
       // 3. Transition to REGISTRATION_OPEN
       await this.prisma.tournament.updateMany({
         where: {
+          deletedAt: null,
           status: 'DRAFT',
           startDate: { gt: now },
         },
@@ -601,6 +619,7 @@ export class TournamentsService implements OnModuleInit {
       // 4. Send Emails for COMPLETED tournaments
       const completedToEmail = await this.prisma.tournament.findMany({
         where: {
+          deletedAt: null,
           status: 'COMPLETED',
           emailLogs: { none: { emailType: 'COMPLETED' } },
         },
@@ -613,6 +632,7 @@ export class TournamentsService implements OnModuleInit {
       // 5. Send Emails for ONGOING (STARTED) tournaments
       const startedToEmail = await this.prisma.tournament.findMany({
         where: {
+          deletedAt: null,
           status: 'ONGOING',
           emailLogs: { none: { emailType: 'STARTED' } },
         },
@@ -645,7 +665,7 @@ export class TournamentsService implements OnModuleInit {
         },
       });
 
-      if (!tournament) {
+      if (!tournament || tournament.deletedAt) {
         throw new NotFoundException('Tournament not found');
       }
 
@@ -764,7 +784,7 @@ export class TournamentsService implements OnModuleInit {
       data.tvSponsorSettings = dto.tvSponsorSettings;
 
     const existing = await this.prisma.tournament.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Tournament not found');
     }
 
@@ -807,6 +827,28 @@ export class TournamentsService implements OnModuleInit {
       );
     }
 
+    // Organizers can only cancel a tournament if it has 0 registered players and is not already completed/cancelled
+    let isAllowedOrganizerCancel = false;
+    if (!isSuperAdmin && dto.status === TournamentStatus.CANCELLED) {
+      if (
+        existing.status === TournamentStatus.COMPLETED ||
+        existing.status === TournamentStatus.CANCELLED
+      ) {
+        throw new ForbiddenException(
+          'Completed or already cancelled tournaments cannot be cancelled.',
+        );
+      }
+      const totalRegistrations = await this.prisma.registration.count({
+        where: { tournamentId: id },
+      });
+      if (totalRegistrations > 0) {
+        throw new ForbiddenException(
+          'Tournaments with registered players can only be cancelled by a Super Administrator.',
+        );
+      }
+      isAllowedOrganizerCancel = true;
+    }
+
     // Organizers cannot unlock a day once it has been locked
     if (!isSuperAdmin && dto.lockedGroupingsDays !== undefined) {
       const existingLocked = Array.isArray(existing.lockedGroupingsDays)
@@ -841,6 +883,7 @@ export class TournamentsService implements OnModuleInit {
         'lockedGroupingsDays',
         'sponsors',
         'tvSponsorSettings',
+        ...(isAllowedOrganizerCancel ? ['status'] : []),
       ]);
       for (const key of Object.keys(data)) {
         if (!allowedKeys.has(key)) {
@@ -882,6 +925,7 @@ export class TournamentsService implements OnModuleInit {
       const duplicate = await this.prisma.tournament.findFirst({
         where: {
           name: { equals: dto.name.trim(), mode: 'insensitive' },
+          deletedAt: null,
           id: { not: id },
         },
       });
@@ -1074,24 +1118,81 @@ export class TournamentsService implements OnModuleInit {
 
   async remove(id: string, actor?: TournamentActor) {
     this.assertManageRole(actor);
-    if (actor?.role !== UserRole.SUPER_ADMIN) {
-      throw new ForbiddenException(
-        'Only Super Administrators can permanently delete a tournament. Organizers may cancel a tournament instead.',
-      );
-    }
-    // Check tournament exists first
+    // Check tournament exists and is not already soft-deleted
     const tournament = await this.prisma.tournament.findUnique({
       where: { id },
     });
-    if (!tournament) {
+    if (!tournament || tournament.deletedAt) {
       throw new NotFoundException('Tournament not found');
     }
     this.assertTournamentTenantAccess(tournament.clubId, actor);
 
-    // Permanently delete all related records to avoid foreign key constraint violations,
-    // then delete the tournament itself (hard/permanent delete).
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      const isCancelled = tournament.status === TournamentStatus.CANCELLED;
+      if (!isCancelled) {
+        const totalRegistrations = await this.prisma.registration.count({
+          where: { tournamentId: id },
+        });
+        if (totalRegistrations > 0) {
+          throw new ForbiddenException(
+            'Organizers can only delete tournaments with 0 registered players or already Cancelled tournaments.',
+          );
+        }
+      }
+    }
+
+    // Soft delete: stamp deletedAt so all registrations, scores, and payment records stay intact
+    await this.prisma.tournament.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+
+    await this.cacheService.invalidatePattern('tournaments:*');
+    await this.cacheService.invalidatePattern(`tournament:${id}:*`);
+
+    return { id, deleted: true, softDeleted: true };
+  }
+
+  async restore(id: string, actor?: TournamentActor) {
+    this.assertManageRole(actor);
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can restore a deleted tournament.',
+      );
+    }
+    const tournament = await this.prisma.tournament.findFirst({
+      where: { id, deletedAt: { not: null } },
+    });
+    if (!tournament) {
+      throw new NotFoundException('Deleted tournament not found');
+    }
+
+    await this.prisma.tournament.update({
+      where: { id },
+      data: { deletedAt: null },
+    });
+
+    await this.cacheService.invalidatePattern('tournaments:*');
+    await this.cacheService.invalidatePattern(`tournament:${id}:*`);
+
+    return { id, restored: true };
+  }
+
+  async hardDelete(id: string, actor?: TournamentActor) {
+    this.assertManageRole(actor);
+    if (actor?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only Super Administrators can permanently erase a tournament.',
+      );
+    }
+    const tournament = await this.prisma.tournament.findFirst({
+      where: { id, deletedAt: { not: null } },
+    });
+    if (!tournament) {
+      throw new NotFoundException('Deleted tournament not found');
+    }
+
     await this.prisma.$transaction(async (tx) => {
-      // Delete scores linked to groups of this tournament
       const groups = await tx.group.findMany({
         where: { tournamentId: id },
         select: { id: true },
@@ -1099,22 +1200,20 @@ export class TournamentsService implements OnModuleInit {
       const groupIds = groups.map((g) => g.id);
       if (groupIds.length > 0) {
         await tx.score.deleteMany({ where: { groupId: { in: groupIds } } });
+        await tx.groupPlayer.deleteMany({
+          where: { groupId: { in: groupIds } },
+        });
       }
-
-      // Delete registrations
+      await tx.tournamentEmailLog.deleteMany({ where: { tournamentId: id } });
       await tx.registration.deleteMany({ where: { tournamentId: id } });
-
-      // Delete groups
       await tx.group.deleteMany({ where: { tournamentId: id } });
-
-      // Finally delete the tournament
       await tx.tournament.delete({ where: { id } });
     });
 
     await this.cacheService.invalidatePattern('tournaments:*');
     await this.cacheService.invalidatePattern(`tournament:${id}:*`);
 
-    return { id, deleted: true };
+    return { id, deleted: true, permanent: true };
   }
 
   /**
@@ -1130,6 +1229,7 @@ export class TournamentsService implements OnModuleInit {
 
       const upcomingTournaments = await this.prisma.tournament.findMany({
         where: {
+          deletedAt: null,
           startDate: {
             gte: now,
             lte: twentyFourHoursLater,
@@ -1676,7 +1776,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         },
       });
 
-      if (!tournament) {
+      if (!tournament || tournament.deletedAt) {
         throw new NotFoundException('Tournament not found');
       }
       this.assertTournamentTenantAccess(tournament.clubId, actor);

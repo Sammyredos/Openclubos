@@ -92,7 +92,7 @@ export class JobsProcessor extends WorkerHost {
 
           case 'RECONCILE_LEADERBOARDS': {
             const ongoingTournaments = await this.prisma.tournament.findMany({
-              where: { status: 'ONGOING' },
+              where: { deletedAt: null, status: 'ONGOING' },
               select: { id: true, name: true },
             });
             for (const tourney of ongoingTournaments) {

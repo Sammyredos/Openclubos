@@ -200,11 +200,21 @@ function validateStep(step: number, f: FormData, isMultiDay = false, originalSta
             : f.genderRestriction === "FEMALE_ONLY"
               ? ["FEMALE"]
               : ["MALE", "FEMALE"];
-        const hasAnyPositive = activeDivs.some((d) =>
-          activeGenders.some((g) => Number(f.divisionCutLines?.[`${d}:${g}`] || 0) > 0)
-        );
-        if (!hasAnyPositive) {
+        let totalDivisionAdvancing = 0;
+        for (const d of activeDivs) {
+          for (const g of activeGenders) {
+            const val = Math.floor(Number(f.divisionCutLines?.[`${d}:${g}`] || 0));
+            if (Number.isFinite(val) && val > 0) totalDivisionAdvancing += val;
+          }
+        }
+        if (totalDivisionAdvancing <= 0) {
           return "Enter at least one division cut-off position greater than 0.";
+        }
+        if (f.maxPlayers && Number(f.maxPlayers) > 0) {
+          const maxPlayersNum = Number(f.maxPlayers);
+          if (maxPlayersNum > 1 ? totalDivisionAdvancing >= maxPlayersNum : totalDivisionAdvancing > maxPlayersNum) {
+            return `Total players to advance across divisions (${totalDivisionAdvancing}) must be less than Max Total Players (${maxPlayersNum}).`;
+          }
         }
       } else if (f.cutMethod === "WITHIN_STROKES") {
         if (!f.strokesFromLead || Number(f.strokesFromLead) <= 0) {
@@ -638,12 +648,15 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           const loadedStatusUpper = String(t.status || "").toUpperCase();
           const loadedStartMs = t.startDate ? new Date(t.startDate).setHours(0, 0, 0, 0) : NaN;
           const todayStartMs = new Date().setHours(0, 0, 0, 0);
-          if (
+          const isLoadedStarted =
             loadedStatusUpper === "ONGOING" ||
             loadedStatusUpper === "IN_PROGRESS" ||
             loadedStatusUpper === "COMPLETED" ||
-            (!Number.isNaN(loadedStartMs) && loadedStartMs <= todayStartMs)
-          ) {
+            (loadedStatusUpper !== "DRAFT" &&
+              loadedStatusUpper !== "CANCELLED" &&
+              !Number.isNaN(loadedStartMs) &&
+              loadedStartMs < todayStartMs);
+          if (isLoadedStarted && !isSuperAdmin) {
             setStep(6);
           }
         })
@@ -672,10 +685,13 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
     if (statusUpper === "ONGOING" || statusUpper === "IN_PROGRESS" || statusUpper === "COMPLETED") {
       return true;
     }
+    if (statusUpper === "DRAFT" || statusUpper === "CANCELLED") {
+      return false;
+    }
     if (formData.startDate) {
       const startMs = new Date(formData.startDate).setHours(0, 0, 0, 0);
       const todayMs = new Date().setHours(0, 0, 0, 0);
-      if (!Number.isNaN(startMs) && startMs <= todayMs) return true;
+      if (!Number.isNaN(startMs) && startMs < todayMs) return true;
     }
     return false;
   }, [tournamentId, originalStatus, formData.startDate]);
@@ -834,6 +850,76 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
           },
         });
         return true;
+      }
+
+      if (
+        f.enableCut &&
+        f.cutMethod === "DIVISION" &&
+        f.maxPlayers &&
+        Number(f.maxPlayers) > 0
+      ) {
+        const selectedDivs = normalizeTournamentDivisions(f.divisions);
+        const activeDivs: string[] = [];
+        for (const d of selectedDivs) {
+          if (d === "Amateur" && f.splitAmateurCategories) {
+            activeDivs.push("Category 1", "Category 2", "Category 3", "Category 4");
+          } else {
+            activeDivs.push(d);
+          }
+        }
+        const activeGenders =
+          f.genderRestriction === "MALE_ONLY"
+            ? ["MALE"]
+            : f.genderRestriction === "FEMALE_ONLY"
+              ? ["FEMALE"]
+              : ["MALE", "FEMALE"];
+        let totalAdvancing = 0;
+        for (const d of activeDivs) {
+          for (const g of activeGenders) {
+            const val = Math.floor(Number(f.divisionCutLines?.[`${d}:${g}`] || 0));
+            if (Number.isFinite(val) && val > 0) totalAdvancing += val;
+          }
+        }
+        const maxPlayersNum = Number(f.maxPlayers);
+        const isExceeding =
+          totalAdvancing > 0 &&
+          (maxPlayersNum > 1 ? totalAdvancing >= maxPlayersNum : totalAdvancing > maxPlayersNum);
+        if (isExceeding) {
+          const suggestedMax = totalAdvancing + 1;
+          setRuleModal({
+            title: "Division Cut Exceeds Max Players",
+            subtitle: `Eligibility & Capacity · ${f.name.trim() || "Tournament Setup"}`,
+            iconType: "warning",
+            heading: "Total advancing players exceed tournament capacity",
+            description: (
+              <>
+                Your combined division cut lines advance{" "}
+                <strong className="font-semibold text-[#0F172A]">{totalAdvancing} players</strong>, which cannot equal or exceed your Max Total Players (
+                <strong className="font-semibold text-[#0F172A]">{maxPlayersNum}</strong>). Lower your division cut numbers or increase Max Total Players.
+              </>
+            ),
+            metrics: [
+              { label: "Total Advancing", value: String(totalAdvancing) },
+              { label: "Max Total Players", value: String(maxPlayersNum) },
+              { label: "Max Allowed Cut", value: String(Math.max(1, maxPlayersNum - 1)), highlight: true },
+            ],
+            contextNote: {
+              left: (
+                <>
+                  Required: <strong className="font-semibold text-[#0F172A]">Total advancing &lt; {maxPlayersNum}</strong>
+                </>
+              ),
+              right: "DIVISION CUT LIMIT",
+            },
+            cancelLabel: "Adjust Cut Lines",
+            actionLabel: `Set Max Players to ${suggestedMax}`,
+            onAction: () => {
+              set("maxPlayers", String(suggestedMax));
+              setRuleModal(null);
+            },
+          });
+          return true;
+        }
       }
 
       if (
@@ -1170,6 +1256,9 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
 
       basePayload.visibility = f.visibility;
       if (tournamentId) {
+        if (isSuperAdmin && f.clubId) {
+          basePayload.clubId = f.clubId;
+        }
         if (originalStatus === "DRAFT") {
           basePayload.publishImmediately = f.publishImmediately;
           basePayload.status = f.publishImmediately ? "REGISTRATION_OPEN" : "DRAFT";
@@ -1371,7 +1460,6 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                       options={organizers.map((o) => ({ value: o.id, label: o.name, image: o.logo || undefined }))}
                       placeholder="Select organizer..."
                       triggerClassName={cn(req(formData.clubId))}
-                      disabled={!!tournamentId}
                     />
                   </Field>
                 )}
@@ -2406,6 +2494,63 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
                                       </div>
                                     ))}
                                   </div>
+                                  {(() => {
+                                    let totalAdvancing = 0;
+                                    for (const d of activeDivs) {
+                                      for (const g of activeGenders) {
+                                        const val = Math.floor(
+                                          Number(formData.divisionCutLines?.[`${d.id}:${g.key}`] || 0)
+                                        );
+                                        if (Number.isFinite(val) && val > 0) totalAdvancing += val;
+                                      }
+                                    }
+                                    const maxPlayersNum =
+                                      formData.maxPlayers && Number(formData.maxPlayers) > 0
+                                        ? Number(formData.maxPlayers)
+                                        : null;
+                                    const exceedsMax =
+                                      maxPlayersNum !== null &&
+                                      totalAdvancing > 0 &&
+                                      (maxPlayersNum > 1
+                                        ? totalAdvancing >= maxPlayersNum
+                                        : totalAdvancing > maxPlayersNum);
+
+                                    return (
+                                      <div
+                                        className={cn(
+                                          "px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2",
+                                          exceedsMax
+                                            ? "bg-rose-50/70 border-rose-200"
+                                            : "bg-[#FAFCFB] border-[#E1EFE5]"
+                                        )}
+                                      >
+                                        <span className="text-[13px] font-semibold text-[#0F172A]">
+                                          Total Players to Advance
+                                        </span>
+                                        <div className="flex items-center gap-2">
+                                          <span
+                                            className={cn(
+                                              "text-[14px] font-semibold",
+                                              exceedsMax ? "text-rose-600" : "text-[#009A60]"
+                                            )}
+                                          >
+                                            {totalAdvancing} {totalAdvancing === 1 ? "player" : "players"}
+                                          </span>
+                                          {maxPlayersNum !== null && (
+                                            <span
+                                              className={cn(
+                                                "text-[12px] font-medium",
+                                                exceedsMax ? "text-rose-600" : "text-[#64748B]"
+                                              )}
+                                            >
+                                              / {maxPlayersNum} max
+                                              {exceedsMax ? " (exceeds limit)" : ""}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
 
                                 <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">

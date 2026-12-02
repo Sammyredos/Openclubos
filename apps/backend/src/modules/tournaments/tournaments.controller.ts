@@ -94,6 +94,7 @@ export class TournamentsController {
     @Query('clubId') clubId?: string,
     @Query('organizerId') organizerId?: string,
     @Query('status') status?: string,
+    @Query('includeDeleted') includeDeleted?: 'true' | 'only',
   ) {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
@@ -117,6 +118,7 @@ export class TournamentsController {
       status,
       publicOnly: isPlayer,
       viewerUserId: isPlayer ? (req.user?.id as string | undefined) : undefined,
+      includeDeleted: role === UserRole.SUPER_ADMIN ? includeDeleted : undefined,
     });
   }
 
@@ -129,6 +131,7 @@ export class TournamentsController {
     @Query('status') status?: string,
     @Query('skip') skip?: number,
     @Query('take') take?: number,
+    @Query('includeDeleted') includeDeleted?: 'true' | 'only',
   ) {
     const role = req.user?.role as UserRole | undefined;
     const userClubId = req.user?.clubId as string | undefined;
@@ -154,6 +157,7 @@ export class TournamentsController {
       take,
       publicOnly: isPlayer,
       viewerUserId: isPlayer ? (req.user?.id as string | undefined) : undefined,
+      includeDeleted: role === UserRole.SUPER_ADMIN ? includeDeleted : undefined,
     });
   }
 
@@ -284,6 +288,22 @@ export class TournamentsController {
   @AuditLog('Tournament', 'DELETE')
   async remove(@Request() req: any, @Param('id') id: string) {
     return this.tournamentsService.remove(id, req.user);
+  }
+
+  @Post(':id/restore')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @AuditLog('Tournament', 'RESTORE')
+  async restore(@Request() req: any, @Param('id') id: string) {
+    return this.tournamentsService.restore(id, req.user);
+  }
+
+  @Delete(':id/permanent')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @AuditLog('Tournament', 'HARD_DELETE')
+  async hardDelete(@Request() req: any, @Param('id') id: string) {
+    return this.tournamentsService.hardDelete(id, req.user);
   }
 
   @Post(':id/apply-cut')

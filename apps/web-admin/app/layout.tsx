@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
+import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import Providers from "./providers";
-import { DM_Sans } from "next/font/google";
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -26,16 +20,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
-      style={{
-        WebkitFontSmoothing: "antialiased",
-        MozOsxFontSmoothing: "grayscale",
-        textRendering: "optimizeLegibility",
-      }}
+      className="h-full antialiased [text-rendering:optimizeLegibility]"
+      style={
+        {
+          "--font-dm-sans": "'DM Sans Variable', 'DM Sans', sans-serif",
+          WebkitFontSmoothing: "antialiased",
+          MozOsxFontSmoothing: "grayscale",
+          textRendering: "optimizeLegibility",
+        } as React.CSSProperties
+      }
       suppressHydrationWarning
     >
       <body
-        className={`min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility] ${dmSans.variable}`}
+        className="min-h-full flex flex-col font-sans antialiased [text-rendering:optimizeLegibility]"
         style={{
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",

@@ -72,18 +72,25 @@ export class PrismaService
       );
     }
 
-    // Build soft-delete query overrides for each model
+    // Build soft-delete query overrides for each model.
+    // Respect explicit `deletedAt` filters (e.g., `{ not: null }` for Deleted/Restore views).
     const softDeleteOverride = {
       async findFirst({ args, query }: any) {
-        args.where = { ...args.where, deletedAt: null };
+        if (args.where?.deletedAt === undefined) {
+          args.where = { ...args.where, deletedAt: null };
+        }
         return query(args);
       },
       async findMany({ args, query }: any) {
-        args.where = { ...args.where, deletedAt: null };
+        if (args.where?.deletedAt === undefined) {
+          args.where = { ...args.where, deletedAt: null };
+        }
         return query(args);
       },
-      async findUnique({ args, query, model, operation }: any) {
-        args.where = { ...args.where, deletedAt: null };
+      async findUnique({ args, query }: any) {
+        if (args.where?.deletedAt === undefined) {
+          args.where = { ...args.where, deletedAt: null };
+        }
         return query(args);
       },
     };

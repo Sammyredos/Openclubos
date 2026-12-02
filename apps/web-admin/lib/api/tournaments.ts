@@ -214,6 +214,28 @@ export async function deleteTournament(id: string) {
   return text ? JSON.parse(text) : null;
 }
 
+export async function restoreTournament(id: string) {
+  const res = await authedFetch(`/tournaments/${id}/restore`, { method: 'POST' });
+  if (!res.ok) {
+    await handleAuthFailure(res);
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.message || 'Failed to restore tournament');
+  }
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+export async function permanentlyDeleteTournament(id: string) {
+  const res = await authedFetch(`/tournaments/${id}/permanent`, { method: 'DELETE' });
+  if (!res.ok) {
+    await handleAuthFailure(res);
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.message || 'Failed to permanently delete tournament');
+  }
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
 export interface DivisionCutRule {
   division: string;
   gender: 'MALE' | 'FEMALE' | 'ALL';

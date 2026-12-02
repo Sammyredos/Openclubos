@@ -825,14 +825,18 @@ export default function TournamentsPage() {
 
   const openCancel = (tournament: TournamentRow) => {
     closeDropdown();
+    if (tournament.registrations > 0) {
+      toast.error("Tournaments with registered players can only be cancelled by a Super Administrator.");
+      return;
+    }
     setSelectedTournament(tournament);
     setIsCancelModalOpen(true);
   };
 
   const openDelete = (tournament: TournamentRow) => {
     closeDropdown();
-    if (tournament.registrations > 0) {
-      toast.error("This tournament has registered players. You cannot delete it. Please cancel it instead.");
+    if (tournament.statusKey !== "CANCELLED" && tournament.registrations > 0) {
+      toast.error("Organizers can only delete tournaments with 0 registered players or already Cancelled tournaments.");
       return;
     }
     setSelectedTournament(tournament);
@@ -1501,27 +1505,27 @@ export default function TournamentsPage() {
               <Link className="w-4 h-4 text-[#009A60]" />
               Copy Tournament Link
             </button>
-
-            <button
-              onClick={() => handleMoreAction("cancel", dropdownTournament)}
-              className={cn(
-                "w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors flex items-center gap-3 cursor-pointer",
-                dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
-                  ? "text-[#94A3B8] cursor-not-allowed"
-                  : "text-rose-600 hover:bg-rose-50",
+            {dropdownTournament.registrations === 0 &&
+              dropdownTournament.statusKey !== "COMPLETED" &&
+              dropdownTournament.statusKey !== "CANCELLED" && (
+                <button
+                  onClick={() => handleMoreAction("cancel", dropdownTournament)}
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
+                >
+                  <Ban className="w-4 h-4 text-rose-500" />
+                  Cancel Tournament
+                </button>
               )}
-              disabled={dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0}
-            >
-              <Ban
-                className={cn(
-                  "w-4 h-4",
-                  dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
-                    ? "text-[#94A3B8]"
-                    : "text-rose-500",
-                )}
-              />
-              {dropdownTournament.statusKey === "CANCELLED" ? "Cancelled" : "Cancel Tournament"}
-            </button>
+            {(dropdownTournament.statusKey === "CANCELLED" ||
+              dropdownTournament.registrations === 0) && (
+                <button
+                  onClick={() => handleMoreAction("delete", dropdownTournament)}
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4 text-rose-500" />
+                  Delete Tournament
+                </button>
+              )}
           </>
         ) : null}
       </FloatingMenu>
@@ -1655,11 +1659,11 @@ export default function TournamentsPage() {
       <ActionModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Delete Tournament Permanently"
+        title="Delete Tournament"
         subtitle={selectedTournament?.name ? `Tournaments · ${selectedTournament.name}` : "Tournament Management"}
         iconType="danger"
-        heading="Delete Tournament Permanently?"
-        description="Deleting this tournament will permanently erase all associated rounds, leaderboards, player registrations, and payment records. This action cannot be undone."
+        heading="Delete this tournament?"
+        description="This will remove the tournament from your list and hide it from players while keeping historical records intact. Contact a Super Administrator if you ever need it restored."
         actionLabel="Delete Tournament"
         actionVariant="destructive"
         actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}

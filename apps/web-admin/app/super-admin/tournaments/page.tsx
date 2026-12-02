@@ -24,6 +24,7 @@ import {
   Ban,
   CheckCircle2,
   Trash2,
+  RotateCcw,
   AlertTriangle,
   Link,
   Globe,
@@ -59,7 +60,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
-import { cancelTournament, deleteTournament, getTournaments, updateTournament } from "@/lib/api/tournaments";
+import { cancelTournament, deleteTournament, getTournaments, permanentlyDeleteTournament, restoreTournament, updateTournament } from "@/lib/api/tournaments";
 
 import {
   addRegistrationStrokes,
@@ -98,6 +99,7 @@ type ApiTournament = {
   visibility: "PUBLIC" | "PRIVATE" | "INVITE_ONLY";
   enableWaitlist?: boolean;
   createdAt: string;
+  deletedAt?: string | null;
   lockedGroupingsDays?: number[];
   _count?: { registrations: number };
 };
@@ -125,6 +127,7 @@ type TournamentRow = {
   visibilityKey: "PUBLIC" | "PRIVATE" | "INVITE_ONLY";
   enableWaitlist?: boolean;
   createdAt: string;
+  deletedAt?: string | null;
   lockedGroupingsDays?: number[];
   registrations: number;
 };
@@ -245,6 +248,10 @@ export default function TournamentsPage() {
   const [isWaitlistModalOpen, setIsWaitlistModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  const [isPermanentDeleteModalOpen, setIsPermanentDeleteModalOpen] = useState(false);
+  const [permanentDeleteConfirmText, setPermanentDeleteConfirmText] = useState("");
+  const [deletedTournaments, setDeletedTournaments] = useState<ApiTournament[]>([]);
   const [selectedTournament, setSelectedTournament] = useState<TournamentRow | null>(null);
 
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
@@ -312,11 +319,20 @@ export default function TournamentsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getTournaments();
+      const [data, deletedData] = await Promise.all([
+        getTournaments(),
+        getTournaments({ includeDeleted: "only" }).catch(() => []),
+      ]);
       setTournaments(Array.isArray(data) ? data : []);
+      setDeletedTournaments(
+        Array.isArray(deletedData)
+          ? deletedData.filter((t: ApiTournament) => Boolean(t.deletedAt))
+          : [],
+      );
     } catch (e: unknown) {
       setError(getErrorMessage(e) || "Failed to fetch tournaments");
       setTournaments([]);
+      setDeletedTournaments([]);
     } finally {
       setLoading(false);
     }
@@ -328,13 +344,22 @@ export default function TournamentsPage() {
       try {
         setLoading(true);
         setError(null);
-        const data = await getTournaments();
+        const [data, deletedData] = await Promise.all([
+          getTournaments(),
+          getTournaments({ includeDeleted: "only" }).catch(() => []),
+        ]);
         if (cancelled) return;
         setTournaments(Array.isArray(data) ? data : []);
+        setDeletedTournaments(
+          Array.isArray(deletedData)
+            ? deletedData.filter((t: ApiTournament) => Boolean(t.deletedAt))
+            : [],
+        );
       } catch (e: unknown) {
         if (cancelled) return;
         setError(getErrorMessage(e) || "Failed to fetch tournaments");
         setTournaments([]);
+        setDeletedTournaments([]);
       } finally {
         if (cancelled) return;
         setLoading(false);
@@ -346,7 +371,7 @@ export default function TournamentsPage() {
     };
   }, []);
 
-  const rows = tournaments.map((t) => {
+  const mapTournamentToRow = (t: ApiTournament): TournamentRow => {
     const clubName = t.club?.name || "—";
     const clubLogo = t.club?.logo || null;
     const registrations = t._count?.registrations ?? 0;
@@ -375,11 +400,22 @@ export default function TournamentsPage() {
       enableWaitlist: t.enableWaitlist,
       lockedGroupingsDays: t.lockedGroupingsDays || [],
       createdAt: t.createdAt,
+      deletedAt: t.deletedAt ?? null,
       registrations,
     };
-  }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  };
 
-  const filteredTournaments = rows.filter((t) => {
+  const rows = tournaments
+    .map(mapTournamentToRow)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const deletedRows = deletedTournaments
+    .map(mapTournamentToRow)
+    .sort((a, b) => new Date(b.deletedAt || b.createdAt).getTime() - new Date(a.deletedAt || a.createdAt).getTime());
+
+  const sourceRows = statusFilter === "Deleted" ? deletedRows : rows;
+
+  const filteredTournaments = sourceRows.filter((t) => {
     const q = searchQuery.trim().toLowerCase();
     const tokens = q.split(/[\s-]+/).filter(Boolean);
 
@@ -393,7 +429,7 @@ export default function TournamentsPage() {
     );
 
     const matchesClub = clubFilter === "All Organizers" || t.clubName === clubFilter;
-    const matchesStatus = statusFilter === "All Status" || t.status === statusFilter;
+    const matchesStatus = statusFilter === "All Status" || statusFilter === "Deleted" || t.status === statusFilter;
 
     let matchesMonth = true;
     if (monthFilter !== "All Months") {
@@ -854,10 +890,6 @@ export default function TournamentsPage() {
 
   const openDelete = (tournament: TournamentRow) => {
     closeDropdown();
-    if (tournament.registrations > 0) {
-      toast.error("This tournament has registered players. You cannot delete it. Please cancel it instead.");
-      return;
-    }
     setSelectedTournament(tournament);
     setDeleteConfirmText("");
     setIsDeleteModalOpen(true);
@@ -928,15 +960,47 @@ export default function TournamentsPage() {
   const confirmDelete = () => {
     if (deleteConfirmText.trim().toUpperCase() !== "DELETE" || !selectedTournament?.id) return;
     setMutating(true);
-    const toastId = toast.loading("Deleting tournament...");
+    const toastId = toast.loading("Moving tournament to Deleted...");
     deleteTournament(selectedTournament.id)
       .then(() => {
-        toast.success("Tournament deleted successfully", { id: toastId });
+        toast.success("Tournament moved to Deleted. You can restore it anytime from the Deleted tab.", { id: toastId });
         setIsDeleteModalOpen(false);
         return reloadTournaments();
       })
       .catch((e: unknown) => {
         toast.error(getErrorMessage(e) || "Failed to delete tournament", { id: toastId });
+      })
+      .finally(() => setMutating(false));
+  };
+
+  const confirmRestore = () => {
+    if (!selectedTournament?.id) return;
+    setMutating(true);
+    const toastId = toast.loading("Restoring tournament...");
+    restoreTournament(selectedTournament.id)
+      .then(() => {
+        toast.success("Tournament restored successfully", { id: toastId });
+        setIsRestoreModalOpen(false);
+        return reloadTournaments();
+      })
+      .catch((e: unknown) => {
+        toast.error(getErrorMessage(e) || "Failed to restore tournament", { id: toastId });
+      })
+      .finally(() => setMutating(false));
+  };
+
+  const confirmPermanentDelete = () => {
+    if (permanentDeleteConfirmText.trim().toUpperCase() !== "DELETE" || !selectedTournament?.id) return;
+    setMutating(true);
+    const toastId = toast.loading("Permanently erasing tournament...");
+    permanentlyDeleteTournament(selectedTournament.id)
+      .then(() => {
+        toast.success("Tournament permanently deleted", { id: toastId });
+        setIsPermanentDeleteModalOpen(false);
+        return reloadTournaments();
+      })
+      .catch((e: unknown) => {
+        toast.error(getErrorMessage(e) || "Failed to permanently delete tournament", { id: toastId });
       })
       .finally(() => setMutating(false));
   };
@@ -1078,7 +1142,7 @@ export default function TournamentsPage() {
         {/* Top Header Row with Segmented Tabs & Action Buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
           <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
-            {["All Tournaments", "Upcoming", "Ongoing", "Completed", "Cancelled"].map((status) => {
+            {["All Tournaments", "Upcoming", "Ongoing", "Completed", "Cancelled", "Deleted"].map((status) => {
               const isSelected = statusFilter === (status === "All Tournaments" ? "All Status" : status);
               return (
                 <button
@@ -1089,13 +1153,23 @@ export default function TournamentsPage() {
                     setCurrentPage(1);
                   }}
                   className={cn(
-                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap",
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
                     isSelected
-                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      ? status === "Deleted"
+                        ? "bg-white text-rose-600 font-semibold shadow-xs"
+                        : "bg-white text-[#009A60] font-semibold shadow-xs"
                       : "text-[#475569] font-medium hover:text-[#0F172A]"
                   )}
                 >
-                  {status}
+                  <span>{status}</span>
+                  {status === "Deleted" && deletedRows.length > 0 && (
+                    <span className={cn(
+                      "px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none",
+                      isSelected ? "bg-rose-50 text-rose-600" : "bg-[#E1EFE5] text-[#64748B]"
+                    )}>
+                      {deletedRows.length}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1401,6 +1475,34 @@ export default function TournamentsPage() {
 
                     {/* Actions */}
                     <td className="px-4 py-4 text-right pr-6">
+                      {t.deletedAt ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTournament(t);
+                              setIsRestoreModalOpen(true);
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[13px] font-medium inline-flex items-center gap-1.5 shadow-sm shadow-[#009A60]/20 transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restore</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTournament(t);
+                              setPermanentDeleteConfirmText("");
+                              setIsPermanentDeleteModalOpen(true);
+                            }}
+                            className="h-9 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            title="Delete Forever"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Erase</span>
+                          </button>
+                        </div>
+                      ) : (
                       <div className="flex items-center justify-end gap-2">
                         {/* Split Manage Tournament Button */}
                         <div className="inline-flex rounded-xl shadow-md shadow-[#009A60]/20 overflow-hidden bg-[#009A60]">
@@ -1451,6 +1553,7 @@ export default function TournamentsPage() {
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -1542,16 +1645,16 @@ export default function TournamentsPage() {
               onClick={() => handleMoreAction("cancel", dropdownTournament)}
               className={cn(
                 "w-full text-left px-4 py-2.5 text-xs font-semibold transition-colors flex items-center gap-3 cursor-pointer",
-                dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
+                dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED"
                   ? "text-[#94A3B8] cursor-not-allowed"
                   : "text-rose-600 hover:bg-rose-50",
               )}
-              disabled={dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0}
+              disabled={dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED"}
             >
               <Ban
                 className={cn(
                   "w-4 h-4",
-                  dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED" || dropdownTournament.registrations > 0
+                  dropdownTournament.statusKey === "COMPLETED" || dropdownTournament.statusKey === "CANCELLED"
                     ? "text-[#94A3B8]"
                     : "text-rose-500",
                 )}
@@ -1698,12 +1801,12 @@ export default function TournamentsPage() {
       <ActionModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Delete Tournament Permanently"
+        title="Delete Tournament"
         subtitle={selectedTournament?.name ? `Tournaments · ${selectedTournament.name}` : "Tournament Management"}
         iconType="danger"
-        heading="Delete Tournament Permanently?"
-        description="Deleting this tournament will permanently erase all associated rounds, leaderboards, player registrations, and payment records. This action cannot be undone."
-        actionLabel="Delete Tournament"
+        heading="Move tournament to Deleted?"
+        description="This will hide the tournament from all players, organizers, and public pages while keeping payment and audit records intact. You can restore it anytime from the Deleted tab."
+        actionLabel="Move to Deleted"
         actionVariant="destructive"
         actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
         isActionLoading={mutating}
@@ -1716,6 +1819,52 @@ export default function TournamentsPage() {
           <Input
             value={deleteConfirmText}
             onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="DELETE"
+            className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
+          />
+        </div>
+      </ActionModal>
+
+      <ActionModal
+        isOpen={isRestoreModalOpen}
+        onClose={() => setIsRestoreModalOpen(false)}
+        title="Restore Tournament"
+        subtitle={selectedTournament?.name ? `Deleted · ${selectedTournament.name}` : "Tournament Recovery"}
+        iconType="success"
+        heading="Restore this tournament?"
+        description={
+          <>
+            This will restore <strong className="font-semibold text-[#0F172A]">{selectedTournament?.name || "this tournament"}</strong> along with its registrations, flights, and scores back to active tournaments.
+          </>
+        }
+        cancelLabel="Cancel"
+        actionLabel="Restore Tournament"
+        actionVariant="default"
+        isActionLoading={mutating}
+        onAction={confirmRestore}
+      />
+
+      <ActionModal
+        isOpen={isPermanentDeleteModalOpen}
+        onClose={() => setIsPermanentDeleteModalOpen(false)}
+        title="Erase Permanently"
+        subtitle={selectedTournament?.name ? `Deleted · ${selectedTournament.name}` : "Permanent Removal"}
+        iconType="danger"
+        heading="Permanently erase this tournament?"
+        description="This will permanently erase the tournament and all associated rounds, scores, registrations, and flights from the database. This action cannot be undone."
+        actionLabel="Erase Forever"
+        actionVariant="destructive"
+        actionDisabled={permanentDeleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}
+        isActionLoading={mutating}
+        onAction={confirmPermanentDelete}
+      >
+        <div className="space-y-2 text-left">
+          <Label className="text-[12px] font-semibold text-[#0F172A]">
+            Type <span className="text-rose-600 font-bold">&quot;DELETE&quot;</span> to permanently erase:
+          </Label>
+          <Input
+            value={permanentDeleteConfirmText}
+            onChange={(e) => setPermanentDeleteConfirmText(e.target.value)}
             placeholder="DELETE"
             className="h-10 rounded-xl bg-[#F5F7F6] border-[#E8ECEA] focus:border-rose-500"
           />

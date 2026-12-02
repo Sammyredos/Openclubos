@@ -213,15 +213,23 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     if (!action || !selectedTournament) return;
     if (action === "cancel") {
       if (selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED") {
-        setIsCancelModalOpen(true);
+        if (isSuperAdmin || (selectedTournament.registrations ?? 0) === 0) {
+          setIsCancelModalOpen(true);
+        } else {
+          toast.error("Tournaments with registered players can only be cancelled by a Super Administrator.");
+        }
       }
       router.replace(pathname);
     } else if (action === "delete") {
-      if (selectedTournament.registrations > 0) {
-        toast.error("This tournament has registered players. You cannot delete it. Please cancel it instead.");
-      } else {
+      if (
+        isSuperAdmin ||
+        selectedTournament.statusKey === "CANCELLED" ||
+        (selectedTournament.registrations ?? 0) === 0
+      ) {
         setDeleteConfirmText("");
         setIsDeleteModalOpen(true);
+      } else {
+        toast.error("Organizers can only delete tournaments with 0 registered players or already Cancelled tournaments.");
       }
       router.replace(pathname);
     }
@@ -1754,13 +1762,21 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
 
   const openCancel = (tournament: TournamentRow) => {
     closeDropdown();
+    if (!isSuperAdmin && (tournament.registrations > 0 || statusCounts.all > 0)) {
+      toast.error("Tournaments with registered players can only be cancelled by a Super Administrator.");
+      return;
+    }
     setIsCancelModalOpen(true);
   };
 
   const openDelete = (tournament: TournamentRow) => {
     closeDropdown();
-    if (tournament.registrations > 0) {
-      toast.error("This tournament has registered players. You cannot delete it. Please cancel it instead.");
+    if (
+      !isSuperAdmin &&
+      tournament.statusKey !== "CANCELLED" &&
+      (tournament.registrations > 0 || statusCounts.all > 0)
+    ) {
+      toast.error("Organizers can only delete tournaments with 0 registered players or already Cancelled tournaments.");
       return;
     }
     setDeleteConfirmText("");
@@ -2442,24 +2458,28 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                         </span>
                       )}
                   </button>
-                  {selectedTournament.statusKey !== "COMPLETED" && selectedTournament.statusKey !== "CANCELLED" && (
-                    <>
-                      <div className="my-1 border-t border-[#E1EFE5]" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveDropdown(null);
-                          setDropdownAnchorEl(null);
-                          setIsCancelModalOpen(true);
-                        }}
-                        className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
-                      >
-                        <Ban className="w-4 h-4 text-rose-500 shrink-0" />
-                        Cancel Tournament
-                      </button>
-                    </>
-                  )}
-                  {isSuperAdmin && (
+                  {(isSuperAdmin || (selectedTournament.registrations === 0 && statusCounts.all === 0)) &&
+                    selectedTournament.statusKey !== "COMPLETED" &&
+                    selectedTournament.statusKey !== "CANCELLED" && (
+                      <>
+                        <div className="my-1 border-t border-[#E1EFE5]" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveDropdown(null);
+                            setDropdownAnchorEl(null);
+                            setIsCancelModalOpen(true);
+                          }}
+                          className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors font-normal whitespace-nowrap cursor-pointer"
+                        >
+                          <Ban className="w-4 h-4 text-rose-500 shrink-0" />
+                          Cancel Tournament
+                        </button>
+                      </>
+                    )}
+                  {(isSuperAdmin ||
+                    selectedTournament.statusKey === "CANCELLED" ||
+                    (selectedTournament.registrations === 0 && statusCounts.all === 0)) && (
                     <>
                       {(selectedTournament.statusKey === "COMPLETED" || selectedTournament.statusKey === "CANCELLED") && (
                         <div className="my-1 border-t border-[#E1EFE5]" />
@@ -2475,7 +2495,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                         className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 rounded-lg text-left transition-colors font-medium whitespace-nowrap cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
-                        Delete Permanently
+                        Delete Tournament
                       </button>
                     </>
                   )}
@@ -3131,15 +3151,16 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         title="Delete Tournament"
-        subtitle={`Permanent Action · ${selectedTournament.name}`}
+        subtitle={`Soft Delete · ${selectedTournament.name}`}
         iconType="danger"
-        heading="Delete tournament permanently?"
+        heading="Move tournament to Deleted?"
         description={
           <>
-            Deleting <strong className="font-bold text-[#0F172A]">{selectedTournament.name}</strong> will permanently erase all associated rounds, leaderboards, player registrations, and payment records. This action cannot be undone.
+            Deleting <strong className="font-bold text-[#0F172A]">{selectedTournament.name}</strong> will hide it from all players, organizers, and public pages while keeping payment and audit records intact.{" "}
+            {isSuperAdmin ? "You can restore it anytime from the Deleted tab." : "Contact a Super Administrator if you need it restored."}
           </>
         }
-        actionLabel="Delete Permanently"
+        actionLabel="Delete Tournament"
         onAction={confirmDelete}
         isActionLoading={mutating}
         actionDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE" || mutating}

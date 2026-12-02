@@ -157,7 +157,7 @@ export function TopNav() {
       return { segments: [adminRoot, { label: "OVERVIEW" }], pageTitle: "Dashboard" };
     }
     if (pathname === "/super-admin/users/players/reports") {
-      return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "PLAYER REPORTS" }], pageTitle: "Player Reports" };
+      return { segments: [adminRoot, { label: "PLAYER REPORTS" }], pageTitle: "Player Reports" };
     }
     if (pathname === "/super-admin/users/players") {
       return { segments: [adminRoot, { label: "USERS", href: "/super-admin/users" }, { label: "PLAYERS" }], pageTitle: "Players" };
