@@ -1,8 +1,51 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import Providers from "./providers";
+
+const espera = localFont({
+  src: [
+    {
+      path: "../public/fonts/espera/Espera-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/espera/Espera-Italic.ttf",
+      weight: "400",
+      style: "italic",
+    },
+    {
+      path: "../public/fonts/espera/Espera-Regular.ttf",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/espera/Espera-Bold.ttf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/espera/Espera-BoldItalic.ttf",
+      weight: "600",
+      style: "italic",
+    },
+    {
+      path: "../public/fonts/espera/Espera-Bold.ttf",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/espera/Espera-BoldItalic.ttf",
+      weight: "700",
+      style: "italic",
+    },
+  ],
+  variable: "--font-espera",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -20,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full antialiased [text-rendering:optimizeLegibility]"
+      className={`${espera.variable} h-full antialiased [text-rendering:optimizeLegibility]`}
       style={
         {
           "--font-dm-sans": "'DM Sans Variable', 'DM Sans', sans-serif",

@@ -5267,124 +5267,11 @@ export default function MobilePreviewPage() {
     }
   }, [activeTournament, courseHoles, registeredPlayers, golfCompetitors, authenticatedPlayer, isAccountUser, tournamentGroupings]);
 
-  // Hybrid 3-Stage Inactivity & Lifecycle Management
+  // Listen for live admin events (forfeits & grouping updates)
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setHasInactivityWarning(false);
 
-    const checkStatus = () => {
-      try {
-        // Only evaluate and notify when player is authenticated
-        const storedPlayer = localStorage.getItem("openclub_authenticated_player");
-        if (!authenticatedPlayer && !storedPlayer) {
-          setHasInactivityWarning(false);
-          return;
-        }
-
-        // Never trigger in-game inactivity notifications on public or auth screens
-        const authScreens = ["splash", "landing", "login", "register", "verify-email", "check-inbox", "forgot-password", "reset-password"];
-        if (authScreens.includes(activeScreen)) {
-          setHasInactivityWarning(false);
-          return;
-        }
-
-        const isForfeited = localStorage.getItem("openclub_active_round_forfeited");
-        const isClosed = localStorage.getItem("openclub_active_round_closed");
-        if (isForfeited === "true" || isClosed === "true" || !activeRound) {
-          if (isForfeited === "true" || isClosed === "true") {
-            setActiveRound(null);
-          }
-          setActiveRoundMinutesElapsed(0);
-          setHasInactivityWarning(false);
-          return;
-        }
-
-        // Gate Pace of Play: Check if flight scheduled tee-off time has arrived
-        const { isTeeTimeReached, teeDate } = parseTeeTimeStatus(
-          activeRound.teeTime,
-          activeTournament?.startDate,
-          (activeTournament as any)?.teeStartTime,
-          activeRound.flightText
-        );
-
-        // Before flight tee-off time: Keep stopwatch asleep at 0m so players never accumulate slow play penalties before match begins
-        if (!isTeeTimeReached) {
-          setActiveRoundMinutesElapsed(0);
-          setHasInactivityWarning(false);
-          localStorage.removeItem("openclub_active_round_started_at");
-          sessionStorage.removeItem("openclub_inactivity_notified");
-          return;
-        }
-
-        // Once the scheduled tee-off time arrives and Resume Play unlocks:
-        // Automatically wake the stopwatch on the official flight tee time without waiting for a button tap,
-        // ensuring pace of play on Hole 1 is accurately enforced even if a player holes out before opening the app.
-        let startedAtStr = localStorage.getItem("openclub_active_round_started_at");
-        let startedAt = startedAtStr ? parseInt(startedAtStr, 10) : 0;
-        const now = Date.now();
-
-        if (!startedAt || isNaN(startedAt)) {
-          const officialStart = teeDate && !isNaN(teeDate.getTime()) && teeDate.getTime() <= now
-            ? teeDate.getTime()
-            : now;
-          startedAt = officialStart;
-          localStorage.setItem("openclub_active_round_started_at", String(officialStart));
-        }
-
-        const elapsedMs = now - startedAt;
-        const thirtyMinsMs = 30 * 60 * 1000;
-        const elapsedMins = Math.floor(elapsedMs / 60000);
-
-        const currentTournName = activeRound.tournamentName || activeTournament?.name || "Tournament";
-        const currentHoleNumber = activeRound.holeNumber || 1;
-
-        if (elapsedMs >= thirtyMinsMs) {
-          setActiveRoundMinutesElapsed(elapsedMins);
-          setHasInactivityWarning(true);
-          const hasNotified = sessionStorage.getItem("openclub_inactivity_notified");
-          if (!hasNotified) {
-            sessionStorage.setItem("openclub_inactivity_notified", "true");
-            showToast(`${currentTournName}: Inactivity alert on Hole ${currentHoleNumber}. Tap Resume Play to record your score.`, "alert", "INACTIVE FOR 30 MINUTES");
-
-            // Dispatch real-time Pace of Play alert to Organizer & Super Admin TopNav
-            const playerEmail = authenticatedPlayer?.email || (storedPlayer ? JSON.parse(storedPlayer).email : "player@golfclub.com");
-            const playerName = authenticatedPlayer?.name || (storedPlayer ? JSON.parse(storedPlayer).name : "Tournament Player");
-            const alertNotification = {
-              id: `inact-alert-${Date.now()}`,
-              userId: "admin",
-              title: "Pace of Play Alert (30m Inactivity)",
-              body: `${playerName} (${playerEmail}) is yet to enter a score on Hole ${currentHoleNumber} in ${currentTournName} (30 mins elapsed).`,
-              type: "TOURNAMENT_ALERT",
-              isRead: false,
-              createdAt: new Date().toISOString(),
-              data: {
-                tournamentId: activeRound?.tournamentId || activeTournament?.id || "",
-                tournamentName: currentTournName,
-                playerName,
-                playerEmail,
-                holeNumber: currentHoleNumber,
-                minutesInactive: elapsedMins >= 30 ? elapsedMins : 30,
-                category: "PACE_OF_PLAY",
-              },
-            };
-
-            try {
-              const existingRaw = localStorage.getItem("openclub_live_admin_notifications");
-              const existingList = existingRaw ? JSON.parse(existingRaw) : [];
-              const filtered = Array.isArray(existingList) ? existingList.filter((n: any) => n.id !== alertNotification.id) : [];
-              localStorage.setItem("openclub_live_admin_notifications", JSON.stringify([alertNotification, ...filtered]));
-            } catch { }
-
-            broadcastAdminEvent("tournament-inactivity-alert", alertNotification);
-          }
-        } else {
-          setActiveRoundMinutesElapsed(elapsedMins);
-          setHasInactivityWarning(false);
-        }
-      } catch { }
-    };
-
-    checkStatus();
-    const interval = setInterval(checkStatus, 5000);
     const unsubscribeEvents = subscribeAdminEvents((event) => {
       if (event.type === "player-forfeited") {
         setActiveRound(null);
@@ -5397,10 +5284,9 @@ export default function MobilePreviewPage() {
       }
     });
     return () => {
-      clearInterval(interval);
       unsubscribeEvents();
     };
-  }, [authenticatedPlayer, activeScreen, activeRound, activeTournament]);
+  }, [activeRound, activeTournament]);
 
   const filteredFriends = useMemo(() => {
     const combined = [...golfCompetitors];
@@ -12271,215 +12157,44 @@ export default function MobilePreviewPage() {
                 </div>
               </div>
 
-              {/* Active Match (Hybrid 3-Stage Model) Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400 font-medium">Active Match (3-Stage):</span>
-                  <span className="text-[9.5px] text-slate-500 font-medium">
-                    {(() => {
-                      if (!activeRound) return "Closed / Forfeited";
-                      const { isTeeTimeReached, teeLabel } = parseTeeTimeStatus(
-                        activeRound.teeTime,
-                        activeTournament?.startDate,
-                        (activeTournament as any)?.teeStartTime,
-                        activeRound.flightText
+              {/* Tournament Cut-Off Simulator Control */}
+              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">Tournament Cut-Off:</span>
+                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tournName =
+                        activeRound?.tournamentName ||
+                        activeTournament?.name ||
+                        "OpenClubOS Masters Championship";
+                      try {
+                        localStorage.setItem("openclub_active_round_closed", "true");
+                        localStorage.removeItem("openclub_active_round_forfeited");
+                      } catch { }
+                      setActiveRound(null);
+                      setHasInactivityWarning(false);
+                      showToast(
+                        `${tournName} cut-off applied. Scorecard closed for eliminated round.`,
+                        "error",
+                        "TOURNAMENT CUT-OFF"
                       );
-                      if (!isTeeTimeReached) {
-                        return `Pending Tee-Off (${teeLabel || "Scheduled"})`;
-                      }
-                      if (hasInactivityWarning) {
-                        return `⚠️ Inactivity Alert (${activeRoundMinutesElapsed && activeRoundMinutesElapsed >= 30 ? activeRoundMinutesElapsed : 30}m)`;
-                      }
-                      return `Normal Play (${activeRoundMinutesElapsed}m / 30m)`;
-                    })()}
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1 bg-[#080D15] rounded-lg p-1 border border-slate-800 text-xs">
-                  {/* Stage 1: 30m Nudge */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!activeRound && activeTournament) {
-                        const firstHolePar = courseHoles[0]?.par || 4;
-                        const firstHoleYards = courseHoles[0]?.yards || courseHoles[0]?.yardage || 345;
-                        setActiveRound({
-                          id: `ar-${activeTournament.id}`,
-                          tournamentId: activeTournament.id,
-                          tournamentName: formatTitleCase(activeTournament.name),
-                          courseName: activeTournament.courseName || "Oakwood Country Club Course",
-                          clubName: activeTournament.organizerClub || "Oakwood Country Club",
-                          holeNumber: 1,
-                          par: firstHolePar,
-                          yardage: firstHoleYards,
-                          holeInfo: `Par ${firstHolePar} • ${firstHoleYards} yds`,
-                          isLive: activeTournament.status === "LIVE",
-                          dayText: "ROUND 1",
-                          score: "E",
-                          thru: "0",
-                          flightText: "Flight 1",
-                          groupPlayers: (registeredPlayers || [])
-                            .filter((p) => !isAccountUser(p))
-                            .slice(0, 3)
-                            .map((p) => ({
-                              id: p.id,
-                              name: p.name,
-                              initials: getTwoInitials(p.name),
-                              avatar: (p as any).profilePhoto || (p as any).avatar || undefined,
-                            })),
-                          teeTime: "08:00 AM",
-                        });
-                      }
-                      setActiveRoundMinutesElapsed(30);
-                      setHasInactivityWarning(true);
-                      if (typeof window !== "undefined") {
-                        try {
-                          localStorage.setItem("openclub_active_round_started_at", String(Date.now() - 30 * 60 * 1000));
-                          sessionStorage.setItem("openclub_inactivity_notified", "true");
-                        } catch { }
-                      }
-                      const activeTournTitle = activeRound?.tournamentName || activeTournament?.name || "Tournament";
-                      const activeHole = activeRound?.holeNumber || 1;
-                      showToast(`${activeTournTitle}: Inactivity alert on Hole ${activeHole}. Tap Resume Play to record your score.`, "alert", "INACTIVE FOR 30 MINUTES");
-
-                      // Dispatch live pace-of-play alert to the admin dashboard & TopNav Bell icon
-                      const playerEmail = authenticatedPlayer?.email || (regEmail ? regEmail.trim().toLowerCase() : "player@golfclub.com");
-                      const playerName = authenticatedPlayer?.name || currentDisplayName || "Tournament Player";
-                      const alertNotification = {
-                        id: `inact-alert-${Date.now()}`,
-                        userId: "admin",
-                        title: "Pace of Play Alert (30m Inactivity)",
-                        body: `${playerName} (${playerEmail}) is yet to enter a score on Hole ${activeHole} in ${activeTournTitle} (30 mins elapsed).`,
-                        type: "TOURNAMENT_ALERT",
-                        isRead: false,
-                        createdAt: new Date().toISOString(),
-                        data: {
-                          tournamentId: activeRound?.tournamentId || activeTournament?.id || "",
-                          tournamentName: activeTournTitle,
-                          playerName,
-                          playerEmail,
-                          holeNumber: activeHole,
-                          minutesInactive: 30,
-                          category: "PACE_OF_PLAY",
-                        },
-                      };
-
-                      if (typeof window !== "undefined") {
-                        try {
-                          const existingRaw = localStorage.getItem("openclub_live_admin_notifications");
-                          const existingList = existingRaw ? JSON.parse(existingRaw) : [];
-                          const filtered = Array.isArray(existingList) ? existingList.filter((n: any) => n.id !== alertNotification.id) : [];
-                          localStorage.setItem("openclub_live_admin_notifications", JSON.stringify([alertNotification, ...filtered]));
-                        } catch { }
-                      }
-
-                      broadcastAdminEvent("tournament-inactivity-alert", alertNotification);
                     }}
-                    className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${hasInactivityWarning
-                      ? "bg-amber-500/25 text-amber-300 border border-amber-500/40"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    title="Simulate 30-minute inactivity nudge (shows INACTIVE FOR 30 MINUTES badge)"
-                  >
-                    Nudge
-                  </button>
-
-                  {/* Stage 2: Forfeit */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== "undefined") {
-                        try {
-                          localStorage.setItem("openclub_active_round_forfeited", "true");
-                        } catch { }
-                      }
-                      setActiveRound(null);
-                      setActiveRoundMinutesElapsed(0);
-                      setHasInactivityWarning(false);
-                      const fTourn = activeRound?.tournamentName || activeTournament?.name || "Tournament";
-                      showToast(`${fTourn} match forfeited by player.`, "error", "ROUND FORFEITED");
-                    }}
-                    className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${!activeRound
-                      ? "bg-rose-950/70 text-rose-300 border border-rose-800/50"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    title="Simulate voluntary player withdrawal (undisplays round)"
-                  >
-                    Forfeit
-                  </button>
-
-                  {/* Stage 3: Daily Cut-Off */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof window !== "undefined") {
-                        try {
-                          localStorage.setItem("openclub_active_round_closed", "true");
-                        } catch { }
-                      }
-                      setActiveRound(null);
-                      setActiveRoundMinutesElapsed(0);
-                      setHasInactivityWarning(false);
-                      showToast("Tournament daily deadline reached. Incomplete scorecard archived.", "alert", "ROUND CLOSED");
-                    }}
-                    className="px-1.5 py-1 rounded-md text-[9.5px] font-semibold text-slate-400 hover:text-slate-200 transition-all cursor-pointer text-center truncate"
-                    title="Simulate daily tournament cut-off deadline (archives & undisplays round)"
+                    className="px-2 py-0.5 rounded-md text-[10px] text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 font-medium transition-all cursor-pointer"
                   >
                     Cut-Off
                   </button>
-
-                  {/* Reset */}
                   <button
                     type="button"
                     onClick={() => {
-                      if (typeof window !== "undefined") {
-                        try {
-                          localStorage.removeItem("openclub_active_round_forfeited");
-                          localStorage.removeItem("openclub_active_round_closed");
-                          localStorage.setItem("openclub_active_round_started_at", String(Date.now()));
-                          sessionStorage.removeItem("openclub_inactivity_notified");
-                        } catch { }
-                      }
-                      if (activeTournament) {
-                        const firstHolePar = courseHoles[0]?.par || 4;
-                        const firstHoleYards = courseHoles[0]?.yards || courseHoles[0]?.yardage || 345;
-                        setActiveRound({
-                          id: `ar-${activeTournament.id}`,
-                          tournamentId: activeTournament.id,
-                          tournamentName: formatTitleCase(activeTournament.name),
-                          courseName: activeTournament.courseName || "Oakwood Country Club Course",
-                          clubName: activeTournament.organizerClub || "Oakwood Country Club",
-                          holeNumber: 1,
-                          par: firstHolePar,
-                          yardage: firstHoleYards,
-                          holeInfo: `Par ${firstHolePar} • ${firstHoleYards} yds`,
-                          isLive: activeTournament.status === "LIVE",
-                          dayText: "ROUND 1",
-                          score: "E",
-                          thru: "0",
-                          flightText: "Flight 1",
-                          groupPlayers: (registeredPlayers || [])
-                            .filter((p) => !isAccountUser(p))
-                            .slice(0, 3)
-                            .map((p) => ({
-                              id: p.id,
-                              name: p.name,
-                              initials: getTwoInitials(p.name),
-                              avatar: (p as any).profilePhoto || (p as any).avatar || undefined,
-                            })),
-                          teeTime: "08:00 AM",
-                        });
-                      } else {
-                        setActiveRound(null);
-                      }
-                      setActiveRoundMinutesElapsed(0);
+                      try {
+                        localStorage.removeItem("openclub_active_round_closed");
+                        localStorage.removeItem("openclub_active_round_forfeited");
+                      } catch { }
                       setHasInactivityWarning(false);
-                      showToast("Active tournament match restored. Inactivity timer reset to 0m (warning hidden).", "success", "MATCH RESET");
+                      showToast("Cut-off state reset. Active round unlocked.", "success", "CUT-OFF RESET");
                     }}
-                    className={`px-1.5 py-1 rounded-md text-[9.5px] font-semibold transition-all cursor-pointer text-center truncate ${activeRound && !hasInactivityWarning
-                      ? "bg-emerald-950/70 text-emerald-300 border border-emerald-800/50"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    title="Reset timer to 0m (clean display, hides 30m badge) and restore live round"
+                    className="px-2 py-0.5 rounded-md text-[10px] text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-all cursor-pointer"
                   >
                     Reset
                   </button>
