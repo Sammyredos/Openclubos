@@ -5,45 +5,11 @@ import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import Providers from "./providers";
 
-const espera = localFont({
-  src: [
-    {
-      path: "../public/fonts/espera/Espera-Regular.ttf",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/espera/Espera-Italic.ttf",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../public/fonts/espera/Espera-Regular.ttf",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/espera/Espera-Bold.ttf",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/espera/Espera-BoldItalic.ttf",
-      weight: "600",
-      style: "italic",
-    },
-    {
-      path: "../public/fonts/espera/Espera-Bold.ttf",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/espera/Espera-BoldItalic.ttf",
-      weight: "700",
-      style: "italic",
-    },
-  ],
-  variable: "--font-espera",
+const zxGamut = localFont({
+  src: "../public/fonts/zx-gamut/ZxGamut-Variable.woff2",
+  weight: "100 900",
+  style: "normal",
+  variable: "--font-zx-gamut",
   display: "swap",
 });
 
@@ -63,7 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${espera.variable} h-full antialiased [text-rendering:optimizeLegibility]`}
+      className={`${zxGamut.variable} h-full antialiased [text-rendering:optimizeLegibility]`}
       style={
         {
           "--font-dm-sans": "'DM Sans Variable', 'DM Sans', sans-serif",
