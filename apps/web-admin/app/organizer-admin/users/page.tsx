@@ -38,7 +38,6 @@ import {
 } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { broadcastAdminEvent, cn, formatCurrency, formatNumber, subscribeAdminEvents } from "@/lib/utils";
@@ -357,27 +356,12 @@ export default function OrganizerAdminMembersPage() {
 
   const skeletonRows = Array.from({ length: itemsPerPage }, (_, idx) => idx);
 
-  const rolesOverview = useMemo(() => {
-    const map = stats?.roles ?? {};
-    const rows = [
-      { key: "ORGANISER", label: "Organiser Admin", color: "bg-blue-500", value: map.CLUB_ADMIN ?? 0 },
-      { key: "ADMIN_MGR", label: "Admin Managers", color: "bg-blue-400", value: 0 },
-      { key: "TOURNAMENT_MGR", label: "Tournament Managers", color: "bg-teal-500", value: 0 },
-      { key: "FINANCE_MGR", label: "Finance Managers", color: "bg-amber-500", value: 0 },
-      { key: "MARKER", label: "Markers", color: "bg-indigo-500", value: map.MARKER ?? 0 },
-    ];
-    // Count scoped managers from allUsers
-    for (const u of allUsers) {
-      if (u.role === "CLUB_ADMIN" && (u as any).managerScope) {
-        if ((u as any).managerScope === "FULL") rows[1].value++;
-        if ((u as any).managerScope === "TOURNAMENTS") rows[2].value++;
-        if ((u as any).managerScope === "FINANCE") rows[3].value++;
-        // Subtract scoped managers from the generic organiser count
-        rows[0].value = Math.max(0, rows[0].value - 1);
-      }
-    }
-    const superAdmins = map.SUPER_ADMIN ?? 0;
-    return { rows, superAdmins };
+  const organizerAdminCount = useMemo(() => {
+    const baseClubAdmins = stats?.roles?.CLUB_ADMIN ?? 0;
+    const scopedManagers = allUsers.filter(
+      (u) => u.role === "CLUB_ADMIN" && Boolean((u as any).managerScope),
+    ).length;
+    return Math.max(0, baseClubAdmins - scopedManagers);
   }, [stats, allUsers]);
 
   const openStatusModal = (u: AdminUser) => {
@@ -406,7 +390,7 @@ export default function OrganizerAdminMembersPage() {
   const canManageUser = (u: AdminUser) => {
     if (u.role === "SUPER_ADMIN") return false;
     if (u.role === "CLUB_ADMIN" && !(u as any).managerScope) {
-      return rolesOverview.rows[0].value > 1;
+      return organizerAdminCount > 1;
     }
     return true;
   };
@@ -1001,66 +985,6 @@ export default function OrganizerAdminMembersPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="border border-[#e1efe5] shadow-sm lg:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[16px] font-normal">Team Overview</CardTitle>
-            <span className="text-[12px] font-normal text-gray-400">Total: {stats?.totalUsers ?? 0}</span>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {rolesOverview.rows.map((r) => (
-              <div key={r.key} className="flex items-center justify-between text-[13px] font-normal text-gray-700">
-                <span className="flex items-center gap-2">
-                  <span className={cn("h-2.5 w-2.5 rounded-full", r.color)} />
-                  {r.label}
-                </span>
-                <span>{r.value}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="border border-[#e1efe5] shadow-sm lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[16px] font-medium">Recent User Registrations</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {loading ? (
-              <div className="space-y-3">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Skeleton key={i} className="h-12 w-full rounded-xl" />
-                ))}
-              </div>
-            ) : allUsers.length > 0 ? (
-              allUsers.slice(0, 5).map((u) => (
-                <div key={`recent-${u.id}`} className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={u.profilePhoto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.email || u.id)}`}
-                      alt={u.email}
-                      className="h-10 w-10 rounded-full border border-[#efefef] bg-background object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-normal text-gray-900 truncate">{fullName(u.firstName, u.lastName, u)}</p>
-                      <p className="text-[12px] text-gray-400 font-normal truncate capitalize">
-                        {u.role === "CLUB_ADMIN"
-                          ? (u as any).managerScope === "FULL" ? "admin manager"
-                            : (u as any).managerScope === "TOURNAMENTS" ? "tournament manager"
-                              : (u as any).managerScope === "FINANCE" ? "finance manager"
-                                : "organiser admin"
-                          : u.role.replaceAll("_", " ")}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-[12px] text-gray-400 font-normal whitespace-nowrap">{formatJoinedDate(u.createdAt)}</p>
-                </div>
-              ))
-            ) : (
-              <p className="text-[13px] text-gray-400 font-normal">No users</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
       <FloatingMenu
         open={activeDropdown != null}
         anchorEl={dropdownAnchorEl}
@@ -1128,7 +1052,7 @@ export default function OrganizerAdminMembersPage() {
             {dropdownUser.role === "CLUB_ADMIN" && !dropdownUser.managerScope ? (
               <button
                 onClick={() => {
-                  if (rolesOverview.rows[0].value <= 1) {
+                  if (organizerAdminCount <= 1) {
                     toast.error("Cannot remove the only Organizer Admin.");
                     return;
                   }

@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   ListOrdered,
+  Lock,
 } from "lucide-react";
 
 export function LandingPageDirect() {
@@ -1127,13 +1128,13 @@ export function LandingPageDirect() {
             </p>
             <div className="flex items-center gap-8">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-shield-halved text-[#009A60] text-sm"></i>
+                <ShieldCheck className="w-4 h-4 text-[#009A60]" />
                 <span className="text-[10px] font-bold text-[#5B6B7F] uppercase tracking-widest">
                   SOC2 TYPE II COMPLIANT
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-lock text-[#009A60] text-sm"></i>
+                <Lock className="w-4 h-4 text-[#009A60]" />
                 <span className="text-[10px] font-bold text-[#5B6B7F] uppercase tracking-widest">
                   GDPR READY
                 </span>

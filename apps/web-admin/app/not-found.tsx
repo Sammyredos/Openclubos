@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Home, Trophy } from "lucide-react";
+import { AlertTriangle, Flag, Home, Trophy } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 
 export default function NotFound() {
@@ -43,7 +43,7 @@ export default function NotFound() {
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="floating w-36 h-36 sm:w-40 sm:h-40 bg-white rounded-[36px] sm:rounded-[40px] shadow-[0_32px_64px_-16px_rgba(0,154,96,0.2)] border border-[#E1EFE5] flex flex-col items-center justify-center gap-3">
                 <div className="w-14 h-14 sm:w-16 sm:h-16 bg-[#009A60]/10 text-[#009A60] rounded-2xl flex items-center justify-center">
-                  <i className="fa-solid fa-flag-checkered text-2xl sm:text-3xl text-[#009A60]" />
+                  <Flag className="w-7 h-7 sm:w-8 sm:h-8 text-[#009A60]" />
                 </div>
                 <span className="text-[10px] font-bold text-[#009A60] uppercase tracking-[0.2em]">
                   Ball Not Found

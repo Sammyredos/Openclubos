@@ -4840,7 +4840,7 @@ export default function MobilePreviewPage() {
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           const rawItems = Array.isArray(data) ? data : data?.items || [];
-          const items = rawItems.filter((m: any) => !m.role || m.role === "PLAYER");
+          const items = rawItems.filter((m: any) => (!m.role || m.role === "PLAYER") && m.status !== "PENDING");
           if (isMounted && Array.isArray(items)) {
             const mapped = items.map((m: any) => {
               const firstName = m.firstName || "";
@@ -4900,7 +4900,7 @@ export default function MobilePreviewPage() {
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           const rawItems = Array.isArray(data) ? data : data?.items || [];
-          const items = rawItems.filter((m: any) => !m.role || m.role === "PLAYER");
+          const items = rawItems.filter((m: any) => (!m.role || m.role === "PLAYER") && m.status !== "PENDING");
           if (isMounted && Array.isArray(items) && items.length > 0) {
             const mapped = items.map((m: any) => {
               const firstName = m.firstName || "";
@@ -11886,7 +11886,7 @@ export default function MobilePreviewPage() {
           </div>
 
           <Link
-            href="/organizer-admin"
+            href="/super-admin/dashboard"
             className="no-underline px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#0D1522] border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 hover:bg-slate-800/80 transition-all flex items-center gap-1.5 shadow-xs ml-1"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -11922,7 +11922,7 @@ export default function MobilePreviewPage() {
                 Screens
               </span>
               <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                18 Views
+                21 Views
               </span>
             </div>
 
@@ -12153,50 +12153,6 @@ export default function MobilePreviewPage() {
                       }`}
                   >
                     20 Rounds
-                  </button>
-                </div>
-              </div>
-
-              {/* Tournament Cut-Off Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400 font-medium">Tournament Cut-Off:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const tournName =
-                        activeRound?.tournamentName ||
-                        activeTournament?.name ||
-                        "OpenClubOS Masters Championship";
-                      try {
-                        localStorage.setItem("openclub_active_round_closed", "true");
-                        localStorage.removeItem("openclub_active_round_forfeited");
-                      } catch { }
-                      setActiveRound(null);
-                      setHasInactivityWarning(false);
-                      showToast(
-                        `${tournName} cut-off applied. Scorecard closed for eliminated round.`,
-                        "error",
-                        "TOURNAMENT CUT-OFF"
-                      );
-                    }}
-                    className="px-2 py-0.5 rounded-md text-[10px] text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 font-medium transition-all cursor-pointer"
-                  >
-                    Cut-Off
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        localStorage.removeItem("openclub_active_round_closed");
-                        localStorage.removeItem("openclub_active_round_forfeited");
-                      } catch { }
-                      setHasInactivityWarning(false);
-                      showToast("Cut-off state reset. Active round unlocked.", "success", "CUT-OFF RESET");
-                    }}
-                    className="px-2 py-0.5 rounded-md text-[10px] text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-all cursor-pointer"
-                  >
-                    Reset
                   </button>
                 </div>
               </div>

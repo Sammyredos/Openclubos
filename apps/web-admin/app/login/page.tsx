@@ -172,6 +172,7 @@ function LoginPageInner() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="golfer@example.com"
                   className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                   {...form.register("email")}
@@ -188,12 +189,14 @@ function LoginPageInner() {
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     placeholder="••••••••"
                     className="w-full h-12 bg-[#F5F7F6] border border-[#E8ECEA] rounded-xl px-3.5 pr-12 text-[15px] font-normal leading-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#12A862] focus:ring-[3px] focus:ring-[#12A862]/25"
                     {...form.register("password")}
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-4 flex items-center text-[#94A3B8] hover:text-[#64748B] transition-colors"
                   >

@@ -374,15 +374,19 @@ export class MembersService {
 
     if (status) {
       where.status = status;
+    } else if (where.role === UserRole.PLAYER) {
+      // Only include real mobile-app registered players; exclude tournament-only (PENDING) entrants
+      where.status = { not: MemberStatus.PENDING };
     }
 
-    // Auto-purge expired unactivated invitations
+    // Auto-purge expired unactivated invitations (never delete tournament-only entrants who have registrations)
     const now = new Date();
     await this.prisma.user
       .deleteMany({
         where: {
           status: MemberStatus.PENDING,
           inviteTokenExpires: { lt: now },
+          registrations: { none: {} },
         },
       })
       .catch(() => { });
@@ -513,7 +517,14 @@ export class MembersService {
       }
     }
 
-    if (status) where.status = status;
+    if (status) {
+      where.status = status;
+    } else if (!role || role === UserRole.PLAYER) {
+      // Exclude tournament-only (PENDING) players added via Manual Entry / Email Invite / Excel Import
+      where.NOT = {
+        AND: [{ role: UserRole.PLAYER }, { status: MemberStatus.PENDING }],
+      };
+    }
     if (clubId) where.clubId = clubId;
     if (role) {
       if (role.includes(',')) {
@@ -538,7 +549,12 @@ export class MembersService {
     const startThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-    const baseStatsWhere: any = { deletedAt: null };
+    const baseStatsWhere: any = {
+      deletedAt: null,
+      NOT: {
+        AND: [{ role: UserRole.PLAYER }, { status: MemberStatus.PENDING }],
+      },
+    };
     if (clubId) baseStatsWhere.clubId = clubId;
     if (role) {
       if (role.includes(',')) {

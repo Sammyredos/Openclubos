@@ -478,7 +478,7 @@ describe('RegistrationsService', () => {
       expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
     });
 
-    it('ignores player paymentReference on free tournaments so they remain PENDING/UNPAID', async () => {
+    it('ignores player paymentReference on free tournaments without crediting club wallet', async () => {
       mockPrisma.tournament.findUnique.mockResolvedValue({
         ...paidTournament,
         entryFee: 0,
@@ -496,8 +496,9 @@ describe('RegistrationsService', () => {
         paymentReference: 'FREE-BYPASS-ATTEMPT',
       });
 
-      expect(res.status).toBe(RegistrationStatus.PENDING);
-      expect(res.paymentStatus).toBe(PaymentStatus.UNPAID);
+      expect(res.status).toBe(RegistrationStatus.APPROVED);
+      expect(res.paymentStatus).toBe(PaymentStatus.PAID);
+      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
     });
 
     it('forbids cross-club CLUB_ADMIN from using admin overrides on another club tournament', async () => {

@@ -17,6 +17,8 @@ import {
   Ban,
   ChevronDown,
   Search,
+  ExternalLink,
+  Copy,
 } from "lucide-react";
 import { LuxuryClubCrest } from "@/app/mobile-preview/_components/LuxuryClubCrest";
 import {
@@ -40,7 +42,7 @@ import type { InvitePlayerInput } from "@/lib/api/registrations";
 import { getCourses, type Course } from "@/lib/api/courses";
 import { toast } from "sonner";
 
-type InviteSubTab = "mail" | "import" | "manual";
+type InviteSubTab = "import" | "manual";
 
 interface ParsedImportRow extends InvitePlayerInput {
   rowIndex: number;
@@ -207,20 +209,13 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
     searchParams,
     selectedTournament,
     registrationsAll,
-    inviteEmails,
-    emailInput,
-    setEmailInput,
     isSubmittingInvite,
-    handleEmailKeyDown,
-    handleEmailPaste,
-    addEmails,
-    removeEmail,
     handleOpenInviteConfirm,
   } = ctx;
 
   const subParam = searchParams?.get("sub");
   const subTab: InviteSubTab =
-    subParam === "mail" || subParam === "import" || subParam === "manual"
+    subParam === "import" || subParam === "manual"
       ? subParam
       : "manual";
 
@@ -276,16 +271,13 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         value: "__NONE__",
         label: "None",
         sublabel: "No home golf club",
-        icon: Ban,
       },
       ...sortedCourses.map((c) => {
-        const logo = (c as any).coverImage || (c as any).club?.logo || undefined;
         const loc = [c.city, c.state].filter(Boolean).join(", ");
         return {
           value: c.name.trim(),
           label: c.name.trim(),
           ...(loc ? { sublabel: loc } : {}),
-          ...(logo ? { image: logo } : { icon: LuxuryClubCrest }),
         };
       }),
     ];
@@ -652,6 +644,14 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         errs.handicap = "Handicap is required.";
       } else if (parsedManualHandicap === null) {
         errs.handicap = "Handicap must be between 0 and 54.";
+      } else if (selectedTournament?.hasHandicapRestriction) {
+        const minH = selectedTournament.minHandicap;
+        const maxH = selectedTournament.maxHandicap;
+        if (minH !== null && minH !== undefined && parsedManualHandicap < Number(minH)) {
+          errs.handicap = `Handicap must be at least ${minH} for this tournament.`;
+        } else if (maxH !== null && maxH !== undefined && parsedManualHandicap > Number(maxH)) {
+          errs.handicap = `Handicap cannot exceed ${maxH} for this tournament.`;
+        }
       }
     }
 
@@ -683,9 +683,35 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
         <div>
           <h2 className="text-[16px] font-semibold text-[#0F172A]">Add &amp; Invite</h2>
           <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
-            Invite via email, bulk import from Excel/CSV, or enter player details manually.
+            Enter player details manually or bulk import from Excel/CSV.
           </p>
         </div>
+        {selectedTournament?.id && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/tournaments/${selectedTournament.id}/entry`;
+                navigator.clipboard.writeText(url);
+                toast.success("External registration link copied");
+              }}
+              title="Copy External Registration Link"
+              className="h-10 px-3.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] text-[#334155] text-[13px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Copy className="w-4 h-4 text-[#009A60]" />
+              <span>Copy Entry Link</span>
+            </button>
+            <a
+              href={`/tournaments/${selectedTournament.id}/entry`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open External Player Registration Form"
+              className="h-10 w-10 rounded-xl border border-[#E1EFE5] bg-[#E8F5ED] hover:bg-[#009A60] text-[#009A60] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer no-underline"
+            >
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          </div>
+        )}
       </div>
 
       {/* Sub-Tabs Strip — full-width tinted bar with white active tab */}
@@ -702,27 +728,6 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
             )}
           >
             <span>Manual Player Entry</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab("mail")}
-            className={cn(
-              "px-3.5 py-2 rounded-xl text-[14px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5",
-              subTab === "mail"
-                ? "bg-white text-[#009A60] font-semibold shadow-xs border border-[#E1EFE5]"
-                : "text-[#475569] font-medium hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
-            )}
-          >
-            <span>Invite via Mail</span>
-            <span
-              className={cn(
-                "text-[11px] px-1.5 py-0.5 rounded-full font-medium",
-                subTab === "mail" ? "bg-[#E8F5ED] text-[#009A60]" : "bg-black/5 text-[#64748B]"
-              )}
-            >
-              {inviteEmails.length}
-            </span>
           </button>
 
           <button
@@ -747,123 +752,6 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           </button>
         </div>
       </div>
-
-      {/* TAB 1: INVITE VIA MAIL */}
-      {subTab === "mail" && (
-        <>
-          <div className="p-4 sm:p-5 bg-white border-b border-[#E1EFE5]">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
-                <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  placeholder={
-                    isConcluded
-                      ? "Invitations closed for concluded tournament"
-                      : "Enter player email and press Enter or comma..."
-                  }
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  onKeyDown={handleEmailKeyDown}
-                  onPaste={handleEmailPaste}
-                  disabled={isSubmittingInvite || isConcluded}
-                  className="w-full pl-10 pr-4 h-10 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:outline-none focus:bg-[#F5F7F6] focus:border-[#E8ECEA] focus:ring-[3px] focus:ring-[#12A862]/25 transition-all disabled:cursor-not-allowed"
-                />
-              </div>
-              <Button
-                type="button"
-                onClick={() => {
-                  if (emailInput.trim()) addEmails(emailInput);
-                }}
-                disabled={!emailInput.trim() || isSubmittingInvite || isConcluded}
-                className="h-10 px-4 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[#334155] hover:bg-[#EDF2EF] text-[14px] font-medium transition-colors cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4 mr-1.5" />
-                Add Email
-              </Button>
-              <Button
-                type="button"
-                onClick={() => handleOpenInviteConfirm()}
-                disabled={
-                  isSubmittingInvite ||
-                  isConcluded ||
-                  (inviteEmails.length === 0 && !emailInput.trim())
-                }
-                className="h-10 px-5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
-              >
-                <UserPlus className="w-4 h-4" />
-                {isSubmittingInvite ? "Sending..." : "Send Invitations"}
-              </Button>
-            </div>
-          </div>
-
-          <div className="bg-white min-h-[280px]">
-            {inviteEmails.length > 0 ? (
-              <div className="overflow-x-auto relative bg-white">
-                <table className="w-full text-left border-collapse min-w-[640px]">
-                  <thead>
-                    <tr className="bg-[#FAFCFB] border-b border-[#E1EFE5] text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em]">
-                      <th className="px-6 py-4 font-medium">RECIPIENT</th>
-                      <th className="px-6 py-4 font-medium">STATUS</th>
-                      <th className="px-6 py-4 font-medium text-right">ACTIONS</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E1EFE5]/60 bg-white">
-                    {inviteEmails.map((email: string) => (
-                      <tr key={email} className="transition-all hover:bg-[#F8FBF9]">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-[#E1EFE5] bg-slate-50">
-                              <img
-                                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <div>
-                              <p className="text-[15px] font-medium text-[#0F172A]">{email}</p>
-                              <p className="text-[12px] font-normal text-[#94A3B8] mt-0.5">
-                                Tournament Invite Recipient
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold uppercase border bg-amber-50 text-amber-700 border-amber-200/70">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            Queued
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => removeEmail(email)}
-                            disabled={isSubmittingInvite}
-                            className="inline-flex items-center justify-center p-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
-                            title="Remove email"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="py-16 px-4 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center mx-auto mb-3 border border-[#E1EFE5]">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <p className="text-[15px] font-semibold text-[#0F172A]">No emails queued yet</p>
-                <p className="text-[13px] font-normal text-[#64748B] mt-1">
-                  Enter one or more player email addresses above (comma or space separated) to send direct invites.
-                </p>
-              </div>
-            )}
-          </div>
-        </>
-      )}
 
       {/* TAB 2: IMPORT VIA EXCEL / CSV */}
       {subTab === "import" && (
@@ -1365,7 +1253,7 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
                     clearFieldError("handicap");
                   }}
                   disabled={isConcluded || isSubmittingInvite}
-                  placeholder="12.4"
+                  placeholder="0-54"
                   className={CONTROL_INPUT_CLASS}
                 />
                 {manualErrors.handicap && (

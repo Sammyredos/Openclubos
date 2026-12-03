@@ -130,6 +130,7 @@ export class FriendsService {
             where: {
               OR: orConditions,
               role: 'PLAYER',
+              status: { not: 'PENDING' },
               clubId: { not: null },
             },
             include: { club: true },
@@ -144,6 +145,7 @@ export class FriendsService {
               where: {
                 OR: orConditions,
                 role: 'PLAYER',
+                status: { not: 'PENDING' },
               },
               include: { club: true },
               orderBy: { createdAt: 'desc' },
@@ -176,7 +178,7 @@ export class FriendsService {
   async resolveUserPublic(query?: string) {
     if (!query) return null;
     const user = await this.resolveUser(query);
-    if (!user || user.role !== 'PLAYER') return null;
+    if (!user || user.role !== 'PLAYER' || user.status === 'PENDING') return null;
     return {
       id: user.id,
       firstName: user.firstName,
@@ -225,7 +227,7 @@ export class FriendsService {
     if (!sender) {
       throw new NotFoundException(`Sender user not found (${rawSenderId})`);
     }
-    if (!target || target.role !== 'PLAYER') {
+    if (!target || target.role !== 'PLAYER' || target.status === 'PENDING') {
       throw new NotFoundException(
         `Golfer does not exist in the database (${rawTargetId})`,
       );
@@ -410,7 +412,7 @@ export class FriendsService {
     if (!sender) {
       throw new NotFoundException(`Sender user not found (${rawSenderId})`);
     }
-    if (!target || target.role !== 'PLAYER') {
+    if (!target || target.role !== 'PLAYER' || target.status === 'PENDING') {
       throw new NotFoundException(
         `Golfer does not exist in the database (${rawTargetId})`,
       );

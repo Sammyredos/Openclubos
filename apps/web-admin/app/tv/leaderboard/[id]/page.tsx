@@ -8,6 +8,7 @@ import {
   TvSponsorFooterBar,
 } from "@/components/tv/TvSponsorOverlay";
 import { getCachedTournamentLeaderboard } from "@/lib/api/scores";
+import { getTournament } from "@/lib/api/tournaments";
 import { Trophy, Loader2 } from "lucide-react";
 import {
   cn,
@@ -90,13 +91,13 @@ export default function TVLeaderboardPage() {
           );
           if (rows.length > 0) {
             rows.forEach((r) => assignedIds.add(r.user?.id));
-            const genderTitle = gender === "FEMALE" ? "LADIES" : "MEN";
+            const genderTitle = gender === "FEMALE" ? "LADIES'" : "MEN'S";
             const genderShort = gender === "FEMALE" ? "Ladies" : "Men";
             slides.push({
               key: `${div}-${gender}`,
               division: div,
               gender,
-              title: `${div.toUpperCase()} · ${genderTitle}'S LEADERBOARD`,
+              title: `${div.toUpperCase()} · ${genderTitle} LEADERBOARD`,
               shortLabel: `${div} · ${genderShort}`,
               rows,
             });
@@ -242,8 +243,16 @@ export default function TVLeaderboardPage() {
   const loadData = useCallback(async () => {
     if (!tournamentId) return;
     try {
-      const data = await getCachedTournamentLeaderboard(tournamentId);
-      const tData = data?.tournament;
+      const [data, fullTourn] = await Promise.all([
+        getCachedTournamentLeaderboard(tournamentId),
+        getTournament(tournamentId).catch(() => null),
+      ]);
+      const tData = {
+        ...(fullTourn || {}),
+        ...(data?.tournament || {}),
+        sponsors: data?.tournament?.sponsors ?? fullTourn?.sponsors ?? [],
+        tvSponsorSettings: data?.tournament?.tvSponsorSettings ?? fullTourn?.tvSponsorSettings ?? null,
+      };
       setTournament(tData);
 
       const entries: any[] = Array.isArray(data?.entries) ? data.entries : [];
@@ -281,8 +290,14 @@ export default function TVLeaderboardPage() {
   useEffect(() => {
     loadData();
     // Live Socket.IO room subscription for instant score updates + 60s fallback refresh
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/api\/?$/, "");
-    const socket = io(apiBase || undefined, {
+    const rawApiBase = (process.env.NEXT_PUBLIC_WS_URL || process.env.NEXT_PUBLIC_API_URL || "").replace(/\/api\/?$/, "");
+    const socketUrl =
+      /^https?:\/\//i.test(rawApiBase)
+        ? rawApiBase
+        : typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+          ? `${window.location.protocol}//${window.location.hostname}:3001`
+          : rawApiBase || undefined;
+    const socket = io(socketUrl, {
       withCredentials: true,
       transports: ["websocket", "polling"],
     });
@@ -377,7 +392,7 @@ export default function TVLeaderboardPage() {
       </div>
 
       {/* Table Header */}
-      <div className="px-12 mt-8 mb-4 flex text-2xl font-bold text-slate-400 uppercase tracking-widest">
+      <div className="px-12 mt-6 mb-3 flex text-xl font-bold text-slate-400 uppercase tracking-widest">
         <div className="w-32 text-center">POS</div>
         <div className="flex-1">PLAYER</div>
         <div className="w-40 text-center">THRU</div>
@@ -386,7 +401,7 @@ export default function TVLeaderboardPage() {
       </div>
 
       {/* Leaderboard Rows */}
-      <div className="px-12 pb-24 space-y-4">
+      <div className="px-12 pb-32 space-y-3">
         {(() => {
           const tvScoring: "NET" | "GROSS" = tournament?.scoringType === "NET" ? "NET" : "GROSS";
           const tvPositions = computeLeaderboardPositions(visibleRows, tvScoring);
@@ -419,7 +434,7 @@ export default function TVLeaderboardPage() {
             <div
               key={player.user.id}
               className={cn(
-                "flex items-center px-8 py-6 rounded-2xl border bg-[#111827]/80 backdrop-blur-sm transition-colors",
+                "flex items-center px-8 py-4 rounded-2xl border bg-[#111827]/80 backdrop-blur-sm transition-colors",
                 posInfo.rankNum === 1 ? "border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.15)] bg-emerald-950/20" : "border-white/5",
                 player.status === "DISQUALIFIED" || player.madeCut === false ? "opacity-50" : ""
               )}

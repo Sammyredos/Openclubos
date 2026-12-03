@@ -433,21 +433,6 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                             <SolidRefresh className="w-4 h-4" />
                             <span>Reset All</span>
                           </button>
-
-                          {selectedTournament?.enableCut &&
-                            selectedTournament.cutAfterRound != null &&
-                            selectedDay >= selectedTournament.cutAfterRound &&
-                            !isCutRequiredForSelectedDay && (
-                              <button
-                                type="button"
-                                onClick={() => setShowCutModal(true)}
-                                disabled={applyingCut}
-                                className="bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl h-10 px-4 text-[14px] font-medium gap-1.5 border border-amber-200 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                {applyingCut ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />}
-                                <span>{applyingCut ? "Applying Cut..." : "Apply Cut-Off"}</span>
-                              </button>
-                            )}
                         </div>
                       )}
                     </div>

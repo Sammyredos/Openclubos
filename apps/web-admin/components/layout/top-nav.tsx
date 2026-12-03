@@ -140,6 +140,9 @@ export function TopNav() {
       if (pathname === "/organizer-admin/reports") {
         return { segments: [root, { label: "REPORTS" }], pageTitle: "Reports" };
       }
+      if (pathname === "/organizer-admin/analytics") {
+        return { segments: [root, { label: "ANALYTICS" }], pageTitle: "Analytics" };
+      }
       if (pathname === "/organizer-admin/handicaps") {
         return { segments: [root, { label: "HANDICAPS" }], pageTitle: "Handicaps" };
       }

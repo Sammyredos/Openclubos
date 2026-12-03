@@ -1458,7 +1458,7 @@ export default function TournamentsPage() {
           { id: "invite", label: "Invite a Player", icon: UserPlus, color: "text-[#009A60]" },
           { id: "waitlist", label: "Waitlisted Players", icon: Clock, color: "text-amber-500" },
           { id: "groupings", label: "Flights & Tee Times", icon: Calendar, color: "text-indigo-500" },
-          { id: "penalize", label: "Penalize a Player", icon: AlertTriangle, color: "text-rose-500" },
+          { id: "penalize", label: "Committee Actions", icon: AlertTriangle, color: "text-rose-500" },
         ].map(tab => (
           <button
             key={tab.id}

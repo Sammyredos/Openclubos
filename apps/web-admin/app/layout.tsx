@@ -1,17 +1,8 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import Providers from "./providers";
-
-const zxGamut = localFont({
-  src: "../public/fonts/zx-gamut/ZxGamut-Variable.woff2",
-  weight: "100 900",
-  style: "normal",
-  variable: "--font-zx-gamut",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -29,7 +20,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${zxGamut.variable} h-full antialiased [text-rendering:optimizeLegibility]`}
+      className="h-full antialiased [text-rendering:optimizeLegibility]"
       style={
         {
           "--font-dm-sans": "'DM Sans Variable', 'DM Sans', sans-serif",

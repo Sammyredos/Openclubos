@@ -4,34 +4,39 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { InformationCircleIcon } from "@heroicons/react/24/solid";
-import { Icons } from "@/components/ui/icons";
 import {
   Eye,
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
-  User,
-  Trophy,
   Lock,
-  Check,
-  ChevronRight,
-  Info,
   Mail,
-  Phone,
-  Target,
   ShieldCheck,
+  ChevronDown,
+  Search,
+  Trophy,
+  Wallet,
+  Users,
+  ClipboardCheck,
+  KeyRound,
+  Loader2,
 } from "lucide-react";
+import { FlagIcon as SolidFlag } from "@heroicons/react/24/solid";
 import { toast } from "sonner";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Country } from "country-state-city";
-import { SearchableSelect } from "@/components/ui/input";
+import { LuxuryClubCrest } from "@/app/mobile-preview/_components/LuxuryClubCrest";
+import { Skeleton } from "@/components/ui/skeleton";
 import { broadcastAdminEvent, cn } from "@/lib/utils";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+
+const CONTROL_INPUT_CLASS =
+  "mt-1.5 w-full h-12 px-4 rounded-xl border border-[#E1EFE5] bg-[#F5F7F6] text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 disabled:opacity-50 disabled:cursor-not-allowed";
+
+const CONTROL_LABEL_CLASS = "block text-[14px] font-medium text-[#0F172A]";
 
 interface InviteDetails {
   email: string;
@@ -40,10 +45,12 @@ interface InviteDetails {
   phone?: string | null;
   role: string;
   managerScope?: string | null;
+  clubName?: string | null;
+  clubLogo?: string | null;
 }
 
 function getRoleLabel(role?: string, managerScope?: string | null) {
-  if (!role) return "Invitation";
+  if (!role) return "Team Member";
   if (role === "CLUB_ADMIN") {
     if (managerScope === "FULL") return "Admin Manager";
     if (managerScope === "TOURNAMENTS") return "Tournament Manager";
@@ -56,17 +63,95 @@ function getRoleLabel(role?: string, managerScope?: string | null) {
   return role.replace(/_/g, " ");
 }
 
+function getRoleHighlights(role?: string, managerScope?: string | null) {
+  if (role === "CLUB_ADMIN" && managerScope === "TOURNAMENTS") {
+    return [
+      {
+        icon: Trophy,
+        title: "Tournaments & Flights",
+        desc: "Create events, manage tee times, apply cuts, and lock round days.",
+      },
+      {
+        icon: ClipboardCheck,
+        title: "Scoring & Leaderboards",
+        desc: "Verify scorecards, apply committee rulings, and run live TV displays.",
+      },
+      {
+        icon: Users,
+        title: "Player Rosters",
+        desc: "Approve registrations, manage waitlists, and handle manual entries.",
+      },
+    ];
+  }
+  if (role === "CLUB_ADMIN" && managerScope === "FINANCE") {
+    return [
+      {
+        icon: Wallet,
+        title: "Payments & Transactions",
+        desc: "Track entry fee collections, refunds, and payment overrides.",
+      },
+      {
+        icon: ClipboardCheck,
+        title: "Payouts & Analytics",
+        desc: "Monitor club earnings, withdrawal requests, and financial reports.",
+      },
+      {
+        icon: ShieldCheck,
+        title: "Audit-Ready Records",
+        desc: "Export tournament financial summaries and reconcile balances.",
+      },
+    ];
+  }
+  if (role === "MARKER") {
+    return [
+      {
+        icon: ClipboardCheck,
+        title: "Live Course Scoring",
+        desc: "Record hole-by-hole scores for assigned flights on tournament days.",
+      },
+      {
+        icon: Trophy,
+        title: "Real-Time Leaderboards",
+        desc: "Every confirmed hole updates the tournament leaderboard instantly.",
+      },
+      {
+        icon: ShieldCheck,
+        title: "Verified Scorecards",
+        desc: "Submit official attested scores directly to the tournament committee.",
+      },
+    ];
+  }
+  return [
+    {
+      icon: Trophy,
+      title: "Full Tournament Control",
+      desc: "Run multi-day events, flights, cut-offs, scoring, and live leaderboards.",
+    },
+    {
+      icon: Wallet,
+      title: "Revenue & Club Analytics",
+      desc: "Track entry fees, club earnings, payouts, and player turnout.",
+    },
+    {
+      icon: Users,
+      title: "Team & Player Management",
+      desc: "Coordinate club staff, rosters, waitlists, and committee actions.",
+    },
+  ];
+}
+
 const schema = z
   .object({
     firstName: z.string().min(1, { message: "First name is required." }),
     middleName: z.string().optional(),
-    lastName: z.string().min(1, { message: "Last name is required." }),
+    lastName: z.string().min(1, { message: "Surname is required." }),
     email: z.string().optional(),
-    country: z.string().optional(),
     phone: z.string().optional(),
     gender: z.enum(["MALE", "FEMALE"]).optional(),
     handicap: z.union([z.number(), z.nan()]).optional(),
-    password: z.string().min(8, { message: "Password must be at least 8 characters long." }),
+    password: z
+      .string()
+      .min(8, { message: "Password must be at least 8 characters long." }),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -85,60 +170,71 @@ export default function AcceptInvitePage() {
   );
 }
 
-function Field({
-  label,
-  required,
-  children,
-  error,
-  helperText,
-}: {
-  label: string;
-  required?: boolean;
-  children: React.ReactNode;
-  error?: string;
-  helperText?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] flex items-center">
-        {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
-      </label>
-      {children}
-      {helperText && !error && (
-        <p className="text-[12px] font-normal text-[#94A3B8] mt-1">{helperText}</p>
-      )}
-      {error && <p className="text-[12px] text-rose-500 font-medium mt-1">{error}</p>}
-    </div>
-  );
-}
-
 function AcceptInvitePageInner() {
   const [pageState, setPageState] = React.useState<PageState>("idle");
   const [loadingInvite, setLoadingInvite] = React.useState(true);
-  const [currentStep, setCurrentStep] = React.useState(1);
   const [showPassword, setShowPassword] = React.useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [inviteDetails, setInviteDetails] = React.useState<InviteDetails | null>(null);
-  const [selectedCountry, setSelectedCountry] = React.useState("NG");
 
-  const countryOptions = React.useMemo(() => {
-    return Country.getAllCountries().map((c) => ({
-      value: c.isoCode,
-      label: `${c.name} (+${c.phonecode.replace(/^\+/, "")})`,
-      phonecode: c.phonecode.replace(/^\+/, ""),
-      name: c.name,
-    }));
-  }, []);
-
-  const currentCountryCode = React.useMemo(() => {
-    const found = Country.getCountryByCode(selectedCountry);
-    return found ? found.phonecode.replace(/^\+/, "") : "234";
-  }, [selectedCountry]);
+  const [phoneCountryIso, setPhoneCountryIso] = React.useState("NG");
+  const [phoneCountryOpen, setPhoneCountryOpen] = React.useState(false);
+  const [phoneCountrySearch, setPhoneCountrySearch] = React.useState("");
+  const phoneCountryRef = React.useRef<HTMLDivElement | null>(null);
 
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get("token");
+
+  const phoneCountries = React.useMemo(() => {
+    return Country.getAllCountries()
+      .map((c) => ({
+        iso: c.isoCode,
+        name: c.name,
+        dial: c.phonecode.startsWith("+") ? c.phonecode : `+${c.phonecode}`,
+      }))
+      .sort((a, b) => {
+        if (a.iso === "NG") return -1;
+        if (b.iso === "NG") return 1;
+        return a.name.localeCompare(b.name);
+      });
+  }, []);
+
+  const selectedPhoneCountry = React.useMemo(
+    () =>
+      phoneCountries.find((c) => c.iso === phoneCountryIso) || {
+        iso: "NG",
+        name: "Nigeria",
+        dial: "+234",
+      },
+    [phoneCountries, phoneCountryIso],
+  );
+
+  const filteredPhoneCountries = React.useMemo(() => {
+    const q = phoneCountrySearch.trim().toLowerCase();
+    if (!q) return phoneCountries;
+    return phoneCountries.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.iso.toLowerCase().includes(q) ||
+        c.dial.includes(q),
+    );
+  }, [phoneCountries, phoneCountrySearch]);
+
+  React.useEffect(() => {
+    if (!phoneCountryOpen) return;
+    const onDown = (ev: MouseEvent) => {
+      if (
+        phoneCountryRef.current &&
+        !phoneCountryRef.current.contains(ev.target as Node)
+      ) {
+        setPhoneCountryOpen(false);
+        setPhoneCountrySearch("");
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [phoneCountryOpen]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -148,7 +244,6 @@ function AcceptInvitePageInner() {
       middleName: "",
       lastName: "",
       email: "",
-      country: "NG",
       phone: "",
       gender: "MALE",
       handicap: 0,
@@ -158,18 +253,7 @@ function AcceptInvitePageInner() {
   });
 
   const isPlayer = inviteDetails?.role === "PLAYER";
-  const stepsList = isPlayer
-    ? [
-        { id: 1, name: "Basic Details", desc: "Your personal information" },
-        { id: 2, name: "Golf Profile", desc: "Handicap & divisions" },
-        { id: 3, name: "Security", desc: "Password & credentials" },
-      ]
-    : [
-        { id: 1, name: "Basic Details", desc: "Your personal information" },
-        { id: 2, name: "Security", desc: "Password & credentials" },
-      ];
-
-  const totalSteps = stepsList.length;
+  const selectedGender = form.watch("gender") || "MALE";
 
   React.useEffect(() => {
     if (!token) {
@@ -211,10 +295,14 @@ function AcceptInvitePageInner() {
         let initialPhone = data.phone || "";
         if (initialPhone.startsWith("+")) {
           const digits = initialPhone.replace(/^\+/, "");
-          const matchCountry = Country.getAllCountries().find(c => digits.startsWith(c.phonecode.replace(/^\+/, "")));
+          const matchCountry = Country.getAllCountries().find((c) =>
+            digits.startsWith(c.phonecode.replace(/^\+/, "")),
+          );
           if (matchCountry) {
-            setSelectedCountry(matchCountry.isoCode);
-            initialPhone = digits.substring(matchCountry.phonecode.replace(/^\+/, "").length);
+            setPhoneCountryIso(matchCountry.isoCode);
+            initialPhone = digits.substring(
+              matchCountry.phonecode.replace(/^\+/, "").length,
+            );
           }
         }
 
@@ -223,91 +311,40 @@ function AcceptInvitePageInner() {
           middleName: middle,
           lastName: last,
           email: data.email || "",
-          country: selectedCountry,
           phone: initialPhone,
           gender: "MALE",
           handicap: 0,
           password: "",
           confirmPassword: "",
         });
-      } catch (err: unknown) {
+      } catch {
         setPageState("error");
-        toast.error(err instanceof Error ? err.message : "Failed to load invitation.");
+        toast.error("This invitation link is invalid or has expired.");
       } finally {
         setLoadingInvite(false);
       }
     }
 
-    void fetchInvite();
+    fetchInvite();
   }, [token, form]);
-
-  const handleNextStep = async () => {
-    let fieldsToValidate: (keyof FormValues)[] = [];
-    if (currentStep === 1) {
-      fieldsToValidate = isPlayer
-        ? ["firstName", "lastName", "phone"]
-        : ["firstName", "lastName"];
-    } else if (currentStep === 2) {
-      fieldsToValidate = isPlayer ? ["gender", "handicap"] : ["password", "confirmPassword"];
-    } else if (currentStep === 3) {
-      fieldsToValidate = ["password", "confirmPassword"];
-    }
-
-    const isValid = await form.trigger(fieldsToValidate);
-    if (isValid) {
-      setCurrentStep((prev) => Math.min(prev + 1, totalSteps));
-    }
-  };
-
-  const handlePrevStep = () => {
-    setCurrentStep((prev) => Math.max(prev - 1, 1));
-  };
-
-  const handleStepClick = async (targetStep: number) => {
-    if (targetStep < currentStep) {
-      setCurrentStep(targetStep);
-      return;
-    }
-
-    if (currentStep === 1) {
-      const fields: (keyof FormValues)[] = isPlayer
-        ? ["firstName", "lastName", "phone"]
-        : ["firstName", "lastName"];
-      const valid = await form.trigger(fields);
-      if (!valid) return;
-    } else if (currentStep === 2 && isPlayer && targetStep === 3) {
-      const valid = await form.trigger(["gender", "handicap"]);
-      if (!valid) return;
-    }
-
-    setCurrentStep(targetStep);
-  };
-
-  const onInvalid = (errors: any) => {
-    const errorKeys = Object.keys(errors);
-    if (errorKeys.length > 0) {
-      const firstError =
-        errors[errorKeys[0]]?.message || "Please check the required fields.";
-      toast.error(firstError);
-    }
-  };
 
   async function onSubmit(data: FormValues) {
     if (!token) return;
     setPageState("loading");
     try {
+      const dialDigits = selectedPhoneCountry.dial.replace(/^\+/, "");
       let rawPhone = (data.phone || "").trim().replace(/[\s\-\(\)]/g, "");
       let fullPhone = rawPhone;
       if (rawPhone) {
-        if (rawPhone.startsWith(`+${currentCountryCode}`)) {
+        if (rawPhone.startsWith(`+${dialDigits}`)) {
           fullPhone = rawPhone;
-        } else if (rawPhone.startsWith(currentCountryCode)) {
+        } else if (rawPhone.startsWith(dialDigits)) {
           fullPhone = `+${rawPhone}`;
         } else {
           if (rawPhone.startsWith("0")) {
             rawPhone = rawPhone.substring(1);
           }
-          fullPhone = `+${currentCountryCode}${rawPhone}`;
+          fullPhone = `+${dialDigits}${rawPhone}`;
         }
       }
 
@@ -322,7 +359,10 @@ function AcceptInvitePageInner() {
           middleName: data.middleName || undefined,
           phone: fullPhone || undefined,
           gender: data.gender,
-          handicap: typeof data.handicap === "number" && !isNaN(data.handicap) ? data.handicap : undefined,
+          handicap:
+            typeof data.handicap === "number" && !isNaN(data.handicap)
+              ? data.handicap
+              : undefined,
         }),
       });
 
@@ -359,14 +399,16 @@ function AcceptInvitePageInner() {
         (result.user?.role === "PLAYER"
           ? "/tournaments"
           : result.user?.role === "SUPER_ADMIN"
-          ? "/super-admin/dashboard"
-          : "/organizer-admin/dashboard");
+            ? "/super-admin/dashboard"
+            : "/organizer-admin/dashboard");
       setTimeout(() => {
         router.push(redirectUrl);
       }, 1500);
     } catch (err: unknown) {
       setPageState("idle");
-      toast.error(err instanceof Error ? err.message : "Failed to set password.");
+      toast.error(
+        err instanceof Error ? err.message : "Failed to set password.",
+      );
     }
   }
 
@@ -374,502 +416,473 @@ function AcceptInvitePageInner() {
     inviteDetails?.role === "PLAYER"
       ? "/tournaments"
       : inviteDetails?.role === "SUPER_ADMIN"
-      ? "/super-admin/dashboard"
-      : "/organizer-admin/dashboard";
+        ? "/super-admin/dashboard"
+        : "/organizer-admin/dashboard";
+
+  const roleLabel = getRoleLabel(inviteDetails?.role, inviteDetails?.managerScope);
+  const roleHighlights = getRoleHighlights(
+    inviteDetails?.role,
+    inviteDetails?.managerScope,
+  );
+
+  if (loadingInvite) {
+    return (
+      <div className="min-h-screen bg-[#F4F7F5] py-8 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <Skeleton className="h-[260px] w-full rounded-3xl" />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Skeleton className="lg:col-span-2 h-[520px] rounded-3xl" />
+            <Skeleton className="h-[400px] rounded-3xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen w-full bg-[#F4F7F5] font-sans antialiased text-[#0F172A] py-8 px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
-      <div className="w-full max-w-[1020px] mx-auto space-y-6">
-        {pageState === "success" ? (
-          <div className="bg-white rounded-3xl border border-[#E1EFE5] p-8 md:p-12 shadow-xs flex flex-col items-center text-center max-w-[560px] mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center mb-6 text-[#009A60] animate-in zoom-in-50 duration-300">
-              <CheckCircle2 className="h-8 w-8" />
+    <div className="min-h-screen bg-[#F4F7F5] font-sans text-[#0F172A] antialiased">
+      {/* Sticky Header (matching /tournaments/[id]/entry) */}
+      <header className="bg-white/90 backdrop-blur-xl border-b border-[#E1EFE5] sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#009A60] text-white grid place-items-center shrink-0">
+              <SolidFlag className="w-4 h-4" />
             </div>
-
-            <h2 className="text-[20px] font-semibold text-[#0F172A] mb-2">
-              Account Activated!
-            </h2>
-            <p className="text-[#64748B] text-[14px] font-normal mb-8 leading-relaxed">
-              Your profile has been created and your password has been securely saved. You can now access your account.
-            </p>
-
-            <Link href={searchParams.get("from") || defaultRedirect} className="w-full no-underline">
-              <button className="w-full bg-[#009A60] hover:bg-[#008754] text-white rounded-xl py-3 px-6 flex items-center justify-center font-medium text-[14px] transition-all shadow-sm">
-                {inviteDetails?.role === "PLAYER" ? "Proceed to Tournaments" : "Go to Dashboard"}
-              </button>
-            </Link>
-          </div>
-        ) : pageState === "error" ? (
-          <div className="bg-white rounded-3xl border border-red-100 p-8 md:p-12 shadow-xs flex flex-col items-center text-center max-w-[560px] mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-red-50 border border-red-200/60 flex items-center justify-center mb-6 text-red-500">
-              <AlertCircle className="h-8 w-8" />
-            </div>
-
-            <h2 className="text-[20px] font-semibold text-[#0F172A] mb-2">
-              Invalid or Expired Invitation
-            </h2>
-            <p className="text-[#64748B] text-[14px] font-normal mb-8 leading-relaxed">
-              This invitation token is invalid, expired, or has already been used. Please contact your tournament organizer for a new invitation.
-            </p>
-
-            <Link href="/login" className="no-underline">
-              <button className="h-10 border border-[#E1EFE5] hover:bg-[#F8FBF9] bg-white text-[#334155] rounded-xl px-6 text-[14px] font-medium transition-all">
-                Back to Sign In
-              </button>
-            </Link>
-          </div>
-        ) : loadingInvite || !inviteDetails ? (
-          <div className="space-y-6 animate-pulse">
-            <div className="bg-white border border-[#e1efe5] rounded-2xl p-5 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.08)] flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-gray-100" />
-                <div className="space-y-2">
-                  <div className="h-4 w-44 bg-gray-200 rounded" />
-                  <div className="h-3 w-56 bg-gray-100 rounded" />
-                </div>
+            <div className="leading-tight">
+              <div className="text-[16px] font-semibold text-[#0F172A] tracking-tight">
+                OpenClub<span className="text-[#009A60]">OS</span>
               </div>
-              <div className="h-6 w-24 bg-gray-100 rounded-full" />
+              <p className="text-[10px] tracking-[0.16em] font-semibold uppercase text-[#94A3B8]">
+                TEAM INVITATION
+              </p>
             </div>
+          </div>
 
-            <div className="flex flex-col lg:flex-row gap-6">
-              <div className="w-full lg:w-[280px] bg-white border border-[#e1efe5] rounded-2xl p-4 space-y-3 h-48" />
-              <div className="flex-1 bg-white border border-[#e1efe5] rounded-2xl p-8 space-y-6 h-96" />
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 text-[14px] font-medium text-[#009A60] bg-[#E8F5ED] hover:bg-[#D4EFE0] px-4 py-2 rounded-xl transition-colors no-underline"
+          >
+            <span>Sign In</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 lg:py-8 space-y-6">
+        {pageState === "error" ? (
+          <div className="max-w-lg mx-auto bg-white rounded-3xl border border-rose-200 p-8 sm:p-10 text-center space-y-5 my-10">
+            <div className="w-16 h-16 rounded-3xl bg-rose-50 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" />
+              </div>
             </div>
+            <div>
+              <h1 className="text-[20px] font-semibold text-[#0F172A]">
+                Invalid or Expired Invitation
+              </h1>
+              <p className="text-[14px] text-[#64748B] mt-2 leading-relaxed">
+                This invitation link is no longer valid or has already been used. Please contact your club organizer to send a fresh invite.
+              </p>
+            </div>
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-colors no-underline"
+            >
+              <span>Go to Login</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        ) : pageState === "success" ? (
+          <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#E1EFE5] p-8 sm:p-10 text-center space-y-5 my-10">
+            <div className="w-16 h-16 rounded-3xl bg-[#E8F5ED] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[#009A60] text-white flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+            </div>
+            <div>
+              <h1 className="text-[20px] font-semibold text-[#0F172A]">
+                Account Activated!
+              </h1>
+              <p className="text-[14px] text-[#64748B] mt-2 leading-relaxed">
+                Your <strong className="font-semibold text-[#0F172A]">{roleLabel}</strong> profile is active and your password has been securely saved. Redirecting you to your workspace...
+              </p>
+            </div>
+            <Link
+              href={searchParams.get("from") || defaultRedirect}
+              className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-colors no-underline"
+            >
+              <span>{isPlayer ? "Proceed to Tournaments" : "Go to Dashboard"}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         ) : (
           <>
-            {/* Top Header Card - only shown while filling the active form */}
-            <div className="flex items-center justify-between bg-white border border-[#E1EFE5] rounded-3xl p-5 sm:p-6 shadow-xs">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h1 className="text-[20px] font-semibold text-[#0F172A]">
-                    {inviteDetails.role === "PLAYER"
-                      ? "Accept Player Invitation"
-                      : `Accept ${getRoleLabel(inviteDetails.role, inviteDetails.managerScope)} Invitation`}
-                  </h1>
-                  <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
-                    {inviteDetails.email ? (
-                      <>
-                        Invitation for <span className="font-medium text-[#0F172A]">{inviteDetails.email}</span>
-                      </>
+            {/* Immersive Dark Hero Banner (Normal flex-col flow, zero mobile overlap) */}
+            <section className="relative rounded-3xl overflow-hidden bg-[#0F172A] min-h-[240px] sm:min-h-[270px] flex flex-col justify-between p-5 sm:p-8 gap-6">
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(0,154,96,0.45),_transparent_55%),linear-gradient(135deg,#0B1A2B_0%,#0F2922_55%,#0F172A_100%)]" />
+
+              {/* Top Status Badge */}
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] px-3.5 py-1.5 rounded-full bg-[#009A60] text-white">
+                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  INVITATION ACTIVE
+                </span>
+              </div>
+
+              {/* Bottom Content Row */}
+              <div className="relative z-10 w-full flex flex-col md:flex-row md:items-end justify-between gap-5">
+                <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
+                  <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl bg-white grid place-items-center overflow-hidden shadow-lg border border-white/20">
+                    {inviteDetails?.clubLogo ? (
+                      <img
+                        src={inviteDetails.clubLogo}
+                        alt={inviteDetails.clubName || "Club"}
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
-                      "Complete your account profile and set your credentials"
+                      <LuxuryClubCrest className="w-10 h-10 sm:w-12 sm:h-12" />
                     )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <h1 className="text-[22px] sm:text-[32px] font-semibold text-white tracking-tight leading-tight">
+                      {inviteDetails?.clubName
+                        ? `Join ${inviteDetails.clubName}`
+                        : "Accept Your Team Invitation"}
+                    </h1>
+                    <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] sm:text-[14px] text-white/85">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Mail className="w-4 h-4 text-[#10B981] shrink-0" />
+                        {inviteDetails?.email}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
+                        Verified Team Access
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Glass Assigned Role Card */}
+                <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-5 py-3.5 sm:px-6 sm:py-4 text-white md:text-right shrink-0">
+                  <p className="text-[11px] tracking-[0.14em] font-semibold uppercase text-white/70">
+                    ASSIGNED ROLE
+                  </p>
+                  <p className="text-[20px] sm:text-[22px] leading-tight font-semibold mt-0.5">
+                    {roleLabel}
                   </p>
                 </div>
               </div>
-              {inviteDetails.role && (
-                <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold uppercase bg-[#E8F5ED] text-[#009A60] border border-[#E1EFE5]">
-                  {getRoleLabel(inviteDetails.role, inviteDetails.managerScope)}
-                </span>
-              )}
-            </div>
+            </section>
 
-            {/* Main Stepper & Form Layout */}
-            <div className="flex flex-col lg:flex-row gap-6">
-            {/* Left Column - Step Navigation */}
-            <div className="w-full lg:w-[270px] shrink-0">
-              <div className="bg-white border border-[#E1EFE5] rounded-3xl p-5 shadow-xs sticky top-6">
-                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] px-2 mb-3">
-                  Setup Steps
-                </p>
-                <div className="space-y-1.5">
-                  {stepsList.map((item, idx) => {
-                    const stepNum = idx + 1;
-                    const active = currentStep === stepNum;
-                    const past = currentStep > stepNum;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleStepClick(stepNum)}
-                        className={cn(
-                          "w-full flex items-center gap-3.5 px-3.5 py-3 border rounded-2xl transition-all duration-200 cursor-pointer text-left",
-                          active
-                            ? "bg-[#EAF7EF] border-[#009A60] text-[#009A60]"
-                            : "bg-transparent border-transparent text-[#64748B] hover:bg-[#F8FBF9]"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-[12px] font-semibold transition-all duration-200",
-                            active
-                              ? "bg-[#009A60] text-white"
-                              : past
-                                ? "bg-[#E8F5ED] text-[#009A60]"
-                                : "bg-[#F1F5F9] text-[#94A3B8]"
-                          )}
-                        >
-                          {past ? <Check className="w-3.5 h-3.5 stroke-[2.5px]" /> : stepNum}
-                        </div>
-                        <span
-                          className={cn(
-                            "text-[15px] leading-tight truncate",
-                            active
-                              ? "font-semibold text-[#009A60]"
-                              : past
-                                ? "font-medium text-[#475569]"
-                                : "font-normal text-[#64748B]"
-                          )}
-                        >
-                          {item.name}
-                        </span>
-                      </button>
-                    );
-                  })}
+            {/* 2-Column Content Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              {/* LEFT (2/3): Activation Form Card */}
+              <div className="lg:col-span-2 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden">
+                <div className="p-6 sm:p-8 border-b border-[#E1EFE5]">
+                  <h2 className="text-[20px] font-semibold text-[#0F172A]">
+                    Complete Your Profile
+                  </h2>
+                  <p className="text-[14px] text-[#64748B] mt-1">
+                    Confirm your details and create a password to activate your {roleLabel.toLowerCase()} account.
+                  </p>
                 </div>
 
-                <div className="border-t border-[#E1EFE5] mt-5 pt-4 px-1">
-                  <div className="flex items-center justify-between text-[13px] mb-2.5">
-                    <span className="font-medium text-[#64748B]">Progress</span>
-                    <span className="font-semibold text-[#009A60]">
-                      {currentStep} of {stepsList.length}
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#009A60] transition-all duration-300"
-                      style={{ width: `${(currentStep / stepsList.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+                <form
+                  onSubmit={form.handleSubmit(onSubmit)}
+                  className="p-6 sm:p-8 space-y-8"
+                >
+                  {/* SECTION 1: PERSONAL DETAILS */}
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60] mb-4">
+                      PERSONAL DETAILS
+                    </p>
 
-            {/* Right Column - Step Form Content */}
-            <div className="flex-1 min-w-0 bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden flex flex-col">
-              <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="flex flex-col flex-1">
-                {/* STEP 1: Personal Details */}
-                {currentStep === 1 && (
-                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
-                        <User className="w-4.5 h-4.5" />
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Basic Details</h4>
-                        <p className="text-[14px] font-normal text-[#64748B]">
-                          Confirm and complete your personal contact information
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-6 space-y-5">
-                      <Field
-                        label="First Name"
-                        required
-                        error={form.formState.errors.firstName?.message}
-                      >
-                        <div className="relative">
-                          <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
-                          <input
-                            type="text"
-                            placeholder="e.g. John"
-                            className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                            disabled={pageState === "loading"}
-                            {...form.register("firstName")}
-                          />
-                        </div>
-                      </Field>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field
-                          label="Middle Name"
-                          error={form.formState.errors.middleName?.message}
-                        >
-                          <div className="relative">
-                            <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
-                            <input
-                              type="text"
-                              placeholder="e.g. Robert"
-                              className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={pageState === "loading"}
-                              {...form.register("middleName")}
-                            />
-                          </div>
-                        </Field>
-
-                        <Field
-                          label="Last Name"
-                          required
-                          error={form.formState.errors.lastName?.message}
-                        >
-                          <div className="relative">
-                            <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
-                            <input
-                              type="text"
-                              placeholder="e.g. Doe"
-                              className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={pageState === "loading"}
-                              {...form.register("lastName")}
-                            />
-                          </div>
-                        </Field>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Email Address">
-                          <div className="relative">
-                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
-                            <input
-                              type="email"
-                              value={inviteDetails?.email || form.getValues("email")}
-                              readOnly
-                              disabled
-                              className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-gray-100/80 pl-11 pr-4 py-2 text-[15px] font-normal text-[#64748B] cursor-not-allowed select-none"
-                            />
-                          </div>
-                          <p className="text-[12px] text-[#009A60] mt-1 flex items-center gap-1 font-medium">
-                            <Check className="w-3 h-3" /> Verified invitation email
+                        <label className={CONTROL_LABEL_CLASS}>
+                          First Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          {...form.register("firstName")}
+                          placeholder="e.g. Samuel"
+                          className={CONTROL_INPUT_CLASS}
+                        />
+                        {form.formState.errors.firstName && (
+                          <p className="text-[12px] text-rose-500 mt-1">
+                            {form.formState.errors.firstName.message}
                           </p>
-                        </Field>
-
-                        <Field label="Country" required>
-                          <SearchableSelect
-                            value={selectedCountry}
-                            onValueChange={(val) => {
-                              setSelectedCountry(val);
-                            }}
-                            options={countryOptions}
-                            placeholder="Select Country"
-                          />
-                        </Field>
+                        )}
                       </div>
 
-                      {isPlayer && (
-                        <Field
-                          label="WhatsApp Phone Number"
-                          required
-                          error={form.formState.errors.phone?.message}
-                          helperText="For tee times, pairings and tournament broadcasts."
-                        >
-                          <div className="flex items-center h-11 w-full rounded-xl border border-[#E8ECEA] bg-[#F5F7F6] px-4 gap-2.5 focus-within:bg-white focus-within:border-[#12A862] focus-within:ring-[3px] focus-within:ring-[#12A862]/25 shadow-xs transition-all">
-                            <span className="text-[15px] font-medium text-[#64748B] shrink-0 select-none">
-                              +{currentCountryCode}
-                            </span>
-                            <input
-                              type="tel"
-                              placeholder="Phone number"
-                              className="w-full border-none bg-transparent p-0 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={pageState === "loading"}
-                              {...form.register("phone")}
-                            />
-                          </div>
-                        </Field>
-                      )}
-
-                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
-                        <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                        <p className="text-[13px] font-medium text-[#009A60]">
-                          Please ensure your contact details match your official union registration for tournament verification.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* STEP 2: Golf Profile (Player Only) */}
-                {currentStep === 2 && isPlayer && (
-                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
-                        <Trophy className="w-4.5 h-4.5" />
-                      </div>
                       <div>
-                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Golf Profile</h4>
-                        <p className="text-[14px] font-normal text-[#64748B]">
-                          Set your tournament division and playing handicap
-                        </p>
+                        <label className={CONTROL_LABEL_CLASS}>
+                          Surname <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          {...form.register("lastName")}
+                          placeholder="e.g. Obadina"
+                          className={CONTROL_INPUT_CLASS}
+                        />
+                        {form.formState.errors.lastName && (
+                          <p className="text-[12px] text-rose-500 mt-1">
+                            {form.formState.errors.lastName.message}
+                          </p>
+                        )}
                       </div>
-                    </div>
 
-                    <div className="p-6 space-y-5">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field
-                          label="Gender"
-                          required
-                          error={form.formState.errors.gender?.message}
-                          helperText="Used for tee assignment and division classification."
-                        >
-                          <div className="relative">
-                            <select
-                              className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] hover:bg-[#F1F5F9] px-4 py-2 text-[15px] font-normal text-[#334155] transition-all focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={pageState === "loading"}
-                              {...form.register("gender")}
+                      <div>
+                        <label className={CONTROL_LABEL_CLASS}>Invited Email</label>
+                        <input
+                          type="email"
+                          value={inviteDetails?.email || ""}
+                          disabled
+                          className={CONTROL_INPUT_CLASS}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={CONTROL_LABEL_CLASS}>Phone Number</label>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="relative" ref={phoneCountryRef}>
+                            <button
+                              type="button"
+                              onClick={() => setPhoneCountryOpen((o) => !o)}
+                              className="h-12 px-3 rounded-xl border border-[#E1EFE5] bg-[#F5F7F6] text-[14px] text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                             >
-                              <option value="MALE">Male</option>
-                              <option value="FEMALE">Female</option>
-                            </select>
+                              <span>{selectedPhoneCountry.dial}</span>
+                              <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                            </button>
+                            {phoneCountryOpen && (
+                              <div className="absolute left-0 top-13 z-40 w-64 bg-white rounded-2xl border border-[#E1EFE5] shadow-xl p-2">
+                                <div className="relative mb-2">
+                                  <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                  <input
+                                    type="text"
+                                    value={phoneCountrySearch}
+                                    onChange={(e) => setPhoneCountrySearch(e.target.value)}
+                                    placeholder="Search country..."
+                                    className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-[#F5F7F6] text-[13px] focus:outline-none"
+                                  />
+                                </div>
+                                <div className="max-h-48 overflow-y-auto divide-y divide-[#E1EFE5]/40">
+                                  {filteredPhoneCountries.slice(0, 40).map((c) => (
+                                    <button
+                                      key={c.iso}
+                                      type="button"
+                                      onClick={() => {
+                                        setPhoneCountryIso(c.iso);
+                                        setPhoneCountryOpen(false);
+                                        setPhoneCountrySearch("");
+                                      }}
+                                      className="w-full px-2.5 py-1.5 text-left text-[13px] hover:bg-[#F5FAF6] flex items-center justify-between cursor-pointer"
+                                    >
+                                      <span className="truncate text-[#0F172A]">{c.name}</span>
+                                      <span className="text-[#64748B] ml-2 shrink-0">{c.dial}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        </Field>
-
-                        <Field
-                          label="Handicap Index"
-                          required
-                          error={form.formState.errors.handicap?.message}
-                          helperText="Official handicap index between -10.0 and 54.0."
-                        >
-                          <div className="relative">
-                            <Target className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
-                            <input
-                              type="number"
-                              step="0.1"
-                              placeholder="e.g. 12.4"
-                              className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-4 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={pageState === "loading"}
-                              {...form.register("handicap", { valueAsNumber: true })}
-                            />
-                          </div>
-                        </Field>
+                          <input
+                            type="tel"
+                            {...form.register("phone")}
+                            placeholder="801 234 5678"
+                            className="min-w-0 flex-1 h-12 px-4 rounded-xl border border-[#E1EFE5] bg-[#F5F7F6] text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10"
+                          />
+                        </div>
                       </div>
+                    </div>
 
-                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
-                        <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                        <p className="text-[13px] font-medium text-[#009A60]">
-                          You can update your handicap or link your official golf union ID later in your account settings.
-                        </p>
+                    {/* Gender — Consistent Segmented Tab UI */}
+                    <div className="mt-5">
+                      <label className={CONTROL_LABEL_CLASS}>Gender</label>
+                      <div className="mt-1.5 inline-flex p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
+                        {(["MALE", "FEMALE"] as const).map((g) => {
+                          const active = selectedGender === g;
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() => form.setValue("gender", g)}
+                              className={cn(
+                                "px-4 py-2 rounded-lg text-[14px] transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap",
+                                active
+                                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                                  : "text-[#475569] font-medium hover:text-[#0F172A]",
+                              )}
+                            >
+                              <span>{g === "MALE" ? "Male" : "Female"}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
-                )}
 
-                {/* FINAL STEP: Security & Password */}
-                {((currentStep === 3 && isPlayer) || (currentStep === 2 && !isPlayer)) && (
-                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] flex items-center justify-center text-[#009A60] shrink-0">
-                        <Lock className="w-4.5 h-4.5" />
-                      </div>
+                  {/* SECTION 2: ACCOUNT SECURITY */}
+                  <div className="pt-6 border-t border-[#E1EFE5]/70">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60] mb-4">
+                      ACCOUNT SECURITY
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <h4 className="text-[16px] font-semibold text-[#0F172A]">Security Credentials</h4>
-                        <p className="text-[14px] font-normal text-[#64748B]">
-                          Create a secure password to protect your Openclub account
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-6 space-y-5">
-                      <Field
-                        label="Create Password"
-                        required
-                        error={form.formState.errors.password?.message}
-                        helperText="Must be at least 8 characters long."
-                      >
-                        <div className="relative">
-                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
+                        <label className={CONTROL_LABEL_CLASS}>
+                          Create Password <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative mt-1.5">
                           <input
                             type={showPassword ? "text" : "password"}
-                            placeholder="••••••••"
-                            className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-11 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                            disabled={pageState === "loading"}
                             {...form.register("password")}
+                            placeholder="Minimum 8 characters"
+                            className="w-full h-12 pl-4 pr-11 rounded-xl border border-[#E1EFE5] bg-[#F5F7F6] text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10"
                           />
                           <button
                             type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#64748B] transition-colors"
+                            onClick={() => setShowPassword((s) => !s)}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] cursor-pointer"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
                         </div>
-                      </Field>
+                        {form.formState.errors.password && (
+                          <p className="text-[12px] text-rose-500 mt-1">
+                            {form.formState.errors.password.message}
+                          </p>
+                        )}
+                      </div>
 
-                      <Field
-                        label="Confirm Password"
-                        required
-                        error={form.formState.errors.confirmPassword?.message}
-                        helperText="Re-enter your password to ensure they match."
-                      >
-                        <div className="relative">
-                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8] pointer-events-none" />
+                      <div>
+                        <label className={CONTROL_LABEL_CLASS}>
+                          Confirm Password <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative mt-1.5">
                           <input
                             type={showConfirmPassword ? "text" : "password"}
-                            placeholder="••••••••"
-                            className="flex h-11 w-full rounded-xl border border-[#E8ECEA] shadow-xs bg-[#F5F7F6] pl-11 pr-11 py-2 text-[15px] font-normal text-[#334155] placeholder:text-[#94A3B8] transition-all focus:bg-white focus:border-[#12A862] focus:outline-none focus:ring-[3px] focus:ring-[#12A862]/25 disabled:cursor-not-allowed disabled:opacity-50"
-                            disabled={pageState === "loading"}
                             {...form.register("confirmPassword")}
+                            placeholder="Re-enter password"
+                            className="w-full h-12 pl-4 pr-11 rounded-xl border border-[#E1EFE5] bg-[#F5F7F6] text-[15px] font-normal text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10"
                           />
                           <button
                             type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#64748B] transition-colors"
+                            onClick={() => setShowConfirmPassword((s) => !s)}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] cursor-pointer"
                           >
-                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            {showConfirmPassword ? (
+                              <EyeOff className="w-4 h-4" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
                           </button>
                         </div>
-                      </Field>
-
-                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
-                        <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
-                        <p className="text-[13px] font-medium text-[#009A60]">
-                          You will use your email ({inviteDetails?.email || "address"}) and this password to sign in across all Openclub devices.
-                        </p>
+                        {form.formState.errors.confirmPassword && (
+                          <p className="text-[12px] text-rose-500 mt-1">
+                            {form.formState.errors.confirmPassword.message}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
-                )}
 
-                {/* Form Actions Footer */}
-                <div className="mt-auto border-t border-[#E1EFE5] bg-[#FAFCFB] p-5 sm:px-6 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={handlePrevStep}
-                    disabled={currentStep === 1 || pageState === "loading"}
-                    className="h-10 border border-[#E1EFE5] hover:bg-[#E8F5ED] hover:text-[#009A60] bg-white text-[#334155] rounded-xl px-5 text-[14px] font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>Back</span>
-                  </button>
-
-                  <div className="flex gap-3">
+                  {/* Form Footer / Submit Row */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-6 border-t border-[#E1EFE5]">
+                    <p className="text-[12px] text-[#64748B] flex items-start gap-2 max-w-sm leading-relaxed">
+                      <Lock className="w-3.5 h-3.5 text-[#94A3B8] mt-0.5 shrink-0" />
+                      <span>
+                        Your password is encrypted and your access is scoped strictly to your assigned club role.
+                      </span>
+                    </p>
                     <button
-                      type="button"
-                      onClick={() => router.push("/login")}
+                      type="submit"
                       disabled={pageState === "loading"}
-                      className="h-10 border border-[#E1EFE5] hover:bg-[#E8F5ED] hover:text-[#009A60] bg-white text-[#334155] rounded-xl px-5 text-[14px] font-medium transition-all disabled:opacity-40"
+                      className="h-12 px-7 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-lg shadow-[#009A60]/25 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                     >
-                      Cancel
+                      {pageState === "loading" ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Activating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Activate Account</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
                     </button>
+                  </div>
+                </form>
+              </div>
 
-                    {currentStep < totalSteps ? (
-                      <button
-                        type="button"
-                        onClick={handleNextStep}
-                        className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium flex items-center gap-2 transition-all shadow-md shadow-[#009A60]/20"
-                      >
-                        <span>Next Step</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="submit"
-                        disabled={pageState === "loading"}
-                        className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium flex items-center gap-2 transition-all shadow-md shadow-[#009A60]/20 disabled:opacity-50"
-                      >
-                        {pageState === "loading" ? (
-                          <>
-                            <Icons.spinner className="w-4 h-4 animate-spin text-white" />
-                            <span>Activating...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Activate Account</span>
-                            <ArrowRight className="w-4 h-4" />
-                          </>
-                        )}
-                      </button>
-                    )}
+              {/* RIGHT (1/3): Sticky Role Permissions & Security Sidebar */}
+              <aside className="space-y-6 lg:sticky lg:top-24">
+                <div className="relative overflow-hidden rounded-3xl bg-[#0F172A] text-white p-6">
+                  <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-[#009A60]/30 blur-3xl pointer-events-none" />
+                  <div className="relative">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#4ADE80] border border-[#009A60]/40 rounded-full px-3 py-1">
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>ROLE PERMISSIONS</span>
+                    </span>
+
+                    <h3 className="text-[20px] font-semibold text-white mt-4 leading-snug">
+                      {roleLabel} Access
+                    </h3>
+                    <p className="text-[14px] text-white/65 mt-2 leading-relaxed">
+                      Once activated, you&apos;ll sign directly into the OpenClubOS admin console with these tools:
+                    </p>
+
+                    <div className="mt-5 space-y-4">
+                      {roleHighlights.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <div key={item.title} className="flex gap-3">
+                            <div className="w-9 h-9 shrink-0 rounded-xl bg-white/10 grid place-items-center text-[#4ADE80]">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="text-[14px] font-semibold text-white">
+                                {item.title}
+                              </p>
+                              <p className="text-[12px] text-white/60 mt-0.5">
+                                {item.desc}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              </form>
+
+                <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs p-6 space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#E8F5ED] text-[#009A60] grid place-items-center shrink-0">
+                      <KeyRound className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#94A3B8]">
+                        SECURITY NOTE
+                      </p>
+                      <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                        Single-Use Invite Link
+                      </h3>
+                    </div>
+                  </div>
+                  <p className="text-[13px] text-[#64748B] leading-relaxed">
+                    This invitation link is tied to <strong className="font-medium text-[#0F172A]">{inviteDetails?.email}</strong> and expires once activated. You can update your profile anytime from Settings.
+                  </p>
+                </div>
+              </aside>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </main>
+
+      <footer className="py-8 text-center text-[12px] text-[#94A3B8]">
+        Powered by OpenClubOS
+      </footer>
     </div>
-  </div>
   );
 }

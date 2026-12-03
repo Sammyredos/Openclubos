@@ -22,6 +22,8 @@ describe('FriendsService', () => {
     email: 'victim@example.com',
     firstName: 'Grace',
     lastName: 'Hopper',
+    role: 'PLAYER',
+    status: 'ACTIVE',
     handicap: 8,
     club: { name: 'Ikeja Golf Club' },
     profilePhoto: null,

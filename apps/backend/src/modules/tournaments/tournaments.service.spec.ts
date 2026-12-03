@@ -308,7 +308,8 @@ describe('Tournament Groupings, Invitations & Social Actions Idempotency', () =>
       expect(r2.id).toBe('reg-inv-1');
       expect(mockPrisma.user.create).toHaveBeenCalledTimes(1);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
-      expect(mockJobs.queueEmail).toHaveBeenCalledTimes(1);
+      // Tournament-only manual entry does not dispatch email invites
+      expect(mockJobs.queueEmail).not.toHaveBeenCalled();
     });
   });
 

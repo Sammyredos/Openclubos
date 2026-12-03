@@ -125,7 +125,7 @@ describe('TournamentsController', () => {
     expect(mockTournamentsService.remove).toHaveBeenCalledWith('t-1', actor);
 
     await controller.applyCut({ user: actor }, 't-1');
-    expect(mockTournamentsService.applyCut).toHaveBeenCalledWith('t-1', actor);
+    expect(mockTournamentsService.applyCut).toHaveBeenCalledWith('t-1', actor, undefined);
   });
 });
 

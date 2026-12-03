@@ -1041,28 +1041,167 @@ export class RegistrationsService {
           }
         }
 
-        if (!isSyntheticPhoneEmail) {
-          const isPendingUser = isNewUser || user.status === 'PENDING';
-          const inviteUrl = isPendingUser
-            ? `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invite?token=${inviteToken}&from=/tournaments/${tournamentId}/register`
-            : `${process.env.FRONTEND_URL || 'http://localhost:3000'}/tournaments/${tournamentId}/register`;
-
-          await this.jobsService.queueEmail(
-            'TOURNAMENT_PLAYER_INVITE',
-            effectiveEmail,
-            {
-              tournamentName: tournament.name,
-              clubName: tournament.club?.name || 'Tournament Organizer',
-              inviteUrl,
-              isNewUser,
-              expiresIn: '10 minutes',
-            },
-          );
-        }
-
         return registration;
       },
     );
+  }
+
+  /**
+   * Public external player entry (no login required).
+   * Registers a player strictly for this tournament (does not create an active app player account),
+   * enforces tournament handicap limits, capacity/waitlist, and duplicate checks.
+   */
+  async publicEntry(dto: InvitePlayerDto) {
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id: dto.tournamentId },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        deletedAt: true,
+        registrationOpenAt: true,
+        registrationCloseAt: true,
+        requiresPayment: true,
+        entryFee: true,
+        currency: true,
+        maxPlayers: true,
+        enableWaitlist: true,
+        hasHandicapRestriction: true,
+        minHandicap: true,
+        maxHandicap: true,
+        genderRestriction: true,
+      },
+    });
+
+    if (!tournament || tournament.deletedAt) {
+      throw new NotFoundException('Tournament not found.');
+    }
+    if (tournament.status === 'CANCELLED' || tournament.status === 'COMPLETED') {
+      throw new BadRequestException(
+        'Registration is closed because this tournament has concluded or been cancelled.',
+      );
+    }
+
+    const now = new Date();
+    if (
+      tournament.registrationOpenAt &&
+      now < new Date(tournament.registrationOpenAt)
+    ) {
+      throw new BadRequestException(
+        'Registration for this tournament has not opened yet.',
+      );
+    }
+    if (
+      tournament.registrationCloseAt &&
+      now > new Date(tournament.registrationCloseAt)
+    ) {
+      throw new BadRequestException(
+        'Registration for this tournament is closed (deadline has passed).',
+      );
+    }
+
+    // Gender restriction check
+    const normGender = dto.gender?.trim().toUpperCase();
+    if (
+      tournament.genderRestriction === 'MALE_ONLY' &&
+      normGender &&
+      normGender !== 'MALE'
+    ) {
+      throw new BadRequestException('This tournament is restricted to Male players.');
+    }
+    if (
+      tournament.genderRestriction === 'FEMALE_ONLY' &&
+      normGender &&
+      normGender !== 'FEMALE'
+    ) {
+      throw new BadRequestException('This tournament is restricted to Female players.');
+    }
+
+    // Handicap restriction check (non-Pro divisions)
+    const isPro =
+      String(dto.classification || '').toUpperCase() === 'PROFESSIONAL' ||
+      String(dto.playerType || '').trim().toLowerCase() === 'professional';
+    if (
+      !isPro &&
+      tournament.hasHandicapRestriction &&
+      dto.handicap !== undefined &&
+      dto.handicap !== null
+    ) {
+      const hcp = Number(dto.handicap);
+      if (
+        tournament.minHandicap !== null &&
+        tournament.minHandicap !== undefined &&
+        hcp < Number(tournament.minHandicap)
+      ) {
+        throw new BadRequestException(
+          `Handicap (${hcp}) is below the minimum allowed (${tournament.minHandicap}) for this tournament.`,
+        );
+      }
+      if (
+        tournament.maxHandicap !== null &&
+        tournament.maxHandicap !== undefined &&
+        hcp > Number(tournament.maxHandicap)
+      ) {
+        throw new BadRequestException(
+          `Handicap (${hcp}) exceeds the maximum allowed (${tournament.maxHandicap}) for this tournament.`,
+        );
+      }
+    }
+
+    // Capacity & waitlist check
+    let waitlisted = false;
+    if (tournament.maxPlayers && tournament.maxPlayers > 0) {
+      const approvedCount = await this.prisma.registration.count({
+        where: {
+          tournamentId: tournament.id,
+          status: RegistrationStatus.APPROVED,
+        },
+      });
+      if (approvedCount >= tournament.maxPlayers) {
+        if (!tournament.enableWaitlist) {
+          throw new ConflictException(
+            'This tournament has reached maximum player capacity.',
+          );
+        }
+        waitlisted = true;
+      }
+    }
+
+    const isFree =
+      !tournament.requiresPayment ||
+      !tournament.entryFee ||
+      Number(tournament.entryFee) === 0;
+
+    // Never allow public callers to spoof paymentStatus = 'PAID' on paid tournaments
+    const safeDto: InvitePlayerDto = {
+      ...dto,
+      paymentStatus: isFree && !waitlisted ? 'PAID' : 'UNPAID',
+      paymentReference: undefined,
+    };
+
+    const registration = await this.invitePlayer(safeDto, {
+      role: UserRole.SUPER_ADMIN,
+    });
+
+    // If waitlisted on a free tournament, ensure status is PENDING (waitlisted)
+    if (waitlisted && registration.status !== RegistrationStatus.PENDING) {
+      await this.prisma.registration.update({
+        where: { id: registration.id },
+        data: { status: RegistrationStatus.PENDING },
+      });
+    }
+
+    return {
+      registration: {
+        ...registration,
+        status: waitlisted ? RegistrationStatus.PENDING : registration.status,
+      },
+      waitlisted,
+      isFree,
+      entryFee: Number(tournament.entryFee || 0),
+      currency: tournament.currency || 'NGN',
+      tournamentName: tournament.name,
+    };
   }
 
   async getMyRegistrations(userId: string, skip = 0, take = 100) {

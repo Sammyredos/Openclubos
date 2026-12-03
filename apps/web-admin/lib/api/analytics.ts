@@ -209,3 +209,121 @@ export async function getSuperAdminAnalytics(params?: {
 
   return res.json();
 }
+
+export interface OrganizerAnalyticsOverviewResponse {
+  club: { id: string; name: string; logo: string | null } | null;
+  dateRange: string;
+  kpis: {
+    totalTournaments: number;
+    tournamentsGrowth: string;
+    totalRegistrations: number;
+    registrationsGrowth: string;
+    grossEntryRevenue: number;
+    revenueGrowth: string;
+    netClubEarnings: number;
+    platformFeeAmount: number;
+    takeRatePct: number;
+    repeatPlayerRate: number;
+    repeatPlayersCount: number;
+    totalUniquePlayers: number;
+    pendingPayoutsAmount: number;
+    pendingPayoutsCount: number;
+    completedPayoutsAmount: number;
+    avgFillRate: number;
+    waitlistedTotal: number;
+    liveScoringAdoption: number;
+    dropOffRate: number;
+    dropOffCount: number;
+  };
+  revenueSeries: Array<{
+    label: string;
+    gross: number;
+    net: number;
+    registrations: number;
+  }>;
+  paymentFunnel: AnalyticsPaymentFunnel;
+  topTournaments: Array<{
+    id: string;
+    name: string;
+    shortName: string;
+    status: string;
+    startDate: string;
+    registrationsCount: number;
+    paidCount: number;
+    revenue: number;
+    fillRate: number;
+    waitlistCount: number;
+    maxPlayers: number;
+    registered: number;
+  }>;
+  fillRateEvents: Array<{
+    id: string;
+    name: string;
+    shortName: string;
+    fillRate: number;
+    waitlistCount: number;
+    registered: number;
+    maxPlayers: number;
+  }>;
+  fullEventsWithWaitlistCount: number;
+  handicapDistribution: AnalyticsHandicapBucket[];
+  playerTypeMix: Array<{ label: string; count: number; color: string }>;
+  formatTeePopularity: AnalyticsFormatItem[];
+  liveScoring: {
+    adoptionRate: number;
+    liveRounds: number;
+    manualRounds: number;
+    totalScoresCount: number;
+    confirmedScoresCount: number;
+  };
+  healthSummary: {
+    unpaidApprovedCount: number;
+    penaltiesCount: number;
+    disqualifiedCount: number;
+    cutEliminationRate: number;
+    cutMissedCount: number;
+    cutEvaluatedCount: number;
+    refundedCount: number;
+  };
+  flaggedEvents: Array<{
+    id: string;
+    name: string;
+    status: string;
+    dqCount: number;
+    unpaidCount: number;
+    penaltiesCount: number;
+    issueCount: number;
+  }>;
+}
+
+export async function getOrganizerAnalytics(params?: {
+  dateRange?: string;
+  startDate?: string;
+  endDate?: string;
+  format?: string;
+}): Promise<OrganizerAnalyticsOverviewResponse> {
+  const searchParams = new URLSearchParams();
+  if (params?.dateRange) searchParams.set('dateRange', params.dateRange);
+  if (params?.startDate) searchParams.set('startDate', params.startDate);
+  if (params?.endDate) searchParams.set('endDate', params.endDate);
+  if (params?.format) searchParams.set('format', params.format);
+
+  const qs = searchParams.toString();
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_BASE}/organizer/analytics/overview${qs ? `?${qs}` : ''}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+
+  if (!res.ok) {
+    await handleAuthFailure(res);
+    const error = await res.json().catch(() => null);
+    throw new Error(error?.message || 'Failed to load organizer analytics data');
+  }
+
+  return res.json();
+}

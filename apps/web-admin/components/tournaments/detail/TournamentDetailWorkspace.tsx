@@ -301,7 +301,6 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
-  const [confirmInvitePlayers, setConfirmInvitePlayers] = useState<InvitePlayerInput[] | null>(null);
   const inviteSuccessCallbackRef = React.useRef<(() => void) | null>(null);
   const [invitePaymentType, setInvitePaymentType] = useState<"UNPAID" | "CASH" | "WAIVED">("UNPAID");
   const [inviteDivision, setInviteDivision] = useState<string>("Guest");
@@ -351,7 +350,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
         setInviteDivision(playersOverride[0].playerType);
       }
       inviteSuccessCallbackRef.current = onSuccess || null;
-      setConfirmInvitePlayers(playersOverride);
+      void handleSendInvite(playersOverride);
       return;
     }
 
@@ -372,7 +371,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     }
 
     inviteSuccessCallbackRef.current = onSuccess || null;
-    setConfirmInvitePlayers(finalEmails.map((email) => ({ email })));
+    void handleSendInvite(finalEmails.map((email) => ({ email })));
   };
 
   const handleSendInvite = async (
@@ -412,7 +411,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
           ? `CASH_${Date.now()}`
           : undefined;
 
-    const toastId = toast.loading(`Sending ${finalPlayers.length} invitation(s)...`);
+    const toastId = toast.loading(`Adding ${finalPlayers.length} player${finalPlayers.length === 1 ? "" : "s"} to tournament...`);
     try {
       setIsSubmittingInvite(true);
       const { invitePlayerToTournament } = await import("@/lib/api/registrations");
@@ -432,7 +431,7 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
       const failedPlayers = finalPlayers.filter((_, idx) => results[idx].status === "rejected");
 
       if (failures.length === 0) {
-        toast.success(`Successfully sent ${successes} invitation(s)`, { id: toastId });
+        toast.success(`Added ${successes} player${successes === 1 ? "" : "s"} to tournament`, { id: toastId });
         if (isEmailOnlyTab || !inviteSuccessCallbackRef.current) {
           setInviteEmails([]);
         }
@@ -2718,19 +2717,6 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                 </div>
               </FloatingMenu>
             </div>
-
-            <button
-              onClick={() => {
-                const baseUrl = window.location.origin.replace("admin.", "app.");
-                const link = `${baseUrl}/tournaments/${selectedTournament.id}`;
-                navigator.clipboard.writeText(link);
-                toast.success("Tournament link copied to clipboard");
-              }}
-              className="px-4 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium transition-colors flex items-center gap-2 cursor-pointer"
-            >
-              <SolidLink className="w-3.5 h-3.5" />
-              Copy Tournament Link
-            </button>
           </div>
         </div>
       </div>
@@ -4208,239 +4194,6 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
                 )}
               </div>
             </ActionModal>
-
-            {/* Invite Players Confirmation Modal (reuses the same Day-1 lock & 3-column division grid) */}
-                {(() => {
-                  const inviteCount = confirmInvitePlayers?.length || 0;
-                  const firstInvitee = confirmInvitePlayers?.[0];
-                  const firstInviteeLabel = firstInvitee
-                    ? `${firstInvitee.firstName || ""} ${firstInvitee.lastName || ""}`.trim() || firstInvitee.email || firstInvitee.phone || "Player"
-                    : "";
-                  const allHavePlayerDivision = Boolean(
-                    confirmInvitePlayers &&
-                    confirmInvitePlayers.length > 0 &&
-                    confirmInvitePlayers.every((p) => Boolean(p.playerType))
-                  );
-                  const uniqueSelectedDivisions = allHavePlayerDivision
-                    ? Array.from(new Set((confirmInvitePlayers || []).map((p) => String(p.playerType))))
-                    : [];
-                  const effectiveInviteDivision =
-                    !day1DivisionSet.has(inviteDivision)
-                      ? inviteDivision
-                      : availableEnrolDivisions.includes("Guest")
-                        ? "Guest"
-                        : (availableEnrolDivisions[0] || "Guest");
-                  const displayInviteDivision = allHavePlayerDivision
-                    ? (uniqueSelectedDivisions.length === 1 ? uniqueSelectedDivisions[0] : "Multiple")
-                    : effectiveInviteDivision;
-                  const inviteIsPaid = !selectedTournament.requiresPayment || invitePaymentType === "CASH" || invitePaymentType === "WAIVED";
-
-                  const verbCap = allHavePlayerDivision ? "Add" : "Invite";
-                  const verbPast = allHavePlayerDivision ? "added" : "invited";
-
-                  return (
-                    <ActionModal
-                      isOpen={Boolean(confirmInvitePlayers && confirmInvitePlayers.length > 0)}
-                      onClose={() => { if (!isSubmittingInvite) setConfirmInvitePlayers(null); }}
-                      title={allHavePlayerDivision ? `Confirm Add Player${inviteCount === 1 ? "" : "s"}` : "Confirm Player Invitation"}
-                      subtitle={`Add & Invite · ${selectedTournament.name}`}
-                      iconType={inviteIsPaid ? "success" : "warning"}
-                      heading={
-                        !selectedTournament.requiresPayment
-                          ? allHavePlayerDivision
-                            ? `Add ${inviteCount} player${inviteCount === 1 ? "" : "s"} to tournament?`
-                            : `Send ${inviteCount} tournament invitation${inviteCount === 1 ? "" : "s"}?`
-                          : invitePaymentType === "CASH"
-                            ? `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Paid?`
-                            : invitePaymentType === "WAIVED"
-                              ? `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Waived?`
-                              : `${verbCap} ${inviteCount} player${inviteCount === 1 ? "" : "s"} as Unpaid?`
-                      }
-                      description={
-                        inviteCount > 0 ? (
-                          !selectedTournament.requiresPayment ? (
-                            <>
-                              <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
-                              </strong>{" "}
-                              {allHavePlayerDivision
-                                ? "will be added to this tournament and ready for Flights & Tee Times."
-                                : `will receive direct email invitation${inviteCount === 1 ? "" : "s"} with a registration link for this tournament.`}
-                            </>
-                          ) : invitePaymentType === "CASH" ? (
-                            <>
-                              <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
-                              </strong>{" "}
-                              will be {verbPast} as <strong className="font-semibold text-[#009A60]">Paid (Cash / Direct)</strong> and ready for Flights &amp; Tee Times once their profile is active.
-                            </>
-                          ) : invitePaymentType === "WAIVED" ? (
-                            <>
-                              <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
-                              </strong>{" "}
-                              will be {verbPast} with a <strong className="font-semibold text-[#009A60]">Waived Fee</strong> (eligible for Flights &amp; Tee Times, ₦0 added to revenue).
-                            </>
-                          ) : (
-                            <>
-                              <strong className="font-semibold text-[#0F172A]">
-                                {inviteCount === 1 ? firstInviteeLabel : `${inviteCount} players`}
-                              </strong>{" "}
-                              will be {verbPast} as <strong className="font-semibold text-amber-700">Unpaid (Pending)</strong>. They will appear in Flights &amp; Tee Times once marked as Paid.
-                            </>
-                          )
-                        ) : null
-                      }
-                      metrics={
-                        inviteCount > 0
-                          ? [
-                            { label: allHavePlayerDivision ? "Players" : "Invitees", value: inviteCount },
-                            {
-                              label: "Payment",
-                              value: !selectedTournament.requiresPayment
-                                ? "Free"
-                                : invitePaymentType === "CASH"
-                                  ? "Paid"
-                                  : invitePaymentType === "WAIVED"
-                                    ? "Waived"
-                                    : "Unpaid",
-                              highlight: inviteIsPaid,
-                            },
-                            {
-                              label: (hasStartedForEnrol || allHavePlayerDivision) ? "Division" : "Status",
-                              value: (hasStartedForEnrol || allHavePlayerDivision)
-                                ? displayInviteDivision
-                                : inviteIsPaid
-                                  ? "Approved"
-                                  : "Pending",
-                            },
-                          ]
-                          : undefined
-                      }
-                      contextNote={
-                        hasStartedForEnrol && !allHavePlayerDivision
-                          ? {
-                            left: "Players join remaining days in their selected division",
-                            right: `DIVISION: ${effectiveInviteDivision.toUpperCase()}`,
-                          }
-                          : undefined
-                      }
-                      cancelLabel="Cancel"
-                      actionLabel={
-                        !selectedTournament.requiresPayment
-                          ? allHavePlayerDivision
-                            ? `Add Player${inviteCount === 1 ? "" : "s"}`
-                            : `Send Invitation${inviteCount === 1 ? "" : "s"}`
-                          : invitePaymentType === "CASH"
-                            ? `${verbCap} Player as Paid`
-                            : invitePaymentType === "WAIVED"
-                              ? `${verbCap} Player as Waived`
-                              : `${verbCap} Player as Unpaid`
-                      }
-                      actionVariant="default"
-                      showArrow
-                      isActionLoading={isSubmittingInvite}
-                      onAction={async () => {
-                        if (!confirmInvitePlayers || confirmInvitePlayers.length === 0) return;
-                        const playersToSend = [...confirmInvitePlayers];
-                        await handleSendInvite(
-                          playersToSend,
-                          invitePaymentType,
-                          hasStartedForEnrol && !allHavePlayerDivision ? effectiveInviteDivision : undefined
-                        );
-                        setConfirmInvitePlayers(null);
-                      }}
-                    >
-                      <div className="space-y-3 text-left">
-                        {selectedTournament.requiresPayment && (
-                          <div>
-                            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
-                              Payment Status
-                            </label>
-                            <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
-                              <button
-                                type="button"
-                                onClick={() => setInvitePaymentType("CASH")}
-                                className={cn(
-                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
-                                  invitePaymentType === "CASH"
-                                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
-                                )}
-                              >
-                                <SolidCheckCircle className="w-4 h-4 shrink-0 text-[#009A60]" />
-                                Paid
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setInvitePaymentType("WAIVED")}
-                                className={cn(
-                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
-                                  invitePaymentType === "WAIVED"
-                                    ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
-                                )}
-                              >
-                                <SolidShieldCheck className="w-4 h-4 shrink-0 text-[#009A60]" />
-                                Waived
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setInvitePaymentType("UNPAID")}
-                                className={cn(
-                                  "py-2 px-2.5 rounded-lg text-[13px] transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap",
-                                  invitePaymentType === "UNPAID"
-                                    ? "bg-white text-rose-600 font-semibold shadow-xs"
-                                    : "text-[#475569] font-medium hover:text-[#0F172A]"
-                                )}
-                              >
-                                <SolidClock className="w-4 h-4 shrink-0 text-rose-500" />
-                                Unpaid
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {hasStartedForEnrol && !allHavePlayerDivision && (
-                          <div>
-                            <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5">
-                              Ranking Division
-                            </label>
-                            <div className="grid grid-cols-3 p-1 bg-[#E8F1EC]/60 rounded-xl gap-1 border border-[#E1EFE5]">
-                              {GOLF_DIVISIONS.map((div) => {
-                                const isDay1Locked = day1DivisionSet.has(div);
-                                const active = !isDay1Locked && effectiveInviteDivision === div;
-                                return (
-                                  <button
-                                    key={div}
-                                    type="button"
-                                    disabled={isDay1Locked}
-                                    title={isDay1Locked ? `${div} started on Day 1 and is locked for new players` : `Place invited players in ${div}`}
-                                    onClick={() => { if (!isDay1Locked) setInviteDivision(div); }}
-                                    className={cn(
-                                      "py-2 px-2.5 rounded-lg text-[12px] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
-                                      isDay1Locked
-                                        ? "text-slate-400 cursor-not-allowed opacity-50"
-                                        : active
-                                          ? "bg-white text-[#009A60] font-semibold shadow-xs cursor-pointer"
-                                          : "text-[#475569] font-medium hover:text-[#0F172A] cursor-pointer"
-                                    )}
-                                  >
-                                    {renderDivisionIcon(div, isDay1Locked)}
-                                    <span>{div}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            <p className="text-[12px] text-[#64748B] mt-1.5">
-                              Divisions that started on Day 1 are locked to keep championship rankings separate.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </ActionModal>
-                        );
-            })()}
                       </>
                       );
       })()}

@@ -201,15 +201,15 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: "ALERTS",
+    title: "INSIGHTS & ALERTS",
     items: [
+      { name: "Analytics", href: "/organizer-admin/analytics", icon: BarChart3 },
       { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
     ],
   },
   {
     title: "PLATFORM",
     items: [
-      { name: "Mobile App", href: "/mobile-preview", icon: Smartphone },
       { name: "Settings", href: "/organizer-admin/settings", icon: Settings },
     ],
   },
@@ -323,13 +323,14 @@ function SidebarInner() {
               "Tournaments",
               "Leaderboard",
               "Reports",
+              "Analytics",
               "Notifications",
               "Settings",
             ];
             return allowed.includes(item.name);
           }
           if (user.managerScope === "FINANCE") {
-            const allowed = ["Overview", "Payments", "Reports", "Notifications"];
+            const allowed = ["Overview", "Payments", "Reports", "Analytics", "Notifications"];
             return allowed.includes(item.name);
           }
           if (user.managerScope && item.name === "Users") return false;

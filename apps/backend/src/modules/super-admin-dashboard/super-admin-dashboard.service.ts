@@ -108,6 +108,7 @@ export class SuperAdminDashboardService {
           where: {
             deletedAt: null,
             role: { not: UserRole.SUPER_ADMIN },
+            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
           },
         }),
         this.prisma.tournament.count({
@@ -121,6 +122,7 @@ export class SuperAdminDashboardService {
           where: {
             deletedAt: null,
             role: { not: UserRole.SUPER_ADMIN },
+            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
             gender: Gender.MALE,
           },
         }),
@@ -128,6 +130,7 @@ export class SuperAdminDashboardService {
           where: {
             deletedAt: null,
             role: { not: UserRole.SUPER_ADMIN },
+            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
             gender: Gender.FEMALE,
           },
         }),
@@ -151,6 +154,7 @@ export class SuperAdminDashboardService {
           where: {
             deletedAt: null,
             role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
+            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
             createdAt: { gte: startThisMonth, lt: startNextMonth },
           },
         }),
@@ -158,6 +162,7 @@ export class SuperAdminDashboardService {
           where: {
             deletedAt: null,
             role: { in: ['CLUB_ADMIN', 'PLAYER', 'MARKER'] },
+            NOT: { AND: [{ role: UserRole.PLAYER }, { status: 'PENDING' }] },
             createdAt: { gte: startLastMonth, lt: startThisMonth },
           },
         }),
@@ -1005,10 +1010,11 @@ export class SuperAdminDashboardService {
           createdAt: { gte: prevStartDate, lt: prevEndDate },
         },
       }),
-      this.prisma.user.count({ where: { role: 'PLAYER', deletedAt: null } }),
+      this.prisma.user.count({ where: { role: 'PLAYER', status: { not: 'PENDING' }, deletedAt: null } }),
       this.prisma.user.count({
         where: {
           role: 'PLAYER',
+          status: { not: 'PENDING' },
           deletedAt: null,
           createdAt: { lt: startDate },
         },
@@ -1059,11 +1065,11 @@ export class SuperAdminDashboardService {
       }),
       this.prisma.user.groupBy({
         by: ['gender'],
-        where: { role: 'PLAYER', deletedAt: null },
+        where: { role: 'PLAYER', status: { not: 'PENDING' }, deletedAt: null },
         _count: { id: true },
       }),
       this.prisma.user.findMany({
-        where: { role: 'PLAYER', deletedAt: null, dob: { not: null } },
+        where: { role: 'PLAYER', status: { not: 'PENDING' }, deletedAt: null, dob: { not: null } },
         select: { dob: true },
       }),
       this.prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -1161,7 +1167,7 @@ export class SuperAdminDashboardService {
         },
       }),
       this.prisma.user.findMany({
-        where: { role: 'PLAYER', deletedAt: null },
+        where: { role: 'PLAYER', status: { not: 'PENDING' }, deletedAt: null },
         select: { handicap: true },
       }),
       this.prisma.userReport
@@ -2082,4 +2088,621 @@ export class SuperAdminDashboardService {
       },
     };
   }
+
+  /**
+   * Club-scoped analytics strictly isolated to the logged-in organizer's clubId.
+   * Never queries or returns platform-wide / super-admin metrics.
+   */
+  async organizerAnalyticsOverview(
+    clubId: string,
+    params: {
+      dateRange?: string;
+      startDate?: string;
+      endDate?: string;
+      format?: string;
+    },
+  ) {
+    const now = new Date();
+    const dateRangeStr = params.dateRange || 'Last 30 Days';
+    const format =
+      params.format && params.format !== 'ALL' ? params.format : undefined;
+
+    let startDate: Date;
+    let endDate: Date = now;
+    let prevStartDate: Date;
+    let prevEndDate: Date;
+
+    if (dateRangeStr === 'Custom' && params.startDate && params.endDate) {
+      const parsedStart = new Date(params.startDate);
+      const parsedEnd = new Date(params.endDate);
+      if (!isNaN(parsedStart.getTime()) && !isNaN(parsedEnd.getTime())) {
+        startDate = parsedStart;
+        endDate = new Date(parsedEnd.getTime() + 24 * 60 * 60 * 1000 - 1);
+      } else {
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      }
+      const span = Math.max(
+        24 * 60 * 60 * 1000,
+        endDate.getTime() - startDate.getTime(),
+      );
+      prevEndDate = startDate;
+      prevStartDate = new Date(startDate.getTime() - span);
+    } else if (dateRangeStr === 'Last 7 Days' || dateRangeStr === '7D') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      prevStartDate = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+      prevEndDate = startDate;
+    } else if (dateRangeStr === 'Last 90 Days' || dateRangeStr === '90D') {
+      startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      prevStartDate = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+      prevEndDate = startDate;
+    } else if (
+      dateRangeStr === 'Last 12 Months' ||
+      dateRangeStr === '12M' ||
+      dateRangeStr === 'This Year'
+    ) {
+      startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+      prevStartDate = new Date(now.getTime() - 730 * 24 * 60 * 60 * 1000);
+      prevEndDate = startDate;
+    } else if (dateRangeStr === 'All Time') {
+      startDate = new Date(2020, 0, 1);
+      prevStartDate = new Date(2019, 0, 1);
+      prevEndDate = startDate;
+    } else {
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      prevStartDate = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+      prevEndDate = startDate;
+    }
+
+    const isAllTime = dateRangeStr === 'All Time';
+    const baseTournamentWhere: any = {
+      clubId,
+      deletedAt: null,
+      ...(format ? { format } : {}),
+    };
+
+    const periodTournamentWhere: any = isAllTime
+      ? baseTournamentWhere
+      : {
+        ...baseTournamentWhere,
+        OR: [
+          { createdAt: { gte: startDate, lte: endDate } },
+          { startDate: { gte: startDate, lte: endDate } },
+        ],
+      };
+
+    const baseRegWhere: any = {
+      tournament: baseTournamentWhere,
+    };
+
+    const periodRegWhere: any = isAllTime
+      ? baseRegWhere
+      : {
+        ...baseRegWhere,
+        registeredAt: { gte: startDate, lte: endDate },
+      };
+
+    const [
+      clubInfo,
+      tournamentsRaw,
+      prevTournamentsCount,
+      periodRegs,
+      prevRegsCount,
+      prevPaidRegs,
+      allClubRegUserCounts,
+      pendingWithdrawalsAgg,
+      completedWithdrawalsAgg,
+      scoresInPeriod,
+    ] = await Promise.all([
+      this.prisma.club.findUnique({
+        where: { id: clubId },
+        select: { id: true, name: true, logo: true },
+      }),
+      this.prisma.tournament.findMany({
+        where: periodTournamentWhere,
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          format: true,
+          startType: true,
+          startDate: true,
+          endDate: true,
+          entryFee: true,
+          maxPlayers: true,
+          enableCut: true,
+          registrations: {
+            select: {
+              id: true,
+              userId: true,
+              status: true,
+              paymentStatus: true,
+              playerType: true,
+              extraStrokes: true,
+              madeCut: true,
+              registeredAt: true,
+              user: { select: { handicap: true } },
+            },
+          },
+        },
+        orderBy: { startDate: 'desc' },
+      }),
+      this.prisma.tournament.count({
+        where: {
+          ...baseTournamentWhere,
+          createdAt: { gte: prevStartDate, lt: prevEndDate },
+        },
+      }),
+      this.prisma.registration.findMany({
+        where: periodRegWhere,
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          paymentStatus: true,
+          playerType: true,
+          extraStrokes: true,
+          madeCut: true,
+          registeredAt: true,
+          tournament: { select: { id: true, name: true, entryFee: true } },
+          user: { select: { handicap: true } },
+        },
+      }),
+      this.prisma.registration.count({
+        where: {
+          ...baseRegWhere,
+          registeredAt: { gte: prevStartDate, lt: prevEndDate },
+        },
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          ...baseRegWhere,
+          paymentStatus: PaymentStatus.PAID,
+          registeredAt: { gte: prevStartDate, lt: prevEndDate },
+        },
+        select: { tournament: { select: { entryFee: true } } },
+      }),
+      this.prisma.registration.groupBy({
+        by: ['userId'],
+        where: baseRegWhere,
+        _count: { id: true },
+      }),
+      this.prisma.withdrawalRequest
+        .aggregate({
+          where: { clubId, status: 'PENDING' },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      this.prisma.withdrawalRequest
+        .aggregate({
+          where: { clubId, status: { in: ['APPROVED', 'COMPLETED'] as any } },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      this.prisma.score
+        .findMany({
+          where: {
+            group: {
+              tournament: periodTournamentWhere,
+            },
+          },
+          select: {
+            status: true,
+            markerId: true,
+            userId: true,
+            groupId: true,
+          },
+        })
+        .catch(
+          () =>
+            [] as Array<{
+              status: string;
+              markerId: string | null;
+              userId: string;
+              groupId: string | null;
+            }>,
+        ),
+    ]);
+
+    const pctGrowth = (curr: number, prev: number) => {
+      if (prev <= 0) return curr > 0 ? '+100%' : '0%';
+      const pct = Math.round(((curr - prev) / prev) * 100);
+      return `${pct >= 0 ? '+' : ''}${pct}%`;
+    };
+
+    // 1. Financials (strictly clubId's tournaments)
+    const takeRatePct = 5; // 5% platform fee
+    let grossEntryRevenue = 0;
+    let unpaidApprovedCount = 0;
+    let unpaidValue = 0;
+    let refundedCount = 0;
+    let refundedValue = 0;
+    let approvedCount = 0;
+    let paidCount = 0;
+    let waitlistedCount = 0;
+    let disqualifiedCount = 0;
+    let cancelledRegsCount = 0;
+    let penaltiesCount = 0;
+    let cutEvaluatedCount = 0;
+    let cutMissedCount = 0;
+
+    for (const r of periodRegs) {
+      const fee = Number(r.tournament?.entryFee || 0);
+      const statusStr = String(r.status);
+      if (statusStr === 'APPROVED') approvedCount++;
+      if (statusStr === 'WAITLIST' || statusStr === 'PENDING') waitlistedCount++;
+      if (statusStr === 'DISQUALIFIED') disqualifiedCount++;
+      if (statusStr === 'CANCELLED' || statusStr === 'REJECTED')
+        cancelledRegsCount++;
+      if (r.paymentStatus === 'PAID') {
+        paidCount++;
+        grossEntryRevenue += fee;
+      } else if (r.paymentStatus === 'REFUNDED') {
+        refundedCount++;
+        refundedValue += fee;
+      } else if (r.status === 'APPROVED') {
+        unpaidApprovedCount++;
+        unpaidValue += fee;
+      }
+      if ((r.extraStrokes || 0) > 0) penaltiesCount++;
+      if (r.madeCut === true || r.madeCut === false) {
+        cutEvaluatedCount++;
+        if (r.madeCut === false) cutMissedCount++;
+      }
+    }
+
+    const prevGrossRevenue = prevPaidRegs.reduce(
+      (s, r) => s + Number(r.tournament?.entryFee || 0),
+      0,
+    );
+    const platformFeeAmount = Math.round(
+      (grossEntryRevenue * takeRatePct) / 100,
+    );
+    const netClubEarnings = Math.max(
+      0,
+      grossEntryRevenue - platformFeeAmount - refundedValue,
+    );
+
+    const pendingPayoutsAmount = Number(
+      pendingWithdrawalsAgg._sum?.amount || 0,
+    );
+    const pendingPayoutsCount = Number(pendingWithdrawalsAgg._count?.id || 0);
+    const completedPayoutsAmount = Number(
+      completedWithdrawalsAgg._sum?.amount || 0,
+    );
+
+    // 2. Repeat players (strictly within this organizer's tournaments)
+    const totalUniqueClubPlayers = allClubRegUserCounts.length;
+    const repeatPlayersCount = allClubRegUserCounts.filter(
+      (g) => (g._count?.id || 0) > 1,
+    ).length;
+    const repeatPlayerRate =
+      totalUniqueClubPlayers > 0
+        ? Math.round((repeatPlayersCount / totalUniqueClubPlayers) * 100)
+        : 0;
+
+    // 3. Revenue Time Series (Gross vs Net Club Earnings)
+    const spanMs = Math.max(1, endDate.getTime() - startDate.getTime());
+    const bucketCount =
+      dateRangeStr === '7D' || dateRangeStr === 'Last 7 Days'
+        ? 7
+        : dateRangeStr === '12M' ||
+          dateRangeStr === 'Last 12 Months' ||
+          dateRangeStr === 'This Year'
+          ? 12
+          : 6;
+    const bucketMs = spanMs / bucketCount;
+    const revenueSeries: Array<{
+      label: string;
+      gross: number;
+      net: number;
+      registrations: number;
+    }> = [];
+
+    for (let i = 0; i < bucketCount; i++) {
+      const bStart = new Date(startDate.getTime() + i * bucketMs);
+      const bEnd = new Date(startDate.getTime() + (i + 1) * bucketMs);
+      const label =
+        bucketCount === 12
+          ? bStart.toLocaleDateString('en-US', { month: 'short' })
+          : bStart.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+          });
+      let gross = 0;
+      let refunded = 0;
+      let regs = 0;
+      for (const r of periodRegs) {
+        const dt = new Date(r.registeredAt).getTime();
+        if (dt >= bStart.getTime() && dt <= bEnd.getTime()) {
+          regs++;
+          const fee = Number(r.tournament?.entryFee || 0);
+          if (r.paymentStatus === 'PAID') gross += fee;
+          if (r.paymentStatus === 'REFUNDED') refunded += fee;
+        }
+      }
+      const net = Math.max(
+        0,
+        gross - Math.round((gross * takeRatePct) / 100) - refunded,
+      );
+      revenueSeries.push({ label, gross, net, registrations: regs });
+    }
+
+    // 4. Top Tournaments & Fill Rate Events
+    const topTournaments = tournamentsRaw.map((t) => {
+      const regs = t.registrations || [];
+      const paidRegs = regs.filter((r) => r.paymentStatus === 'PAID');
+      const waitlist = regs.filter((r) => {
+        const st = String(r.status);
+        return st === 'WAITLIST' || st === 'PENDING';
+      }).length;
+      const activeCount = regs.filter(
+        (r) => r.status === 'APPROVED' || r.status === 'DISQUALIFIED',
+      ).length;
+      const maxP = Math.max(1, Number(t.maxPlayers || 0));
+      const fillRate = t.maxPlayers
+        ? Math.min(100, Math.round((activeCount / maxP) * 100))
+        : 0;
+      const revenue = paidRegs.length * Number(t.entryFee || 0);
+      return {
+        id: t.id,
+        name: t.name,
+        shortName:
+          t.name.length > 26 ? `${t.name.slice(0, 24).trim()}…` : t.name,
+        status: t.status,
+        startDate: t.startDate,
+        registrationsCount: regs.length,
+        paidCount: paidRegs.length,
+        revenue,
+        fillRate,
+        waitlistCount: waitlist,
+        maxPlayers: Number(t.maxPlayers || 0),
+        registered: activeCount,
+      };
+    });
+
+    const tournamentsWithCap = topTournaments.filter((t) => t.maxPlayers > 0);
+    const avgFillRate =
+      tournamentsWithCap.length > 0
+        ? Math.round(
+          tournamentsWithCap.reduce((s, t) => s + t.fillRate, 0) /
+          tournamentsWithCap.length,
+        )
+        : 0;
+
+    const fillRateEvents = [...topTournaments]
+      .filter((t) => t.maxPlayers > 0)
+      .sort((a, b) => b.fillRate - a.fillRate || b.waitlistCount - a.waitlistCount)
+      .slice(0, 6);
+
+    const fullEventsWithWaitlistCount = topTournaments.filter(
+      (t) => t.fillRate >= 95 && t.waitlistCount > 0,
+    ).length;
+
+    // 5. Player Handicap Distribution (WHS) & Player Type Mix (club's own tournament players)
+    const uniquePlayerMap = new Map<string, number>();
+    const playerTypeCounts: Record<string, number> = {
+      MEMBER: 0,
+      EXTERNAL: 0,
+      GUEST: 0,
+    };
+    for (const r of periodRegs) {
+      if (!uniquePlayerMap.has(r.userId)) {
+        uniquePlayerMap.set(r.userId, Number(r.user?.handicap ?? 0));
+      }
+      const pt = String(r.playerType || 'MEMBER').toUpperCase();
+      if (pt === 'EXTERNAL') playerTypeCounts.EXTERNAL++;
+      else if (pt === 'GUEST') playerTypeCounts.GUEST++;
+      else playerTypeCounts.MEMBER++;
+    }
+
+    const hcpBuckets = [
+      { label: 'Scratch / Pro (0–4.4)', min: -10, max: 4.4, color: '#009A60', count: 0 },
+      { label: 'Cat 1 (4.5–11.4)', min: 4.5, max: 11.4, color: '#10B981', count: 0 },
+      { label: 'Cat 2 (11.5–18.4)', min: 11.5, max: 18.4, color: '#38BDF8', count: 0 },
+      { label: 'Cat 3 (18.5–26.4)', min: 18.5, max: 26.4, color: '#F59E0B', count: 0 },
+      { label: 'Cat 4+ (26.5+)', min: 26.5, max: 99, color: '#94A3B8', count: 0 },
+    ];
+    for (const hcp of uniquePlayerMap.values()) {
+      const b = hcpBuckets.find((bk) => hcp >= bk.min && hcp <= bk.max);
+      if (b) b.count++;
+    }
+    const hcpTotal = Math.max(1, uniquePlayerMap.size);
+    const handicapDistribution = hcpBuckets.map((b) => ({
+      label: b.label,
+      count: b.count,
+      percentage: Math.round((b.count / hcpTotal) * 100),
+      color: b.color,
+    }));
+
+    // 6. Format & Tee Type Popularity
+    const formatLabels: Record<string, string> = {
+      STROKE_PLAY: 'Stroke Play',
+      STABLEFORD: 'Stableford',
+      MATCH_PLAY: 'Match Play',
+      SCRAMBLE: 'Scramble',
+      BEST_BALL: 'Best Ball',
+    };
+    const fmtMap = new Map<
+      string,
+      {
+        format: string;
+        label: string;
+        tournaments: number;
+        registrations: number;
+        teeTimeTurnout: number;
+        shotgunTurnout: number;
+        teeTimeRevenue: number;
+        shotgunRevenue: number;
+      }
+    >();
+    for (const t of tournamentsRaw) {
+      const key = String(t.format || 'STROKE_PLAY');
+      if (!fmtMap.has(key)) {
+        fmtMap.set(key, {
+          format: key,
+          label: formatLabels[key] || key.replace(/_/g, ' '),
+          tournaments: 0,
+          registrations: 0,
+          teeTimeTurnout: 0,
+          shotgunTurnout: 0,
+          teeTimeRevenue: 0,
+          shotgunRevenue: 0,
+        });
+      }
+      const entry = fmtMap.get(key)!;
+      const regsCount = (t.registrations || []).length;
+      const rev =
+        (t.registrations || []).filter((r) => r.paymentStatus === 'PAID')
+          .length * Number(t.entryFee || 0);
+      entry.tournaments++;
+      entry.registrations += regsCount;
+      if (String(t.startType || 'TEE_TIMES') === 'SHOTGUN') {
+        entry.shotgunTurnout += regsCount;
+        entry.shotgunRevenue += rev;
+      } else {
+        entry.teeTimeTurnout += regsCount;
+        entry.teeTimeRevenue += rev;
+      }
+    }
+    const formatTeePopularity = Array.from(fmtMap.values()).sort(
+      (a, b) => b.registrations - a.registrations,
+    );
+
+    // 7. Live Scoring Adoption & Completion
+    const totalScoresCount = scoresInPeriod.length;
+    const confirmedScoresCount = scoresInPeriod.filter(
+      (s) => s.status === 'CONFIRMED',
+    ).length;
+    const liveRoundKeys = new Set<string>();
+    const manualRoundKeys = new Set<string>();
+    for (const s of scoresInPeriod) {
+      const rk = `${s.groupId || 'none'}:${s.userId}`;
+      if (s.markerId) liveRoundKeys.add(rk);
+      else manualRoundKeys.add(rk);
+    }
+    const liveRounds = liveRoundKeys.size;
+    const manualRounds = Math.max(0, manualRoundKeys.size - liveRounds);
+    const totalRounds = liveRounds + manualRounds;
+    const liveScoringAdoption =
+      totalRounds > 0
+        ? Math.round((liveRounds / totalRounds) * 100)
+        : totalScoresCount > 0
+          ? 100
+          : 0;
+
+    // 8. Operations & Tournament Health Exceptions
+    const totalPeriodRegs = periodRegs.length;
+    const dropOffCount = disqualifiedCount + cancelledRegsCount;
+    const dropOffRate =
+      totalPeriodRegs > 0
+        ? Math.round((dropOffCount / totalPeriodRegs) * 1000) / 10
+        : 0;
+    const cutEliminationRate =
+      cutEvaluatedCount > 0
+        ? Math.round((cutMissedCount / cutEvaluatedCount) * 100)
+        : 0;
+
+    const paymentConversionRate =
+      totalPeriodRegs > 0
+        ? Math.round((paidCount / totalPeriodRegs) * 100)
+        : 0;
+    const approvedToPaidLeakPct =
+      approvedCount > 0
+        ? Math.round((unpaidApprovedCount / approvedCount) * 100)
+        : 0;
+
+    const flaggedEvents = tournamentsRaw
+      .map((t) => {
+        const regs = t.registrations || [];
+        const dq = regs.filter((r) => r.status === 'DISQUALIFIED').length;
+        const unpaid = regs.filter(
+          (r) => r.status === 'APPROVED' && r.paymentStatus !== 'PAID',
+        ).length;
+        const penalties = regs.filter((r) => (r.extraStrokes || 0) > 0).length;
+        const issueCount = dq + unpaid + penalties;
+        return {
+          id: t.id,
+          name: t.name,
+          status: t.status,
+          dqCount: dq,
+          unpaidCount: unpaid,
+          penaltiesCount: penalties,
+          issueCount,
+        };
+      })
+      .filter((e) => e.issueCount > 0)
+      .sort((a, b) => b.issueCount - a.issueCount)
+      .slice(0, 5);
+
+    return {
+      club: clubInfo,
+      dateRange: dateRangeStr,
+      kpis: {
+        totalTournaments: tournamentsRaw.length,
+        tournamentsGrowth: pctGrowth(tournamentsRaw.length, prevTournamentsCount),
+        totalRegistrations: totalPeriodRegs,
+        registrationsGrowth: pctGrowth(totalPeriodRegs, prevRegsCount),
+        grossEntryRevenue,
+        revenueGrowth: pctGrowth(grossEntryRevenue, prevGrossRevenue),
+        netClubEarnings,
+        platformFeeAmount,
+        takeRatePct,
+        repeatPlayerRate,
+        repeatPlayersCount,
+        totalUniquePlayers: totalUniqueClubPlayers,
+        pendingPayoutsAmount,
+        pendingPayoutsCount,
+        completedPayoutsAmount,
+        avgFillRate,
+        waitlistedTotal: waitlistedCount,
+        liveScoringAdoption,
+        dropOffRate,
+        dropOffCount,
+      },
+      revenueSeries,
+      paymentFunnel: {
+        registered: totalPeriodRegs,
+        approved: approvedCount,
+        paid: paidCount,
+        unpaidApprovedCount,
+        unpaidValue,
+        refunded: refundedCount,
+        refundedValue,
+        waitlisted: waitlistedCount,
+        disqualified: disqualifiedCount,
+        conversionRate: paymentConversionRate,
+        approvedToPaidLeakPct,
+      },
+      topTournaments,
+      fillRateEvents,
+      fullEventsWithWaitlistCount,
+      handicapDistribution,
+      playerTypeMix: [
+        { label: 'Club Members', count: playerTypeCounts.MEMBER, color: '#009A60' },
+        { label: 'External Players', count: playerTypeCounts.EXTERNAL, color: '#38BDF8' },
+        { label: 'Guests', count: playerTypeCounts.GUEST, color: '#F59E0B' },
+      ],
+      formatTeePopularity,
+      liveScoring: {
+        adoptionRate: liveScoringAdoption,
+        liveRounds,
+        manualRounds,
+        totalScoresCount,
+        confirmedScoresCount,
+      },
+      healthSummary: {
+        unpaidApprovedCount,
+        penaltiesCount,
+        disqualifiedCount,
+        cutEliminationRate,
+        cutMissedCount,
+        cutEvaluatedCount,
+        refundedCount,
+      },
+      flaggedEvents,
+    };
+  }
+
 }
