@@ -540,6 +540,30 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
   const [editingGroupNameId, setEditingGroupNameId] = useState<string | null>(null);
   const [editingGroupNameValue, setEditingGroupNameValue] = useState("");
   const [isGroupingRulesModalOpen, setIsGroupingRulesModalOpen] = useState(false);
+  const [dayTeeStartTimes, setDayTeeStartTimes] = useState<Record<number, string>>({});
+  const [updatingStartTime, setUpdatingStartTime] = useState(false);
+
+  const handleUpdateDayStartTime = async (newTime: string) => {
+    const trimmed = newTime.trim();
+    if (!tournamentId || !trimmed) return;
+    setUpdatingStartTime(true);
+    try {
+      await updateTournament(tournamentId, { teeStartTime: trimmed });
+      setDayTeeStartTimes((prev) => ({ ...prev, [selectedDay]: trimmed }));
+      await reloadSingleTournament();
+      broadcastAdminEvent("tournaments-changed", { tournamentId });
+      const [hRaw, mRaw] = trimmed.split(":").map(Number);
+      const formatted =
+        !isNaN(hRaw) && !isNaN(mRaw)
+          ? `${hRaw % 12 || 12}:${String(mRaw).padStart(2, "0")} ${hRaw >= 12 ? "PM" : "AM"}`
+          : trimmed;
+      toast.success(`Start time updated to ${formatted}`);
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : null) || "Failed to update start time");
+    } finally {
+      setUpdatingStartTime(false);
+    }
+  };
   const [selectedAutoTeeRule, setSelectedAutoTeeRule] = useState<string | null>(null);
   // Groupings Search/Filter
   const [publishClickCount, setPublishClickCount] = useState(0);
@@ -762,7 +786,16 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setGroupingsGenerating(true);
     if (rule === "MANUAL_EMPTY") setIsManualGenerating(true);
     try {
-      const data = await generateGroupings(tournamentId, selectedDay, rule);
+      const effectiveDayStartTime =
+        dayTeeStartTimes[selectedDay] ||
+        (selectedTournament as any)?.teeStartTime ||
+        undefined;
+      const data = await generateGroupings(
+        tournamentId,
+        selectedDay,
+        rule,
+        effectiveDayStartTime,
+      );
       setGroupingsData(data);
       setGroupingsSubTab("grouped");
       setJustGrouped(true);
@@ -1053,9 +1086,8 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     if (!selectedTournament?.enableCut || selectedTournament.cutAfterRound == null) return false;
     if (selectedDay <= selectedTournament.cutAfterRound) return false;
     if (hasOfficialCutApplied) return false;
-    if (!leaderboardLoaded || leaderboardLoading) return false;
     return true;
-  }, [selectedTournament, selectedDay, hasOfficialCutApplied, leaderboardLoaded, leaderboardLoading]);
+  }, [selectedTournament, selectedDay, hasOfficialCutApplied]);
 
   useEffect(() => {
     const unsubscribe = subscribeAdminEvents((event) => {
@@ -2213,6 +2245,10 @@ function TournamentDetailWorkspaceInner({ role }: { role: TournamentDetailRole }
     setEditingGroupNameValue,
     isGroupingRulesModalOpen,
     setIsGroupingRulesModalOpen,
+    dayTeeStartTimes,
+    setDayTeeStartTimes,
+    updatingStartTime,
+    handleUpdateDayStartTime,
     selectedAutoTeeRule,
     setSelectedAutoTeeRule,
     publishClickCount,

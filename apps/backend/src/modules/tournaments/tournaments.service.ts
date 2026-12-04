@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -1831,13 +1832,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
 
         for (const cutRule of validCuts) {
           const bucketRegs = tournament.registrations.filter((reg) => {
-            if (
-              tournament.cutAfterRound &&
-              tournament.cutAfterRound > 0 &&
-              (reg.startingDay ?? 1) > tournament.cutAfterRound
-            ) {
-              return false;
-            }
             if (cutRule.gender && cutRule.gender !== 'ALL') {
               const userGender = (reg.user.gender || 'MALE').toUpperCase();
               if (userGender !== cutRule.gender) return false;
@@ -1855,6 +1849,16 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
               missedCutCount: 0,
             });
             continue;
+          }
+
+          if (cutRule.cutLine > bucketRegs.length) {
+            const genderLabel =
+              cutRule.gender && cutRule.gender !== 'ALL'
+                ? ` (${cutRule.gender === 'FEMALE' ? 'Ladies' : 'Men'})`
+                : '';
+            throw new BadRequestException(
+              `Cut-off (${cutRule.cutLine}) cannot exceed the ${bucketRegs.length} eligible players in ${cutRule.division}${genderLabel}.`,
+            );
           }
 
           const bucketScores = bucketRegs.map((reg) => {
@@ -2089,13 +2093,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       const targetGender = options?.gender?.toUpperCase();
       const targetCategory = options?.category?.toUpperCase();
       const eligibleRegistrations = tournament.registrations.filter((reg) => {
-        if (
-          tournament.cutAfterRound &&
-          tournament.cutAfterRound > 0 &&
-          (reg.startingDay ?? 1) > tournament.cutAfterRound
-        ) {
-          return false;
-        }
         if (targetGender && targetGender !== 'ALL') {
           const userGender = (reg.user.gender || '').toUpperCase();
           if (userGender !== targetGender) return false;
@@ -2114,6 +2111,12 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           madeCutCount: 0,
           missedCutCount: 0,
         };
+      }
+
+      if (hasRankCut && cutTarget > eligibleRegistrations.length) {
+        throw new BadRequestException(
+          `Cut-off (${cutTarget}) cannot exceed the ${eligibleRegistrations.length} eligible players in this tournament.`,
+        );
       }
 
       const cutRoundFilter =
@@ -2381,13 +2384,23 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       g.players.map((p) => p.registrationId),
     );
 
+    const cutAlreadyApplied =
+      isPostCutDay &&
+      (await this.prisma.registration.count({
+        where: { tournamentId, madeCut: { not: null } },
+      })) > 0;
+
     const unassignedRegistrations = await this.prisma.registration.findMany({
       where: {
         tournamentId,
         status: 'APPROVED',
         paymentStatus: 'PAID',
         startingDay: { lte: day },
-        ...(isPostCutDay ? { OR: [{ madeCut: null }, { madeCut: true }] } : {}),
+        ...(isPostCutDay
+          ? cutAlreadyApplied
+            ? { madeCut: true }
+            : { OR: [{ madeCut: null }, { madeCut: true }] }
+          : {}),
         id: {
           notIn:
             assignedRegistrationIds.length > 0
@@ -2544,6 +2557,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     day: number,
     rule: string,
     actor?: TournamentActor,
+    teeStartTime?: string,
   ) {
     await this.assertTournamentOwnershipById(tournamentId, actor);
     return this.withLock(`groupings:${tournamentId}:${day}`, async () => {
@@ -2573,13 +2587,29 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           day > tournament.cutAfterRound,
       );
 
+      const cutAlreadyApplied =
+        isPostCutDay &&
+        (await this.prisma.registration.count({
+          where: { tournamentId, madeCut: { not: null } },
+        })) > 0;
+
+      if (isPostCutDay && !cutAlreadyApplied) {
+        throw new BadRequestException(
+          `Apply the Round ${tournament?.cutAfterRound} cut-off before creating Day ${day} flights.`,
+        );
+      }
+
       const unassigned = await this.prisma.registration.findMany({
         where: {
           tournamentId,
           status: 'APPROVED',
           paymentStatus: 'PAID',
           startingDay: { lte: day },
-          ...(isPostCutDay ? { OR: [{ madeCut: null }, { madeCut: true }] } : {}),
+          ...(isPostCutDay
+            ? cutAlreadyApplied
+              ? { madeCut: true }
+              : { OR: [{ madeCut: null }, { madeCut: true }] }
+            : {}),
           groupings: {
             none: {
               group: { day },
@@ -2601,10 +2631,34 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       if (rule !== 'MANUAL_EMPTY') {
         existingGroups = await this.prisma.group.findMany({
           where: { tournamentId, day },
-          include: { players: true },
+          include: {
+            players: {
+              include: {
+                registration: {
+                  include: {
+                    user: { select: { gender: true } },
+                  },
+                },
+              },
+            },
+          },
           orderBy: { startTime: 'asc' },
         });
       }
+
+      const getGenderBucket = (u?: { gender?: string | null }): 'FEMALE' | 'MALE' =>
+        String(u?.gender || 'MALE').toUpperCase() === 'FEMALE' ? 'FEMALE' : 'MALE';
+
+      const groupMatchesGender = (
+        group: any,
+        targetGender: 'FEMALE' | 'MALE',
+      ): boolean => {
+        if (!group.players || group.players.length === 0) return true;
+        return group.players.every((gp: any) => {
+          const g = gp.registration?.user?.gender ?? gp.user?.gender;
+          return getGenderBucket({ gender: g }) === targetGender;
+        });
+      };
 
       const playerChunks: (typeof unassigned)[] = [];
 
@@ -2616,35 +2670,6 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           }
           return arr;
         };
-
-        // Unified category bucketing aligned with getPlayerGolfCategory (<= 5, <= 12, <= 20, > 20) and UI badges
-        const pros: typeof unassigned = [];
-        const cat1: typeof unassigned = [];
-        const cat2: typeof unassigned = [];
-        const cat3: typeof unassigned = [];
-        const cat4: typeof unassigned = [];
-
-        for (const p of unassigned) {
-          const isProReg =
-            Boolean(p.playerType?.toUpperCase()?.includes('PRO')) ||
-            this.getPlayerGolfCategory(p.user) === 'PRO';
-          if (isProReg) {
-            pros.push(p);
-          } else {
-            const cat = this.getPlayerGolfCategory(p.user);
-            if (cat === 'CAT1') cat1.push(p);
-            else if (cat === 'CAT2') cat2.push(p);
-            else if (cat === 'CAT3') cat3.push(p);
-            else cat4.push(p);
-          }
-        }
-
-        // Fisher-Yates shuffle within each category bucket so pairings are randomized every run
-        shuffleInPlace(pros);
-        shuffleInPlace(cat1);
-        shuffleInPlace(cat2);
-        shuffleInPlace(cat3);
-        shuffleInPlace(cat4);
 
         // Multi-day anti-repeat pairing history: count how many prior days each pair shared a flight
         const previousPairingCounts = new Map<string, Map<string, number>>();
@@ -2704,141 +2729,189 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           return pool.splice(bestIdx, 1)[0];
         };
 
-        // Step 1: Backfill open seats in existing groups first
-        for (const group of existingGroups) {
-          const openSlots = maxPlayersPerGroup - group.players.length;
-          if (openSlots > 0) {
-            const playersToBackfill: typeof unassigned = [];
-            const currentRegIds: string[] = group.players.map(
-              (gp: any) => gp.registrationId || gp.id,
-            );
-            for (let s = 0; s < openSlots; s++) {
-              let nextPlayer: (typeof unassigned)[number] | null = null;
-              if (cat1.length > 0) {
-                nextPlayer = pickBestForGroup(cat1, currentRegIds);
-              } else if (cat2.length > 0) {
-                nextPlayer = pickBestForGroup(cat2, currentRegIds);
-              } else if (cat3.length > 0) {
-                nextPlayer = pickBestForGroup(cat3, currentRegIds);
-              } else if (cat4.length > 0) {
-                nextPlayer = pickBestForGroup(cat4, currentRegIds);
-              } else if (pros.length > 0) {
-                nextPlayer = pickBestForGroup(pros, currentRegIds);
-              }
+        // Strictly separate Female and Male flights so Female golfers always play with Female golfers
+        const genderPools: Array<{
+          gender: 'FEMALE' | 'MALE';
+          pool: typeof unassigned;
+        }> = [
+          {
+            gender: 'FEMALE',
+            pool: unassigned.filter((p) => getGenderBucket(p.user) === 'FEMALE'),
+          },
+          {
+            gender: 'MALE',
+            pool: unassigned.filter((p) => getGenderBucket(p.user) === 'MALE'),
+          },
+        ];
 
-              if (nextPlayer) {
-                playersToBackfill.push(nextPlayer);
-                currentRegIds.push(nextPlayer.id);
-              }
-            }
-            if (playersToBackfill.length > 0) {
-              await this.prisma.groupPlayer.createMany({
-                data: playersToBackfill.map((p) => ({
-                  groupId: group.id,
-                  registrationId: p.id,
-                })),
-              });
-              group.players.push(...playersToBackfill);
-            }
-          }
-        }
+        for (const { gender, pool } of genderPools) {
+          if (pool.length === 0) continue;
 
-        // Step 2: Chunk remaining Pro players into new groups (up to 3 Pros + 1 Cat 1)
-        while (pros.length > 0) {
-          const proGroup: typeof unassigned = [];
-          const proGroupIds: string[] = [];
-          for (let s = 0; s < Math.min(3, maxPlayersPerGroup) && pros.length > 0; s++) {
-            const picked = pickBestForGroup(pros, proGroupIds);
-            if (picked) {
-              proGroup.push(picked);
-              proGroupIds.push(picked.id);
-            }
-          }
-          if (proGroup.length < maxPlayersPerGroup && cat1.length > 0) {
-            const pickedCat1 = pickBestForGroup(cat1, proGroupIds);
-            if (pickedCat1) {
-              proGroup.push(pickedCat1);
-              proGroupIds.push(pickedCat1.id);
-            }
-          }
-          playerChunks.push(proGroup);
-        }
+          // Unified category bucketing aligned with getPlayerGolfCategory (<= 5, <= 12, <= 20, > 20)
+          const pros: typeof unassigned = [];
+          const cat1: typeof unassigned = [];
+          const cat2: typeof unassigned = [];
+          const cat3: typeof unassigned = [];
+          const cat4: typeof unassigned = [];
 
-        // Step 3: Chunk remaining Category 1, 2, 3, and 4 players across new groups
-        const totalRemainingAmateurs =
-          cat1.length + cat2.length + cat3.length + cat4.length;
-        if (totalRemainingAmateurs > 0) {
-          const numAmateurGroups = Math.max(
-            1,
-            Math.ceil(totalRemainingAmateurs / maxPlayersPerGroup),
-          );
-          const amateurGroups: (typeof unassigned)[] = Array.from(
-            { length: numAmateurGroups },
-            () => [],
-          );
-
-          // Round 1 (Seat 1): Place 1 Category 1 into each group
-          let gIdx = 0;
-          while (
-            cat1.length > 0 &&
-            amateurGroups.some((g) => g.length === 0)
-          ) {
-            amateurGroups[gIdx % numAmateurGroups].push(cat1.shift()!);
-            gIdx++;
-          }
-
-          // Round 2 (Seat 2): Place 1 Category 2 into each group (avoiding repeat pairings)
-          gIdx = 0;
-          while (cat2.length > 0 && amateurGroups.some((g) => g.length < 2)) {
-            const targetGroup = amateurGroups[gIdx % numAmateurGroups];
-            if (targetGroup.length < 2) {
-              const picked = pickBestForGroup(
-                cat2,
-                targetGroup.map((p) => p.id),
-              );
-              if (picked) targetGroup.push(picked);
-            }
-            gIdx++;
-          }
-
-          // Round 3 (Seat 3): Place 1 Category 3 into each group (avoiding repeat pairings)
-          gIdx = 0;
-          while (cat3.length > 0 && amateurGroups.some((g) => g.length < 3)) {
-            const targetGroup = amateurGroups[gIdx % numAmateurGroups];
-            if (targetGroup.length < 3) {
-              const picked = pickBestForGroup(
-                cat3,
-                targetGroup.map((p) => p.id),
-              );
-              if (picked) targetGroup.push(picked);
-            }
-            gIdx++;
-          }
-
-          // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly (avoiding repeat pairings)
-          const remainingPool = shuffleInPlace([
-            ...cat4,
-            ...cat1,
-            ...cat2,
-            ...cat3,
-          ]);
-          while (remainingPool.length > 0) {
-            const openGroups = amateurGroups
-              .filter((g) => g.length < maxPlayersPerGroup)
-              .sort((a, b) => a.length - b.length);
-            const targetGroup = openGroups[0];
-            if (targetGroup) {
-              const picked = pickBestForGroup(
-                remainingPool,
-                targetGroup.map((p) => p.id),
-              );
-              if (picked) targetGroup.push(picked);
+          for (const p of pool) {
+            const isProReg =
+              Boolean(p.playerType?.toUpperCase()?.includes('PRO')) ||
+              this.getPlayerGolfCategory(p.user) === 'PRO';
+            if (isProReg) {
+              pros.push(p);
             } else {
-              amateurGroups.push([remainingPool.shift()!]);
+              const cat = this.getPlayerGolfCategory(p.user);
+              if (cat === 'CAT1') cat1.push(p);
+              else if (cat === 'CAT2') cat2.push(p);
+              else if (cat === 'CAT3') cat3.push(p);
+              else cat4.push(p);
             }
           }
 
-          playerChunks.push(...amateurGroups.filter((g) => g.length > 0));
+          shuffleInPlace(pros);
+          shuffleInPlace(cat1);
+          shuffleInPlace(cat2);
+          shuffleInPlace(cat3);
+          shuffleInPlace(cat4);
+
+          // Step 1: Backfill open seats in existing same-gender (or empty) groups first
+          for (const group of existingGroups) {
+            if (!groupMatchesGender(group, gender)) continue;
+            const openSlots = maxPlayersPerGroup - group.players.length;
+            if (openSlots > 0) {
+              const playersToBackfill: typeof unassigned = [];
+              const currentRegIds: string[] = group.players.map(
+                (gp: any) => gp.registrationId || gp.id,
+              );
+              for (let s = 0; s < openSlots; s++) {
+                let nextPlayer: (typeof unassigned)[number] | null = null;
+                if (cat1.length > 0) {
+                  nextPlayer = pickBestForGroup(cat1, currentRegIds);
+                } else if (cat2.length > 0) {
+                  nextPlayer = pickBestForGroup(cat2, currentRegIds);
+                } else if (cat3.length > 0) {
+                  nextPlayer = pickBestForGroup(cat3, currentRegIds);
+                } else if (cat4.length > 0) {
+                  nextPlayer = pickBestForGroup(cat4, currentRegIds);
+                } else if (pros.length > 0) {
+                  nextPlayer = pickBestForGroup(pros, currentRegIds);
+                }
+
+                if (nextPlayer) {
+                  playersToBackfill.push(nextPlayer);
+                  currentRegIds.push(nextPlayer.id);
+                }
+              }
+              if (playersToBackfill.length > 0) {
+                await this.prisma.groupPlayer.createMany({
+                  data: playersToBackfill.map((p) => ({
+                    groupId: group.id,
+                    registrationId: p.id,
+                  })),
+                });
+                group.players.push(...playersToBackfill);
+              }
+            }
+          }
+
+          // Step 2: Chunk remaining Pro players into new same-gender groups (up to 3 Pros + 1 Cat 1)
+          while (pros.length > 0) {
+            const proGroup: typeof unassigned = [];
+            const proGroupIds: string[] = [];
+            for (let s = 0; s < Math.min(3, maxPlayersPerGroup) && pros.length > 0; s++) {
+              const picked = pickBestForGroup(pros, proGroupIds);
+              if (picked) {
+                proGroup.push(picked);
+                proGroupIds.push(picked.id);
+              }
+            }
+            if (proGroup.length < maxPlayersPerGroup && cat1.length > 0) {
+              const pickedCat1 = pickBestForGroup(cat1, proGroupIds);
+              if (pickedCat1) {
+                proGroup.push(pickedCat1);
+                proGroupIds.push(pickedCat1.id);
+              }
+            }
+            playerChunks.push(proGroup);
+          }
+
+          // Step 3: Chunk remaining Category 1, 2, 3, and 4 players across new same-gender groups
+          const totalRemainingAmateurs =
+            cat1.length + cat2.length + cat3.length + cat4.length;
+          if (totalRemainingAmateurs > 0) {
+            const numAmateurGroups = Math.max(
+              1,
+              Math.ceil(totalRemainingAmateurs / maxPlayersPerGroup),
+            );
+            const amateurGroups: (typeof unassigned)[] = Array.from(
+              { length: numAmateurGroups },
+              () => [],
+            );
+
+            // Round 1 (Seat 1): Place 1 Category 1 into each group
+            let gIdx = 0;
+            while (
+              cat1.length > 0 &&
+              amateurGroups.some((g) => g.length === 0)
+            ) {
+              amateurGroups[gIdx % numAmateurGroups].push(cat1.shift()!);
+              gIdx++;
+            }
+
+            // Round 2 (Seat 2): Place 1 Category 2 into each group (avoiding repeat pairings)
+            gIdx = 0;
+            while (cat2.length > 0 && amateurGroups.some((g) => g.length < 2)) {
+              const targetGroup = amateurGroups[gIdx % numAmateurGroups];
+              if (targetGroup.length < 2) {
+                const picked = pickBestForGroup(
+                  cat2,
+                  targetGroup.map((p) => p.id),
+                );
+                if (picked) targetGroup.push(picked);
+              }
+              gIdx++;
+            }
+
+            // Round 3 (Seat 3): Place 1 Category 3 into each group (avoiding repeat pairings)
+            gIdx = 0;
+            while (cat3.length > 0 && amateurGroups.some((g) => g.length < 3)) {
+              const targetGroup = amateurGroups[gIdx % numAmateurGroups];
+              if (targetGroup.length < 3) {
+                const picked = pickBestForGroup(
+                  cat3,
+                  targetGroup.map((p) => p.id),
+                );
+                if (picked) targetGroup.push(picked);
+              }
+              gIdx++;
+            }
+
+            // Round 4 (Seat 4 & Remaining): Place Cat 4 or remaining players evenly
+            const remainingPool = shuffleInPlace([
+              ...cat4,
+              ...cat1,
+              ...cat2,
+              ...cat3,
+            ]);
+            while (remainingPool.length > 0) {
+              const openGroups = amateurGroups
+                .filter((g) => g.length < maxPlayersPerGroup)
+                .sort((a, b) => a.length - b.length);
+              const targetGroup = openGroups[0];
+              if (targetGroup) {
+                const picked = pickBestForGroup(
+                  remainingPool,
+                  targetGroup.map((p) => p.id),
+                );
+                if (picked) targetGroup.push(picked);
+              } else {
+                amateurGroups.push([remainingPool.shift()!]);
+              }
+            }
+
+            playerChunks.push(...amateurGroups.filter((g) => g.length > 0));
+          }
         }
       } else if (rule === 'LEADERBOARD_REVERSE_GROSS') {
         // Official Reverse Leaderboard Order (PGA Tour / USGA / R&A):
@@ -2948,32 +3021,53 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           return hcpB - hcpA;
         });
 
-        // Backfill existing groups first
-        for (const group of existingGroups) {
-          const openSlots = maxPlayersPerGroup - group.players.length;
-          if (openSlots > 0 && unassigned.length > 0) {
-            const toAdd = unassigned.splice(0, openSlots);
-            await this.prisma.groupPlayer.createMany({
-              data: toAdd.map((p) => ({
-                groupId: group.id,
-                registrationId: p.id,
-              })),
-            });
-            group.players.push(...toAdd);
+        // Strictly separate Female and Male flights in reverse leaderboard order:
+        // Ladies' wave (worst -> Ladies' Leader Flight) followed by Men's wave (worst -> Men's Leader Flight)
+        const reverseGenderPools: Array<{
+          gender: 'FEMALE' | 'MALE';
+          pool: typeof unassigned;
+        }> = [
+          {
+            gender: 'FEMALE',
+            pool: unassigned.filter((p) => getGenderBucket(p.user) === 'FEMALE'),
+          },
+          {
+            gender: 'MALE',
+            pool: unassigned.filter((p) => getGenderBucket(p.user) === 'MALE'),
+          },
+        ];
+
+        for (const { gender, pool } of reverseGenderPools) {
+          if (pool.length === 0) continue;
+
+          // Backfill existing same-gender (or empty) groups first
+          for (const group of existingGroups) {
+            if (!groupMatchesGender(group, gender)) continue;
+            const openSlots = maxPlayersPerGroup - group.players.length;
+            if (openSlots > 0 && pool.length > 0) {
+              const toAdd = pool.splice(0, openSlots);
+              await this.prisma.groupPlayer.createMany({
+                data: toAdd.map((p) => ({
+                  groupId: group.id,
+                  registrationId: p.id,
+                })),
+              });
+              group.players.push(...toAdd);
+            }
           }
-        }
 
-        // Front-load smaller flights so the final (leader) flight is always full (e.g. 13 -> [3, 3, 3, 4])
-        const remainingCount = unassigned.length;
-        if (remainingCount > 0) {
-          const numGroups = Math.ceil(remainingCount / maxPlayersPerGroup);
-          const baseSize = Math.floor(remainingCount / numGroups);
-          const largerGroupCount = remainingCount % numGroups;
-          const smallerGroupCount = numGroups - largerGroupCount;
+          // Front-load smaller flights so each gender's final (leader) flight is always full
+          const remainingCount = pool.length;
+          if (remainingCount > 0) {
+            const numGroups = Math.ceil(remainingCount / maxPlayersPerGroup);
+            const baseSize = Math.floor(remainingCount / numGroups);
+            const largerGroupCount = remainingCount % numGroups;
+            const smallerGroupCount = numGroups - largerGroupCount;
 
-          for (let i = 0; i < numGroups; i++) {
-            const groupSize = i < smallerGroupCount ? baseSize : baseSize + 1;
-            playerChunks.push(unassigned.splice(0, groupSize));
+            for (let i = 0; i < numGroups; i++) {
+              const groupSize = i < smallerGroupCount ? baseSize : baseSize + 1;
+              playerChunks.push(pool.splice(0, groupSize));
+            }
           }
         }
       } else if (rule === 'MANUAL_EMPTY') {
@@ -3007,7 +3101,11 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         }
       }
 
-      const rawTime = (tournament?.teeStartTime || '08:00').trim();
+      const rawTime = (
+        (typeof teeStartTime === 'string' && teeStartTime.trim()) ||
+        tournament?.teeStartTime ||
+        '08:00'
+      ).trim();
       let startHour = 8;
       let startMin = 0;
       const isPM = /pm/i.test(rawTime);

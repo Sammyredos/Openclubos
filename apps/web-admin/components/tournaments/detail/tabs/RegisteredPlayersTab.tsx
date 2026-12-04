@@ -504,12 +504,16 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                     <>
                                       {selectedTournament.entryFee !== null && !isPaid && (() => {
                                         const isUnaccepted = (!r.user?.firstName?.trim() && !r.user?.lastName?.trim()) || fullName(r.user?.firstName ?? null, r.user?.lastName ?? null) === "—";
+                                        const hasCommitteeAction =
+                                          r.status === "DISQUALIFIED" ||
+                                          (typeof r.extraStrokes === "number" && r.extraStrokes > 0);
+                                        const isMarkPaidDisabled = isUnaccepted || hasCommitteeAction;
                                         return (
                                           <div className="relative inline-flex">
                                             <button
                                               type="button"
                                               onClick={(e) => {
-                                                if (isUnaccepted) return;
+                                                if (isMarkPaidDisabled) return;
                                                 if (activeMarkPaidDropdown === r.id) {
                                                   closeMarkPaidDropdown();
                                                 } else {
@@ -517,13 +521,19 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                                   setMarkPaidDropdownAnchorEl(e.currentTarget);
                                                 }
                                               }}
-                                              disabled={markingPaidId === r.id || isUnaccepted}
+                                              disabled={markingPaidId === r.id || isMarkPaidDisabled}
                                               className={cn(
-                                                "h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] text-white text-[14px] font-medium transition-colors cursor-pointer",
-                                                isUnaccepted ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754]",
+                                                "h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#009A60] text-white text-[14px] font-medium transition-colors",
+                                                isMarkPaidDisabled ? "opacity-40 cursor-not-allowed" : "hover:bg-[#008754] cursor-pointer",
                                                 markingPaidId === r.id && "opacity-50"
                                               )}
-                                              title={isUnaccepted ? "Cannot mark as paid until player accepts invitation" : "Mark as Paid"}
+                                              title={
+                                                hasCommitteeAction
+                                                  ? "Payment actions are disabled for players with committee actions or disqualifications"
+                                                  : isUnaccepted
+                                                    ? "Cannot mark as paid until player accepts invitation"
+                                                    : "Mark as Paid"
+                                              }
                                             >
                                               {markingPaidId === r.id ? (
                                                 <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -576,12 +586,17 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                           </div>
                                         );
                                       })()}
-                                      {!isFreeTournament && r.paymentStatus === "PAID" && (
+                                      {!isFreeTournament && r.paymentStatus === "PAID" && (() => {
+                                        const hasCommitteeAction =
+                                          r.status === "DISQUALIFIED" ||
+                                          (typeof r.extraStrokes === "number" && r.extraStrokes > 0);
+                                        return (
                                         <div className="relative inline-flex">
                                           <button
                                             type="button"
-                                            disabled={markingPaidId === r.id}
+                                            disabled={markingPaidId === r.id || hasCommitteeAction}
                                             onClick={(e) => {
+                                              if (hasCommitteeAction) return;
                                               const key = `override_${r.id}`;
                                               if (activeMarkPaidDropdown === key) {
                                                 closeMarkPaidDropdown();
@@ -590,15 +605,25 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                                 setMarkPaidDropdownAnchorEl(e.currentTarget);
                                               }
                                             }}
-                                            title="Payment Actions"
-                                            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7F6] hover:bg-[#EDF2EF] border border-[#E8ECEA] text-[14px] font-medium text-[#334155] hover:text-[#009A60] transition-colors cursor-pointer disabled:opacity-50"
+                                            title={
+                                              hasCommitteeAction
+                                                ? "Payment actions are disabled for players with committee actions or disqualifications"
+                                                : "Payment Actions"
+                                            }
+                                            className={cn(
+                                              "h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7F6] border border-[#E8ECEA] text-[14px] font-medium text-[#334155] transition-colors",
+                                              hasCommitteeAction
+                                                ? "opacity-40 cursor-not-allowed"
+                                                : "hover:bg-[#EDF2EF] hover:text-[#009A60] cursor-pointer",
+                                              markingPaidId === r.id && "opacity-50"
+                                            )}
                                           >
                                             <Shield className="w-4 h-4 text-[#009A60]" />
                                             <span>Payment</span>
                                             <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
                                           </button>
                                           <FloatingMenu
-                                            open={activeMarkPaidDropdown === `override_${r.id}`}
+                                            open={!hasCommitteeAction && activeMarkPaidDropdown === `override_${r.id}`}
                                             anchorEl={markPaidDropdownAnchorEl}
                                             onClose={closeMarkPaidDropdown}
                                             placement="bottom-end"
@@ -631,7 +656,8 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                             </div>
                                           </FloatingMenu>
                                         </div>
-                                      )}
+                                        );
+                                      })()}
                                       <Button
                                         size="sm"
                                         variant="outline"

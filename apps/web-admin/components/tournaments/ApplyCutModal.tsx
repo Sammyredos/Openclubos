@@ -216,7 +216,7 @@ export function ApplyCutModal({
       if (!selectedKeys[b.key] || b.players.length === 0) continue;
       selectedCount++;
       const parsed = Math.floor(Number(cutValues[b.key]));
-      if (!Number.isFinite(parsed) || parsed < 1) {
+      if (!Number.isFinite(parsed) || parsed < 1 || parsed > b.players.length) {
         hasInvalid = true;
         continue;
       }
@@ -233,13 +233,14 @@ export function ApplyCutModal({
     for (const b of buckets) {
       if (!selectedKeys[b.key] || b.players.length === 0) continue;
       const parsed = Math.floor(Number(cutValues[b.key]));
-      if (Number.isFinite(parsed) && parsed >= 1) {
-        cuts.push({
-          division: b.division,
-          gender: b.gender,
-          cutLine: parsed,
-        });
+      if (!Number.isFinite(parsed) || parsed < 1 || parsed > b.players.length) {
+        return;
       }
+      cuts.push({
+        division: b.division,
+        gender: b.gender,
+        cutLine: parsed,
+      });
     }
     if (cuts.length === 0) return;
     onConfirm(cuts);
@@ -524,8 +525,13 @@ export function ApplyCutModal({
           const isChecked = Boolean(selectedKeys[bucket.key] && hasPlayers);
           const rawVal = cutValues[bucket.key] ?? String(bucket.defaultCutLine);
           const parsedVal = Math.floor(Number(rawVal));
+          const exceedsBucket =
+            hasPlayers &&
+            isChecked &&
+            Number.isFinite(parsedVal) &&
+            parsedVal > bucket.players.length;
           const proj =
-            isChecked && Number.isFinite(parsedVal) && parsedVal >= 1
+            isChecked && Number.isFinite(parsedVal) && parsedVal >= 1 && !exceedsBucket
               ? computeBucketProjection(bucket, parsedVal)
               : null;
 
@@ -578,11 +584,15 @@ export function ApplyCutModal({
                         ? `${bucket.players.length} players · ${proj.advancing} advance, ${proj.missed} MC`
                         : `${bucket.players.length} players`}
                   </p>
-                  {hasPlayers && isChecked && Number.isFinite(parsedVal) && parsedVal >= bucket.players.length && (
-                    <p className="text-[10.5px] font-medium text-amber-600 mt-0.5">
-                      Limit ≥ {bucket.players.length} players — 0 will miss cut
+                  {exceedsBucket ? (
+                    <p className="text-[11px] font-semibold text-rose-600 mt-0.5">
+                      Cannot exceed {bucket.players.length} {bucket.players.length === 1 ? "player" : "players"} in this category
                     </p>
-                  )}
+                  ) : hasPlayers && isChecked && Number.isFinite(parsedVal) && parsedVal === bucket.players.length ? (
+                    <p className="text-[10.5px] font-medium text-amber-600 mt-0.5">
+                      Limit equals {bucket.players.length} players — 0 will miss cut
+                    </p>
+                  ) : null}
                   {hasPlayers && bucket.autoAdjustedFrom && String(bucket.defaultCutLine) === rawVal && (
                     <p className="text-[10.5px] font-medium text-[#009A60] mt-0.5">
                       Auto-adjusted from {bucket.autoAdjustedFrom} to fit {bucket.players.length} players
@@ -611,8 +621,12 @@ export function ApplyCutModal({
                       }))
                     }
                     className={cn(
-                      "w-16 h-8 rounded-lg border px-2 text-center text-[13px] font-semibold text-[#0F172A] bg-white focus:outline-none focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/15",
-                      !isChecked ? "border-[#E1EFE5] text-[#94A3B8] bg-slate-50 cursor-not-allowed" : "border-[#C6E4D1]"
+                      "w-16 h-8 rounded-lg border px-2 text-center text-[13px] font-semibold bg-white focus:outline-none focus:ring-2",
+                      !isChecked
+                        ? "border-[#E1EFE5] text-[#94A3B8] bg-slate-50 cursor-not-allowed"
+                        : exceedsBucket
+                          ? "border-rose-500 text-rose-600 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15"
+                          : "border-[#C6E4D1] text-[#0F172A] focus:border-[#009A60] focus:ring-[#009A60]/15"
                     )}
                     aria-label={`Cut-off for ${bucket.division} ${bucket.genderLabel}`}
                   />

@@ -1931,6 +1931,14 @@ export class RegistrationsService {
     if (!registration) {
       throw new NotFoundException('Registration not found');
     }
+    if (
+      registration.status === RegistrationStatus.DISQUALIFIED ||
+      (registration.extraStrokes ?? 0) > 0
+    ) {
+      throw new BadRequestException(
+        'Payment actions are disabled for players with committee actions or disqualifications.',
+      );
+    }
     return this.prisma.registration.update({
       where: { id },
       data: {

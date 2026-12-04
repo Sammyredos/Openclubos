@@ -195,8 +195,30 @@ export function FlightsTab({ ctx }: { ctx: any }) {
     handleClearGroupings,
     applyingCut,
     setShowCutModal,
-    isCutRequiredForSelectedDay
+    isCutRequiredForSelectedDay,
+    dayTeeStartTimes,
+    setDayTeeStartTimes,
+    updatingStartTime,
+    handleUpdateDayStartTime,
   } = ctx;
+
+  const [isEditingStartTime, setIsEditingStartTime] = useState(false);
+  const [draftStartTime, setDraftStartTime] = useState("");
+
+  const currentStartTime =
+    dayTeeStartTimes?.[selectedDay] ?? (selectedTournament as any)?.teeStartTime ?? "08:00";
+
+  const formatStartTimeDisplay = (val: string) => {
+    const clean = String(val || "08:00").trim();
+    if (/am|pm/i.test(clean)) return clean;
+    const [h, m] = clean.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return clean;
+    return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  };
+
+  useEffect(() => {
+    setIsEditingStartTime(false);
+  }, [selectedDay]);
 
   const isCompletedOrganizer =
     (selectedTournament?.statusKey === "COMPLETED" ||
@@ -272,7 +294,7 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                       </div>
 
                       <div className="absolute inset-0 flex justify-center items-center pointer-events-none z-0">
-                        <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-5 py-2 shadow-xs pointer-events-auto">
+                        <div className="flex items-center gap-2.5 bg-[#E8F5ED] border border-[#E1EFE5] rounded-2xl px-4 py-2 shadow-xs pointer-events-auto">
                           <div className="p-1 rounded-lg">
                             <SolidCalendar className="w-4 h-4 text-[#009A60]" />
                           </div>
@@ -284,6 +306,59 @@ export function FlightsTab({ ctx }: { ctx: any }) {
                               return dateStr ? <span className="text-[#64748B] font-normal text-[12px]">({dateStr})</span> : null;
                             })()}
                           </span>
+                          <div className="h-4 w-px bg-[#C6E4D1]" />
+                          {isEditingStartTime ? (
+                            <div className="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-[#009A60] shadow-2xs">
+                              <SolidClock className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                              <input
+                                type="time"
+                                value={draftStartTime}
+                                onChange={(e) => setDraftStartTime(e.target.value)}
+                                aria-label={`Day ${selectedDay} tee start time`}
+                                className="bg-transparent text-[13px] font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
+                              />
+                              <button
+                                type="button"
+                                disabled={updatingStartTime || !draftStartTime}
+                                onClick={async () => {
+                                  await handleUpdateDayStartTime?.(draftStartTime);
+                                  setIsEditingStartTime(false);
+                                }}
+                                title="Save start time"
+                                className="w-6 h-6 rounded-md bg-[#009A60] hover:bg-[#008754] text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {updatingStartTime ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingStartTime}
+                                onClick={() => setIsEditingStartTime(false)}
+                                title="Cancel"
+                                className="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-[#64748B] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[#0F172A] text-[13px] font-semibold bg-white px-2.5 py-0.5 rounded-lg border border-[#E1EFE5] flex items-center gap-1.5">
+                              <SolidClock className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                              <span>Start {formatStartTimeDisplay(currentStartTime)}</span>
+                              {!isDayReadOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDraftStartTime(currentStartTime);
+                                    setIsEditingStartTime(true);
+                                  }}
+                                  title="Change start time"
+                                  aria-label="Change start time"
+                                  className="ml-0.5 p-1 rounded-md text-[#64748B] hover:text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </span>
+                          )}
                         </div>
                       </div>
 

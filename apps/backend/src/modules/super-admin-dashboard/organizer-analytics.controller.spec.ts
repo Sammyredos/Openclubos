@@ -29,7 +29,7 @@ describe('OrganizerAnalyticsController (Tenant Isolation)', () => {
       endDate: undefined,
       format: 'All Formats',
     });
-    expect(result.club.id).toBe('club-a');
+    expect(result.club?.id).toBe('club-a');
   });
 
   it('throws ForbiddenException when req.user.clubId is missing', () => {

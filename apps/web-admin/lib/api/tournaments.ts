@@ -312,18 +312,29 @@ export async function getGroupings(tournamentId: string, day: number = 1): Promi
 export async function generateGroupings(
   tournamentId: string,
   day: number = 1,
-  rule: 'RANDOM' | 'LEADERBOARD_REVERSE_GROSS' | 'LEADERBOARD_REVERSE_NET' | 'LEADERBOARD_DIRECT_GROSS' | 'LEADERBOARD_DIRECT_NET' | 'CATEGORY_RANDOM' | 'MANUAL_EMPTY' = 'RANDOM'
+  rule: 'RANDOM' | 'LEADERBOARD_REVERSE_GROSS' | 'LEADERBOARD_REVERSE_NET' | 'LEADERBOARD_DIRECT_GROSS' | 'LEADERBOARD_DIRECT_NET' | 'CATEGORY_RANDOM' | 'MANUAL_EMPTY' = 'RANDOM',
+  teeStartTime?: string,
 ): Promise<GroupingData> {
   const res = await authedFetch(`/tournaments/${tournamentId}/groupings/generate?day=${day}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ rule }),
+    body: JSON.stringify({
+      rule,
+      ...(teeStartTime && teeStartTime.trim() ? { teeStartTime: teeStartTime.trim() } : {}),
+    }),
   }).catch(() => null);
 
   if (res && res.ok) {
     return res.json();
+  }
+
+  if (res) {
+    const errData = await res.json().catch(() => null);
+    if (errData?.message) {
+      throw new Error(Array.isArray(errData.message) ? errData.message.join(', ') : errData.message);
+    }
   }
 
   return { groups: [], unassigned: [] };

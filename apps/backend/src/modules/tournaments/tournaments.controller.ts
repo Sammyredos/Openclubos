@@ -241,12 +241,14 @@ export class TournamentsController {
     @Param('id') id: string,
     @Query('day') day?: string,
     @Body('rule') rule?: string,
+    @Body('teeStartTime') teeStartTime?: string,
   ) {
     return this.tournamentsService.generateGroupings(
       id,
       day ? parseInt(day, 10) : 1,
       rule || 'RANDOM',
       req.user,
+      teeStartTime,
     );
   }
 

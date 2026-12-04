@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { getAuthToken } from "@/lib/api/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export function LiveTickerStrip() {
+  const pathname = usePathname();
+  const isDashboard =
+    pathname === "/super-admin/dashboard" ||
+    pathname === "/organizer-admin/dashboard";
+
   const [ongoing, setOngoing] = useState(0);
   const [scores, setScores] = useState(0);
   const [activePlayers, setActivePlayers] = useState(0);
   const [liveNames, setLiveNames] = useState("");
 
   useEffect(() => {
+    if (!isDashboard) return;
     let active = true;
 
     const fetchStats = async () => {
@@ -59,7 +66,9 @@ export function LiveTickerStrip() {
       active = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [isDashboard]);
+
+  if (!isDashboard) return null;
 
   return (
     <div className="w-full h-10 bg-[#0F172A] text-white px-6 lg:px-10 text-[12px] font-normal flex items-center justify-between border-b border-slate-800 shrink-0 select-none">
