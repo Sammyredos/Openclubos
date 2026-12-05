@@ -87,6 +87,7 @@ export type UpdateTournamentPayload = {
   cutAfterRound?: number | null;
   cutLine?: number | null;
   divisionCutLines?: Record<string, number> | null;
+  divisionTeeMap?: Record<string, string> | null;
   requiresPayment?: boolean;
   entryFee?: number | null;
   currency?: string | null;

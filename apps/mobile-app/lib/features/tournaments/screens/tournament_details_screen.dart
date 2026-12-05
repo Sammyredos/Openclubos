@@ -321,7 +321,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0xFFE1EFE5)),
+          border: Border.all(color: const Color(0xFFE5DFD0)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -331,7 +331,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: const BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                  bottom: BorderSide(color: Color(0xFFE5DFD0)),
                 ),
               ),
               child: Row(
@@ -356,15 +356,15 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       children: [
                         Text(
                           'Registration blocked',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                         Text(
                           '${t['name'] ?? 'Tournament'} · Eligibility',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             color: const Color(0xFF94A3B8),
                           ),
@@ -378,7 +378,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -422,10 +422,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   Text(
                     heading,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF0F3D2E),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -434,7 +434,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         ? "You don't meet ${eligibility.failedCount} of the requirements for this tournament."
                         : description,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       height: 1.5,
                       color: const Color(0xFF64748B),
@@ -449,7 +449,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                       ),
                       child: Column(
                         children: [
@@ -460,7 +460,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             ),
                             decoration: const BoxDecoration(
                               border: Border(
-                                bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                                bottom: BorderSide(color: Color(0xFFE5DFD0)),
                               ),
                             ),
                             child: Row(
@@ -468,7 +468,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               children: [
                                 Text(
                                   'ELIGIBILITY CHECK',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                     letterSpacing: 1.4,
@@ -486,7 +486,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   ),
                                   child: Text(
                                     '${eligibility.failedCount} of ${eligibility.checks.length} not met',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFFB45309),
@@ -514,7 +514,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 border: idx > 0
                                     ? const Border(
                                         top: BorderSide(
-                                            color: Color(0xFFE1EFE5)),
+                                            color: Color(0xFFE5DFD0)),
                                       )
                                     : null,
                               ),
@@ -525,7 +525,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     height: 28,
                                     decoration: BoxDecoration(
                                       color: item.passed
-                                          ? const Color(0xFFE8F5ED)
+                                          ? const Color(0xFFF5F1E6)
                                           : const Color(0xFFFFE4E6),
                                       shape: BoxShape.circle,
                                     ),
@@ -535,7 +535,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                           : Icons.close_rounded,
                                       size: 15,
                                       color: item.passed
-                                          ? const Color(0xFF009A60)
+                                          ? const Color(0xFF1F6B4F)
                                           : const Color(0xFFE11D48),
                                     ),
                                   ),
@@ -547,15 +547,15 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       children: [
                                         Text(
                                           item.label,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF0F172A),
+                                            color: const Color(0xFF0F3D2E),
                                           ),
                                         ),
                                         Text(
                                           item.requirement,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11.5,
                                             color: const Color(0xFF94A3B8),
                                           ),
@@ -566,11 +566,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   const SizedBox(width: 8),
                                   Text(
                                     item.userValue,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: item.passed
-                                          ? const Color(0xFF0F172A)
+                                          ? const Color(0xFF0F3D2E)
                                           : const Color(0xFFE11D48),
                                     ),
                                   ),
@@ -589,7 +589,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE1EFE5)),
+                      border: Border.all(color: const Color(0xFFE5DFD0)),
                     ),
                     child: Column(
                       children: [
@@ -601,7 +601,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 children: [
                                   Text(
                                     leftLabel,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: const Color(0xFF64748B),
                                     ),
@@ -611,7 +611,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     leftValue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: isCompactNumeric ? 22 : 16,
                                       fontWeight: FontWeight.w600,
                                       color: const Color(0xFFD97706),
@@ -623,7 +623,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             Container(
                               width: 1,
                               height: 42,
-                              color: const Color(0xFFE1EFE5),
+                              color: const Color(0xFFE5DFD0),
                             ),
                             const SizedBox(width: 16),
                             Expanded(
@@ -632,7 +632,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 children: [
                                   Text(
                                     rightLabel,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       color: const Color(0xFF64748B),
                                     ),
@@ -642,10 +642,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                     rightValue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: isCompactNumeric ? 22 : 16,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                 ],
@@ -683,7 +683,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                       height: 6,
                                       width: barW * greenFraction,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                         borderRadius: BorderRadius.circular(99),
                                       ),
                                     ),
@@ -695,7 +695,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                           width: 3,
                                           height: 14,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF0F172A),
+                                            color: const Color(0xFF0F3D2E),
                                             borderRadius:
                                                 BorderRadius.circular(2),
                                           ),
@@ -712,7 +712,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             children: [
                               Text(
                                 barStartLabel,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   color: const Color(0xFF94A3B8),
                                 ),
@@ -728,7 +728,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 ),
                                 child: Text(
                                   pillText,
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFFB45309),
@@ -737,7 +737,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               ),
                               Text(
                                 barEndLabel,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   color: const Color(0xFF94A3B8),
                                 ),
@@ -751,7 +751,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                             padding: const EdgeInsets.only(top: 12),
                             decoration: const BoxDecoration(
                               border: Border(
-                                top: BorderSide(color: Color(0xFFE1EFE5)),
+                                top: BorderSide(color: Color(0xFFE5DFD0)),
                               ),
                             ),
                             alignment: Alignment.center,
@@ -766,7 +766,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               ),
                               child: Text(
                                 pillText,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: const Color(0xFFB45309),
@@ -786,7 +786,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
               decoration: const BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: Color(0xFFE1EFE5)),
+                  top: BorderSide(color: Color(0xFFE5DFD0)),
                 ),
               ),
               child: Column(
@@ -797,7 +797,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.of(ctx).pop(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF009A60),
+                        backgroundColor: const Color(0xFF1F6B4F),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -806,7 +806,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       ),
                       child: Text(
                         'Got it',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -821,10 +821,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     },
                     child: Text(
                       'Browse Tournaments →',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF009A60),
+                        color: const Color(0xFF1F6B4F),
                       ),
                     ),
                   ),
@@ -871,7 +871,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0xFFE1EFE5)),
+          border: Border.all(color: const Color(0xFFE5DFD0)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -881,7 +881,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: const BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: Color(0xFFE1EFE5)),
+                  bottom: BorderSide(color: Color(0xFFE5DFD0)),
                 ),
               ),
               child: Row(
@@ -890,12 +890,12 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5ED),
+                      color: const Color(0xFFC9F26B),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.how_to_reg_rounded,
-                      color: Color(0xFF009A60),
+                      color: Color(0xFF1F6B4F),
                       size: 20,
                     ),
                   ),
@@ -906,19 +906,19 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       children: [
                         Text(
                           'Registration confirmed',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF0F172A),
+                          style: GoogleFonts.fraunces(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                         Text(
                           '$name · ${isWaitlist ? 'Waitlisted' : 'Approved'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            color: const Color(0xFF94A3B8),
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: const Color(0xFF0F3D2E).withOpacity(0.6),
                           ),
                         ),
                       ],
@@ -930,7 +930,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -949,23 +949,24 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               child: Column(
                 children: [
                   Container(
-                    width: 64,
-                    height: 64,
+                    width: 72,
+                    height: 72,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FAF4),
+                      color: const Color(0xFFC9F26B).withOpacity(0.35),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     alignment: Alignment.center,
                     child: Container(
-                      width: 48,
-                      height: 48,
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5ED),
+                        color: const Color(0xFFC9F26B),
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                       ),
                       child: const Icon(
                         Icons.sports_golf_rounded,
-                        color: Color(0xFF009A60),
+                        color: Color(0xFF0F3D2E),
                         size: 26,
                       ),
                     ),
@@ -974,10 +975,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   Text(
                     isWaitlist ? "You're on the waitlist!" : "You're in!",
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF0F172A),
+                    style: GoogleFonts.fraunces(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF0F3D2E),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -986,7 +987,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         ? "You've been added to the waitlist. We'll notify you if a spot opens."
                         : 'Registration Approved. See you on the Tee.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       height: 1.45,
                       color: const Color(0xFF64748B),
@@ -999,7 +1000,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE1EFE5)),
+                      border: Border.all(color: const Color(0xFFE5DFD0)),
                     ),
                     child: Column(
                       children: [
@@ -1009,38 +1010,38 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: const BoxDecoration(
-                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                            border: Border(top: BorderSide(color: Color(0xFFE5DFD0))),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 'Entry fee',
-                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
                               ),
                               Row(
                                 children: [
                                   Text(
                                     isFree ? 'Free' : feeText,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFE8F5ED),
+                                      color: const Color(0xFFF5F1E6),
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
                                       isFree ? 'FREE' : 'PAID',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                       ),
                                     ),
                                   ),
@@ -1052,14 +1053,14 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: const BoxDecoration(
-                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                            border: Border(top: BorderSide(color: Color(0xFFE5DFD0))),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 'Tee time',
-                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F3D2E).withOpacity(0.55)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -1069,8 +1070,8 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 ),
                                 child: Text(
                                   'PENDING',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 10.5,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFF0284C7),
                                   ),
@@ -1080,25 +1081,25 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                           decoration: const BoxDecoration(
-                            border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                            border: Border(top: BorderSide(color: Color(0xFFE5DFD0))),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 'Registration ID',
-                                style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F3D2E).withOpacity(0.55)),
                               ),
                               Row(
                                 children: [
                                   Text(
                                     regCode,
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 13.5,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -1129,7 +1130,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7F5),
+                      color: const Color(0xFFF5F1E6),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
@@ -1140,17 +1141,17 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                           child: Icon(
                             Icons.notifications_rounded,
                             size: 16,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             "We'll notify you when flights and tee times are published. We sent your entry details to your email already.",
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12.5,
-                              height: 1.4,
-                              color: const Color(0xFF64748B),
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              height: 1.45,
+                              color: const Color(0xFF0F3D2E).withOpacity(0.7),
                             ),
                           ),
                         ),
@@ -1164,7 +1165,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
               decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+                border: Border(top: BorderSide(color: Color(0xFFE5DFD0))),
               ),
               child: Column(
                 children: [
@@ -1181,7 +1182,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF009A60),
+                        backgroundColor: const Color(0xFF1F6B4F),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -1190,7 +1191,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       ),
                       child: Text(
                         'View my registration',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1206,15 +1207,15 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         const Icon(
                           Icons.event_available_rounded,
                           size: 16,
-                          color: Color(0xFF009A60),
+                          color: Color(0xFF1F6B4F),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           'Add to calendar',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF009A60),
+                            color: const Color(0xFF1F6B4F),
                           ),
                         ),
                       ],
@@ -1234,7 +1235,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: showTopBorder
           ? const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFFE1EFE5))),
+              border: Border(top: BorderSide(color: Color(0xFFE5DFD0))),
             )
           : null,
       child: Row(
@@ -1242,7 +1243,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
         children: [
           Text(
             label,
-            style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF94A3B8)),
+            style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF0F3D2E).withOpacity(0.55)),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -1251,10 +1252,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
-              style: GoogleFonts.dmSans(
-                fontSize: 13.5,
+              style: GoogleFonts.inter(
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: const Color(0xFF0F3D2E),
               ),
             ),
           ),
@@ -1274,16 +1275,19 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     }
     if (feeNum <= 0) return 'FREE';
 
-    final intVal = feeNum.toInt();
-    final buffer = StringBuffer();
-    final strVal = intVal.toString();
-    for (int i = 0; i < strVal.length; i++) {
-      if (i > 0 && (strVal.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-      buffer.write(strVal[i]);
+    if (feeNum >= 1000000000) {
+      final val = (feeNum / 1000000000).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '₦${val}b';
     }
-    return '₦${buffer.toString()}';
+    if (feeNum >= 1000000) {
+      final val = (feeNum / 1000000).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '₦${val}m';
+    }
+    if (feeNum >= 1000) {
+      final val = (feeNum / 1000).toStringAsFixed(feeNum % 1000 == 0 ? 0 : 1).replaceAll(RegExp(r'\.0$'), '');
+      return '₦${val}k';
+    }
+    return '₦${feeNum.toInt()}';
   }
 
   String _formatDuration(dynamic schedule, dynamic duration) {
@@ -1345,570 +1349,684 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
             'Experience the pinnacle of competitive golf at Ikoyi. This 3-day championship features professional-grade scoring via OpenClubOS, live leaderboards, and exclusive networking events.')
         .toString();
 
+    final maxPlayers = (t['maxPlayers'] is num) ? (t['maxPlayers'] as num).toInt() : 120;
+    final registeredCount = (t['playersCount'] is num)
+        ? (t['playersCount'] as num).toInt()
+        : (t['fieldCount'] is num ? (t['fieldCount'] as num).toInt() : _registeredPlayers.length);
+    final spotsLeft = (maxPlayers - registeredCount).clamp(0, maxPlayers);
+    final fillRatio = maxPlayers > 0 ? (registeredCount / maxPlayers).clamp(0.0, 1.0) : 0.0;
+    final rawCode = (t['code'] ?? t['id'] ?? '023355').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    final tournamentCode = '#${rawCode.length > 6 ? rawCode.substring(rawCode.length - 6).toUpperCase() : rawCode.toUpperCase()}';
+    final totalHoles = (t['totalHoles'] is num)
+        ? (t['totalHoles'] as num).toInt()
+        : ((t['holes'] is num ? (t['holes'] as num).toInt() : 18) * 4);
+    final startRaw = t['startDate']?.toString();
+    final endRaw = t['endDate']?.toString();
+    final startDt = startRaw != null ? DateTime.tryParse(startRaw) : null;
+    final endDt = endRaw != null ? DateTime.tryParse(endRaw) : null;
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    final badgeDay = startDt != null ? startDt.day.toString().padLeft(2, '0') : '01';
+    final badgeMonth = startDt != null ? months[startDt.month - 1] : 'DEC';
+    final daySpan = (startDt != null && endDt != null)
+        ? (endDt.difference(startDt).inDays + 1).clamp(1, 14)
+        : 4;
+    final endsSubline = endDt != null
+        ? 'ends ${months[endDt.month - 1][0]}${months[endDt.month - 1].substring(1).toLowerCase()} ${endDt.day}, ${endDt.year}'
+        : dateText;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
-      body: Column(
+      backgroundColor: const Color(0xFFF5F1E6),
+      body: Stack(
         children: [
-          // Scrollable Body
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. TOP SCENIC COVER HERO BANNER
-                  Container(
-                    height: 330,
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF052417),
-                      image: DecorationImage(
-                        image: AssetImage('assets/images/ikoyi_sunrise_fairway.jpg'),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    child: Stack(
+          Column(
+            children: [
+              // STICKY EDITORIAL TOP HEADER
+              Container(
+                color: const Color(0xFFF5F1E6).withOpacity(0.92),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Gradient Overlay for Text Readability
-                        Positioned.fill(
+                        // Back Button — returns directly to previous screen
+                        GestureDetector(
+                          onTap: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else {
+                              Navigator.of(context).pushReplacementNamed('/home');
+                            }
+                          },
                           child: Container(
+                            width: 40,
+                            height: 40,
                             decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.black.withOpacity(0.3),
-                                  Colors.transparent,
-                                  Colors.black.withOpacity(0.85),
-                                ],
-                                stops: const [0.0, 0.4, 1.0],
-                              ),
+                              color: const Color(0xFFFFFDF7),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 18,
+                              color: Color(0xFF0F3D2E),
                             ),
                           ),
                         ),
 
-                        // Navigation Buttons (SafeArea)
-                        SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                // Back Button (40x40 White Circular Pill)
-                                GestureDetector(
-                                  onTap: () => Navigator.of(context).pop(),
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.1),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: const Icon(
-                                      Icons.chevron_left_rounded,
-                                      size: 24,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ),
+                        Text(
+                          'TOURNAMENT',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 2.4,
+                            color: const Color(0xFF1F6B4F),
+                          ),
+                        ),
 
-                                // Top Right Actions: Share & Bookmark
-                                Row(
-                                  children: [
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        HapticFeedback.lightImpact();
-                                        Clipboard.setData(ClipboardData(
-                                          text: '${ApiClient.resolveAppUrl()}/tournaments/${t['id'] ?? ''}',
-                                        ));
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Tournament link copied to clipboard!'),
-                                            behavior: SnackBarBehavior.floating,
-                                            duration: Duration(seconds: 2),
-                                          ),
-                                        );
-                                      },
-                                      child: Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.45),
+                        // Bookmark Button
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            setState(() {
+                              _isBookmarked = !_isBookmarked;
+                            });
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _isBookmarked
+                                      ? 'Tournament saved to bookmarks'
+                                      : 'Tournament removed from bookmarks',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFDF7),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              _isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                              size: 18,
+                              color: _isBookmarked ? const Color(0xFF1F6B4F) : const Color(0xFF0F3D2E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // SCROLLABLE EDITORIAL BODY
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 124),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. INTRO HEADER
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFC9F26B),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF0F3D2E),
                                           shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white.withOpacity(0.15)),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: const Icon(
-                                          Icons.share_rounded,
-                                          size: 18,
-                                          color: Colors.white,
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        HapticFeedback.lightImpact();
-                                        setState(() {
-                                          _isBookmarked = !_isBookmarked;
-                                        });
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              _isBookmarked
-                                                  ? 'Tournament saved to bookmarks'
-                                                  : 'Tournament removed from bookmarks',
-                                            ),
-                                            behavior: SnackBarBehavior.floating,
-                                            duration: const Duration(seconds: 2),
-                                          ),
-                                        );
-                                      },
-                                      child: Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.45),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white.withOpacity(0.15)),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Icon(
-                                          _isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
-                                          size: 19,
-                                          color: _isBookmarked ? const Color(0xFF009A60) : Colors.white,
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'REGISTRATION OPEN',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.8,
+                                          color: const Color(0xFF0F3D2E),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 12),
+                            Text(
+                              name,
+                              style: GoogleFonts.fraunces(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w700,
+                                height: 1.08,
+                                letterSpacing: -0.4,
+                                color: const Color(0xFF0F3D2E),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.location_on_rounded,
+                                  size: 16,
+                                  color: Color(0xFF1F6B4F),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    clubName,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w400,
+                                      color: const Color(0xFF0F3D2E).withOpacity(0.7),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 2. HERO PHOTO BANNER WITH INSET DATE BADGE
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        child: Container(
+                          height: 224,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F3D2E),
+                            borderRadius: BorderRadius.circular(28),
+                            image: const DecorationImage(
+                              image: AssetImage('assets/images/ikoyi_sunrise_fairway.jpg'),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        const Color(0xFF0F3D2E).withOpacity(0.6),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 16,
+                                left: 16,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFFDF7),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            badgeDay,
+                                            style: GoogleFonts.fraunces(
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.0,
+                                              color: const Color(0xFF0F3D2E),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            badgeMonth,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 1.2,
+                                              color: const Color(0xFF1F6B4F),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 32,
+                                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                                        color: const Color(0xFF0F3D2E).withOpacity(0.15),
+                                      ),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '$daySpan-day event',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF0F3D2E),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            endsSubline,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: const Color(0xFF0F3D2E).withOpacity(0.6),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
 
-                        // Title, Division & Date (Overlaid at bottom of Hero)
-                        Positioned(
-                          left: 20,
-                          right: 20,
-                          bottom: 40,
+                      // 3. DARK SCORECARD & FIELD CAPACITY CARD
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        child: Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F3D2E),
+                            borderRadius: BorderRadius.circular(28),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Division / Category Badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF009A60),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  categoryText,
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.8,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-
-                              // Tournament Title
-                              Text(
-                                name,
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.25,
-                                  color: Colors.white,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-
-                              // Date with Green Calendar Icon
                               Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Icon(
-                                    Icons.calendar_today_rounded,
-                                    size: 14,
-                                    color: Color(0xFF009A60),
-                                  ),
-                                  const SizedBox(width: 6),
                                   Text(
-                                    dateText.toUpperCase(),
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 12.5,
+                                    'EVENT OVERVIEW',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.6,
-                                      color: Colors.white.withOpacity(0.95),
+                                      letterSpacing: 2.2,
+                                      color: const Color(0xFFC9F26B),
+                                    ),
+                                  ),
+                                  Text(
+                                    formatText,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: Colors.white.withOpacity(0.6),
                                     ),
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // 2. FLOATING SPEC CARD (Overlapping Hero with Duration, Format & Handicap at TOP)
-                  Transform.translate(
-                    offset: const Offset(0, -28),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF1F5F9)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          // TOP SPEC ROW: DURATION | FORMAT | HANDICAP
-                          Row(
-                            children: [
-                              // Duration
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      'DURATION',
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: const Color(0xFF8CA0BA),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      durationText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(width: 1, height: 28, color: const Color(0xFFF1F5F9)),
-
-                              // Format
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      'FORMAT',
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: const Color(0xFF8CA0BA),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      formatText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(width: 1, height: 28, color: const Color(0xFFF1F5F9)),
-
-                              // Handicap
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      'HANDICAP',
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
-                                        color: const Color(0xFF8CA0BA),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      handicapText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF009A60),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 10),
-                          Container(height: 1, color: const Color(0xFFF1F5F9)),
-                          const SizedBox(height: 10),
-
-                          // BOTTOM ROW: CLUB & ENTRY FEE
-                          Row(
-                            children: [
-                              // Club Section
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF5FAF6),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(color: const Color(0xFFE1EFE5)),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.sports_golf_rounded,
-                                        size: 22,
-                                        color: Color(0xFF009A60),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'CLUB',
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.8,
-                                              color: const Color(0xFF8CA0BA),
-                                            ),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$totalHoles',
+                                          style: GoogleFonts.fraunces(
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.0,
+                                            color: Colors.white,
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            clubName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF0F172A),
-                                            ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Holes',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: Colors.white.withOpacity(0.6),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              const SizedBox(width: 12),
-
-                              // Entry Fee Section
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEAF7EE),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(color: const Color(0xFFC6F0DB)),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Icon(
-                                        Icons.local_offer_rounded,
-                                        size: 20,
-                                        color: Color(0xFF009A60),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'ENTRY FEE',
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.8,
-                                              color: const Color(0xFF8CA0BA),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            feeText,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF009A60),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // 3. TABS & BODY CONTENT
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 4. NAVIGATION TABS BAR
-                        Container(
-                          decoration: const BoxDecoration(
-                            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: ['OVERVIEW', 'RULES', 'PLAYERS', 'SPONSORS'].map((tab) {
-                              final isActive = _activeTab == tab;
-                              return GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _activeTab = tab;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: isActive ? const Color(0xFF009A60) : Colors.transparent,
-                                        width: 2,
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  child: Text(
-                                    tab,
-                                    style: GoogleFonts.dmSans(
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                                    color: Colors.white.withOpacity(0.15),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          handicapText,
+                                          style: GoogleFonts.fraunces(
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.0,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Handicap',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: Colors.white.withOpacity(0.6),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                                    color: Colors.white.withOpacity(0.15),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$maxPlayers',
+                                          style: GoogleFonts.fraunces(
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.0,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Max field',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: Colors.white.withOpacity(0.6),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '$registeredCount players registered',
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.6,
-                                      color: isActive ? const Color(0xFF009A60) : const Color(0xFF8CA0BA),
+                                      color: Colors.white.withOpacity(0.7),
                                     ),
                                   ),
+                                  Text(
+                                    '$spotsLeft spots left',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFC9F26B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: fillRatio,
+                                  minHeight: 8,
+                                  backgroundColor: Colors.white.withOpacity(0.15),
+                                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFC9F26B)),
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 18),
+                      ),
 
-                        // TAB CONTENT
-                        if (_activeTab == 'OVERVIEW') _buildOverviewTab(),
-                        if (_activeTab == 'RULES') _buildRulesTab(),
-                        if (_activeTab == 'PLAYERS') _buildPlayersTab(),
-                        if (_activeTab == 'SPONSORS') _buildSponsorsTab(),
+                      // 4. EDITORIAL TABS & BODY CONTENT
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFDF7),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
+                              ),
+                              child: Row(
+                                children: [
+                                  {'id': 'OVERVIEW', 'label': 'Overview'},
+                                  {'id': 'PLAYERS', 'label': 'Tee Sheet'},
+                                  {'id': 'RULES', 'label': 'Rules'},
+                                ].map((tabItem) {
+                                  final tab = tabItem['id']!;
+                                  final label = tabItem['label']!;
+                                  final isActive = _activeTab == tab;
+                                  return Expanded(
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() {
+                                          _activeTab = tab;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: isActive ? const Color(0xFF0F3D2E) : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          label,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12.5,
+                                            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                                            color: isActive
+                                                ? Colors.white
+                                                : const Color(0xFF0F3D2E).withOpacity(0.6),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
 
-                        const SizedBox(height: 24),
-                      ],
-                    ),
+                            if (_activeTab == 'OVERVIEW') ...[
+                              Text(
+                                'About the event',
+                                style: GoogleFonts.fraunces(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F3D2E),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                descriptionText,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  height: 1.6,
+                                  color: const Color(0xFF0F3D2E).withOpacity(0.7),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              _buildOverviewTab(),
+                            ],
+                            if (_activeTab == 'RULES') _buildRulesTab(),
+                            if (_activeTab == 'PLAYERS') _buildPlayersTab(),
+                            if (_activeTab == 'SPONSORS') _buildSponsorsTab(),
+
+                            const SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
 
-          // PINNED BOTTOM CTA BUTTON BAR
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Builder(
-                builder: (context) {
-                  final eligibility = checkTournamentEligibility(
-                    tournament: t,
-                    user: _currentUser,
-                  );
-                  return SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        if (!eligibility.eligible) {
-                          _showEligibilityModal(context, eligibility, t);
-                          return;
-                        }
-                        _showRegistrationConfirmedModal(
-                          context,
-                          t,
-                          isWaitlist: eligibility.isWaitlist,
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: eligibility.eligible
-                            ? const Color(0xFF009A60)
-                            : const Color(0xFFFEF3C7),
-                        foregroundColor: eligibility.eligible
-                            ? Colors.white
-                            : const Color(0xFF92400E),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+          // PINNED FLOATING BOTTOM CTA PILL
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    const Color(0xFFF5F1E6),
+                    const Color(0xFFF5F1E6).withOpacity(0.95),
+                    const Color(0xFFF5F1E6).withOpacity(0.0),
+                  ],
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Builder(
+                  builder: (context) {
+                    final eligibility = checkTournamentEligibility(
+                      tournament: t,
+                      user: _currentUser,
+                    );
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFDF7),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0F3D2E).withOpacity(0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        eligibility.buttonLabel,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: Row(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'ENTRY',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.4,
+                                  color: const Color(0xFF0F3D2E).withOpacity(0.5),
+                                ),
+                              ),
+                              Text(
+                                feeText,
+                                style: GoogleFonts.fraunces(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F3D2E),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: SizedBox(
+                              height: 48,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  if (!eligibility.eligible) {
+                                    _showEligibilityModal(context, eligibility, t);
+                                    return;
+                                  }
+                                  _showRegistrationConfirmedModal(
+                                    context,
+                                    t,
+                                    isWaitlist: eligibility.isWaitlist,
+                                  );
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: eligibility.eligible
+                                      ? const Color(0xFF0F3D2E)
+                                      : const Color(0xFFFEF3C7),
+                                  foregroundColor: eligibility.eligible
+                                      ? Colors.white
+                                      : const Color(0xFF92400E),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      eligibility.buttonLabel,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (eligibility.eligible) ...[
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 16,
+                                        color: Color(0xFFC9F26B),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -1921,17 +2039,17 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF7EE),
+        color: const Color(0xFFF5F1E6),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFC6F0DB)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
       ),
       child: Text(
         label,
-        style: GoogleFonts.dmSans(
+        style: GoogleFonts.inter(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.5,
-          color: const Color(0xFF009A60),
+          color: const Color(0xFF1F6B4F),
         ),
       ),
     );
@@ -1943,7 +2061,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'TOURNAMENT SCHEDULE',
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -1964,9 +2082,9 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5FAF6),
+        color: const Color(0xFFF5F1E6),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE1EFE5)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
       ),
       child: Row(
         children: [
@@ -1974,7 +2092,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
             width: 8,
             height: 8,
             decoration: const BoxDecoration(
-              color: Color(0xFF009A60),
+              color: Color(0xFF1F6B4F),
               shape: BoxShape.circle,
             ),
           ),
@@ -1985,16 +2103,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: const Color(0xFF0F3D2E),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: const Color(0xFF64748B),
@@ -2021,7 +2139,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'COMPETITION RULES',
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -2041,16 +2159,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                   width: 28,
                   height: 28,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFEAF7EE),
+                    color: Color(0xFFF5F1E6),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     idx.toString().padLeft(2, '0'),
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF009A60),
+                      color: const Color(0xFF1F6B4F),
                     ),
                   ),
                 ),
@@ -2058,11 +2176,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                 Expanded(
                   child: Text(
                     rule,
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       height: 1.45,
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF0F3D2E),
                     ),
                   ),
                 ),
@@ -2087,7 +2205,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
       children: [
         Text(
           'CONFIRMED FIELD',
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -2100,9 +2218,9 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF5FAF6),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE1EFE5)),
+              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
             ),
             child: Row(
               children: [
@@ -2112,16 +2230,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF009A60).withOpacity(0.12),
+                        color: const Color(0xFF1F6B4F).withOpacity(0.12),
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         p['name']!.toString().split(' ').map((n) => n[0]).take(2).join(),
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF009A60),
+                          color: const Color(0xFF1F6B4F),
                         ),
                       ),
                     ),
@@ -2132,7 +2250,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         width: 14,
                         height: 14,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF009A60),
+                          color: const Color(0xFF1F6B4F),
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 2),
                         ),
@@ -2149,10 +2267,10 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                     children: [
                       Text(
                         p['name']!.toString(),
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: const Color(0xFF0F3D2E),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -2160,7 +2278,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                         children: [
                           Text(
                             p['club']!.toString(),
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: const Color(0xFF64748B),
@@ -2171,7 +2289,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                           const SizedBox(width: 6),
                           Text(
                             '${p['hcp']} HCP',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF64748B),
@@ -2185,16 +2303,16 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
+                    color: const Color(0xFFF5F1E6),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                   ),
                   child: Text(
                     'Verified',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF009A60),
+                      color: const Color(0xFF1F6B4F),
                     ),
                   ),
                 ),
@@ -2210,27 +2328,27 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5FAF6),
+        color: const Color(0xFFF5F1E6),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE1EFE5)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.verified_user_rounded, size: 40, color: Color(0xFF009A60)),
+          const Icon(Icons.verified_user_rounded, size: 40, color: Color(0xFF1F6B4F)),
           const SizedBox(height: 10),
           Text(
             'Official Tournament Partners',
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
+              color: const Color(0xFF0F3D2E),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Powered by OpenClubOS Tournament Engine with live scoring and verified handicap authentication.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.inter(
               fontSize: 12.5,
               fontWeight: FontWeight.w400,
               color: const Color(0xFF64748B),

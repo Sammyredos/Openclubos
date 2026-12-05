@@ -107,6 +107,10 @@ import {
   QrCodeIcon as SolidQrCode,
   ExclamationTriangleIcon as SolidExclamationTriangle,
   LockClosedIcon as SolidLockClosed,
+  FlagIcon as SolidFlag,
+  MapPinIcon as SolidMapPin,
+  ShareIcon as SolidShare,
+  BookmarkIcon as SolidBookmark,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
@@ -246,6 +250,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             dateFull: formatDateRange(t.startDate || t.deadline || "Open Entry", t.endDate),
             startDate: t.startDate,
             endDate: t.endDate,
+            startType: t.startType || "TEE_TIMES",
+            teeStartTime: t.teeStartTime || undefined,
+            teeIntervalMinutes: t.teeIntervalMinutes ?? 10,
             format: `${t.divisions || "Championship"} • ${t.courseHoles || 18} Holes`,
             formatType: formatType,
             purse: t.purse || "Official OpenclubOS Purse",
@@ -354,32 +361,40 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
         const isCustomFilterActive = tournamentFilter !== "All" || tournamentFormatFilter !== "All" || tournamentFeeFilter !== "All" || tournamentClubFilter !== "All" || filterFeeMax < 250000 || filterProximityKm !== 25 || filterWhen !== "Anytime" || tournamentSortOrder !== "date";
 
         return (
-          <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 relative select-none font-sans">
-            {/* FIXED TOP SECTION: Top Navigation Bar + Search Bar (Strictly Non-Scrollable) */}
-            <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
-              <div className="w-full px-6 pt-4 pb-3 space-y-3">
-                {/* Top Navigation Bar: Unified 16px top offset, 24px horizontal gutters */}
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[19px] font-bold text-[#0F172A] tracking-tight text-left">
-                    Discover Tournaments
-                  </h2>
+          <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] min-h-0 relative select-none font-sans">
+            {/* FIXED TOP SECTION: Editorial Discover Header + Search Bar */}
+            <div className="w-full shrink-0 z-20 bg-[#f5f1e6]/95 backdrop-blur-md">
+              <div className="w-full px-5 pt-4 pb-3 space-y-3.5">
+                {/* Editorial Top Header */}
+                <div className="flex items-end justify-between">
+                  <div>
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1f6b4f] mb-1">
+                      DISCOVER
+                    </span>
+                    <h2
+                      className="font-serif text-[30px] font-bold text-[#0f3d2e] leading-none tracking-tight text-left"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      Tournaments
+                    </h2>
+                  </div>
                   <button
                     type="button"
                     onClick={() => switchScreen("tournament-filter")}
-                    className="h-10 w-10 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] hover:bg-[#d8f3e3] shadow-2xs transition-all cursor-pointer relative shrink-0"
+                    className="h-11 w-11 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] hover:bg-white shadow-2xs transition-all cursor-pointer relative shrink-0"
                     title="Tournament Filter"
                     aria-label="Tournament Filter"
                   >
-                    <SlidersHorizontal className="h-5 w-5 text-[#009A60]" />
+                    <SlidersHorizontal className="h-5 w-5 text-[#0f3d2e]" />
                     {isCustomFilterActive && (
-                      <span className="w-2 h-2 rounded-full bg-[#009A60] absolute top-0.5 right-0.5 ring-2 ring-white" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#c9f26b] border border-[#0f3d2e] absolute top-0.5 right-0.5" />
                     )}
                   </button>
                 </div>
 
-                {/* Search Input Bar (Fixed at top with header) */}
+                {/* Search Input Bar */}
                 <div className="relative">
-                  <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#8CA0BA]" />
+                  <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#0f3d2e]/45" />
                   <input
                     type="text"
                     value={tournamentSearchQuery}
@@ -411,7 +426,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                       setVirtualKeyboard((k: any) => (k ? { ...k, queryValue: val } : null));
                     }}
                     placeholder="Search golf tournaments, clubs, courses..."
-                    className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f5faf6] border border-[#e1efe5] text-xs font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/12 text-xs font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#1f6b4f]/15 transition-all"
                   />
                   {tournamentSearchQuery && (
                     <button
@@ -420,7 +435,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setTournamentSearchQuery("");
                         setVirtualKeyboard((k: any) => (k ? { ...k, queryValue: "" } : null));
                       }}
-                      className="absolute right-3 top-2.5 p-0.5 text-[#8CA0BA] hover:text-[#0F172A] cursor-pointer"
+                      className="absolute right-3 top-2.5 p-0.5 text-[#0f3d2e]/50 hover:text-[#0f3d2e] cursor-pointer"
                       title="Clear search"
                     >
                       <X className="h-4 w-4" />
@@ -515,8 +530,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             });
                           }}
                           className={`rounded-full px-4 py-1.5 text-[12px] transition-all cursor-pointer shrink-0 ${isActive
-                            ? "bg-[#009A60] text-white border border-[#009A60] font-bold shadow-xs"
-                            : "bg-white text-[#475569] border border-[#e1efe5] font-semibold shadow-2xs hover:border-[#009A60]/40 hover:text-[#009A60]"
+                            ? "bg-[#0f3d2e] text-white border border-[#0f3d2e] font-semibold shadow-xs"
+                            : "bg-[#fffdf7] text-[#0f3d2e]/70 border border-[#0f3d2e]/10 font-medium hover:border-[#0f3d2e]/30 hover:text-[#0f3d2e]"
                             }`}
                         >
                           {cat}
@@ -535,7 +550,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                           }
                           setTournamentFormatFilter("All");
                         }}
-                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB] font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
+                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
                         title="Remove format filter"
                       >
                         <span>{tournamentFormatFilter}</span>
@@ -554,7 +569,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                           }
                           setTournamentFeeFilter("All");
                         }}
-                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB] font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
+                        className="rounded-full pl-3.5 pr-2 py-1.5 text-[12px] bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 font-bold flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer hover:bg-[#d8f3e3]"
                         title="Remove fee filter"
                       >
                         <span>{tournamentFeeFilter}</span>
@@ -669,7 +684,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         <div className="flex flex-col min-w-0 flex-1 pr-1">
                                           {/* Badges: Divisions */}
                                           <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#009A60]/35 text-emerald-300 border border-[#009A60]/50 backdrop-blur-xs shadow-xs">
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e]/35 text-emerald-300 border border-[#1f6b4f]/50 backdrop-blur-xs shadow-xs">
                                               {tournament.divisions || "Championship"}
                                             </span>
                                           </div>
@@ -852,7 +867,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                             openTournamentDetails(tournament);
                                             handleJoinTournamentClick(tournament);
                                           }}
-                                          className="flex-[7] h-[38px] rounded-xl bg-[#009A60] hover:bg-[#008753] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
+                                          className="flex-[7] h-[38px] rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
                                         >
                                           <span>{tournament.status === "Live" ? "View Live Scores" : "Register Now"}</span>
                                           <ChevronRight className="w-4 h-4" />
@@ -869,10 +884,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                             }
                                             openTournamentDetails(tournament);
                                           }}
-                                          className="flex-[3] h-[38px] rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0F172A] font-semibold text-[12px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer border border-slate-200/60 hover:border-slate-300 capitalize"
+                                          className="flex-[3] h-[38px] rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0f3d2e] font-semibold text-[12px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer border border-slate-200/60 hover:border-slate-300 capitalize"
                                           title="Tournament Details"
                                         >
-                                          <Info className="w-3.5 h-3.5 text-[#009A60]" />
+                                          <Info className="w-3.5 h-3.5 text-[#1f6b4f]" />
                                           <span>Details</span>
                                         </button>
                                       </div>
@@ -900,7 +915,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                     setActiveHeroTournamentIndex(idx);
                                   }}
                                   className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${activeHeroTournamentIndex === idx
-                                    ? "w-6 bg-[#009A60]"
+                                    ? "w-6 bg-[#0f3d2e]"
                                     : "w-1.5 bg-slate-300 hover:bg-slate-400"
                                     }`}
                                   aria-label={`Go to featured tournament ${idx + 1}`}
@@ -918,16 +933,19 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         </span>
                       </div>
 
-                      {/* 4. Tournament Entries Cards (Pixel-Perfect Match to UX Pilot Reference) */}
+                      {/* 4. Editorial Tournament Discovery Cards */}
                       {nextEvents.length === 0 ? (
                         <div className="py-12 px-4 text-center">
-                          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-4 text-[#009A60] shadow-xs">
-                            <Search className="w-8 h-8 text-[#009A60]" />
+                          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center mx-auto mb-4 text-[#0f3d2e] shadow-xs">
+                            <Search className="w-8 h-8 text-[#1f6b4f]" />
                           </div>
-                          <h4 className="text-base font-bold text-[#0F172A] mb-1">
+                          <h4
+                            className="font-serif text-lg font-bold text-[#0f3d2e] mb-1"
+                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          >
                             No Tournaments Found
                           </h4>
-                          <p className="text-xs text-[#64748B] max-w-[260px] mx-auto mb-4 leading-relaxed">
+                          <p className="text-xs text-[#0f3d2e]/65 max-w-[260px] mx-auto mb-4 leading-relaxed">
                             No tournament events match your search term or active filter criteria.
                           </p>
                           <button
@@ -939,21 +957,23 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               setTournamentFeeFilter("All");
                               setVirtualKeyboard((k: any) => (k ? { ...k, queryValue: "" } : null));
                             }}
-                            className="px-4 py-2 rounded-xl bg-[#009A60] hover:bg-[#008251] text-white text-[12px] font-semibold capitalize tracking-normal transition-all shadow-2xs cursor-pointer"
-                          >Clear Search & Filters</button>
+                            className="px-5 py-2.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold transition-all cursor-pointer"
+                          >
+                            Clear Search & Filters
+                          </button>
                         </div>
                       ) : (
-                        <div className="space-y-4 px-4">
+                        <div className="space-y-5 px-4 pt-1">
                           {nextEvents.slice(0, tournamentsDisplayLimit).map((tournament: any, tIdx: any) => {
                             const dateBadge = parseTournamentDateBadge(tournament, tIdx);
                             const venueText = tournament.courseName || tournament.venue || tournament.club || "OpenClub Golf Course";
                             const clubLogo = tournament.clubLogo || null;
-                            const feeNum = Number(tournament.feeAmount) || (typeof tournament.fee === "number" ? tournament.fee : 0);
+                            const feeNum = Number(tournament.feeAmount) || (typeof tournament.fee === "number" ? tournament.fee : Number(String(tournament.fee || "0").replace(/[^0-9.]/g, "")) || 0);
                             const hasPositiveFee = feeNum > 0;
-                            const isFree = !hasPositiveFee && (!tournament.fee || (tournament.fee || "").toLowerCase().includes("free"));
+                            const isFree = !hasPositiveFee;
                             const feeDisplay = hasPositiveFee
-                              ? (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : formatCompactFee(feeNum, tournament.currency || "NGN"))
-                              : (tournament.fee && !tournament.fee.toLowerCase().includes("free") ? tournament.fee : "FREE");
+                              ? formatCompactFee(feeNum, tournament.currency || "NGN")
+                              : "FREE";
 
                             const durationDisplay = formatTournamentDuration(tournament);
                             const formatDisplay = tournament.formatType === "Strokeplay" || tournament.formatType === "Stroke Play"
@@ -962,14 +982,35 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             const hcpInfo = parseHandicapDisplay(tournament.hcpLimit, tournament.minHandicap, tournament.maxHandicap);
                             const handicapDisplay = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
 
+                            const isUserReg = Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));
+                            const myReg = tournament.id ? myRegistrationsMap[tournament.id] : undefined;
+                            const isUserWaitlisted = isUserReg && String(myReg?.status || "").toUpperCase() === "WAITLISTED";
+                            const rawSt = String((tournament as any).rawStatus || "").toUpperCase();
+                            const closeAt = (tournament as any).registrationCloseAt || (tournament as any).registrationDeadline;
+                            const isDeadlinePassed = Boolean(closeAt && !isNaN(new Date(closeAt).getTime()) && Date.now() > new Date(closeAt).getTime());
+                            const maxP = Number((tournament as any).maxPlayers || 0);
+                            const curP = Number((tournament as any).currentPlayers ?? (tournament as any).playersCount ?? 0);
+                            const isFull = maxP > 0 && curP >= maxP;
+                            const waitlistEnabled = Boolean((tournament as any).enableWaitlist);
+                            const isInviteOnly = String((tournament as any).visibility || "").toUpperCase() === "INVITE_ONLY";
+                            const isClosed = isDeadlinePassed || rawSt === "REGISTRATION_CLOSED" || tournament.isOpen === false || String(tournament.status || "").toUpperCase() === "CLOSED" || (isFull && !waitlistEnabled) || tournament.status === "Completed" || rawSt === "COMPLETED";
+                            const eligibility = getTournamentEligibility(tournament);
+
+                            const startYear = tournament.startDate && !isNaN(new Date(tournament.startDate).getTime())
+                              ? new Date(tournament.startDate).getFullYear()
+                              : 2026;
+                            const formattedMonthTitle = dateBadge.month
+                              ? `${dateBadge.month.charAt(0).toUpperCase()}${dateBadge.month.slice(1).toLowerCase()}`
+                              : "Feb";
+
                             return (
                               <div
                                 key={tournament.id}
                                 onClick={() => openTournamentDetails(tournament)}
-                                className="w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-xs transition-all duration-200 overflow-hidden cursor-pointer group"
+                                className="w-full bg-[#fffdf7] rounded-[28px] border border-[#0f3d2e]/10 shadow-[0_6px_24px_rgba(15,61,46,0.06)] transition-all duration-200 overflow-hidden cursor-pointer group"
                               >
-                                {/* Top Full-Bleed Tournament Image Area (Normal Golf Course Scenic Display) */}
-                                <div className="relative w-full h-44 sm:h-48 overflow-hidden bg-slate-900">
+                                {/* 1. Top Full-Bleed Scenic Cover Image */}
+                                <div className="relative w-full h-52 overflow-hidden bg-[#0f3d2e]">
                                   <img
                                     src={
                                       tournament.bannerUrl && !tournament.bannerUrl.startsWith("data:image")
@@ -979,27 +1020,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                     alt={tournament.name}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                   />
-                                  {/* Gradient Overlay for Legible Typography */}
-                                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
+                                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/90 via-[#0f3d2e]/25 to-transparent pointer-events-none" />
 
-                                  {/* Top-Left Category Badge */}
-                                  <div className="absolute top-3 left-3 z-10">
+                                  {/* Top-Left Status Pill */}
+                                  <div className="absolute top-4 left-4 z-10">
                                     {(() => {
-                                      const isUserReg = Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));
-                                      const myReg = tournament.id ? myRegistrationsMap[tournament.id] : undefined;
-                                      const isUserWaitlisted = isUserReg && String(myReg?.status || "").toUpperCase() === "WAITLISTED";
-                                      const rawSt = String((tournament as any).rawStatus || "").toUpperCase();
-                                      const closeAt = (tournament as any).registrationCloseAt || (tournament as any).registrationDeadline;
-                                      const isDeadlinePassed = Boolean(closeAt && !isNaN(new Date(closeAt).getTime()) && Date.now() > new Date(closeAt).getTime());
-                                      const maxP = Number((tournament as any).maxPlayers || 0);
-                                      const curP = Number((tournament as any).currentPlayers ?? (tournament as any).playersCount ?? 0);
-                                      const isFull = maxP > 0 && curP >= maxP;
-                                      const waitlistEnabled = Boolean((tournament as any).enableWaitlist);
-                                      const isInviteOnly = String((tournament as any).visibility || "").toUpperCase() === "INVITE_ONLY";
-
                                       if (isUserWaitlisted) {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-sky-600 text-white shadow-xs inline-flex items-center gap-1.5 border border-sky-400/30">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-sky-500 text-white inline-flex items-center gap-1.5">
                                             <Clock className="w-3 h-3 stroke-[2.5]" />
                                             WAITLISTED
                                           </span>
@@ -1007,7 +1035,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       }
                                       if (isUserReg) {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#009A60] text-white shadow-xs inline-flex items-center gap-1.5 border border-emerald-400/30">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#c9f26b] text-[#0f3d2e] inline-flex items-center gap-1.5">
                                             <Check className="w-3 h-3 stroke-[3]" />
                                             REGISTERED
                                           </span>
@@ -1015,7 +1043,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       }
                                       if (tournament.status === "Live" || rawSt === "IN_PROGRESS" || rawSt === "ONGOING") {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#DC2626] text-white shadow-xs inline-flex items-center gap-1.5 border border-red-500/30">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#DC2626] text-white inline-flex items-center gap-1.5">
                                             <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                                             LIVE NOW
                                           </span>
@@ -1023,55 +1051,49 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       }
                                       if (tournament.status === "Completed" || rawSt === "COMPLETED") {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/90 text-slate-300 shadow-xs">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#0f3d2e]/85 text-white/80">
                                             COMPLETED
                                           </span>
                                         );
                                       }
                                       if (rawSt === "CANCELLED" || String(tournament.status || "").toUpperCase() === "CANCELLED") {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-rose-900/90 text-rose-100 shadow-xs">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-900/90 text-rose-100">
                                             CANCELLED
                                           </span>
                                         );
                                       }
-                                      if (isDeadlinePassed || rawSt === "REGISTRATION_CLOSED" || tournament.isOpen === false || String(tournament.status || "").toUpperCase() === "CLOSED") {
+                                      if (isClosed) {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-rose-600 text-white shadow-xs">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-600 text-white">
                                             CLOSED
                                           </span>
                                         );
                                       }
                                       if (isFull && waitlistEnabled) {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-xs">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-400 text-[#0f3d2e]">
                                             JOIN WAITLIST
-                                          </span>
-                                        );
-                                      }
-                                      if (isFull) {
-                                        return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-rose-600 text-white shadow-xs">
-                                            CLOSED
                                           </span>
                                         );
                                       }
                                       if (isInviteOnly) {
                                         return (
-                                          <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-purple-600 text-white shadow-xs">
+                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-purple-600 text-white">
                                             INVITE ONLY
                                           </span>
                                         );
                                       }
                                       return (
-                                        <span className="px-3 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wider bg-[#009A60] text-white shadow-xs">
+                                        <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#c9f26b] text-[#0f3d2e] inline-flex items-center gap-1.5">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e]" />
                                           JOINABLE
                                         </span>
                                       );
                                     })()}
                                   </div>
 
-                                  {/* Top-Right Share & Bookmark Buttons */}
+                                  {/* Top-Right Translucent Glass Share & Bookmark Buttons */}
                                   <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
                                     <button
                                       type="button"
@@ -1107,10 +1129,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         }
                                         showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
                                       }}
-                                      className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 active:scale-95 border border-white/10 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all shadow-xs"
+                                      className="w-9 h-9 rounded-full bg-white/25 hover:bg-white/35 active:scale-95 border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all"
                                       title="Share Tournament"
                                     >
-                                      <Share2 className="w-4 h-4 text-white hover:text-emerald-400 transition-colors" />
+                                      <SolidShare className="w-4 h-4 text-white" />
                                     </button>
                                     <button
                                       type="button"
@@ -1126,34 +1148,37 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                           return { ...prev, [tournament.id]: next };
                                         });
                                       }}
-                                      className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 active:scale-95 border border-white/10 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all shadow-xs"
+                                      className="w-9 h-9 rounded-full bg-white/25 hover:bg-white/35 active:scale-95 border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all"
                                       title="Bookmark Tournament"
                                     >
-                                      <Bookmark
-                                        className={`w-4 h-4 transition-colors ${bookmarkedTournaments[tournament.id] ? "text-emerald-400 fill-emerald-400" : "text-white"
-                                          }`}
-                                      />
+                                      {bookmarkedTournaments[tournament.id] ? (
+                                        <SolidBookmark className="w-4 h-4 text-[#c9f26b]" />
+                                      ) : (
+                                        <Bookmark className="w-4 h-4 text-white stroke-[2]" />
+                                      )}
                                     </button>
                                   </div>
 
-                                  {/* Title and Date Row (Overlaid on Bottom of Image) */}
-                                  <div className="absolute bottom-3 left-3.5 right-3.5 z-10">
-                                    <h4 className="text-white font-bold text-[16px] sm:text-[17px] leading-tight tracking-tight drop-shadow-md mb-1 line-clamp-2 group-hover:text-emerald-200 transition-colors">
+                                  {/* Editorial Serif Title & Date Overlaid on Bottom of Image */}
+                                  <div className="absolute bottom-4 left-4 right-4 z-10">
+                                    <h4
+                                      className="font-serif text-white font-bold text-[22px] leading-[1.12] tracking-tight drop-shadow-xs mb-1.5 line-clamp-2"
+                                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                                    >
                                       {formatBalancedTitle(tournament.name)}
                                     </h4>
-                                    <div className="flex items-center gap-1.5 text-slate-200 text-[11.5px] font-bold drop-shadow-xs">
-                                      <Calendar className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                                      <span className="uppercase tracking-wider">{dateBadge.month} {dateBadge.day}, 2026</span>
+                                    <div className="flex items-center gap-1.5 text-white/90 text-[12.5px] font-medium">
+                                      <Calendar className="w-3.5 h-3.5 text-white/85 shrink-0" />
+                                      <span>{formattedMonthTitle} {String(dateBadge.day).padStart(2, "0")}, {startYear}</span>
                                     </div>
                                   </div>
                                 </div>
 
-                                {/* Bottom White Venue, Location, Fee & Spec Displays */}
-                                <div className="px-4 pt-3 pb-2.5">
+                                {/* 2. Venue, Location & Entry Fee Row */}
+                                <div className="px-4 pt-4 pb-3.5">
                                   <div className="flex items-center justify-between gap-3">
-                                    {/* Venue & Location with Clean Soft Squircle Club Logo */}
-                                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                      <div className="w-12 h-12 rounded-2xl bg-white border border-slate-100 shadow-2xs flex items-center justify-center shrink-0 relative p-2.5">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                      <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 overflow-hidden p-2">
                                         {clubLogo ? (
                                           <img
                                             src={clubLogo}
@@ -1167,83 +1192,114 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                           />
                                         ) : null}
                                         <div className={`w-full h-full flex items-center justify-center fallback-pin ${clubLogo ? "hidden" : "flex"}`}>
-                                          <svg className="w-6 h-6 text-[#009A60]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <circle cx="12" cy="8" r="5" fill="#009A60" />
-                                            <path d="M12 13v8" />
-                                            <path d="M9 21h6" />
-                                          </svg>
+                                          <SolidFlag className="w-5 h-5 text-[#1f6b4f]" />
                                         </div>
                                       </div>
                                       <div className="min-w-0 flex-1">
-                                        <h5 className="text-[15px] font-bold text-[#0F172A] truncate leading-tight">
+                                        <h5 className="text-[15px] font-semibold text-[#0f3d2e] truncate leading-tight">
                                           {venueText}
                                         </h5>
-                                        <p className="text-[12px] font-medium text-[#8CA0BA] truncate leading-tight mt-1">
-                                          {tournament.city && !/eti[\s-]?osa/i.test(tournament.city) ? tournament.city : "Lagos, Nigeria"}
-                                        </p>
+                                        <div className="flex items-center gap-1 mt-1 text-[12px] font-normal text-[#0f3d2e]/60">
+                                          <SolidMapPin className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                                          <span className="truncate">
+                                            {tournament.city && !/eti[\s-]?osa/i.test(tournament.city) ? tournament.city : "Lagos, Nigeria"}
+                                          </span>
+                                        </div>
                                       </div>
                                     </div>
 
-                                    {/* Entry Fee Display */}
+                                    {/* Serif Entry Fee */}
                                     <div className="text-right shrink-0">
-                                      {isFree ? (
-                                        <div className="text-[17.5px] font-bold text-[#009A60] leading-none">
-                                          FREE
-                                        </div>
-                                      ) : (
-                                        <div className="text-[17.5px] font-bold text-[#009A60] leading-none">
-                                          {feeDisplay}
-                                        </div>
-                                      )}
-                                      <span className="block text-[9.5px] font-bold text-[#8CA0BA] uppercase tracking-wider mt-1.5">
+                                      <div
+                                        className="font-serif text-[20px] font-bold text-[#1f6b4f] leading-none"
+                                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                                      >
+                                        {isFree ? "FREE" : feeDisplay}
+                                      </div>
+                                      <span className="block text-[9.5px] font-semibold text-[#0f3d2e]/45 uppercase tracking-[0.12em] mt-1.5">
                                         ENTRY FEE
                                       </span>
                                     </div>
                                   </div>
 
-                                  {/* Metric & Spec Display: Duration, Format of Play, Handicap Eligibility */}
-                                  <div className="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-3 divide-x divide-slate-100 select-none text-center">
-                                    {/* 1. Duration */}
-                                    <div className="flex flex-col items-center justify-center px-1">
-                                      <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
+                                  {/* 3. Dark Forest Spec Strip: DURATION | FORMAT | HANDICAP */}
+                                  <div className="mt-4 rounded-[20px] bg-[#0f3d2e] py-3.5 px-2 grid grid-cols-3 divide-x divide-white/10 select-none text-center">
+                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                      <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         DURATION
                                       </span>
-                                      <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
+                                      <span className="text-[13.5px] font-semibold text-white truncate w-full">
                                         {durationDisplay}
                                       </span>
                                     </div>
 
-                                    {/* 2. Format of Play */}
-                                    <div className="flex flex-col items-center justify-center px-1">
-                                      <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
+                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                      <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         FORMAT
                                       </span>
-                                      <span className="text-[13px] font-bold text-[#0F172A] truncate w-full">
+                                      <span className="text-[13.5px] font-semibold text-white truncate w-full">
                                         {formatDisplay}
                                       </span>
                                     </div>
 
-                                    {/* 3. Handicap Eligibility */}
-                                    <div className="flex flex-col items-center justify-center px-1">
-                                      <span className="text-[10px] font-bold text-[#8CA0BA] uppercase tracking-wider block mb-0.5">
+                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                      <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         HANDICAP
                                       </span>
-                                      <span className="text-[13px] font-bold text-[#009A60] truncate w-full">
+                                      <span className="text-[13.5px] font-semibold text-white truncate w-full">
                                         {handicapDisplay}
                                       </span>
                                     </div>
+                                  </div>
+
+                                  {/* 4. Full-Width Lime Pill CTA */}
+                                  <div className="mt-3.5">
+                                    {isUserReg ? (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openTournamentDetails(tournament);
+                                        }}
+                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/10 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                                      >
+                                        <Check className="w-4 h-4 text-[#1f6b4f] stroke-[2.5]" />
+                                        <span>{isUserWaitlisted ? "On Waitlist" : "Registered — View details"}</span>
+                                      </button>
+                                    ) : isClosed ? (
+                                      <div className="w-full h-12 rounded-full bg-[#0f3d2e]/8 text-[#0f3d2e]/50 font-semibold text-[14px] flex items-center justify-center gap-2">
+                                        <Lock className="w-4 h-4" />
+                                        <span>Registration closed</span>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (!eligibility.eligible) {
+                                            openEligibilityModal(tournament, eligibility);
+                                          } else {
+                                            handleJoinTournamentClick(tournament);
+                                          }
+                                        }}
+                                        className="w-full h-12 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] active:scale-[0.99] text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 transition-all cursor-pointer"
+                                      >
+                                        <span>{eligibility.eligible ? "Join tournament" : eligibility.buttonLabel}</span>
+                                        <ArrowRight className="w-4 h-4 text-[#0f3d2e] stroke-[2.4]" />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
                             );
                           })}
 
-                          {/* Lazy Loading / Disclosure: Show More Button after every 5 tour displays */}
+                          {/* Lazy Loading / Disclosure: Show More Button */}
                           {nextEvents.length > tournamentsDisplayLimit && (
                             <button
                               type="button"
                               onClick={() => setTournamentsDisplayLimit((prev: any) => prev + 5)}
-                              className={`w-full ${isTablet ? "col-span-full" : ""} py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1`}
+                              className={`w-full ${isTablet ? "col-span-full" : ""} py-3 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[13px] font-semibold text-[#0f3d2e] hover:bg-[#0f3d2e] hover:text-white transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-1`}
                             >
                               <ChevronDown className="w-4 h-4 stroke-[2.5]" />
                               <span>Show More ({nextEvents.length - tournamentsDisplayLimit} remaining)</span>
@@ -1267,7 +1323,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowTournamentFilterModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}
@@ -1276,7 +1332,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   {/* Sheet Header matching Player Classification design */}
                   <div className="flex items-start justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div className="pr-3">
-                      <h3 className="text-base font-bold text-[#0F172A] leading-snug">
+                      <h3 className="text-base font-bold text-[#0f3d2e] leading-snug">
                         Tournament Filter
                       </h3>
                       <p className="text-xs text-[#5B6B7F] font-normal mt-0.5 leading-snug">
@@ -1289,7 +1345,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setShowTournamentFilterModal(false);
                         setIsHostClubDropdownOpen(false);
                       }}
-                      className="h-8 w-8 rounded-full bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0 mt-0.5"
+                      className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0 mt-0.5"
                       title="Close"
                     >
                       <X className="w-4 h-4 text-slate-500" />
@@ -1305,7 +1361,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#64748B] block">
                           Tournament Status
                         </label>
-                        <span className="text-[10px] font-bold text-[#009A60]">
+                        <span className="text-[10px] font-bold text-[#1f6b4f]">
                           {tournamentFilter === "All" ? "All status" : tournamentFilter}
                         </span>
                       </div>
@@ -1318,8 +1374,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               type="button"
                               onClick={() => setTournamentFilter(cat)}
                               className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
+                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
                                 }`}
                             >
                               {cat === "All" ? "All Tournaments" : cat}
@@ -1335,7 +1391,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#64748B] block">
                           Playing Format
                         </label>
-                        <span className="text-[10px] font-bold text-[#009A60]">
+                        <span className="text-[10px] font-bold text-[#1f6b4f]">
                           {tournamentFormatFilter === "All" ? "All formats" : tournamentFormatFilter}
                         </span>
                       </div>
@@ -1348,8 +1404,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               type="button"
                               onClick={() => setTournamentFormatFilter(fmt)}
                               className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
+                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
                                 }`}
                             >
                               {fmt === "All" ? "All Formats" : fmt}
@@ -1365,7 +1421,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#64748B] block">
                           Entry Fee Range
                         </label>
-                        <span className="text-[10px] font-bold text-[#009A60]">
+                        <span className="text-[10px] font-bold text-[#1f6b4f]">
                           {tournamentFeeFilter === "All" ? "All fees" : tournamentFeeFilter}
                         </span>
                       </div>
@@ -1378,8 +1434,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               type="button"
                               onClick={() => setTournamentFeeFilter(fee)}
                               className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
+                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
                                 }`}
                             >
                               {fee === "All" ? "All Fees" : fee}
@@ -1395,7 +1451,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         <label className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#64748B] block">
                           Host Golf Club
                         </label>
-                        <span className="text-[10px] font-bold text-[#009A60]">
+                        <span className="text-[10px] font-bold text-[#1f6b4f]">
                           {tournamentClubFilter === "All" ? "All clubs" : tournamentClubFilter}
                         </span>
                       </div>
@@ -1406,9 +1462,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             setIsHostClubDropdownOpen((prev: any) => !prev);
                             setHostClubSearchQuery("");
                           }}
-                          className={`w-full h-11 bg-[#f5faf6] border rounded-xl px-3 text-xs font-semibold text-[#0F172A] flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99] ${isHostClubDropdownOpen
-                            ? "border-[#009A60] ring-2 ring-[#009A60]/20 shadow-xs"
-                            : "border-[#e1efe5] hover:border-slate-300"
+                          className={`w-full h-11 bg-[#f5f1e6] border rounded-xl px-3 text-xs font-semibold text-[#0f3d2e] flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99] ${isHostClubDropdownOpen
+                            ? "border-[#1f6b4f] ring-2 ring-[#009A60]/20 shadow-xs"
+                            : "border-[#0f3d2e]/12 hover:border-slate-300"
                             }`}
                         >
                           <span className="truncate">
@@ -1417,14 +1473,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               : tournamentClubFilter}
                           </span>
                           <ChevronDown
-                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isHostClubDropdownOpen ? "rotate-180 text-[#009A60]" : ""
+                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isHostClubDropdownOpen ? "rotate-180 text-[#1f6b4f]" : ""
                               }`}
                           />
                         </button>
 
                         {/* Searchable Options Dropdown */}
                         {isHostClubDropdownOpen && (
-                          <div className="mt-1.5 p-2 bg-white rounded-xl border border-[#e1efe5] shadow-lg space-y-2 animate-in fade-in-50 slide-in-from-top-1 duration-150">
+                          <div className="mt-1.5 p-2 bg-white rounded-xl border border-[#0f3d2e]/12 shadow-lg space-y-2 animate-in fade-in-50 slide-in-from-top-1 duration-150">
                             {/* Search Input Inside the Option Select */}
                             <div className="relative">
                               <Search className="w-3.5 h-3.5 text-[#8CA0BA] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1434,7 +1490,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                 onChange={(e) => setHostClubSearchQuery(e.target.value)}
                                 placeholder="Search host golf clubs..."
                                 autoFocus
-                                className="w-full h-8 pl-8 pr-7 bg-[#f5faf6] border border-[#e1efe5] rounded-lg text-xs font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-1 focus:ring-[#009A60]/20 transition-all"
+                                className="w-full h-8 pl-8 pr-7 bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-lg text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#1f6b4f] focus:ring-1 focus:ring-[#009A60]/20 transition-all"
                               />
                               {hostClubSearchQuery && (
                                 <button
@@ -1460,15 +1516,15 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       setHostClubSearchQuery("");
                                     }}
                                     className={`w-full px-2.5 py-2 rounded-lg text-xs text-left font-semibold flex items-center justify-between transition-colors cursor-pointer ${tournamentClubFilter === "All"
-                                      ? "bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB]"
-                                      : "text-slate-700 hover:bg-[#f5faf6]"
+                                      ? "bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15"
+                                      : "text-slate-700 hover:bg-[#f5f1e6]"
                                       }`}
                                   >
                                     <span className="truncate">
                                       All Host Clubs ({Array.from(new Set(combinedTournaments.map((t: any) => t.club).filter(Boolean))).length} Total)
                                     </span>
                                     {tournamentClubFilter === "All" && (
-                                      <Check className="w-3.5 h-3.5 text-[#009A60] shrink-0 ml-1.5" />
+                                      <Check className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0 ml-1.5" />
                                     )}
                                   </button>
                                 )}
@@ -1490,13 +1546,13 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         setHostClubSearchQuery("");
                                       }}
                                       className={`w-full px-2.5 py-2 rounded-lg text-xs text-left flex items-center justify-between transition-colors cursor-pointer ${isSelected
-                                        ? "bg-[#EAF7EE] text-[#009A60] font-bold border border-[#C6F0DB]"
-                                        : "text-slate-700 font-medium hover:bg-[#f5faf6]"
+                                        ? "bg-[#f5f1e6] text-[#1f6b4f] font-bold border border-[#0f3d2e]/15"
+                                        : "text-slate-700 font-medium hover:bg-[#f5f1e6]"
                                         }`}
                                     >
                                       <span className="truncate">{club}</span>
                                       {isSelected && (
-                                        <Check className="w-3.5 h-3.5 text-[#009A60] shrink-0 ml-1.5" />
+                                        <Check className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0 ml-1.5" />
                                       )}
                                     </button>
                                   );
@@ -1536,8 +1592,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               type="button"
                               onClick={() => setTournamentSortOrder(sortItem.id as any)}
                               className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#009A60] text-white border-[#009A60] shadow-xs"
-                                : "bg-[#f5faf6] text-[#475569] border-[#e1efe5] hover:border-slate-300"
+                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
+                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
                                 }`}
                             >
                               {sortItem.label}
@@ -1562,7 +1618,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setHostClubSearchQuery("");
                         showToast("Filters reset to default", "success", "FILTERS RESET");
                       }}
-                      className="py-3 px-4 rounded-xl border border-[#e1efe5] bg-white hover:bg-slate-50 active:scale-98 text-slate-700 font-bold text-xs shadow-2xs transition-all cursor-pointer shrink-0"
+                      className="py-3 px-4 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-slate-50 active:scale-98 text-slate-700 font-bold text-xs shadow-2xs transition-all cursor-pointer shrink-0"
                     >Reset All</button>
                     <button
                       type="button"
@@ -1572,7 +1628,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setHostClubSearchQuery("");
                         showToast(`Showing ${filteredTournaments.length} tournaments`, "success", "FILTERS APPLIED");
                       }}
-                      className="flex-1 py-3 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      className="flex-1 py-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Apply Filters</span>

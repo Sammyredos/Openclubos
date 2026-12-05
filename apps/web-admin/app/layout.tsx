@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
-import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/inter";
 import "./globals.css";
 import Providers from "./providers";
 
@@ -23,7 +23,7 @@ export default function RootLayout({
       className="h-full antialiased [text-rendering:optimizeLegibility]"
       style={
         {
-          "--font-dm-sans": "'DM Sans Variable', 'DM Sans', sans-serif",
+          "--font-inter": "'Inter Variable', 'Inter', sans-serif",
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",
           textRendering: "optimizeLegibility",

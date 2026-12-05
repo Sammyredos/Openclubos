@@ -77,15 +77,15 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   ];
 
   // Custom Brand Colors
-  static const Color kGreenInputBg = Color(0xFFF5FAF6);
-  static const Color kGreenInputBorder = Color(0xFFE1EFE5);
+  static const Color kGreenInputBg = Color(0xFFF5F1E6);
+  static const Color kGreenInputBorder = Color(0xFFE5DFD0);
   static const Color kGreenActiveBorder = Color(0xFFD1E7D8);
-  static const Color kTournamentEmerald = Color(0xFF009A60);
+  static const Color kTournamentEmerald = Color(0xFF1F6B4F);
   static const Color kTextDark = Color(0xFF111827);
-  static const Color kTextLabel = Color(0xFF0F172A);
+  static const Color kTextLabel = Color(0xFF0F3D2E);
   static const Color kTextMuted = Color(0xFF5B6B7F);
   static const Color kTextHint = Color(0xFF8CA0BA);
-  static const Color kPillBg = Color(0xFFF5FAF6);
+  static const Color kPillBg = Color(0xFFF5F1E6);
 
   bool _showClubSuggestions = false;
 
@@ -196,7 +196,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             (_selectedClassification == 'AMATEUR' &&
                 hcp.isNotEmpty &&
                 double.tryParse(hcp) != null &&
-                double.tryParse(hcp)! < 36.0 &&
+                double.tryParse(hcp)! <= 54.0 &&
                 double.tryParse(hcp)! >= 0.0)) &&
         _selectedGender.isNotEmpty &&
         dob.isNotEmpty;
@@ -385,7 +385,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           'clubName': _homeClubController.text.trim(),
           'handicap': _selectedClassification == 'PROFESSIONAL'
               ? 0.0
-              : (_selectedClassification == 'BEGINNER' ? 36.0 : (double.tryParse(_handicapController.text) ?? 18.0)),
+              : (_selectedClassification == 'BEGINNER' ? 54.0 : (double.tryParse(_handicapController.text) ?? 18.0)),
           'classification': _selectedClassification ?? 'AMATEUR',
           'isPro': _selectedClassification == 'PROFESSIONAL',
           'gender': _selectedGender,
@@ -402,7 +402,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           'lastName': _lastNameController.text.trim(),
           'handicap': _selectedClassification == 'PROFESSIONAL'
               ? 0.0
-              : (_selectedClassification == 'BEGINNER' ? 36.0 : (double.tryParse(_handicapController.text) ?? 18.0)),
+              : (_selectedClassification == 'BEGINNER' ? 54.0 : (double.tryParse(_handicapController.text) ?? 18.0)),
           'classification': _selectedClassification ?? 'AMATEUR',
           'isPro': _selectedClassification == 'PROFESSIONAL',
           'city': _cityController.text.trim(),
@@ -505,7 +505,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   child: const Icon(
                     Icons.arrow_back_rounded,
                     size: 20,
-                    color: Color(0xFF0F172A),
+                    color: Color(0xFF0F3D2E),
                   ),
                 ),
               ),
@@ -590,7 +590,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+            color: Color(0xFF0F3D2E),
             letterSpacing: -0.2,
           ),
         ),
@@ -829,7 +829,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               {
                 'id': 'BEGINNER',
                 'title': 'Beginner',
-                'desc': 'New to tournament golf • Standard 36.0 handicap allowance',
+                'desc': 'New to tournament golf • Standard WHS 54.0 handicap allowance',
                 'badge': '',
               },
               {
@@ -883,7 +883,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                             SizedBox(height: 2),
@@ -927,11 +927,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           setState(() {
                             _selectedClassification = opt['id'];
                             if (opt['id'] == 'BEGINNER') {
-                              _handicapController.text = '36';
+                              _handicapController.text = '54.0';
                               _noHandicapIndex = false;
                             } else if (opt['id'] == 'AMATEUR') {
                               final curHcp = double.tryParse(_handicapController.text);
-                              if (curHcp == null || curHcp >= 36.0) {
+                              if (curHcp == null || curHcp > 54.0) {
                                 _handicapController.text = '';
                               }
                               _noHandicapIndex = false;
@@ -945,7 +945,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFFE8F5ED) : kGreenInputBg,
+                            color: isSelected ? const Color(0xFFF5F1E6) : kGreenInputBg,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSelected ? kTournamentEmerald : kGreenInputBorder,
@@ -965,7 +965,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                           style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600,
-                                            color: isSelected ? kTournamentEmerald : const Color(0xFF0F172A),
+                                            color: isSelected ? kTournamentEmerald : const Color(0xFF0F3D2E),
                                           ),
                                         ),
                                         if (opt['badge']!.isNotEmpty) ...[
@@ -1031,11 +1031,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                         onPressed: () {
                           setState(() {
                             if (_selectedClassification == 'BEGINNER') {
-                              _handicapController.text = '36';
+                              _handicapController.text = '54.0';
                               _noHandicapIndex = false;
                             } else if (_selectedClassification == 'AMATEUR') {
                               final curHcp = double.tryParse(_handicapController.text);
-                              if (curHcp == null || curHcp >= 36.0) {
+                              if (curHcp == null || curHcp > 54.0) {
                                 _handicapController.text = '';
                               }
                               _noHandicapIndex = false;
@@ -1122,7 +1122,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                             SizedBox(height: 2),
@@ -1168,7 +1168,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           Expanded(
                             child: TextField(
                               onChanged: (val) => setModalState(() => searchQuery = val),
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F3D2E)),
                               decoration: const InputDecoration(
                                 hintText: 'Search country name or dial code...',
                                 hintStyle: TextStyle(fontSize: 13, color: Color(0xFF8CA0BA)),
@@ -1209,7 +1209,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFFE8F5ED) : kGreenInputBg,
+                                color: isSelected ? const Color(0xFFF5F1E6) : kGreenInputBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected ? kTournamentEmerald : kGreenInputBorder,
@@ -1234,7 +1234,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600,
-                                              color: isSelected ? kTournamentEmerald : const Color(0xFF0F172A),
+                                              color: isSelected ? kTournamentEmerald : const Color(0xFF0F3D2E),
                                             ),
                                           ),
                                           const SizedBox(height: 2),
@@ -1305,7 +1305,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                         SizedBox(height: 2),
@@ -1363,7 +1363,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5ED),
+                            color: const Color(0xFFC9F26B),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.check_circle_outline_rounded, color: kTournamentEmerald, size: 22),
@@ -1375,7 +1375,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                             children: [
                               Text(
                                 'Select Valid Headshot (320 KB)',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F3D2E)),
                               ),
                               SizedBox(height: 2),
                               Text(
@@ -1543,7 +1543,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                             SizedBox(height: 2),
@@ -1589,7 +1589,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           Expanded(
                             child: TextField(
                               onChanged: (val) => setModalState(() => searchQuery = val),
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F3D2E)),
                               decoration: const InputDecoration(
                                 hintText: 'Search Nigerian states...',
                                 hintStyle: TextStyle(fontSize: 13, color: Color(0xFF8CA0BA)),
@@ -1624,7 +1624,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFFE8F5ED) : kGreenInputBg,
+                                color: isSelected ? const Color(0xFFF5F1E6) : kGreenInputBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected ? kTournamentEmerald : kGreenInputBorder,
@@ -1639,7 +1639,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: isSelected ? kTournamentEmerald : const Color(0xFF0F172A),
+                                      color: isSelected ? kTournamentEmerald : const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   if (isSelected)
@@ -1714,7 +1714,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1760,7 +1760,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           Expanded(
                             child: TextField(
                               onChanged: (val) => setModalState(() => searchQuery = val),
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F3D2E)),
                               decoration: InputDecoration(
                                 hintText: 'Search LGAs in $currentState...',
                                 hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8CA0BA)),
@@ -1791,7 +1791,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFFE8F5ED) : kGreenInputBg,
+                                color: isSelected ? const Color(0xFFF5F1E6) : kGreenInputBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected ? kTournamentEmerald : kGreenInputBorder,
@@ -1809,7 +1809,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
-                                          color: isSelected ? kTournamentEmerald : const Color(0xFF0F172A),
+                                          color: isSelected ? kTournamentEmerald : const Color(0xFF0F3D2E),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -1848,7 +1848,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+            color: Color(0xFF0F3D2E),
             letterSpacing: -0.2,
           ),
         ),
@@ -1897,12 +1897,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5ED),
+                    color: const Color(0xFFF5F1E6),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: kTournamentEmerald.withOpacity(0.2)),
                   ),
                   child: const Text(
-                    'Auto-assigned 36.0',
+                    'Auto-assigned 54.0',
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: kTournamentEmerald),
                   ),
                 ),
@@ -1910,7 +1910,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           ),
           _buildGreenTextField(
             controller: _handicapController,
-            hintText: _selectedClassification == 'BEGINNER' ? '36' : 'e.g. 2.4 (< 36)',
+            hintText: _selectedClassification == 'BEGINNER' ? '54.0' : 'e.g. 12.4 (0 – 54.0)',
             enabled: _selectedClassification != 'BEGINNER',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
@@ -1919,8 +1919,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             onChanged: (val) {
               if (val.isEmpty || val == '.') return;
               final num = double.tryParse(val);
-              if (num != null && num >= 36.0) {
-                _handicapController.text = '35.9';
+              if (num != null && num > 54.0) {
+                _handicapController.text = '54.0';
                 _handicapController.selection = TextSelection.fromPosition(
                   TextPosition(offset: _handicapController.text.length),
                 );
@@ -1944,7 +1944,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           if (_selectedClassification == 'AMATEUR') ...[
             const SizedBox(height: 4),
             const Text(
-              'Official GHIN / USGA index (must be less than 36.0 for Intermediate).',
+              'Official GHIN / WHS index (0.0 to 54.0 for Intermediate / Amateur).',
               style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF8CA0BA)),
             ),
           ],
@@ -2117,7 +2117,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+            color: Color(0xFF0F3D2E),
             letterSpacing: -0.2,
           ),
         ),
@@ -2192,7 +2192,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     ),
                     child: Text(
                       _avatarUrl != null ? 'Change Photo' : 'Upload Player Photo',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF0F3D2E)),
                     ),
                   ),
                   if (_avatarUrl != null) ...[
@@ -2308,7 +2308,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -2346,7 +2346,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -2424,7 +2424,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -2518,7 +2518,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     final hcpDisplay = isPro
         ? '0.0 (Scratch)'
         : (isBeginner
-            ? '36.0'
+            ? '54.0'
             : (hcp.isNotEmpty ? hcp : '0.0'));
     final clubDisplay = club.isNotEmpty ? club : 'Not specified';
     final genderDisplay = _selectedGender == 'MALE'
@@ -2542,7 +2542,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+            color: Color(0xFF0F3D2E),
             letterSpacing: -0.2,
           ),
         ),
@@ -2563,9 +2563,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         _buildReviewCard(
           children: [
             _buildReviewRow('Full Name', fullName.isNotEmpty ? fullName : 'Alex Thompson'),
-            const Divider(height: 16, color: Color(0xFFE1EFE5)),
+            const Divider(height: 16, color: Color(0xFFE5DFD0)),
             _buildReviewRow('Gender', genderDisplay),
-            const Divider(height: 16, color: Color(0xFFE1EFE5)),
+            const Divider(height: 16, color: Color(0xFFE5DFD0)),
             _buildReviewRow('Date of Birth', dobDisplay),
           ],
         ),
@@ -2603,9 +2603,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
               ),
             ),
-            const Divider(height: 16, color: Color(0xFFE1EFE5)),
+            const Divider(height: 16, color: Color(0xFFE5DFD0)),
             _buildReviewRow('Handicap Index', hcpDisplay, isItalicGreen: true),
-            const Divider(height: 16, color: Color(0xFFE1EFE5)),
+            const Divider(height: 16, color: Color(0xFFE5DFD0)),
             _buildReviewRow('Home Club', clubDisplay),
           ],
         ),
@@ -2616,7 +2616,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         _buildReviewCard(
           children: [
             _buildReviewRow('Email', emailDisplay),
-            const Divider(height: 16, color: Color(0xFFE1EFE5)),
+            const Divider(height: 16, color: Color(0xFFE5DFD0)),
             _buildReviewRow('Phone Number', phoneDisplay),
           ],
         ),
@@ -2703,9 +2703,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6F3),
+        color: const Color(0xFFF5F1E6),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE1EFE5)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),
@@ -2751,7 +2751,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
@@ -2767,7 +2767,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       fontStyle: isItalicGreen ? FontStyle.italic : FontStyle.normal,
-                      color: isItalicGreen ? kTournamentEmerald : const Color(0xFF0F172A),
+                      color: isItalicGreen ? kTournamentEmerald : const Color(0xFF0F3D2E),
                     ),
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
@@ -2802,7 +2802,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF0F172A),
+                color: Color(0xFF0F3D2E),
               ),
             ),
           ),
@@ -2901,7 +2901,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         style: const TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF0F172A),
+          color: Color(0xFF0F3D2E),
           letterSpacing: -0.2,
         ),
       ),
@@ -2941,7 +2941,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           fontSize: 14,
           height: 1.2,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF0F172A),
+          color: Color(0xFF0F3D2E),
         ),
         decoration: InputDecoration(
           isDense: true,
@@ -3034,7 +3034,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             child: const Icon(
               Icons.arrow_back_rounded,
               size: 20,
-              color: Color(0xFF0F172A),
+              color: Color(0xFF0F3D2E),
             ),
           ),
         ),
@@ -3106,7 +3106,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                             SizedBox(height: 2),
@@ -3148,7 +3148,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                               decoration: const InputDecoration(
                                 hintText: 'Search golf club or location...',
@@ -3210,7 +3210,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFF0F172A),
+                                        color: Color(0xFF0F3D2E),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -3264,7 +3264,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isSelected ? const Color(0xFFE8F5ED) : Colors.transparent,
+                                      color: isSelected ? const Color(0xFFF5F1E6) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Row(
@@ -3306,7 +3306,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                                 style: const TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w500,
-                                                  color: Color(0xFF0F172A),
+                                                  color: Color(0xFF0F3D2E),
                                                 ),
                                               ),
                                               Text(
@@ -3451,7 +3451,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                         IconButton(
@@ -3519,7 +3519,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                           style: const TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(0xFF0F172A),
+                                            color: Color(0xFF0F3D2E),
                                           ),
                                         ),
                                       );
@@ -3555,7 +3555,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                           style: const TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w500,
-                                            color: Color(0xFF0F172A),
+                                            color: Color(0xFF0F3D2E),
                                           ),
                                         ),
                                       );

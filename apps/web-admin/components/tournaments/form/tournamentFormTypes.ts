@@ -68,6 +68,7 @@ export const DEFAULT_FORM = {
   scoringType: "BOTH" as "GROSS" | "NET" | "BOTH",
   holes: 18,
   divisions: [] as string[],
+  divisionTeeMap: {} as Record<string, string>,
   allowRegisteredPlayers: true,
   allowGuests: false,
   allowExternalPlayers: false,

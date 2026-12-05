@@ -169,18 +169,18 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "check-inbox" && (
-          <div className="h-full bg-white text-slate-900 flex flex-col overflow-hidden relative">
+          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Header Navigation (Exact match with signup screen) */}
             <div className="px-6 pt-4 pb-2 bg-white shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto h-10 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchScreen("forgot-password")}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back to forgot password"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
               </div>
             </div>
@@ -191,8 +191,8 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
               <div className="w-full max-w-sm mx-auto pt-4 flex flex-col items-center text-center px-1">
                 {/* Centered Squircle Badge with Emerald Envelope & Top-Right Check Badge */}
                 <div className="relative mb-6">
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shadow-xs">
-                    <svg className="w-9 h-9 text-[#009A60]" viewBox="0 0 48 48" fill="none">
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shadow-xs">
+                    <svg className="w-9 h-9 text-[#1f6b4f]" viewBox="0 0 48 48" fill="none">
                       <rect x="7" y="14" width="34" height="26" rx="5" fill="#009A60" />
                       <rect x="13" y="8" width="22" height="15" rx="3" fill="white" stroke="#009A60" strokeWidth="2.5" />
                       <line x1="17" y1="13" x2="31" y2="13" stroke="#009A60" strokeWidth="2" strokeLinecap="round" />
@@ -202,20 +202,20 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                   </div>
 
                   {/* Floating Top-Right Green Checkmark Badge */}
-                  <div className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center shadow-xs">
+                  <div className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
                     <Check className="w-3.5 h-3.5 text-white stroke-[3.5]" />
                   </div>
                 </div>
 
                 {/* Title */}
-                <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight mb-2 leading-tight">
+                <h1 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight">
                   Check Your Inbox
                 </h1>
 
                 {/* Description with dynamic recipient email */}
                 <p className="text-[13.5px] text-[#64748B] leading-relaxed max-w-[285px] mb-7 font-normal">
                   We&apos;ve sent password reset instructions to{" "}
-                  <span className="font-bold text-[#0F172A]">{checkInboxEmail || "your email address"}</span>.
+                  <span className="font-bold text-[#0f3d2e]">{checkInboxEmail || "your email address"}</span>.
                 </p>
 
                 {/* Action Button: "Open Email App" */}
@@ -225,7 +225,7 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                     showToast("Reset link confirmed: Opening Set New Password screen...", "success", "PASSWORD RESET");
                     switchScreen("reset-password");
                   }}
-                  className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
+                  className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
                 >
                   <Send className="w-4 h-4 text-white -rotate-12 stroke-[2.5]" />
                   <span>Open Email App</span>
@@ -235,14 +235,14 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                 <div className="text-center text-[12.5px] text-[#64748B] font-medium">
                   Didn&apos;t receive the email?{" "}
                   {checkInboxCountdown > 0 ? (
-                    <span className="font-bold text-[#009A60] tracking-wider text-[11.5px]">
+                    <span className="font-bold text-[#1f6b4f] tracking-wider text-[11.5px]">
                       RESEND IN {checkInboxCountdown}s
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => handleResendFromInbox()}
-                      className="font-bold text-[#009A60] hover:underline tracking-wider text-[11.5px] cursor-pointer inline-block"
+                      className="font-bold text-[#1f6b4f] hover:underline tracking-wider text-[11.5px] cursor-pointer inline-block"
                     >
                       RESEND NOW
                     </button>

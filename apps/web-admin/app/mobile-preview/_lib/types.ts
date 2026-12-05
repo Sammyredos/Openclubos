@@ -44,7 +44,9 @@ export interface RealTournament {
   venue?: string | null;
   startDate?: string;
   endDate?: string;
+  startType?: string;
   teeStartTime?: string;
+  teeIntervalMinutes?: number;
   description?: string;
 }
 

@@ -205,12 +205,14 @@ model Course {
 }
 
 model TeeBox {
-  id      String @id @default(uuid(7))
-  name    String
-  color   String
-  yardage Int
-  rating  Float?
-  slope   Int?
+  id       String @id @default(uuid(7))
+  name     String
+  color    String
+  gender   String @default("Mixed")
+  division String @default("AMATEUR")
+  yardage  Int
+  rating   Float?
+  slope    Int?
 
   course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   courseId String
@@ -287,7 +289,8 @@ model Tournament {
   isRefundable    Boolean   @default(false)
 
   // Step 7: Divisions
-  divisions String[] @default([])
+  divisions      String[] @default([])
+  divisionTeeMap Json?
 
   // Step 8: Grouping Settings
   autoGrouping       Boolean @default(false)

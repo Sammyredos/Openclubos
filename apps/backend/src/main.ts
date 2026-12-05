@@ -1,7 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ValidationPipe } from '@nestjs/common';
-import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
@@ -41,6 +40,7 @@ async function bootstrap() {
   app.use('/api/uploads', json({ limit: '10mb' }));
   app.use('/api/uploads', urlencoded({ extended: true, limit: '10mb' }));
   app.use('/api/tournaments', json({ limit: '10mb' }));
+  app.use('/api/courses', json({ limit: '10mb' }));
   app.use('/api/clubs', json({ limit: '10mb' }));
   app.use('/api/members', json({ limit: '10mb' }));
   app.use(json({ limit: '2mb' }));
@@ -188,7 +188,18 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   const preferredPort = Number(process.env.BACKEND_PORT ?? 3001);
-  const port = await listenWithFallback(app, preferredPort);
+  const port = Number.isFinite(preferredPort) ? preferredPort : 3001;
+  try {
+    await app.listen(port);
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException;
+    if (err?.code === 'EADDRINUSE') {
+      console.error(
+        `FATAL: Port ${port} is already in use. Stop the existing process on port ${port} before starting the backend (failing fast to prevent Next.js proxy mismatch).`,
+      );
+    }
+    throw error;
+  }
   console.log(`Application is running on: http://localhost:${port}`);
   console.log(`gRPC Microservice is listening securely on ${grpcUrl}`);
 
@@ -198,25 +209,3 @@ async function bootstrap() {
 }
 bootstrap();
 // Trigger restart for Prisma client
-
-async function listenWithFallback(
-  app: INestApplication,
-  preferredPort: number,
-) {
-  const maxAttempts = 20;
-  const startPort = Number.isFinite(preferredPort) ? preferredPort : 3001;
-
-  for (let port = startPort; port < startPort + maxAttempts; port++) {
-    try {
-      await app.listen(port);
-      return port;
-    } catch (error) {
-      const err = error as NodeJS.ErrnoException;
-      if (err?.code !== 'EADDRINUSE') throw error;
-    }
-  }
-
-  throw new Error(
-    `No available port found in range ${startPort}-${startPort + maxAttempts - 1}`,
-  );
-}

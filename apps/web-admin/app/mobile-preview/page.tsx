@@ -663,6 +663,9 @@ export default function MobilePreviewPage() {
     registrationCloseAt?: string;
     startDate?: string;
     endDate?: string;
+    startType?: string;
+    teeStartTime?: string;
+    teeIntervalMinutes?: number;
     rawStatus?: string;
     enableWaitlist?: boolean;
     genderRestriction?: string;
@@ -674,8 +677,12 @@ export default function MobilePreviewPage() {
     visibility?: string;
   } | null>(null);
   const [tournamentDetailTab, setTournamentDetailTab] = useState<"OVERVIEW" | "RULES" | "PLAYERS" | "SPONSORS">("OVERVIEW");
+  const [tournamentReturnScreen, setTournamentReturnScreen] = useState<ScreenId>("hub");
 
   const openTournamentDetails = (tournament: any) => {
+    if (activeScreen && activeScreen !== "tournament-details") {
+      setTournamentReturnScreen(activeScreen);
+    }
     const tIdx = liveTournaments.findIndex((t) => t.id === tournament.id);
     if (tIdx >= 0) {
       setSelectedTournamentIndex(tIdx);
@@ -726,12 +733,68 @@ export default function MobilePreviewPage() {
       }
     }
 
-    const schedule = tournament.schedule || [
-      { month, date: practiceDay, title: "Practice Round", time: "COURSE OPEN • 8:00 AM — 5:00 PM" },
-      { month, date: day1, title: "Day 1: Opening Round", time: "SHOTGUN START • 7:30 AM" },
-      { month, date: day2, title: "Day 2: Moving Day", time: "TEE TIMES • 7:00 AM" },
-      { month, date: day3, title: "Day 3: Championship Final", time: "AWARDS CEREMONY • 4:00 PM", isFinal: true },
-    ];
+    // Build schedule directly from real database fields (startDate, endDate, startType, teeStartTime, teeIntervalMinutes)
+    const formatDbTeeTime = (raw?: string | null): string => {
+      if (!raw || !String(raw).trim()) return "Time TBD";
+      const s = String(raw).trim();
+      if (/am|pm/i.test(s)) return s.toUpperCase();
+      const m = s.match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return s;
+      const h24 = parseInt(m[1], 10);
+      const mins = m[2];
+      const suffix = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${mins} ${suffix}`;
+    };
+
+    const dbStartType = String(tournament.startType || "TEE_TIMES").toUpperCase();
+    const dbTeeStart = formatDbTeeTime(tournament.teeStartTime);
+    const dbInterval = Number(tournament.teeIntervalMinutes || 0);
+    const startTypeLabel = dbStartType === "SHOTGUN" ? "SHOTGUN START" : "TEE TIMES";
+    const timeDetailLine =
+      dbStartType === "SHOTGUN"
+        ? `${startTypeLabel} · ${dbTeeStart}`
+        : `${startTypeLabel} · ${dbTeeStart}${dbInterval > 0 ? ` (${dbInterval}m intervals)` : ""}`;
+
+    const monthsArr = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const parsedStart = tournament.startDate ? new Date(tournament.startDate) : null;
+    const parsedEnd = tournament.endDate ? new Date(tournament.endDate) : null;
+    const hasStart = Boolean(parsedStart && !Number.isNaN(parsedStart.getTime()));
+    const hasEnd = Boolean(parsedEnd && !Number.isNaN(parsedEnd.getTime()));
+
+    let dbSchedule: { month: string; date: string; title: string; time: string; isFinal?: boolean }[] = [];
+    if (hasStart) {
+      const totalDays = hasEnd
+        ? Math.max(1, Math.min(14, Math.round((parsedEnd!.getTime() - parsedStart!.getTime()) / (1000 * 60 * 60 * 24)) + 1))
+        : 1;
+      for (let i = 0; i < totalDays; i++) {
+        const dt = new Date(parsedStart!.getTime() + i * 24 * 60 * 60 * 1000);
+        const isFinal = i === totalDays - 1;
+        const title =
+          totalDays === 1
+            ? "Tournament Round"
+            : i === 0
+              ? "Day 1: Opening Round"
+              : isFinal
+                ? `Day ${i + 1}: Final Round`
+                : `Day ${i + 1}: Round ${i + 1}`;
+        dbSchedule.push({
+          month: monthsArr[dt.getMonth()],
+          date: String(dt.getDate()).padStart(2, "0"),
+          title,
+          time: timeDetailLine,
+          isFinal,
+        });
+      }
+    } else {
+      dbSchedule = [
+        { month, date: day1, title: "Day 1: Opening Round", time: timeDetailLine, isFinal: true },
+      ];
+    }
+
+    const schedule = Array.isArray(tournament.schedule) && tournament.schedule.length > 0
+      ? tournament.schedule
+      : dbSchedule;
 
     const closeAt = tournament.registrationCloseAt || tournament.registrationDeadline || undefined;
     const isDeadlinePassed = Boolean(closeAt && !Number.isNaN(new Date(closeAt).getTime()) && new Date() > new Date(closeAt));
@@ -781,6 +844,9 @@ export default function MobilePreviewPage() {
       registrationCloseAt: closeAt,
       startDate: tournament.startDate,
       endDate: tournament.endDate,
+      startType: tournament.startType || "TEE_TIMES",
+      teeStartTime: tournament.teeStartTime || undefined,
+      teeIntervalMinutes: tournament.teeIntervalMinutes ?? 10,
       rawStatus: tournament.rawStatus || tournament.status,
       enableWaitlist: Boolean(tournament.enableWaitlist),
       genderRestriction: tournament.genderRestriction,
@@ -6228,8 +6294,10 @@ export default function MobilePreviewPage() {
               name: t.name || "Championship Tournament",
               status: t.status === "ONGOING" ? "LIVE" : (t.status || "UPCOMING"),
               venue: t.venue || null,
+              country: (t.course?.country || t.venue || "").trim(),
               organizerClub: t.club?.name || t.venue || "Tournament Club",
               organizerCity: formattedCity,
+              organizerState: rawState,
               clubLogo: t.course?.coverImage || null,
               courseName: t.course?.name || t.venue || t.club?.name || "Championship Course",
               coursePar: t.course?.par || (t.holes === 9 ? 36 : 72),
@@ -6276,7 +6344,9 @@ export default function MobilePreviewPage() {
               playerTypes: Array.isArray(t.playerTypes) ? t.playerTypes : [],
               startDate: t.startDate || undefined,
               endDate: t.endDate || undefined,
+              startType: t.startType || "TEE_TIMES",
               teeStartTime: t.teeStartTime || undefined,
+              teeIntervalMinutes: t.teeIntervalMinutes ?? 10,
               description: t.description || undefined,
             };
           });
@@ -6330,6 +6400,7 @@ export default function MobilePreviewPage() {
   }, [fetchTournamentsFromDatabase]);
 
   const [isRegisteringTournament, setIsRegisteringTournament] = useState(false);
+  const [registrationRefreshTick, setRegistrationRefreshTick] = useState(0);
   const [registeredTournamentIds, setRegisteredTournamentIds] = useState<string[]>([]);
   const [myRegistrationsMap, setMyRegistrationsMap] = useState<
     Record<string, { id: string; status: string; regCode: string }>
@@ -6340,7 +6411,7 @@ export default function MobilePreviewPage() {
       typeof window !== "undefined"
         ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
         : null;
-    if (!authenticatedPlayer?.id || !token) {
+    if (!authenticatedPlayer?.id && !token) {
       setRegisteredTournamentIds([]);
       setMyRegistrationsMap({});
       return;
@@ -6349,8 +6420,9 @@ export default function MobilePreviewPage() {
     (async () => {
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const res = await fetch(`${backendBase}/registrations/me`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const res = await fetch(`${backendBase}/registrations/my`, {
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
         if (!res.ok || cancelled) return;
         const payload = await res.json();
@@ -6385,7 +6457,7 @@ export default function MobilePreviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [authenticatedPlayer?.id]);
+  }, [authenticatedPlayer?.id, registrationRefreshTick]);
   const [paymentSheetTournament, setPaymentSheetTournament] = useState<any | null>(null);
   type EligibilityCheckItem = {
     label: string;
@@ -6872,7 +6944,7 @@ export default function MobilePreviewPage() {
         }
       } else {
         const effectiveHcp = userHandicap ?? 0;
-        const platformMax = userGender === "MALE" ? 28 : userGender === "FEMALE" ? 36 : 54;
+        const platformMax = 54;
         if (effectiveHcp > platformMax) {
           checks.push({
             label: "Handicap",
@@ -6968,6 +7040,45 @@ export default function MobilePreviewPage() {
       fetchTournamentsFromDatabase(false);
 
       const player = authenticatedPlayer as any;
+      const playerFullName =
+        player?.name ||
+        `${player?.firstName || ""} ${player?.lastName || ""}`.trim() ||
+        "Player";
+      const numericHcp = Number(
+        handicapProfile?.handicapIndex ?? player?.handicap ?? player?.handicapIndex ?? player?.hcp ?? 0
+      );
+      if (t.id && (!activeTournament?.id || activeTournament.id === t.id)) {
+        setRegisteredPlayers((prev) => {
+          const alreadyExists = prev.some(
+            (p: any) =>
+              (player?.id && p.id === player.id) ||
+              (data?.id && p.registrationId === data.id)
+          );
+          if (alreadyExists) return prev;
+          const optimisticEntry: LeaderboardPlayer = {
+            id: player?.id || data?.id || `reg-${Date.now()}`,
+            registrationId: data?.id || `reg-${Date.now()}`,
+            name: playerFullName,
+            initials: getTwoInitials(playerFullName),
+            email: player?.email || "",
+            avatar: player?.profilePhoto || player?.avatar || undefined,
+            profilePhoto: player?.profilePhoto || player?.avatar || undefined,
+            handicap: isNaN(numericHcp) ? 0 : numericHcp,
+            seed: prev.length + 1,
+            gross: "--",
+            status: "PENDING",
+            f9: "--",
+            b9: "--",
+            putts: 0,
+            thru: 0,
+            roundStarted: false,
+            isPro: Boolean(player?.isPro || player?.classification === "PROFESSIONAL"),
+            classification: player?.classification,
+          };
+          return [...prev, optimisticEntry];
+        });
+      }
+      setRegistrationRefreshTick((n) => n + 1);
       const rawHcp = handicapProfile?.handicapIndex ?? player?.handicap ?? player?.handicapIndex ?? player?.hcp;
       const hcpDisplay = rawHcp !== null && rawHcp !== undefined && rawHcp !== "" ? `HCP ${formatHandicap(rawHcp, "0.0")}` : "Open HCP";
       const genderLabel =
@@ -7173,6 +7284,31 @@ export default function MobilePreviewPage() {
               };
             });
             setRegisteredPlayers(mapped);
+            // Sync registered state if the signed-in golfer is already in this tournament's registrations
+            if (authenticatedPlayer?.id) {
+              const myEntry = data.registrations.find(
+                (reg: any) =>
+                  (reg.user?.id === authenticatedPlayer.id || reg.userId === authenticatedPlayer.id) &&
+                  !["REJECTED", "CANCELLED"].includes(String(reg.status || "APPROVED").toUpperCase())
+              );
+              if (myEntry) {
+                setRegisteredTournamentIds((prev) =>
+                  prev.includes(tournamentId) ? prev : [...prev, tournamentId]
+                );
+                setMyRegistrationsMap((prev) =>
+                  prev[tournamentId]
+                    ? prev
+                    : {
+                        ...prev,
+                        [tournamentId]: {
+                          id: myEntry.id,
+                          status: String(myEntry.status || "APPROVED").toUpperCase(),
+                          regCode: formatRegistrationCode(myEntry.id, activeTournament?.startDate),
+                        },
+                      }
+                );
+              }
+            }
             return;
           }
         }
@@ -7187,7 +7323,7 @@ export default function MobilePreviewPage() {
     }
     fetchLeaderboard();
     return () => { isMounted = false; };
-  }, [activeTournament?.id]);
+  }, [activeTournament?.id, registrationRefreshTick, authenticatedPlayer?.id]);
 
   // Load real tournament groupings/flights from database for the active tournament
   useEffect(() => {
@@ -7392,7 +7528,7 @@ export default function MobilePreviewPage() {
 
   // --- Consistent Skeleton Loaders for all Mobile Screens ---
   const renderHubSkeleton = () => (
-    <div className="flex-1 min-h-full flex flex-col pb-6 bg-[#f4f6f3] relative overflow-x-hidden select-none animate-pulse">
+    <div className="flex-1 min-h-full flex flex-col pb-6 bg-[#f5f1e6] relative overflow-x-hidden select-none animate-pulse">
       {/* 1. Top Scenic Hero Area Placeholder */}
       <div className="relative w-full h-[310px] shrink-0 bg-[#0a261a] p-4 flex flex-col justify-between">
         {/* Top Action Bar */}
@@ -7448,7 +7584,7 @@ export default function MobilePreviewPage() {
       <div className="w-full px-4 pt-5">
         <div className="h-4 w-44 rounded-md bg-slate-200/90 mb-3" />
         <div className="w-full h-[76px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center gap-3.5">
-          <div className="w-[50px] h-[50px] rounded-xl bg-[#eaf7ee] shrink-0" />
+          <div className="w-[50px] h-[50px] rounded-xl bg-[#f5f1e6] shrink-0" />
           <div className="space-y-2 flex-1">
             <div className="h-3.5 w-3/4 rounded-md bg-slate-200/80" />
             <div className="h-2.5 w-1/2 rounded-md bg-slate-100" />
@@ -7491,16 +7627,16 @@ export default function MobilePreviewPage() {
   );
 
   const renderTournamentsSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Fixed Top Section: Header & Search Bar */}
       <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
         <div className="w-full px-6 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between">
             <div className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs" />
             <div className="h-5 w-32 rounded-md bg-slate-200/90" />
-            <div className="h-10 w-10 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] shadow-2xs" />
+            <div className="h-10 w-10 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 shadow-2xs" />
           </div>
-          <div className="h-12 w-full rounded-xl bg-[#f5faf6] border border-[#e1efe5] px-3.5 flex items-center gap-2.5">
+          <div className="h-12 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2.5">
             <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
             <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
           </div>
@@ -7509,10 +7645,10 @@ export default function MobilePreviewPage() {
 
       {/* Category Filter Pills Row */}
       <div className="px-4 py-3 flex gap-2 overflow-x-hidden shrink-0">
-        <div className="h-8 w-16 rounded-full bg-white border border-[#e1efe5] shadow-xs" />
-        <div className="h-8 w-22 rounded-full bg-[#f5faf6] border border-transparent" />
-        <div className="h-8 w-24 rounded-full bg-[#f5faf6] border border-transparent" />
-        <div className="h-8 w-24 rounded-full bg-[#f5faf6] border border-transparent" />
+        <div className="h-8 w-16 rounded-full bg-white border border-[#0f3d2e]/12 shadow-xs" />
+        <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-transparent" />
+        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
+        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
       </div>
 
       {/* Tournament Card List */}
@@ -7567,7 +7703,7 @@ export default function MobilePreviewPage() {
   );
 
   const renderTournamentDetailsSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Top Cover Banner */}
       <div className="relative w-full h-[330px] bg-slate-200/80 shrink-0">
         <div className="px-6 pt-4 flex items-center justify-between">
@@ -7615,7 +7751,7 @@ export default function MobilePreviewPage() {
       {/* About Section */}
       <div className="px-4 pt-6 pb-8 space-y-3 flex-1 overflow-y-auto">
         <div className="flex items-center gap-2 mb-3">
-          <div className="w-1.5 h-5 bg-[#009A60] rounded-full shrink-0" />
+          <div className="w-1.5 h-5 bg-[#0f3d2e] rounded-full shrink-0" />
           <div className="h-4 w-36 rounded-md bg-slate-200/80" />
         </div>
         <div className="space-y-2">
@@ -7624,21 +7760,21 @@ export default function MobilePreviewPage() {
           <div className="h-3 w-4/6 rounded bg-slate-200/70" />
         </div>
         <div className="flex gap-2 pt-2">
-          <div className="h-7 w-32 rounded-full bg-[#EAF7EE]" />
-          <div className="h-7 w-28 rounded-full bg-[#EAF7EE]" />
-          <div className="h-7 w-24 rounded-full bg-[#EAF7EE]" />
+          <div className="h-7 w-32 rounded-full bg-[#f5f1e6]" />
+          <div className="h-7 w-28 rounded-full bg-[#f5f1e6]" />
+          <div className="h-7 w-24 rounded-full bg-[#f5f1e6]" />
         </div>
       </div>
 
       {/* Pinned Bottom CTA Bar */}
       <div className="p-4 bg-white border-t border-slate-100 shrink-0">
-        <div className="h-12 w-full rounded-xl bg-[#009A60]/30" />
+        <div className="h-12 w-full rounded-xl bg-[#0f3d2e]/30" />
       </div>
     </div>
   );
 
   const renderNotificationsSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Top Header */}
       <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
         <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
@@ -7648,7 +7784,7 @@ export default function MobilePreviewPage() {
 
       {/* Filter Tabs */}
       <div className="px-4 pt-3 pb-2 shrink-0">
-        <div className="h-10 w-full rounded-xl bg-[#f5faf6] border border-[#e1efe5] p-1 flex gap-1">
+        <div className="h-10 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 flex gap-1">
           <div className="flex-1 rounded-lg bg-white shadow-2xs" />
           <div className="flex-1 rounded-lg bg-transparent" />
           <div className="flex-1 rounded-lg bg-transparent" />
@@ -7672,7 +7808,7 @@ export default function MobilePreviewPage() {
   );
 
   const renderAddFriendsSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Top Header */}
       <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
         <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
@@ -7687,11 +7823,11 @@ export default function MobilePreviewPage() {
             <div className="h-4 w-36 rounded-md bg-slate-200/90" />
             <div className="h-3 w-48 rounded-md bg-slate-100" />
           </div>
-          <div className="h-9 w-24 rounded-xl bg-[#009A60]/30 shrink-0" />
+          <div className="h-9 w-24 rounded-xl bg-[#0f3d2e]/30 shrink-0" />
         </div>
 
         {/* Search Bar */}
-        <div className="h-11 w-full rounded-xl bg-[#f5faf6] border border-[#e1efe5] px-3.5 flex items-center gap-2">
+        <div className="h-11 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2">
           <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
           <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
         </div>
@@ -7707,7 +7843,7 @@ export default function MobilePreviewPage() {
                   <div className="h-2.5 w-20 rounded-md bg-slate-100" />
                 </div>
               </div>
-              <div className="h-8 w-22 rounded-full bg-[#EAF7EE] border border-[#C6F0DB]" />
+              <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15" />
             </div>
           ))}
         </div>
@@ -7720,8 +7856,8 @@ export default function MobilePreviewPage() {
       <div className="w-full max-w-sm mx-auto space-y-4">
         {/* Hero Squircle Brand Badge (76x76 geometry) */}
         <div className="flex justify-center pt-2 pb-1">
-          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shadow-xs">
-            <div className="w-8 h-8 rounded-full bg-[#009A60]/40" />
+          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-[#0f3d2e]/40" />
           </div>
         </div>
 
@@ -7739,8 +7875,8 @@ export default function MobilePreviewPage() {
 
         {/* Inputs */}
         <div className="space-y-3.5">
-          <div className="w-full h-12 rounded-xl bg-[#f5faf6] border border-[#e1efe5]" />
-          <div className="w-full h-12 rounded-xl bg-[#f5faf6] border border-[#e1efe5]" />
+          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
+          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
         </div>
 
         {/* Action Row */}
@@ -7750,25 +7886,25 @@ export default function MobilePreviewPage() {
         </div>
 
         {/* Submit Button */}
-        <div className="w-full h-12 rounded-xl bg-[#009A60]/30 mt-2" />
+        <div className="w-full h-12 rounded-xl bg-[#0f3d2e]/30 mt-2" />
       </div>
     </div>
   );
 
   const renderLeaderboardSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
         <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
         <div className="h-4 w-32 rounded-md bg-slate-200/90" />
         <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
       </div>
       <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto">
-        <div className="rounded-2xl bg-[#f5faf6] border border-[#e1efe5] p-3.5 flex justify-between">
+        <div className="rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-3.5 flex justify-between">
           <div className="space-y-1">
             <div className="h-3 w-28 rounded-md bg-slate-200/80" />
             <div className="h-2.5 w-16 rounded-md bg-slate-100" />
           </div>
-          <div className="h-6 w-16 rounded-full bg-[#EAF7EE]" />
+          <div className="h-6 w-16 rounded-full bg-[#f5f1e6]" />
         </div>
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between">
@@ -7788,7 +7924,7 @@ export default function MobilePreviewPage() {
   );
 
   const renderScorecardSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] min-h-0 select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
         <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
         <div className="h-4 w-36 rounded-md bg-slate-200/90" />
@@ -7807,7 +7943,7 @@ export default function MobilePreviewPage() {
         </div>
         <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-10 rounded-xl bg-[#f5faf6] border border-[#e1efe5] flex items-center justify-between px-3">
+            <div key={i} className="h-10 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-between px-3">
               <div className="h-3 w-16 rounded-md bg-slate-200/80" />
               <div className="h-4 w-8 rounded-md bg-slate-200/80" />
             </div>
@@ -7818,7 +7954,7 @@ export default function MobilePreviewPage() {
   );
 
   const renderHandicapTrackerSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#F4F6F3] overflow-hidden select-none animate-pulse">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] overflow-hidden select-none animate-pulse">
       {/* Top Header Skeleton */}
       <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between shrink-0">
         <div className="w-10 h-10 rounded-full bg-slate-200/80" />
@@ -7859,9 +7995,9 @@ export default function MobilePreviewPage() {
               <div className="h-4 w-24 rounded bg-slate-200/90" />
               <div className="h-3 w-20 rounded bg-slate-100" />
             </div>
-            <div className="h-7 w-28 rounded-xl bg-[#f5faf6]" />
+            <div className="h-7 w-28 rounded-xl bg-[#f5f1e6]" />
           </div>
-          <div className="h-32 w-full rounded-xl bg-[#f5faf6]" />
+          <div className="h-32 w-full rounded-xl bg-[#f5f1e6]" />
         </div>
       </div>
     </div>
@@ -7929,12 +8065,12 @@ export default function MobilePreviewPage() {
           >
             <div className={activeTab === "home" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
               <Home
-                className={`w-5 h-5 transition-colors ${activeTab === "home" ? "text-[#009A60] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                className={`w-5 h-5 transition-colors ${activeTab === "home" ? "text-[#1f6b4f] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "home" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "home" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
               Home
@@ -7952,12 +8088,12 @@ export default function MobilePreviewPage() {
           >
             <div className={activeTab === "tournaments" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
               <Search
-                className={`w-5 h-5 transition-colors ${activeTab === "tournaments" ? "text-[#009A60] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                className={`w-5 h-5 transition-colors ${activeTab === "tournaments" ? "text-[#1f6b4f] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "tournaments" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "tournaments" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
               Discover
@@ -8016,7 +8152,7 @@ export default function MobilePreviewPage() {
               </svg>
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "play-golf" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "play-golf" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
               Play Golf
@@ -8035,12 +8171,12 @@ export default function MobilePreviewPage() {
           >
             <div className={activeTab === "challenges" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
               <Trophy
-                className={`w-5 h-5 transition-colors ${activeTab === "challenges" ? "text-[#009A60] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                className={`w-5 h-5 transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "challenges" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
               Stats
@@ -8059,12 +8195,12 @@ export default function MobilePreviewPage() {
           >
             <div className={activeTab === "deals" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
               <Menu
-                className={`w-5 h-5 transition-colors ${activeTab === "deals" ? "text-[#009A60] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-slate-900"
+                className={`w-5 h-5 transition-colors ${activeTab === "deals" ? "text-[#1f6b4f] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#009A60]" : "text-[#717171] group-hover:text-slate-900"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
               Menu
@@ -8295,6 +8431,7 @@ export default function MobilePreviewPage() {
       setSelectedTournamentInfo,
       tournamentDetailTab,
       setTournamentDetailTab,
+      tournamentReturnScreen,
       openTournamentDetails,
       isTournamentBookmarked,
       setIsTournamentBookmarked,
@@ -9286,7 +9423,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowForfeitModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
@@ -9299,14 +9436,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0F172A] tracking-tight text-center mb-2.5">
+                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Withdraw from Round?
                   </h3>
 
                   {/* Centered Body */}
                   <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
                     Forfeiting now will disqualify your score from the{" "}
-                    <strong className="font-bold text-[#0F172A]">
+                    <strong className="font-bold text-[#0f3d2e]">
                       {activeRound?.tournamentName || "the tournament"}
                     </strong>
                     . This action cannot be undone.
@@ -9356,7 +9493,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setUnfriendCandidate(null)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
@@ -9369,14 +9506,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0F172A] tracking-tight text-center mb-2.5">
+                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Remove Friend?
                   </h3>
 
                   {/* Centered Body with bold name */}
                   <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
                     Are you sure you want to remove{" "}
-                    <strong className="font-bold text-[#0F172A]">
+                    <strong className="font-bold text-[#0f3d2e]">
                       {unfriendCandidate.name}
                     </strong>{" "}
                     from your golf friends? You will no longer see their live scores and updates.
@@ -9415,7 +9552,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setBlockCandidate(null)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
@@ -9428,14 +9565,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0F172A] tracking-tight text-center mb-2.5">
+                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Block Golfer?
                   </h3>
 
                   {/* Centered Body with bold name */}
                   <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
                     Are you sure you want to block{" "}
-                    <strong className="font-bold text-[#0F172A]">
+                    <strong className="font-bold text-[#0f3d2e]">
                       {blockCandidate.name}
                     </strong>
                     ? They will not be able to find your profile, view your rounds, or send you game requests.
@@ -9474,7 +9611,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setFriendActionUser(null)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
@@ -9495,12 +9632,12 @@ export default function MobilePreviewPage() {
                       )?.avatar;
 
                     return (
-                      <div className="w-16 h-16 rounded-[22px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-5 shadow-xs relative">
+                      <div className="w-16 h-16 rounded-[22px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-5 shadow-xs relative">
                         {resolvedFriendAvatar ? (
                           <img
                             src={resolvedFriendAvatar}
                             alt={friendActionUser.name}
-                            className="w-11 h-11 rounded-full object-cover border border-[#009A60]/20"
+                            className="w-11 h-11 rounded-full object-cover border border-[#1f6b4f]/20"
                             onError={(e) => {
                               e.currentTarget.style.display = "none";
                               const fallback = e.currentTarget.parentElement?.querySelector(".friend-action-initials-fallback");
@@ -9509,12 +9646,12 @@ export default function MobilePreviewPage() {
                           />
                         ) : null}
                         <div
-                          className={`friend-action-initials-fallback w-11 h-11 rounded-full bg-[#009A60]/10 text-[#009A60] font-bold text-base flex items-center justify-center border border-[#009A60]/20 ${resolvedFriendAvatar ? "hidden" : "flex"
+                          className={`friend-action-initials-fallback w-11 h-11 rounded-full bg-[#0f3d2e]/10 text-[#1f6b4f] font-bold text-base flex items-center justify-center border border-[#1f6b4f]/20 ${resolvedFriendAvatar ? "hidden" : "flex"
                             }`}
                         >
                           {getTwoInitials(friendActionUser.name)}
                         </div>
-                        <div className="w-4 h-4 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
+                        <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
                       </div>
@@ -9522,13 +9659,13 @@ export default function MobilePreviewPage() {
                   })()}
 
                   {/* Centered Heading: Golfer Full Name */}
-                  <h3 className="text-[22px] font-bold text-[#0F172A] tracking-tight text-center mb-1.5">
+                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1.5">
                     {friendActionUser.name}
                   </h3>
 
                   {/* Centered Body / Subtitle */}
                   <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
-                    <span className="font-semibold text-[#009A60]">Connected Friend</span> • {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
+                    <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> • {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
                   </p>
 
                   {/* Vertically Stacked Action Buttons */}
@@ -9539,9 +9676,9 @@ export default function MobilePreviewPage() {
                       setFriendActionUser(null);
                       setUnfriendCandidate(target);
                     }}
-                    className="w-full h-12 rounded-[14px] bg-white hover:bg-slate-50 border border-slate-200/90 active:scale-98 text-[#0F172A] text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center gap-2 mb-3 cursor-pointer transition-all capitalize"
+                    className="w-full h-12 rounded-[14px] bg-white hover:bg-slate-50 border border-slate-200/90 active:scale-98 text-[#0f3d2e] text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center gap-2 mb-3 cursor-pointer transition-all capitalize"
                   >
-                    <UserMinus className="w-4 h-4 stroke-[2.2] text-[#0F172A]" />
+                    <UserMinus className="w-4 h-4 stroke-[2.2] text-[#0f3d2e]" />
                     <span>Remove from Friends</span>
                   </button>
 
@@ -9565,9 +9702,9 @@ export default function MobilePreviewPage() {
                       setFriendActionUser(null);
                       setReportCandidate(target);
                     }}
-                    className="w-full h-12 rounded-[14px] bg-white hover:bg-slate-50 border border-slate-200/90 active:scale-98 text-[#0F172A] text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center gap-2 mb-3 cursor-pointer transition-all capitalize"
+                    className="w-full h-12 rounded-[14px] bg-white hover:bg-slate-50 border border-slate-200/90 active:scale-98 text-[#0f3d2e] text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center gap-2 mb-3 cursor-pointer transition-all capitalize"
                   >
-                    <Flag className="w-4 h-4 stroke-[2.2] text-[#0F172A]" />
+                    <Flag className="w-4 h-4 stroke-[2.2] text-[#0f3d2e]" />
                     <span>Report Golfer</span>
                   </button>
 
@@ -9589,41 +9726,41 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowE2eeModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-6" />
 
                   {/* Centered Lock Icon Badge */}
-                  <div className="w-16 h-16 rounded-[22px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-4 shadow-xs text-[#009A60]">
+                  <div className="w-16 h-16 rounded-[22px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-4 shadow-xs text-[#0f3d2e]">
                     <ShieldCheck className="w-8 h-8 stroke-[2.2]" />
                   </div>
 
-                  <h3 className="text-[20px] font-bold text-[#0F172A] tracking-tight text-center mb-1">
+                  <h3 className="text-[20px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1">
                     End-to-End Encryption
                   </h3>
 
                   <p className="text-[12.5px] text-[#64748B] text-center leading-relaxed max-w-[300px] mx-auto mb-5 font-normal">
-                    Messages, attachments, and calls with <span className="font-semibold text-[#0F172A]">{activeChatFriend?.name || "this friend"}</span> are encrypted device-to-device.
+                    Messages, attachments, and calls with <span className="font-semibold text-[#0f3d2e]">{activeChatFriend?.name || "this friend"}</span> are encrypted device-to-device.
                   </p>
 
-                  <div className="w-full bg-[#f5faf6] rounded-2xl border border-[#e1efe5] p-3.5 space-y-2.5 mb-5 text-left">
+                  <div className="w-full bg-[#f5f1e6] rounded-2xl border border-[#0f3d2e]/12 p-3.5 space-y-2.5 mb-5 text-left">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[#64748B]">Cryptographic Protocol</span>
-                      <span className="font-bold text-[#0F172A]">AES-256-GCM + X25519</span>
+                      <span className="font-bold text-[#0f3d2e]">AES-256-GCM + X25519</span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[#64748B]">Encryption State</span>
-                      <span className="font-bold text-[#009A60] flex items-center gap-1">
+                      <span className="font-bold text-[#1f6b4f] flex items-center gap-1">
                         <Lock className="w-3 h-3 stroke-[2.5]" />
                         Active & Verified
                       </span>
                     </div>
-                    <div className="pt-2 border-t border-[#e1efe5]">
+                    <div className="pt-2 border-t border-[#0f3d2e]/12">
                       <span className="text-[10px] font-bold tracking-wider text-[#64748B] uppercase block mb-1">
                         Session Safety Fingerprint
                       </span>
-                      <p className="font-mono text-[11px] font-semibold text-[#0F172A] tracking-wider select-all">
+                      <p className="font-mono text-[11px] font-semibold text-[#0f3d2e] tracking-wider select-all">
                         4821 9034 1182 7490 2841 0563
                       </p>
                     </div>
@@ -9632,7 +9769,7 @@ export default function MobilePreviewPage() {
                   <button
                     type="button"
                     onClick={() => setShowE2eeModal(false)}
-                    className="w-full h-12 rounded-[14px] bg-[#009A60] hover:bg-[#008251] active:scale-98 text-white text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center cursor-pointer transition-all capitalize"
+                    className="w-full h-12 rounded-[14px] bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white text-sm font-bold tracking-wide shadow-2xs flex items-center justify-center cursor-pointer transition-all capitalize"
                   >
                     Done
                   </button>
@@ -9647,7 +9784,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setReportCandidate(null)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} max-h-[88vh] overflow-y-auto`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-3 pb-8 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} max-h-[88vh] overflow-y-auto`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-5 shrink-0" />
@@ -9657,12 +9794,12 @@ export default function MobilePreviewPage() {
                     <Flag className="w-7 h-7 stroke-[2.2]" />
                   </div>
 
-                  <h3 className="text-[20px] font-bold text-[#0F172A] tracking-tight text-center mb-1 shrink-0">
+                  <h3 className="text-[20px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1 shrink-0">
                     Report Golfer
                   </h3>
                   <p className="text-[13px] text-[#64748B] text-center mb-5 shrink-0 font-normal">
                     Help maintain a fair, respectful community. Select the infraction regarding{" "}
-                    <strong className="font-semibold text-[#0F172A]">{reportCandidate.name}</strong>.
+                    <strong className="font-semibold text-[#0f3d2e]">{reportCandidate.name}</strong>.
                   </p>
 
                   {/* Infraction Category Selector */}
@@ -9681,8 +9818,8 @@ export default function MobilePreviewPage() {
                       <label
                         key={reason}
                         className={`flex items-center gap-3 p-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${reportReason === reason
-                          ? "border-[#009A60] bg-[#EAF7EE] text-[#009A60]"
-                          : "border-slate-200 bg-[#F5FAF6] text-[#0F172A] hover:bg-slate-100"
+                          ? "border-[#1f6b4f] bg-[#f5f1e6] text-[#1f6b4f]"
+                          : "border-slate-200 bg-[#f5f1e6] text-[#0f3d2e] hover:bg-slate-100"
                           }`}
                       >
                         <input
@@ -9708,7 +9845,7 @@ export default function MobilePreviewPage() {
                       value={reportDetails}
                       onChange={(e) => setReportDetails(e.target.value)}
                       placeholder="Describe what happened or reference specific tournament rounds..."
-                      className="w-full bg-[#f5faf6] border border-[#e1efe5] rounded-xl p-3 text-xs text-[#0F172A] placeholder:text-[#8CA0BA] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 focus:outline-hidden resize-none"
+                      className="w-full bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-xl p-3 text-xs text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 focus:outline-hidden resize-none"
                     />
                   </div>
 
@@ -9744,7 +9881,7 @@ export default function MobilePreviewPage() {
                 }}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
                   style={{
                     marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                     maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "90%",
@@ -9754,11 +9891,11 @@ export default function MobilePreviewPage() {
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5" />
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0">
-                        <UserPlus className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                        <UserPlus className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-slate-900">Add Golf Friends</h4>
+                        <h4 className="text-base font-bold text-[#0f3d2e]">Add Golf Friends</h4>
                         <p className="text-xs text-slate-500">Connect with competitors and peer markers</p>
                       </div>
                     </div>
@@ -9809,7 +9946,7 @@ export default function MobilePreviewPage() {
                           setVirtualKeyboard((k) => k ? { ...k, queryValue: val } : null);
                         }}
                         placeholder="Search by player name or golf club..."
-                        className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f5faf6] border border-[#e1efe5] text-xs font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+                        className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
                       />
                       {friendsSearchQuery && (
                         <button
@@ -9849,11 +9986,11 @@ export default function MobilePreviewPage() {
                               className="flex items-center justify-between p-2 rounded-xl bg-white border border-emerald-100 shadow-2xs"
                             >
                               <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
-                                <div className="w-8 h-8 rounded-full bg-[#EAF7EE] text-[#009A60] font-bold text-xs flex items-center justify-center shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-[#f5f1e6] text-[#1f6b4f] font-bold text-xs flex items-center justify-center shrink-0">
                                   {req.senderInitial || "G"}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-slate-900 truncate">{req.senderName}</div>
+                                  <div className="text-xs font-bold text-[#0f3d2e] truncate">{req.senderName}</div>
                                   <div className="text-[10px] text-slate-500 truncate">
                                     <span className="truncate">{req.senderClub || "OpenClub Golfer"}</span><span className="mx-1 text-slate-300 font-normal shrink-0">|</span><span className="shrink-0">{req.senderHcp || "0.0"} HCP</span>
                                   </div>
@@ -9863,7 +10000,7 @@ export default function MobilePreviewPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleAcceptFriendRequest(req)}
-                                  className="w-7 h-7 rounded-full bg-[#009A60] hover:bg-[#008251] active:scale-95 text-white flex items-center justify-center shadow-2xs transition-all cursor-pointer"
+                                  className="w-7 h-7 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white flex items-center justify-center shadow-2xs transition-all cursor-pointer"
                                   title={`Accept friend request from ${req.senderName}`}
                                 >
                                   <Check className="w-3.5 h-3.5 stroke-[2.8]" />
@@ -9886,8 +10023,8 @@ export default function MobilePreviewPage() {
                     <div className="flex-1 overflow-y-auto max-h-[250px] space-y-2 pr-0.5 scrollbar-hide">
                       {!friendsSearchQuery.trim() ? (
                         <div className="py-7 text-center flex flex-col items-center justify-center">
-                          <div className="w-12 h-12 rounded-2xl bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] mb-2.5 shadow-2xs">
-                            <UserPlus className="w-6 h-6 text-[#009A60]" />
+                          <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] mb-2.5 shadow-2xs">
+                            <UserPlus className="w-6 h-6 text-[#1f6b4f]" />
                           </div>
                           <p className="text-xs font-bold text-slate-800">Find Golf Friends</p>
                           <p className="text-[11.5px] text-slate-500 mt-1 max-w-[240px] mx-auto leading-relaxed">
@@ -9901,14 +10038,14 @@ export default function MobilePreviewPage() {
                             className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-100 transition-colors"
                           >
                             <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
-                              <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#009A60] font-bold text-xs flex items-center justify-center shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#1f6b4f] font-bold text-xs flex items-center justify-center shrink-0">
                                 {player.initial}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                  <div className="text-xs font-bold text-slate-900 leading-tight">{formatPlayerName(player.name, player)}</div>
+                                  <div className="text-xs font-bold text-[#0f3d2e] leading-tight">{formatPlayerName(player.name, player)}</div>
                                   {(acceptedFriendIds.includes(player.id) || acceptedFriendIds.includes(player.name)) && (
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#EAF7EE] text-[#009A60] text-[9px] font-bold border border-[#C6F0DB] shrink-0 select-none">Friend</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15 shrink-0 select-none">Friend</span>
                                   )}
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate">
@@ -9927,7 +10064,7 @@ export default function MobilePreviewPage() {
                                   avatar: player.avatar,
                                   profilePhoto: player.profilePhoto,
                                 })}
-                                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0"
+                                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-[#0f3d2e] border border-slate-200/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0"
                                 title={`Manage connection with ${player.name}`}
                                 aria-label="Golfer Options"
                               >
@@ -9946,7 +10083,7 @@ export default function MobilePreviewPage() {
                                 Unblock
                               </button>
                             ) : sentFriendRequests.includes(player.id) ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#009A60] border border-emerald-200 text-[11px] font-bold shrink-0">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#1f6b4f] border border-emerald-200 text-[11px] font-bold shrink-0">
                                 <Send className="w-3 h-3" /> Sent
                               </span>
                             ) : (
@@ -10073,7 +10210,7 @@ export default function MobilePreviewPage() {
 
                                   showToast(`Friend request sent to ${player.name}!`, "success", "REQUEST SENT");
                                 }}
-                                className="px-3.5 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008251] active:scale-95 text-white text-[11px] font-bold transition-all cursor-pointer shadow-xs shrink-0"
+                                className="px-3.5 py-1.5 rounded-lg bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white text-[11px] font-bold transition-all cursor-pointer shadow-xs shrink-0"
                               >
                                 Add
                               </button>
@@ -10090,7 +10227,7 @@ export default function MobilePreviewPage() {
                           <button
                             type="button"
                             onClick={() => setFriendsSearchQuery("")}
-                            className="mt-2 text-xs text-[#009A60] font-semibold hover:underline cursor-pointer"
+                            className="mt-2 text-xs text-[#1f6b4f] font-semibold hover:underline cursor-pointer"
                           >
                             Clear search
                           </button>
@@ -10105,7 +10242,7 @@ export default function MobilePreviewPage() {
                       setShowAddFriendsModal(false);
                       showToast("Invite link copied to clipboard!", "success", "SHARE INVITE");
                     }}
-                    className="mt-2 w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5"
+                    className="mt-2 w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     Share Invite Link or QR
                   </button>
@@ -10123,7 +10260,7 @@ export default function MobilePreviewPage() {
                 }}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-5 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-5 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
                   style={{
                     marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
                     height: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "auto",
@@ -10134,11 +10271,11 @@ export default function MobilePreviewPage() {
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5" />
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0">
-                        <Users className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                        <Users className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-slate-900">Active Players</h4>
+                        <h4 className="text-base font-bold text-[#0f3d2e]">Active Players</h4>
                         <p className="text-xs text-slate-500">Currently competing on the course</p>
                       </div>
                     </div>
@@ -10190,7 +10327,7 @@ export default function MobilePreviewPage() {
                           setVirtualKeyboard((k) => (k ? { ...k, queryValue: val } : null));
                         }}
                         placeholder="Search player, flight, or hole..."
-                        className="w-full h-10 pl-9 pr-8 text-xs font-medium rounded-xl bg-[#f5faf6] border border-[#e1efe5] text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+                        className="w-full h-10 pl-9 pr-8 text-xs font-medium rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
                       />
                       {activePlayersSearchQuery && (
                         <button
@@ -10228,14 +10365,14 @@ export default function MobilePreviewPage() {
                                   {player.initials}
                                 </div>
                                 {isPlayerOnline(player) && (
-                                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#009A60] border-2 border-white shadow-2xs pointer-events-none" />
+                                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#0f3d2e] border-2 border-white shadow-2xs pointer-events-none" />
                                 )}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-bold text-slate-900 truncate">{formatPlayerName(player.name, player)}</span>
+                                  <span className="text-xs font-bold text-[#0f3d2e] truncate">{formatPlayerName(player.name, player)}</span>
                                   <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md border ${player.toPar < 0
-                                    ? "bg-emerald-50 text-[#009A60] border-emerald-200"
+                                    ? "bg-emerald-50 text-[#1f6b4f] border-emerald-200"
                                     : player.toPar === 0
                                       ? "bg-slate-50 text-slate-700 border-slate-200"
                                       : "bg-rose-50 text-rose-600 border-rose-200"
@@ -10258,7 +10395,7 @@ export default function MobilePreviewPage() {
                                 setVirtualKeyboard(null);
                                 switchScreen("player-scorecard");
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008251] active:scale-95 text-white text-[11px] font-bold transition-all cursor-pointer shadow-xs shrink-0 flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-lg bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white text-[11px] font-bold transition-all cursor-pointer shadow-xs shrink-0 flex items-center gap-1"
                             >
                               <span>Score</span>
                               <ChevronRight className="w-3 h-3" />
@@ -10275,7 +10412,7 @@ export default function MobilePreviewPage() {
                           <button
                             type="button"
                             onClick={() => setActivePlayersSearchQuery("")}
-                            className="mt-2 text-xs text-[#009A60] font-semibold hover:underline cursor-pointer"
+                            className="mt-2 text-xs text-[#1f6b4f] font-semibold hover:underline cursor-pointer"
                           >
                             Clear search
                           </button>
@@ -10291,7 +10428,7 @@ export default function MobilePreviewPage() {
                       setVirtualKeyboard(null);
                       switchScreen("leaderboard");
                     }}
-                    className="mt-2 w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                    className="mt-2 w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <span>View Full Live Leaderboard</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -10307,7 +10444,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowQrCodeModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}
@@ -10316,11 +10453,11 @@ export default function MobilePreviewPage() {
                   {/* Sheet Header (Matching My Bookings Display) */}
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-xs border border-[#C6F0DB]">
-                        <QrCode className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
+                        <QrCode className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-base font-bold text-slate-900 leading-tight truncate">
+                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight truncate">
                           {qrModalTab === "display" ? "My QR Code" : "Scan QR Code"}
                         </h4>
                         {qrModalTab === "display" && (
@@ -10341,13 +10478,13 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Segmented Mode Switcher: My QR Code vs Scan QR Code */}
-                  <div className="flex rounded-xl bg-[#f4f6f3] border border-slate-200/60 p-1 my-3.5 shrink-0">
+                  <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 my-3.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setQrModalTab("display")}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${qrModalTab === "display"
-                        ? "bg-white text-[#0F172A] shadow-2xs"
-                        : "text-slate-500 hover:text-slate-800"
+                      className={`flex-1 py-2 rounded-lg text-xs transition-all cursor-pointer ${qrModalTab === "display"
+                        ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                        : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                         }`}
                     >
                       My QR Code
@@ -10355,9 +10492,9 @@ export default function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => setQrModalTab("scan")}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${qrModalTab === "scan"
-                        ? "bg-white text-[#0F172A] shadow-2xs"
-                        : "text-slate-500 hover:text-slate-800"
+                      className={`flex-1 py-2 rounded-lg text-xs transition-all cursor-pointer ${qrModalTab === "scan"
+                        ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                        : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                         }`}
                     >
                       Scan QR Code
@@ -10370,7 +10507,7 @@ export default function MobilePreviewPage() {
                       /* TAB 1: DISPLAY USER QR CODE */
                       <div className="space-y-3.5">
                         <div className="flex flex-col items-center">
-                          <div className="w-12 h-12 rounded-full border-2 border-[#009A60] p-0.5 mb-1.5 shrink-0">
+                          <div className="w-12 h-12 rounded-full border-2 border-[#1f6b4f] p-0.5 mb-1.5 shrink-0">
                             {(authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || (authenticatedPlayer as any)?.photo) && !qrPhotoError ? (
                               <img
                                 src={authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || (authenticatedPlayer as any)?.photo}
@@ -10379,12 +10516,12 @@ export default function MobilePreviewPage() {
                                 className="w-full h-full rounded-full object-cover"
                               />
                             ) : (
-                              <div className="w-full h-full rounded-full bg-[#EAF7EE] text-[#009A60] font-bold text-sm flex items-center justify-center select-none uppercase">
+                              <div className="w-full h-full rounded-full bg-[#f5f1e6] text-[#1f6b4f] font-bold text-sm flex items-center justify-center select-none uppercase">
                                 {getTwoInitials(authenticatedPlayer?.name || "Player")}
                               </div>
                             )}
                           </div>
-                          <p className="text-sm font-bold text-[#0F172A]">
+                          <p className="text-sm font-bold text-[#0f3d2e]">
                             {formatPlayerName(authenticatedPlayer?.name || "Player", authenticatedPlayer)}
                           </p>
                           <p className="text-xs font-medium text-[#64748B] mt-0.5">
@@ -10413,7 +10550,7 @@ export default function MobilePreviewPage() {
                           const emblemSpan = 5;
 
                           return (
-                            <div className="w-44 h-44 mx-auto p-2.5 bg-white border-2 border-[#C6F0DB] rounded-2xl shadow-xs flex items-center justify-center relative">
+                            <div className="w-44 h-44 mx-auto p-2.5 bg-white border-2 border-[#0f3d2e]/15 rounded-2xl shadow-xs flex items-center justify-center relative">
                               <svg id="user-profile-qr-svg" viewBox="-8 -8 116 116" className="w-full h-full">
                                 {/* Crisp 4-Module Blank White Quiet Zone */}
                                 <rect x="-8" y="-8" width="116" height="116" fill="#FFFFFF" rx="6" />
@@ -10592,9 +10729,9 @@ export default function MobilePreviewPage() {
                                 showToast("Failed to download QR code image.", "error", "SAVE ERROR");
                               }
                             }}
-                            className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0F172A] text-xs font-bold shadow-2xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
+                            className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0f3d2e] text-xs font-bold shadow-2xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
                           >
-                            <Download className="w-3.5 h-3.5 text-[#009A60]" />
+                            <Download className="w-3.5 h-3.5 text-[#1f6b4f]" />
                             <span>Save QR Image</span>
                           </button>
 
@@ -10629,7 +10766,7 @@ export default function MobilePreviewPage() {
                                 showToast("Invite link copied to clipboard!", "success", "LINK COPIED");
                               }
                             }}
-                            className="py-2.5 px-3 rounded-xl bg-[#009A60] hover:bg-[#008251] text-white text-xs font-bold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
+                            className="py-2.5 px-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
                           >
                             <span>Share QR Code</span>
                           </button>
@@ -10665,22 +10802,22 @@ export default function MobilePreviewPage() {
                           {/* Viewfinder Target Reticle Box (190x190px) */}
                           <div className="relative z-10 w-[190px] h-[190px] flex items-center justify-center pointer-events-none">
                             {/* 4 Brand Corner Brackets */}
-                            <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-[#009A60] rounded-tl-md shadow-xs" />
-                            <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-[#009A60] rounded-tr-md shadow-xs" />
-                            <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-[#009A60] rounded-bl-md shadow-xs" />
-                            <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-[#009A60] rounded-br-md shadow-xs" />
+                            <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-[#1f6b4f] rounded-tl-md shadow-xs" />
+                            <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-[#1f6b4f] rounded-tr-md shadow-xs" />
+                            <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-[#1f6b4f] rounded-bl-md shadow-xs" />
+                            <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-[#1f6b4f] rounded-br-md shadow-xs" />
 
                             {/* Subtle Reticle Target Boundary */}
-                            <div className="absolute inset-0 border border-[#009A60]/30 rounded-lg pointer-events-none" />
+                            <div className="absolute inset-0 border border-[#1f6b4f]/30 rounded-lg pointer-events-none" />
 
                             {/* Center Scan Reticle Line */}
-                            <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-0.5 bg-[#009A60] shadow-[0_0_12px_#009A60]" />
+                            <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 h-0.5 bg-[#0f3d2e] shadow-[0_0_12px_#009A60]" />
                           </div>
 
                           {/* Camera Status Overlay (Loading / Error / Active) */}
                           {cameraLoading && (
                             <div className="absolute inset-0 z-20 bg-slate-950/90 flex flex-col items-center justify-center p-4">
-                              <Loader2 className="w-8 h-8 text-[#009A60] animate-spin mb-2" />
+                              <Loader2 className="w-8 h-8 text-[#1f6b4f] animate-spin mb-2" />
                               <p className="text-xs font-semibold text-slate-200">
                                 Detecting webcam & phone camera...
                               </p>
@@ -10702,7 +10839,7 @@ export default function MobilePreviewPage() {
                                 <button
                                   type="button"
                                   onClick={startQrCamera}
-                                  className="px-3 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008251] text-white text-xs font-bold cursor-pointer transition-colors shadow-xs"
+                                  className="px-3 py-1.5 rounded-lg bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold cursor-pointer transition-colors shadow-xs"
                                 >
                                   Retry Camera
                                 </button>
@@ -10728,7 +10865,7 @@ export default function MobilePreviewPage() {
 
                         {/* Guidance Strip with Optional Photo Upload Fallback */}
                         <div className="text-center py-2 px-4 space-y-1.5">
-                          <p className="text-xs font-bold text-[#0F172A] leading-relaxed">
+                          <p className="text-xs font-bold text-[#0f3d2e] leading-relaxed">
                             Point camera or webcam at another golfer&apos;s QR code
                           </p>
                           <p className="text-[11px] text-[#64748B] leading-tight">
@@ -10738,7 +10875,7 @@ export default function MobilePreviewPage() {
                             <button
                               type="button"
                               onClick={() => qrFileInputRef.current?.click()}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#009A60] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1f6b4f] hover:underline cursor-pointer"
                             >
                               <Upload className="w-3.5 h-3.5" />
                               <span>Upload QR Code Image</span>
@@ -10759,17 +10896,17 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowBookingsModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5" />
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-xs border border-[#C6F0DB]">
-                        <CalendarCheck className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
+                        <CalendarCheck className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-slate-900 leading-tight">My Bookings</h4>
+                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">My Bookings</h4>
                         <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Sessions & lessons booked with a Pro</p>
                       </div>
                     </div>
@@ -10800,12 +10937,12 @@ export default function MobilePreviewPage() {
                                   className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
                                 />
                               ) : (
-                                <div className="w-10 h-10 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB] flex items-center justify-center text-xs font-bold shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-[#c9f26b] text-[#0f3d2e] border border-[#0f3d2e]/15 flex items-center justify-center text-xs font-bold shrink-0">
                                   {getTwoInitials(b.proName)}
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <h5 className="text-[13.5px] font-bold text-[#0F172A] truncate leading-snug">
+                                <h5 className="text-[13.5px] font-bold text-[#0f3d2e] truncate leading-snug">
                                   {b.proName}
                                 </h5>
                                 <p className="text-[11px] text-[#64748B] truncate leading-tight">
@@ -10813,18 +10950,18 @@ export default function MobilePreviewPage() {
                                 </p>
                               </div>
                             </div>
-                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB] text-[9.5px] font-bold uppercase tracking-wider">
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 text-[9.5px] font-bold uppercase tracking-wider">
                               {b.status}
                             </span>
                           </div>
 
                           {/* Session Details */}
                           <div className="bg-[#f8faf9] rounded-xl p-2.5 border border-[#e8f1eb] space-y-1.5">
-                            <div className="text-[12.5px] font-bold text-[#0F172A]">
+                            <div className="text-[12.5px] font-bold text-[#0f3d2e]">
                               {b.serviceName}
                             </div>
                             <div className="flex items-center gap-1.5 text-[11.5px] text-[#475569] font-medium">
-                              <Calendar className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                              <Calendar className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
                               <span>{b.date} • {b.time}</span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
@@ -10838,7 +10975,7 @@ export default function MobilePreviewPage() {
                             <button
                               type="button"
                               onClick={() => showToast(`Session on ${b.date} synced to calendar.`, "success", "CALENDAR SYNCED")}
-                              className="flex-1 py-1.5 rounded-xl bg-[#EAF7EE] hover:bg-[#d8f2e2] text-[#009A60] text-[11px] font-bold transition-all cursor-pointer text-center"
+                              className="flex-1 py-1.5 rounded-xl bg-[#f5f1e6] hover:bg-[#d8f2e2] text-[#1f6b4f] text-[11px] font-bold transition-all cursor-pointer text-center"
                             >
                               Add to Calendar
                             </button>
@@ -10868,7 +11005,7 @@ export default function MobilePreviewPage() {
                     onClick={() => {
                       showToast("Select a Club Pro to book your next lesson.", "success", "NEW PRO SESSION");
                     }}
-                    className="mt-2 w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                    className="mt-2 w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Book Another Session with a Pro</span>
@@ -10884,35 +11021,35 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowHandicapTrackerModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl px-6 pt-4 pb-7 animate-in slide-in-from-bottom duration-200 flex flex-col items-center w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-4 pb-7 animate-in slide-in-from-bottom duration-200 flex flex-col items-center w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-5 shrink-0" />
 
                   {/* 76x76 Squircle Brand Badge */}
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] shadow-xs flex items-center justify-center mb-4 shrink-0">
-                    <Award className="w-8 h-8 text-[#009A60] stroke-[2.2]" />
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/15 shadow-xs flex items-center justify-center mb-4 shrink-0">
+                    <Award className="w-8 h-8 text-[#0f3d2e] stroke-[2.2]" />
                   </div>
 
                   {/* Title: Handicap Index */}
-                  <h3 className="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight text-center">
+                  <h3 className="text-[26px] font-bold text-[#0f3d2e] tracking-tight leading-tight text-center">
                     {formatHandicap(authenticatedPlayer?.handicap, "12.0")}{" "}
                     HCP
                   </h3>
 
                   {/* Subtitle Pill */}
-                  <div className="mt-1.5 mb-5 px-3 py-1 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] text-[11px] font-bold text-[#009A60]">
+                  <div className="mt-1.5 mb-5 px-3 py-1 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[11px] font-bold text-[#1f6b4f]">
                     Official Handicap Index
                   </div>
 
                   {/* 3-Pillar Spec Display */}
-                  <div className="w-full rounded-2xl bg-[#f5faf6] border border-[#e1efe5] py-3 px-2 grid grid-cols-3 divide-x divide-[#e1efe5] text-center mb-4">
+                  <div className="w-full rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 py-3 px-2 grid grid-cols-3 divide-x divide-[#e1efe5] text-center mb-4">
                     <div className="px-1">
                       <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
                         FORMULA
                       </span>
-                      <span className="text-[13px] font-bold text-[#0F172A] mt-0.5 block">
+                      <span className="text-[13px] font-bold text-[#0f3d2e] mt-0.5 block">
                         Best 8 of 20
                       </span>
                     </div>
@@ -10920,7 +11057,7 @@ export default function MobilePreviewPage() {
                       <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
                         MAX INDEX
                       </span>
-                      <span className="text-[13px] font-bold text-[#0F172A] mt-0.5 block">
+                      <span className="text-[13px] font-bold text-[#0f3d2e] mt-0.5 block">
                         54.0 Max
                       </span>
                     </div>
@@ -10928,24 +11065,24 @@ export default function MobilePreviewPage() {
                       <span className="text-[9.5px] font-bold tracking-[0.08em] text-[#8CA0BA] uppercase block">
                         SAFEGUARDS
                       </span>
-                      <span className="text-[13px] font-bold text-[#009A60] mt-0.5 block">
+                      <span className="text-[13px] font-bold text-[#1f6b4f] mt-0.5 block">
                         Soft/Hard Cap
                       </span>
                     </div>
                   </div>
 
                   {/* Explanation Card */}
-                  <div className="w-full rounded-2xl bg-[#f5faf6] border border-[#e1efe5] p-3.5 space-y-2.5 mb-5 text-left">
+                  <div className="w-full rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-3.5 space-y-2.5 mb-5 text-left">
                     <div className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#1f6b4f] shrink-0 mt-0.5" />
                       <p className="text-[11.5px] text-[#475569] leading-snug">
-                        <strong className="font-bold text-[#0F172A]">Portable Index:</strong> Automatically converts into your Course Handicap on any course based on slope rating.
+                        <strong className="font-bold text-[#0f3d2e]">Portable Index:</strong> Automatically converts into your Course Handicap on any course based on slope rating.
                       </p>
                     </div>
                     <div className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#1f6b4f] shrink-0 mt-0.5" />
                       <p className="text-[11.5px] text-[#475569] leading-snug">
-                        <strong className="font-bold text-[#0F172A]">Net Double Bogey:</strong> Disaster holes are capped so one tough hole never skews your verified rating.
+                        <strong className="font-bold text-[#0f3d2e]">Net Double Bogey:</strong> Disaster holes are capped so one tough hole never skews your verified rating.
                       </p>
                     </div>
                   </div>
@@ -10954,7 +11091,7 @@ export default function MobilePreviewPage() {
                   <button
                     type="button"
                     onClick={() => setShowHandicapTrackerModal(false)}
-                    className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-sm font-bold transition-all cursor-pointer flex items-center justify-center capitalize"
+                    className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-sm font-bold transition-all cursor-pointer flex items-center justify-center capitalize"
                   >
                     Understand, Keep in Play
                   </button>
@@ -10972,17 +11109,17 @@ export default function MobilePreviewPage() {
                 }}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-7 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-7 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5" />
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-xs border border-[#C6F0DB]">
-                        <Bell className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
+                        <Bell className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-slate-900 leading-tight">Notifications & Alerts</h4>
+                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">Notifications & Alerts</h4>
                         <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Tee times, attestations & friend updates</p>
                       </div>
                     </div>
@@ -11017,14 +11154,14 @@ export default function MobilePreviewPage() {
                               <div className="flex items-start gap-2.5">
                                 <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center shrink-0 mt-0.5 border border-emerald-100">
                                   {notif.data?.type === "FRIEND_ACCEPTED" ? (
-                                    <Users className="h-4 w-4 text-[#009A60]" />
+                                    <Users className="h-4 w-4 text-[#1f6b4f]" />
                                   ) : (
-                                    <Bell className="h-4 w-4 text-[#009A60]" />
+                                    <Bell className="h-4 w-4 text-[#1f6b4f]" />
                                   )}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between gap-1">
-                                    <span className="text-xs font-bold text-slate-900 truncate">{notif.title}</span>
+                                    <span className="text-xs font-bold text-[#0f3d2e] truncate">{notif.title}</span>
                                     {!notif.isRead && (
                                       <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                     )}
@@ -11100,7 +11237,7 @@ export default function MobilePreviewPage() {
                 }}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-7 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-7 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Handle Bar */}
@@ -11109,11 +11246,11 @@ export default function MobilePreviewPage() {
                   {/* Header */}
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-xs border border-[#C6F0DB]">
-                        <Users className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
+                        <Users className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-slate-900 leading-tight">Friend Requests</h4>
+                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">Friend Requests</h4>
                         <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Manage connections & invitations</p>
                       </div>
                     </div>
@@ -11157,7 +11294,7 @@ export default function MobilePreviewPage() {
                         {incomingFriendRequests.map((req: any) => (
                           <div
                             key={req.id || req.senderId}
-                            className="p-3 rounded-xl bg-[#F5FAF6] border border-[#E1EFE5] flex flex-col gap-2.5 shadow-2xs"
+                            className="p-3 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 flex flex-col gap-2.5 shadow-2xs"
                           >
                             <div className="flex items-start gap-2.5">
                               <div className="relative shrink-0 mt-0.5">
@@ -11173,13 +11310,13 @@ export default function MobilePreviewPage() {
                                     }}
                                   />
                                 ) : null}
-                                <div className={`w-9 h-9 rounded-full bg-emerald-100 text-[#009A60] font-bold text-xs items-center justify-center shrink-0 shadow-2xs avatar-initials-fallback ${req.senderAvatar ? "hidden" : "flex"}`}>
+                                <div className={`w-9 h-9 rounded-full bg-emerald-100 text-[#1f6b4f] font-bold text-xs items-center justify-center shrink-0 shadow-2xs avatar-initials-fallback ${req.senderAvatar ? "hidden" : "flex"}`}>
                                   {getTwoInitials(req.senderName)}
                                 </div>
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-bold text-slate-900 truncate">{formatPlayerName(req.senderName, req)}</span>
+                                  <span className="text-xs font-bold text-[#0f3d2e] truncate">{formatPlayerName(req.senderName, req)}</span>
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
@@ -11194,7 +11331,7 @@ export default function MobilePreviewPage() {
                               <button
                                 type="button"
                                 onClick={() => handleAcceptFriendRequest(req)}
-                                className="px-3.5 py-1.5 rounded-lg bg-[#009A60] hover:bg-[#008251] active:scale-95 text-white text-[11px] font-bold cursor-pointer transition-all shadow-2xs"
+                                className="px-3.5 py-1.5 rounded-lg bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white text-[11px] font-bold cursor-pointer transition-all shadow-2xs"
                               >
                                 Accept Request
                               </button>
@@ -11247,12 +11384,12 @@ export default function MobilePreviewPage() {
                                       }}
                                     />
                                   ) : null}
-                                  <div className={`w-8 h-8 rounded-full bg-[#EAF7EE] text-[#009A60] font-bold text-xs items-center justify-center shrink-0 border border-[#C6F0DB] avatar-initials-fallback ${avatar ? "hidden" : "flex"}`}>
+                                  <div className={`w-8 h-8 rounded-full bg-[#f5f1e6] text-[#1f6b4f] font-bold text-xs items-center justify-center shrink-0 border border-[#0f3d2e]/15 avatar-initials-fallback ${avatar ? "hidden" : "flex"}`}>
                                     {getTwoInitials(name)}
                                   </div>
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-slate-900 truncate">{formatPlayerName(name, matchedCompetitor as any)}</div>
+                                  <div className="text-xs font-bold text-[#0f3d2e] truncate">{formatPlayerName(name, matchedCompetitor as any)}</div>
                                   <div className="text-[10px] text-slate-500 truncate font-medium">
                                     {club} • {formatHandicap(hcp, "20.0")} HCP
                                   </div>
@@ -11284,7 +11421,7 @@ export default function MobilePreviewPage() {
                     {incomingFriendRequests.length === 0 &&
                       sentFriendRequests.length === 0 && (
                         <div className="py-8 text-center">
-                          <div className="w-12 h-12 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-2.5 text-[#009A60]">
+                          <div className="w-12 h-12 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-2.5 text-[#0f3d2e]">
                             <Users className="w-6 h-6" />
                           </div>
                           <p className="text-xs font-bold text-slate-800">No Pending Requests</p>
@@ -11303,7 +11440,7 @@ export default function MobilePreviewPage() {
                         setShowFriendRequestsModal(false);
                         setShowAddFriendsModal(true);
                       }}
-                      className="w-full h-11 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.99] text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                      className="w-full h-11 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <UserPlus className="w-4 h-4" />
                       <span>Find & Add Golf Friends</span>
@@ -11320,7 +11457,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowMenuDrawer(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-8 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-8 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
@@ -11330,7 +11467,7 @@ export default function MobilePreviewPage() {
                         {currentInitials}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-[16px] font-bold text-slate-900 truncate leading-snug">
+                        <h4 className="text-[16px] font-bold text-[#0f3d2e] truncate leading-snug">
                           {currentDisplayName}
                         </h4>
                         <p className="text-[12.5px] text-slate-500 truncate mt-0.5">
@@ -11355,9 +11492,9 @@ export default function MobilePreviewPage() {
                         setShowMenuDrawer(false);
                         showToast("Competitor profile certified active.", "success", "PROFILE STATUS");
                       }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0F172A] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
+                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
-                      <UserCheck className="h-5 w-5 text-[#009A60] shrink-0" />
+                      <UserCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
                       <span>My Competitor Profile</span>
                     </button>
 
@@ -11367,9 +11504,9 @@ export default function MobilePreviewPage() {
                         setShowMenuDrawer(false);
                         showToast("Handicap Index Verified Active.", "success", "HANDICAP INDEX");
                       }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0F172A] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
+                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
-                      <ShieldCheck className="h-5 w-5 text-[#009A60] shrink-0" />
+                      <ShieldCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
                       <span>Verified Handicap Index</span>
                     </button>
 
@@ -11379,9 +11516,9 @@ export default function MobilePreviewPage() {
                         setShowMenuDrawer(false);
                         setShowBookingsModal(true);
                       }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0F172A] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
+                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
-                      <CalendarCheck className="h-5 w-5 text-[#009A60] shrink-0" />
+                      <CalendarCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
                       <span>My Pro Bookings</span>
                     </button>
 
@@ -11391,9 +11528,9 @@ export default function MobilePreviewPage() {
                         setShowMenuDrawer(false);
                         showToast(`Home Club: ${authenticatedPlayer?.club || "None selected"}`, "success", "HOME CLUB");
                       }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0F172A] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
+                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
-                      <Building2 className="h-5 w-5 text-[#009A60] shrink-0" />
+                      <Building2 className="h-5 w-5 text-[#1f6b4f] shrink-0" />
                       <span>Home Club Directory</span>
                     </button>
 
@@ -11403,9 +11540,9 @@ export default function MobilePreviewPage() {
                         setShowMenuDrawer(false);
                         setShowUserSettingsModal(true);
                       }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0F172A] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
+                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
-                      <Sliders className="h-5 w-5 text-[#009A60] shrink-0" />
+                      <Sliders className="h-5 w-5 text-[#1f6b4f] shrink-0" />
                       <span>Settings & Preferences</span>
                     </button>
                   </div>
@@ -11452,7 +11589,7 @@ export default function MobilePreviewPage() {
                 onClick={() => setShowUserSettingsModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#e1efe5] shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}
@@ -11461,11 +11598,11 @@ export default function MobilePreviewPage() {
                   {/* Sheet Header matching QR Code Display */}
                   <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0 shadow-xs border border-[#C6F0DB]">
-                        <Sliders className="h-5 w-5 text-[#009A60]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
+                        <Sliders className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-base font-bold text-slate-900 leading-tight truncate">
+                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight truncate">
                           Settings & Preferences
                         </h4>
                         <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5 truncate">
@@ -11486,23 +11623,23 @@ export default function MobilePreviewPage() {
                   {/* Sheet Body: Scrollable Content */}
                   <div className="overflow-y-auto max-h-[440px] scrollbar-hide space-y-4 py-2 text-xs">
                     {/* Connected Database User Banner */}
-                    <div className="bg-[#f5faf6] border border-[#e1efe5] rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
+                    <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center text-[#009A60] font-bold text-xs shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] font-bold text-xs shrink-0">
                           {currentInitials}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-[#0F172A] truncate">{currentDisplayName}</span>
-                            <span className="px-1.5 py-0.2 rounded-full bg-[#EAF7EE] text-[#009A60] text-[9px] font-bold border border-[#C6F0DB]">Verified</span>
+                            <span className="text-xs font-bold text-[#0f3d2e] truncate">{currentDisplayName}</span>
+                            <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
                           </div>
                           <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
                             {authenticatedPlayer?.club || "Ikoyi Club 1938"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-[#009A60] bg-white border border-[#C6F0DB] px-2 py-1 rounded-lg shrink-0">
-                        <Check className="w-3 h-3 text-[#009A60]" />
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-[#1f6b4f] bg-white border border-[#0f3d2e]/15 px-2 py-1 rounded-lg shrink-0">
+                        <Check className="w-3 h-3 text-[#1f6b4f]" />
                         <span>DB Active</span>
                       </div>
                     </div>
@@ -11516,13 +11653,13 @@ export default function MobilePreviewPage() {
                         {/* Push Notifications */}
                         <div className="flex items-center justify-between">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Tournament Push Alerts</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Tournament Push Alerts</div>
                             <div className="text-[11px] text-slate-500 font-medium">Tee times, pairings & live scoring updates</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefPushNotifications(!userPrefPushNotifications)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPushNotifications ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPushNotifications ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefPushNotifications ? "translate-x-5" : "translate-x-0"
@@ -11533,13 +11670,13 @@ export default function MobilePreviewPage() {
                         {/* Email Updates */}
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Weekly Email Digest</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Weekly Email Digest</div>
                             <div className="text-[11px] text-slate-500 font-medium">Results, handicap revisions & club news</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefEmailDigest(!userPrefEmailDigest)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefEmailDigest ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefEmailDigest ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefEmailDigest ? "translate-x-5" : "translate-x-0"
@@ -11550,13 +11687,13 @@ export default function MobilePreviewPage() {
                         {/* Friend Activity */}
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Golf Friend Activity</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Golf Friend Activity</div>
                             <div className="text-[11px] text-slate-500 font-medium">Notify when friends check in on course</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefFriendActivity(!userPrefFriendActivity)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefFriendActivity ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefFriendActivity ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefFriendActivity ? "translate-x-5" : "translate-x-0"
@@ -11575,16 +11712,16 @@ export default function MobilePreviewPage() {
                         {/* Distance Units (Segmented control matching rules) */}
                         <div className="flex items-center justify-between">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Distance Units</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Distance Units</div>
                             <div className="text-[11px] text-slate-500 font-medium">Hole yardages & GPS tracking</div>
                           </div>
-                          <div className="flex rounded-xl bg-[#f5faf6] border border-[#e1efe5] p-0.5">
+                          <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-0.5">
                             <button
                               type="button"
                               onClick={() => setUserPrefDistanceUnit("yards")}
                               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "yards"
-                                ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
-                                : "text-slate-500 hover:text-slate-900 border border-transparent"
+                                ? "bg-white text-[#0f3d2e] shadow-xs border border-[#0f3d2e]/12"
+                                : "text-slate-500 hover:text-[#0f3d2e] border border-transparent"
                                 }`}
                             >
                               Yards
@@ -11593,8 +11730,8 @@ export default function MobilePreviewPage() {
                               type="button"
                               onClick={() => setUserPrefDistanceUnit("meters")}
                               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "meters"
-                                ? "bg-white text-[#0F172A] shadow-xs border border-[#e1efe5]"
-                                : "text-slate-500 hover:text-slate-900 border border-transparent"
+                                ? "bg-white text-[#0f3d2e] shadow-xs border border-[#0f3d2e]/12"
+                                : "text-slate-500 hover:text-[#0f3d2e] border border-transparent"
                                 }`}
                             >
                               Meters
@@ -11605,13 +11742,13 @@ export default function MobilePreviewPage() {
                         {/* Auto-Sync Handicap Index */}
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Auto-Sync Handicap Index</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Auto-Sync Handicap Index</div>
                             <div className="text-[11px] text-slate-500 font-medium">Synchronize with official handicap database</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefAutoSyncHandicap(!userPrefAutoSyncHandicap)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAutoSyncHandicap ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAutoSyncHandicap ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefAutoSyncHandicap ? "translate-x-5" : "translate-x-0"
@@ -11629,13 +11766,13 @@ export default function MobilePreviewPage() {
                       <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-3">
                         <div className="flex items-center justify-between">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Public Leaderboard Profile</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Public Leaderboard Profile</div>
                             <div className="text-[11px] text-slate-500 font-medium">Show name on public scoreboards</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefPublicProfile(!userPrefPublicProfile)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPublicProfile ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPublicProfile ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefPublicProfile ? "translate-x-5" : "translate-x-0"
@@ -11645,13 +11782,13 @@ export default function MobilePreviewPage() {
 
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                           <div>
-                            <div className="text-xs font-bold text-[#0F172A]">Allow Golf Friend Requests</div>
+                            <div className="text-xs font-bold text-[#0f3d2e]">Allow Golf Friend Requests</div>
                             <div className="text-[11px] text-slate-500 font-medium">Let members find & connect with you</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setUserPrefAllowFriendRequests(!userPrefAllowFriendRequests)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAllowFriendRequests ? "bg-[#009A60]" : "bg-slate-200"
+                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAllowFriendRequests ? "bg-[#0f3d2e]" : "bg-slate-200"
                               }`}
                           >
                             <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefAllowFriendRequests ? "translate-x-5" : "translate-x-0"
@@ -11706,7 +11843,7 @@ export default function MobilePreviewPage() {
                         }
                       }}
                       disabled={isSavingUserPreferences}
-                      className="w-full py-3 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      className="w-full py-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {isSavingUserPreferences ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -12443,27 +12580,27 @@ export default function MobilePreviewPage() {
       {/* --- MODAL 1: 18-HOLE SCORECARD SUMMARY --- */}
       {showScorecardModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl text-slate-900">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl text-[#0f3d2e]">
             {/* Header: FINAL SCORECARD • ROUND 1  &  Total: ... */}
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA]">
                   FINAL SCORECARD • {activeRound?.dayText || "ROUND 1"}
                 </span>
-                <p className="text-[12px] font-bold text-[#0F172A] mt-0.5">
+                <p className="text-[12px] font-bold text-[#0f3d2e] mt-0.5">
                   {activeTournament?.courseName || "Championship Course"} • Par {activeTournament?.coursePar || 72}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5 text-[14px]">
-                  <span className="font-bold text-[#0F172A]">Total:</span>
-                  <span className="font-bold text-[#0F172A]">
+                  <span className="font-bold text-[#0f3d2e]">Total:</span>
+                  <span className="font-bold text-[#0f3d2e]">
                     {Object.values(holeScores).reduce((acc, h) => acc + h.strokes, 0) || activeTournament?.coursePar || 72}
                   </span>
                 </div>
                 <button
                   onClick={() => setShowScorecardModal(false)}
-                  className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-[#0F172A] transition-colors"
+                  className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-[#0f3d2e] transition-colors"
                 >
                   ✕
                 </button>
@@ -12494,13 +12631,13 @@ export default function MobilePreviewPage() {
                   </div>
                 </div>
                 <div className="flex items-center pt-0.5">
-                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0F172A]">S</span>
+                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
                   <div className="flex-1 grid grid-cols-9 gap-1 text-center">
                     {courseHoles.slice(0, 9).map((h, i) => {
                       const score = holeScores[i]?.strokes || h.par;
                       const diff = score - h.par;
-                      let badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
-                      if (diff < 0) badgeStyle = "bg-[#EAF7EE] border-[#86EFAC] text-[#009A60]";
+                      let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
+                      if (diff < 0) badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
                       else if (diff > 0) badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
                       return (
                         <div
@@ -12545,13 +12682,13 @@ export default function MobilePreviewPage() {
                   </div>
                 </div>
                 <div className="flex items-center pt-0.5">
-                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0F172A]">S</span>
+                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
                   <div className="flex-1 grid grid-cols-9 gap-1 text-center">
                     {courseHoles.slice(9, 18).map((h, i) => {
                       const score = holeScores[i + 9]?.strokes || h.par;
                       const diff = score - h.par;
-                      let badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
-                      if (diff < 0) badgeStyle = "bg-[#EAF7EE] border-[#86EFAC] text-[#009A60]";
+                      let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
+                      if (diff < 0) badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
                       else if (diff > 0) badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
                       return (
                         <div
@@ -12575,7 +12712,7 @@ export default function MobilePreviewPage() {
             <div className="pt-3.5 border-t border-slate-100 flex justify-end">
               <button
                 onClick={() => setShowScorecardModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#009A60] hover:bg-[#008753] text-white text-xs font-bold transition-all shadow-xs"
+                className="px-5 py-2 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold transition-all shadow-xs"
               >
                 Close Scorecard
               </button>

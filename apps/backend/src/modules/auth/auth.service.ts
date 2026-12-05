@@ -1044,6 +1044,17 @@ export class AuthService implements OnModuleInit {
     // Store in Redis with 7 days TTL (7 * 24 * 60 * 60 = 604800 seconds)
     await this.cacheService.set(`auth:refresh:${refreshHash}`, user.id, 604800);
 
+    let resolvedCountry: string | undefined = undefined;
+    if (user.club?.name) {
+      const matchedCourse = await this.prisma.course.findFirst({
+        where: { name: { equals: user.club.name, mode: 'insensitive' } },
+        select: { country: true },
+      });
+      if (matchedCourse?.country) {
+        resolvedCountry = matchedCourse.country;
+      }
+    }
+
     return {
       accessToken,
       refreshToken,
@@ -1051,6 +1062,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         role: effectiveRole,
         clubId: user.clubId,
+        country: resolvedCountry,
         club: user.club
           ? {
               id: user.club.id,
@@ -1620,9 +1632,21 @@ export class AuthService implements OnModuleInit {
     });
 
     if (!dbUser) return reqUser;
+    let resolvedCountry: string | undefined = reqUser?.country;
+    const clubName = reqUser?.club?.name;
+    if (!resolvedCountry && clubName) {
+      const matchedCourse = await this.prisma.course.findFirst({
+        where: { name: { equals: clubName, mode: 'insensitive' } },
+        select: { country: true },
+      });
+      if (matchedCourse?.country) {
+        resolvedCountry = matchedCourse.country;
+      }
+    }
     return {
       ...reqUser,
       ...dbUser,
+      country: resolvedCountry,
       name:
         dbUser.firstName || dbUser.lastName
           ? `${dbUser.firstName || ''} ${dbUser.lastName || ''}`.trim()

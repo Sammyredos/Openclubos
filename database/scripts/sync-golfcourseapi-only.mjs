@@ -1,0 +1,474 @@
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+
+const requireBackend = createRequire(path.resolve(process.cwd(), 'apps/backend/package.json'));
+const requireWeb = createRequire(path.resolve(process.cwd(), 'apps/web-admin/package.json'));
+
+requireBackend('dotenv').config({ path: ['.env', 'database/.env', 'apps/backend/.env'] });
+const { PrismaClient } = requireBackend('@prisma/client');
+const { PrismaPg } = requireBackend('@prisma/adapter-pg');
+const { Country, State, City } = requireWeb('country-state-city');
+
+const API_KEY = process.env.GOLF_COURSE_API_KEY;
+if (!API_KEY) {
+  console.error('Missing GOLF_COURSE_API_KEY in .env');
+  process.exit(1);
+}
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const prisma = new PrismaClient({ adapter });
+
+const CHECKPOINT_PATH = path.resolve(process.cwd(), 'database/scripts/.sync-golfcourseapi-checkpoint.json');
+const checkpoint = fs.existsSync(CHECKPOINT_PATH)
+  ? JSON.parse(fs.readFileSync(CHECKPOINT_PATH, 'utf8'))
+  : { completedQueries: [], lastStoppedQuery: null, updatedAt: null };
+const completedSet = new Set((checkpoint.completedQueries || []).map((q) => q.toLowerCase()));
+
+function saveCheckpoint(lastStoppedQuery = null) {
+  checkpoint.completedQueries = Array.from(completedSet);
+  checkpoint.lastStoppedQuery = lastStoppedQuery;
+  checkpoint.updatedAt = new Date().toISOString();
+  fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify(checkpoint, null, 2), 'utf8');
+}
+
+// High-yield African golf clubs & destinations (script automatically resumes from last checkpoint)
+const SEARCH_TARGETS = [
+  { query: 'fancourt', country: 'ZA' },
+  { query: 'leopard creek', country: 'ZA' },
+  { query: 'pearl valley', country: 'ZA' },
+  { query: 'steenberg', country: 'ZA' },
+  { query: 'arabella', country: 'ZA' },
+  { query: 'glendower', country: 'ZA' },
+  { query: 'gary player', country: 'ZA' },
+  { query: 'durban country', country: 'ZA' },
+  { query: 'karen country', country: 'KE' },
+  { query: 'muthaiga', country: 'KE' },
+  { query: 'vipingo', country: 'KE' },
+  { query: 'achimota', country: 'GH' },
+  { query: 'marrakech', country: 'MA' },
+  { query: 'mazagan', country: 'MA' },
+  { query: 'heritage bel ombre', country: 'MU' },
+  { query: 'katameya', country: 'EG' },
+  { query: 'ibadan', country: 'NG' },
+  { query: 'ibb golf', country: 'NG' },
+  { query: 'lakowe', country: 'NG' },
+  { query: 'port harcourt', country: 'NG' },
+  // --- Resume starts here ---
+  { query: 'royal harare', country: 'ZW' },
+  { query: 'lusaka golf', country: 'ZM' },
+  { query: 'windhoek', country: 'NA' },
+  { query: 'uganda golf', country: 'UG' },
+  { query: 'blair atholl', country: 'ZA' },
+  { query: 'royal johannesburg', country: 'ZA' },
+  { query: 'erinvale', country: 'ZA' },
+  { query: 'pinnacle point', country: 'ZA' },
+  { query: 'pezula', country: 'ZA' },
+  { query: 'humewood', country: 'ZA' },
+  { query: 'st francis links', country: 'ZA' },
+  { query: 'simola', country: 'ZA' },
+  { query: 'devonvale', country: 'ZA' },
+  { query: 'clovelly country', country: 'ZA' },
+  { query: 'royal cape', country: 'ZA' },
+  { query: 'mowbray golf', country: 'ZA' },
+  { query: 'milnerton golf', country: 'ZA' },
+  { query: 'atlantic beach', country: 'ZA' },
+  { query: 'de zalze', country: 'ZA' },
+  { query: 'hermanus golf', country: 'ZA' },
+  { query: 'zimbali', country: 'ZA' },
+  { query: 'mount edgecombe', country: 'ZA' },
+  { query: 'san lameer', country: 'ZA' },
+  { query: 'wild coast sun', country: 'ZA' },
+  { query: 'champagne sports', country: 'ZA' },
+  { query: 'houghton golf', country: 'ZA' },
+  { query: 'country club johannesburg', country: 'ZA' },
+  { query: 'pretoria country', country: 'ZA' },
+  { query: 'silver lakes', country: 'ZA' },
+  { query: 'woodhill', country: 'ZA' },
+  { query: 'sigona', country: 'KE' },
+  { query: 'windsor golf', country: 'KE' },
+  { query: 'limuru country', country: 'KE' },
+  { query: 'nyali golf', country: 'KE' },
+  { query: 'great rift valley', country: 'KE' },
+  { query: 'kigali golf', country: 'RW' },
+  { query: 'dar es salaam gymkhana', country: 'TZ' },
+  { query: 'kilimanjaro golf', country: 'TZ' },
+  { query: 'entebbe club', country: 'UG' },
+  { query: 'ile aux cerfs', country: 'MU' },
+  { query: 'anahita golf', country: 'MU' },
+  { query: 'tamarina golf', country: 'MU' },
+  { query: 'mont choisy', country: 'MU' },
+  { query: 'constance belle mare', country: 'MU' },
+  { query: 'assoufid', country: 'MA' },
+  { query: 'palmeraie golf', country: 'MA' },
+  { query: 'royal golf dar es salam', country: 'MA' },
+  { query: 'tazegzout', country: 'MA' },
+  { query: 'samanah', country: 'MA' },
+  { query: 'allegria', country: 'EG' },
+  { query: 'madinaty', country: 'EG' },
+  { query: 'somabay', country: 'EG' },
+  { query: 'el gouna', country: 'EG' },
+  { query: 'celebrity golf', country: 'GH' },
+  { query: 'tema country', country: 'GH' },
+  { query: 'kumasi royal', country: 'GH' },
+  { query: 'chapman golf', country: 'ZW' },
+  { query: 'borrowdale brooke', country: 'ZW' },
+  { query: 'elephant hills', country: 'ZW' },
+  { query: 'gaborone golf', country: 'BW' },
+  { query: 'phakalane', country: 'BW' },
+  { query: 'dakar technopole', country: 'SN' },
+  { query: 'ivoire golf', country: 'CI' },
+  { query: 'yaounde golf', country: 'CM' },
+  { query: 'polana golf', country: 'MZ' },
+];
+
+const COUNTRY_NAME_TO_ISO = new Map(
+  Country.getAllCountries().map((c) => [c.name.toLowerCase(), c.isoCode])
+);
+
+function resolveIso2(countryStr, fallbackIso) {
+  if (!countryStr || countryStr.toLowerCase() === 'unknown') return fallbackIso;
+  if (countryStr.length === 2) return countryStr.toUpperCase();
+  const exact = COUNTRY_NAME_TO_ISO.get(countryStr.toLowerCase());
+  if (exact) return exact;
+  for (const [name, iso] of COUNTRY_NAME_TO_ISO.entries()) {
+    if (countryStr.toLowerCase().includes(name) || name.includes(countryStr.toLowerCase())) {
+      return iso;
+    }
+  }
+  return fallbackIso;
+}
+
+function resolveLocation(iso2, rawState, rawCity, lat, lon) {
+  let state = rawState && rawState !== 'Unknown' ? String(rawState).trim() : null;
+  let city = rawCity && rawCity !== 'Unknown' ? String(rawCity).trim() : null;
+
+  // Normalize short ISO-3166-2 state codes (e.g. "AA" -> "Greater Accra", "30" -> "Nairobi City")
+  if (state && state.length <= 3) {
+    const found = State.getStateByCodeAndCountry(state, iso2);
+    if (found?.name) state = found.name;
+  }
+
+  // Offline nearest-city lookup from coordinates if city or state is still missing
+  if ((!city || !state) && typeof lat === 'number' && typeof lon === 'number') {
+    const states = State.getStatesOfCountry(iso2) || [];
+    const stateByCode = new Map(states.map((s) => [s.isoCode, s.name]));
+    const cities = City.getCitiesOfCountry(iso2) || [];
+    let best = null;
+    let bestDist = Infinity;
+    for (const c of cities) {
+      const clat = parseFloat(c.latitude);
+      const clon = parseFloat(c.longitude);
+      if (Number.isNaN(clat) || Number.isNaN(clon)) continue;
+      const d = (clat - lat) ** 2 + (clon - lon) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = { name: c.name, stateName: stateByCode.get(c.stateCode) || null };
+      }
+    }
+    if (best) {
+      if (!city) city = best.name;
+      if (!state && best.stateName) state = best.stateName;
+    }
+  }
+
+  // Final safe fallback so imported courses never have null state/city
+  if (!state) {
+    const firstState = (State.getStatesOfCountry(iso2) || [])[0];
+    state = firstState?.name || Country.getCountryByCode(iso2)?.name || iso2;
+  }
+  if (!city) {
+    const firstCity = (City.getCitiesOfCountry(iso2) || [])[0];
+    city = firstCity?.name || state;
+  }
+
+  return { state, city };
+}
+
+function normalizeHoleIndexes(rawHoles) {
+  const count = rawHoles.length;
+  const used = new Set();
+  const parsed = rawHoles.map((h) => {
+    const idx = h.handicap != null ? Math.round(Number(h.handicap)) : null;
+    if (idx && idx >= 1 && idx <= count && !used.has(idx)) {
+      used.add(idx);
+      return idx;
+    }
+    return null;
+  });
+  let nextFree = 1;
+  return rawHoles.map((h, i) => {
+    let idx = parsed[i];
+    if (idx == null) {
+      while (used.has(nextFree)) nextFree++;
+      idx = nextFree;
+      used.add(idx);
+    }
+    return {
+      number: i + 1,
+      par: Math.round(Number(h.par || 4)),
+      distance: h.yardage != null ? Math.round(Number(h.yardage)) : null,
+      index: idx,
+    };
+  });
+}
+
+function inferTeeColor(teeName, usedColors, fallbackIdx) {
+  const palette = ['Black', 'Blue', 'White', 'Gold', 'Yellow', 'Red', 'Green'];
+  const n = (teeName || '').toLowerCase();
+  let preferred = null;
+  if (n.includes('black') || n.includes('champ')) preferred = 'Black';
+  else if (n.includes('blue')) preferred = 'Blue';
+  else if (n.includes('white')) preferred = 'White';
+  else if (n.includes('gold')) preferred = 'Gold';
+  else if (n.includes('yellow')) preferred = 'Yellow';
+  else if (n.includes('red') || n.includes('lad') || n.includes('fem')) preferred = 'Red';
+  else if (n.includes('green')) preferred = 'Green';
+
+  if (preferred && !usedColors.has(preferred)) {
+    usedColors.add(preferred);
+    return preferred;
+  }
+  for (const c of palette) {
+    if (!usedColors.has(c)) {
+      usedColors.add(c);
+      return c;
+    }
+  }
+  return palette[fallbackIdx % palette.length];
+}
+
+async function apiFetch(endpoint) {
+  const res = await fetch(`https://api.golfcourseapi.com${endpoint}`, {
+    headers: { Authorization: `Key ${API_KEY}` },
+    signal: AbortSignal.timeout(25000),
+  });
+  if (res.status === 429) return { rateLimited: true, status: 429 };
+  if (!res.ok) return { error: `HTTP ${res.status}`, status: res.status };
+  return { data: await res.json(), status: res.status };
+}
+
+// Keep track of courses already enriched with real GolfCourseAPI data in DB
+const existingEnriched = await prisma.course.findMany({
+  where: { courseRating: { not: null }, teeBoxes: { some: {} } },
+  include: { holes: { orderBy: { number: 'asc' } }, teeBoxes: true },
+});
+const existingNamesLower = new Set(existingEnriched.map((c) => c.name.toLowerCase().trim()));
+console.log(`Already have ${existingEnriched.length} verified GolfCourseAPI courses in DB.`);
+
+let apiCalls = 0;
+let newlyCreated = [];
+let hitRateLimit = false;
+const fetchedApiIds = new Set();
+
+const remainingTargets = SEARCH_TARGETS.filter((t) => !completedSet.has(t.query.toLowerCase()));
+console.log(`Checkpoint: ${completedSet.size} queries already completed, ${remainingTargets.length} remaining. Resuming from: "${remainingTargets[0]?.query ?? 'DONE'}"`);
+
+for (const target of remainingTargets) {
+  if (hitRateLimit) break;
+
+  const searchRes = await apiFetch(`/v1/search?search_query=${encodeURIComponent(target.query)}`);
+  apiCalls++;
+  if (searchRes.rateLimited) {
+    console.log(`Hit rate limit (HTTP 429) on search "${target.query}" after ${apiCalls} calls. Saving checkpoint to resume here next time.`);
+    saveCheckpoint(target.query);
+    hitRateLimit = true;
+    break;
+  }
+  if (searchRes.error) continue;
+
+  const candidates = (searchRes.data?.courses || []).filter((c) => {
+    if (fetchedApiIds.has(c.id)) return false;
+    const teesCount =
+      (typeof c.tees?.male === 'number' ? c.tees.male : (c.tees?.male || []).length) +
+      (typeof c.tees?.female === 'number' ? c.tees.female : (c.tees?.female || []).length);
+    if (teesCount === 0) return false;
+    const candCountry = (c.location?.country || '').toLowerCase();
+    // Skip explicit non-African matches
+    if (['united states', 'united kingdom', 'canada', 'australia', 'spain', 'france', 'germany', 'italy', 'portugal', 'ireland', 'scotland', 'japan'].includes(candCountry)) {
+      return false;
+    }
+    const name = (c.club_name || c.course_name || '').trim();
+    if (!name || existingNamesLower.has(name.toLowerCase())) return false;
+    return true;
+  });
+
+  // Take up to 2 best matches per target query so we cover many countries within quota
+  let queryHitLimit = false;
+  for (const cand of candidates.slice(0, 2)) {
+    fetchedApiIds.add(cand.id);
+    const detailRes = await apiFetch(`/v1/courses/${cand.id}`);
+    apiCalls++;
+    if (detailRes.rateLimited) {
+      console.log(`Hit rate limit (HTTP 429) on detail ${cand.id} after ${apiCalls} calls. Saving checkpoint to resume "${target.query}" next time.`);
+      saveCheckpoint(target.query);
+      hitRateLimit = true;
+      queryHitLimit = true;
+      break;
+    }
+    if (detailRes.error || !detailRes.data?.course) continue;
+
+    const detail = detailRes.data.course;
+    const maleTees = Array.isArray(detail.tees?.male) ? detail.tees.male : [];
+    const femaleTees = Array.isArray(detail.tees?.female) ? detail.tees.female : [];
+    const allTees = [
+      ...maleTees.map((t) => ({ ...t, _gender: 'Male' })),
+      ...femaleTees.map((t) => ({ ...t, _gender: 'Female' })),
+    ];
+    const sortedMale = [...maleTees].sort((a, b) => (b.total_yards || 0) - (a.total_yards || 0));
+    const primaryTee = sortedMale[0] || femaleTees[0];
+    if (!primaryTee || !Array.isArray(primaryTee.holes) || primaryTee.holes.length === 0) continue;
+
+    const courseName =
+      detail.club_name && detail.course_name && detail.club_name !== detail.course_name
+        ? `${detail.club_name} - ${detail.course_name}`
+        : (detail.club_name || detail.course_name).trim();
+
+    if (existingNamesLower.has(courseName.toLowerCase())) continue;
+
+    const iso2 = resolveIso2(detail.location?.country, target.country);
+    const usedColors = new Set();
+    const seenTeeNames = new Set();
+    const teeBoxesData = [];
+    allTees.forEach((t, idx) => {
+      const baseName = (t.tee_name || `${t._gender} Tee ${idx + 1}`).trim();
+      const label = seenTeeNames.has(baseName.toLowerCase()) ? `${baseName} (${t._gender})` : baseName;
+      if (seenTeeNames.has(label.toLowerCase())) return;
+      seenTeeNames.add(label.toLowerCase());
+      teeBoxesData.push({
+        name: label,
+        color: inferTeeColor(label, usedColors, idx),
+        gender: t._gender === 'Female' ? 'Women' : 'Men',
+        yardage: Math.round(Number(t.total_yards || 0)),
+        rating: t.course_rating != null ? Number(t.course_rating) : null,
+        slope: t.slope_rating != null ? Math.round(Number(t.slope_rating)) : null,
+      });
+    });
+
+    const holesData = normalizeHoleIndexes(primaryTee.holes);
+    const lat = typeof detail.location?.latitude === 'number' ? detail.location.latitude : null;
+    const lon = typeof detail.location?.longitude === 'number' ? detail.location.longitude : null;
+    const loc = resolveLocation(iso2, detail.location?.state, detail.location?.city, lat, lon);
+
+    const created = await prisma.course.create({
+      data: {
+        name: courseName,
+        type: 'Public',
+        country: iso2,
+        state: loc.state,
+        city: loc.city,
+        latitude: lat,
+        longitude: lon,
+        holesCount: holesData.length,
+        par: primaryTee.par_total ? Math.round(Number(primaryTee.par_total)) : holesData.reduce((s, h) => s + h.par, 0),
+        courseRating: primaryTee.course_rating != null ? Number(primaryTee.course_rating) : null,
+        slopeRating: primaryTee.slope_rating != null ? Math.round(Number(primaryTee.slope_rating)) : null,
+        status: 'ACTIVE',
+        isFeatured: iso2 === 'NG',
+        teeBoxes: { create: teeBoxesData },
+        holes: { create: holesData },
+      },
+      include: { holes: { orderBy: { number: 'asc' } }, teeBoxes: true },
+    });
+
+    existingNamesLower.add(courseName.toLowerCase());
+    newlyCreated.push(created);
+    console.log(
+      `  [NEW] ${created.name} (${created.country}) | Rating: ${created.courseRating}, Slope: ${created.slopeRating}, Tees: ${created.teeBoxes.length}, Holes: ${created.holes.length}`
+    );
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  if (!queryHitLimit) {
+    completedSet.add(target.query.toLowerCase());
+    saveCheckpoint(null);
+  }
+}
+
+// Now gather ALL verified GolfCourseAPI courses (existing 5 + newly created)
+const verifiedCourses = await prisma.course.findMany({
+  where: { courseRating: { not: null }, teeBoxes: { some: {} } },
+  include: { holes: { orderBy: { number: 'asc' } } },
+  orderBy: { name: 'asc' },
+});
+const verifiedIds = new Set(verifiedCourses.map((c) => c.id));
+
+// Find all un-enriched (OSM-only) courses to remove
+const unenrichedCourses = await prisma.course.findMany({
+  where: { id: { notIn: Array.from(verifiedIds) } },
+  include: {
+    holes: { orderBy: { number: 'asc' } },
+    tournaments: { select: { id: true, name: true } },
+  },
+});
+
+console.log(`\nVerified GolfCourseAPI courses to keep: ${verifiedCourses.length}`);
+console.log(`Un-enriched courses to remove: ${unenrichedCourses.length}`);
+
+// Safely remap any tournaments & scores from un-enriched courses onto verified 18-hole GolfCourseAPI courses
+const verified18 = verifiedCourses.filter((c) => c.holes.length === 18);
+const ngVerified18 = verified18.filter((c) => c.country === 'NG');
+const remapPool = ngVerified18.length > 0 ? ngVerified18 : verified18;
+const primaryTarget = remapPool.find((c) => /ikoyi/i.test(c.name)) || remapPool[0];
+
+let remappedTournaments = 0;
+let remappedScores = 0;
+let poolIdx = 0;
+
+for (const old of unenrichedCourses) {
+  const hasRefs = old.tournaments.length > 0;
+  const target = hasRefs ? remapPool[poolIdx++ % remapPool.length] || primaryTarget : primaryTarget;
+
+  // Remap scores (check if any scores exist on this course's holes)
+  const oldHoleIds = old.holes.map((h) => h.id);
+  if (oldHoleIds.length > 0) {
+    const scoreCount = await prisma.score.count({ where: { holeId: { in: oldHoleIds } } });
+    if (scoreCount > 0) {
+      const targetHoleByNum = new Map(target.holes.map((h) => [h.number, h.id]));
+      for (const oldHole of old.holes) {
+        const newHoleId = targetHoleByNum.get(oldHole.number);
+        if (!newHoleId) continue;
+        const r = await prisma.score.updateMany({
+          where: { holeId: oldHole.id },
+          data: { holeId: newHoleId },
+        });
+        remappedScores += r.count;
+      }
+    }
+  }
+
+  if (old.tournaments.length > 0) {
+    const r = await prisma.tournament.updateMany({
+      where: { courseId: old.id },
+      data: { courseId: target.id },
+    });
+    remappedTournaments += r.count;
+  }
+}
+
+console.log(`Safely remapped ${remappedTournaments} tournaments and ${remappedScores} scores.`);
+
+// Delete all un-enriched holes and courses
+const unenrichedIds = unenrichedCourses.map((c) => c.id);
+if (unenrichedIds.length > 0) {
+  const delHoles = await prisma.hole.deleteMany({ where: { courseId: { in: unenrichedIds } } });
+  const delCourses = await prisma.course.deleteMany({ where: { id: { in: unenrichedIds } } });
+  console.log(`Deleted ${delCourses.count} un-enriched courses and ${delHoles.count} holes.`);
+}
+
+// Final DB summary
+const finalCourses = await prisma.course.findMany({
+  include: { _count: { select: { teeBoxes: true, holes: true, tournaments: true } } },
+  orderBy: [{ country: 'asc' }, { name: 'asc' }],
+});
+
+console.log('\n=== FINAL GOLFCOURSEAPI-ONLY DATABASE SUMMARY ===');
+console.log(`API Calls Used: ${apiCalls} (Rate limited: ${hitRateLimit})`);
+console.log(`Total Courses in DB: ${finalCourses.length} (100% with real ratings, slopes, tee boxes & holes)`);
+for (const c of finalCourses) {
+  console.log(
+    `  - ${c.name} (${c.country}) | Par ${c.par} | Rating ${c.courseRating} | Slope ${c.slopeRating} | ${c._count.teeBoxes} Tees | ${c._count.holes} Holes`
+  );
+}
+
+await prisma.$disconnect();

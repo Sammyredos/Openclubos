@@ -5,7 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Tournament, getTournament } from "@/lib/api/tournaments"
 import { getRegistrations, registerForTournament, RegistrationListItem } from "@/lib/api/registrations"
-import { registerPlayerRequest, loginRequest } from "@/lib/api/auth"
+import { registerPlayerRequest, loginRequest, getAuthToken } from "@/lib/api/auth"
 import { useAuth } from "@/lib/auth/AuthContext"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -283,14 +283,18 @@ export default function TournamentDetailPage() {
         const match = (await getTournament(id)) as Tournament
         setTournament(match)
 
-        // Fetch confirmed registrations for players list
-        try {
-          const regRes = await getRegistrations({ tournamentId: id, status: "APPROVED", take: 50 })
-          if (regRes && Array.isArray(regRes.items)) {
-            setRegistrations(regRes.items)
+        // Fetch confirmed registrations for players list only when authenticated
+        // (avoids 401 + handleAuthFailure redirecting public visitors to /login)
+        const token = getAuthToken()
+        if (token) {
+          try {
+            const regRes = await getRegistrations({ tournamentId: id, status: "APPROVED", take: 50 })
+            if (regRes && Array.isArray(regRes.items)) {
+              setRegistrations(regRes.items)
+            }
+          } catch {
+            // Ignore registration fetch failures on public views
           }
-        } catch {
-          // Ignore registration fetch failures on public views
         }
       } catch (err: unknown) {
         toast.error(getErrorMessage(err) || "Failed to load tournament")

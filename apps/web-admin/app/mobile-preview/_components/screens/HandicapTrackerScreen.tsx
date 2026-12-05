@@ -375,19 +375,19 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
           if (isEmptyStateActive) {
             return (
-              <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-sans text-[#0F172A]">
+              <div className="flex-1 h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden select-none font-sans text-[#0f3d2e]">
                 {/* Sticky Top Navigation Header (App Default Crisp White Header, No Filter or Info Buttons) */}
                 <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between relative z-20 shrink-0">
                   <button
                     type="button"
                     onClick={() => switchScreen("hub")}
-                    className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
+                    className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
                     title="Back to Home"
                   >
-                    <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                    <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                   </button>
 
-                  <h1 className="text-[14.5px] font-bold uppercase tracking-[0.08em] text-[#0F172A]">
+                  <h1 className="text-[14.5px] font-bold uppercase tracking-[0.08em] text-[#0f3d2e]">
                     OPENCLUB HANDICAP
                   </h1>
 
@@ -581,12 +581,12 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* 3. Soft Mint Notice Card (Matches 4th Attached Official Index Card Design) */}
-                    <div className="rounded-2xl bg-[#E8F8EE] border border-[#009A60]/20 p-4 flex items-start gap-3.5">
-                      <div className="w-11 h-11 rounded-2xl bg-white border border-[#009A60]/15 flex items-center justify-center shrink-0 shadow-2xs">
-                        <Flag className="w-5 h-5 text-[#009A60] fill-[#009A60]/20 stroke-[2.2]" />
+                    <div className="rounded-2xl bg-[#E8F8EE] border border-[#1f6b4f]/20 p-4 flex items-start gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-white border border-[#1f6b4f]/15 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Flag className="w-5 h-5 text-[#1f6b4f] fill-[#009A60]/20 stroke-[2.2]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-[14px] font-bold text-[#0F172A] mb-1">
+                        <h4 className="text-[14px] font-bold text-[#0f3d2e] mb-1">
                           Get Started
                         </h4>
                         <p className="text-[12px] font-medium text-[#64748B] leading-relaxed">
@@ -601,19 +601,19 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
           }
 
           return (
-            <div className="flex-1 h-full flex flex-col bg-[#F4F6F3] relative overflow-hidden select-none font-sans">
+            <div className="flex-1 h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden select-none font-sans">
               {/* Sticky Top Navigation Header (No Filter or Info Buttons) */}
               <header className="w-full bg-white border-b border-slate-100 px-6 pt-4 pb-3 flex items-center justify-between sticky top-0 z-30 shrink-0">
                 <button
                   type="button"
                   onClick={() => switchScreen("hub")}
-                  className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0F172A] transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full bg-white border border-slate-200 shadow-2xs hover:bg-slate-50 active:scale-95 flex items-center justify-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
                   title="Back to Home"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
 
-                <h1 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
+                <h1 className="text-[17px] font-bold text-[#0f3d2e] tracking-tight">
                   Handicap
                 </h1>
 
@@ -780,7 +780,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                         BEST<br />ROUND
                       </span>
                       <div>
-                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                        <span className="text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none block">
                           {bestRoundDisplay}
                         </span>
                         <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
@@ -795,7 +795,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                         AVERAGE
                       </span>
                       <div>
-                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                        <span className="text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none block">
                           {averageGrossDisplay}
                         </span>
                         <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
@@ -810,7 +810,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                         365D<br />LOW
                       </span>
                       <div>
-                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none block">
+                        <span className="text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none block">
                           {lowIndexDisplay}
                         </span>
                         <span className="text-[11px] font-medium text-[#94A3B8] mt-1.5 block">
@@ -825,7 +825,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                     {/* Card Header */}
                     <div className="flex items-start justify-between mb-4">
                       <div>
-                        <h2 className="text-[16px] font-bold text-[#0F172A] tracking-tight">
+                        <h2 className="text-[16px] font-bold text-[#0f3d2e] tracking-tight">
                           Index Trend
                         </h2>
                         <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
@@ -843,8 +843,8 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                               type="button"
                               onClick={() => setHcpTrendPeriod(period)}
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${isActive
-                                ? "bg-white text-[#0F172A] shadow-2xs"
-                                : "text-[#64748B] hover:text-[#0F172A]"
+                                ? "bg-white text-[#0f3d2e] shadow-2xs"
+                                : "text-[#64748B] hover:text-[#0f3d2e]"
                                 }`}
                             >
                               {period}
@@ -995,14 +995,14 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                   {/* 4. Recent Rounds Section */}
                   <div>
                     <div className="flex items-center justify-between mb-3.5">
-                      <h2 className="text-[17px] font-bold text-[#0F172A] tracking-tight">
+                      <h2 className="text-[17px] font-bold text-[#0f3d2e] tracking-tight">
                         Recent Rounds
                       </h2>
                       {activeRoundsList.length > 3 && (
                         <button
                           type="button"
                           onClick={() => setShowAllHcpRounds((prev: any) => !prev)}
-                          className="text-[11px] font-bold uppercase tracking-wider text-[#00C853] hover:text-[#009A60] transition-colors cursor-pointer"
+                          className="text-[11px] font-bold uppercase tracking-wider text-[#00C853] hover:text-[#1f6b4f] transition-colors cursor-pointer"
                         >
                           {showAllHcpRounds ? "SHOW LESS" : "SEE ALL"}
                         </button>
@@ -1015,10 +1015,10 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                         return (
                           <div
                             key={round.id}
-                            className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#009A60] shadow-2xs transition-all duration-200 group"
+                            className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#1f6b4f] shadow-2xs transition-all duration-200 group"
                           >
                             {/* Mint Date Block (Replicates Home Tournament Card UI) */}
-                            <div className="w-13 h-13 bg-[#EAF7EE] rounded-xl flex flex-col items-center justify-center text-[#009A60] border border-[#C6F0DB]/70 shrink-0">
+                            <div className="w-13 h-13 bg-[#f5f1e6] rounded-xl flex flex-col items-center justify-center text-[#1f6b4f] border border-[#0f3d2e]/15/70 shrink-0">
                               <span className="text-[18px] font-bold leading-none">
                                 {round.day}
                               </span>
@@ -1029,13 +1029,13 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
                             {/* Middle Course & Score Info */}
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate mb-1 group-hover:text-[#009A60] transition-colors">
+                              <h3 className="font-bold text-[#0f3d2e] text-[15px] leading-tight truncate mb-1 group-hover:text-[#1f6b4f] transition-colors">
                                 {round.courseName}
                               </h3>
                               <div className="flex items-center text-[12px] font-medium text-[#64748B]">
                                 <span className="truncate">Gross {round.gross}</span>
                                 <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
-                                <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">
+                                <span className="text-[#1f6b4f] font-semibold shrink-0 text-[12px]">
                                   Diff {round.diff}
                                   {round.esrAdjustment < 0 ? ` · ESR ${round.esrAdjustment.toFixed(1)}` : ""}
                                 </span>
@@ -1045,7 +1045,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                             {/* Right Status Pill Badge */}
                             <span
                               className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${isCounted
-                                ? "bg-[#EAF7EE] border border-[#C6F0DB]/80 text-[#009A60]"
+                                ? "bg-[#f5f1e6] border border-[#0f3d2e]/15/80 text-[#1f6b4f]"
                                 : "bg-[#F4F5F7] text-[#64748B]"
                                 }`}
                             >
@@ -1065,7 +1065,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                       </svg>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="text-[14px] font-bold text-[#0F172A] mb-1">
+                      <h4 className="text-[14px] font-bold text-[#0f3d2e] mb-1">
                         Official index
                       </h4>
                       <p className="text-[12px] font-medium text-[#64748B] leading-relaxed">

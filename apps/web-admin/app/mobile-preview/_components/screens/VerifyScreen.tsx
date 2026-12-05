@@ -177,7 +177,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "verify" && (
-          <div className="h-full bg-white text-slate-900 flex flex-col overflow-hidden relative">
+          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Header Navigation (Fixed pinned header matching registration) */}
             <div className="px-6 pt-4 pb-2 bg-white shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto h-10 flex items-center justify-between">
@@ -187,11 +187,11 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                     setRegStep(1);
                     switchScreen("register");
                   }}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
               </div>
             </div>
@@ -202,7 +202,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
               <div className="w-full max-w-sm mx-auto pt-4 flex flex-col items-center text-center">
                 {/* Icon Badge: Squircle container with envelope and top-right check badge (Standardized 76x76px) */}
                 <div className="relative mb-6">
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shadow-xs">
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shadow-xs">
                     <svg className="w-9 h-9" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
                       {/* Back of envelope */}
                       <path d="M5 13C5 11.3431 6.34315 10 8 10H28C29.6569 10 31 11.3431 31 13V25C31 26.6569 29.6569 28 28 28H8C6.34315 28 5 26.6569 5 25V13Z" fill="#009A60" />
@@ -216,7 +216,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                     </svg>
                   </div>
                   {/* Top-right Circular Check Badge */}
-                  <div className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center shadow-xs">
+                  <div className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
                     <Check className="h-3.5 w-3.5 text-white stroke-[3.5]" />
                   </div>
                 </div>
@@ -238,7 +238,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                       setRegStep(1);
                       switchScreen("register");
                     }}
-                    className="text-xs text-[#009A60] hover:text-[#008754] font-medium underline underline-offset-2 mt-1 inline-block cursor-pointer"
+                    className="text-xs text-[#1f6b4f] hover:text-[#008754] font-medium underline underline-offset-2 mt-1 inline-block cursor-pointer"
                   >
                     Wrong email? Change details
                   </button>
@@ -281,7 +281,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-[#f5faf6] border border-[#e1efe5] focus:bg-white focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
+                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
                     />
                   ))}
                 </div>
@@ -292,8 +292,8 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                   onClick={handleVerifySubmit}
                   disabled={otpDigits.some((d: any) => !d) || isVerifying}
                   className={`w-full h-12.5 rounded-2xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d: any) => !d) && !isVerifying
-                    ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
-                    : "bg-[#009A60]/35 text-white/75 cursor-not-allowed shadow-none"
+                    ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
+                    : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}
                 >
                   {isVerifying ? (
@@ -319,7 +319,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={handleResendCode}
-                        className="min-h-[44px] px-6 py-2.5 rounded-xl text-sm font-bold text-[#009A60] bg-emerald-50/70 hover:bg-emerald-100 active:scale-95 border border-emerald-200/60 cursor-pointer transition-all inline-flex items-center justify-center shadow-xs"
+                        className="min-h-[44px] px-6 py-2.5 rounded-xl text-sm font-bold text-[#1f6b4f] bg-emerald-50/70 hover:bg-emerald-100 active:scale-95 border border-emerald-200/60 cursor-pointer transition-all inline-flex items-center justify-center shadow-xs"
                       >Resend Code</button>
                     </div>
                   )}

@@ -186,7 +186,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('You and $senderName are now connected!'),
-          backgroundColor: const Color(0xFF009A60),
+          backgroundColor: const Color(0xFF1F6B4F),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -216,7 +216,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('All notifications marked as read.'),
-          backgroundColor: Color(0xFF009A60),
+          backgroundColor: Color(0xFF1F6B4F),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -285,7 +285,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFC6F0DB), width: 1),
+        border: Border.all(color: const Color(0xFFE5DFD0), width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),
@@ -318,12 +318,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: const Color(0xFFF5F1E6),
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFC6F0DB)),
+                          border: Border.all(color: const Color(0xFFE5DFD0)),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF009A60).withOpacity(0.06),
+                              color: const Color(0xFF1F6B4F).withOpacity(0.06),
                               blurRadius: 4,
                               offset: const Offset(0, 1),
                             ),
@@ -332,10 +332,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         alignment: Alignment.center,
                         child: Text(
                           _getInitials(senderName),
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF009A60),
+                            color: const Color(0xFF1F6B4F),
                           ),
                         ),
                       ),
@@ -347,7 +347,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           width: 14,
                           height: 14,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF009A60),
+                            color: const Color(0xFF1F6B4F),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 1.5),
                           ),
@@ -372,17 +372,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Expanded(
                             child: Text(
                               senderName,
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: const Color(0xFF0F3D2E),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           Text(
                             timeStr,
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                               color: const Color(0xFF8CA0BA),
@@ -395,7 +395,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         senderClub.isNotEmpty
                             ? '$senderClub${senderHcp.isNotEmpty ? " | $senderHcp HCP" : ""}'
                             : 'Sent you a friend request',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFF64748B),
@@ -411,7 +411,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 child: ElevatedButton(
                                   onPressed: () => _handleAcceptFriendRequest(item),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF009A60),
+                                    backgroundColor: const Color(0xFF1F6B4F),
                                     foregroundColor: Colors.white,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
@@ -421,7 +421,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   ),
                                   child: Text(
                                     'ACCEPT',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.8,
@@ -446,7 +446,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 ),
                                 child: Text(
                                   'DECLINE',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.8,
@@ -544,30 +544,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     IconData iconData = Icons.notifications_rounded;
-    Color iconColor = const Color(0xFF009A60);
-    Color iconBg = const Color(0xFFEAF7EE);
-    Color iconBorder = const Color(0xFFC6F0DB);
+    Color iconColor = const Color(0xFF1F6B4F);
+    Color iconBg = const Color(0xFFF5F1E6);
+    Color iconBorder = const Color(0xFFE5DFD0);
 
     if (isFlightGrouping) {
       iconData = Icons.groups_rounded;
-      iconColor = const Color(0xFF009A60);
-      iconBg = const Color(0xFFEAF7EE);
-      iconBorder = const Color(0xFFC6F0DB);
+      iconColor = const Color(0xFF1F6B4F);
+      iconBg = const Color(0xFFF5F1E6);
+      iconBorder = const Color(0xFFE5DFD0);
     } else if (type.contains('pair') || type.contains('tourn') || type.contains('leaderboard')) {
       iconData = Icons.emoji_events_rounded;
-      iconColor = const Color(0xFF009A60);
-      iconBg = const Color(0xFFEAF7EE);
-      iconBorder = const Color(0xFFC6F0DB);
+      iconColor = const Color(0xFF1F6B4F);
+      iconBg = const Color(0xFFF5F1E6);
+      iconBorder = const Color(0xFFE5DFD0);
     } else if (isFriendAccepted) {
       iconData = Icons.groups_rounded;
-      iconColor = const Color(0xFF009A60);
-      iconBg = const Color(0xFFEAF7EE);
-      iconBorder = const Color(0xFFC6F0DB);
+      iconColor = const Color(0xFF1F6B4F);
+      iconBg = const Color(0xFFF5F1E6);
+      iconBorder = const Color(0xFFE5DFD0);
     } else if (isFriendRequest) {
       iconData = Icons.person_add_rounded;
-      iconColor = const Color(0xFF009A60);
-      iconBg = const Color(0xFFEAF7EE);
-      iconBorder = const Color(0xFFC6F0DB);
+      iconColor = const Color(0xFF1F6B4F);
+      iconBg = const Color(0xFFF5F1E6);
+      iconBorder = const Color(0xFFE5DFD0);
     } else if (type.contains('book') || type.contains('lesson') || type.contains('pro')) {
       iconData = Icons.calendar_month_rounded;
       iconColor = const Color(0xFF7C3AED);
@@ -589,7 +589,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isUnread ? const Color(0xFFC6F0DB) : const Color(0xFFE2E8F0),
+          color: isUnread ? const Color(0xFFE5DFD0) : const Color(0xFFE2E8F0),
           width: 1,
         ),
         boxShadow: [
@@ -633,28 +633,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     children: [
                                       Text(
                                         'Flight Grouping',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
+                                          color: const Color(0xFF0F3D2E),
                                         ),
                                       ),
                                       const SizedBox(width: 6),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFEAF7EE),
+                                          color: const Color(0xFFF5F1E6),
                                           borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: const Color(0xFFC6F0DB)),
+                                          border: Border.all(color: const Color(0xFFE5DFD0)),
                                         ),
                                         child: Text(
                                           flightPartners.isNotEmpty
                                               ? '${flightPartners.length} PLAYERS'
                                               : 'PLAYERS',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF009A60),
+                                            color: const Color(0xFF1F6B4F),
                                           ),
                                         ),
                                       ),
@@ -662,10 +662,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   )
                                 : Text(
                                     title,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                           ),
@@ -673,7 +673,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             children: [
                               Text(
                                 timeStr,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF8CA0BA),
@@ -685,7 +685,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   width: 6,
                                   height: 6,
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF009A60),
+                                    color: Color(0xFF1F6B4F),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -699,7 +699,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           const SizedBox(height: 2),
                           Text(
                             toTitleCase(tournamentName),
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: const Color(0xFF64748B),
@@ -720,7 +720,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   flightName.isNotEmpty
                                       ? '${flightName.toUpperCase()} • GROUPED WITH:'
                                       : 'GROUPED WITH:',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF8CA0BA),
@@ -739,17 +739,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                             width: 20,
                                             height: 20,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFF5F1E6),
                                               shape: BoxShape.circle,
-                                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                                              border: Border.all(color: const Color(0xFFE5DFD0)),
                                             ),
                                             alignment: Alignment.center,
                                             child: Text(
                                               _getInitials(p),
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
                                           ),
@@ -757,10 +757,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                           Expanded(
                                             child: Text(
                                               p,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF0F172A),
+                                                color: const Color(0xFF0F3D2E),
                                               ),
                                             ),
                                           ),
@@ -776,7 +776,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             message,
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12.5,
                               color: const Color(0xFF475569),
                               height: 1.35,
@@ -787,7 +787,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         const SizedBox(height: 4),
                         Text(
                           message,
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12.5,
                             color: const Color(0xFF475569),
                             height: 1.35,
@@ -894,7 +894,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -940,16 +940,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             child: const Icon(
                               Icons.arrow_back_rounded,
                               size: 18,
-                              color: Color(0xFF0F172A),
+                              color: Color(0xFF0F3D2E),
                             ),
                           ),
                         ),
                         Text(
                           'Notifications',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                         // Empty balance spacer to preserve mathematical center alignment
@@ -972,37 +972,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   width: 76,
                                   height: 76,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFEAF7EE),
+                                    color: const Color(0xFFC9F26B),
                                     borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(color: const Color(0xFFC6F0DB)),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF009A60).withOpacity(0.06),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
+                                    border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                                   ),
                                   child: const Icon(
                                     Icons.notifications_none_rounded,
                                     size: 32,
-                                    color: Color(0xFF009A60),
+                                    color: Color(0xFF0F3D2E),
                                   ),
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
                                   'No Notifications',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: const Color(0xFF0F3D2E),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   'All caught up! Real-time tournament updates, pairings, and announcements from the database will appear here.',
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 13,
                                     color: const Color(0xFF64748B),
                                     height: 1.45,
@@ -1023,7 +1016,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       children: [
                                         Text(
                                           'TODAY',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: const Color(0xFF8CA0BA),
@@ -1035,7 +1028,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                             width: 8,
                                             height: 8,
                                             decoration: const BoxDecoration(
-                                              color: Color(0xFF009A60),
+                                              color: Color(0xFF1F6B4F),
                                               shape: BoxShape.circle,
                                             ),
                                           ),
@@ -1052,7 +1045,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       children: [
                                         Text(
                                           'YESTERDAY',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: const Color(0xFF8CA0BA),
@@ -1064,7 +1057,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                             width: 8,
                                             height: 8,
                                             decoration: const BoxDecoration(
-                                              color: Color(0xFF009A60),
+                                              color: Color(0xFF1F6B4F),
                                               shape: BoxShape.circle,
                                             ),
                                           ),
@@ -1078,7 +1071,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     padding: const EdgeInsets.only(left: 4, right: 4, bottom: 10, top: 12),
                                     child: Text(
                                       'EARLIER',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF8CA0BA),
@@ -1122,7 +1115,7 @@ class _FriendRipplePatternPainter extends CustomPainter {
 
     // Welcoming subtle social connectivity arc
     final arcPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.04)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.04)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     for (double r = 38; r <= 98; r += 30) {

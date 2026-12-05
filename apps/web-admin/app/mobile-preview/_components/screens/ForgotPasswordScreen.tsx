@@ -171,18 +171,18 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "forgot-password" && (
-          <div className="h-full bg-white text-slate-900 flex flex-col overflow-hidden relative">
+          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Navigation Row: Circular Back Button (Exact match with signup screen) */}
             <div className="px-6 pt-4 pb-2 bg-white shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto h-10 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => switchScreen("login")}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back to login"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
               </div>
             </div>
@@ -193,14 +193,14 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
               <div className="w-full max-w-sm mx-auto pt-4 flex flex-col items-center">
                 {/* Centered Green Badge: Soft Green Squircle with Lock Icon (Standardized 76x76px Squircle) */}
                 <div className="relative mb-6">
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shadow-xs">
-                    <Lock className="w-8 h-8 text-[#009A60] stroke-[2.2]" />
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shadow-xs">
+                    <Lock className="w-8 h-8 text-[#1f6b4f] stroke-[2.2]" />
                   </div>
                 </div>
 
                 {/* Title & Explanatory Subtitle */}
                 <div className="text-center space-y-2 mb-7">
-                  <h1 className="text-[18px] font-bold text-[#0F172A] tracking-tight leading-tight mb-2">
+                  <h1 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2">
                     Forgot Password?
                   </h1>
                   <p className="text-[13px] text-[#64748B] leading-relaxed font-normal max-w-[285px] mx-auto">
@@ -212,7 +212,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                 <div className="w-full space-y-4 text-left">
                   {/* Field: EMAIL ADDRESS */}
                   <div>
-                    <label className="text-[14.5px] font-bold text-[#0F172A] tracking-tight block mb-1.5">
+                    <label className="text-[14.5px] font-bold text-[#0f3d2e] tracking-tight block mb-1.5">
                       Email Address
                     </label>
                     <div className="relative flex items-center">
@@ -233,7 +233,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setForgotEmail(e.target.value)}
                         placeholder="player@golfclub.com"
-                        className="w-full h-12 bg-[#f5faf6] border border-[#e1efe5] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                     </div>
                   </div>
@@ -245,8 +245,8 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                       disabled={!forgotEmail.trim() || isSubmittingForgot}
                       onClick={() => handleForgotSubmit()}
                       className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
-                        ? "bg-[#009A60] hover:bg-[#008754] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
-                        : "bg-[#009A60]/40 text-white/75 cursor-not-allowed shadow-none"
+                        ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
+                        : "bg-[#0f3d2e]/40 text-white/75 cursor-not-allowed shadow-none"
                         }`}
                     >
                       {isSubmittingForgot ? (
@@ -272,7 +272,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("login")}
-                    className="font-bold text-[#009A60] hover:underline cursor-pointer"
+                    className="font-bold text-[#1f6b4f] hover:underline cursor-pointer"
                   >
                     Back to Login
                   </button>

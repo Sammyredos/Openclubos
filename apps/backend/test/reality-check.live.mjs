@@ -193,6 +193,68 @@ async function req(method, endpoint, token, body) {
     );
   }
 
+  // 12. Course Directory Data Integrity (state, city, holes & unique stroke indexes)
+  const activeCourses = await prisma.course.findMany({
+    where: { status: 'ACTIVE' },
+    include: { holes: { orderBy: { number: 'asc' } }, teeBoxes: true },
+  });
+  const invalidCourses = activeCourses.filter((c) => {
+    if (!c.state || !c.city) return true;
+    if (c.holes.length !== c.holesCount) return true;
+    const idxs = new Set(c.holes.map((h) => h.index).filter((n) => Number.isInteger(n) && n >= 1 && n <= c.holesCount));
+    return idxs.size !== c.holesCount;
+  });
+  check(
+    'Course Directory Data Integrity (state, city, holes & unique stroke indexes)',
+    activeCourses.length > 0 && invalidCourses.length === 0,
+    `courses=${activeCourses.length}, invalid=${invalidCourses.length}`,
+  );
+
+  // 13. Course 5-Step CRUD with same-color Men/Women tees & optional fields omitted
+  if (saToken) {
+    const createCourse = await req('POST', '/courses', saToken, {
+      name: `Reality Check Course ${Date.now()}`,
+      type: 'Public',
+      country: 'NG',
+      latitude: '6.4549',
+      longitude: '3.4346',
+      holes: 18,
+      par: 72,
+      amenities: ['Driving range', 'Putting green'],
+      teeBoxes: [
+        { name: 'Yellow Tee', color: 'Yellow', gender: 'Men', yardage: 6400, rating: 70.6, slope: 123 },
+        { name: 'Yellow Tee Female', color: 'Yellow', gender: 'Women', yardage: 5800, rating: 73.2, slope: 128 },
+      ],
+      holeDetails: Array.from({ length: 18 }, (_, i) => ({
+        number: i + 1,
+        par: 4,
+        index: i + 1,
+        distance: 380,
+      })),
+    });
+    const createdId = createCourse.data?.id;
+    let patchOk = false;
+    let deleteOk = false;
+    if (createCourse.status === 201 && createdId) {
+      const patchCourse = await req('PATCH', `/courses/${createdId}`, saToken, {
+        name: createCourse.data.name,
+        country: 'NG',
+        teeBoxes: [
+          { name: 'Yellow Tee', color: 'Yellow', gender: 'Men', yardage: 6450, rating: 70.8, slope: 124 },
+          { name: 'Yellow Tee Female', color: 'Yellow', gender: 'Women', yardage: 5850, rating: 73.4, slope: 129 },
+        ],
+      });
+      patchOk = patchCourse.status === 200 && (patchCourse.data?.teeBoxes || []).length === 2;
+      const delCourse = await req('DELETE', `/courses/${createdId}`, saToken);
+      deleteOk = delCourse.status === 200;
+    }
+    check(
+      'Course 5-Step CRUD (same-color Men/Women tees + optional fields)',
+      createCourse.status === 201 && patchOk && deleteOk,
+      `create=${createCourse.status}, patch=${patchOk}, delete=${deleteOk}`,
+    );
+  }
+
   const failed = results.filter((r) => !r.pass);
   console.log(`\nREALITY CHECK SUMMARY: ${results.length - failed.length}/${results.length} passed.`);
   await prisma.$disconnect();

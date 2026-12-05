@@ -34,6 +34,21 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
 
+  private getAuthCookieOptions(req?: any) {
+    const forwardedProto = String(req?.headers?.['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    const isHttps = Boolean(req?.secure) || forwardedProto === 'https';
+    const isSecureCookie = process.env.NODE_ENV === 'production' && isHttps;
+    return {
+      httpOnly: true,
+      secure: isSecureCookie,
+      sameSite: (isSecureCookie ? 'none' : 'lax') as 'none' | 'lax',
+      path: '/',
+    };
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard, RolesGuard)
   me(@Request() req: any) {
@@ -105,6 +120,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
+    @Request() req: any,
     @Body() loginDto: LoginDto,
     @Headers('x-client-platform') clientPlatformHeader: string | undefined,
     @Res({ passthrough: true }) res: Response,
@@ -136,12 +152,12 @@ export class AuthController {
     }
 
     const result = await this.authService.login(user);
+    const cookieOpts = this.getAuthCookieOptions(req);
 
+    // Clear any stale cookie variant before issuing the fresh session cookie
+    res.clearCookie('accessToken', { ...cookieOpts });
     res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      path: '/',
+      ...cookieOpts,
       maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days or session default
     });
 
@@ -151,16 +167,15 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
+    @Request() req: any,
     @Body() body: { refreshToken: string },
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.refresh(body.refreshToken);
+    const cookieOpts = this.getAuthCookieOptions(req);
 
     res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      path: '/',
+      ...cookieOpts,
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
@@ -192,6 +207,8 @@ export class AuthController {
       }
     }
 
+    const cookieOpts = this.getAuthCookieOptions(req);
+    res.clearCookie('accessToken', { ...cookieOpts });
     res.clearCookie('accessToken', {
       httpOnly: true,
       secure: true,

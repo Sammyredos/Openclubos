@@ -1266,9 +1266,9 @@ export default function TournamentsPage() {
                     <td className="pl-6 pr-4 py-4">
                       <div className="flex items-center gap-3.5 min-w-[220px]">
                         {t.courseCoverImage ? (
-                          <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                          <img src={t.courseCoverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                         ) : t.clubLogo ? (
-                          <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
+                          <img src={t.clubLogo} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform" />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-[12px] shadow-xs group-hover:scale-105 transition-transform">
                             {t.courseName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "OG"}

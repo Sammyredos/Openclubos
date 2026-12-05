@@ -60,9 +60,14 @@ export function calculatePlayingHandicap(
   return Math.round(courseHandicap * (allowancePercent / 100.0));
 }
 
+export type TeeDivisionTier = 'PRO' | 'AMATEUR' | 'SENIOR' | 'JUNIOR';
+
 export interface AutoTeeBoxInput {
+  id?: string | null;
   name?: string | null;
   color?: string | null;
+  gender?: string | null;
+  division?: string | null;
   yardage?: number | null;
   rating?: number | null;
   slope?: number | null;
@@ -73,6 +78,118 @@ export interface AutoCourseRatingInput {
   courseRating?: number | null;
   slopeRating?: number | null;
   teeBoxes?: AutoTeeBoxInput[] | null;
+}
+
+const VALID_TEE_DIVISIONS = new Set<string>(['PRO', 'AMATEUR', 'SENIOR', 'JUNIOR']);
+
+export function normalizeTeeGender(gender?: string | null, name?: string | null, color?: string | null): 'Men' | 'Women' | 'Mixed' {
+  const g = String(gender || '').trim().toLowerCase();
+  if (g === 'women' || g === 'female' || g === 'ladies') return 'Women';
+  if (g === 'men' || g === 'male') return 'Men';
+  if (g === 'mixed') return 'Mixed';
+  const combined = `${name || ''} ${color || ''}`;
+  if (/lad(y|ies)|women|female/i.test(combined)) return 'Women';
+  if (/\bmen\b|\bmen's\b|male/i.test(combined)) return 'Men';
+  return 'Mixed';
+}
+
+export function inferTeeBoxDivision(
+  tee: AutoTeeBoxInput,
+  allTeesInCourse: AutoTeeBoxInput[] = [],
+): TeeDivisionTier {
+  const explicit = String(tee.division || '').trim().toUpperCase();
+  if (VALID_TEE_DIVISIONS.has(explicit)) {
+    return explicit as TeeDivisionTier;
+  }
+
+  const name = String(tee.name || '');
+  if (/champ|pro\b|tour|tips/i.test(name)) return 'PRO';
+  if (/junior|acad|beginner/i.test(name)) return 'JUNIOR';
+  if (/senior|vet|forward/i.test(name)) return 'SENIOR';
+
+  const gender = normalizeTeeGender(tee.gender, tee.name, tee.color);
+  const peers = allTeesInCourse
+    .filter((t) => normalizeTeeGender(t.gender, t.name, t.color) === gender)
+    .sort((a, b) => (Number(b.yardage) || 0) - (Number(a.yardage) || 0));
+
+  if (peers.length <= 1) {
+    return 'AMATEUR';
+  }
+
+  const idx = peers.findIndex(
+    (p) =>
+      (tee.id && p.id && p.id === tee.id) ||
+      (p.name === tee.name && Number(p.yardage || 0) === Number(tee.yardage || 0)),
+  );
+  if (idx === 0) return 'PRO';
+  if (peers.length >= 3 && idx === peers.length - 1) return 'SENIOR';
+  if (peers.length === 2 && gender === 'Men' && /red/i.test(`${tee.name || ''} ${tee.color || ''}`)) {
+    return 'SENIOR';
+  }
+  return 'AMATEUR';
+}
+
+export function mapTournamentDivisionToTier(division?: string | null, classification?: string | null): TeeDivisionTier {
+  const d = String(division || '').trim().toLowerCase();
+  if (/pro|champ|tour/.test(d)) return 'PRO';
+  if (/junior|beginner|youth/.test(d)) return 'JUNIOR';
+  if (/senior|veteran|forward/.test(d)) return 'SENIOR';
+  if (d) return 'AMATEUR';
+
+  const c = String(classification || '').trim().toUpperCase();
+  if (c === 'PROFESSIONAL') return 'PRO';
+  if (c === 'BEGINNER') return 'SENIOR';
+  return 'AMATEUR';
+}
+
+/**
+ * Automatically maps each tournament division name to the best matching TeeBox.id on a course.
+ */
+export function buildAutoDivisionTeeMap(
+  divisions: string[] = [],
+  teeBoxes: AutoTeeBoxInput[] = [],
+  genderRestriction?: string | null,
+  existingMap?: Record<string, string> | null,
+): Record<string, string> {
+  const validTees = (teeBoxes || []).filter((tb) => Boolean(tb.id));
+  if (!divisions.length || !validTees.length) return {};
+
+  const validTeeIds = new Set(validTees.map((tb) => String(tb.id)));
+  const isFemaleOnly = String(genderRestriction || '').toUpperCase() === 'FEMALE_ONLY';
+  const result: Record<string, string> = {};
+
+  for (const div of divisions) {
+    const existingId = existingMap?.[div];
+    if (existingId && validTeeIds.has(existingId)) {
+      result[div] = existingId;
+      continue;
+    }
+
+    const divLower = div.toLowerCase();
+    const wantsWomen = isFemaleOnly || /lad(y|ies)|women|female/.test(divLower);
+    const targetTier = mapTournamentDivisionToTier(div);
+
+    const genderPool = validTees.filter((tb) => {
+      const g = normalizeTeeGender(tb.gender, tb.name, tb.color);
+      return wantsWomen ? g === 'Women' || g === 'Mixed' : g === 'Men' || g === 'Mixed';
+    });
+    const pool = genderPool.length > 0 ? genderPool : validTees;
+
+    const byTier = (tier: TeeDivisionTier) =>
+      pool.find((tb) => inferTeeBoxDivision(tb, validTees) === tier);
+
+    let chosen: AutoTeeBoxInput | undefined = byTier(targetTier);
+    if (!chosen && targetTier === 'JUNIOR') chosen = byTier('SENIOR');
+    if (!chosen && targetTier === 'SENIOR') chosen = [...pool].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0];
+    if (!chosen && targetTier === 'PRO') chosen = [...pool].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0];
+    if (!chosen) chosen = byTier('AMATEUR') || pool[0];
+
+    if (chosen?.id) {
+      result[div] = String(chosen.id);
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -105,35 +222,88 @@ export function isQualifyingWHSFormat(format?: string | null): boolean {
 }
 
 /**
- * Silently select the gender-appropriate Tee Box rating/slope from a course,
- * falling back to Course-level rating/slope if tee boxes are unavailable.
+ * Silently select the division- & gender-appropriate Tee Box rating/slope from a course,
+ * honoring explicit tournament divisionTeeMap overrides first, then matching gender + division/tier,
+ * and falling back to Course-level rating/slope if tee boxes are unavailable.
  */
 export function resolveAutoTeeBox(
   course?: AutoCourseRatingInput | null,
   gender?: string | null,
-): { courseRating: number | null; slopeRating: number | null; par: number } {
+  options?: {
+    division?: string | null;
+    classification?: string | null;
+    divisionTeeMap?: Record<string, string> | null;
+  },
+): {
+  courseRating: number | null;
+  slopeRating: number | null;
+  par: number;
+  teeBoxId?: string | null;
+  teeBoxName?: string | null;
+  teeBoxDivision?: TeeDivisionTier | null;
+} {
   const par = course?.par && course.par > 0 ? course.par : 72;
-  const teeBoxes = Array.isArray(course?.teeBoxes)
-    ? course!.teeBoxes.filter((tb) => (tb.slope && tb.slope > 0) || (tb.rating && tb.rating > 0))
-    : [];
+  const allTeeBoxes = Array.isArray(course?.teeBoxes) ? course!.teeBoxes : [];
+  const teeBoxes = allTeeBoxes.filter(
+    (tb) => (tb.slope && tb.slope > 0) || (tb.rating && tb.rating > 0),
+  );
 
   if (teeBoxes.length > 0) {
-    const isFemale = String(gender || '').toUpperCase() === 'FEMALE';
-    const matchesLadies = (tb: AutoTeeBoxInput) =>
-      /red|lad(y|ies)|women|forward/i.test(`${tb.name || ''} ${tb.color || ''}`);
-    const matchesMens = (tb: AutoTeeBoxInput) =>
-      /white|blue|champ|men|back|gold/i.test(`${tb.name || ''} ${tb.color || ''}`);
+    // 1. Honor explicit tournament division -> teeBoxId mapping when present
+    if (options?.division && options?.divisionTeeMap) {
+      const mappedId = options.divisionTeeMap[options.division];
+      if (mappedId) {
+        const exact = teeBoxes.find((tb) => tb.id === mappedId);
+        if (exact) {
+          return {
+            courseRating: exact.rating ?? course?.courseRating ?? null,
+            slopeRating: exact.slope ?? course?.slopeRating ?? null,
+            par,
+            teeBoxId: exact.id ?? null,
+            teeBoxName: exact.name ?? null,
+            teeBoxDivision: inferTeeBoxDivision(exact, allTeeBoxes),
+          };
+        }
+      }
+    }
 
-    let chosen: AutoTeeBoxInput | undefined;
-    if (isFemale) {
+    const isFemale = String(gender || '').toUpperCase() === 'FEMALE';
+    const targetTier = mapTournamentDivisionToTier(
+      options?.division,
+      options?.classification,
+    );
+
+    const genderMatched = teeBoxes.filter((tb) => {
+      const g = normalizeTeeGender(tb.gender, tb.name, tb.color);
+      return isFemale ? g === 'Women' : g === 'Men';
+    });
+    const mixedMatched = teeBoxes.filter(
+      (tb) => normalizeTeeGender(tb.gender, tb.name, tb.color) === 'Mixed',
+    );
+    const pool =
+      genderMatched.length > 0
+        ? genderMatched
+        : mixedMatched.length > 0
+          ? mixedMatched
+          : teeBoxes;
+
+    const findByTier = (tier: TeeDivisionTier) =>
+      pool.find((tb) => inferTeeBoxDivision(tb, allTeeBoxes) === tier);
+
+    let chosen: AutoTeeBoxInput | undefined = findByTier(targetTier);
+    if (!chosen && targetTier === 'JUNIOR') chosen = findByTier('SENIOR');
+    if (!chosen && targetTier === 'PRO') {
+      chosen = [...pool].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0];
+    }
+    if (!chosen && targetTier === 'SENIOR') {
+      chosen = [...pool].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0];
+    }
+    if (!chosen) {
       chosen =
-        teeBoxes.find(matchesLadies) ||
-        [...teeBoxes].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0];
-    } else {
-      chosen =
-        teeBoxes.find(matchesMens) ||
-        teeBoxes.find((tb) => !matchesLadies(tb)) ||
-        [...teeBoxes].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0];
+        findByTier('AMATEUR') ||
+        (isFemale
+          ? [...pool].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0]
+          : [...pool].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0]);
     }
 
     if (chosen) {
@@ -141,6 +311,9 @@ export function resolveAutoTeeBox(
         courseRating: chosen.rating ?? course?.courseRating ?? null,
         slopeRating: chosen.slope ?? course?.slopeRating ?? null,
         par,
+        teeBoxId: chosen.id ?? null,
+        teeBoxName: chosen.name ?? null,
+        teeBoxDivision: inferTeeBoxDivision(chosen, allTeeBoxes),
       };
     }
   }

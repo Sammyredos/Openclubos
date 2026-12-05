@@ -1193,7 +1193,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('You and $senderName are now connected!'),
-          backgroundColor: const Color(0xFF009A60),
+          backgroundColor: const Color(0xFF1F6B4F),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1463,7 +1463,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${comp['name'] ?? 'Player'} has been unblocked.'),
-          backgroundColor: const Color(0xFF009A60),
+          backgroundColor: const Color(0xFF1F6B4F),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
@@ -1769,12 +1769,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.people_alt_rounded,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                             size: 20,
                           ),
                         ),
@@ -1785,15 +1785,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'Active Players',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: const Color(0xFF0F3D2E),
                                 ),
                               ),
                               Text(
                                 'Currently competing on the course',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 12.5,
                                   color: const Color(0xFF64748B),
                                 ),
@@ -1821,9 +1821,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     Container(
                       height: 46,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5FAF6),
+                        color: const Color(0xFFF5F1E6),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Row(
@@ -1833,10 +1833,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           Expanded(
                             child: TextField(
                               controller: searchController,
-                              style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF0F172A)),
+                              style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F3D2E)),
                               decoration: InputDecoration(
                                 hintText: 'Search player, flight, or hole...',
-                                hintStyle: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF8CA0BA)),
+                                hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF8CA0BA)),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
@@ -1862,7 +1862,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       children: [
                         Text(
                           searchQuery.isEmpty ? 'ON-COURSE COMPETITORS (${onCourseCompetitors.length})' : 'RESULTS (${filteredList.length})',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
@@ -1871,14 +1871,14 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         ),
                         Row(
                           children: [
-                            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF009A60), shape: BoxShape.circle)),
+                            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF1F6B4F), shape: BoxShape.circle)),
                             const SizedBox(width: 4),
                             Text(
                               'Live Telemetry',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF009A60),
+                                color: const Color(0xFF1F6B4F),
                               ),
                             ),
                           ],
@@ -1902,7 +1902,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 8),
                                     Text(
                                       'No active competitors matching "$searchQuery"',
-                                      style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF64748B)),
+                                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                                     ),
                                   ],
                                 ),
@@ -1937,13 +1937,13 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               gradient: LinearGradient(
                                                 begin: Alignment.topCenter,
                                                 end: Alignment.bottomCenter,
-                                                colors: [Color(0xFF009A60), Color(0xFF0A5536)],
+                                                colors: [Color(0xFF1F6B4F), Color(0xFF0A5536)],
                                               ),
                                             ),
                                             alignment: Alignment.center,
                                             child: Text(
                                               (player['initials'] as String?) ?? 'P',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
@@ -1957,7 +1957,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               width: 10,
                                               height: 10,
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                                 shape: BoxShape.circle,
                                                 border: Border.all(color: Colors.white, width: 1.5),
                                               ),
@@ -1977,10 +1977,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 Flexible(
                                                   child: Text(
                                                     player['name'] as String,
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 13.5,
                                                       fontWeight: FontWeight.w700,
-                                                      color: const Color(0xFF0F172A),
+                                                      color: const Color(0xFF0F3D2E),
                                                     ),
                                                     overflow: TextOverflow.ellipsis,
                                                   ),
@@ -1990,14 +1990,14 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                                   decoration: BoxDecoration(
                                                     color: toPar < 0
-                                                        ? const Color(0xFFEAF7EE)
+                                                        ? const Color(0xFFF5F1E6)
                                                         : toPar == 0
                                                             ? const Color(0xFFF1F5F9)
                                                             : const Color(0xFFFFF1F2),
                                                     borderRadius: BorderRadius.circular(5),
                                                     border: Border.all(
                                                       color: toPar < 0
-                                                          ? const Color(0xFFC6F0DB)
+                                                          ? const Color(0xFFE5DFD0)
                                                           : toPar == 0
                                                               ? const Color(0xFFE2E8F0)
                                                               : const Color(0xFFFECDD3),
@@ -2005,11 +2005,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   child: Text(
                                                     toParLabel,
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: toPar < 0
-                                                          ? const Color(0xFF009A60)
+                                                          ? const Color(0xFF1F6B4F)
                                                           : toPar == 0
                                                               ? const Color(0xFF334155)
                                                               : const Color(0xFFE11D48),
@@ -2021,7 +2021,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               'Hole ${player['currentHole']} • Thru ${player['thru']} • Gross ${player['gross']}',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 11,
                                                 color: const Color(0xFF64748B),
                                               ),
@@ -2043,11 +2043,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF009A60),
+                                            color: const Color(0xFF1F6B4F),
                                             borderRadius: BorderRadius.circular(8),
                                             boxShadow: [
                                               BoxShadow(
-                                                color: const Color(0xFF009A60).withOpacity(0.2),
+                                                color: const Color(0xFF1F6B4F).withOpacity(0.2),
                                                 blurRadius: 4,
                                                 offset: const Offset(0, 1),
                                               ),
@@ -2058,7 +2058,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             children: [
                                               Text(
                                                 'Score',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w700,
                                                   color: Colors.white,
@@ -2155,13 +2155,13 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFC6F0DB)),
+                            border: Border.all(color: const Color(0xFFE5DFD0)),
                           ),
                           child: const Icon(
                             Icons.calendar_month_outlined,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                             size: 20,
                           ),
                         ),
@@ -2172,15 +2172,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'My Bookings',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: const Color(0xFF0F3D2E),
                                 ),
                               ),
                               Text(
                                 'Sessions & lessons booked with a Pro',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 12.5,
                                   color: const Color(0xFF64748B),
                                 ),
@@ -2227,16 +2227,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 10),
                                     Text(
                                       'No active bookings with a Pro',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F3D2E),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'Book a PGA certified professional for private coaching',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12,
                                         color: const Color(0xFF64748B),
                                       ),
@@ -2275,17 +2275,17 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             width: 38,
                                             height: 38,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFF5F1E6),
                                               shape: BoxShape.circle,
-                                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                                              border: Border.all(color: const Color(0xFFE5DFD0)),
                                             ),
                                             alignment: Alignment.center,
                                             child: Text(
                                               'MD',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
                                           ),
@@ -2296,15 +2296,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               children: [
                                                 Text(
                                                   b['proName'] ?? 'Club Pro',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 13.5,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF0F172A),
+                                                    color: const Color(0xFF0F3D2E),
                                                   ),
                                                 ),
                                                 Text(
                                                   '${b['proRole'] ?? 'Teaching Pro'} • ${b['proClub'] ?? 'OpenClub'}',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 11,
                                                     color: const Color(0xFF64748B),
                                                   ),
@@ -2315,16 +2315,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFF5F1E6),
                                               borderRadius: BorderRadius.circular(20),
-                                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                                              border: Border.all(color: const Color(0xFFE5DFD0)),
                                             ),
                                             child: Text(
                                               (b['status'] ?? 'CONFIRMED').toString(),
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
                                           ),
@@ -2343,20 +2343,20 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           children: [
                                             Text(
                                               b['serviceName'] ?? 'Golf Lesson',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF0F172A),
+                                                color: const Color(0xFF0F3D2E),
                                               ),
                                             ),
                                             const SizedBox(height: 4),
                                             Row(
                                               children: [
-                                                const Icon(Icons.access_time_rounded, size: 13, color: Color(0xFF009A60)),
+                                                const Icon(Icons.access_time_rounded, size: 13, color: Color(0xFF1F6B4F)),
                                                 const SizedBox(width: 4),
                                                 Text(
                                                   '${b['date']} • ${b['time']}',
-                                                  style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF475569)),
+                                                  style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF475569)),
                                                 ),
                                               ],
                                             ),
@@ -2368,7 +2368,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 Expanded(
                                                   child: Text(
                                                     b['location'] ?? 'Academy',
-                                                    style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B)),
+                                                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B)),
                                                     overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ),
@@ -2386,7 +2386,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   SnackBar(
                                                     content: Text('Session on ${b['date']} synced to calendar.'),
-                                                    backgroundColor: const Color(0xFF009A60),
+                                                    backgroundColor: const Color(0xFF1F6B4F),
                                                     behavior: SnackBarBehavior.floating,
                                                   ),
                                                 );
@@ -2394,16 +2394,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               child: Container(
                                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFEAF7EE),
+                                                  color: const Color(0xFFF5F1E6),
                                                   borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 alignment: Alignment.center,
                                                 child: Text(
                                                   'Add to Calendar',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF009A60),
+                                                    color: const Color(0xFF1F6B4F),
                                                   ),
                                                 ),
                                               ),
@@ -2428,7 +2428,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               alignment: Alignment.center,
                                               child: Text(
                                                 'Reschedule',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   color: const Color(0xFF475569),
@@ -2452,7 +2452,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('PGA Pro booking catalog is active.'),
-                            backgroundColor: Color(0xFF009A60),
+                            backgroundColor: Color(0xFF1F6B4F),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -2461,11 +2461,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF009A60),
+                          color: const Color(0xFF1F6B4F),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF009A60).withOpacity(0.25),
+                              color: const Color(0xFF1F6B4F).withOpacity(0.25),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -2479,7 +2479,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(width: 6),
                             Text(
                               'Book Another Session with a Pro',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
@@ -2546,11 +2546,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFC6F0DB)),
+                            border: Border.all(color: const Color(0xFFE5DFD0)),
                           ),
-                          child: const Icon(Icons.tune_rounded, color: Color(0xFF009A60), size: 20),
+                          child: const Icon(Icons.tune_rounded, color: Color(0xFF1F6B4F), size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -2559,15 +2559,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             children: [
                               Text(
                                 'Settings & Preferences',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: const Color(0xFF0F3D2E),
                                 ),
                               ),
                               Text(
                                 'Manage preferences & database sync',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: const Color(0xFF64748B),
                                   fontWeight: FontWeight.w500,
@@ -2596,9 +2596,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5FAF6),
+                        color: const Color(0xFFF5F1E6),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                       ),
                       child: Row(
                         children: [
@@ -2608,9 +2608,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                              border: Border.all(color: const Color(0xFFE5DFD0)),
                             ),
-                            child: const Icon(Icons.cloud_done_rounded, color: Color(0xFF009A60), size: 18),
+                            child: const Icon(Icons.cloud_done_rounded, color: Color(0xFF1F6B4F), size: 18),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -2623,17 +2623,17 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       width: 6,
                                       height: 6,
                                       decoration: const BoxDecoration(
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFF1F6B4F),
                                         shape: BoxShape.circle,
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       'PostgreSQL Database Active',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F3D2E),
                                       ),
                                     ),
                                   ],
@@ -2641,7 +2641,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Real-time competitor profile sync enabled',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11,
                                     color: const Color(0xFF64748B),
                                   ),
@@ -2657,7 +2657,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     // Settings List
                     Text(
                       'NOTIFICATIONS & ALERTS',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF8CA0BA),
@@ -2676,27 +2676,27 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         children: [
                           SwitchListTile(
                             dense: true,
-                            activeColor: const Color(0xFF009A60),
-                            title: Text('Tournament Push Alerts', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Tee times & live scoring notifications', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            activeColor: const Color(0xFF1F6B4F),
+                            title: Text('Tournament Push Alerts', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E))),
+                            subtitle: Text('Tee times & live scoring notifications', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
                             value: pushAlerts,
                             onChanged: (val) => setModalState(() => pushAlerts = val),
                           ),
                           const Divider(height: 1, color: Color(0xFFF1F5F9)),
                           SwitchListTile(
                             dense: true,
-                            activeColor: const Color(0xFF009A60),
-                            title: Text('Weekly Email Digest', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Club recaps & handicap revisions', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            activeColor: const Color(0xFF1F6B4F),
+                            title: Text('Weekly Email Digest', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E))),
+                            subtitle: Text('Club recaps & handicap revisions', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
                             value: emailDigest,
                             onChanged: (val) => setModalState(() => emailDigest = val),
                           ),
                           const Divider(height: 1, color: Color(0xFFF1F5F9)),
                           SwitchListTile(
                             dense: true,
-                            activeColor: const Color(0xFF009A60),
-                            title: Text('Friend Activity', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Notify when friends tee off', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            activeColor: const Color(0xFF1F6B4F),
+                            title: Text('Friend Activity', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E))),
+                            subtitle: Text('Notify when friends tee off', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
                             value: friendActivity,
                             onChanged: (val) => setModalState(() => friendActivity = val),
                           ),
@@ -2707,7 +2707,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
 
                     Text(
                       'GAMEPLAY PREFERENCES',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF8CA0BA),
@@ -2731,16 +2731,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Distance Units', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                                  Text('GPS & scorecard yardages', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
+                                  Text('Distance Units', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E))),
+                                  Text('GPS & scorecard yardages', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
                                 ],
                               ),
                               Container(
                                 padding: const EdgeInsets.all(3),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF5FAF6),
+                                  color: const Color(0xFFF5F1E6),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFE1EFE5)),
+                                  border: Border.all(color: const Color(0xFFE5DFD0)),
                                 ),
                                 child: Row(
                                   children: [
@@ -2753,7 +2753,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                           boxShadow: distanceUnit == 'Yards' ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 2)] : null,
                                         ),
-                                        child: Text('Yards', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                                        child: Text('Yards', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F3D2E))),
                                       ),
                                     ),
                                     GestureDetector(
@@ -2765,7 +2765,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                           boxShadow: distanceUnit == 'Meters' ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 2)] : null,
                                         ),
-                                        child: Text('Meters', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A))),
+                                        child: Text('Meters', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F3D2E))),
                                       ),
                                     ),
                                   ],
@@ -2777,9 +2777,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             dense: true,
-                            activeColor: const Color(0xFF009A60),
-                            title: Text('Auto-Sync Handicap', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A))),
-                            subtitle: Text('Sync revisions with official database', style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF64748B))),
+                            activeColor: const Color(0xFF1F6B4F),
+                            title: Text('Auto-Sync Handicap', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E))),
+                            subtitle: Text('Sync revisions with official database', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF64748B))),
                             value: autoSyncHandicap,
                             onChanged: (val) => setModalState(() => autoSyncHandicap = val),
                           ),
@@ -2795,7 +2795,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('Settings saved and synchronized with database.'),
-                            backgroundColor: Color(0xFF009A60),
+                            backgroundColor: Color(0xFF1F6B4F),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
@@ -2804,11 +2804,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF009A60),
+                          color: const Color(0xFF1F6B4F),
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF009A60).withOpacity(0.25),
+                              color: const Color(0xFF1F6B4F).withOpacity(0.25),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -2817,7 +2817,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         alignment: Alignment.center,
                         child: Text(
                           'Save Settings to Database',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -2870,9 +2870,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                   width: 76,
                   height: 76,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
+                    color: const Color(0xFFC9F26B),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x0A000000),
@@ -2885,7 +2885,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                   child: const Icon(
                     Icons.workspace_premium_rounded,
                     size: 36,
-                    color: Color(0xFF009A60),
+                    color: Color(0xFF1F6B4F),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -2893,10 +2893,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 // Title: Handicap Index
                 Text(
                   '$hcpValue HCP',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: const Color(0xFF0F3D2E),
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -2906,16 +2906,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
+                    color: const Color(0xFFF5F1E6),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                   ),
                   child: Text(
                     'Official Handicap Index',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF009A60),
+                      color: const Color(0xFF1F6B4F),
                     ),
                   ),
                 ),
@@ -2925,9 +2925,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5FAF6),
+                    color: const Color(0xFFF5F1E6),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE1EFE5)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                   ),
                   child: Row(
                     children: [
@@ -2936,7 +2936,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'FORMULA',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2946,22 +2946,22 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               'Best 8 of 20',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: const Color(0xFF0F3D2E),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Container(width: 1, height: 26, color: const Color(0xFFE1EFE5)),
+                      Container(width: 1, height: 26, color: const Color(0xFFE5DFD0)),
                       Expanded(
                         child: Column(
                           children: [
                             Text(
                               'MAX INDEX',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2971,22 +2971,22 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               '54.0 Max',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: const Color(0xFF0F3D2E),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Container(width: 1, height: 26, color: const Color(0xFFE1EFE5)),
+                      Container(width: 1, height: 26, color: const Color(0xFFE5DFD0)),
                       Expanded(
                         child: Column(
                           children: [
                             Text(
                               'SAFEGUARDS',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
@@ -2996,10 +2996,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             const SizedBox(height: 3),
                             Text(
                               'Soft/Hard Cap',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF009A60),
+                                color: const Color(0xFF1F6B4F),
                               ),
                             ),
                           ],
@@ -3024,12 +3024,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF009A60)),
+                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF1F6B4F)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Portable Index: Automatically converts into your Course Handicap on any course based on slope rating.',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: const Color(0xFF475569),
                                 height: 1.4,
@@ -3042,12 +3042,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF009A60)),
+                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF1F6B4F)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Net Double Bogey: Disaster holes are capped so one tough hole never skews your verified rating.',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: const Color(0xFF475569),
                                 height: 1.4,
@@ -3068,7 +3068,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(ctx),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF009A60),
+                      backgroundColor: const Color(0xFF1F6B4F),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -3077,7 +3077,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                     child: Text(
                       'Understand, Keep In Play',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -3101,7 +3101,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6F3),
+        color: const Color(0xFFF5F1E6),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
@@ -3110,8 +3110,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         children: [
           CircleAvatar(
             radius: 15,
-            backgroundColor: const Color(0xFF009A60).withOpacity(0.1),
-            child: const Icon(Icons.chat_bubble_outline_rounded, size: 15, color: Color(0xFF009A60)),
+            backgroundColor: const Color(0xFF1F6B4F).withOpacity(0.1),
+            child: const Icon(Icons.chat_bubble_outline_rounded, size: 15, color: Color(0xFF1F6B4F)),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -3120,12 +3120,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
               children: [
                 Text(
                   sender,
-                  style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F172A)),
+                  style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF0F3D2E)),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   preview,
-                  style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF64748B)),
+                  style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF64748B)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -3133,7 +3133,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(time, style: GoogleFonts.dmSans(fontSize: 10, color: const Color(0xFF94A3B8))),
+          Text(time, style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8))),
         ],
       ),
     );
@@ -3187,19 +3187,19 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             : (city.isNotEmpty ? city.toUpperCase() : 'IKOYI GOLF CLUB');
     final handicapValue = formatHandicap(
       _user?['handicap'],
-      fallback: isPro ? '0.0' : '36.0',
+      fallback: isPro ? '0.0' : '54.0',
     );
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFF4F6F3), // Daylight mode clean background (matches web dashboard)
+      backgroundColor: const Color(0xFFF5F1E6), // Daylight mode clean background (matches web dashboard)
       endDrawer: _buildMenuDrawer(),
       bottomNavigationBar: _buildBottomNav(),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: RefreshIndicator(
-            color: const Color(0xFF009A60),
+            color: const Color(0xFF1F6B4F),
             backgroundColor: Colors.white,
             onRefresh: () async {
               await _loadUserData();
@@ -3314,7 +3314,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 child: Center(
                                                   child: Text(
                                                     '${_incomingFriendRequests.length}',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       color: Colors.white,
                                                       fontSize: 9.5,
                                                       fontWeight: FontWeight.w700,
@@ -3386,7 +3386,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                                 borderRadius: BorderRadius.circular(10),
                                                 border: Border.all(
                                                   color: const Color(0xFF0A3D27),
@@ -3396,7 +3396,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               child: Center(
                                                 child: Text(
                                                   '$_unreadMessagesCount',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     color: Colors.white,
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.w700,
@@ -3452,7 +3452,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           gradient: const LinearGradient(
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
-                                            colors: [Color(0xFF009A60), Color(0xFF0A5536)],
+                                            colors: [Color(0xFF1F6B4F), Color(0xFF0A5536)],
                                           ),
                                           boxShadow: [
                                             BoxShadow(
@@ -3472,7 +3472,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                       errorBuilder: (ctx, err, stack) => Center(
                                                         child: Text(
                                                           initials,
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 19,
                                                             fontWeight: FontWeight.w700,
                                                             color: Colors.white,
@@ -3491,11 +3491,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                                 base64Decode(base64Str),
                                                                 fit: BoxFit.cover,
                                                                 errorBuilder: (_, __, ___) => Center(
-                                                                  child: Text(initials, style: GoogleFonts.dmSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
+                                                                  child: Text(initials, style: GoogleFonts.inter(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
                                                                 ),
                                                               );
                                                             } catch (_) {
-                                                              return Center(child: Text(initials, style: GoogleFonts.dmSans(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)));
+                                                              return Center(child: Text(initials, style: GoogleFonts.inter(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)));
                                                             }
                                                           },
                                                         )
@@ -3505,7 +3505,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                           errorBuilder: (ctx, err, stack) => Center(
                                                             child: Text(
                                                               initials,
-                                                              style: GoogleFonts.dmSans(
+                                                              style: GoogleFonts.inter(
                                                                 fontSize: 19,
                                                                 fontWeight: FontWeight.w700,
                                                                 color: Colors.white,
@@ -3517,7 +3517,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               : Center(
                                                   child: Text(
                                                     initials,
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 19,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.white,
@@ -3535,7 +3535,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           width: 18,
                                           height: 18,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF009A60),
+                                            color: const Color(0xFF1F6B4F),
                                             shape: BoxShape.circle,
                                             border: Border.all(
                                               color: Colors.white,
@@ -3556,7 +3556,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   // 2. Sporty Welcome Eyebrow
                                   Text(
                                     'READY TO TEE OFF',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 1.2,
@@ -3590,7 +3590,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               ),
                                               margin: const EdgeInsets.only(right: 6),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFF009A60).withOpacity(0.35),
+                                                color: const Color(0xFF1F6B4F).withOpacity(0.35),
                                                 borderRadius: BorderRadius.circular(6),
                                                 border: Border.all(
                                                   color: const Color(0xFF34D399).withOpacity(0.55),
@@ -3599,7 +3599,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               ),
                                               child: Text(
                                                 'PRO.',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.8,
@@ -3610,7 +3610,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           ],
                                           Text(
                                             firstName,
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 24,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: -0.4,
@@ -3632,7 +3632,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               ScaffoldMessenger.of(context).showSnackBar(
                                                 const SnackBar(
                                                   content: Text('My QR Code & Scanner'),
-                                                  backgroundColor: Color(0xFF009A60),
+                                                  backgroundColor: Color(0xFF1F6B4F),
                                                   behavior: SnackBarBehavior.floating,
                                                 ),
                                               );
@@ -3693,7 +3693,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           locationText,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             color: Colors.white,
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w600,
@@ -3764,7 +3764,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             children: [
                                               const Icon(
                                                 Icons.calendar_month_rounded,
-                                                color: Color(0xFF009A60),
+                                                color: Color(0xFF1F6B4F),
                                                 size: 20,
                                               ),
                                               const SizedBox(width: 7),
@@ -3775,8 +3775,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 children: [
                                                   Text(
                                                     'Book a Pro',
-                                                    style: GoogleFonts.dmSans(
-                                                      color: const Color(0xFF009A60),
+                                                    style: GoogleFonts.inter(
+                                                      color: const Color(0xFF1F6B4F),
                                                       fontSize: 17,
                                                       fontWeight: FontWeight.w700,
                                                       letterSpacing: -0.3,
@@ -3787,7 +3787,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   const SizedBox(height: 1),
                                                   Text(
                                                     'Book the club pro',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3799,7 +3799,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   Text(
                                                     'for golfing sessions',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3873,7 +3873,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             children: [
                                               const Icon(
                                                 Icons.workspace_premium_rounded,
-                                                color: Color(0xFF009A60),
+                                                color: Color(0xFF1F6B4F),
                                                 size: 20,
                                               ),
                                               const SizedBox(width: 7),
@@ -3884,8 +3884,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 children: [
                                                   Text(
                                                     '$handicapValue HCP',
-                                                    style: GoogleFonts.dmSans(
-                                                      color: const Color(0xFF009A60),
+                                                    style: GoogleFonts.inter(
+                                                      color: const Color(0xFF1F6B4F),
                                                       fontSize: 17,
                                                       fontWeight: FontWeight.w700,
                                                       letterSpacing: -0.3,
@@ -3896,7 +3896,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   const SizedBox(height: 1),
                                                   Text(
                                                     'Your verified',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3908,7 +3908,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   ),
                                                   Text(
                                                     'handicap index',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       color: const Color(0xFF64748B),
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w500,
@@ -3947,10 +3947,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           children: [
                             Text(
                               'Friends Activity',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: const Color(0xFF0F3D2E),
                                 letterSpacing: -0.2,
                               ),
                             ),
@@ -3979,10 +3979,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         decoration: BoxDecoration(
                                           color: Colors.white,
                                           shape: BoxShape.circle,
-                                          border: Border.all(color: const Color(0xFF009A60), width: 2),
+                                          border: Border.all(color: const Color(0xFF1F6B4F), width: 2),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF009A60).withOpacity(0.12),
+                                              color: const Color(0xFF1F6B4F).withOpacity(0.12),
                                               blurRadius: 8,
                                               offset: const Offset(0, 2),
                                             ),
@@ -3993,10 +3993,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                           children: [
                                             Text(
                                               'OPEN',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 7.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                                 letterSpacing: 0.5,
                                                 height: 1,
                                               ),
@@ -4004,10 +4004,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               'CLUB',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 8,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                                 letterSpacing: 0.5,
                                                 height: 1,
                                               ),
@@ -4015,10 +4015,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                             const SizedBox(height: 1),
                                             Text(
                                               'GOLF',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 6.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60).withOpacity(0.85),
+                                                color: const Color(0xFF1F6B4F).withOpacity(0.85),
                                                 letterSpacing: 0.8,
                                                 height: 1,
                                               ),
@@ -4029,10 +4029,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       const SizedBox(height: 6),
                                       Text(
                                         'Invite',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF009A60),
+                                          color: const Color(0xFF1F6B4F),
                                         ),
                                       ),
                                     ],
@@ -4069,13 +4069,13 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   gradient: const LinearGradient(
                                                     begin: Alignment.topCenter,
                                                     end: Alignment.bottomCenter,
-                                                    colors: [Color(0xFF009A60), Color(0xFF0A5536)],
+                                                    colors: [Color(0xFF1F6B4F), Color(0xFF0A5536)],
                                                   ),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(color: Colors.white, width: 2),
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: const Color(0xFF009A60).withOpacity(0.18),
+                                                      color: const Color(0xFF1F6B4F).withOpacity(0.18),
                                                       blurRadius: 8,
                                                       offset: const Offset(0, 2),
                                                     ),
@@ -4084,7 +4084,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 alignment: Alignment.center,
                                                 child: Text(
                                                   f['initials'] as String,
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.w700,
                                                     color: Colors.white,
@@ -4098,7 +4098,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                   width: 10,
                                                   height: 10,
                                                   decoration: BoxDecoration(
-                                                    color: const Color(0xFF009A60),
+                                                    color: const Color(0xFF1F6B4F),
                                                     shape: BoxShape.circle,
                                                     border: Border.all(color: Colors.white, width: 2),
                                                   ),
@@ -4114,7 +4114,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w500,
                                                 color: const Color(0xFF334155),
@@ -4140,7 +4140,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEAF7EE),
+                                color: const Color(0xFFF5F1E6),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Column(
@@ -4154,12 +4154,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         shape: BoxShape.circle,
-                                        border: Border.all(color: const Color(0xFF009A60), width: 1.5),
+                                        border: Border.all(color: const Color(0xFF1F6B4F), width: 1.5),
                                       ),
                                       child: const Center(
                                         child: Icon(
                                           Icons.group_outlined,
-                                          color: Color(0xFF009A60),
+                                          color: Color(0xFF1F6B4F),
                                           size: 20,
                                         ),
                                       ),
@@ -4172,17 +4172,17 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         children: [
                                           Text(
                                             'No Friends Playing Yet',
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF0F172A),
+                                              color: const Color(0xFF0F3D2E),
                                               letterSpacing: -0.2,
                                             ),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
                                             "Add fellow golfers to see when they're playing.",
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w400,
                                               color: const Color(0xFF64748B),
@@ -4200,11 +4200,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.symmetric(vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF009A60),
+                                      color: const Color(0xFF1F6B4F),
                                       borderRadius: BorderRadius.circular(12),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF009A60).withOpacity(0.2),
+                                          color: const Color(0xFF1F6B4F).withOpacity(0.2),
                                           blurRadius: 4,
                                           offset: const Offset(0, 2),
                                         ),
@@ -4213,7 +4213,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     alignment: Alignment.center,
                                     child: Text(
                                       '+ Add Friends',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -4258,23 +4258,23 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                   children: [
                                     Text(
                                       'OPENCLUBOS',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                         borderRadius: BorderRadius.circular(5),
                                       ),
                                       child: Text(
                                         'SYSTEM',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 7.5,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: 0.8,
@@ -4287,17 +4287,17 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 5),
                                 Text(
                                   'Host. Score. Win.',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: const Color(0xFF0F3D2E),
                                     letterSpacing: -0.3,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Full Tournament OS',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFFF97316),
@@ -4310,7 +4310,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text('Accessing OpenClub Full Tournament OS'),
-                                        backgroundColor: Color(0xFF009A60),
+                                        backgroundColor: Color(0xFF1F6B4F),
                                       ),
                                     );
                                   },
@@ -4318,7 +4318,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     height: 32,
                                     padding: const EdgeInsets.symmetric(horizontal: 14),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF064E3B),
+                                      color: const Color(0xFF0F3D2E),
                                       borderRadius: BorderRadius.circular(10),
                                       boxShadow: [
                                         BoxShadow(
@@ -4331,7 +4331,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     alignment: Alignment.center,
                                     child: Text(
                                       'EXPLORE',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
@@ -4365,7 +4365,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       width: 8,
                                       height: 8,
                                       decoration: const BoxDecoration(
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFF1F6B4F),
                                         shape: BoxShape.circle,
                                       ),
                                     ),
@@ -4374,7 +4374,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       child: Container(
                                         height: 8,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF009A60).withOpacity(0.30),
+                                          color: const Color(0xFF1F6B4F).withOpacity(0.30),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                       ),
@@ -4465,10 +4465,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     sectionTitle,
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 18,
+                                    style: GoogleFonts.fraunces(
+                                      fontSize: 20,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                       letterSpacing: -0.2,
                                     ),
                                   ),
@@ -4478,16 +4478,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
                                           content: Text('Viewing All Scheduled Tournaments'),
-                                          backgroundColor: Color(0xFF009A60),
+                                          backgroundColor: Color(0xFF1F6B4F),
                                         ),
                                       );
                                     },
                                     child: Text(
                                       'View More',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                       ),
                                     ),
                                   ),
@@ -4527,20 +4527,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFF073824),
-                              Color(0xFF052417),
-                              Color(0xFF02180F),
-                            ],
-                          ),
+                          color: const Color(0xFF0F3D2E),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFF0D3826)),
+                          border: Border.all(color: Colors.white.withOpacity(0.15)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.18),
+                              color: const Color(0xFF0F3D2E).withOpacity(0.18),
                               blurRadius: 24,
                               offset: const Offset(0, 8),
                             ),
@@ -4564,10 +4556,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     // Title & Description
                                     Text(
                                       'Handicap',
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 19,
+                                      style: GoogleFonts.fraunces(
+                                        fontSize: 21,
                                         fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                                        color: const Color(0xFFFFFDF7),
                                         letterSpacing: -0.3,
                                         height: 1.2,
                                       ),
@@ -4575,41 +4567,41 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Track your performance trends and official handicap adjustments in real-time.',
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 12.5,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w400,
-                                        color: const Color(0xFF8FAEA2),
-                                        height: 1.38,
+                                        color: Colors.white.withOpacity(0.75),
+                                        height: 1.45,
                                       ),
                                     ),
-                                    const SizedBox(height: 12),
+                                    const SizedBox(height: 14),
 
-                                    // Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button
+                                    // Bottom Action Row: VIEW ANALYTICS + Faint White Circular Arrow Button
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'VIEW ANALYTICS',
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 10.5,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            letterSpacing: 1.3,
-                                            color: const Color(0xFF00C853),
+                                            letterSpacing: 1.4,
+                                            color: const Color(0xFF22C55E),
                                           ),
                                         ),
                                         Container(
-                                          width: 32,
-                                          height: 32,
+                                          width: 36,
+                                          height: 36,
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF093321),
+                                            color: Colors.white.withOpacity(0.10),
                                             shape: BoxShape.circle,
-                                            border: Border.all(color: const Color(0xFF124B33)),
+                                            border: Border.all(color: Colors.white.withOpacity(0.25)),
                                           ),
                                           child: const Center(
                                             child: Icon(
                                               Icons.arrow_forward_rounded,
-                                              color: Color(0xFF8FAEA2),
-                                              size: 15,
+                                              color: Colors.white,
+                                              size: 16,
                                             ),
                                           ),
                                         ),
@@ -4648,10 +4640,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             children: [
               Text(
                 'Rounds (${_recentRounds.length})',
-                style: GoogleFonts.dmSans(
+                style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: const Color(0xFF0F3D2E),
                   letterSpacing: -0.2,
                 ),
               ),
@@ -4660,16 +4652,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Viewing All Round Scorecards'),
-                      backgroundColor: Color(0xFF009A60),
+                      backgroundColor: Color(0xFF1F6B4F),
                     ),
                   );
                 },
                 child: Text(
                   'View History',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF009A60),
+                    color: const Color(0xFF1F6B4F),
                   ),
                 ),
               ),
@@ -4696,7 +4688,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 // Dashed Badge with count
                 CustomPaint(
                   painter: DashedBorderPainter(
-                    color: const Color(0xFF009A60),
+                    color: const Color(0xFF1F6B4F),
                     borderRadius: 16.0,
                     strokeWidth: 2.0,
                     dashWidth: 4.5,
@@ -4712,10 +4704,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                     child: Text(
                       '${_recentRounds.length}',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF009A60),
+                        color: const Color(0xFF1F6B4F),
                       ),
                     ),
                   ),
@@ -4729,7 +4721,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     children: [
                       Text(
                         'Upcoming Rounds',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -4740,7 +4732,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                         _recentRounds.isNotEmpty
                             ? '${_recentRounds.length} Completed Rounds Logged'
                             : 'No rounds scheduled yet',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: Colors.white54,
                         ),
@@ -4755,7 +4747,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Schedule a new tournament or practice round'),
-                        backgroundColor: Color(0xFF009A60),
+                        backgroundColor: Color(0xFF1F6B4F),
                       ),
                     );
                   },
@@ -4763,11 +4755,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF009A60),
+                      color: const Color(0xFF1F6B4F),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF009A60).withOpacity(0.3),
+                          color: const Color(0xFF1F6B4F).withOpacity(0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -4792,7 +4784,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('${round['clubName'] ?? 'Golf Round'} • Net Score ${round['netScore'] ?? 72}'),
-                    backgroundColor: const Color(0xFF009A60),
+                    backgroundColor: const Color(0xFF1F6B4F),
                   ),
                 );
               },
@@ -4827,28 +4819,28 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               width: 56,
                               height: 56,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEAF7EE),
+                                color: const Color(0xFFC9F26B),
                                 borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: const Color(0xFFC6F0DB)),
+                                border: Border.all(color: const Color(0xFFE5DFD0)),
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
                                     round['month'] ?? 'OCT',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF009A60),
+                                      color: const Color(0xFF1F6B4F),
                                       letterSpacing: 0.5,
                                     ),
                                   ),
                                   Text(
                                     round['day'] ?? '12',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF009A60),
+                                      color: const Color(0xFF1F6B4F),
                                       height: 1.05,
                                     ),
                                   ),
@@ -4864,10 +4856,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     round['clubName'] ?? 'Ikoyi Club 1938',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -4875,7 +4867,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     children: [
                                       Text(
                                         '${round['holes'] ?? 18} Holes',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 12.5,
                                           color: const Color(0xFF94A3B8),
                                         ),
@@ -4888,10 +4880,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       const SizedBox(width: 6),
                                       Text(
                                         round['status'] ?? 'COMPLETED',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF009A60),
+                                          color: const Color(0xFF1F6B4F),
                                           letterSpacing: 0.3,
                                         ),
                                       ),
@@ -4907,10 +4899,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               children: [
                                 Text(
                                   '${round['netScore'] ?? 72}',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: const Color(0xFF0F3D2E),
                                     letterSpacing: -0.5,
                                     height: 1.0,
                                   ),
@@ -4918,7 +4910,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   'NET SCORE',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF94A3B8),
@@ -4947,8 +4939,53 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         ? rawUserClub.trim()
         : (_user?['homeClub']?.toString() ?? 'Ikoyi Club 1938');
 
-    final userCity = (_user?['city']?.toString() ?? 'Lagos').trim();
-    final userState = (_user?['state']?.toString() ?? 'Lagos').trim();
+    final userCity = (_user?['city']?.toString() ?? '').trim();
+    final userState = (_user?['state']?.toString() ?? '').trim();
+    final rawUserCountry = (_user?['country'] ??
+            (_user?['club'] is Map ? _user?['club']['country'] : null) ??
+            '')
+        .toString()
+        .trim();
+
+    String normalizeCountry(String raw) {
+      final v = raw.trim().toLowerCase();
+      if (v.isEmpty) return '';
+      if (v == 'ng' || v.contains('nigeria')) return 'NG';
+      if (v == 'za' || v.contains('south africa')) return 'ZA';
+      if (v == 'ke' || v.contains('kenya')) return 'KE';
+      if (v == 'gh' || v.contains('ghana')) return 'GH';
+      if (v == 'eg' || v.contains('egypt')) return 'EG';
+      if (v == 'ma' || v.contains('morocco')) return 'MA';
+      if (v == 'mu' || v.contains('mauritius')) return 'MU';
+      if (v == 'zw' || v.contains('zimbabwe')) return 'ZW';
+      if (v == 'zm' || v.contains('zambia')) return 'ZM';
+      if (v == 'ug' || v.contains('uganda')) return 'UG';
+      if (v == 'rw' || v.contains('rwanda')) return 'RW';
+      if (v == 'tz' || v.contains('tanzania')) return 'TZ';
+      if (v == 'na' || v.contains('namibia')) return 'NA';
+      if (v == 'bw' || v.contains('botswana')) return 'BW';
+      if (v == 'us' || v == 'usa' || v.contains('united states')) return 'US';
+      if (v == 'gb' || v == 'uk' || v.contains('united kingdom')) return 'GB';
+      return v.toUpperCase();
+    }
+
+    String inferUserCountry() {
+      final direct = normalizeCountry(rawUserCountry);
+      if (direct.isNotEmpty) return direct;
+      final locHint = '$userCity $userState $userClub'.toLowerCase();
+      if (RegExp(r'lagos|abuja|fct|ikoyi|ikeja|calabar|kaduna|owerri|ibadan|port harcourt|rivers|imo|cross river|nigeria').hasMatch(locHint)) {
+        return 'NG';
+      }
+      if (RegExp(r'johannesburg|cape town|durban|pretoria|gauteng|western cape|kwazulu|fancourt|leopard creek|steenberg|arabella|glendower|pearl valley|south africa').hasMatch(locHint)) {
+        return 'ZA';
+      }
+      if (RegExp(r'nairobi|kilifi|mombasa|muthaiga|vipingo|kenya').hasMatch(locHint)) return 'KE';
+      if (RegExp(r'accra|kumasi|achimota|ghana').hasMatch(locHint)) return 'GH';
+      if (RegExp(r'cairo|katameya|egypt').hasMatch(locHint)) return 'EG';
+      return '';
+    }
+
+    final userCountry = inferUserCountry();
 
     String cleanClubTitle(String club) {
       var c = club.trim();
@@ -4966,13 +5003,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     final u = userClub.toLowerCase();
     final uShort = u
         .replaceAll('golf club', '')
+        .replaceAll('golf course', '')
         .replaceAll('golf', '')
         .replaceAll('club', '')
+        .replaceAll('course', '')
         .replaceAll('1938', '')
         .trim();
 
     bool matchesClub(dynamic t) {
-      if (t is! Map) return false;
+      if (t is! Map || u.isEmpty) return false;
       final orgClub = (t['club']?['name'] ?? t['organizerClub'] ?? '').toString().toLowerCase();
       final courseName = (t['course']?['name'] ?? t['courseName'] ?? '').toString().toLowerCase();
       final venue = (t['venue'] ?? t['location'] ?? '').toString().toLowerCase();
@@ -4987,21 +5026,48 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     }
 
     bool matchesCity(dynamic t) {
-      if (t is! Map) return false;
-      final targetCity = RegExp(r'eti[\s-]?osa', caseSensitive: false).hasMatch(userCity) || userCity.isEmpty
+      if (t is! Map || userCity.isEmpty) return false;
+      final targetCity = RegExp(r'eti[\s-]?osa', caseSensitive: false).hasMatch(userCity)
           ? 'lagos'
           : userCity.toLowerCase();
+      final courseCity = (t['course']?['city'] ?? '').toString().toLowerCase();
       final orgCity = (t['club']?['city'] ?? t['organizerCity'] ?? t['city'] ?? '').toString().toLowerCase();
-      final venue = (t['venue'] ?? t['location'] ?? '').toString().toLowerCase();
-      return orgCity.contains(targetCity) || venue.contains(targetCity);
+      final location = (t['location'] ?? '').toString().toLowerCase();
+      return courseCity.contains(targetCity) || orgCity.contains(targetCity) || location.contains(targetCity);
     }
 
     bool matchesState(dynamic t) {
-      if (t is! Map) return false;
-      final targetState = userState.isNotEmpty ? userState.toLowerCase() : 'lagos';
-      final orgCity = (t['club']?['city'] ?? t['organizerCity'] ?? t['city'] ?? '').toString().toLowerCase();
+      if (t is! Map || userState.isEmpty) return false;
+      final targetState = userState.toLowerCase();
+      final courseState = (t['course']?['state'] ?? '').toString().toLowerCase();
       final orgState = (t['club']?['state'] ?? t['organizerState'] ?? t['state'] ?? '').toString().toLowerCase();
-      return orgState.contains(targetState) || orgCity.contains(targetState) || orgCity.contains('lagos');
+      final orgCity = (t['course']?['city'] ?? t['club']?['city'] ?? t['organizerCity'] ?? '').toString().toLowerCase();
+      final location = (t['location'] ?? '').toString().toLowerCase();
+      return courseState.contains(targetState) ||
+          orgState.contains(targetState) ||
+          orgCity.contains(targetState) ||
+          location.contains(targetState);
+    }
+
+    bool matchesCountry(dynamic t) {
+      if (t is! Map) return false;
+      if (userCountry.isEmpty) return false;
+      final courseCountry = normalizeCountry((t['course']?['country'] ?? '').toString());
+      final venueCountry = normalizeCountry((t['venue'] ?? '').toString());
+      final explicitCountry = normalizeCountry((t['country'] ?? '').toString());
+      final resolved = courseCountry.isNotEmpty
+          ? courseCountry
+          : (explicitCountry.isNotEmpty ? explicitCountry : venueCountry);
+      if (resolved.isNotEmpty) {
+        return resolved == userCountry;
+      }
+      final fallbackText = '${t['location'] ?? ''} ${t['organizerCity'] ?? ''}'.toLowerCase();
+      if (userCountry == 'NG' && fallbackText.contains('nigeria')) return true;
+      if (userCountry == 'ZA' && fallbackText.contains('south africa')) return true;
+      if (userCountry == 'KE' && fallbackText.contains('kenya')) return true;
+      if (userCountry == 'GH' && fallbackText.contains('ghana')) return true;
+      if (userCountry == 'EG' && fallbackText.contains('egypt')) return true;
+      return false;
     }
 
     bool isUpcoming(dynamic t) {
@@ -5076,17 +5142,18 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       return 9999999999999;
     }
 
-    // 1. Strictly upcoming tournaments, sorted in ascending order of upcoming date (e.g. Oct before Nov)
-    final upcomingTournaments = _tournaments.where(isUpcoming).toList();
-    upcomingTournaments.sort((a, b) => getTimestamp(a).compareTo(getTimestamp(b)));
+    // 1. Strictly upcoming tournaments within the player's country, sorted in ascending chronological order.
+    // If none exist in the player's country, return an empty list so nothing is displayed.
+    final countryUpcoming = _tournaments.where(isUpcoming).where(matchesCountry).toList();
+    countryUpcoming.sort((a, b) => getTimestamp(a).compareTo(getTimestamp(b)));
 
-    // Precedence evaluation: Home Club -> City -> State -> Platform-wide,
-    // backfilling so players see at least 3 upcoming tournaments whenever available.
+    // Precedence evaluation strictly within the player's country:
+    // Home Club -> City -> State/Province -> Country
     final tieredLists = [
-      upcomingTournaments.where(matchesClub).toList(),
-      upcomingTournaments.where(matchesCity).toList(),
-      upcomingTournaments.where(matchesState).toList(),
-      upcomingTournaments,
+      countryUpcoming.where(matchesClub).toList(),
+      countryUpcoming.where(matchesCity).toList(),
+      countryUpcoming.where(matchesState).toList(),
+      countryUpcoming,
     ];
     final seenIds = <String>{};
     final combined = <dynamic>[];
@@ -5167,7 +5234,64 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         handicapEligibility = 'All HCP';
       }
 
-      final clubLogo = (t['club'] is Map ? (t['club']['logo'] ?? t['club']['coverImage']) : null) ?? t['clubLogo'] ?? (t['course'] is Map ? t['course']['logo'] : null);
+      final clubLogo = (t['course'] is Map ? t['course']['coverImage'] : null) ??
+          (t['club'] is Map ? (t['club']['logo'] ?? t['club']['coverImage']) : null) ??
+          t['clubLogo'] ??
+          (t['course'] is Map ? t['course']['logo'] : null);
+
+      // Compact fee label (e.g. FREE, ₦100k, ₦47.9k)
+      final rawFeeNum = num.tryParse((t['entryFee'] ?? t['rawFee'] ?? 0).toString()) ?? 0;
+      final currencyCode = (t['currency'] ?? 'NGN').toString().toUpperCase();
+      final currencySymbol = currencyCode == 'USD'
+          ? '\$'
+          : currencyCode == 'GBP'
+              ? '£'
+              : currencyCode == 'EUR'
+                  ? '€'
+                  : currencyCode == 'ZAR'
+                      ? 'R'
+                      : currencyCode == 'GHS'
+                          ? 'GH₵'
+                          : currencyCode == 'KES'
+                              ? 'KSh'
+                              : '₦';
+      String compactFeeLabel;
+      if (rawFeeNum <= 0) {
+        compactFeeLabel = 'FREE';
+      } else if (rawFeeNum >= 1000000) {
+        final m = rawFeeNum / 1000000;
+        compactFeeLabel = '$currencySymbol${m.toStringAsFixed(m % 1 == 0 ? 0 : 1)}m';
+      } else if (rawFeeNum >= 1000) {
+        final k = rawFeeNum / 1000;
+        compactFeeLabel = '$currencySymbol${k.toStringAsFixed(k % 1 == 0 ? 0 : 1)}k';
+      } else {
+        compactFeeLabel = '$currencySymbol${rawFeeNum.toInt()}';
+      }
+
+      // Divisions list
+      final List<String> divisionsList = [];
+      if (t['divisions'] is List) {
+        for (final d in (t['divisions'] as List)) {
+          final s = d.toString().trim();
+          if (s.isNotEmpty) divisionsList.add(s == 'PRO Tour' ? 'Professional' : s);
+        }
+      } else if (t['divisions'] is String && (t['divisions'] as String).trim().isNotEmpty) {
+        for (final s in (t['divisions'] as String).split(RegExp(r'\s*[&,]\s*'))) {
+          if (s.trim().isNotEmpty && s.trim() != 'Championship') {
+            divisionsList.add(s.trim() == 'PRO Tour' ? 'Professional' : s.trim());
+          }
+        }
+      }
+
+      Color divisionColor(String div) {
+        final d = div.toLowerCase();
+        if (d.contains('pro')) return const Color(0xFF0F3D2E);
+        if (d.contains('amateur')) return const Color(0xFF1F6B4F);
+        if (d.contains('senior')) return const Color(0xFF2563EB);
+        if (d.contains('veteran')) return const Color(0xFFB45309);
+        if (d.contains('junior')) return const Color(0xFF6D28D9);
+        return const Color(0xFF0F3D2E);
+      }
 
       String dayText = presets[i % presets.length]['day']!;
       String monthText = presets[i % presets.length]['month']!;
@@ -5184,54 +5308,55 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       cards.add(
         GestureDetector(
           onTap: () {
-            Navigator.pushNamed(context, '/tournaments/details', arguments: tourn);
+            Navigator.pushNamed(context, '/tournaments/details', arguments: t);
           },
           child: Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: const Color(0xFFFFFDF7),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
+                  color: const Color(0xFF0F3D2E).withOpacity(0.06),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Date Badge
+                // Date Badge (warm stone-cream rounded square)
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 60,
+                  height: 68,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    color: const Color(0xFFEFECE1),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         dayText,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF009A60),
+                        style: GoogleFonts.fraunces(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F3D2E),
                           height: 1.0,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 5),
                       Text(
                         monthText,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF009A60),
-                          letterSpacing: 0.8,
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1F6B4F),
+                          letterSpacing: 1.2,
                           height: 1.0,
                         ),
                       ),
@@ -5240,36 +5365,57 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 ),
                 const SizedBox(width: 14),
 
-                // Title & Venue
+                // Right content spanning full width so Amount stays at the extreme right
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                          letterSpacing: -0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      // Row 1: Title + Amount pushed to extreme right
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: GoogleFonts.fraunces(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F3D2E),
+                                height: 1.15,
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            compactFeeLabel,
+                            style: GoogleFonts.fraunces(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF1F6B4F),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
+
+                      // Row 2: Golf Club Logo + Venue · HCP + Circular Chevron at extreme right
                       Row(
                         children: [
-                          // Circular Golf Club Logo without green bg box (replaces MapPin)
                           if (clubLogo != null &&
                               clubLogo.toString().trim().isNotEmpty &&
                               (clubLogo.toString().startsWith('http') || clubLogo.toString().startsWith('data:image')))
                             Container(
-                              width: 16,
-                              height: 16,
+                              width: 18,
+                              height: 18,
                               margin: const EdgeInsets.only(right: 6),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Colors.transparent,
+                                color: Colors.white,
+                                border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: clubLogo.toString().startsWith('data:image')
@@ -5277,28 +5423,28 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       base64Decode(clubLogo.toString().split(',').last),
                                       fit: BoxFit.contain,
                                       errorBuilder: (_, __, ___) => const Icon(
-                                        Icons.sports_golf,
+                                        Icons.flag_rounded,
                                         size: 13,
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFFF59E0B),
                                       ),
                                     )
                                   : Image.network(
                                       clubLogo.toString(),
                                       fit: BoxFit.contain,
                                       errorBuilder: (_, __, ___) => const Icon(
-                                        Icons.sports_golf,
+                                        Icons.flag_rounded,
                                         size: 13,
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFFF59E0B),
                                       ),
                                     ),
                             )
                           else
                             const Padding(
-                              padding: EdgeInsets.only(right: 4),
+                              padding: EdgeInsets.only(right: 6),
                               child: Icon(
-                                Icons.sports_golf,
-                                size: 13,
-                                color: Color(0xFF009A60),
+                                Icons.flag_rounded,
+                                size: 14,
+                                color: Color(0xFFF59E0B),
                               ),
                             ),
                           Expanded(
@@ -5309,46 +5455,98 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     venue,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: const Color(0xFF64748B),
+                                      fontWeight: FontWeight.w400,
+                                      color: const Color(0xFF0F3D2E).withOpacity(0.65),
                                     ),
                                   ),
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 6),
                                   child: Text(
-                                    '|',
-                                    style: GoogleFonts.dmSans(
+                                    '·',
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w400,
-                                      color: const Color(0xFFCBD5E1),
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F3D2E).withOpacity(0.35),
                                     ),
                                   ),
                                 ),
                                 Text(
                                   handicapEligibility,
-                                  style: GoogleFonts.dmSans(
-                                    color: const Color(0xFF009A60),
+                                  style: GoogleFonts.inter(
+                                    color: const Color(0xFF0F3D2E).withOpacity(0.7),
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFECE1),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
+                            ),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: const Color(0xFF0F3D2E).withOpacity(0.65),
+                            ),
+                          ),
                         ],
                       ),
+
+                      // Row 3: Solid Division Pills
+                      if (divisionsList.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            ...divisionsList.take(2).map(
+                                  (div) => Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: divisionColor(div),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      div,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            if (divisionsList.length > 2)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF334155),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '+${divisionsList.length - 2}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
-                ),
-
-                // Right Chevron
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: Color(0xFFCBD5E1),
                 ),
               ],
             ),
@@ -5371,14 +5569,14 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         const SizedBox(width: 6),
         Text(
           '$label: ',
-          style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF94A3B8)),
+          style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
         ),
         Text(
           value,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF0F172A),
+            color: const Color(0xFF0F3D2E),
           ),
         ),
       ],
@@ -5475,7 +5673,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (ctx, err, stack) => Container(
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF0F3D2E),
                       child: const Center(
                         child: Icon(Icons.image_not_supported_outlined, color: Colors.white24, size: 36),
                       ),
@@ -5485,7 +5683,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (ctx, err, stack) => Container(
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF0F3D2E),
                       child: const Center(
                         child: Icon(Icons.sports_golf, color: Colors.white24, size: 36),
                       ),
@@ -5545,10 +5743,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     ),
                                     child: Text(
                                       gender.toUpperCase(),
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F3D2E),
                                         letterSpacing: 0.6,
                                       ),
                                     ),
@@ -5556,13 +5754,13 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF009A60).withOpacity(0.35),
+                                    color: const Color(0xFF1F6B4F).withOpacity(0.35),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: const Color(0xFF009A60).withOpacity(0.50)),
+                                    border: Border.all(color: const Color(0xFF1F6B4F).withOpacity(0.50)),
                                   ),
                                   child: Text(
                                     divisions.toUpperCase(),
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 9,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF6EE7B7),
@@ -5585,7 +5783,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       titleLines['line1']!,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: isTablet ? 17 : 15,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -5598,7 +5796,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         titleLines['line2']!,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: isTablet ? 17 : 15,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
@@ -5710,11 +5908,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           child: Container(
                             height: 38,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF009A60),
+                              color: const Color(0xFF1F6B4F),
                               borderRadius: BorderRadius.circular(12),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF009A60).withOpacity(0.35),
+                                  color: const Color(0xFF1F6B4F).withOpacity(0.35),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -5726,7 +5924,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               children: [
                                 Text(
                                   'Register Now',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
@@ -5754,7 +5952,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               SnackBar(
                                 content: Text('$title link copied to clipboard!'),
                                 duration: const Duration(seconds: 2),
-                                backgroundColor: const Color(0xFF009A60),
+                                backgroundColor: const Color(0xFF1F6B4F),
                               ),
                             );
                           },
@@ -5775,14 +5973,14 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.share_rounded, color: Color(0xFF009A60), size: 14),
+                                const Icon(Icons.share_rounded, color: Color(0xFF1F6B4F), size: 14),
                                 const SizedBox(width: 4),
                                 Text(
                                   'Share',
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF0F172A),
+                                    color: const Color(0xFF0F3D2E),
                                   ),
                                 ),
                               ],
@@ -5818,10 +6016,10 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: const Color(0xFF009A60),
+                    backgroundColor: const Color(0xFF1F6B4F),
                     child: Text(
                       '${firstName.isNotEmpty ? firstName[0] : 'S'}${lastName.isNotEmpty ? lastName[0] : 'O'}'.toUpperCase(),
-                      style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -5831,15 +6029,15 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       children: [
                         Text(
                           '$firstName $lastName'.trim(),
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                         Text(
                           email,
-                          style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF64748B)),
+                          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -5853,33 +6051,33 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
 
             // Navigation Items
             ListTile(
-              leading: const Icon(Icons.person_outline_rounded, color: Color(0xFF009A60), size: 22),
-              title: Text('My Competitor Profile', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.person_outline_rounded, color: Color(0xFF1F6B4F), size: 22),
+              title: Text('My Competitor Profile', style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF0F3D2E), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
-              leading: const Icon(Icons.shield_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('Verified Handicap Index', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.shield_outlined, color: Color(0xFF1F6B4F), size: 22),
+              title: Text('Verified Handicap Index', style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF0F3D2E), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
-              leading: const Icon(Icons.golf_course_rounded, color: Color(0xFF009A60), size: 22),
-              title: Text('Home Club Directory', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.golf_course_rounded, color: Color(0xFF1F6B4F), size: 22),
+              title: Text('Home Club Directory', style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF0F3D2E), fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
-              leading: const Icon(Icons.calendar_month_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('My Pro Bookings', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.calendar_month_outlined, color: Color(0xFF1F6B4F), size: 22),
+              title: Text('My Pro Bookings', style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF0F3D2E), fontWeight: FontWeight.w600)),
               trailing: _proBookings.isNotEmpty
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF7EE),
+                        color: const Color(0xFFF5F1E6),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '${_proBookings.length} Active',
-                        style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF009A60)),
+                        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF1F6B4F)),
                       ),
                     )
                   : null,
@@ -5889,8 +6087,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings_outlined, color: Color(0xFF009A60), size: 22),
-              title: Text('Settings & Preferences', style: GoogleFonts.dmSans(fontSize: 15, color: const Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.settings_outlined, color: Color(0xFF1F6B4F), size: 22),
+              title: Text('Settings & Preferences', style: GoogleFonts.inter(fontSize: 15, color: const Color(0xFF0F3D2E), fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
                 _showSettingsModal();
@@ -5903,7 +6101,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
             // Sign Out
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: Colors.roseAccent, size: 22),
-              title: Text('Sign Out', style: GoogleFonts.dmSans(color: Colors.roseAccent, fontSize: 14.5, fontWeight: FontWeight.w700)),
+              title: Text('Sign Out', style: GoogleFonts.inter(color: Colors.roseAccent, fontSize: 14.5, fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(context);
                 _handleLogout();
@@ -6061,7 +6259,7 @@ extension on _CompetitorHomeScreenState {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Ready to tee off. Starting Live Golf Round...'),
-                  backgroundColor: Color(0xFF009A60),
+                  backgroundColor: Color(0xFF1F6B4F),
                   duration: Duration(seconds: 2),
                 ),
               );
@@ -6077,7 +6275,7 @@ extension on _CompetitorHomeScreenState {
                     shape: BoxShape.circle,
                     color: const Color(0xFF004D3F),
                     border: Border.all(
-                      color: const Color(0xFFF4F6F3),
+                      color: const Color(0xFFF5F1E6),
                       width: 4.0,
                     ),
                     boxShadow: [
@@ -6099,10 +6297,10 @@ extension on _CompetitorHomeScreenState {
                 const SizedBox(height: 2),
                 Text(
                   'PLAY GOLF',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: isActive ? const Color(0xFF009A60) : const Color(0xFF717171),
+                    color: isActive ? const Color(0xFF1F6B4F) : const Color(0xFF717171),
                     letterSpacing: -0.2,
                   ),
                   maxLines: 1,
@@ -6123,7 +6321,7 @@ extension on _CompetitorHomeScreenState {
     bool hasNotification = false,
   }) {
     final isActive = _activeNavTab == id;
-    const activeColor = Color(0xFF009A60);
+    const activeColor = Color(0xFF1F6B4F);
     const inactiveColor = Color(0xFF717171);
 
     return Expanded(
@@ -6141,7 +6339,7 @@ extension on _CompetitorHomeScreenState {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Active Club Challenges & Skins Leaderboards'),
-                backgroundColor: Color(0xFF009A60),
+                backgroundColor: Color(0xFF1F6B4F),
                 duration: Duration(seconds: 2),
               ),
             );
@@ -6149,7 +6347,7 @@ extension on _CompetitorHomeScreenState {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Member Exclusive Equipment & Tee Time Deals'),
-                backgroundColor: Color(0xFF009A60),
+                backgroundColor: Color(0xFF1F6B4F),
                 duration: Duration(seconds: 2),
               ),
             );
@@ -6196,7 +6394,7 @@ extension on _CompetitorHomeScreenState {
             const SizedBox(height: 3),
             Text(
               label,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.inter(
                 fontSize: 10,
                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                 color: isActive ? activeColor : inactiveColor,
@@ -6252,7 +6450,7 @@ class _BlinkingLiveBadgeState extends State<_BlinkingLiveBadge> with SingleTicke
         ),
         child: Text(
           'LIVE',
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 9,
             fontWeight: FontWeight.w700,
             color: Colors.white,
@@ -6269,7 +6467,7 @@ class _BookAProPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final arcPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.14)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.14)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1;
 
@@ -6281,11 +6479,11 @@ class _BookAProPatternPainter extends CustomPainter {
     // Target concentric impact arcs
     final center = Offset(size.width * 0.88, size.height * 0.28);
     final circlePaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.12)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.12)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     canvas.drawCircle(center, 14, circlePaint);
-    circlePaint.color = const Color(0xFF009A60).withOpacity(0.07);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.07);
     canvas.drawCircle(center, 26, circlePaint);
   }
 
@@ -6298,7 +6496,7 @@ class _HcpPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final slopePaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.14)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.14)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -6310,14 +6508,14 @@ class _HcpPatternPainter extends CustomPainter {
     canvas.drawPath(path, slopePaint);
 
     final dotPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.18)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.18)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(size.width * 0.35, size.height * 0.58), 2.5, dotPaint);
     canvas.drawCircle(Offset(size.width * 0.65, size.height * 0.38), 3.0, dotPaint);
 
     // Subtle diamond marks
     final diamondPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.08)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7;
     for (double x = 10; x < size.width; x += 32) {
@@ -6340,7 +6538,7 @@ class _ScorecardPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final linePaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.08)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
 
@@ -6350,7 +6548,7 @@ class _ScorecardPatternPainter extends CustomPainter {
     // Flagstick pin watermark behind net score
     final pinX = size.width - 32;
     final pinPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.12)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.12)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawLine(Offset(pinX, 10), Offset(pinX, size.height - 12), pinPaint);
@@ -6361,7 +6559,7 @@ class _ScorecardPatternPainter extends CustomPainter {
       ..lineTo(pinX, 24)
       ..close();
     final flagFill = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.10)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.10)
       ..style = PaintingStyle.fill;
     canvas.drawPath(flagPath, flagFill);
   }

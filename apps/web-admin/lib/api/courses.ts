@@ -2,10 +2,14 @@ import { getAuthToken, handleAuthFailure } from './auth';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
+export type TeeDivisionTier = "PRO" | "AMATEUR" | "SENIOR" | "JUNIOR";
+
 export interface TeeBox {
   id?: string;
   name: string;
   color: string;
+  gender?: "Men" | "Women" | "Mixed";
+  division?: TeeDivisionTier;
   yardage: number;
   rating?: number;
   slope?: number;

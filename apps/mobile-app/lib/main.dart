@@ -50,27 +50,31 @@ class OpenclubApp extends StatelessWidget {
         scrollbars: false,
       ),
       theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFFF4F6F3),
-        textTheme: GoogleFonts.dmSansTextTheme(ThemeData.dark().textTheme),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF10B981), // Masters Tournament Emerald
-          secondary: Color(0xFFF59E0B), // Championship Gold
-          surface: Color(0xFF0E1521), // Luxury obsidian surface
-          background: Color(0xFFF4F6F3),
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: const Color(0xFFF5F1E6),
+        textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme).apply(
+          bodyColor: const Color(0xFF0F3D2E),
+          displayColor: const Color(0xFF0F3D2E),
+        ),
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFF0F3D2E),
+          secondary: Color(0xFF1F6B4F),
+          tertiary: Color(0xFFC9F26B),
+          surface: Color(0xFFFFFDF7),
           onPrimary: Colors.white,
-          onSurface: Color(0xFFF8FAFC),
+          onSurface: Color(0xFF0F3D2E),
         ),
         useMaterial3: true,
         appBarTheme: AppBarTheme(
-          backgroundColor: Colors.transparent,
+          backgroundColor: const Color(0xFFF5F1E6),
+          foregroundColor: const Color(0xFF0F3D2E),
           elevation: 0,
           centerTitle: true,
-          titleTextStyle: GoogleFonts.dmSans(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+          titleTextStyle: GoogleFonts.fraunces(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
-            color: const Color(0xFFF8FAFC),
+            color: const Color(0xFF0F3D2E),
           ),
         ),
       ),

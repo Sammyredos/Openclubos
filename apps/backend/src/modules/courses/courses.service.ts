@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CourseStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
+import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
 
 @Injectable()
 export class CoursesService {
@@ -158,21 +159,25 @@ export class CoursesService {
     if (dto.city !== undefined) data.city = dto.city;
     if (dto.address !== undefined) data.address = dto.address;
     if (dto.latitude !== undefined) {
-      if (typeof dto.latitude === 'string') {
+      if (dto.latitude === null || dto.latitude === '') {
+        data.latitude = null;
+      } else if (typeof dto.latitude === 'string') {
         const val = parseFloat(dto.latitude.replace(/[°NSEW]/g, '').trim());
         const isNegative = /[SW]/i.test(dto.latitude);
-        data.latitude = isNegative ? -val : val;
+        data.latitude = Number.isFinite(val) ? (isNegative ? -val : val) : null;
       } else {
-        data.latitude = dto.latitude;
+        data.latitude = Number.isFinite(dto.latitude) ? dto.latitude : null;
       }
     }
     if (dto.longitude !== undefined) {
-      if (typeof dto.longitude === 'string') {
+      if (dto.longitude === null || dto.longitude === '') {
+        data.longitude = null;
+      } else if (typeof dto.longitude === 'string') {
         const val = parseFloat(dto.longitude.replace(/[°NSEW]/g, '').trim());
         const isNegative = /[SW]/i.test(dto.longitude);
-        data.longitude = isNegative ? -val : val;
+        data.longitude = Number.isFinite(val) ? (isNegative ? -val : val) : null;
       } else {
-        data.longitude = dto.longitude;
+        data.longitude = Number.isFinite(dto.longitude) ? dto.longitude : null;
       }
     }
     if (dto.holes !== undefined) data.holesCount = dto.holes;
@@ -219,10 +224,11 @@ export class CoursesService {
     }
 
     // Duplication check (Name + City + Country)
+    const createCity = typeof data.city === 'string' && data.city.trim() ? data.city.trim() : null;
     const duplicate = await this.prisma.course.findFirst({
       where: {
         name: { equals: data.name, mode: 'insensitive' },
-        city: { equals: data.city, mode: 'insensitive' },
+        city: createCity ? { equals: createCity, mode: 'insensitive' } : null,
         country: data.country,
       },
     });
@@ -237,6 +243,8 @@ export class CoursesService {
         create: dto.teeBoxes.map((tb: any) => ({
           name: tb.name,
           color: tb.color,
+          gender: tb.gender || 'Mixed',
+          division: inferTeeBoxDivision(tb, dto.teeBoxes),
           yardage: tb.yardage,
           rating: tb.rating,
           slope: tb.slope,
@@ -295,12 +303,20 @@ export class CoursesService {
     }
 
     // Duplication check (Name + City + Country)
-    if (data.name || data.city || data.country) {
+    if (data.name || data.city !== undefined || data.country) {
+      const effectiveCityRaw =
+        data.city !== undefined ? data.city : existing.city;
+      const effectiveCity =
+        typeof effectiveCityRaw === 'string' && effectiveCityRaw.trim()
+          ? effectiveCityRaw.trim()
+          : null;
       const duplicate = await this.prisma.course.findFirst({
         where: {
           id: { not: id },
           name: { equals: data.name || existing.name, mode: 'insensitive' },
-          city: { equals: data.city || existing.city, mode: 'insensitive' },
+          city: effectiveCity
+            ? { equals: effectiveCity, mode: 'insensitive' }
+            : null,
           country: data.country || existing.country,
         },
       });
@@ -310,40 +326,121 @@ export class CoursesService {
         );
     }
 
-    // Replace all teeBoxes to simplify update
-    if (dto.teeBoxes && Array.isArray(dto.teeBoxes)) {
-      data.teeBoxes = {
-        deleteMany: {},
-        create: dto.teeBoxes.map((tb: any) => ({
-          name: tb.name,
-          color: tb.color,
-          yardage: tb.yardage,
-          rating: tb.rating,
-          slope: tb.slope,
-        })),
-      };
-    }
+    const course = await this.prisma.$transaction(async (tx) => {
+      // Update teeBoxes in place by id so Tournament.divisionTeeMap references stay intact
+      if (dto.teeBoxes && Array.isArray(dto.teeBoxes)) {
+        const existingTees = await tx.teeBox.findMany({
+          where: { courseId: id },
+        });
+        const existingById = new Map(existingTees.map((t) => [t.id, t]));
+        const keptIds = new Set<string>();
 
-    // Replace all holes to simplify update
-    if (dto.holeDetails && Array.isArray(dto.holeDetails)) {
-      data.holes = {
-        deleteMany: {},
-        create: dto.holeDetails.map((h: any) => ({
-          number: h.number,
-          par: h.par,
-          index: h.index,
-          distance: h.distance,
-        })),
-      };
-    }
+        for (const tb of dto.teeBoxes) {
+          const division = inferTeeBoxDivision(tb, dto.teeBoxes);
+          if (tb.id && existingById.has(tb.id)) {
+            keptIds.add(tb.id);
+            await tx.teeBox.update({
+              where: { id: tb.id },
+              data: {
+                name: tb.name,
+                color: tb.color,
+                gender: tb.gender || 'Mixed',
+                division,
+                yardage: tb.yardage,
+                rating: tb.rating,
+                slope: tb.slope,
+              },
+            });
+          } else {
+            const created = await tx.teeBox.create({
+              data: {
+                courseId: id,
+                name: tb.name,
+                color: tb.color,
+                gender: tb.gender || 'Mixed',
+                division,
+                yardage: tb.yardage,
+                rating: tb.rating,
+                slope: tb.slope,
+              },
+            });
+            keptIds.add(created.id);
+          }
+        }
 
-    const course = await this.prisma.course.update({
-      where: { id },
-      data,
-      include: {
-        teeBoxes: true,
-        holes: true,
-      },
+        const teesToDelete = existingTees.filter((t) => !keptIds.has(t.id));
+        if (teesToDelete.length > 0) {
+          await tx.teeBox.deleteMany({
+            where: { id: { in: teesToDelete.map((t) => t.id) } },
+          });
+        }
+      }
+
+      // Update holes in place by hole number so existing Score rows referencing Hole.id remain intact
+      if (dto.holeDetails && Array.isArray(dto.holeDetails)) {
+        const existingHoles = await tx.hole.findMany({
+          where: { courseId: id },
+          include: { _count: { select: { scores: true } } },
+        });
+        const existingByNumber = new Map<number, (typeof existingHoles)[number]>();
+        for (const h of existingHoles) {
+          if (!existingByNumber.has(h.number)) {
+            existingByNumber.set(h.number, h);
+          }
+        }
+
+        const incomingNumbers = new Set<number>();
+        for (const h of dto.holeDetails) {
+          const num = Number(h.number);
+          if (!Number.isFinite(num)) continue;
+          incomingNumbers.add(num);
+          const match = existingByNumber.get(num);
+          if (match) {
+            await tx.hole.update({
+              where: { id: match.id },
+              data: {
+                par: h.par,
+                index: h.index,
+                distance: h.distance,
+              },
+            });
+          } else {
+            await tx.hole.create({
+              data: {
+                courseId: id,
+                number: num,
+                par: h.par,
+                index: h.index,
+                distance: h.distance,
+              },
+            });
+          }
+        }
+
+        const holesToRemove = existingHoles.filter(
+          (h) => !incomingNumbers.has(h.number),
+        );
+        if (holesToRemove.length > 0) {
+          const blocked = holesToRemove.some((h) => h._count.scores > 0);
+          if (blocked) {
+            throw new BadRequestException(
+              'Cannot remove holes that already have recorded scores.',
+            );
+          }
+          await tx.hole.deleteMany({
+            where: { id: { in: holesToRemove.map((h) => h.id) } },
+          });
+        }
+      }
+
+      return tx.course.update({
+        where: { id },
+        data,
+        include: {
+          teeBoxes: true,
+          holes: { orderBy: { number: 'asc' } },
+        },
+      });
     });
 
     return { ...course, holes: course.holesCount, holeDetails: course.holes };

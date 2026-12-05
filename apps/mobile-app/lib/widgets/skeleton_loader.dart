@@ -71,7 +71,7 @@ class HubSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         child: Column(
@@ -391,7 +391,7 @@ class TournamentsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -435,9 +435,9 @@ class TournamentsSkeleton extends StatelessWidget {
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5FAF6),
+                  color: const Color(0xFFF5F1E6),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE1EFE5)),
+                  border: Border.all(color: const Color(0xFFE5DFD0)),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
@@ -519,7 +519,7 @@ class TournamentsSkeleton extends StatelessWidget {
                                   width: 80,
                                   height: 24,
                                   borderRadius: BorderRadius.all(Radius.circular(8)),
-                                  color: Color(0xFFC6F0DB),
+                                  color: Color(0xFFE5DFD0),
                                 ),
                                 Row(
                                   children: const [
@@ -600,7 +600,7 @@ class TournamentsSkeleton extends StatelessWidget {
                                 SkeletonBone(
                                   width: 70,
                                   height: 16,
-                                  color: Color(0xFFC6F0DB),
+                                  color: Color(0xFFE5DFD0),
                                 ),
                                 SizedBox(height: 4),
                                 SkeletonBone(
@@ -649,7 +649,7 @@ class TournamentsSkeleton extends StatelessWidget {
                                 children: const [
                                   SkeletonBone(width: 55, height: 9, color: Color(0xFFCBD5E1)),
                                   SizedBox(height: 5),
-                                  SkeletonBone(width: 48, height: 13, color: Color(0xFFC6F0DB)),
+                                  SkeletonBone(width: 48, height: 13, color: Color(0xFFE5DFD0)),
                                 ],
                               ),
                             ),
@@ -676,7 +676,7 @@ class AuthSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -702,9 +702,9 @@ class AuthSkeleton extends StatelessWidget {
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: const Color(0xFFC9F26B),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFC6F0DB)),
+                  border: Border.all(color: const Color(0xFFE5DFD0)),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x0A000000),
@@ -718,7 +718,7 @@ class AuthSkeleton extends StatelessWidget {
                   width: 32,
                   height: 32,
                   borderRadius: BorderRadius.all(Radius.circular(16)),
-                  color: Color(0xFF009A60),
+                  color: Color(0xFF1F6B4F),
                 ),
               ),
               const SizedBox(height: 24),
@@ -743,18 +743,18 @@ class AuthSkeleton extends StatelessWidget {
               Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5FAF6),
+                  color: const Color(0xFFF5F1E6),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE1EFE5)),
+                  border: Border.all(color: const Color(0xFFE5DFD0)),
                 ),
               ),
               const SizedBox(height: 16),
               Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5FAF6),
+                  color: const Color(0xFFF5F1E6),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE1EFE5)),
+                  border: Border.all(color: const Color(0xFFE5DFD0)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -764,7 +764,7 @@ class AuthSkeleton extends StatelessWidget {
                 height: 48,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF009A60).withOpacity(0.3),
+                  color: const Color(0xFF1F6B4F).withOpacity(0.3),
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
@@ -783,7 +783,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: Column(
         children: [
           Expanded(
@@ -839,7 +839,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                               width: 100,
                               height: 22,
                               borderRadius: BorderRadius.all(Radius.circular(8)),
-                              color: Color(0xFF009A60),
+                              color: Color(0xFF1F6B4F),
                             ),
                             const SizedBox(height: 10),
                             // Title Bone
@@ -912,7 +912,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                                   children: const [
                                     SkeletonBone(width: 55, height: 9, color: Color(0xFFCBD5E1)),
                                     SizedBox(height: 6),
-                                    SkeletonBone(width: 52, height: 14, color: Color(0xFFC6F0DB)),
+                                    SkeletonBone(width: 52, height: 14, color: Color(0xFFE5DFD0)),
                                   ],
                                 ),
                               ),
@@ -934,7 +934,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                                       width: 44,
                                       height: 44,
                                       borderRadius: BorderRadius.all(Radius.circular(16)),
-                                      color: Color(0xFFF5FAF6),
+                                      color: Color(0xFFF5F1E6),
                                     ),
                                     const SizedBox(width: 10),
                                     Column(
@@ -942,7 +942,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                                       children: const [
                                         SkeletonBone(width: 32, height: 8, color: Color(0xFFCBD5E1)),
                                         SizedBox(height: 5),
-                                        SkeletonBone(width: 80, height: 13, color: Color(0xFF0F172A)),
+                                        SkeletonBone(width: 80, height: 13, color: Color(0xFF0F3D2E)),
                                       ],
                                     ),
                                   ],
@@ -956,7 +956,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                                       width: 44,
                                       height: 44,
                                       borderRadius: BorderRadius.all(Radius.circular(16)),
-                                      color: Color(0xFFEAF7EE),
+                                      color: Color(0xFFF5F1E6),
                                     ),
                                     const SizedBox(width: 10),
                                     Column(
@@ -964,7 +964,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                                       children: const [
                                         SkeletonBone(width: 55, height: 8, color: Color(0xFFCBD5E1)),
                                         SizedBox(height: 5),
-                                        SkeletonBone(width: 65, height: 14, color: Color(0xFF009A60)),
+                                        SkeletonBone(width: 65, height: 14, color: Color(0xFF1F6B4F)),
                                       ],
                                     ),
                                   ],
@@ -989,7 +989,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                               width: 6,
                               height: 20,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF009A60),
+                                color: const Color(0xFF1F6B4F),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             ),
@@ -998,7 +998,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                               width: 150,
                               height: 18,
                               borderRadius: BorderRadius.all(Radius.circular(4)),
-                              color: Color(0xFF0F172A),
+                              color: Color(0xFF0F3D2E),
                             ),
                           ],
                         ),
@@ -1028,21 +1028,21 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                               width: 110,
                               height: 28,
                               borderRadius: BorderRadius.all(Radius.circular(14)),
-                              color: Color(0xFFEAF7EE),
+                              color: Color(0xFFF5F1E6),
                             ),
                             SizedBox(width: 8),
                             SkeletonBone(
                               width: 95,
                               height: 28,
                               borderRadius: BorderRadius.all(Radius.circular(14)),
-                              color: Color(0xFFEAF7EE),
+                              color: Color(0xFFF5F1E6),
                             ),
                             SizedBox(width: 8),
                             SkeletonBone(
                               width: 85,
                               height: 28,
                               borderRadius: BorderRadius.all(Radius.circular(14)),
-                              color: Color(0xFFEAF7EE),
+                              color: Color(0xFFF5F1E6),
                             ),
                           ],
                         ),
@@ -1068,7 +1068,7 @@ class TournamentDetailsSkeleton extends StatelessWidget {
                 height: 48,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF009A60).withOpacity(0.35),
+                  color: const Color(0xFF1F6B4F).withOpacity(0.35),
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
@@ -1087,7 +1087,7 @@ class HandicapTrackerSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Column(
           children: [

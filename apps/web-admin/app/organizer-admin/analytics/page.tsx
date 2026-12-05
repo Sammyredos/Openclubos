@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/analytics";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AnalyticsPageSkeleton } from "@/components/analytics/AnalyticsPageSkeleton";
 import { toast } from "sonner";
 
 type DatePreset = "7D" | "Last 30 Days" | "90D" | "12M" | "Custom";
@@ -239,6 +240,10 @@ export default function OrganizerAnalyticsPage() {
       return `${s.color} ${start.toFixed(1)}% ${cumulativePct.toFixed(1)}%`;
     })
     .join(", ");
+
+  if (loading && !data) {
+    return <AnalyticsPageSkeleton />;
+  }
 
   return (
     <div className="space-y-8 font-sans">

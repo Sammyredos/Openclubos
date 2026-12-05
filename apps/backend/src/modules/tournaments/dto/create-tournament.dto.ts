@@ -175,6 +175,10 @@ export class CreateTournamentDto {
   @IsString({ each: true })
   divisions?: string[];
 
+  @IsOptional()
+  @IsObject()
+  divisionTeeMap?: Record<string, string> | null;
+
   // Step 8: Grouping Settings
   @IsOptional()
   @IsBoolean()

@@ -47,7 +47,7 @@ export function GolfCourseInfoCard({ course }: GolfCourseInfoCardProps) {
             <img
               src={course.coverImage}
               alt={course.name}
-              className="w-14 h-14 rounded-2xl object-cover border border-[#E1EFE5] shrink-0 shadow-xs"
+              className="w-14 h-14 rounded-2xl object-cover bg-white border border-[#E1EFE5] shrink-0 shadow-xs"
             />
           ) : (
             <div className="w-14 h-14 rounded-2xl bg-[#E8F5ED] border border-[#E1EFE5] text-[#009A60] flex items-center justify-center shrink-0">

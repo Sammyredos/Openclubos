@@ -690,10 +690,37 @@ export function InvitePlayerTab({ ctx }: { ctx: any }) {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 const url = `${window.location.origin}/tournaments/${selectedTournament.id}/entry`;
-                navigator.clipboard.writeText(url);
-                toast.success("External registration link copied");
+                let copied = false;
+                if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    copied = true;
+                  } catch {
+                    copied = false;
+                  }
+                }
+                if (!copied && typeof document !== "undefined") {
+                  try {
+                    const ta = document.createElement("textarea");
+                    ta.value = url;
+                    ta.setAttribute("readonly", "");
+                    ta.style.position = "fixed";
+                    ta.style.left = "-9999px";
+                    document.body.appendChild(ta);
+                    ta.select();
+                    copied = document.execCommand("copy");
+                    document.body.removeChild(ta);
+                  } catch {
+                    copied = false;
+                  }
+                }
+                if (copied) {
+                  toast.success("External registration link copied");
+                } else {
+                  toast.error("Could not copy link automatically. Use the open button to copy from the address bar.");
+                }
               }}
               title="Copy External Registration Link"
               className="h-10 px-3.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#F5FAF6] text-[#334155] text-[13px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"

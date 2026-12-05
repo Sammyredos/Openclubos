@@ -1,18 +1,68 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { cn, GOLF_DIVISIONS, isProOnlyTournament } from "@/lib/utils";
 import { ShieldCheckIcon } from "@heroicons/react/24/solid";
-import { ListOrdered, X } from "lucide-react";
+import { Flag, ListOrdered, X } from "lucide-react";
 import { Field } from "./FormPrimitives";
 import type { TournamentFormData } from "./tournamentFormTypes";
+import type { TeeBox } from "@/lib/api/courses";
+
+function getTeeDivisionLabel(div?: string | null) {
+  const key = String(div || "AMATEUR").toUpperCase();
+  if (key === "PRO") return "Championship / Pro";
+  if (key === "SENIOR") return "Forward / Senior";
+  if (key === "JUNIOR") return "Forward / Junior";
+  return "Club / Amateur";
+}
+
+function autoMatchTeeForDivision(
+  div: string,
+  teeBoxes: TeeBox[],
+  genderRestriction?: string,
+): TeeBox | undefined {
+  const valid = teeBoxes.filter((t) => Boolean(t.id));
+  if (!valid.length) return undefined;
+  const d = div.toLowerCase();
+  const wantsWomen =
+    genderRestriction === "FEMALE_ONLY" || /lad(y|ies)|women|female/.test(d);
+  const targetTier = /pro|champ|tour/.test(d)
+    ? "PRO"
+    : /junior|beginner|youth/.test(d)
+      ? "JUNIOR"
+      : /senior|veteran|forward/.test(d)
+        ? "SENIOR"
+        : "AMATEUR";
+
+  const genderPool = valid.filter((tb) => {
+    const g = (tb.gender || "Mixed").toLowerCase();
+    return wantsWomen ? g === "women" || g === "mixed" : g === "men" || g === "mixed";
+  });
+  const pool = genderPool.length > 0 ? genderPool : valid;
+  const byTier = (tier: string) =>
+    pool.find((tb) => String(tb.division || "AMATEUR").toUpperCase() === tier);
+
+  return (
+    byTier(targetTier) ||
+    (targetTier === "JUNIOR" ? byTier("SENIOR") : undefined) ||
+    (targetTier === "PRO"
+      ? [...pool].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0]
+      : undefined) ||
+    (targetTier === "SENIOR"
+      ? [...pool].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0]
+      : undefined) ||
+    byTier("AMATEUR") ||
+    pool[0]
+  );
+}
 
 export interface Step3FormatDivisionsProps {
   formData: TournamentFormData;
   set: (field: string, value: any) => void;
   tournamentId?: string;
   showValidation: boolean;
+  courseTeeBoxes?: TeeBox[];
 }
 
 export function Step3FormatDivisions({
@@ -20,7 +70,40 @@ export function Step3FormatDivisions({
   set,
   tournamentId,
   showValidation,
+  courseTeeBoxes = [],
 }: Step3FormatDivisionsProps) {
+  // Automatically sync division -> teeBoxId whenever divisions or course teeBoxes change
+  useEffect(() => {
+    if (!formData.divisions.length || !courseTeeBoxes.length) return;
+    const validIds = new Set(courseTeeBoxes.map((t) => t.id).filter(Boolean));
+    const currentMap = formData.divisionTeeMap || {};
+    const nextMap: Record<string, string> = {};
+    let changed = false;
+
+    for (const div of formData.divisions) {
+      const existingId = currentMap[div];
+      if (existingId && validIds.has(existingId)) {
+        nextMap[div] = existingId;
+      } else {
+        const matched = autoMatchTeeForDivision(
+          div,
+          courseTeeBoxes,
+          formData.genderRestriction,
+        );
+        if (matched?.id) {
+          nextMap[div] = matched.id;
+          changed = true;
+        }
+      }
+    }
+
+    if (
+      changed ||
+      Object.keys(currentMap).some((k) => !formData.divisions.includes(k))
+    ) {
+      set("divisionTeeMap", nextMap);
+    }
+  }, [formData.divisions, courseTeeBoxes, formData.genderRestriction]);
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
@@ -220,6 +303,67 @@ export function Step3FormatDivisions({
             <p className="text-[12px] font-medium text-rose-500">
               Please select at least one division.
             </p>
+          )}
+
+          {formData.divisions.length > 0 && courseTeeBoxes.length > 0 && (
+            <div className="rounded-2xl bg-[#F5FAF6] border border-[#E1EFE5] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Flag className="w-4 h-4 text-[#009A60]" />
+                  <span className="text-[13px] font-semibold text-[#0F172A]">
+                    Assigned Tee Boxes by Division
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#009A60] bg-[#E8F5ED] px-2.5 py-0.5 rounded-full">
+                  Auto-Synced from Course
+                </span>
+              </div>
+              <p className="text-[12px] text-[#64748B]">
+                Each division is automatically matched to its corresponding tee box on the selected course for WHS Course Handicap &amp; scoring. You can override any division below.
+              </p>
+              <div className="space-y-2">
+                {formData.divisions.map((div) => {
+                  const selectedTeeId = formData.divisionTeeMap?.[div] || "";
+                  const selectedTee = courseTeeBoxes.find((t) => t.id === selectedTeeId);
+                  return (
+                    <div
+                      key={div}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-white border border-[#E1EFE5] px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-[13px] font-semibold text-[#0F172A]">{div}</span>
+                        {selectedTee && (
+                          <p className="text-[11px] text-[#64748B]">
+                            {selectedTee.gender || "Mixed"} · {getTeeDivisionLabel(selectedTee.division)} ·{" "}
+                            {selectedTee.yardage ? `${Number(selectedTee.yardage).toLocaleString()} yd` : "—"}
+                            {selectedTee.rating ? ` · CR ${selectedTee.rating}` : ""}
+                            {selectedTee.slope ? ` / Slope ${selectedTee.slope}` : ""}
+                          </p>
+                        )}
+                      </div>
+                      <select
+                        value={selectedTeeId}
+                        onChange={(e) =>
+                          set("divisionTeeMap", {
+                            ...(formData.divisionTeeMap || {}),
+                            [div]: e.target.value,
+                          })
+                        }
+                        className="h-9 px-3 rounded-lg border border-[#E1EFE5] bg-[#FAFCFB] text-[13px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-2 focus:ring-[#E8F5ED] sm:w-64"
+                      >
+                        {courseTeeBoxes
+                          .filter((t) => Boolean(t.id))
+                          .map((tb) => (
+                            <option key={tb.id} value={tb.id}>
+                              {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {isProOnlyTournament(formData.divisions) && (

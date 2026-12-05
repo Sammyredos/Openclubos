@@ -16,16 +16,20 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private configService: ConfigService,
     private cacheService: CacheService,
   ) {
-    const cookieExtractor = (req: Request) => {
-      let token = null;
-      if (req && req.cookies) {
-        token = req.cookies['accessToken'];
+    const tokenExtractor = (req: Request) => {
+      // Prefer explicit Authorization: Bearer token when present so a stale cookie never shadows a fresh login
+      const bearerToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+      if (bearerToken) {
+        return bearerToken;
       }
-      return token || ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+      if (req && req.cookies && req.cookies['accessToken']) {
+        return req.cookies['accessToken'];
+      }
+      return null;
     };
 
     super({
-      jwtFromRequest: cookieExtractor,
+      jwtFromRequest: tokenExtractor,
       ignoreExpiration: false,
       secretOrKeyProvider: (
         request: any,
@@ -63,8 +67,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(req: any, payload: any) {
-    // Check if token is blacklisted in Redis
-    const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+    // Check if the presented token (Bearer or cookie) is blacklisted in Redis
+    const token =
+      ExtractJwt.fromAuthHeaderAsBearerToken()(req) ||
+      req?.cookies?.['accessToken'];
     if (token) {
       const accessHash = crypto
         .createHash('sha256')

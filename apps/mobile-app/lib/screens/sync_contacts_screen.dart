@@ -32,7 +32,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Contacts synced! 4 friends found on OpenclubOS.'),
-        backgroundColor: Color(0xFF009A60),
+        backgroundColor: Color(0xFF1F6B4F),
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: 2),
       ),
@@ -107,12 +107,12 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                     color: const Color(0xFFD5F2E3),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: const Color(0xFFEAF7EE),
+                                      color: const Color(0xFFF5F1E6),
                                       width: 4,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF009A60).withOpacity(0.08),
+                                        color: const Color(0xFF1F6B4F).withOpacity(0.08),
                                         blurRadius: 16,
                                         offset: const Offset(0, 4),
                                       ),
@@ -123,11 +123,11 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                       width: 48,
                                       height: 48,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                         borderRadius: BorderRadius.circular(12),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: const Color(0xFF009A60).withOpacity(0.2),
+                                            color: const Color(0xFF1F6B4F).withOpacity(0.2),
                                             blurRadius: 6,
                                             offset: const Offset(0, 2),
                                           ),
@@ -155,7 +155,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                       color: Colors.white,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                        color: const Color(0xFFC6F0DB),
+                                        color: const Color(0xFFE5DFD0),
                                         width: 1.5,
                                       ),
                                       boxShadow: [
@@ -169,7 +169,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                     child: const Center(
                                       child: Icon(
                                         Icons.shield_rounded,
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFF1F6B4F),
                                         size: 15,
                                       ),
                                     ),
@@ -184,10 +184,10 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                             Text(
                               'Sync Your Contacts',
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 26,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F172A),
+                                color: const Color(0xFF0F3D2E),
                                 letterSpacing: -0.5,
                               ),
                             ),
@@ -198,7 +198,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                             RichText(
                               textAlign: TextAlign.center,
                               text: TextSpan(
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 13.5,
                                   color: const Color(0xFF64748B),
                                   height: 1.45,
@@ -211,7 +211,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                     text: 'OpenclubOS',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F172A),
+                                      color: Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   TextSpan(text: '.'),
@@ -252,13 +252,13 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                             width: 36,
                                             height: 36,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFC9F26B),
                                               borderRadius: BorderRadius.circular(10),
                                             ),
                                             child: const Center(
                                               child: Icon(
                                                 Icons.people_alt_rounded,
-                                                color: Color(0xFF009A60),
+                                                color: Color(0xFF1F6B4F),
                                                 size: 18,
                                               ),
                                             ),
@@ -267,7 +267,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                           Expanded(
                                             child: Text(
                                               'Auto-Connect with Friends',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF5E718D),
@@ -315,13 +315,13 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                             width: 36,
                                             height: 36,
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFC9F26B),
                                               borderRadius: BorderRadius.circular(10),
                                             ),
                                             child: const Center(
                                               child: Icon(
                                                 Icons.lock_rounded,
-                                                color: Color(0xFF009A60),
+                                                color: Color(0xFF1F6B4F),
                                                 size: 18,
                                               ),
                                             ),
@@ -330,7 +330,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                           Expanded(
                                             child: Text(
                                               'Secure & Private Sync',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: const Color(0xFF5E718D),
@@ -359,10 +359,10 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                 child: ElevatedButton(
                                   onPressed: _isSyncing ? null : _handleAllowAccess,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF009A60),
+                                    backgroundColor: const Color(0xFF1F6B4F),
                                     foregroundColor: Colors.white,
                                     elevation: 4,
-                                    shadowColor: const Color(0xFF009A60).withOpacity(0.35),
+                                    shadowColor: const Color(0xFF1F6B4F).withOpacity(0.35),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(18),
                                     ),
@@ -378,7 +378,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                         )
                                       : Text(
                                           'Allow Access',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
                                             color: Colors.white,
@@ -396,7 +396,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   child: Text(
                                     'Maybe Later',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF8CA0BA),
@@ -425,7 +425,7 @@ class _AutoConnectPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final linePaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.16)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.16)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
 
@@ -439,7 +439,7 @@ class _AutoConnectPatternPainter extends CustomPainter {
     canvas.drawLine(p2, p4, linePaint);
 
     final dotPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.24)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.24)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(p1, 2.5, dotPaint);
     canvas.drawCircle(p2, 3.2, dotPaint);
@@ -456,23 +456,23 @@ class _SecurePrivatePatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final hexPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.09)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.09)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
 
     // Draw small hexagonal vault cell on right side
     final center = Offset(size.width * 0.85, size.height * 0.5);
     final circlePaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.12)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.12)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
     canvas.drawCircle(center, 16, circlePaint);
-    circlePaint.color = const Color(0xFF009A60).withOpacity(0.06);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.06);
     canvas.drawCircle(center, 26, circlePaint);
 
     // Draw privacy cross ticks
     final tickPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.14)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.14)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     canvas.drawLine(Offset(center.dx - 20, center.dy), Offset(center.dx - 12, center.dy), tickPaint);

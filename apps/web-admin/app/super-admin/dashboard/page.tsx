@@ -714,9 +714,9 @@ export default function SuperAdminDashboard() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3.5 min-w-[200px]">
                           {t.course?.coverImage ? (
-                            <img src={t.course.coverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs" />
+                            <img src={t.course.coverImage} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs" />
                           ) : t.club?.logo ? (
-                            <img src={t.club.logo} alt={t.name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#E1EFE5] shadow-xs" />
+                            <img src={t.club.logo} alt={t.name} className="w-10 h-10 rounded-full object-cover bg-white shrink-0 border border-[#E1EFE5] shadow-xs" />
                           ) : (
                             <div className="w-10 h-10 rounded-full bg-[#E8F5ED] text-[#009A60] flex items-center justify-center shrink-0 border border-[#E1EFE5] font-semibold text-xs shadow-xs">
                               {t.name.split(" ").map(w => w[0]).join("").substring(0, 2).toUpperCase() || "OC"}

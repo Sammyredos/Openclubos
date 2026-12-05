@@ -4,6 +4,7 @@ export interface ValidateImageOptions {
   maxBytes?: number;
   maxDimension?: number;
   targetKB?: number;
+  backgroundColor?: string;
 }
 
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -72,6 +73,7 @@ export async function validateAndSanitizeImageFile(
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION;
   const targetKB = options.targetKB ?? DEFAULT_TARGET_KB;
+  const backgroundColor = options.backgroundColor;
 
   if (file.size > maxBytes) {
     const maxMb = (maxBytes / (1024 * 1024)).toFixed(0);
@@ -115,11 +117,19 @@ export async function validateAndSanitizeImageFile(
 
       if (targetKB) {
         const target = targetKB * 1024;
-        const mime = detectedMime === "image/webp" ? "image/webp" : "image/jpeg";
+        // When backgroundColor is specified (e.g. "#FFFFFF" for golf course logos), composite onto that solid color
+        // and encode as JPEG for crisp, uniform backgrounds. Otherwise preserve alpha via WebP for PNG/WebP.
+        const wantsAlpha = !backgroundColor && (detectedMime === "image/png" || detectedMime === "image/webp");
+        const supportsWebp = wantsAlpha && canvas.toDataURL("image/webp").startsWith("data:image/webp");
+        const mime = supportsWebp ? "image/webp" : "image/jpeg";
         const tryEncode = (w: number, h: number, minQuality: number): string | null => {
           canvas.width = w;
           canvas.height = h;
           ctx.clearRect(0, 0, w, h);
+          if (backgroundColor || mime === "image/jpeg") {
+            ctx.fillStyle = backgroundColor || "#FFFFFF";
+            ctx.fillRect(0, 0, w, h);
+          }
           ctx.drawImage(img, 0, 0, w, h);
           let lo = minQuality;
           let hi = 0.92;
@@ -153,7 +163,12 @@ export async function validateAndSanitizeImageFile(
         return;
       }
 
-      const outMime = detectedMime === "image/png" ? "image/png" : "image/jpeg";
+      const outMime = !backgroundColor && detectedMime === "image/png" ? "image/png" : "image/jpeg";
+      if (backgroundColor || outMime === "image/jpeg") {
+        ctx.fillStyle = backgroundColor || "#FFFFFF";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+      }
       resolve(canvas.toDataURL(outMime, 0.88));
     };
 

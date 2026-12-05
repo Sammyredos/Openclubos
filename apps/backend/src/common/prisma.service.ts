@@ -37,7 +37,7 @@ export class PrismaService
       connectionString,
       max: maxPoolSize,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 2000,
+      connectionTimeoutMillis: 8000,
       statement_timeout: statementTimeoutMs,
     });
     const adapter = new PrismaPg(pool);
@@ -62,7 +62,7 @@ export class PrismaService
         connectionString: replicaUrl,
         max: maxPoolSize,
         idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 2000,
+        connectionTimeoutMillis: 8000,
         statement_timeout: statementTimeoutMs,
       });
       const replicaAdapter = new PrismaPg(replicaPool);

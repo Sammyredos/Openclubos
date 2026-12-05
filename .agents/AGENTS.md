@@ -1,7 +1,7 @@
 # OpenClubOS Development & Agent Rules
 
 ## 1. Typography & Formatting Standards
-- **Font Family**: `Outfit` from Google Fonts for everything (`font-family: var(--font-outfit), 'Outfit', sans-serif`), loaded strictly at weights **400, 500, and 600** (weights 300, 700, and 800 are dropped; the "OC" initials tile in the Notifications panel uses `600` Semibold so the app uses only 400, 500, and 600). Body must use `antialiased`.
+- **Font Family**: `Inter` (`@fontsource-variable/inter`, `font-family: var(--font-inter), 'Inter Variable', 'Inter', sans-serif`) across the entire web app from beginning to end, loaded at weights **400, 500, and 600** (the "OC" initials tile in the Notifications panel uses `600` Semibold so the web app uses only 400, 500, and 600). Body must use `antialiased`.
 - **Font Weights**:
   - `400` (`font-normal`, Regular): Body text, descriptions, inactive sidebar links, emails, table sub-lines, inputs.
   - `500` (`font-medium`, Medium): Buttons, active sidebar link, small uppercase labels, player names in tables, tab counts.
@@ -126,5 +126,23 @@
   - Visibility cards: `rounded-xl border border-[#E1EFE5] p-4`, checked state `border-[#009A60] bg-[#E8F5ED]`.
 - **Toast**: `fixed bottom-6 right-6 z-[60] bg-[#0F172A] text-white rounded-2xl px-5 py-3.5 shadow-2xl text-sm font-semibold`, with a 28px emerald icon tile. Hides with `translate-y-4 opacity-0` and transitions over 300ms (`toast-show`).
 - **Icons**: Always use bundled React SVG icon components (`@heroicons/react/24/solid` for solid UI/navigation/modal icons and `lucide-react` for table actions, form inputs, and stroke utility icons). Do not use raw `<i className="fa-solid ...">` tags that depend on external CDN stylesheets.
+
+## 6. SEO & Page Metadata Standards
+- **Mandatory Page Metadata**: Every route under `apps/web-admin/app/` (both existing and any new page created in the future) **MUST** define a Next.js `Metadata` export (`export const metadata: Metadata = { title: "...", description: "..." }` or `generateMetadata`) with both a clear, page-specific `title` and a concise `description`.
+- For `"use client"` `page.tsx` files, place `export const metadata: Metadata = { title, description }` in a colocated server `layout.tsx` in the same route folder.
+
+## 7. Mobile App Editorial Theme & Icon Tile Standards
+- **Palette (Mobile App Only — `apps/web-admin/app/mobile-preview/` & `apps/mobile-app/lib/`)**:
+  - Canvas background: warm cream `#f5f1e6`
+  - Card & sheet surfaces: warm paper `#fffdf7` (or `#FFFFFF` for player cards) with `border-[#0f3d2e]/10`
+  - Primary ink, dark cards & active tabs: deep forest `#0f3d2e`
+  - Secondary accents, labels & fees: moss `#1f6b4f`
+  - Highlights, status pills, primary CTAs & icon tiles: lime `#c9f26b`
+- **Typography**: `Fraunces` editorial serif for headings (`h1`–`h4`), hero numbers, date days, and entry fees; `Inter` sans-serif for body copy, labels, and buttons.
+- **Icon Tile Standard (Now & Future)**:
+  - **Every squircle/rounded icon tile** inside cards, modals, bottom sheets, and empty states across the mobile app **MUST** use the lime empty-state background **`#c9f26b`** (`Color(0xFFC9F26B)`) with a subtle `border-[#0f3d2e]/10` and a deep forest **`#0f3d2e`** (`Color(0xFF0F3D2E)`) icon.
+  - **Nested / double-halo hero icon badges** (e.g., confirmation modals, status screens) **MUST** use a soft lime outer halo (`bg-[#c9f26b]/35`) wrapping a solid lime `#c9f26b` inner tile with a `#0f3d2e` icon.
+  - **Empty-state icon boxes** use uniform square dimensions **`76px × 76px`** (`rounded-[24px]`).
+  - Do not use faint cream (`#f5f1e6` / `#F0FAF4`) for icon tiles on white or paper cards.
 
 

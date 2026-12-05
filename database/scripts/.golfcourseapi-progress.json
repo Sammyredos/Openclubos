@@ -1,0 +1,98 @@
+{
+  "checkedCourseIds": {
+    "01a24313-4b62-77ef-9036-6cef6e6933ad": {
+      "status": "not_found",
+      "query": "Abakaliki"
+    },
+    "01a24313-4b63-73ba-aaf0-90a22f3fceaf": {
+      "status": "not_found",
+      "query": "Air Assault"
+    },
+    "01a24313-4b64-77bb-a0eb-d0dbf9cead45": {
+      "status": "enriched",
+      "golfCourseApiId": "m17hs29m",
+      "matchedName": "Arsenal Golf Club",
+      "teeBoxes": 4,
+      "courseRating": 70.4,
+      "slopeRating": 127
+    },
+    "01a24313-4baa-767f-aacc-d51eb4365877": {
+      "status": "not_found",
+      "query": "Benin Club"
+    },
+    "01a24313-4baa-767f-aacc-db5a8274757f": {
+      "status": "enriched",
+      "golfCourseApiId": "0bvq9k79",
+      "matchedName": "Calabar Golf Club",
+      "teeBoxes": 4,
+      "courseRating": 71.9,
+      "slopeRating": 137
+    },
+    "01a24313-4bab-7297-b435-a137e08a3d0f": {
+      "status": "not_found",
+      "query": "Enugu City"
+    },
+    "01a24313-4bad-7577-a529-f3ee59bca25c": {
+      "status": "not_found",
+      "query": "Enugu sports club golf section"
+    },
+    "01a24313-4bac-74fd-965e-b47e87bd0743": {
+      "status": "not_found",
+      "query": "Rayfield"
+    },
+    "01a24313-4bab-7297-b435-9da43b1cf0b7": {
+      "status": "not_found",
+      "query": "Ibadan"
+    },
+    "01a24313-4bac-74fd-965e-b99b0933d07a": {
+      "status": "not_found",
+      "query": "IBB Golf Club"
+    },
+    "01a24313-4bae-7308-873d-cbec68b65be2": {
+      "status": "not_found",
+      "query": "Ibori"
+    },
+    "01a24313-4baf-7107-ac52-9660401cf0c5": {
+      "status": "not_found",
+      "query": "IITA"
+    },
+    "01a24313-4baf-7107-ac52-98821c826fe3": {
+      "status": "enriched",
+      "golfCourseApiId": "z0g1fgfy",
+      "matchedName": "Ikeja Golf Club",
+      "teeBoxes": 2,
+      "courseRating": 67.2,
+      "slopeRating": 132
+    },
+    "01a24313-4bce-703e-9a78-0aeab51adabd": {
+      "status": "enriched",
+      "golfCourseApiId": "93ymdkbd",
+      "matchedName": "Ikoyi Club 1938-Golf Section",
+      "teeBoxes": 3,
+      "courseRating": 72.1,
+      "slopeRating": 133
+    },
+    "01a24313-4bd1-73be-9f11-838f556a3b33": {
+      "status": "enriched",
+      "golfCourseApiId": "v996t7s4",
+      "matchedName": "Kaduna Golf Club",
+      "teeBoxes": 4,
+      "courseRating": 70.6,
+      "slopeRating": 123
+    },
+    "01a24313-4bd1-73be-9f11-8617239e4c59": {
+      "status": "not_found",
+      "query": "Lakowe Lakes Golf & Country Estate"
+    },
+    "01a24313-4bd2-745d-8ea7-cb16b291b708": {
+      "status": "not_found",
+      "query": "NNS Pathfinder Sea Lords"
+    },
+    "01a24313-4bd2-745d-8ea7-cf7913082ad5": {
+      "status": "not_found",
+      "query": "Port Harcourt"
+    }
+  },
+  "matchedCount": 5,
+  "notFoundCount": 13
+}

@@ -530,11 +530,15 @@ export default function SuperAdminGolfCoursesPage() {
                           <div
                             className={cn(
                               "w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden border border-[#E1EFE5] shadow-xs group-hover:scale-105 transition-transform",
-                              isFlagship ? "bg-[#009A60] text-white" : "bg-[#E8F5ED] text-[#009A60]"
+                              course.coverImage
+                                ? "bg-white"
+                                : isFlagship
+                                  ? "bg-[#009A60] text-white"
+                                  : "bg-[#E8F5ED] text-[#009A60]"
                             )}
                           >
                             {course.coverImage ? (
-                              <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover" />
+                              <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover bg-white" />
                             ) : (
                               <Flag
                                 className={cn(
@@ -684,9 +688,9 @@ export default function SuperAdminGolfCoursesPage() {
             {/* Header Section */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-6 pb-8 border-b border-gray-50">
               <div className="relative">
-                <div className="h-24 w-24 rounded-full border-2 border-white shadow-md bg-background overflow-hidden flex items-center justify-center">
+                <div className="h-24 w-24 rounded-full border-2 border-white shadow-md bg-white overflow-hidden flex items-center justify-center">
                   {selectedCourse.coverImage ? (
-                    <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover" />
+                    <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover bg-white" />
                   ) : (
                     <Mountain className="h-10 w-10 text-gray-300" />
                   )}
@@ -910,7 +914,7 @@ export default function SuperAdminGolfCoursesPage() {
         <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] px-4 py-3 flex items-center gap-3 text-left">
           <div className="w-10 h-10 rounded-xl overflow-hidden border border-[#E1EFE5] bg-white shrink-0 flex items-center justify-center">
             {selectedCourse?.coverImage ? (
-              <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover" />
+              <img src={selectedCourse.coverImage} alt={selectedCourse.name} className="w-full h-full object-cover bg-white" />
             ) : (
               <Mountain className="w-5 h-5 text-[#94A3B8]" />
             )}

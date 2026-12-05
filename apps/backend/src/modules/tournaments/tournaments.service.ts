@@ -12,6 +12,7 @@ import { Cron } from '@nestjs/schedule';
 import { RegistrationStatus, TournamentStatus, TournamentVisibility, UserRole } from '@prisma/client';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
+import { buildAutoDivisionTeeMap } from '../../common/utils/handicap.util';
 import { toTitleCase } from '../../common/utils/string.util';
 import { JobsService } from '../jobs/jobs.service';
 import { SendchampService } from '../sendchamp/sendchamp.service';
@@ -286,6 +287,26 @@ export class TournamentsService implements OnModuleInit {
       isRefundable: dto.isRefundable ?? false,
       // Divisions
       divisions: dto.divisions ?? [],
+      ...(await (async () => {
+        const divs = dto.divisions ?? [];
+        if (dto.courseId && divs.length > 0) {
+          const courseTees = await this.prisma.teeBox.findMany({
+            where: { courseId: dto.courseId },
+          });
+          const syncedMap = buildAutoDivisionTeeMap(
+            divs,
+            courseTees,
+            dto.genderRestriction,
+            dto.divisionTeeMap ?? null,
+          );
+          return Object.keys(syncedMap).length > 0
+            ? { divisionTeeMap: syncedMap as any }
+            : {};
+        }
+        return dto.divisionTeeMap !== undefined
+          ? { divisionTeeMap: dto.divisionTeeMap as any }
+          : {};
+      })()),
       // Grouping
       autoGrouping: dto.autoGrouping ?? false,
       startType: dto.startType ?? 'TEE_TIMES',
@@ -447,10 +468,14 @@ export class TournamentsService implements OnModuleInit {
             par: true,
             city: true,
             state: true,
+            country: true,
           },
         },
         visibility: true,
         lockedGroupingsDays: true,
+        startType: true,
+        teeStartTime: true,
+        teeIntervalMinutes: true,
         createdAt: true,
         deletedAt: true,
         _count: {
@@ -654,6 +679,7 @@ export class TournamentsService implements OnModuleInit {
           course: {
             include: {
               holes: { orderBy: { number: 'asc' } },
+              teeBoxes: { orderBy: [{ gender: 'asc' }, { yardage: 'desc' }] },
             },
           },
           _count: {
@@ -759,6 +785,8 @@ export class TournamentsService implements OnModuleInit {
     if (dto.isRefundable !== undefined) data.isRefundable = dto.isRefundable;
 
     if (dto.divisions !== undefined) data.divisions = dto.divisions;
+    if (dto.divisionTeeMap !== undefined)
+      data.divisionTeeMap = dto.divisionTeeMap;
 
     if (dto.autoGrouping !== undefined) data.autoGrouping = dto.autoGrouping;
     if (dto.startType !== undefined) data.startType = dto.startType;
@@ -790,6 +818,41 @@ export class TournamentsService implements OnModuleInit {
     }
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
+
+    // Auto-sync divisionTeeMap whenever course, divisions, gender restriction, or explicit overrides change
+    if (
+      dto.courseId !== undefined ||
+      dto.divisions !== undefined ||
+      dto.genderRestriction !== undefined ||
+      dto.divisionTeeMap !== undefined
+    ) {
+      const effectiveCourseId =
+        dto.courseId !== undefined ? dto.courseId : existing.courseId;
+      const effectiveDivisions =
+        dto.divisions !== undefined ? dto.divisions : existing.divisions || [];
+      const effectiveGender =
+        dto.genderRestriction !== undefined
+          ? dto.genderRestriction
+          : existing.genderRestriction;
+      const baseMap =
+        dto.divisionTeeMap !== undefined
+          ? dto.divisionTeeMap
+          : dto.courseId !== undefined && dto.courseId !== existing.courseId
+            ? null
+            : ((existing as any).divisionTeeMap as Record<string, string> | null);
+
+      if (effectiveCourseId && effectiveDivisions.length > 0) {
+        const courseTees = await this.prisma.teeBox.findMany({
+          where: { courseId: effectiveCourseId },
+        });
+        data.divisionTeeMap = buildAutoDivisionTeeMap(
+          effectiveDivisions,
+          courseTees,
+          effectiveGender,
+          baseMap,
+        );
+      }
+    }
 
     // Role-based permissions: Super Admin can override post-start locks and unlock previously locked days
     const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
@@ -3196,6 +3259,15 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
   }
 
   async liveSummary(clubId?: string) {
+    const cacheKey = `tournaments:live-summary:${clubId || 'ALL'}`;
+    const cached = await this.cacheService.get<{
+      activeTournaments: number;
+      activeTournamentNames: string[];
+      scoresLastHour: number;
+      activePlayers: number;
+    }>(cacheKey);
+    if (cached) return cached;
+
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const ongoingTournamentWhere = {
       deletedAt: null,
@@ -3235,11 +3307,13 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         }),
       ]);
 
-    return {
+    const result = {
       activeTournaments,
       activeTournamentNames: activeTournamentsList.map((t) => t.name),
       scoresLastHour,
       activePlayers,
     };
+    await this.cacheService.set(cacheKey, result, 15);
+    return result;
   }
 }

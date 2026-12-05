@@ -527,7 +527,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
           const remainingFriendsCount = sortedConnected.length - displayedConnected.length;
 
           return (
-            <div className="flex-1 h-full flex flex-col bg-[#f4f6f3] relative overflow-hidden">
+            <div className="flex-1 h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden">
               {/* 1. FIXED TOP NAVIGATION & CONTROLS (NETWORK HEADER) */}
               <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
                 <div className="w-full px-6 pt-4 pb-3.5">
@@ -536,14 +536,14 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => switchScreen("hub")}
-                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                       title="Back to Home"
                       aria-label="Back"
                     >
-                      <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                      <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                     </button>
 
-                    <h2 className="text-base font-bold text-[#0F172A]">Friends ({connectedGolfers.length})</h2>
+                    <h2 className="text-base font-bold text-[#0f3d2e]">Friends ({connectedGolfers.length})</h2>
 
                     <div className="w-10 shrink-0 pointer-events-none" />
                   </div>
@@ -559,7 +559,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                         setMyFriendsDisplayLimit(5);
                       }}
                       placeholder="Search friends by name or ID..."
-                      className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#f5faf6] border border-[#e1efe5] text-xs sm:text-[13px] font-medium text-[#0F172A] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+                      className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 text-xs sm:text-[13px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
                     />
                     {myFriendsSearchQuery && (
                       <button
@@ -591,7 +591,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                             curr === "default" ? "name_asc" : curr === "name_asc" ? "hcp_asc" : curr === "hcp_asc" ? "hcp_desc" : "default"
                           );
                         }}
-                        className="text-[11px] font-bold tracking-wider text-[#009A60] hover:text-[#008251] uppercase flex items-center gap-1 cursor-pointer transition-colors"
+                        className="text-[11px] font-bold tracking-wider text-[#1f6b4f] hover:text-[#008251] uppercase flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <span>
                           {networkSortMode === "default"
@@ -602,7 +602,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                 ? "HCP: LOW TO HIGH"
                                 : "HCP: HIGH TO LOW"}
                         </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-[#009A60]" />
+                        <ChevronDown className="w-3.5 h-3.5 text-[#1f6b4f]" />
                       </button>
                     </div>
 
@@ -616,7 +616,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               {/* Squircle Avatar with Bottom-Right Online Status */}
                               <div className="relative shrink-0">
-                                <div className="w-12 h-12 rounded-2xl bg-[#EAF7EE] border border-[#C6F0DB] overflow-hidden flex items-center justify-center">
+                                <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 overflow-hidden flex items-center justify-center">
                                   {friend.avatar || friend.profilePhoto ? (
                                     <img
                                       src={friend.avatar || friend.profilePhoto}
@@ -633,20 +633,20 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     className={`w-full h-full items-center justify-center avatar-initials-fallback ${friend.avatar || friend.profilePhoto ? "hidden" : "flex"
                                       }`}
                                   >
-                                    <span className="text-sm font-bold text-[#009A60]">
+                                    <span className="text-sm font-bold text-[#1f6b4f]">
                                       {friend.initial || getTwoInitials(friend.name)}
                                     </span>
                                   </div>
                                 </div>
                                 {/* Online Indicator Green Dot (Only when player is online, zero color when offline) */}
                                 {isPlayerOnline(friend) && (
-                                  <div className="w-3.5 h-3.5 rounded-full bg-[#009A60] border-2 border-white absolute -bottom-0.5 -right-0.5 shadow-2xs pointer-events-none" />
+                                  <div className="w-3.5 h-3.5 rounded-full bg-[#0f3d2e] border-2 border-white absolute -bottom-0.5 -right-0.5 shadow-2xs pointer-events-none" />
                                 )}
                               </div>
 
                               {/* Middle Golfer Info */}
                               <div className="min-w-0 flex-1">
-                                <h4 className="text-[14.5px] font-bold text-[#0F172A] leading-tight truncate">
+                                <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight truncate">
                                   {formatPlayerName(friend.name, friend)}
                                 </h4>
                                 <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
@@ -673,13 +673,13 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                   });
                                   switchScreen("chat");
                                 }}
-                                className="relative w-9 h-9 rounded-xl bg-[#f5faf6] hover:bg-[#EAF7EE] border border-[#e1efe5] flex items-center justify-center text-[#64748B] hover:text-[#009A60] transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
+                                className="relative w-9 h-9 rounded-xl bg-[#c9f26b] hover:bg-[#c9f26b] border border-[#0f3d2e]/12 flex items-center justify-center text-[#64748B] hover:text-[#0f3d2e] transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
                                 title={`Message ${friend.name}`}
                                 aria-label="Message Friend"
                               >
                                 <MessageSquare className="w-4 h-4 stroke-[2]" />
                                 {getFriendUnreadCount(friend) > 0 && (
-                                  <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] rounded-full bg-[#009A60] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                                  <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] rounded-full bg-[#0f3d2e] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
                                     {getFriendUnreadCount(friend)}
                                   </span>
                                 )}
@@ -689,7 +689,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                               <button
                                 type="button"
                                 onClick={() => setFriendActionUser(friend)}
-                                className="w-9 h-9 rounded-full bg-[#f1f5f9]/80 hover:bg-[#e2e8f0] text-slate-600 hover:text-slate-900 border border-slate-200/90 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0"
+                                className="w-9 h-9 rounded-full bg-[#f1f5f9]/80 hover:bg-[#e2e8f0] text-slate-600 hover:text-[#0f3d2e] border border-slate-200/90 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0"
                                 title={`More options for ${friend.name}`}
                                 aria-label="Golfer Options"
                               >
@@ -702,7 +702,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                           <button
                             type="button"
                             onClick={() => setMyFriendsDisplayLimit((prev: any) => prev + 5)}
-                            className="w-full py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#009A60] hover:bg-[#EAF7EE] hover:border-[#C6F0DB] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2"
+                            className="w-full py-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs text-[13px] font-bold text-[#1f6b4f] hover:bg-[#f5f1e6] hover:border-[#0f3d2e]/15 transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2"
                           >
                             <ChevronDown className="w-4 h-4 stroke-[2.5]" />
                             Show More ({remainingFriendsCount} remaining)
@@ -711,10 +711,10 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                       </div>
                     ) : (
                       <div className="py-12 px-6 text-center">
-                        <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-4 text-[#009A60] shadow-xs">
+                        <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center mx-auto mb-4 text-[#0f3d2e] shadow-xs">
                           <Users className="w-8 h-8" />
                         </div>
-                        <h3 className="text-base font-bold text-[#0F172A] mb-1">
+                        <h3 className="text-base font-bold text-[#0f3d2e] mb-1">
                           {mq ? "No Matching Friends" : "No Friends Added Yet"}
                         </h3>
                         <p className="text-xs text-[#64748B] max-w-[270px] mx-auto mb-5 leading-relaxed">
@@ -725,7 +725,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                         <button
                           type="button"
                           onClick={() => switchScreen("add-friends")}
-                          className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] text-white font-bold text-xs capitalize transition-all shadow-2xs active:scale-95 cursor-pointer inline-flex items-center gap-1.5"
+                          className="px-5 py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-bold text-xs capitalize transition-all shadow-2xs active:scale-95 cursor-pointer inline-flex items-center gap-1.5"
                         >
                           <UserPlus className="w-4 h-4" />
                           <span>Add Golf Friends</span>

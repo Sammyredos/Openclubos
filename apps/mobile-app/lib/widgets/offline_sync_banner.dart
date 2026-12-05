@@ -37,7 +37,7 @@ class OfflineSyncBanner extends ConsumerWidget {
               Expanded(
                 child: Text(
                   '$pendingCount ${pendingCount == 1 ? 'score' : 'scores'} saved offline · Tap to sync now',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF92400E),
@@ -47,7 +47,7 @@ class OfflineSyncBanner extends ConsumerWidget {
               const Icon(
                 Icons.sync_rounded,
                 size: 18,
-                color: Color(0xFF009A60),
+                color: Color(0xFF1F6B4F),
               ),
             ],
           ),

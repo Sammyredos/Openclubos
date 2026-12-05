@@ -13,9 +13,9 @@ class CheckInboxScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckInboxScreenState extends ConsumerState<CheckInboxScreen> {
-  static const Color kTournamentEmerald = Color(0xFF009A60);
+  static const Color kTournamentEmerald = Color(0xFF1F6B4F);
   static const Color kMintBadgeBg = Color(0xFFEAF5EE);
-  static const Color kTextDark = Color(0xFF0F172A);
+  static const Color kTextDark = Color(0xFF0F3D2E);
   static const Color kTextMuted = Color(0xFF64748B);
 
   int _countdown = 48;
@@ -123,7 +123,7 @@ class _CheckInboxScreenState extends ConsumerState<CheckInboxScreen> {
                           child: const Icon(
                             Icons.arrow_back_rounded,
                             size: 20,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -153,9 +153,9 @@ class _CheckInboxScreenState extends ConsumerState<CheckInboxScreen> {
                         width: 76,
                         height: 76,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: const Color(0xFFC9F26B),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFFC6F0DB)),
+                          border: Border.all(color: const Color(0xFFE5DFD0)),
                         ),
                         child: const Center(
                           child: Icon(

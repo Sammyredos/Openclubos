@@ -9,9 +9,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) =>
     <div className="flex-1 relative flex flex-col justify-between overflow-hidden select-none bg-gradient-to-b from-[#FFFFFF] via-[#F3FAF6] to-[#E2F4EA]">
       {/* Ambient soft glowing aura and bokeh blooms over green gradient */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] h-[280px] rounded-full bg-[#009A60]/[0.05] blur-3xl pointer-events-none" />
-        <div className="absolute top-[45%] -left-12 w-[220px] h-[220px] rounded-full bg-[#009A60]/[0.035] blur-2xl pointer-events-none" />
-        <div className="absolute bottom-[20%] -right-12 w-[240px] h-[240px] rounded-full bg-[#009A60]/[0.045] blur-2xl pointer-events-none" />
+        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] h-[280px] rounded-full bg-[#0f3d2e]/[0.05] blur-3xl pointer-events-none" />
+        <div className="absolute top-[45%] -left-12 w-[220px] h-[220px] rounded-full bg-[#0f3d2e]/[0.035] blur-2xl pointer-events-none" />
+        <div className="absolute bottom-[20%] -right-12 w-[240px] h-[240px] rounded-full bg-[#0f3d2e]/[0.045] blur-2xl pointer-events-none" />
       </div>
 
       {/* Top Spacer */}
@@ -25,7 +25,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) =>
           <div className="absolute -inset-3 rounded-[44px] border border-[#A7DEC0]/55 rotate-[5deg] pointer-events-none" />
 
           {/* Squircle Container */}
-          <div className="relative w-[124px] h-[124px] rounded-[34px] bg-[#009A60] shadow-[0_16px_40px_rgba(0,154,96,0.22)] flex items-center justify-center">
+          <div className="relative w-[124px] h-[124px] rounded-[34px] bg-[#0f3d2e] shadow-[0_16px_40px_rgba(0,154,96,0.22)] flex items-center justify-center">
             {/* Stylized Golf Ball on Tee Vector Icon */}
             <svg viewBox="0 0 100 100" className="w-[68px] h-[68px]" fill="none">
               {/* Golf Ball (Pure White Circle) */}
@@ -66,8 +66,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) =>
         </div>
 
         {/* Main Brand Title */}
-        <h1 className="text-[29px] font-bold tracking-tight text-[#0F172A] leading-none mb-3">
-          OPENCLUB<span className="text-[#009A60]">OS</span>
+        <h1 className="text-[29px] font-bold tracking-tight text-[#0f3d2e] leading-none mb-3">
+          OPENCLUB<span className="text-[#1f6b4f]">OS</span>
         </h1>
 
         {/* Sub-tagline: — EVOLUTION OF GOLF — */}
@@ -89,7 +89,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) =>
         {/* Centralized 2-Second Smooth Progress Bar */}
         <div className="w-[220px] h-[2.5px] bg-[#CCEBD8] rounded-full overflow-hidden mb-8 shadow-2xs">
           <div
-            className="h-full bg-[#009A60] rounded-full transition-all ease-linear"
+            className="h-full bg-[#0f3d2e] rounded-full transition-all ease-linear"
             style={{ width: `${splashProgress}%` }}
           />
         </div>
@@ -101,9 +101,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ splashProgress }) =>
 
         {/* 3 Animated Loading State Dots */}
         <div className="flex items-center justify-center gap-1.5 pb-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-bounce [animation-delay:-0.3s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-bounce [animation-delay:-0.15s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-[#009A60] animate-bounce" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce [animation-delay:-0.3s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce [animation-delay:-0.15s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-bounce" />
         </div>
       </div>
     </div>

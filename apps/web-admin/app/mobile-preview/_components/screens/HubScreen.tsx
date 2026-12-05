@@ -107,6 +107,9 @@ import {
   QrCodeIcon as SolidQrCode,
   ExclamationTriangleIcon as SolidExclamationTriangle,
   LockClosedIcon as SolidLockClosed,
+  FlagIcon as SolidFlag,
+  UsersIcon as SolidUsers,
+  TrophyIcon as SolidTrophy,
 } from "@heroicons/react/24/solid";
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
@@ -193,7 +196,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "hub" && (
-          <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f4f6f3] relative overflow-x-hidden">
+          <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f5f1e6] relative overflow-x-hidden">
             {/* --- 1. TOP SCENIC SUNSET GOLF HERO (SAGAMU GOLF COURSE, AFRICA) --- */}
             <div className="relative w-full h-[325px] shrink-0 overflow-hidden">
               {/* Course Landscape Photo: Sagamu Golf Club, Ogun State, Africa */}
@@ -248,7 +251,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   >
                     <SolidChatBubble className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
                     {unreadMessagesCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] rounded-full bg-[#009A60] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] rounded-full bg-[#0f3d2e] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
                         {unreadMessagesCount}
                       </span>
                     )}
@@ -295,7 +298,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       )}
                     </div>
                     {/* Green Check Status Badge (at 5 o'clock) */}
-                    <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center shadow-xs">
+                    <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
                       <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
                     </div>
                   </div>
@@ -354,92 +357,40 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 2. DUAL FLOATING ACTION CARDS (BALANCED EQUAL WIDTH, HEIGHT 66PX, MORE ROUNDED [26PX]) --- */}
+            {/* --- 2. DUAL FLOATING ACTION CARDS (EDITORIAL PAPER STYLE) --- */}
             <div className="-mt-5 px-4 relative z-10 w-full">
-              <div className="flex items-center gap-2.5">
-                {/* Left Card: Friends - Opens My Friends Screen (Equal flex-1) */}
+              <div className="flex items-center gap-3">
+                {/* Left Card: Friends */}
                 <button
                   type="button"
                   onClick={() => switchScreen("my-friends")}
-                  className="flex-1 h-[68px] bg-white rounded-[26px] px-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-slate-200/80 flex items-center justify-center gap-2.5 hover:shadow-md transition-all cursor-pointer group active:scale-98 min-w-0 relative overflow-hidden"
+                  className="flex-1 min-h-[72px] bg-[#fffdf7] rounded-[22px] px-4 py-3.5 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-3 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0"
                   title="My Friends"
                 >
-                  {/* Fitted Background Pattern: Golf Network Nodes & Soft Radial Glow */}
-                  <svg
-                    className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-60"
-                    viewBox="0 0 170 68"
-                    fill="none"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <radialGradient id="friendsCardGlow" cx="90%" cy="20%" r="70%">
-                        <stop offset="0%" stopColor="#009A60" stopOpacity="0.10" />
-                        <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-                    <rect width="100%" height="100%" fill="url(#friendsCardGlow)" />
-                    {/* Connection network arcs */}
-                    <path d="M-10 62 Q 55 58, 95 38 T 165 12" stroke="#009A60" strokeWidth="1.1" fill="none" opacity="0.18" />
-                    <path d="M-15 48 Q 50 44, 90 26 T 170 4" stroke="#009A60" strokeWidth="0.8" strokeDasharray="3 3" fill="none" opacity="0.14" />
-                    {/* Connection node circles */}
-                    <circle cx="152" cy="18" r="14" stroke="#009A60" strokeWidth="0.9" strokeDasharray="2 2" opacity="0.16" />
-                    <circle cx="152" cy="18" r="26" stroke="#009A60" strokeWidth="0.7" opacity="0.10" />
-                  </svg>
-
-                  <Users className="h-5.5 w-5.5 text-[#009A60] stroke-[1.9] shrink-0 group-hover:scale-105 transition-transform relative z-10" />
-                  <div className="flex flex-col text-left min-w-0 justify-center relative z-10">
-                    <span className="text-[16px] font-bold text-[#009A60] whitespace-nowrap tracking-tight leading-tight">
+                  <SolidUsers className="h-6 w-6 text-[#1f6b4f] shrink-0 group-hover:scale-105 transition-transform" />
+                  <div className="flex flex-col text-left min-w-0 justify-center">
+                    <span className="font-serif text-[18px] font-bold text-[#0f3d2e] whitespace-nowrap tracking-tight leading-tight">
                       Friends
                     </span>
-                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight mt-0.5">
-                      Connect & play with
-                    </span>
-                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight">
-                      golf companions
+                    <span className="text-[12px] font-normal text-[#0f3d2e]/55 whitespace-nowrap leading-tight mt-0.5">
+                      Golf companions
                     </span>
                   </div>
                 </button>
 
-                {/* Right Card: HCP (Equal flex-1, matching Book a Pro icon & description) */}
+                {/* Right Card: HCP */}
                 <button
                   type="button"
                   onClick={() => switchScreen("handicap-tracker")}
-                  className="flex-1 h-[68px] bg-white rounded-[26px] px-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-slate-200/80 flex items-center justify-center gap-2.5 hover:shadow-md transition-all cursor-pointer group active:scale-98 min-w-0 relative overflow-hidden"
+                  className="flex-1 min-h-[72px] bg-[#fffdf7] rounded-[22px] px-4 py-3.5 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-3 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0"
                 >
-                  {/* Fitted Background Pattern: Official USGA Slope Rating Micro-Diamond Lattice & Course Elevation Delta */}
-                  <svg
-                    className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-60"
-                    viewBox="0 0 170 68"
-                    fill="none"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <pattern id="hcpDiamondLattice" width="16" height="16" patternUnits="userSpaceOnUse">
-                        <path d="M 8 0 L 16 8 L 8 16 L 0 8 Z" fill="none" stroke="#009A60" strokeWidth="0.7" strokeOpacity="0.08" />
-                      </pattern>
-                      <radialGradient id="hcpCardGlow" cx="15%" cy="85%" r="65%">
-                        <stop offset="0%" stopColor="#009A60" stopOpacity="0.10" />
-                        <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-                    <rect width="100%" height="100%" fill="url(#hcpDiamondLattice)" />
-                    <rect width="100%" height="100%" fill="url(#hcpCardGlow)" />
-                    {/* Handicap slope rating delta wave lines */}
-                    <path d="M-10 48 L 45 42 L 85 28 L 130 34 L 180 16" stroke="#009A60" strokeWidth="1.0" fill="none" opacity="0.18" />
-                    <circle cx="85" cy="28" r="3" fill="#009A60" opacity="0.22" />
-                    <circle cx="130" cy="34" r="2.5" fill="#009A60" opacity="0.22" />
-                  </svg>
-
-                  <Award className="h-5.5 w-5.5 text-[#009A60] stroke-[1.9] shrink-0 group-hover:scale-105 transition-transform relative z-10" />
-                  <div className="flex flex-col text-left min-w-0 justify-center relative z-10">
-                    <span className="text-[16px] font-bold text-[#009A60] whitespace-nowrap tracking-tight leading-tight">
+                  <SolidTrophy className="h-6 w-6 text-[#1f6b4f] shrink-0 group-hover:scale-105 transition-transform" />
+                  <div className="flex flex-col text-left min-w-0 justify-center">
+                    <span className="font-serif text-[18px] font-bold text-[#0f3d2e] whitespace-nowrap tracking-tight leading-tight">
                       {currentHandicap} HCP
                     </span>
-                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight mt-0.5">
-                      Your verified
-                    </span>
-                    <span className="text-[9.5px] font-medium text-slate-500 whitespace-nowrap tracking-tight leading-tight">
-                      handicap index
+                    <span className="text-[12px] font-normal text-[#0f3d2e]/55 whitespace-nowrap leading-tight mt-0.5">
+                      Handicap index
                     </span>
                   </div>
                 </button>
@@ -449,7 +400,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
             {/* --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) --- */}
             <div className="w-full px-4 pt-6 pb-4">
               <div className="flex items-center justify-between mb-1.5 mt-0.5">
-                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                <h3 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight">
                   Friends Playing Now
                 </h3>
               </div>
@@ -503,14 +454,14 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         }
                         setShowAddFriendsModal(true);
                       }}
-                      className="w-[54px] h-[54px] rounded-full border-2 border-[#009A60] bg-white flex flex-col items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(0,154,96,0.12)] hover:bg-emerald-50/40 transition-all cursor-pointer group active:scale-95"
+                      className="w-[54px] h-[54px] rounded-full border-2 border-[#1f6b4f] bg-white flex flex-col items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(0,154,96,0.12)] hover:bg-emerald-50/40 transition-all cursor-pointer group active:scale-95"
                       title="Invite Friends"
                     >
-                      <span className="text-[8px] font-bold tracking-wider text-[#009A60] leading-none">OPEN</span>
-                      <span className="text-[8.5px] font-bold tracking-wider text-[#009A60] my-0.5 leading-none">CLUB</span>
-                      <span className="text-[7px] font-bold tracking-widest text-[#009A60]/75 leading-none">GOLF</span>
+                      <span className="text-[8px] font-bold tracking-wider text-[#1f6b4f] leading-none">OPEN</span>
+                      <span className="text-[8.5px] font-bold tracking-wider text-[#1f6b4f] my-0.5 leading-none">CLUB</span>
+                      <span className="text-[7px] font-bold tracking-widest text-[#1f6b4f]/75 leading-none">GOLF</span>
                     </button>
-                    <span className="text-[11px] font-semibold text-[#009A60] mt-1.5 max-w-[56px] truncate text-center leading-tight">
+                    <span className="text-[11px] font-semibold text-[#1f6b4f] mt-1.5 max-w-[56px] truncate text-center leading-tight">
                       Invite
                     </span>
                   </div>
@@ -556,14 +507,14 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   })}
                 </div>
               ) : (
-                /* Signature Soft-Mint Card with Broken Border */
-                <div className="w-full rounded-2xl border-2 border-dashed border-[#A7F3D0] bg-[#EAF7EE] p-4 flex flex-col gap-3 shadow-2xs select-none">
+                /* Empty State Card with Lime Icon Tile */
+                <div className="w-full rounded-2xl border-2 border-dashed border-[#0f3d2e]/20 bg-[#fffdf7] p-4 flex flex-col gap-3 shadow-2xs select-none">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full border border-[#009A60] bg-white flex items-center justify-center shrink-0 text-[#009A60] shadow-xs">
-                      <Users className="w-5 h-5 text-[#009A60]" />
+                    <div className="w-11 h-11 rounded-2xl border border-[#0f3d2e]/10 bg-[#c9f26b] flex items-center justify-center shrink-0 text-[#0f3d2e] shadow-xs">
+                      <Users className="w-5 h-5 text-[#0f3d2e]" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-[15px] font-bold text-[#0F172A] leading-tight">
+                      <h4 className="text-[15px] font-bold text-[#0f3d2e] leading-tight">
                         No Friends Playing Yet
                       </h4>
                       <p className="text-[12px] text-[#64748B] font-medium leading-tight mt-1">
@@ -574,7 +525,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-full py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.99] text-[13px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                    className="w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-[13px] font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
                   >
                     + Add Friends
                   </button>
@@ -582,114 +533,98 @@ export function HubScreen({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* --- 2.75 OPENCLUBOS SYSTEM PROMOTIONAL CARD (HOST. SCORE. WIN.) --- */}
+            {/* --- 2.75 OPENCLUBOS LIVE LEADERBOARD CARD --- */}
             <div className="w-full px-4 pb-2.5">
-              <div className="w-full bg-white rounded-[22px] border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.04)] p-4 flex items-center justify-between gap-3 select-none relative overflow-hidden group">
-                {/* Fitted Background Pattern: High-Tech Tournament OS Dot-Matrix & Circuit Bracket Telemetry */}
-                <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none opacity-40 transition-opacity duration-300 group-hover:opacity-55"
-                  viewBox="0 0 360 110"
-                  fill="none"
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <pattern id="osTechDots" width="18" height="18" patternUnits="userSpaceOnUse">
-                      <circle cx="9" cy="9" r="1.1" fill="#009A60" fillOpacity="0.16" />
-                    </pattern>
-                    <radialGradient id="osCardGlow" cx="82%" cy="50%" r="55%">
-                      <stop offset="0%" stopColor="#009A60" stopOpacity="0.08" />
-                      <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                    </radialGradient>
-                  </defs>
-                  <rect width="100%" height="100%" fill="url(#osTechDots)" />
-                  <rect width="100%" height="100%" fill="url(#osCardGlow)" />
-                  {/* High-tech Tournament Bracket & Circuit Telemetry Lines */}
-                  <path d="M 120 0 L 165 34 L 245 34 L 275 80" stroke="#009A60" strokeWidth="1" strokeDasharray="3 3" opacity="0.18" fill="none" />
-                  <circle cx="165" cy="34" r="2.5" fill="#009A60" opacity="0.25" />
-                  <circle cx="245" cy="34" r="2.5" fill="#009A60" opacity="0.25" />
-                  <path d="M 210 110 L 238 78 L 320 78" stroke="#009A60" strokeWidth="0.8" opacity="0.14" fill="none" />
-                  <circle cx="238" cy="78" r="2" fill="#009A60" opacity="0.2" />
-                </svg>
-
+              <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
                 {/* Left Column */}
-                <div className="relative z-10 flex flex-col min-w-0 flex-1">
-                  {/* Brand Tag + System Pill */}
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span className="text-[10.5px] font-bold tracking-wider text-[#009A60] uppercase">
+                <div className="flex flex-col min-w-0 flex-1">
+                  {/* Brand Tag + LIVE Pill */}
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase">
                       OPENCLUBOS
                     </span>
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[8px] font-bold uppercase tracking-wider bg-[#009A60] text-white">
-                      SYSTEM
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white">
+                      LIVE
                     </span>
                   </div>
 
                   {/* Title */}
-                  <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight leading-tight">
-                    Host. Score. Win.
+                  <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight">
+                    Score. Track. Win.
                   </h3>
 
                   {/* Subtitle */}
-                  <p className="text-[13px] font-bold text-[#F97316] tracking-tight mt-0.5 mb-3">
-                    Full Tournament OS
+                  <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5">
+                    Live leaderboard
                   </p>
 
                   {/* Action Button */}
                   <div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveBottomNavTab("tournaments");
-                        showToast("Accessing OpenClub Full Tournament OS", "success", "TOURNAMENT OS");
-                      }}
-                      className="h-8 px-4 rounded-xl bg-[#064E3B] hover:bg-[#065F46] active:scale-95 text-white font-bold text-[10px] tracking-wider uppercase transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center"
+                      onClick={() => switchScreen("leaderboard")}
+                      className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
                     >
-                      EXPLORE
+                      LEADERBOARD
                     </button>
                   </div>
                 </div>
 
-                {/* Right Column: Abstract Tournament Leaderboard Illustration Card */}
-                <div className="relative z-10 w-[102px] h-[78px] rounded-[18px] bg-[#F4F9F6] border border-emerald-100/60 p-2.5 flex flex-col justify-center gap-2.5 shrink-0 shadow-2xs">
-                  {/* Row 1: Green Active Dot + Mint Bar */}
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0 shadow-2xs" />
-                    <span className="h-2 rounded-full bg-[#009A60]/30 w-14" />
-                  </div>
-
-                  {/* Row 2: Soft Blue Dot + Soft Pastel Blue Bar */}
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#93C5FD] shrink-0" />
-                    <span className="h-2 rounded-full bg-[#E0EDFA] w-12" />
-                  </div>
-
-                  {/* Row 3: Soft Slate Dot + Subtle Bar */}
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#CBD5E1] shrink-0" />
-                    <span className="h-2 rounded-full bg-[#F1F5F9] w-10" />
-                  </div>
+                {/* Right Column: Soft Mint Leaderboard Preview Card */}
+                <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3.5 flex flex-col justify-start gap-2.5 shrink-0">
+                  <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
+                  <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
+                  <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
                 </div>
               </div>
             </div>
 
             {/* --- 3. CLUB TOURNAMENTS SECTION (PRECEDENCE: CLUB -> CITY/LGA -> STATE -> COUNTRY) --- */}
             {(() => {
-              const userClub = (authenticatedPlayer?.club || "Ikoyi Club 1938").trim();
-              const userCity = (authenticatedPlayer?.city || "Eti Osa").trim();
-              const userState = (authenticatedPlayer?.state || "Lagos").trim();
+              const userClub = (authenticatedPlayer?.club || "").trim();
+              const userCity = (authenticatedPlayer?.city || "").trim();
+              const userState = (authenticatedPlayer?.state || "").trim();
+              const rawUserCountry = String((authenticatedPlayer as any)?.country || "").trim();
 
-              const cleanClubTitle = (raw: string) => {
-                if (!raw) return "Your Club Tournaments";
-                const base = raw.replace(/\s*1938\b/i, "").trim();
-                return base.toLowerCase().includes("tournament")
-                  ? base
-                  : `${base} Tournaments`;
+              const normalizeCountry = (raw?: string | null): string => {
+                const v = String(raw || "").trim().toLowerCase();
+                if (!v) return "";
+                if (v === "ng" || v.includes("nigeria")) return "NG";
+                if (v === "za" || v.includes("south africa")) return "ZA";
+                if (v === "ke" || v.includes("kenya")) return "KE";
+                if (v === "gh" || v.includes("ghana")) return "GH";
+                if (v === "eg" || v.includes("egypt")) return "EG";
+                if (v === "ma" || v.includes("morocco")) return "MA";
+                if (v === "mu" || v.includes("mauritius")) return "MU";
+                if (v === "zw" || v.includes("zimbabwe")) return "ZW";
+                if (v === "zm" || v.includes("zambia")) return "ZM";
+                if (v === "ug" || v.includes("uganda")) return "UG";
+                if (v === "rw" || v.includes("rwanda")) return "RW";
+                if (v === "tz" || v.includes("tanzania")) return "TZ";
+                if (v === "na" || v.includes("namibia")) return "NA";
+                if (v === "bw" || v.includes("botswana")) return "BW";
+                if (v === "us" || v === "usa" || v.includes("united states")) return "US";
+                if (v === "gb" || v === "uk" || v.includes("united kingdom")) return "GB";
+                return v.toUpperCase();
               };
+
+              const userCountry = (() => {
+                const direct = normalizeCountry(rawUserCountry);
+                if (direct) return direct;
+                const hint = `${userCity} ${userState} ${userClub}`.toLowerCase();
+                if (/lagos|abuja|fct|ikoyi|ikeja|calabar|kaduna|owerri|ibadan|port harcourt|rivers|imo|cross river|nigeria/.test(hint)) return "NG";
+                if (/johannesburg|cape town|durban|pretoria|gauteng|western cape|kwazulu|fancourt|leopard creek|steenberg|arabella|glendower|pearl valley|south africa/.test(hint)) return "ZA";
+                if (/nairobi|kilifi|mombasa|muthaiga|vipingo|kenya/.test(hint)) return "KE";
+                if (/accra|kumasi|achimota|ghana/.test(hint)) return "GH";
+                if (/cairo|katameya|egypt/.test(hint)) return "EG";
+                return "";
+              })();
 
               // Filter functions
               const matchesClub = (t: RealTournament) => {
                 if (!userClub) return false;
                 const u = userClub.toLowerCase();
-                const uShort = u.replace(/\s*(club|1938|golf)\b/g, "").trim();
+                const uShort = u.replace(/\s*(golf|club|course|1938)\b/g, "").trim();
                 const c = (t.organizerClub || "").toLowerCase();
                 const co = (t.courseName || "").toLowerCase();
                 const v = (t.venue || "").toLowerCase();
@@ -699,16 +634,32 @@ export function HubScreen({ ctx }: { ctx: any }) {
               };
 
               const matchesCity = (t: RealTournament) => {
-                const targetCity = /eti[\s-]?osa/i.test(userCity) || !userCity ? "lagos" : userCity.toLowerCase();
+                if (!userCity) return false;
+                const targetCity = /eti[\s-]?osa/i.test(userCity) ? "lagos" : userCity.toLowerCase();
                 const c = (t.organizerCity || "").toLowerCase();
                 const v = (t.venue || "").toLowerCase();
                 return c.includes(targetCity) || v.includes(targetCity);
               };
 
               const matchesState = (t: RealTournament) => {
-                const targetState = userState ? userState.toLowerCase() : "lagos";
+                if (!userState) return false;
+                const targetState = userState.toLowerCase();
+                const s = String((t as any).organizerState || "").toLowerCase();
                 const c = (t.organizerCity || "").toLowerCase();
-                return c.includes(targetState) || c.includes("lagos");
+                return s.includes(targetState) || c.includes(targetState);
+              };
+
+              const matchesCountry = (t: RealTournament) => {
+                if (!userCountry) return false;
+                const tc = normalizeCountry((t as any).country || t.venue || "");
+                if (tc) return tc === userCountry;
+                const oc = (t.organizerCity || "").toLowerCase();
+                if (userCountry === "NG" && oc.includes("nigeria")) return true;
+                if (userCountry === "ZA" && oc.includes("south africa")) return true;
+                if (userCountry === "KE" && oc.includes("kenya")) return true;
+                if (userCountry === "GH" && oc.includes("ghana")) return true;
+                if (userCountry === "EG" && oc.includes("egypt")) return true;
+                return false;
               };
 
               // 1. Filter ONLY upcoming tournaments & sort in ascending chronological order
@@ -806,19 +757,21 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 return Number.MAX_SAFE_INTEGER;
               };
 
-              // Strictly upcoming tournaments, sorted in ascending order of upcoming date (e.g. Oct before Nov)
-              const upcomingTournaments = liveTournaments
+              // Strictly upcoming tournaments within the player's country, sorted in ascending chronological order.
+              // If none exist in the player's country, display nothing.
+              const countryUpcoming = liveTournaments
                 .filter(isUpcomingTournament)
+                .filter(matchesCountry)
                 .sort((a: any, b: any) => getUpcomingTournamentTimestamp(a) - getUpcomingTournamentTimestamp(b));
 
-              // Precedence evaluation on upcomingTournaments:
-              // Prioritize Home Club -> City -> State -> Platform-wide, backfilling so players see at least 3 tournaments whenever available.
+              // Precedence evaluation strictly within the player's country:
+              // Home Club -> City -> State/Province -> Country
               const sectionTitle = "Upcoming Tournaments";
               const tieredLists = [
-                upcomingTournaments.filter(matchesClub),
-                upcomingTournaments.filter(matchesCity),
-                upcomingTournaments.filter(matchesState),
-                upcomingTournaments,
+                countryUpcoming.filter(matchesClub),
+                countryUpcoming.filter(matchesCity),
+                countryUpcoming.filter(matchesState),
+                countryUpcoming,
               ];
               const seenIds = new Set<string>();
               const rawList: RealTournament[] = [];
@@ -875,89 +828,90 @@ export function HubScreen({ ctx }: { ctx: any }) {
               return (
                 <div className="w-full px-4 pt-3 pb-1" id="featured">
                   {/* Section Header */}
-                  <div className="flex items-center justify-between mb-2.5">
-                    <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
                       {sectionTitle}
                     </h3>
                     <button
                       type="button"
                       onClick={() => switchScreen("tournaments")}
-                      className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                      className="text-[13px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
                     >
                       View More
                     </button>
                   </div>
 
                   {/* Tournament Rows */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-3">
                     {rawList.slice(0, 3).map((tourn, idx) => {
                       const dateBadge = parseTournamentDateBadge(tourn, idx);
                       const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Ikoyi Golf Club";
                       const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap);
                       const handicapEligibility = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
-                      const rawFeeNum = Number(tourn.rawFee || 0);
-                      const isFreeEntry = rawFeeNum <= 0 && (!tourn.entryFee || tourn.entryFee.toLowerCase().includes("free"));
+                      const rawFeeNum = Number(tourn.rawFee || 0) || (Number(String(tourn.entryFee || "0").replace(/[^0-9.]/g, "")) || 0);
+                      const isFreeEntry = rawFeeNum <= 0;
                       const compactFeeLabel = isFreeEntry
                         ? "FREE"
-                        : rawFeeNum > 0
-                          ? formatCompactFee(rawFeeNum, tourn.currency || "NGN")
-                          : (tourn.entryFee || "FREE");
+                        : formatCompactFee(rawFeeNum, tourn.currency || "NGN");
                       const getDivisionSolidClass = (div: string) => {
-                        if (div === "PRO Tour") return "bg-[#0F172A] text-white border-[#0F172A]";
-                        if (div === "Amateur") return "bg-[#009A60] text-white border-[#009A60]";
-                        if (div === "Seniors") return "bg-[#0369A1] text-white border-[#0369A1]";
+                        if (div === "PRO Tour" || div === "Professional") return "bg-[#0f3d2e] text-white border-[#0f3d2e]";
+                        if (div === "Amateur") return "bg-[#1f6b4f] text-white border-[#1f6b4f]";
+                        if (div === "Seniors") return "bg-[#2563EB] text-white border-[#2563EB]";
                         if (div === "Veteran") return "bg-[#B45309] text-white border-[#B45309]";
                         if (div === "Juniors") return "bg-[#6D28D9] text-white border-[#6D28D9]";
-                        return "bg-[#475569] text-white border-[#475569]";
+                        return "bg-[#0f3d2e] text-white border-[#0f3d2e]";
                       };
 
                       return (
                         <div
                           key={tourn.id}
                           onClick={() => openTournamentDetails(tourn)}
-                          className="flex items-center gap-3.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 hover:border-[#009A60] shadow-2xs transition-all duration-200 group cursor-pointer"
+                          className="flex items-center gap-3.5 bg-[#fffdf7] p-4 rounded-[24px] border border-[#0f3d2e]/10 hover:border-[#1f6b4f] shadow-[0_6px_20px_rgba(15,61,46,0.06)] transition-all duration-200 group cursor-pointer"
                         >
                           {/* Date Block */}
-                          <div className="w-13 h-13 bg-[#EAF7EE] rounded-xl flex flex-col items-center justify-center text-[#009A60] border border-[#C6F0DB]/70 shrink-0">
-                            <span className="text-[18px] font-bold leading-none">{dateBadge.day}</span>
-                            <span className="text-[9.5px] font-bold uppercase tracking-wider mt-0.5">{dateBadge.month}</span>
+                          <div className="w-[60px] h-[68px] bg-[#efece1] border border-[#0f3d2e]/10 rounded-[18px] flex flex-col items-center justify-center shrink-0">
+                            <span className="font-serif text-[22px] font-bold text-[#0f3d2e] leading-none tabular-nums">{dateBadge.day}</span>
+                            <span className="text-[10.5px] font-bold text-[#1f6b4f] uppercase tracking-[0.12em] mt-1.5">{dateBadge.month}</span>
                           </div>
 
-                          {/* Info Block */}
+                          {/* Info Block — spans full width so Amount stays at extreme right */}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <h4 className="font-bold text-[#0F172A] text-[15px] leading-tight truncate group-hover:text-[#009A60] transition-colors">
+                            {/* Row 1: Title + Amount pushed to extreme right */}
+                            <div className="flex items-start justify-between gap-2.5 mb-1.5">
+                              <h4 className="font-serif font-bold text-[#0f3d2e] text-[17px] leading-[1.15] line-clamp-2 group-hover:text-[#1f6b4f] transition-colors">
                                 {tourn.name}
                               </h4>
                               <span
-                                className="text-[15px] font-semibold text-[#009A60] tracking-tight leading-none shrink-0 tabular-nums"
-                                style={{ fontWeight: 600 }}
+                                className="font-serif text-[15.5px] font-bold text-[#1f6b4f] tracking-tight leading-tight shrink-0 tabular-nums ml-auto text-right pt-0.5"
                               >
                                 {compactFeeLabel}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[#64748B]">
+
+                            {/* Row 2: Golf Club Logo + Venue · HCP + Circular Chevron on extreme right */}
+                            <div className="flex items-center justify-between gap-2 text-[12px] font-normal text-[#0f3d2e]/65">
                               <div className="flex items-center min-w-0">
-                                {/* Circular Golf Club Logo without green box background (replaces MapPin) */}
                                 {tourn.clubLogo ? (
-                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
+                                  <div className="w-4.5 h-4.5 rounded-full overflow-hidden bg-white border border-[#0f3d2e]/10 shrink-0 flex items-center justify-center mr-1.5">
                                     <img
                                       src={tourn.clubLogo}
                                       alt={venueText}
-                                      className="w-full h-full object-contain rounded-full"
+                                      className="w-full h-full object-contain rounded-full bg-white"
                                     />
                                   </div>
                                 ) : (
-                                  <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center mr-1.5">
-                                    <MapPin className="w-3.5 h-3.5 text-[#009A60]/70 shrink-0" />
-                                  </div>
+                                  <SolidFlag className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mr-1.5" />
                                 )}
                                 <span className="truncate">{venueText}</span>
-                                <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
-                                <span className="text-[#009A60] font-semibold shrink-0 text-[12px]">{handicapEligibility}</span>
+                                <span className="mx-1.5 text-[#0f3d2e]/35 shrink-0">·</span>
+                                <span className="text-[#0f3d2e]/70 font-medium shrink-0 text-[12px]">{handicapEligibility}</span>
                               </div>
-                              <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#009A60] group-hover:translate-x-0.5 transition-all shrink-0" />
+                              <span className="w-8 h-8 rounded-full bg-[#efece1] border border-[#0f3d2e]/10 group-hover:bg-[#c9f26b] flex items-center justify-center shrink-0 transition-colors">
+                                <ChevronRight className="w-4 h-4 text-[#0f3d2e]/65 group-hover:text-[#0f3d2e] group-hover:translate-x-0.5 transition-all" />
+                              </span>
                             </div>
+
+                            {/* Row 3: Division Pills */}
                             {(() => {
                               const rawDivs = Array.isArray((tourn as any).rawDivisions) && (tourn as any).rawDivisions.length > 0
                                 ? (tourn as any).rawDivisions
@@ -969,17 +923,17 @@ export function HubScreen({ ctx }: { ctx: any }) {
                               const visible = divs.slice(0, 2);
                               const extra = divs.length - visible.length;
                               return (
-                                <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                                <div className="flex items-center gap-2 mt-2 flex-wrap">
                                   {visible.map((div) => (
                                     <span
                                       key={div}
-                                      className={`inline-flex items-center px-2 py-[1.5px] rounded-full text-[11px] font-medium leading-[1.1] border ${getDivisionSolidClass(div)}`}
+                                      className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold leading-tight border ${getDivisionSolidClass(div)}`}
                                     >
-                                      {div}
+                                      {div === "PRO Tour" ? "Professional" : div}
                                     </span>
                                   ))}
                                   {extra > 0 && (
-                                    <span className="inline-flex items-center px-1.5 py-[1.5px] rounded-full text-[11px] font-medium leading-[1.1] bg-[#334155] text-white border border-[#334155]">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold leading-tight bg-[#334155] text-white border border-[#334155]">
                                       +{extra}
                                     </span>
                                   )}
@@ -995,11 +949,11 @@ export function HubScreen({ ctx }: { ctx: any }) {
               );
             })()}
 
-            {/* --- 3.25 HANDICAP TRACKER CARD (COMPACT DEEP GREEN WHS CARD MATCHING FIND FROM CONTACTS PALETTE) --- */}
+            {/* --- 3.25 HANDICAP TRACKER CARD (DEEP FOREST CARD WITH FAINT WHITE BORDER & ARROW CIRCLE) --- */}
             <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
               <div
                 onClick={() => switchScreen("handicap-tracker")}
-                className="w-full rounded-[24px] bg-gradient-to-br from-[#073824] via-[#052417] to-[#02180F] hover:from-[#09422b] hover:via-[#062c1d] hover:to-[#031d12] border border-[#0D3826] px-4 py-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
+                className="w-full rounded-[24px] bg-[#0f3d2e] hover:bg-[#124736] border border-white/15 px-5 py-4 shadow-[0_8px_24px_rgba(15,61,46,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
               >
                 {/* Subtle Linear Gradient Highlight & Mint Ambient Glow */}
                 <div className="absolute inset-0 bg-gradient-to-br from-[#10B981]/10 via-transparent to-[#000000]/30 pointer-events-none" />
@@ -1075,20 +1029,20 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </svg>
 
                 {/* Title & Description */}
-                <h3 className="relative z-10 text-[19px] font-bold text-white tracking-tight leading-snug">
+                <h3 className="relative z-10 font-serif text-[21px] font-bold text-[#fffdf7] tracking-tight leading-snug">
                   Handicap
                 </h3>
-                <p className="relative z-10 text-[12.5px] text-[#8FAEA2] font-normal leading-snug mt-1 max-w-[295px]">
+                <p className="relative z-10 text-[13px] text-white/75 font-normal leading-relaxed mt-1 max-w-[295px]">
                   Track your performance trends and official handicap adjustments in real-time.
                 </p>
 
-                {/* Bottom Action Row: VIEW ANALYTICS + Circular Arrow Button */}
-                <div className="relative z-10 flex items-center justify-between mt-3">
-                  <span className="text-[10.5px] font-bold tracking-[0.15em] text-[#00C853] uppercase">
+                {/* Bottom Action Row: VIEW ANALYTICS + Faint White Circular Arrow Button */}
+                <div className="relative z-10 flex items-center justify-between mt-3.5">
+                  <span className="text-[11px] font-bold tracking-[0.15em] text-[#22C55E] uppercase">
                     VIEW ANALYTICS
                   </span>
-                  <div className="w-8 h-8 rounded-full bg-[#093321] group-hover:bg-[#0D442D] border border-[#124B33] flex items-center justify-center text-[#8FAEA2] group-hover:text-white transition-colors shrink-0">
-                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
+                  <div className="w-9 h-9 rounded-full bg-white/10 group-hover:bg-white/20 border border-white/25 flex items-center justify-center text-white transition-colors shrink-0">
+                    <ArrowRight className="w-4 h-4 stroke-[2.2]" />
                   </div>
                 </div>
               </div>
@@ -1098,7 +1052,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
             <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
               {/* Section Header */}
               <div className="flex items-center justify-between mb-2.5">
-                <h3 className="text-[18px] font-bold text-[#0F172A] tracking-tight">
+                <h3 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight">
                   Rounds ({recentRounds.length})
                 </h3>
                 <button
@@ -1106,7 +1060,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   onClick={() => {
                     showToast("Viewing all past round scorecards", "success", "ROUNDS HISTORY");
                   }}
-                  className="text-[13px] font-bold text-[#009A60] hover:text-[#007A4D] transition-colors cursor-pointer"
+                  className="text-[13px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
                 >
                   View History
                 </button>
@@ -1126,8 +1080,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 <div className="relative z-10 flex items-center justify-between gap-3.5">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     {/* Dashed Count Box */}
-                    <div className="w-13 h-13 rounded-2xl border-2 border-dashed border-[#009A60]/50 bg-black/30 flex items-center justify-center shrink-0">
-                      <span className="text-xl font-bold text-[#009A60] select-none leading-none">
+                    <div className="w-13 h-13 rounded-2xl border-2 border-dashed border-[#1f6b4f]/50 bg-black/30 flex items-center justify-center shrink-0">
+                      <span className="text-xl font-bold text-[#1f6b4f] select-none leading-none">
                         {recentRounds.length}
                       </span>
                     </div>
@@ -1150,7 +1104,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       showToast("Schedule a new tournament or practice round.", "success", "SCHEDULE ROUND");
                       switchScreen("scoring");
                     }}
-                    className="w-11 h-11 bg-[#009A60] hover:bg-[#008753] active:scale-95 text-white rounded-full flex items-center justify-center shadow-md shadow-[#009A60]/25 transition-transform cursor-pointer shrink-0"
+                    className="w-11 h-11 bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white rounded-full flex items-center justify-center shadow-md shadow-[#009A60]/25 transition-transform cursor-pointer shrink-0"
                     title="Schedule New Round"
                     aria-label="Schedule New Round"
                   >
@@ -1168,21 +1122,21 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       onClick={() => {
                         showToast(`${round.clubName} • Net Score ${round.netScore}`, "success", "ROUND DETAILS");
                       }}
-                      className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#009A60] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
+                      className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#1f6b4f] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
                     >
                       {/* Mint Date Badge */}
-                      <div className="w-13 h-13 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB]/70 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[9.5px] font-bold text-[#009A60] tracking-wider leading-none">
+                      <div className="w-13 h-13 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/15/70 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
                           {round.month}
                         </span>
-                        <span className="text-[17px] font-bold text-[#009A60] leading-none mt-1">
+                        <span className="text-[17px] font-bold text-[#1f6b4f] leading-none mt-1">
                           {round.day}
                         </span>
                       </div>
 
                       {/* Middle Info */}
                       <div className="min-w-0 flex-1 ml-3 pr-2">
-                        <h4 className="text-[15px] font-bold text-[#0F172A] leading-snug truncate group-hover:text-[#009A60] transition-colors">
+                        <h4 className="text-[15px] font-bold text-[#0f3d2e] leading-snug truncate group-hover:text-[#1f6b4f] transition-colors">
                           {round.clubName}
                         </h4>
                         <div className="flex items-center gap-1.5 mt-0.5">
@@ -1190,7 +1144,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                             {round.holes} Holes
                           </span>
                           <span className="text-slate-300">•</span>
-                          <span className="text-[11px] font-bold text-[#009A60] tracking-wide">
+                          <span className="text-[11px] font-bold text-[#1f6b4f] tracking-wide">
                             {round.status}
                           </span>
                         </div>
@@ -1198,7 +1152,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
                       {/* Right Net Score Column */}
                       <div className="flex flex-col items-end shrink-0 pl-1">
-                        <span className="text-[22px] font-bold text-[#0F172A] tracking-tight leading-none">
+                        <span className="text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none">
                           {round.netScore}
                         </span>
                         <span className="text-[8.5px] font-bold text-slate-400 tracking-wider uppercase mt-1 leading-none">

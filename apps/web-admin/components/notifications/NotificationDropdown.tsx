@@ -141,12 +141,24 @@ export function NotificationDropdown() {
     }
   }, [user, isSuperAdmin, isOrganizerAdmin, router, payoutManagementUrl]);
 
-  // Periodic real-time background sync every 8 seconds
+  // Visibility-aware background sync every 30s (pauses when tab is hidden, refreshes on return)
   useEffect(() => {
     if (!user) return;
     fetchAllData(true);
-    const interval = setInterval(() => fetchAllData(false), 8000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchAllData(false);
+    }, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchAllData(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [user, fetchAllData, pathname]);
 
   // Refresh when dropdown opens

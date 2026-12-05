@@ -218,7 +218,7 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
 function SidebarSkeleton() {
   return (
     <div className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] relative">
-      <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5]">
+      <div className="h-20 px-6 flex items-center gap-3.5 border-b border-[#E1EFE5] shrink-0">
         <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
         <div className="space-y-1">
           <Skeleton className="h-4 w-28" />
@@ -342,7 +342,7 @@ function SidebarInner() {
     <aside className="flex flex-col h-screen bg-white w-64 shrink-0 border-r border-[#E1EFE5] sticky top-0 select-none z-30 justify-between hidden lg:flex">
       {/* Brand Header & Scrollable Nav */}
       <div className="flex flex-col flex-1 min-h-0">
-        <div className="px-6 py-6 flex items-center gap-3.5 border-b border-[#E1EFE5] shrink-0">
+        <div className="h-20 px-6 flex items-center gap-3.5 border-b border-[#E1EFE5] shrink-0">
           {user.role === "CLUB_ADMIN" || user.role === "MANAGER" ? (
             <div className="flex items-center gap-3 w-full min-w-0">
               <div className="h-10 w-10 rounded-xl flex items-center justify-center overflow-hidden border border-[#E1EFE5] shadow-xs bg-[#F5FAF6] shrink-0">

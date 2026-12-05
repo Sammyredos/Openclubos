@@ -364,7 +364,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
             return (
               <div
                 key={reqId}
-                className="w-full bg-white border border-[#C6F0DB] rounded-2xl shadow-2xs p-3.5 flex items-start gap-3.5 transition-all hover:border-slate-300 relative overflow-hidden group"
+                className="w-full bg-white border border-[#0f3d2e]/15 rounded-2xl shadow-2xs p-3.5 flex items-start gap-3.5 transition-all hover:border-slate-300 relative overflow-hidden group"
               >
                 {/* Fitted Background Pattern: Welcoming Friend Greeting Ripple Waves & Social Connection Aura */}
                 <svg
@@ -396,17 +396,17 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                       className="w-8.5 h-8.5 rounded-full object-cover border border-slate-200 shadow-2xs"
                     />
                   ) : (
-                    <div className="w-8.5 h-8.5 rounded-full bg-[#EAF7EE] text-[#009A60] border border-[#C6F0DB] flex items-center justify-center text-[10px] font-bold shadow-2xs">
+                    <div className="w-8.5 h-8.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] border border-[#0f3d2e]/15 flex items-center justify-center text-[10px] font-bold shadow-2xs">
                       {getTwoInitials(senderName)}
                     </div>
                   )}
-                  <div className="w-3.5 h-3.5 rounded-full bg-[#009A60] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
+                  <div className="w-3.5 h-3.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">
                     <UserPlus className="w-2 h-2 stroke-[3]" />
                   </div>
                 </div>
                 <div className="relative z-10 min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-[14px] font-bold text-[#0F172A] leading-tight">
+                    <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
                       {senderName}
                     </h4>
                     <span className="text-[11px] font-medium text-[#8CA0BA] shrink-0">
@@ -427,7 +427,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                         senderId,
                         senderName,
                       })}
-                      className="flex-1 py-2 rounded-xl bg-[#009A60] hover:bg-[#008251] text-white text-[11px] font-bold uppercase tracking-wider transition-all shadow-2xs active:scale-95 cursor-pointer text-center"
+                      className="flex-1 py-2 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11px] font-bold uppercase tracking-wider transition-all shadow-2xs active:scale-95 cursor-pointer text-center"
                     >
                       ACCEPT
                     </button>
@@ -473,30 +473,30 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               <div
                 key={notif.id}
                 onClick={() => handleNotificationClick(notif)}
-                className={`w-full bg-white ${isUnread ? "border-[#C6F0DB] shadow-xs" : "border-slate-200/90 shadow-2xs"
+                className={`w-full bg-white ${isUnread ? "border-[#0f3d2e]/15 shadow-xs" : "border-slate-200/90 shadow-2xs"
                   } rounded-2xl border p-3.5 flex items-start gap-3.5 transition-all hover:border-slate-300 relative cursor-pointer`}
               >
-                <div className="w-8 h-8 rounded-xl bg-[#EAF7EE] border border-[#C6F0DB]/70 flex items-center justify-center text-[#009A60] shrink-0 mt-0.5 shadow-2xs">
+                <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15/70 flex items-center justify-center text-[#0f3d2e] shrink-0 mt-0.5 shadow-2xs">
                   {notif.type === "TOURNAMENT_UPDATE" || notif.type === "TOURNAMENT_ALERT" ? (
-                    <Trophy className="w-4 h-4 text-[#009A60]" />
+                    <Trophy className="w-4 h-4 text-[#1f6b4f]" />
                   ) : notif.type === "PAYMENT_RECEIVED" || notif.type?.includes("WITHDRAWAL") ? (
-                    <ShieldCheck className="w-4 h-4 text-[#009A60]" />
+                    <ShieldCheck className="w-4 h-4 text-[#1f6b4f]" />
                   ) : notif.data?.type === "BOOKING" || notif.title?.toLowerCase().includes("booking") ? (
-                    <CalendarCheck className="w-4 h-4 text-[#009A60]" />
+                    <CalendarCheck className="w-4 h-4 text-[#1f6b4f]" />
                   ) : flightDetails.isFlightGrouping || notif.data?.type === "FRIEND_ACCEPTED" || notif.type === "FLIGHT_GROUPING" ? (
-                    <Users className="w-4 h-4 text-[#009A60]" />
+                    <Users className="w-4 h-4 text-[#1f6b4f]" />
                   ) : (
-                    <Bell className="w-4 h-4 text-[#009A60]" />
+                    <Bell className="w-4 h-4 text-[#1f6b4f]" />
                   )}
                 </div>
                 <div className={`min-w-0 flex-1 transition-opacity duration-200 ${isUnread ? "opacity-100" : "opacity-60"}`}>
                   <div className="flex items-start justify-between gap-2">
                     {flightDetails.isFlightGrouping ? (
                       <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                        <h4 className="text-[14px] font-bold text-[#0F172A] leading-tight">
+                        <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
                           Flight Grouping
                         </h4>
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#EAF7EE] text-[#009A60] text-[10px] font-bold border border-[#C6F0DB] uppercase tracking-wide">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-bold border border-[#0f3d2e]/15 uppercase tracking-wide">
                           {(() => {
                             const totalBalls = flightDetails.partners.length > 0 ? flightDetails.partners.length + 1 : 4;
                             return totalBalls === 1 ? "1 BALL" : `${totalBalls} BALLS`;
@@ -504,7 +504,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                         </span>
                       </div>
                     ) : (
-                      <h4 className="text-[14px] font-bold text-[#0F172A] leading-tight">
+                      <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
                         {notif.title}
                       </h4>
                     )}
@@ -513,7 +513,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                         {formatNotifTime(notif.createdAt)}
                       </span>
                       {isUnread && (
-                        <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0" title="Unread" />
+                        <span className="w-2 h-2 rounded-full bg-[#0f3d2e] shrink-0" title="Unread" />
                       )}
                     </div>
                   </div>
@@ -538,13 +538,13 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                                 "You";
                               return (
                                 <div className="flex items-center gap-2.5 py-0.5">
-                                  <span className="w-5 h-5 rounded-full bg-[#009A60] text-white flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
+                                  <span className="w-5 h-5 rounded-full bg-[#0f3d2e] text-white flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
                                     {getTwoInitials(myDisplayName)}
                                   </span>
-                                  <span className="text-[12.5px] font-semibold text-[#0F172A] truncate">
+                                  <span className="text-[12.5px] font-semibold text-[#0f3d2e] truncate">
                                     {myDisplayName}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] text-[#009A60] text-[9.5px] font-semibold shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#1f6b4f] text-[9.5px] font-semibold shrink-0">
                                     You
                                   </span>
                                 </div>
@@ -555,10 +555,10 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                                 key={pIdx}
                                 className="flex items-center gap-2.5 py-0.5"
                               >
-                                <span className="w-5 h-5 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] text-[#009A60] flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
+                                <span className="w-5 h-5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#1f6b4f] flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
                                   {getTwoInitials(partnerName)}
                                 </span>
-                                <span className="text-[12.5px] font-semibold text-[#0F172A]">
+                                <span className="text-[12.5px] font-semibold text-[#0f3d2e]">
                                   {partnerName}
                                 </span>
                               </div>
@@ -686,7 +686,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
           const totalCount = sortedIncomingFriendRequests.length + todayNotifs.length + yesterdayNotifs.length + earlierNotifs.length;
 
           return (
-            <div className="flex-1 min-h-full flex flex-col bg-[#f4f6f3] relative overflow-hidden">
+            <div className="flex-1 min-h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden">
               {/* FIXED TOP SECTION: Top Navigation Bar (Strictly Non-Scrollable, Centered Title) */}
               <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
                 <div className="w-full px-6 pt-4 pb-3 flex items-center justify-between">
@@ -694,23 +694,23 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("hub")}
-                    className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                    className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                     title="Back to Hub"
                     aria-label="Back"
                   >
-                    <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                    <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                   </button>
-                  <h2 className="text-base font-bold text-[#0F172A]">Notifications</h2>
+                  <h2 className="text-base font-bold text-[#0f3d2e]">Notifications</h2>
                   {/* Right action button: Mark All Read */}
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleMarkAllRead}
-                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#009A60] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                      className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#1f6b4f] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                       title="Mark all as read"
                       aria-label="Mark all as read"
                     >
-                      <CheckCheck className="h-5 w-5 text-[#009A60]" />
+                      <CheckCheck className="h-5 w-5 text-[#1f6b4f]" />
                     </button>
                   </div>
                 </div>
@@ -721,10 +721,10 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                 <div className="w-full px-4 py-3 space-y-4">
                   {totalCount === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center py-20 px-6 text-center my-auto">
-                      <div className="w-[76px] h-[76px] rounded-[24px] bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center mx-auto mb-4 text-[#009A60] shadow-xs">
-                        <Bell className="w-8 h-8 text-[#009A60]" />
+                      <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center mx-auto mb-4 text-[#0f3d2e] shadow-xs">
+                        <Bell className="w-8 h-8 text-[#1f6b4f]" />
                       </div>
-                      <h3 className="text-base font-bold text-[#0F172A] mb-1">
+                      <h3 className="text-base font-bold text-[#0f3d2e] mb-1">
                         No Notifications
                       </h3>
                       <p className="text-xs text-[#64748B] max-w-[280px] leading-relaxed mx-auto">
@@ -741,7 +741,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                               TODAY
                             </span>
                             {hasUnreadToday && (
-                              <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0 shadow-xs" />
+                              <span className="w-2 h-2 rounded-full bg-[#0f3d2e] shrink-0 shadow-xs" />
                             )}
                           </div>
 
@@ -763,7 +763,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                               YESTERDAY
                             </span>
                             {hasUnreadYesterday && (
-                              <span className="w-2 h-2 rounded-full bg-[#009A60] shrink-0 shadow-xs" />
+                              <span className="w-2 h-2 rounded-full bg-[#0f3d2e] shrink-0 shadow-xs" />
                             )}
                           </div>
 

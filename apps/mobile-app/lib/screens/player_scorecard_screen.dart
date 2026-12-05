@@ -17,11 +17,11 @@ class PlayerScorecardScreen extends StatefulWidget {
 class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
   String _selectedSection = 'all'; // 'all', 'out', 'in'
 
-  static const Color kTournamentEmerald = Color(0xFF009A60);
-  static const Color kDarkSlate = Color(0xFF0F172A);
+  static const Color kTournamentEmerald = Color(0xFF1F6B4F);
+  static const Color kDarkSlate = Color(0xFF0F3D2E);
   static const Color kMutedSlate = Color(0xFF64748B);
-  static const Color kSoftMintBg = Color(0xFFEAF7EE);
-  static const Color kSoftMintBorder = Color(0xFFC6F0DB);
+  static const Color kSoftMintBg = Color(0xFFF5F1E6);
+  static const Color kSoftMintBorder = Color(0xFFE5DFD0);
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +77,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
     final toParText = toPar < 0 ? '$toPar' : toPar == 0 ? 'Even' : '+$toPar';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -123,7 +123,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                         children: [
                           Text(
                             'Player Scorecard',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: kDarkSlate,
@@ -131,7 +131,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                           ),
                           Text(
                             (competitor['tournament'] as String?) ?? 'Tournament',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                               color: kMutedSlate,
@@ -161,7 +161,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                             const SizedBox(width: 4),
                             Text(
                               'LIVE',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 color: kTournamentEmerald,
@@ -223,14 +223,14 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                           gradient: const LinearGradient(
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
-                                            colors: [Color(0xFF009A60), Color(0xFF0A5536)],
+                                            colors: [Color(0xFF1F6B4F), Color(0xFF0A5536)],
                                           ),
                                           border: Border.all(color: Colors.white, width: 2),
                                         ),
                                         alignment: Alignment.center,
                                         child: Text(
                                           (competitor['initials'] as String?) ?? 'P',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
                                             color: Colors.white,
@@ -264,7 +264,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                             Flexible(
                                               child: Text(
                                                 (competitor['name'] as String?) ?? 'Player',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w700,
                                                   color: kDarkSlate,
@@ -282,7 +282,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                               ),
                                               child: Text(
                                                 'HCP ${formatHandicap(competitor['hcp'])}',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
                                                   color: kTournamentEmerald,
@@ -294,7 +294,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                         const SizedBox(height: 2),
                                         Text(
                                           '${(competitor['club'] as String?) ?? 'Golf Club'} • ${(competitor['flight'] as String?) ?? 'Flight A'}',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11.5,
                                             color: kMutedSlate,
                                           ),
@@ -312,14 +312,14 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                         decoration: BoxDecoration(
                                           color: toPar < 0
-                                              ? const Color(0xFFEAF7EE)
+                                              ? const Color(0xFFF5F1E6)
                                               : toPar == 0
                                                   ? const Color(0xFFF1F5F9)
                                                   : const Color(0xFFFFF1F2),
                                           borderRadius: BorderRadius.circular(10),
                                           border: Border.all(
                                             color: toPar < 0
-                                                ? const Color(0xFFC6F0DB)
+                                                ? const Color(0xFFE5DFD0)
                                                 : toPar == 0
                                                     ? const Color(0xFFE2E8F0)
                                                     : const Color(0xFFFECDD3),
@@ -327,7 +327,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                         ),
                                         child: Text(
                                           toParText,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: toPar < 0
@@ -341,7 +341,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                       const SizedBox(height: 3),
                                       Text(
                                         'TO PAR',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                           color: const Color(0xFF94A3B8),
@@ -416,7 +416,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                 children: [
                                   Text(
                                     'FINAL SCORECARD • ROUND 1',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF8CA0BA),
@@ -428,7 +428,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                     children: [
                                       Text(
                                         'Total: ',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: kDarkSlate,
@@ -436,7 +436,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                       ),
                                       Text(
                                         totalPlayed > 0 ? '$totalGross ' : '$totalPar ',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: kDarkSlate,
@@ -444,7 +444,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                       ),
                                       Text(
                                         '(${toPar < 0 ? "$toPar" : toPar == 0 ? "E" : "+$toPar"})',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w700,
                                           color: toPar < 0
@@ -471,7 +471,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      _buildMiniLegendBadge(const Color(0xFFEAF7EE), const Color(0xFF86EFAC), 'Birdie'),
+                                      _buildMiniLegendBadge(const Color(0xFFF5F1E6), const Color(0xFF86EFAC), 'Birdie'),
                                       const SizedBox(width: 8),
                                       _buildMiniLegendBadge(Colors.white, const Color(0xFFE2E8F0), 'Par'),
                                       const SizedBox(width: 8),
@@ -507,7 +507,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'OUT: ${outPlayed > 0 ? outGross : outPar}',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF8CA0BA),
@@ -532,7 +532,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'IN: ${inPlayed > 0 ? inGross : inPar}',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF8CA0BA),
@@ -579,7 +579,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                   children: [
                                     Text(
                                       'USGA Rule 3.3b Peer Attestation',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
                                         color: kDarkSlate,
@@ -588,7 +588,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       'Scores recorded & confirmed by marker ${(competitor['marker'] as String?) ?? 'Marker'} for ${(competitor['round'] as String?) ?? 'Round 2'}.',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 11.5,
                                         color: kMutedSlate,
                                         height: 1.35,
@@ -620,7 +620,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 'Return to Tournament Hub',
-                                style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700),
+                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),
@@ -651,7 +651,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
           children: [
             Text(
               title,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.inter(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF94A3B8),
@@ -661,7 +661,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
             const SizedBox(height: 2),
             Text(
               value,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: isEmerald ? kTournamentEmerald : kDarkSlate,
@@ -683,7 +683,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
       ),
       child: Text(
         text,
-        style: GoogleFonts.dmSans(
+        style: GoogleFonts.inter(
           fontSize: 10.5,
           fontWeight: FontWeight.w600,
           color: isGreen ? kTournamentEmerald : const Color(0xFF475569),
@@ -713,7 +713,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
         ),
         child: Text(
           label,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
             color: isSelected ? kDarkSlate : kMutedSlate,
@@ -739,7 +739,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
         const SizedBox(width: 3.5),
         Text(
           label,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 9.5,
             fontWeight: FontWeight.w600,
             color: const Color(0xFF8CA0BA),
@@ -759,7 +759,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
               width: 18,
               child: Text(
                 'H',
-                style: GoogleFonts.dmSans(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF8CA0BA),
@@ -771,7 +771,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                 child: Center(
                   child: Text(
                     '${h['hole'] ?? 0}',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF8CA0BA),
@@ -791,7 +791,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
               width: 18,
               child: Text(
                 'P',
-                style: GoogleFonts.dmSans(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF8CA0BA),
@@ -803,7 +803,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                 child: Center(
                   child: Text(
                     '${h['par'] ?? 4}',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF64748B),
@@ -823,7 +823,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
               width: 18,
               child: Text(
                 'S',
-                style: GoogleFonts.dmSans(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: kDarkSlate,
@@ -841,7 +841,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
 
               if (strokes != null) {
                 if (diff! < 0) {
-                  bgColor = const Color(0xFFEAF7EE);
+                  bgColor = const Color(0xFFF5F1E6);
                   borderColor = const Color(0xFF86EFAC);
                   textColor = kTournamentEmerald;
                 } else if (diff > 0) {
@@ -871,7 +871,7 @@ class _PlayerScorecardScreenState extends State<PlayerScorecardScreen> {
                   alignment: Alignment.center,
                   child: Text(
                     strokes != null ? '$strokes' : '-',
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: textColor,
@@ -894,7 +894,7 @@ class _TelemetryRadarPatternPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // 1. Telemetry distance grid lines
     final gridPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.04)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.04)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.75;
 
@@ -908,7 +908,7 @@ class _TelemetryRadarPatternPainter extends CustomPainter {
     // 2. Concentric radar sweep arcs centered near top-right (around the TO PAR badge)
     final radarCenter = Offset(size.width - 32, 28);
     final radarPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.07)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -918,7 +918,7 @@ class _TelemetryRadarPatternPainter extends CustomPainter {
 
     // Crosshairs on the radar center
     final crosshairPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.09)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.09)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     canvas.drawLine(Offset(radarCenter.dx - 16, radarCenter.dy), Offset(radarCenter.dx + 16, radarCenter.dy), crosshairPaint);

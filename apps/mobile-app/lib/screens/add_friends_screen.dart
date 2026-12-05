@@ -126,7 +126,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFC6F0DB)),
+          border: Border.all(color: const Color(0xFFE5DFD0)),
         ),
         child: ClipOval(child: imageWidget),
       );
@@ -140,17 +140,17 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF7EE),
+        color: const Color(0xFFF5F1E6),
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC6F0DB)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
       ),
       child: Center(
         child: Text(
           initials,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: size * 0.34,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF009A60),
+            color: const Color(0xFF1F6B4F),
           ),
         ),
       ),
@@ -320,7 +320,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Accepted friend request from $compName!'),
-        backgroundColor: const Color(0xFF009A60),
+        backgroundColor: const Color(0xFF1F6B4F),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -458,9 +458,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
+                    color: const Color(0xFFC9F26B),
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                   ),
                   child: Stack(
                     alignment: Alignment.center,
@@ -473,7 +473,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           width: 16,
                           height: 16,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF009A60),
+                            color: const Color(0xFF1F6B4F),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                           ),
@@ -490,10 +490,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 // Centered Golfer Full Name
                 Text(
                   compName,
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: const Color(0xFF0F3D2E),
                     letterSpacing: -0.4,
                   ),
                   textAlign: TextAlign.center,
@@ -504,14 +504,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 RichText(
                   textAlign: TextAlign.center,
                   text: TextSpan(
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       color: const Color(0xFF64748B),
                     ),
                     children: [
                       const TextSpan(
                         text: 'Connected Friend',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF009A60)),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F6B4F)),
                       ),
                       TextSpan(text: ' | $compClub | $compHcp HCP'),
                     ],
@@ -525,7 +525,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF009A60),
+                      backgroundColor: const Color(0xFF1F6B4F),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
@@ -551,7 +551,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           'Send Direct Message',
-                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -566,7 +566,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
+                      foregroundColor: const Color(0xFF0F3D2E),
                       side: const BorderSide(color: Color(0xFFE2E8F0)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
@@ -578,11 +578,11 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.person_remove_rounded, size: 18, color: Color(0xFF0F172A)),
+                        const Icon(Icons.person_remove_rounded, size: 18, color: Color(0xFF0F3D2E)),
                         const SizedBox(width: 8),
                         Text(
                           'Remove from Friends',
-                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -597,7 +597,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
+                      foregroundColor: const Color(0xFF0F3D2E),
                       side: const BorderSide(color: Color(0xFFE2E8F0)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
@@ -609,11 +609,11 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.flag_rounded, size: 18, color: Color(0xFF0F172A)),
+                        const Icon(Icons.flag_rounded, size: 18, color: Color(0xFF0F3D2E)),
                         const SizedBox(width: 8),
                         Text(
                           'Report Golfer',
-                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -644,7 +644,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           'Block Golfer',
-                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -659,7 +659,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
+                      foregroundColor: const Color(0xFF0F3D2E),
                       side: const BorderSide(color: Color(0xFFE2E8F0)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
@@ -667,7 +667,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Cancel',
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -750,10 +750,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     // Title & Description
                     Text(
                       'Report Golfer',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: const Color(0xFF0F3D2E),
                         letterSpacing: -0.3,
                       ),
                       textAlign: TextAlign.center,
@@ -762,12 +762,12 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     RichText(
                       textAlign: TextAlign.center,
                       text: TextSpan(
-                        style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF64748B), height: 1.4),
+                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B), height: 1.4),
                         children: [
                           const TextSpan(text: 'Help maintain a fair, respectful community. Select the infraction regarding '),
                           TextSpan(
                             text: compName,
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
                           ),
                           const TextSpan(text: '.'),
                         ],
@@ -780,7 +780,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'INFRACTION REASON',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF64748B),
@@ -797,10 +797,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFFEAF7EE) : const Color(0xFFF5FAF6),
+                            color: isSelected ? const Color(0xFFF5F1E6) : const Color(0xFFF5F1E6),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isSelected ? const Color(0xFF009A60) : const Color(0xFFE1EFE5),
+                              color: isSelected ? const Color(0xFF1F6B4F) : const Color(0xFFE5DFD0),
                               width: isSelected ? 1.5 : 1.0,
                             ),
                           ),
@@ -812,10 +812,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: isSelected ? const Color(0xFF009A60) : const Color(0xFFCBD5E1),
+                                    color: isSelected ? const Color(0xFF1F6B4F) : const Color(0xFFCBD5E1),
                                     width: 2,
                                   ),
-                                  color: isSelected ? const Color(0xFF009A60) : Colors.transparent,
+                                  color: isSelected ? const Color(0xFF1F6B4F) : Colors.transparent,
                                 ),
                                 child: isSelected
                                     ? const Center(
@@ -827,10 +827,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               Expanded(
                                 child: Text(
                                   r,
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 13,
                                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                    color: isSelected ? const Color(0xFF009A60) : const Color(0xFF0F172A),
+                                    color: isSelected ? const Color(0xFF1F6B4F) : const Color(0xFF0F3D2E),
                                   ),
                                 ),
                               ),
@@ -846,7 +846,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'ADDITIONAL DETAILS (OPTIONAL)',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF64748B),
@@ -858,24 +858,24 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     TextField(
                       controller: detailsController,
                       maxLines: 3,
-                      style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF0F172A)),
+                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF0F3D2E)),
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: const Color(0xFFF5FAF6),
+                        fillColor: const Color(0xFFF5F1E6),
                         hintText: 'Describe what happened or reference specific tournament rounds...',
-                        hintStyle: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFF8CA0BA)),
+                        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF8CA0BA)),
                         contentPadding: const EdgeInsets.all(12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE1EFE5)),
+                          borderSide: const BorderSide(color: Color(0xFFE5DFD0)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE1EFE5)),
+                          borderSide: const BorderSide(color: Color(0xFFE5DFD0)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF009A60), width: 1.5),
+                          borderSide: const BorderSide(color: Color(0xFF1F6B4F), width: 1.5),
                         ),
                       ),
                     ),
@@ -1014,7 +1014,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text('Report submitted. Our moderation team will review this shortly.'),
-                                      backgroundColor: Color(0xFF009A60),
+                                      backgroundColor: Color(0xFF1F6B4F),
                                       behavior: SnackBarBehavior.floating,
                                       duration: Duration(seconds: 3),
                                     ),
@@ -1028,7 +1028,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                             const SizedBox(width: 8),
                             Text(
                               isSubmitting ? 'Submitting...' : 'Submit Report to Moderation',
-                              style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -1043,14 +1043,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFF1F5F9),
-                          foregroundColor: const Color(0xFF0F172A),
+                          foregroundColor: const Color(0xFF0F3D2E),
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: () => Navigator.pop(ctx),
                         child: Text(
                           'Cancel',
-                          style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -1112,10 +1112,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 // Centered Title
                 Text(
                   'Remove Friend?',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: const Color(0xFF0F3D2E),
                     letterSpacing: -0.4,
                   ),
                   textAlign: TextAlign.center,
@@ -1126,7 +1126,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 RichText(
                   textAlign: TextAlign.center,
                   text: TextSpan(
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       color: const Color(0xFF64748B),
                       height: 1.45,
@@ -1135,7 +1135,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       const TextSpan(text: 'Are you sure you want to remove '),
                       TextSpan(
                         text: compName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
                       ),
                       const TextSpan(text: ' from your golf friends? You will no longer see their live scores and updates.'),
                     ],
@@ -1160,7 +1160,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     },
                     child: Text(
                       'Yes, Remove Friend',
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -1173,14 +1173,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFF1F5F9),
-                      foregroundColor: const Color(0xFF0F172A),
+                      foregroundColor: const Color(0xFF0F3D2E),
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Cancel, Keep Friend',
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -1264,10 +1264,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 // Centered Title
                 Text(
                   'Block Golfer?',
-                  style: GoogleFonts.dmSans(
+                  style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: const Color(0xFF0F3D2E),
                     letterSpacing: -0.4,
                   ),
                   textAlign: TextAlign.center,
@@ -1278,7 +1278,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 RichText(
                   textAlign: TextAlign.center,
                   text: TextSpan(
-                    style: GoogleFonts.dmSans(
+                    style: GoogleFonts.inter(
                       fontSize: 13.5,
                       color: const Color(0xFF64748B),
                       height: 1.45,
@@ -1287,7 +1287,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       const TextSpan(text: 'Are you sure you want to block '),
                       TextSpan(
                         text: compName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
                       ),
                       const TextSpan(text: '? They will not be able to find your profile, view your rounds, or send you game requests.'),
                     ],
@@ -1312,7 +1312,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     },
                     child: Text(
                       'Yes, Block Golfer',
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -1325,14 +1325,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFF1F5F9),
-                      foregroundColor: const Color(0xFF0F172A),
+                      foregroundColor: const Color(0xFF0F3D2E),
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'Cancel, Keep Unblocked',
-                      style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -1373,7 +1373,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
         content: Text(
           isSent ? 'Friend request cancelled.' : 'Friend request sent to $compName.',
         ),
-        backgroundColor: isSent ? const Color(0xFF64748B) : const Color(0xFF009A60),
+        backgroundColor: isSent ? const Color(0xFF64748B) : const Color(0xFF1F6B4F),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -1403,7 +1403,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
   Widget _buildShareInviteLinkCard(BuildContext context, [List<Map<String, dynamic>>? allRealCompetitors]) {
     return CustomPaint(
       painter: DashedBorderPainter(
-        color: const Color(0xFF009A60),
+        color: const Color(0xFF1F6B4F),
         strokeWidth: 1.8,
         borderRadius: 16,
       ),
@@ -1430,22 +1430,22 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: const Color(0xFFC9F26B),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFC6F0DB)),
+                  border: Border.all(color: const Color(0xFFE5DFD0)),
                 ),
                 child: const Center(
-                  child: Icon(Icons.qr_code_2_rounded, size: 20, color: Color(0xFF009A60)),
+                  child: Icon(Icons.qr_code_2_rounded, size: 20, color: Color(0xFF1F6B4F)),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Course QR Connect',
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
+                color: const Color(0xFF0F3D2E),
                 letterSpacing: -0.2,
               ),
             ),
@@ -1453,7 +1453,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
             Text(
               'Scan or present to pair with players on the green',
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(
+              style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w400,
                 color: const Color(0xFF64748B),
@@ -1467,7 +1467,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 8.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF009A60),
+                  color: const Color(0xFF1F6B4F),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1477,7 +1477,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                     const SizedBox(width: 6),
                     Text(
                       'Open QR Scanner',
-                      style: GoogleFonts.dmSans(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -1546,14 +1546,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEAF7EE),
+                                color: const Color(0xFFC9F26B),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFC6F0DB)),
+                                border: Border.all(color: const Color(0xFFE5DFD0)),
                               ),
                               child: const Icon(
                                 Icons.qr_code_2_rounded,
                                 size: 22,
-                                color: Color(0xFF009A60),
+                                color: Color(0xFF1F6B4F),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -1563,16 +1563,16 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 children: [
                                   Text(
                                     activeTab == 0 ? 'My QR Code' : 'Scan QR Code',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F3D2E),
                                     ),
                                   ),
                                   if (activeTab == 0)
                                     Text(
                                       'Connect with golfers on course instantly',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
                                         color: const Color(0xFF64748B),
@@ -1607,7 +1607,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF4F6F3),
+                            color: const Color(0xFFF5F1E6),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: const Color(0xFFE2E8F0).withOpacity(0.8), width: 1),
                           ),
@@ -1622,17 +1622,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: activeTab == 0 ? Colors.white : Colors.transparent,
+                                      color: activeTab == 0 ? const Color(0xFF0F3D2E) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
-                                      boxShadow: activeTab == 0
-                                          ? [
-                                              BoxShadow(
-                                                color: Colors.black.withOpacity(0.04),
-                                                blurRadius: 4,
-                                                offset: const Offset(0, 1),
-                                              ),
-                                            ]
-                                          : null,
                                     ),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1640,16 +1631,16 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                         Icon(
                                           Icons.qr_code_rounded,
                                           size: 14,
-                                          color: activeTab == 0 ? const Color(0xFF009A60) : const Color(0xFF64748B),
+                                          color: activeTab == 0 ? Colors.white : const Color(0xFF0F3D2E).withOpacity(0.65),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'My QR Code',
                                           textAlign: TextAlign.center,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: activeTab == 0 ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                                            fontWeight: activeTab == 0 ? FontWeight.w600 : FontWeight.w500,
+                                            color: activeTab == 0 ? Colors.white : const Color(0xFF0F3D2E).withOpacity(0.65),
                                           ),
                                         ),
                                       ],
@@ -1666,17 +1657,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: activeTab == 1 ? Colors.white : Colors.transparent,
+                                      color: activeTab == 1 ? const Color(0xFF0F3D2E) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
-                                      boxShadow: activeTab == 1
-                                          ? [
-                                              BoxShadow(
-                                                color: Colors.black.withOpacity(0.04),
-                                                blurRadius: 4,
-                                                offset: const Offset(0, 1),
-                                              ),
-                                            ]
-                                          : null,
                                     ),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1684,16 +1666,16 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                         Icon(
                                           Icons.qr_code_scanner_rounded,
                                           size: 14,
-                                          color: activeTab == 1 ? const Color(0xFF009A60) : const Color(0xFF64748B),
+                                          color: activeTab == 1 ? Colors.white : const Color(0xFF0F3D2E).withOpacity(0.65),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'Scan QR Code',
                                           textAlign: TextAlign.center,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: activeTab == 1 ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                                            fontWeight: activeTab == 1 ? FontWeight.w600 : FontWeight.w500,
+                                            color: activeTab == 1 ? Colors.white : const Color(0xFF0F3D2E).withOpacity(0.65),
                                           ),
                                         ),
                                       ],
@@ -1724,11 +1706,11 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       name.toString(),
-                                      style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
+                                      style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: const Color(0xFF0F3D2E)),
                                     ),
                                     Text(
                                       '$club | $hcp HCP',
-                                      style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF64748B)),
+                                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF64748B)),
                                     ),
                                     const SizedBox(height: 14),
                                     Container(
@@ -1736,9 +1718,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       height: 165,
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFEAF7EE),
+                                        color: const Color(0xFFF5F1E6),
                                         borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: const Color(0xFFC6F0DB), width: 1.5),
+                                        border: Border.all(color: const Color(0xFFE5DFD0), width: 1.5),
                                       ),
                                       child: Center(
                                         child: CustomPaint(
@@ -1753,7 +1735,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                     const SizedBox(height: 12),
                                     Text(
                                       'Let other golfers scan your code on the course to connect instantly.',
-                                      style: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFF64748B)),
+                                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
                                       textAlign: TextAlign.center,
                                     ),
                                     const SizedBox(height: 16),
@@ -1767,18 +1749,18 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                           ScaffoldMessenger.of(context).showSnackBar(
                                             const SnackBar(
                                               content: Text('QR Code invite link copied to clipboard!'),
-                                              backgroundColor: Color(0xFF009A60),
+                                              backgroundColor: Color(0xFF1F6B4F),
                                               behavior: SnackBarBehavior.floating,
                                             ),
                                           );
                                         },
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF009A60),
+                                          backgroundColor: const Color(0xFF1F6B4F),
                                           foregroundColor: Colors.white,
                                           elevation: 0,
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                         ),
-                                        child: Text('Share QR Code', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700)),
+                                        child: Text('Share QR Code', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700)),
                                       ),
                                     ),
                                   ],
@@ -1790,7 +1772,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       width: double.infinity,
                                       height: 270,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F3D2E),
                                         borderRadius: BorderRadius.circular(18),
                                         border: Border.all(color: const Color(0xFF1E293B)),
                                       ),
@@ -1811,8 +1793,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                     height: 22,
                                                     decoration: const BoxDecoration(
                                                       border: Border(
-                                                        top: BorderSide(color: Color(0xFF009A60), width: 2.5),
-                                                        left: BorderSide(color: Color(0xFF009A60), width: 2.5),
+                                                        top: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
+                                                        left: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
                                                       ),
                                                     ),
                                                   ),
@@ -1825,8 +1807,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                     height: 22,
                                                     decoration: const BoxDecoration(
                                                       border: Border(
-                                                        top: BorderSide(color: Color(0xFF009A60), width: 2.5),
-                                                        right: BorderSide(color: Color(0xFF009A60), width: 2.5),
+                                                        top: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
+                                                        right: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
                                                       ),
                                                     ),
                                                   ),
@@ -1839,8 +1821,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                     height: 22,
                                                     decoration: const BoxDecoration(
                                                       border: Border(
-                                                        bottom: BorderSide(color: Color(0xFF009A60), width: 2.5),
-                                                        left: BorderSide(color: Color(0xFF009A60), width: 2.5),
+                                                        bottom: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
+                                                        left: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
                                                       ),
                                                     ),
                                                   ),
@@ -1853,8 +1835,8 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                     height: 22,
                                                     decoration: const BoxDecoration(
                                                       border: Border(
-                                                        bottom: BorderSide(color: Color(0xFF009A60), width: 2.5),
-                                                        right: BorderSide(color: Color(0xFF009A60), width: 2.5),
+                                                        bottom: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
+                                                        right: BorderSide(color: Color(0xFF1F6B4F), width: 2.5),
                                                       ),
                                                     ),
                                                   ),
@@ -1864,10 +1846,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                     height: 2,
                                                     margin: const EdgeInsets.symmetric(horizontal: 10),
                                                     decoration: BoxDecoration(
-                                                      color: const Color(0xFF009A60),
+                                                      color: const Color(0xFF1F6B4F),
                                                       boxShadow: [
                                                         BoxShadow(
-                                                          color: const Color(0xFF009A60).withOpacity(0.8),
+                                                          color: const Color(0xFF1F6B4F).withOpacity(0.8),
                                                           blurRadius: 8,
                                                           spreadRadius: 2,
                                                         ),
@@ -1889,11 +1871,11 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  const Icon(Icons.camera_alt_rounded, size: 13, color: Color(0xFF009A60)),
+                                                  const Icon(Icons.camera_alt_rounded, size: 13, color: Color(0xFF1F6B4F)),
                                                   const SizedBox(width: 6),
                                                   Text(
                                                     'Align QR code within frame',
-                                                    style: GoogleFonts.dmSans(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500),
+                                                    style: GoogleFonts.inter(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500),
                                                   ),
                                                 ],
                                               ),
@@ -1930,10 +1912,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                       Flexible(
                                                         child: Text(
                                                           scannedResult!['name']?.toString() ?? 'Golfer',
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 13,
                                                             fontWeight: FontWeight.w700,
-                                                            color: const Color(0xFF0F172A),
+                                                            color: const Color(0xFF0F3D2E),
                                                           ),
                                                           overflow: TextOverflow.ellipsis,
                                                         ),
@@ -1942,15 +1924,15 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                       Container(
                                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                                         decoration: BoxDecoration(
-                                                          color: const Color(0xFFEAF7EE),
+                                                          color: const Color(0xFFF5F1E6),
                                                           borderRadius: BorderRadius.circular(20),
                                                         ),
                                                         child: Text(
                                                           'CONNECTED LIVE',
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 8.5,
                                                             fontWeight: FontWeight.w700,
-                                                            color: const Color(0xFF009A60),
+                                                            color: const Color(0xFF1F6B4F),
                                                           ),
                                                         ),
                                                       ),
@@ -1958,10 +1940,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                   ),
                                                   Text(
                                                     '${scannedResult!['club'] != null && scannedResult!['club'].toString().isNotEmpty ? "${scannedResult!['club']} | " : ""}${scannedResult!['hcp'] ?? '0.0'} HCP',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 11,
                                                       fontWeight: FontWeight.w500,
-                                                      color: const Color(0xFF009A60),
+                                                      color: const Color(0xFF1F6B4F),
                                                     ),
                                                   ),
                                                 ],
@@ -1971,7 +1953,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               width: 30,
                                               height: 30,
                                               decoration: const BoxDecoration(
-                                                color: Color(0xFF009A60),
+                                                color: Color(0xFF1F6B4F),
                                                 shape: BoxShape.circle,
                                               ),
                                               child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
@@ -1982,7 +1964,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       const SizedBox(height: 8),
                                       Text(
                                         '✓ Instantly connected as mutual golf friends with ${scannedResult!['name'] ?? 'player'}',
-                                        style: GoogleFonts.dmSans(fontSize: 11, color: const Color(0xFF009A60), fontWeight: FontWeight.w600),
+                                        style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF1F6B4F), fontWeight: FontWeight.w600),
                                         textAlign: TextAlign.center,
                                       ),
                                       const SizedBox(height: 12),
@@ -1997,7 +1979,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                   side: const BorderSide(color: Color(0xFFCBD5E1)),
                                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                                 ),
-                                                child: Text('Scan Another', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF334155))),
+                                                child: Text('Scan Another', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF334155))),
                                               ),
                                             ),
                                           ),
@@ -2008,12 +1990,12 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               child: ElevatedButton(
                                                 onPressed: () => Navigator.of(sheetCtx).pop(),
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: const Color(0xFF009A60),
+                                                  backgroundColor: const Color(0xFF1F6B4F),
                                                   foregroundColor: Colors.white,
                                                   elevation: 0,
                                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                                 ),
-                                                child: Text('Done', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                                                child: Text('Done', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700)),
                                               ),
                                             ),
                                           ),
@@ -2027,10 +2009,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                             Text(
                                               'Point camera at a golfer\'s QR code\nto connect on the course',
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF0F172A),
+                                                color: const Color(0xFF0F3D2E),
                                                 height: 1.4,
                                               ),
                                             ),
@@ -2038,7 +2020,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                             Text(
                                               'Hold phone steady to detect and add player instantly',
                                               textAlign: TextAlign.center,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w500,
                                                 color: const Color(0xFF64748B),
@@ -2213,20 +2195,20 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEAF7EE),
+                                color: const Color(0xFFC9F26B),
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: const Color(0xFFC6F0DB)),
+                                border: Border.all(color: const Color(0xFFE5DFD0)),
                               ),
-                              child: const Icon(Icons.contacts_rounded, color: Color(0xFF009A60), size: 21),
+                              child: const Icon(Icons.contacts_rounded, color: Color(0xFF1F6B4F), size: 21),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 'Find From Contacts',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: const Color(0xFF0F3D2E),
                                 ),
                               ),
                             ),
@@ -2253,9 +2235,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFF5F1E6),
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFC6F0DB)),
+                            border: Border.all(color: const Color(0xFFE5DFD0)),
                           ),
                           child: Row(
                             children: [
@@ -2263,7 +2245,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 width: 42,
                                 height: 42,
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFF009A60),
+                                  color: Color(0xFF1F6B4F),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(Icons.check_rounded, color: Colors.white, size: 22),
@@ -2275,19 +2257,19 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   children: [
                                     Text(
                                       'Contacts Synced',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                       ),
                                     ),
                                     Text(
                                       '84 GOLFERS FOUND',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.8,
-                                        color: const Color(0xFF009A60).withOpacity(0.85),
+                                        color: const Color(0xFF1F6B4F).withOpacity(0.85),
                                       ),
                                     ),
                                   ],
@@ -2304,7 +2286,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               const SnackBar(
                                                 content: Text('Address book synchronized! 84 golfers matched on OpenclubOS.'),
-                                                backgroundColor: Color(0xFF009A60),
+                                                backgroundColor: Color(0xFF1F6B4F),
                                                 behavior: SnackBarBehavior.floating,
                                               ),
                                             );
@@ -2316,7 +2298,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                                    border: Border.all(color: const Color(0xFFE5DFD0)),
                                     boxShadow: [
                                       BoxShadow(
                                         color: Colors.black.withOpacity(0.03),
@@ -2329,19 +2311,19 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       ? const SizedBox(
                                           width: 14,
                                           height: 14,
-                                          child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF009A60)),
+                                          child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF1F6B4F)),
                                         )
                                       : Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.sync_rounded, size: 14, color: Color(0xFF009A60)),
+                                            const Icon(Icons.sync_rounded, size: 14, color: Color(0xFF1F6B4F)),
                                             const SizedBox(width: 4),
                                             Text(
                                               'SYNC',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
                                           ],
@@ -2360,9 +2342,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF5FAF6),
+                            color: const Color(0xFFF5F1E6),
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE1EFE5)),
+                            border: Border.all(color: const Color(0xFFE5DFD0)),
                           ),
                           child: Row(
                             children: [
@@ -2372,14 +2354,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 child: TextField(
                                   controller: sheetSearchController,
                                   onChanged: (val) => setSheetState(() => sheetQuery = val),
-                                  style: GoogleFonts.dmSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 13,
-                                    color: const Color(0xFF0F172A),
+                                    color: const Color(0xFF0F3D2E),
                                     fontWeight: FontWeight.w500,
                                   ),
                                   decoration: InputDecoration(
                                     hintText: 'Search contacts by name or phone...',
-                                    hintStyle: GoogleFonts.dmSans(
+                                    hintStyle: GoogleFonts.inter(
                                       fontSize: 12.5,
                                       color: const Color(0xFF8CA0BA),
                                     ),
@@ -2413,13 +2395,13 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: filter == 'all' ? const Color(0xFF009A60) : Colors.transparent,
+                                    color: filter == 'all' ? const Color(0xFF1F6B4F) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     'ALL (84)',
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: filter == 'all' ? Colors.white : const Color(0xFF64748B),
@@ -2435,13 +2417,13 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: filter == 'on_app' ? const Color(0xFF009A60) : Colors.transparent,
+                                    color: filter == 'on_app' ? const Color(0xFF1F6B4F) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     'ON APP (12)',
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: filter == 'on_app' ? Colors.white : const Color(0xFF64748B),
@@ -2457,13 +2439,13 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: filter == 'invite' ? const Color(0xFF009A60) : Colors.transparent,
+                                    color: filter == 'invite' ? const Color(0xFF1F6B4F) : Colors.transparent,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     'INVITE (72)',
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: filter == 'invite' ? Colors.white : const Color(0xFF64748B),
@@ -2484,7 +2466,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             'MATCHES FOUND',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.2,
@@ -2501,7 +2483,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                             ? Center(
                                 child: Text(
                                   'No contacts found matching "$sheetQuery"',
-                                  style: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFF94A3B8)),
+                                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
                                 ),
                               )
                             : ListView.separated(
@@ -2546,7 +2528,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                 width: 12,
                                                 height: 12,
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFF009A60),
+                                                  color: const Color(0xFF1F6B4F),
                                                   shape: BoxShape.circle,
                                                   border: Border.all(color: Colors.white, width: 2),
                                                 ),
@@ -2561,16 +2543,16 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                             children: [
                                               Text(
                                                 cName,
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 14.5,
                                                   fontWeight: FontWeight.w700,
-                                                  color: const Color(0xFF0F172A),
+                                                  color: const Color(0xFF0F3D2E),
                                                 ),
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
                                                 isOnApp ? (contact['club'] ?? 'Ikoyi Club 1938') : (contact['source'] ?? 'Phone Contacts'),
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 12,
                                                   color: const Color(0xFF64748B),
                                                 ),
@@ -2589,7 +2571,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               ),
                                               child: Text(
                                                 'Added',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w700,
                                                   color: const Color(0xFF64748B),
@@ -2610,12 +2592,12 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               child: Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFF009A60),
+                                                  color: const Color(0xFF1F6B4F),
                                                   borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 child: Text(
                                                   'Add',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.w700,
                                                     color: Colors.white,
@@ -2633,7 +2615,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                               ),
                                               child: Text(
                                                 'Invited ✓',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                   color: const Color(0xFF64748B),
@@ -2650,7 +2632,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   SnackBar(
                                                     content: Text('Invite link copied for $cName!'),
-                                                    backgroundColor: const Color(0xFF009A60),
+                                                    backgroundColor: const Color(0xFF1F6B4F),
                                                     behavior: SnackBarBehavior.floating,
                                                   ),
                                                 );
@@ -2663,10 +2645,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                                 ),
                                                 child: Text(
                                                   'Invite',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 11.5,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF0F172A),
+                                                    color: const Color(0xFF0F3D2E),
                                                   ),
                                                 ),
                                               ),
@@ -2687,14 +2669,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           child: ElevatedButton(
                             onPressed: () => Navigator.of(sheetCtx).pop(),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0F172A),
+                              backgroundColor: const Color(0xFF0F3D2E),
                               foregroundColor: Colors.white,
                               elevation: 2,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             ),
                             child: Text(
                               'DONE',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -2767,7 +2749,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
     final hasMoreResults = query.isNotEmpty && allMatchedList.length > _displayLimit;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -2811,7 +2793,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           child: const Icon(
                             Icons.arrow_back_rounded,
                             size: 18,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -2819,10 +2801,10 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       Expanded(
                         child: Text(
                           'Add Friends',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -2833,9 +2815,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFC6F0DB), width: 1.2),
+                            border: Border.all(color: const Color(0xFFE5DFD0), width: 1.2),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withOpacity(0.02),
@@ -2847,7 +2829,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           child: const Icon(
                             Icons.group_rounded,
                             size: 19,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                           ),
                         ),
                       ),
@@ -2859,9 +2841,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFC6F0DB), width: 1.2),
+                            border: Border.all(color: const Color(0xFFE5DFD0), width: 1.2),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withOpacity(0.02),
@@ -2873,7 +2855,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           child: const Icon(
                             Icons.qr_code_2_rounded,
                             size: 19,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                           ),
                         ),
                       ),
@@ -2887,9 +2869,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5FAF6),
+                      color: const Color(0xFFF5F1E6),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE1EFE5)),
+                      border: Border.all(color: const Color(0xFFE5DFD0)),
                     ),
                     child: Row(
                       children: [
@@ -2902,14 +2884,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               _searchQuery = val;
                               _displayLimit = 4;
                             }),
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 13.5,
-                              color: const Color(0xFF0F172A),
+                              color: const Color(0xFF0F3D2E),
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Search by name or email...',
-                              hintStyle: GoogleFonts.dmSans(
+                              hintStyle: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: const Color(0xFF8CA0BA),
                               ),
@@ -2985,7 +2967,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                           children: [
                                             Text(
                                               'Find from Contacts',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
@@ -2994,7 +2976,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                             const SizedBox(height: 3),
                                             Text(
                                               'Connect to see who\'s on OpenclubOS',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 12,
                                                 color: const Color(0xFF8FAEA2),
                                               ),
@@ -3024,7 +3006,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                           ),
                                           child: Text(
                                             'CONNECT',
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
                                               color: const Color(0xFF052417),
@@ -3050,7 +3032,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                         children: [
                           Text(
                             query.isEmpty ? 'PLAYERS YOU MAY KNOW' : 'SEARCH RESULTS (${allMatchedList.length})',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF64748B),
@@ -3062,7 +3044,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               filteredList.length < allMatchedList.length
                                   ? 'Showing ${filteredList.length} of ${allMatchedList.length}'
                                   : 'All ${allMatchedList.length}',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF94A3B8),
@@ -3114,7 +3096,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       width: 16,
                                       height: 16,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF009A60),
+                                        color: const Color(0xFF1F6B4F),
                                         shape: BoxShape.circle,
                                         border: Border.all(color: Colors.white, width: 2),
                                       ),
@@ -3138,26 +3120,26 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                       children: [
                                         Text(
                                           name,
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF0F172A),
+                                            color: const Color(0xFF0F3D2E),
                                           ),
                                         ),
                                         if (isConnected)
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFEAF7EE),
+                                              color: const Color(0xFFF5F1E6),
                                               borderRadius: BorderRadius.circular(20),
-                                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                                              border: Border.all(color: const Color(0xFFE5DFD0)),
                                             ),
                                             child: Text(
                                               'Friend',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
                                           ),
@@ -3166,7 +3148,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       club.isNotEmpty ? '$club | $hcp HCP' : '$hcp HCP',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12,
                                         color: const Color(0xFF64748B),
                                       ),
@@ -3206,11 +3188,11 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                         width: 34,
                                         height: 34,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF009A60),
+                                          color: const Color(0xFF1F6B4F),
                                           shape: BoxShape.circle,
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF009A60).withOpacity(0.25),
+                                              color: const Color(0xFF1F6B4F).withOpacity(0.25),
                                               blurRadius: 4,
                                               offset: const Offset(0, 1),
                                             ),
@@ -3247,7 +3229,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                   children: [
                                     Text(
                                       'SENT',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFF94A3B8),
@@ -3280,7 +3262,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                     width: 36,
                                     height: 36,
                                     decoration: const BoxDecoration(
-                                      color: Color(0xFF009A60),
+                                      color: Color(0xFF1F6B4F),
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Center(
@@ -3305,21 +3287,21 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 width: 56,
                                 height: 56,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEAF7EE),
+                                  color: const Color(0xFFC9F26B),
                                   borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: const Color(0xFFC6F0DB)),
+                                  border: Border.all(color: const Color(0xFFE5DFD0)),
                                 ),
                                 child: const Center(
-                                  child: Icon(Icons.people_outline_rounded, color: Color(0xFF009A60), size: 26),
+                                  child: Icon(Icons.people_outline_rounded, color: Color(0xFF1F6B4F), size: 26),
                                 ),
                               ),
                               const SizedBox(height: 12),
                               Text(
                                 query.isNotEmpty ? 'No Matching Golfers' : 'All Caught Up!',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F172A),
+                                  color: const Color(0xFF0F3D2E),
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -3328,7 +3310,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                 query.isNotEmpty
                                     ? 'Try searching with a different name or club.'
                                     : 'You are connected with all recommended golfers right now.',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 12,
                                   color: const Color(0xFF64748B),
                                   height: 1.4,
@@ -3363,14 +3345,14 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.expand_more_rounded, size: 18, color: Color(0xFF009A60)),
+                                  const Icon(Icons.expand_more_rounded, size: 18, color: Color(0xFF1F6B4F)),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Show More (${allMatchedList.length - filteredList.length} remaining)',
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF009A60),
+                                      color: const Color(0xFF1F6B4F),
                                     ),
                                   ),
                                 ],
@@ -3400,17 +3382,17 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF7EE),
+        color: const Color(0xFFC9F26B),
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFC6F0DB)),
+        border: Border.all(color: const Color(0xFFE5DFD0)),
       ),
       child: Center(
         child: Text(
           initial,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF009A60),
+            color: const Color(0xFF1F6B4F),
           ),
         ),
       ),
@@ -3557,7 +3539,7 @@ class UniqueQrCodePainter extends CustomPainter {
     final cellSize = contentSize / gridSize;
 
     final darkPaint = Paint()..color = const Color(0xFF052417)..style = PaintingStyle.fill;
-    final emeraldPaint = Paint()..color = const Color(0xFF009A60)..style = PaintingStyle.fill;
+    final emeraldPaint = Paint()..color = const Color(0xFF1F6B4F)..style = PaintingStyle.fill;
     final whitePaint = Paint()..color = Colors.white..style = PaintingStyle.fill;
 
     // Draw clean white background for entire quiet zone

@@ -174,11 +174,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       height: 64,
                       margin: const EdgeInsets.only(bottom: 20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF009A60),
+                        color: const Color(0xFF1F6B4F),
                         borderRadius: BorderRadius.circular(22),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF009A60).withOpacity(0.25),
+                            color: const Color(0xFF1F6B4F).withOpacity(0.25),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -201,7 +201,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                        color: Color(0xFF0F3D2E),
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -278,7 +278,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      color: Color(0xFF0F3D2E),
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -286,9 +286,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Container(
                     height: 48,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5FAF6),
+                      color: const Color(0xFFF5F1E6),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE1EFE5), width: 1.2),
+                      border: Border.all(color: const Color(0xFFE5DFD0), width: 1.2),
                     ),
                     child: TextField(
                       controller: _emailController,
@@ -297,7 +297,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         height: 1.2,
-                        color: Color(0xFF0F172A),
+                        color: Color(0xFF0F3D2E),
                         fontWeight: FontWeight.w400,
                       ),
                       decoration: const InputDecoration(
@@ -318,7 +318,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      color: Color(0xFF0F3D2E),
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -326,9 +326,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Container(
                     height: 48,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5FAF6),
+                      color: const Color(0xFFF5F1E6),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE1EFE5), width: 1.2),
+                      border: Border.all(color: const Color(0xFFE5DFD0), width: 1.2),
                     ),
                     child: TextField(
                       controller: _passwordController,
@@ -338,7 +338,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         height: 1.2,
-                        color: Color(0xFF0F172A),
+                        color: Color(0xFF0F3D2E),
                         fontWeight: FontWeight.w400,
                       ),
                       decoration: InputDecoration(
@@ -400,12 +400,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: ElevatedButton(
                       onPressed: isButtonEnabled ? _handleLogin : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF009A60),
-                        disabledBackgroundColor: const Color(0xFF009A60).withOpacity(0.35),
+                        backgroundColor: const Color(0xFF1F6B4F),
+                        disabledBackgroundColor: const Color(0xFF1F6B4F).withOpacity(0.35),
                         foregroundColor: Colors.white,
                         disabledForegroundColor: Colors.white.withOpacity(0.75),
                         elevation: isButtonEnabled ? 2 : 0,
-                        shadowColor: const Color(0xFF009A60).withOpacity(0.3),
+                        shadowColor: const Color(0xFF1F6B4F).withOpacity(0.3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

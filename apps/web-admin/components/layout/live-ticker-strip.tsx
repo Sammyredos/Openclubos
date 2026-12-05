@@ -61,7 +61,10 @@ export function LiveTickerStrip() {
     };
 
     fetchStats();
-    const interval = setInterval(fetchStats, 30000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchStats();
+    }, 30000);
     return () => {
       active = false;
       clearInterval(interval);

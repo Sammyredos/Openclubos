@@ -178,11 +178,11 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => switchScreen("add-friends")}
-                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
+                  className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back to Add Friends"
                   aria-label="Back"
                 >
-                  <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                  <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                 </button>
                 <div className="w-10" />
               </div>
@@ -193,7 +193,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                   {/* Hero Contact Badge matching screenshot */}
                   <div className="relative w-[104px] h-[104px] rounded-full bg-[#D5F2E3] border-4 border-[#EAF7EE] flex items-center justify-center shadow-xs mt-4 mb-8">
                     {/* Address Book Icon */}
-                    <div className="w-12 h-12 rounded-xl bg-[#009A60] flex items-center justify-center text-white relative shadow-2xs">
+                    <div className="w-12 h-12 rounded-xl bg-[#0f3d2e] flex items-center justify-center text-white relative shadow-2xs">
                       <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M4 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4" />
                         <path d="M4 2v20" />
@@ -206,19 +206,19 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Shield Indicator Top-Right Badge */}
-                    <div className="absolute top-0 right-0 w-7 h-7 rounded-full bg-white border border-[#C6F0DB] shadow-xs flex items-center justify-center">
-                      <Shield className="w-3.5 h-3.5 text-[#009A60] fill-[#009A60]/20" />
+                    <div className="absolute top-0 right-0 w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/15 shadow-xs flex items-center justify-center">
+                      <Shield className="w-3.5 h-3.5 text-[#1f6b4f] fill-[#009A60]/20" />
                     </div>
                   </div>
 
                   {/* Heading */}
-                  <h2 className="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight mb-2.5">
+                  <h2 className="text-[26px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2.5">
                     Sync Your Contacts
                   </h2>
 
                   {/* Description */}
                   <p className="text-[13.5px] text-[#64748B] leading-snug max-w-[285px] mb-8">
-                    Find friends and fellow club members who are already on <strong className="font-bold text-[#0F172A]">OpenclubOS</strong>.
+                    Find friends and fellow club members who are already on <strong className="font-bold text-[#0f3d2e]">OpenclubOS</strong>.
                   </p>
 
                   {/* Benefit Cards matching screenshot */}
@@ -251,8 +251,8 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                         <circle cx="328" cy="24" r="3" fill="#009A60" opacity="0.25" />
                       </svg>
 
-                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0">
-                        <Users className="w-4 h-4 text-[#009A60]" />
+                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                        <Users className="w-4 h-4 text-[#0f3d2e]" />
                       </div>
                       <span className="relative z-10 text-[12px] font-bold text-[#5E718D] capitalize">
                         Auto-Connect with Friends
@@ -284,8 +284,8 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                         <circle cx="295" cy="32" r="28" stroke="#009A60" strokeWidth="0.7" opacity="0.12" fill="none" />
                       </svg>
 
-                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#EAF7EE] flex items-center justify-center shrink-0">
-                        <Lock className="w-4 h-4 text-[#009A60]" />
+                      <div className="relative z-10 w-9 h-9 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
+                        <Lock className="w-4 h-4 text-[#0f3d2e]" />
                       </div>
                       <span className="relative z-10 text-[12px] font-bold text-[#5E718D] capitalize">
                         Secure & Private Sync
@@ -316,7 +316,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
                         setIsSyncingContacts(false);
                       }
                     }}
-                    className="w-full py-3.5 rounded-2xl bg-[#009A60] hover:bg-[#008753] active:scale-[0.98] text-white font-bold text-sm capitalize shadow-lg shadow-[#009A60]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+                    className="w-full py-3.5 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white font-bold text-sm capitalize shadow-lg shadow-[#009A60]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
                   >
                     {isSyncingContacts ? (
                       <>

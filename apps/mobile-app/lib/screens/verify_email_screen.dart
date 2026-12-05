@@ -101,7 +101,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            backgroundColor: Color(0xFF009A60),
+            backgroundColor: Color(0xFF1F6B4F),
             content: Text('Email verified successfully! Please sign in with your credentials.'),
           ),
         );
@@ -140,7 +140,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         final snackMessage = 'A new verification code has been sent to ${widget.email}. Please check your inbox.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF009A60),
+            backgroundColor: const Color(0xFF1F6B4F),
             content: Text(snackMessage),
           ),
         );
@@ -189,7 +189,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           child: const Icon(
                             Icons.arrow_back_rounded,
                             size: 20,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -214,15 +214,15 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         width: 76,
                         height: 76,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: const Color(0xFFC9F26B),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFFC6F0DB)),
+                          border: Border.all(color: const Color(0xFFE5DFD0)),
                         ),
                         child: const Center(
                           child: Icon(
                             Icons.mark_email_read_outlined,
                             size: 36,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                           ),
                         ),
                       ),
@@ -233,7 +233,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           width: 24,
                           height: 24,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF009A60),
+                            color: const Color(0xFF1F6B4F),
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                             boxShadow: [
@@ -300,7 +300,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF009A60),
+                            color: Color(0xFF1F6B4F),
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -348,12 +348,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         height: 56,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF5FAF6),
+                            color: const Color(0xFFF5F1E6),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: _focusNodes[index].hasFocus
-                                  ? const Color(0xFF009A60)
-                                  : const Color(0xFFE1EFE5),
+                                  ? const Color(0xFF1F6B4F)
+                                  : const Color(0xFFE5DFD0),
                               width: _focusNodes[index].hasFocus ? 2.0 : 1.2,
                             ),
                           ),
@@ -407,12 +407,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         child: ElevatedButton(
                           onPressed: isButtonEnabled ? _handleVerify : null,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF009A60),
-                            disabledBackgroundColor: const Color(0xFF009A60).withOpacity(0.35),
+                            backgroundColor: const Color(0xFF1F6B4F),
+                            disabledBackgroundColor: const Color(0xFF1F6B4F).withOpacity(0.35),
                             foregroundColor: Colors.white,
                             disabledForegroundColor: Colors.white.withOpacity(0.75),
                             elevation: isButtonEnabled ? 2 : 0,
-                            shadowColor: const Color(0xFF009A60).withOpacity(0.3),
+                            shadowColor: const Color(0xFF1F6B4F).withOpacity(0.3),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -491,7 +491,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF009A60),
+                                      color: Color(0xFF1F6B4F),
                                     ),
                                   ),
                                 ),

@@ -103,17 +103,19 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
       symbol = '$curr ';
     }
 
-    final intPart = feeNum.truncate();
-    final hasFraction = feeNum != intPart;
-    final formattedInt = intPart.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    );
-    final formattedNum = hasFraction
-        ? '$formattedInt.${(feeNum - intPart).toStringAsFixed(2).split('.')[1]}'
-        : formattedInt;
-
-    return '$symbol$formattedNum';
+    if (feeNum >= 1000000000) {
+      final val = (feeNum / 1000000000).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '$symbol${val}b';
+    }
+    if (feeNum >= 1000000) {
+      final val = (feeNum / 1000000).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+      return '$symbol${val}m';
+    }
+    if (feeNum >= 1000) {
+      final val = (feeNum / 1000).toStringAsFixed(feeNum % 1000 == 0 ? 0 : 1).replaceAll(RegExp(r'\.0$'), '');
+      return '$symbol${val}k';
+    }
+    return '$symbol${feeNum.truncate()}';
   }
 
   @override
@@ -145,44 +147,57 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
     final isTablet = MediaQuery.of(context).size.width >= 600;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(60),
+        preferredSize: const Size.fromHeight(76),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1),
-            ),
-          ),
+          color: const Color(0xFFF5F1E6),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    'Discover Tournaments',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
-                      letterSpacing: -0.2,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'DISCOVER',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 2.2,
+                          color: const Color(0xFF1F6B4F),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tournaments',
+                        style: GoogleFonts.fraunces(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          height: 1.05,
+                          color: const Color(0xFF0F3D2E),
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ],
                   ),
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF7EE),
+                      color: const Color(0xFFFFFDF7),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFC6F0DB)),
+                      border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                     ),
                     child: const Center(
                       child: Icon(
                         Icons.tune_rounded,
                         size: 20,
-                        color: Color(0xFF009A60),
+                        color: Color(0xFF0F3D2E),
                       ),
                     ),
                   ),
@@ -196,41 +211,41 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
         children: [
           // Search & Filter Header Container
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            color: const Color(0xFFF5F1E6),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
             child: Column(
               children: [
                 // Search Input
                 Container(
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5FAF6),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE1EFE5)),
+                    color: const Color(0xFFFFFDF7),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.12)),
                   ),
                   child: Row(
                     children: [
                       const SizedBox(width: 12),
-                      const Icon(
+                      Icon(
                         Icons.search_rounded,
                         size: 18,
-                        color: Color(0xFF8CA0BA),
+                        color: const Color(0xFF0F3D2E).withOpacity(0.45),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: _searchController,
                           onChanged: (val) => setState(() => _searchQuery = val),
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                           decoration: InputDecoration(
                             hintText: 'Search golf tournaments, clubs, courses...',
-                            hintStyle: GoogleFonts.dmSans(
+                            hintStyle: GoogleFonts.inter(
                               fontSize: 12.5,
-                              color: const Color(0xFF8CA0BA),
+                              color: const Color(0xFF0F3D2E).withOpacity(0.45),
                             ),
                             border: InputBorder.none,
                             isDense: true,
@@ -244,12 +259,12 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
                           },
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             child: Icon(
                               Icons.close_rounded,
                               size: 18,
-                              color: Color(0xFF8CA0BA),
+                              color: const Color(0xFF0F3D2E).withOpacity(0.5),
                             ),
                           ),
                         ),
@@ -269,30 +284,24 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           onTap: () => setState(() => _selectedFilter = filter),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                             decoration: BoxDecoration(
-                              color: isActive ? Colors.white : const Color(0xFFF5FAF6),
-                              borderRadius: BorderRadius.circular(20),
+                              color: isActive ? const Color(0xFF0F3D2E) : const Color(0xFFFFFDF7),
+                              borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                color: isActive ? const Color(0xFF009A60) : const Color(0xFFE1EFE5),
-                                width: isActive ? 1.5 : 1.0,
+                                color: isActive
+                                    ? const Color(0xFF0F3D2E)
+                                    : const Color(0xFF0F3D2E).withOpacity(0.1),
                               ),
-                              boxShadow: isActive
-                                  ? [
-                                      BoxShadow(
-                                        color: const Color(0xFF009A60).withOpacity(0.08),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ]
-                                  : null,
                             ),
                             child: Text(
                               filter,
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 12,
-                                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                                color: isActive ? const Color(0xFF009A60) : const Color(0xFF64748B),
+                                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                                color: isActive
+                                    ? Colors.white
+                                    : const Color(0xFF0F3D2E).withOpacity(0.7),
                               ),
                             ),
                           ),
@@ -307,16 +316,16 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
 
           // Available Now Section Header
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 'AVAILABLE NOW (${filteredList.length})',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: const Color(0xFF64748B),
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.4,
+                  color: const Color(0xFF1F6B4F),
                 ),
               ),
             ),
@@ -335,32 +344,32 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                             width: 76,
                             height: 76,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEAF7EE),
+                              color: const Color(0xFFC9F26B),
                               borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: const Color(0xFFC6F0DB)),
+                              border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                             ),
                             child: const Center(
                               child: Icon(
                                 Icons.search_rounded,
                                 size: 32,
-                                color: Color(0xFF009A60),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'No Tournaments Found',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: const Color(0xFF0F3D2E),
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             'No tournament events match your search term or active filter criteria.',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               color: const Color(0xFF64748B),
                               height: 1.4,
@@ -378,12 +387,12 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF009A60),
+                                color: const Color(0xFF1F6B4F),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 'Clear Search & Filters',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
@@ -529,16 +538,16 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                           );
                         },
                         child: Container(
-                          margin: isTablet ? EdgeInsets.zero : const EdgeInsets.only(bottom: 16),
+                          margin: isTablet ? EdgeInsets.zero : const EdgeInsets.only(bottom: 18),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            color: const Color(0xFFFFFDF7),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
+                                color: const Color(0xFF0F3D2E).withOpacity(0.06),
+                                blurRadius: 20,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
@@ -548,10 +557,10 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                             children: [
                               // Top Hero Image Area
                               Container(
-                                height: 175,
+                                height: 204,
                                 width: double.infinity,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF052417),
+                                  color: const Color(0xFF0F3D2E),
                                   image: DecorationImage(
                                     image: AssetImage(
                                       index % 2 == 0
@@ -564,7 +573,6 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                 ),
                                 child: Stack(
                                   children: [
-                                    // Gradient Shadow for text legibility
                                     Positioned.fill(
                                       child: Container(
                                         decoration: BoxDecoration(
@@ -572,41 +580,54 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
                                             colors: [
-                                              Colors.black.withOpacity(0.15),
-                                              Colors.black.withOpacity(0.35),
-                                              Colors.black.withOpacity(0.85),
+                                              Colors.transparent,
+                                              const Color(0xFF0F3D2E).withOpacity(0.25),
+                                              const Color(0xFF0F3D2E).withOpacity(0.9),
                                             ],
                                           ),
                                         ),
                                       ),
                                     ),
 
-                                    // Top-Left Badge (LIVE NOW / JOINABLE)
+                                    // Top-Left Lime Pill Badge
                                     Positioned(
-                                      top: 12,
-                                      left: 12,
+                                      top: 14,
+                                      left: 14,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
                                         decoration: BoxDecoration(
-                                          color: isLive ? const Color(0xFFDC2626) : const Color(0xFF009A60),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: isLive ? Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)) : null,
+                                          color: isLive ? const Color(0xFFDC2626) : const Color(0xFFC9F26B),
+                                          borderRadius: BorderRadius.circular(999),
                                         ),
-                                        child: Text(
-                                          isLive ? 'LIVE NOW' : 'JOINABLE',
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.8,
-                                            color: Colors.white,
-                                          ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                color: isLive ? Colors.white : const Color(0xFF0F3D2E),
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              isLive ? 'LIVE NOW' : 'JOINABLE',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.8,
+                                                color: isLive ? Colors.white : const Color(0xFF0F3D2E),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
 
-                                    // Top-Right Share and Bookmark Action Buttons
+                                    // Top-Right Glass Share & Bookmark Buttons
                                     Positioned(
-                                      top: 10,
+                                      top: 12,
                                       right: 12,
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -623,22 +644,22 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                 SnackBar(
                                                   content: Text('$tournName link copied to clipboard!'),
                                                   duration: const Duration(seconds: 2),
-                                                  backgroundColor: const Color(0xFF009A60),
+                                                  backgroundColor: const Color(0xFF0F3D2E),
                                                   behavior: SnackBarBehavior.floating,
                                                 ),
                                               );
                                             },
                                             child: Container(
-                                              width: 32,
-                                              height: 32,
+                                              width: 36,
+                                              height: 36,
                                               decoration: BoxDecoration(
-                                                color: Colors.black.withOpacity(0.45),
+                                                color: Colors.white.withOpacity(0.24),
                                                 shape: BoxShape.circle,
-                                                border: Border.all(color: Colors.white.withOpacity(0.2)),
+                                                border: Border.all(color: Colors.white.withOpacity(0.28)),
                                               ),
                                               child: const Icon(
-                                                Icons.share_outlined,
-                                                size: 15,
+                                                Icons.share_rounded,
+                                                size: 16,
                                                 color: Colors.white,
                                               ),
                                             ),
@@ -654,7 +675,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     SnackBar(
                                                       content: Text('${tournament['name'] ?? 'Tournament'} removed from bookmarks'),
                                                       duration: const Duration(seconds: 2),
-                                                      backgroundColor: const Color(0xFF64748B),
+                                                      backgroundColor: const Color(0xFF0F3D2E),
                                                     ),
                                                   );
                                                 } else {
@@ -663,27 +684,27 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                     SnackBar(
                                                       content: Text('${tournament['name'] ?? 'Tournament'} saved to bookmarks!'),
                                                       duration: const Duration(seconds: 2),
-                                                      backgroundColor: const Color(0xFF009A60),
+                                                      backgroundColor: const Color(0xFF0F3D2E),
                                                     ),
                                                   );
                                                 }
                                               });
                                             },
                                             child: Container(
-                                              width: 32,
-                                              height: 32,
+                                              width: 36,
+                                              height: 36,
                                               decoration: BoxDecoration(
-                                                color: Colors.black.withOpacity(0.45),
+                                                color: Colors.white.withOpacity(0.24),
                                                 shape: BoxShape.circle,
-                                                border: Border.all(color: Colors.white.withOpacity(0.2)),
+                                                border: Border.all(color: Colors.white.withOpacity(0.28)),
                                               ),
                                               child: Icon(
                                                 _bookmarkedIds.contains(tournament['id']?.toString() ?? '')
                                                     ? Icons.bookmark_rounded
                                                     : Icons.bookmark_outline_rounded,
-                                                size: 16,
+                                                size: 17,
                                                 color: _bookmarkedIds.contains(tournament['id']?.toString() ?? '')
-                                                    ? const Color(0xFF009A60)
+                                                    ? const Color(0xFFC9F26B)
                                                     : Colors.white,
                                               ),
                                             ),
@@ -692,11 +713,11 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                       ),
                                     ),
 
-                                    // Bottom Text Overlay: Title & Date
+                                    // Bottom Serif Title & Date Overlay
                                     Positioned(
-                                      bottom: 12,
-                                      left: 14,
-                                      right: 14,
+                                      bottom: 16,
+                                      left: 16,
+                                      right: 16,
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
@@ -704,14 +725,14 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                             tournament['name'] ?? 'Tournament Championship',
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 16,
+                                            style: GoogleFonts.fraunces(
+                                              fontSize: 22,
                                               fontWeight: FontWeight.w700,
+                                              height: 1.12,
                                               color: Colors.white,
-                                              letterSpacing: -0.2,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 6),
                                           Row(
                                             children: [
                                               const Icon(
@@ -719,14 +740,13 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                 size: 13,
                                                 color: Colors.white70,
                                               ),
-                                              const SizedBox(width: 5),
+                                              const SizedBox(width: 6),
                                               Text(
                                                 '${dateBadge['month']} ${dateBadge['day']}, 2026',
-                                                style: GoogleFonts.dmSans(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Colors.white70,
-                                                  letterSpacing: 0.4,
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Colors.white.withOpacity(0.9),
                                                 ),
                                               ),
                                             ],
@@ -738,15 +758,14 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                 ),
                               ),
 
-                              // Bottom Venue, Location, Fee & Spec Displays
+                              // Bottom Venue, Entry Fee, Dark Spec Strip & Lime CTA
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                                 child: Column(
                                   children: [
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        // Left: Clean Squircle Club Logo & Venue/City
                                         Expanded(
                                           child: Row(
                                             children: [
@@ -756,15 +775,8 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                 padding: const EdgeInsets.all(9),
                                                 decoration: BoxDecoration(
                                                   color: Colors.white,
-                                                  borderRadius: BorderRadius.circular(16),
-                                                  border: Border.all(color: const Color(0xFFF1F5F9)),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black.withOpacity(0.02),
-                                                      blurRadius: 2,
-                                                      offset: const Offset(0, 1),
-                                                    ),
-                                                  ],
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.1)),
                                                 ),
                                                 child: (clubLogo != null && clubLogo.trim().isNotEmpty)
                                                     ? (clubLogo.startsWith('data:image')
@@ -773,9 +785,9 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                             fit: BoxFit.contain,
                                                             errorBuilder: (_, __, ___) => const Center(
                                                               child: Icon(
-                                                                Icons.sports_golf,
-                                                                size: 24,
-                                                                color: Color(0xFF009A60),
+                                                                Icons.flag_rounded,
+                                                                size: 22,
+                                                                color: Color(0xFF1F6B4F),
                                                               ),
                                                             ),
                                                           )
@@ -786,17 +798,17 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                             fit: BoxFit.contain,
                                                             errorBuilder: (_, __, ___) => const Center(
                                                               child: Icon(
-                                                                Icons.sports_golf,
-                                                                size: 24,
-                                                                color: Color(0xFF009A60),
+                                                                Icons.flag_rounded,
+                                                                size: 22,
+                                                                color: Color(0xFF1F6B4F),
                                                               ),
                                                             ),
                                                           ))
                                                     : const Center(
                                                         child: Icon(
-                                                          Icons.sports_golf,
-                                                          size: 24,
-                                                          color: Color(0xFF009A60),
+                                                          Icons.flag_rounded,
+                                                          size: 22,
+                                                          color: Color(0xFF1F6B4F),
                                                         ),
                                                       ),
                                               ),
@@ -809,22 +821,34 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                                       venue.toString(),
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
-                                                      style: GoogleFonts.dmSans(
+                                                      style: GoogleFonts.inter(
                                                         fontSize: 15,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: const Color(0xFF0F172A),
+                                                        fontWeight: FontWeight.w600,
+                                                        color: const Color(0xFF0F3D2E),
                                                       ),
                                                     ),
                                                     const SizedBox(height: 3),
-                                                    Text(
-                                                      city.toString(),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: GoogleFonts.dmSans(
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w500,
-                                                        color: const Color(0xFF8CA0BA),
-                                                      ),
+                                                    Row(
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.location_on_rounded,
+                                                          size: 13,
+                                                          color: Color(0xFF1F6B4F),
+                                                        ),
+                                                        const SizedBox(width: 3),
+                                                        Expanded(
+                                                          child: Text(
+                                                            city.toString(),
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: GoogleFonts.inter(
+                                                              fontSize: 12,
+                                                              fontWeight: FontWeight.w400,
+                                                              color: const Color(0xFF0F3D2E).withOpacity(0.6),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ],
                                                 ),
@@ -833,26 +857,26 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                           ),
                                         ),
 
-                                        // Right: Fee & Entry Fee Label
+                                        // Right: Serif Entry Fee
                                         Column(
                                           crossAxisAlignment: CrossAxisAlignment.end,
                                           children: [
                                             Text(
                                               feeDisplay,
-                                              style: GoogleFonts.dmSans(
-                                                fontSize: 17.5,
+                                              style: GoogleFonts.fraunces(
+                                                fontSize: 20,
                                                 fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF009A60),
+                                                color: const Color(0xFF1F6B4F),
                                               ),
                                             ),
-                                            const SizedBox(height: 3),
+                                            const SizedBox(height: 2),
                                             Text(
                                               'ENTRY FEE',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 9.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: const Color(0xFF8CA0BA),
-                                                letterSpacing: 0.8,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF0F3D2E).withOpacity(0.45),
+                                                letterSpacing: 1.0,
                                               ),
                                             ),
                                           ],
@@ -860,103 +884,140 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                                       ],
                                     ),
 
-                                    // Metric & Spec Display: Duration, Format of Play, Handicap Eligibility
-                                    const SizedBox(height: 10),
+                                    // Dark Forest Spec Strip: DURATION | FORMAT | HANDICAP
+                                    const SizedBox(height: 14),
                                     Container(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      decoration: const BoxDecoration(
-                                        border: Border(
-                                          top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
-                                        ),
+                                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0F3D2E),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
                                       child: Row(
                                         children: [
-                                          // 1. Duration
                                           Expanded(
                                             child: Column(
                                               children: [
                                                 Text(
                                                   'DURATION',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF8CA0BA),
-                                                    letterSpacing: 0.8,
+                                                    color: const Color(0xFFC9F26B),
+                                                    letterSpacing: 1.0,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 2),
+                                                const SizedBox(height: 4),
                                                 Text(
                                                   durationDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.dmSans(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF0F172A),
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
                                                   ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                          Container(width: 1, height: 26, color: const Color(0xFFF1F5F9)),
-
-                                          // 2. Format
+                                          Container(width: 1, height: 28, color: Colors.white.withOpacity(0.12)),
                                           Expanded(
                                             child: Column(
                                               children: [
                                                 Text(
                                                   'FORMAT',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF8CA0BA),
-                                                    letterSpacing: 0.8,
+                                                    color: const Color(0xFFC9F26B),
+                                                    letterSpacing: 1.0,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 2),
+                                                const SizedBox(height: 4),
                                                 Text(
                                                   formatDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.dmSans(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF0F172A),
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
                                                   ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                          Container(width: 1, height: 26, color: const Color(0xFFF1F5F9)),
-
-                                          // 3. Handicap
+                                          Container(width: 1, height: 28, color: Colors.white.withOpacity(0.12)),
                                           Expanded(
                                             child: Column(
                                               children: [
                                                 Text(
                                                   'HANDICAP',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF8CA0BA),
-                                                    letterSpacing: 0.8,
+                                                    color: const Color(0xFFC9F26B),
+                                                    letterSpacing: 1.0,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 2),
+                                                const SizedBox(height: 4),
                                                 Text(
                                                   handicapDisplay,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: GoogleFonts.dmSans(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF009A60),
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.white,
                                                   ),
                                                 ),
                                               ],
                                             ),
                                           ),
                                         ],
+                                      ),
+                                    ),
+
+                                    // Full-Width Lime CTA Pill
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 48,
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.pushNamed(
+                                            context,
+                                            '/tournaments/details',
+                                            arguments: tournament,
+                                          );
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFFC9F26B),
+                                          foregroundColor: const Color(0xFF0F3D2E),
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Join tournament',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF0F3D2E),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 18,
+                                              color: Color(0xFF0F3D2E),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ],

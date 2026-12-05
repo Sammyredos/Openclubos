@@ -396,23 +396,13 @@ export class RegistrationsService {
           );
         }
       }
-      // 6.5 Validate Platform Maximum Handicap
+      // 6.5 Validate Platform Maximum Handicap (WHS universal max = 54.0)
       const userHandicap = user.handicap ?? 0;
-      let platformMax: number;
-      switch (user.gender) {
-        case 'MALE':
-          platformMax = 28;
-          break;
-        case 'FEMALE':
-          platformMax = 36;
-          break;
-        default:
-          platformMax = 54;
-      }
+      const platformMax = 54;
 
       if (userHandicap > platformMax) {
         throw new BadRequestException(
-          `Your handicap ${userHandicap} exceeds the platform maximum for ${user.gender?.toLowerCase() || 'unspecified'} golfers (${platformMax}). Please update your handicap in your profile.`,
+          `Your handicap ${userHandicap} exceeds the WHS platform maximum (${platformMax}.0). Please update your handicap in your profile.`,
         );
       }
 

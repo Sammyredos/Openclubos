@@ -18,10 +18,10 @@ class _SetNewPasswordScreenState extends ConsumerState<SetNewPasswordScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  static const Color kTournamentEmerald = Color(0xFF009A60);
-  static const Color kGreenInputBg = Color(0xFFF5FAF6);
-  static const Color kGreenInputBorder = Color(0xFFE1EFE5);
-  static const Color kTextDark = Color(0xFF0F172A);
+  static const Color kTournamentEmerald = Color(0xFF1F6B4F);
+  static const Color kGreenInputBg = Color(0xFFF5F1E6);
+  static const Color kGreenInputBorder = Color(0xFFE5DFD0);
+  static const Color kTextDark = Color(0xFF0F3D2E);
   static const Color kTextMuted = Color(0xFF64748B);
 
   @override
@@ -189,7 +189,7 @@ class _SetNewPasswordScreenState extends ConsumerState<SetNewPasswordScreen> {
                           child: const Icon(
                             Icons.arrow_back_rounded,
                             size: 20,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -211,9 +211,9 @@ class _SetNewPasswordScreenState extends ConsumerState<SetNewPasswordScreen> {
                   width: 76,
                   height: 76,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
+                    color: const Color(0xFFC9F26B),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFC6F0DB)),
+                    border: Border.all(color: const Color(0xFFE5DFD0)),
                   ),
                   child: const Center(
                     child: Icon(

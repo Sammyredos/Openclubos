@@ -362,7 +362,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Column(
           children: [
@@ -407,7 +407,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: Icon(
                           Icons.chevron_left_rounded,
                           size: 24,
-                          color: Color(0xFF0F172A),
+                          color: Color(0xFF0F3D2E),
                         ),
                       ),
                     ),
@@ -422,7 +422,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         height: 40,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFFEAF7EE),
+                          color: const Color(0xFFF5F1E6),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         clipBehavior: Clip.antiAlias,
@@ -436,10 +436,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     .join()
                                     .toUpperCase()
                                 : 'VC',
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF009A60),
+                              color: const Color(0xFF1F6B4F),
                             ),
                           ),
                         ),
@@ -452,7 +452,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             width: 11,
                             height: 11,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF009A60),
+                              color: const Color(0xFF1F6B4F),
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 2),
                             ),
@@ -470,21 +470,21 @@ class _ChatScreenState extends State<ChatScreen> {
                       children: [
                         Text(
                           widget.friendName,
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           widget.isOnline ? 'ONLINE' : 'OFFLINE',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
                             color: widget.isOnline
-                                ? const Color(0xFF009A60)
+                                ? const Color(0xFF1F6B4F)
                                 : const Color(0xFF94A3B8),
                           ),
                         ),
@@ -495,7 +495,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   // More Options (Call button removed per user request)
                   IconButton(
                     onPressed: () {},
-                    icon: const Icon(Icons.more_vert, size: 20, color: Color(0xFF0F172A)),
+                    icon: const Icon(Icons.more_vert, size: 20, color: Color(0xFF0F3D2E)),
                     style: IconButton.styleFrom(
                       backgroundColor: const Color(0xFFF8FAFC),
                       shape: const CircleBorder(),
@@ -523,7 +523,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             child: Text(
                               'TODAY',
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -555,33 +555,33 @@ class _ChatScreenState extends State<ChatScreen> {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEAF7EE),
+                                  color: const Color(0xFFC9F26B),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFFC6F0DB)),
+                                  border: Border.all(color: const Color(0xFFE5DFD0)),
                                 ),
                                 child: const Center(
                                   child: Icon(
                                     Icons.shield_rounded,
                                     size: 20,
-                                    color: Color(0xFF009A60),
+                                    color: Color(0xFF1F6B4F),
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 10),
                               Text(
                                 'END-TO-END ENCRYPTED',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.4,
-                                  color: const Color(0xFF009A60),
+                                  color: const Color(0xFF1F6B4F),
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 'Messages And Calls Stay Between You And ${widget.friendName.split(" ").first}. Not Even OpenclubOS Can Access Them.',
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF64748B),
@@ -591,11 +591,11 @@ class _ChatScreenState extends State<ChatScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 'Tap To Verify Identity',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.6,
-                                  color: const Color(0xFF009A60),
+                                  color: const Color(0xFF1F6B4F),
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
@@ -633,7 +633,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                   child: Text(
                                     preset,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF64748B),
@@ -666,7 +666,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                               child: Text(
                                 dateLabel,
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 1.2,
@@ -704,10 +704,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             child: Center(
                               child: Text(
                                 'VC',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF009A60),
+                                  color: const Color(0xFF1F6B4F),
                                 ),
                               ),
                             ),
@@ -741,10 +741,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     children: [
                                       Text(
                                         msg['text'] as String,
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w400,
-                                          color: const Color(0xFF0F172A),
+                                          color: const Color(0xFF0F3D2E),
                                           height: 1.4,
                                         ),
                                       ),
@@ -757,7 +757,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                             width: double.infinity,
                                             color: const Color(0xFFE2E8F0),
                                             child: const Center(
-                                              child: Icon(Icons.golf_course, size: 40, color: Color(0xFF009A60)),
+                                              child: Icon(Icons.golf_course, size: 40, color: Color(0xFF1F6B4F)),
                                             ),
                                           ),
                                         ),
@@ -769,7 +769,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   padding: const EdgeInsets.only(left: 4, top: 4),
                                   child: Text(
                                     _format24HourTime(msg['time'], msg['createdAt']),
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
                                       color: const Color(0xFF94A3B8),
@@ -798,7 +798,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF009A60),
+                                    color: Color(0xFF1F6B4F),
                                     borderRadius: BorderRadius.only(
                                       topLeft: Radius.circular(16),
                                       topRight: Radius.circular(16),
@@ -815,7 +815,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                   child: Text(
                                     msg['text'] as String,
-                                    style: GoogleFonts.dmSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w400,
                                       color: Colors.white,
@@ -830,7 +830,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                     children: [
                                       Text(
                                         _format24HourTime(msg['time'], msg['createdAt']),
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w500,
                                           color: const Color(0xFF94A3B8),
@@ -840,7 +840,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                       const Icon(
                                         Icons.done_all_rounded,
                                         size: 13,
-                                        color: Color(0xFF009A60),
+                                        color: Color(0xFF1F6B4F),
                                       ),
                                     ],
                                   ),
@@ -867,7 +867,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             child: Text(
                               dateLabel,
-                              style: GoogleFonts.dmSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -912,22 +912,22 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5FAF6),
+                        color: const Color(0xFFF5F1E6),
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFFE1EFE5)),
+                        border: Border.all(color: const Color(0xFFE5DFD0)),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: TextField(
                         controller: _textController,
                         onSubmitted: (_) => _sendMessage(),
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
-                          color: const Color(0xFF0F172A),
+                          color: const Color(0xFF0F3D2E),
                         ),
                         decoration: InputDecoration(
                           hintText: 'Type a message...',
-                          hintStyle: GoogleFonts.dmSans(
+                          hintStyle: GoogleFonts.inter(
                             fontSize: 13.5,
                             color: const Color(0xFF8CA0BA),
                           ),
@@ -945,7 +945,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     onPressed: _sendMessage,
                     icon: const Icon(Icons.send_rounded, size: 18, color: Colors.white),
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF009A60),
+                      backgroundColor: const Color(0xFF1F6B4F),
                       shape: const CircleBorder(),
                     ),
                   ),
@@ -981,10 +981,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         child: Text(
           text,
-          style: GoogleFonts.dmSans(
+          style: GoogleFonts.inter(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF0F172A),
+            color: const Color(0xFF0F3D2E),
           ),
         ),
       ),

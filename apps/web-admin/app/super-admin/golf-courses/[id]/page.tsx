@@ -362,9 +362,9 @@ export default function GolfCourseDetailPage() {
               {activeTab === "Overview" && (
                 <div className="space-y-8">
                   {/* Cover Image */}
-                  <div className="relative w-full h-[320px] rounded-xl overflow-hidden border border-[#efefef] bg-gray-100">
+                  <div className="relative w-full h-[320px] rounded-xl overflow-hidden border border-[#efefef] bg-white">
                     {course.coverImage ? (
-                      <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover" />
+                      <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover bg-white" />
                     ) : (
                       <div className="w-full h-full bg-slate-200" />
                     )}
@@ -541,7 +541,8 @@ export default function GolfCourseDetailPage() {
                       <thead>
                         <tr className="bg-background/50 border-b border-[#efefef] text-[#15803D]">
                           <th className="py-3 px-4">Tee Name</th>
-                          <th className="py-3 px-4">Type</th>
+                          <th className="py-3 px-4">Gender</th>
+                          <th className="py-3 px-4">Division / Tier</th>
                           <th className="py-3 px-4">Par</th>
                           <th className="py-3 px-4">Yards</th>
                           <th className="py-3 px-4">Rating</th>
@@ -550,27 +551,54 @@ export default function GolfCourseDetailPage() {
                       </thead>
                       <tbody className="divide-y divide-gray-50">
                         {course.teeBoxes && course.teeBoxes.length > 0 ? (
-                          course.teeBoxes.map((tb, idx) => (
-                            <tr key={idx} className="hover:bg-background/50 transition-colors">
-                              <td className="py-4 px-4">
-                                <div className="flex items-center gap-3">
-                                  <div 
-                                    className="w-3 h-3 rounded-full border border-gray-200"
-                                    style={{ backgroundColor: tb.color.toLowerCase() === "white" ? "#fff" : tb.color.toLowerCase() === "black" ? "#000" : tb.color.toLowerCase() === "blue" ? "#3b82f6" : tb.color.toLowerCase() === "red" ? "#ef4444" : tb.color.toLowerCase() === "yellow" ? "#eab308" : tb.color.toLowerCase() === "gold" ? "#d97706" : tb.color }}
-                                  />
-                                  <span className="text-[12px] font-normal text-gray-900 capitalize">{tb.name}</span>
-                                </div>
-                              </td>
-                              <td className="py-4 px-4 text-[12px] text-gray-600">{tb.name.toLowerCase().includes('champ') ? 'Championship' : tb.name.toLowerCase().includes('tour') ? 'Tournament' : 'Regular'}</td>
-                              <td className="py-4 px-4 text-[12px] text-gray-600">{course.par}</td>
-                              <td className="py-4 px-4 text-[12px] text-gray-600">{tb.yardage.toLocaleString()}</td>
-                              <td className="py-4 px-4 text-[12px] text-gray-600">{tb.rating || "—"}</td>
-                              <td className="py-4 px-4 text-[12px] text-gray-600">{tb.slope || "—"}</td>
-                            </tr>
-                          ))
+                          course.teeBoxes.map((tb, idx) => {
+                            const divKey = String(tb.division || "AMATEUR").toUpperCase();
+                            const divLabel =
+                              divKey === "PRO"
+                                ? "Championship / Pro"
+                                : divKey === "SENIOR"
+                                  ? "Forward / Senior"
+                                  : divKey === "JUNIOR"
+                                    ? "Forward / Junior"
+                                    : "Club / Amateur";
+                            return (
+                              <tr key={idx} className="hover:bg-background/50 transition-colors">
+                                <td className="py-4 px-4">
+                                  <div className="flex items-center gap-3">
+                                    <div 
+                                      className="w-3 h-3 rounded-full border border-gray-200"
+                                      style={{ backgroundColor: tb.color.toLowerCase() === "white" ? "#fff" : tb.color.toLowerCase() === "black" ? "#000" : tb.color.toLowerCase() === "blue" ? "#3b82f6" : tb.color.toLowerCase() === "red" ? "#ef4444" : tb.color.toLowerCase() === "yellow" ? "#eab308" : tb.color.toLowerCase() === "gold" ? "#d97706" : tb.color }}
+                                    />
+                                    <span className="text-[12px] font-normal text-gray-900 capitalize">{tb.name}</span>
+                                  </div>
+                                </td>
+                                <td className="py-4 px-4 text-[12px] text-gray-600">{tb.gender || "Mixed"}</td>
+                                <td className="py-4 px-4">
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold",
+                                      divKey === "PRO"
+                                        ? "bg-[#E8F5ED] text-[#008754]"
+                                        : divKey === "SENIOR"
+                                          ? "bg-amber-50 text-amber-700"
+                                          : divKey === "JUNIOR"
+                                            ? "bg-sky-50 text-sky-700"
+                                            : "bg-[#F4F7F5] text-[#475569]"
+                                    )}
+                                  >
+                                    {divLabel}
+                                  </span>
+                                </td>
+                                <td className="py-4 px-4 text-[12px] text-gray-600">{course.par}</td>
+                                <td className="py-4 px-4 text-[12px] text-gray-600">{tb.yardage.toLocaleString()}</td>
+                                <td className="py-4 px-4 text-[12px] text-gray-600">{tb.rating || "—"}</td>
+                                <td className="py-4 px-4 text-[12px] text-gray-600">{tb.slope || "—"}</td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
-                            <td colSpan={6} className="py-6 px-4 text-center text-[12px] text-gray-500">No tee boxes found</td>
+                            <td colSpan={7} className="py-6 px-4 text-center text-[12px] text-gray-500">No tee boxes found</td>
                           </tr>
                         )}
                       </tbody>

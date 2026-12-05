@@ -1581,6 +1581,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         lastName: true,
         handicap: true,
         gender: true,
+        classification: true,
         profilePhoto: true,
         club: {
           select: {
@@ -1624,6 +1625,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
               tournament: {
                 select: {
                   format: true,
+                  divisionTeeMap: true,
                 },
               },
             },
@@ -1676,7 +1678,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       }
 
       const course = score.hole.course;
-      const resolvedTee = resolveAutoTeeBox(course as any, user.gender);
+      const tournamentDivisionTeeMap = (score as any).group?.tournament
+        ?.divisionTeeMap as Record<string, string> | null | undefined;
+      const resolvedTee = resolveAutoTeeBox(course as any, user.gender, {
+        classification: user.classification,
+        divisionTeeMap: tournamentDivisionTeeMap ?? null,
+      });
       const recordedDate =
         score.recordedAt instanceof Date
           ? score.recordedAt

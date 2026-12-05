@@ -15,9 +15,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   late final TextEditingController _emailController;
   bool _isLoading = false;
 
-  static const Color kGreenInputBg = Color(0xFFF5FAF6);
-  static const Color kGreenInputBorder = Color(0xFFE1EFE5);
-  static const Color kTournamentEmerald = Color(0xFF009A60);
+  static const Color kGreenInputBg = Color(0xFFF5F1E6);
+  static const Color kGreenInputBorder = Color(0xFFE5DFD0);
+  static const Color kTournamentEmerald = Color(0xFF1F6B4F);
 
   @override
   void initState() {
@@ -134,7 +134,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           child: const Icon(
                             Icons.arrow_back_rounded,
                             size: 20,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -156,9 +156,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           width: 76,
                           height: 76,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: const Color(0xFFC9F26B),
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: const Color(0xFFC6F0DB)),
+                            border: Border.all(color: const Color(0xFFE5DFD0)),
                           ),
                           child: const Icon(Icons.lock_rounded, size: 36, color: kTournamentEmerald),
                         ),
@@ -172,7 +172,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: Color(0xFF0F3D2E),
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -202,7 +202,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                         ),
                       ),
@@ -223,7 +223,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0F3D2E),
                           ),
                           decoration: const InputDecoration(
                             isDense: true,

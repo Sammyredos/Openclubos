@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { ActionModal } from "@/components/ui/action-modal";
 import { createTournament, getTournament, getTournaments, updateTournament, checkTournamentName, UpdateTournamentPayload } from "@/lib/api/tournaments";
 import { getOrganizers } from "@/lib/api/organizers";
-import { getCourses, Course } from "@/lib/api/courses";
+import { getCourses, getCourse, Course, TeeBox } from "@/lib/api/courses";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimePicker } from "@/components/ui/time-picker";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -93,12 +93,33 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
   const [nameError, setNameError] = useState<string | null>(null);
   const [organizers, setOrganizers] = useState<{ id: string; name: string; logo?: string }[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [courseTeeBoxes, setCourseTeeBoxes] = useState<TeeBox[]>([]);
   const [formData, setFormData] = useState<FormData>({ ...DEFAULT_FORM });
   const [originalStatus, setOriginalStatus] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
   const [aiUsageCount, setAiUsageCount] = useState(0);
   const [aiUsageResetAt, setAiUsageResetAt] = useState<Date | null>(null);
+
+  useEffect(() => {
+    if (!formData.courseId) {
+      setCourseTeeBoxes([]);
+      return;
+    }
+    let cancelled = false;
+    getCourse(formData.courseId)
+      .then((c) => {
+        if (!cancelled) {
+          setCourseTeeBoxes(Array.isArray(c?.teeBoxes) ? c.teeBoxes : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCourseTeeBoxes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.courseId]);
 
   useEffect(() => {
     if (!formData.name.trim()) {
@@ -341,6 +362,10 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             scoringType: t.scoringType || "GROSS",
             holes: t.holes || 18,
             divisions: normalizeTournamentDivisions(t.divisions || []),
+            divisionTeeMap:
+              (t as any).divisionTeeMap && typeof (t as any).divisionTeeMap === "object"
+                ? ((t as any).divisionTeeMap as Record<string, string>)
+                : {},
             allowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
             allowGuests: t.allowGuests ?? false,
             allowExternalPlayers: t.allowExternalPlayers ?? false,
@@ -681,6 +706,9 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         cutAfterRound: f.enableCut && f.cutAfterRound !== "" ? Number(f.cutAfterRound) : null,
         cutLine: computedCutLine,
         divisionCutLines: cleanDivisionCutLines,
+        ...(f.divisionTeeMap && Object.keys(f.divisionTeeMap).length > 0
+          ? { divisionTeeMap: f.divisionTeeMap }
+          : {}),
         requiresPayment: Boolean(f.entryFee && Number(f.entryFee) > 0),
         entryFee: f.entryFee && Number(f.entryFee) > 0 ? Number(f.entryFee) : null,
         currency: f.currency ? f.currency.toUpperCase() : "NGN",
@@ -820,6 +848,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             set={set}
             tournamentId={tournamentId}
             showValidation={showValidation}
+            courseTeeBoxes={courseTeeBoxes}
           />
         );
       case 4:

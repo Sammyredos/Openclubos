@@ -14,8 +14,8 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _progressAnimController;
   late AnimationController _dotAnimController;
 
-  static const Color kEmerald = Color(0xFF009A60);
-  static const Color kDarkSlate = Color(0xFF0F172A);
+  static const Color kEmerald = Color(0xFF1F6B4F);
+  static const Color kDarkSlate = Color(0xFF0F3D2E);
 
   @override
   void initState() {
@@ -165,7 +165,7 @@ class _SplashScreenState extends State<SplashScreen>
                         // Main Brand Title: OPENCLUBOS
                         RichText(
                           text: TextSpan(
-                            style: GoogleFonts.dmSans(
+                            style: GoogleFonts.inter(
                               fontSize: 29,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.5,
@@ -196,7 +196,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   const EdgeInsets.symmetric(horizontal: 14),
                               child: Text(
                                 'EVOLUTION OF GOLF',
-                                style: GoogleFonts.dmSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 2.8,
@@ -224,7 +224,7 @@ class _SplashScreenState extends State<SplashScreen>
                       // Centralized SYSTEM LOAD (v2.x removed)
                       Text(
                         'SYSTEM LOAD',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 2.2,
@@ -264,7 +264,7 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Text(
                           'PRECISION MANAGEMENT FOR THE MODERN GOLFERS',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 2.2,
@@ -331,7 +331,7 @@ class _GolfBallTeePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final emeraldPaint = Paint()
-      ..color = const Color(0xFF009A60)
+      ..color = const Color(0xFF1F6B4F)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
@@ -407,7 +407,7 @@ class _GreenAuraBokehPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // 1. Center halo aura behind emblem
     final auraPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.045)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.045)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 50);
 
     canvas.drawCircle(
@@ -418,7 +418,7 @@ class _GreenAuraBokehPainter extends CustomPainter {
 
     // 2. Middle-left soft bloom
     final bloomLeftPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.035)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.035)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60);
 
     canvas.drawCircle(
@@ -429,7 +429,7 @@ class _GreenAuraBokehPainter extends CustomPainter {
 
     // 3. Bottom-right soft bloom
     final bloomRightPaint = Paint()
-      ..color = const Color(0xFF009A60).withOpacity(0.04)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.04)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60);
 
     canvas.drawCircle(

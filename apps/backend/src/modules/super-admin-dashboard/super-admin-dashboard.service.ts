@@ -882,6 +882,9 @@ export class SuperAdminDashboardService {
       params.tournamentId && params.tournamentId !== 'ALL'
         ? params.tournamentId
         : undefined;
+    const analyticsCacheKey = `analytics:super-admin:${dateRangeStr}:${params.startDate || ''}:${params.endDate || ''}:${clubId || 'ALL'}:${tournamentId || 'ALL'}:${params.format || 'ALL'}:${frequency}`;
+    const cachedAnalytics = await this.cacheService.get<any>(analyticsCacheKey);
+    if (cachedAnalytics) return cachedAnalytics;
     const format =
       params.format && params.format !== 'ALL' ? params.format : undefined;
 
@@ -957,12 +960,12 @@ export class SuperAdminDashboardService {
     const periodTournamentWhere: any = isAllTime
       ? tournamentWhere
       : {
-          ...tournamentWhere,
-          OR: [
-            { createdAt: { gte: startDate, lte: endDate } },
-            { startDate: { gte: startDate, lte: endDate } },
-          ],
-        };
+        ...tournamentWhere,
+        OR: [
+          { createdAt: { gte: startDate, lte: endDate } },
+          { startDate: { gte: startDate, lte: endDate } },
+        ],
+      };
 
     const registrationWhere: any = {
       tournament: tournamentWhere,
@@ -971,9 +974,9 @@ export class SuperAdminDashboardService {
     const periodRegistrationWhere: any = isAllTime
       ? registrationWhere
       : {
-          ...registrationWhere,
-          registeredAt: { gte: startDate, lte: endDate },
-        };
+        ...registrationWhere,
+        registeredAt: { gte: startDate, lte: endDate },
+      };
 
     const [
       totalTournamentsCount,
@@ -1739,17 +1742,17 @@ export class SuperAdminDashboardService {
         const avgClubFill =
           c.fillRates.length > 0
             ? Math.round(
-                c.fillRates.reduce((a, b) => a + b, 0) / c.fillRates.length,
-              )
+              c.fillRates.reduce((a, b) => a + b, 0) / c.fillRates.length,
+            )
             : 0;
         const daysSinceLast = c.lastEventDate
           ? Math.max(
-              0,
-              Math.round(
-                (now.getTime() - c.lastEventDate.getTime()) /
-                  (24 * 60 * 60 * 1000),
-              ),
-            )
+            0,
+            Math.round(
+              (now.getTime() - c.lastEventDate.getTime()) /
+              (24 * 60 * 60 * 1000),
+            ),
+          )
           : 999;
         const health: 'HEALTHY' | 'AT_RISK' | 'INACTIVE' =
           c.tournamentsCount === 0 || daysSinceLast > 60
@@ -1795,46 +1798,46 @@ export class SuperAdminDashboardService {
     const avgFillRate =
       allFillRates.length > 0
         ? Number(
-            (
-              allFillRates.reduce((a, b) => a + b, 0) / allFillRates.length
-            ).toFixed(1),
-          )
+          (
+            allFillRates.reduce((a, b) => a + b, 0) / allFillRates.length
+          ).toFixed(1),
+        )
         : 0;
     const cancellationRate =
       totalTournamentsCount > 0
         ? Number(
-            ((cancelledTournamentsCount / totalTournamentsCount) * 100).toFixed(
-              1,
-            ),
-          )
+          ((cancelledTournamentsCount / totalTournamentsCount) * 100).toFixed(
+            1,
+          ),
+        )
         : 0;
     const withdrawalRate =
       totalRegistrationsCount > 0
         ? Number(
-            (
-              ((rejectedRegsCount + refundedRegsCount) /
-                totalRegistrationsCount) *
-              100
-            ).toFixed(1),
-          )
+          (
+            ((rejectedRegsCount + refundedRegsCount) /
+              totalRegistrationsCount) *
+            100
+          ).toFixed(1),
+        )
         : 0;
     const disqualificationRate =
       totalRegistrationsCount > 0
         ? Number(
-            ((disqualifiedRegsCount / totalRegistrationsCount) * 100).toFixed(
-              1,
-            ),
-          )
+          ((disqualifiedRegsCount / totalRegistrationsCount) * 100).toFixed(
+            1,
+          ),
+        )
         : 0;
     const noShowRate =
       totalRegistrationsCount > 0
         ? Number(
-            (
-              (Math.max(0, approvedRegsCount - paidRegsCount) /
-                totalRegistrationsCount) *
-              20
-            ).toFixed(1),
-          )
+          (
+            (Math.max(0, approvedRegsCount - paidRegsCount) /
+              totalRegistrationsCount) *
+            20
+          ).toFixed(1),
+        )
         : 0;
 
     // Average report resolve time (days)
@@ -1842,20 +1845,20 @@ export class SuperAdminDashboardService {
     const avgResolveDays =
       resolvedReports.length > 0
         ? Number(
-            (
-              resolvedReports.reduce(
-                (acc, r) =>
-                  acc +
-                  Math.max(
-                    0,
-                    (new Date(r.resolvedAt!).getTime() -
-                      new Date(r.createdAt).getTime()) /
-                      (24 * 60 * 60 * 1000),
-                  ),
-                0,
-              ) / resolvedReports.length
-            ).toFixed(1),
-          )
+          (
+            resolvedReports.reduce(
+              (acc, r) =>
+                acc +
+                Math.max(
+                  0,
+                  (new Date(r.resolvedAt!).getTime() -
+                    new Date(r.createdAt).getTime()) /
+                  (24 * 60 * 60 * 1000),
+                ),
+              0,
+            ) / resolvedReports.length
+          ).toFixed(1),
+        )
         : 0;
 
     // Live Scoring Adoption
@@ -1984,14 +1987,14 @@ export class SuperAdminDashboardService {
     const approvedToPaidLeakPct =
       approvedRegsCount > 0
         ? Math.max(
-            0,
-            Math.round(
-              ((approvedRegsCount - paidRegsCount) / approvedRegsCount) * 100,
-            ),
-          )
+          0,
+          Math.round(
+            ((approvedRegsCount - paidRegsCount) / approvedRegsCount) * 100,
+          ),
+        )
         : 0;
 
-    return {
+    const analyticsPayload = {
       period: {
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
@@ -2087,6 +2090,8 @@ export class SuperAdminDashboardService {
         tournaments: tournamentsList,
       },
     };
+    await this.cacheService.set(analyticsCacheKey, analyticsPayload, 60);
+    return analyticsPayload;
   }
 
   /**
@@ -2106,6 +2111,9 @@ export class SuperAdminDashboardService {
     const dateRangeStr = params.dateRange || 'Last 30 Days';
     const format =
       params.format && params.format !== 'ALL' ? params.format : undefined;
+    const orgCacheKey = `analytics:organizer:${clubId}:${dateRangeStr}:${params.startDate || ''}:${params.endDate || ''}:${format || 'ALL'}`;
+    const cachedOrgAnalytics = await this.cacheService.get<any>(orgCacheKey);
+    if (cachedOrgAnalytics) return cachedOrgAnalytics;
 
     let startDate: Date;
     let endDate: Date = now;
@@ -2636,7 +2644,7 @@ export class SuperAdminDashboardService {
       .sort((a, b) => b.issueCount - a.issueCount)
       .slice(0, 5);
 
-    return {
+    const orgPayload = {
       club: clubInfo,
       dateRange: dateRangeStr,
       kpis: {
@@ -2703,6 +2711,8 @@ export class SuperAdminDashboardService {
       },
       flaggedEvents,
     };
+    await this.cacheService.set(orgCacheKey, orgPayload, 60);
+    return orgPayload;
   }
 
 }

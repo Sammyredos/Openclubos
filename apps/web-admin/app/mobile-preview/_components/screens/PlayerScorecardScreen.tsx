@@ -226,7 +226,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
             }
             if (diff === -1) {
               return (
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 border border-[#009A60] text-[#009A60] font-bold text-[11px] shadow-2xs">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 border border-[#1f6b4f] text-[#1f6b4f] font-bold text-[11px] shadow-2xs">
                   {strokes}
                 </span>
               );
@@ -249,21 +249,21 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
           };
 
           return (
-            <div className="h-full bg-[#F4F6F3] text-slate-900 flex flex-col overflow-hidden relative">
+            <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
               {/* Top Navigation Header (Unified Mobile System: 16px top, 24px gutter, 48px height) */}
               <div className="px-6 pt-4 pb-3 bg-white border-b border-slate-200/80 shrink-0 z-10">
                 <div className="w-full flex items-center justify-between">
                   <button
                     type="button"
                     onClick={() => switchScreen("hub")}
-                    className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-[#0F172A] hover:bg-slate-50 active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
+                    className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
                     title="Back to Tournament Hub"
                   >
-                    <ChevronLeft className="h-5 w-5 text-[#0F172A] stroke-[2.2]" />
+                    <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                   </button>
 
                   <div className="text-center">
-                    <h2 className="text-sm font-bold text-[#0F172A] leading-tight">Player Scorecard</h2>
+                    <h2 className="text-sm font-bold text-[#0f3d2e] leading-tight">Player Scorecard</h2>
                     <p className="text-[10.5px] text-[#64748B] font-medium leading-none mt-0.5">
                       {competitor.tournament}
                     </p>
@@ -272,7 +272,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => setShowActivePlayersModal(true)}
-                    className="h-8 px-2.5 rounded-full bg-[#EAF7EE] text-[#009A60] hover:bg-emerald-100 transition-colors text-[11px] font-bold flex items-center gap-1 cursor-pointer border border-[#C6F0DB]"
+                    className="h-8 px-2.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] hover:bg-emerald-100 transition-colors text-[11px] font-bold flex items-center gap-1 cursor-pointer border border-[#0f3d2e]/15"
                     title="Switch Player"
                   >
                     <Users className="h-3 w-3" />
@@ -322,10 +322,10 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <h3 className="text-[15px] font-bold text-[#0F172A] truncate">
+                            <h3 className="text-[15px] font-bold text-[#0f3d2e] truncate">
                               {formatPlayerName(competitor.name, competitor)}
                             </h3>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#009A60] border border-[#C6F0DB]">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#1f6b4f] border border-[#0f3d2e]/15">
                               HCP {formatHandicap(competitor.hcp, "0.0")}
                             </span>
                           </div>
@@ -338,7 +338,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                       <div className="text-right shrink-0">
                         <span
                           className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold tracking-tight border ${competitor.toPar < 0
-                            ? "bg-emerald-50 text-[#009A60] border-emerald-200"
+                            ? "bg-emerald-50 text-[#1f6b4f] border-emerald-200"
                             : competitor.toPar === 0
                               ? "bg-slate-50 text-slate-700 border-slate-200"
                               : "bg-rose-50 text-rose-600 border-rose-200"
@@ -356,19 +356,19 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                     <div className="relative z-10 grid grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-slate-100">
                       <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block">HOLE</span>
-                        <span className="text-sm font-bold text-[#0F172A] block mt-0.5">#{competitor.currentHole}</span>
+                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">#{competitor.currentHole}</span>
                       </div>
                       <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block">THRU</span>
-                        <span className="text-sm font-bold text-[#0F172A] block mt-0.5">{competitor.thru}</span>
+                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">{competitor.thru}</span>
                       </div>
                       <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block">GROSS</span>
-                        <span className="text-sm font-bold text-[#0F172A] block mt-0.5">{competitor.gross}</span>
+                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">{competitor.gross}</span>
                       </div>
                       <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block">NET</span>
-                        <span className="text-sm font-bold text-[#009A60] block mt-0.5">{competitor.net}</span>
+                        <span className="text-sm font-bold text-[#1f6b4f] block mt-0.5">{competitor.net}</span>
                       </div>
                     </div>
 
@@ -380,7 +380,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
                         Ball: {competitor.ball}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#009A60] border border-[#C6F0DB]">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#1f6b4f] border border-[#0f3d2e]/15">
                         Pace: {competitor.pace}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
@@ -399,13 +399,13 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[14px]">
-                        <span className="font-bold text-[#0F172A]">Total:</span>
-                        <span className="font-bold text-[#0F172A]">
+                        <span className="font-bold text-[#0f3d2e]">Total:</span>
+                        <span className="font-bold text-[#0f3d2e]">
                           {totalStats.playedCount > 0 ? totalStats.grossTotal : totalStats.parTotal}
                         </span>
                         <span
                           className={`font-bold text-[13.5px] ${totalStats.diffTotal < 0
-                            ? "text-[#009A60]"
+                            ? "text-[#1f6b4f]"
                             : totalStats.diffTotal === 0
                               ? "text-slate-500"
                               : "text-[#D97706]"
@@ -420,7 +420,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                     <div className="flex items-center justify-between pt-2.5 pb-1">
                       <div className="flex items-center gap-2 text-[10px] text-[#8CA0BA]">
                         <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-[#EAF7EE] border border-[#86EFAC] inline-block" /> Birdie
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#f5f1e6] border border-[#86EFAC] inline-block" /> Birdie
                         </span>
                         <span className="flex items-center gap-1">
                           <span className="w-2.5 h-2.5 rounded-sm bg-white border border-slate-200 inline-block" /> Par
@@ -434,8 +434,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                           type="button"
                           onClick={() => setScorecardViewSection("all")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "all"
-                            ? "bg-white text-[#0F172A] shadow-xs"
-                            : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0f3d2e] shadow-xs"
+                            : "text-slate-500 hover:text-[#0f3d2e]"
                             }`}
                         >
                           All 18
@@ -444,8 +444,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                           type="button"
                           onClick={() => setScorecardViewSection("out")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "out"
-                            ? "bg-white text-[#0F172A] shadow-xs"
-                            : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0f3d2e] shadow-xs"
+                            : "text-slate-500 hover:text-[#0f3d2e]"
                             }`}
                         >
                           Out
@@ -454,8 +454,8 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                           type="button"
                           onClick={() => setScorecardViewSection("in")}
                           className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "in"
-                            ? "bg-white text-[#0F172A] shadow-xs"
-                            : "text-slate-500 hover:text-slate-900"
+                            ? "bg-white text-[#0f3d2e] shadow-xs"
+                            : "text-slate-500 hover:text-[#0f3d2e]"
                             }`}
                         >
                           In
@@ -493,21 +493,21 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
                           {/* Scores (S) */}
                           <div className="flex items-center pt-0.5">
-                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0F172A]">S</span>
+                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
                             <div className="flex-1 grid grid-cols-9 gap-1 text-center">
                               {front9Holes.map((h) => {
                                 const strokes = h.strokes;
                                 const par = h.par;
                                 const isPlayed = strokes !== null;
                                 const diff = isPlayed ? strokes - par : null;
-                                let badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
+                                let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
                                 if (isPlayed) {
                                   if (diff! < 0) {
-                                    badgeStyle = "bg-[#EAF7EE] border-[#86EFAC] text-[#009A60]";
+                                    badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
                                   } else if (diff! > 0) {
                                     badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
                                   } else {
-                                    badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
+                                    badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
                                   }
                                 } else {
                                   badgeStyle = "bg-slate-50/40 border-slate-200/60 border-dashed text-slate-300";
@@ -565,21 +565,21 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
                           {/* Scores (S) */}
                           <div className="flex items-center pt-0.5">
-                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0F172A]">S</span>
+                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
                             <div className="flex-1 grid grid-cols-9 gap-1 text-center">
                               {back9Holes.map((h) => {
                                 const strokes = h.strokes;
                                 const par = h.par;
                                 const isPlayed = strokes !== null;
                                 const diff = isPlayed ? strokes - par : null;
-                                let badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
+                                let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
                                 if (isPlayed) {
                                   if (diff! < 0) {
-                                    badgeStyle = "bg-[#EAF7EE] border-[#86EFAC] text-[#009A60]";
+                                    badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
                                   } else if (diff! > 0) {
                                     badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
                                   } else {
-                                    badgeStyle = "bg-white border-slate-200/90 text-[#0F172A]";
+                                    badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
                                   }
                                 } else {
                                   badgeStyle = "bg-slate-50/40 border-slate-200/60 border-dashed text-slate-300";
@@ -610,11 +610,11 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
                   {/* 3. Attestation & Marker Verification Card */}
                   <div className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex items-start gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#EAF7EE] border border-[#C6F0DB] flex items-center justify-center shrink-0 mt-0.5 text-[#009A60]">
+                    <div className="w-8 h-8 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center shrink-0 mt-0.5 text-[#0f3d2e]">
                       <ShieldCheck className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-xs font-bold text-[#0F172A] block">
+                      <span className="text-xs font-bold text-[#0f3d2e] block">
                         USGA Rule 3.3b Peer Attestation
                       </span>
                       <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
@@ -628,7 +628,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("hub")}
-                    className="w-full h-12 rounded-xl bg-[#009A60] hover:bg-[#008251] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-900/20 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-900/20 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Return to Tournament Hub</span>

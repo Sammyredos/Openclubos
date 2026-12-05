@@ -1,0 +1,3212 @@
+{
+  "exportedAt": "2026-12-05T01:34:22.818Z",
+  "count": 17,
+  "courses": [
+    {
+      "name": "Katameya Heights Golf And Tennis Resort - Katameya Heights Championship Course",
+      "alsoKnownAs": "",
+      "type": "Public",
+      "country": "EG",
+      "state": "Cairo",
+      "city": "Cairo",
+      "latitude": 29.9924907,
+      "longitude": 31.4072502,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 72.9,
+      "slopeRating": 138,
+      "website": "",
+      "bookingUrl": "",
+      "amenities": [],
+      "coverImage": "",
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Black",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 6800,
+          "rating": 72.9,
+          "slope": 138
+        },
+        {
+          "name": "Gold",
+          "color": "Gold",
+          "gender": "Men",
+          "yardage": 6425,
+          "rating": 70.9,
+          "slope": 134
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5860,
+          "rating": 68.6,
+          "slope": 125
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 5510,
+          "rating": 71.8,
+          "slope": 131
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5365,
+          "rating": 71,
+          "slope": 130
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 380
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 2,
+          "distance": 325
+        },
+        {
+          "number": 3,
+          "par": 3,
+          "index": 3,
+          "distance": 170
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 4,
+          "distance": 540
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 450
+        },
+        {
+          "number": 6,
+          "par": 5,
+          "index": 6,
+          "distance": 540
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 390
+        },
+        {
+          "number": 8,
+          "par": 3,
+          "index": 8,
+          "distance": 205
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 410
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 365
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 11,
+          "distance": 170
+        },
+        {
+          "number": 12,
+          "par": 5,
+          "index": 12,
+          "distance": 560
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 360
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 410
+        },
+        {
+          "number": 15,
+          "par": 5,
+          "index": 15,
+          "distance": 535
+        },
+        {
+          "number": 16,
+          "par": 3,
+          "index": 16,
+          "distance": 190
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 17,
+          "distance": 385
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 415
+        }
+      ]
+    },
+    {
+      "name": "Achimota Golf Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "GH",
+      "state": "Greater Accra",
+      "city": "Accra",
+      "latitude": 5.627481899999999,
+      "longitude": -0.2218888,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 70.9,
+      "slopeRating": 129,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Men's Tees - Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6266,
+          "rating": 70.9,
+          "slope": 129
+        },
+        {
+          "name": "Women's Tees - Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5440,
+          "rating": 72,
+          "slope": 127
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 250
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 2,
+          "distance": 442
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 400
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 4,
+          "distance": 547
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 5,
+          "distance": 490
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 342
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 359
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 8,
+          "distance": 312
+        },
+        {
+          "number": 9,
+          "par": 3,
+          "index": 9,
+          "distance": 142
+        },
+        {
+          "number": 10,
+          "par": 5,
+          "index": 10,
+          "distance": 551
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 365
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 12,
+          "distance": 154
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 409
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 320
+        },
+        {
+          "number": 15,
+          "par": 5,
+          "index": 15,
+          "distance": 498
+        },
+        {
+          "number": 16,
+          "par": 3,
+          "index": 16,
+          "distance": 162
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 17,
+          "distance": 363
+        },
+        {
+          "number": 18,
+          "par": 3,
+          "index": 18,
+          "distance": 160
+        }
+      ]
+    },
+    {
+      "name": "Muthaiga Golf Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "KE",
+      "state": "Nairobi City",
+      "city": "Nairobi",
+      "latitude": -1.2577322,
+      "longitude": 36.8429795,
+      "holesCount": 18,
+      "par": 71,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 74.4,
+      "slopeRating": 135,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Ndovu",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 7228,
+          "rating": 74.4,
+          "slope": 135
+        },
+        {
+          "name": "Simba",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 6863,
+          "rating": 72.6,
+          "slope": 135
+        },
+        {
+          "name": "Kifaru",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6222,
+          "rating": 69.8,
+          "slope": 125
+        },
+        {
+          "name": "Chui",
+          "color": "Gold",
+          "gender": "Men",
+          "yardage": 5834,
+          "rating": 68.8,
+          "slope": 115
+        },
+        {
+          "name": "Simba (Female)",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 6863,
+          "rating": 79,
+          "slope": 141
+        },
+        {
+          "name": "Kifaru (Female)",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6222,
+          "rating": 75.1,
+          "slope": 133
+        },
+        {
+          "name": "Chui (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 5834,
+          "rating": 74.1,
+          "slope": 126
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 9,
+          "distance": 442
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 5,
+          "distance": 220
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 15,
+          "distance": 377
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 17,
+          "distance": 551
+        },
+        {
+          "number": 5,
+          "par": 3,
+          "index": 13,
+          "distance": 223
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 1,
+          "distance": 507
+        },
+        {
+          "number": 7,
+          "par": 5,
+          "index": 11,
+          "distance": 616
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 3,
+          "distance": 498
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 7,
+          "distance": 414
+        },
+        {
+          "number": 10,
+          "par": 5,
+          "index": 10,
+          "distance": 539
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 8,
+          "distance": 217
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 4,
+          "distance": 459
+        },
+        {
+          "number": 13,
+          "par": 3,
+          "index": 14,
+          "distance": 191
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 2,
+          "distance": 474
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 12,
+          "distance": 396
+        },
+        {
+          "number": 16,
+          "par": 3,
+          "index": 6,
+          "distance": 224
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 18,
+          "distance": 346
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 16,
+          "distance": 534
+        }
+      ]
+    },
+    {
+      "name": "Vipingo Ridge Golf Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "KE",
+      "state": "Kilifi",
+      "city": "Kilifi",
+      "latitude": -3.7891509,
+      "longitude": 39.7915229,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 74.9,
+      "slopeRating": 132,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Ndovu",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 7177,
+          "rating": 74.9,
+          "slope": 132
+        },
+        {
+          "name": "Simba",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 6764,
+          "rating": 73,
+          "slope": 128
+        },
+        {
+          "name": "Kifaru",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6348,
+          "rating": 71.1,
+          "slope": 125
+        },
+        {
+          "name": "Chui",
+          "color": "Gold",
+          "gender": "Men",
+          "yardage": 5790,
+          "rating": 68.7,
+          "slope": 117
+        },
+        {
+          "name": "Ndovu (Female)",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 7177,
+          "rating": 81.6,
+          "slope": 148
+        },
+        {
+          "name": "Simba (Female)",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6764,
+          "rating": 79.4,
+          "slope": 143
+        },
+        {
+          "name": "Kifaru (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 6348,
+          "rating": 77,
+          "slope": 138
+        },
+        {
+          "name": "Chui (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 5790,
+          "rating": 74.1,
+          "slope": 125
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 456
+        },
+        {
+          "number": 2,
+          "par": 5,
+          "index": 2,
+          "distance": 526
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 434
+        },
+        {
+          "number": 4,
+          "par": 3,
+          "index": 4,
+          "distance": 180
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 396
+        },
+        {
+          "number": 6,
+          "par": 5,
+          "index": 6,
+          "distance": 556
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 453
+        },
+        {
+          "number": 8,
+          "par": 3,
+          "index": 8,
+          "distance": 199
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 419
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 436
+        },
+        {
+          "number": 11,
+          "par": 5,
+          "index": 11,
+          "distance": 521
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 12,
+          "distance": 216
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 400
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 379
+        },
+        {
+          "number": 15,
+          "par": 5,
+          "index": 15,
+          "distance": 547
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 443
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 199
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 417
+        }
+      ]
+    },
+    {
+      "name": "Arsenal Golf Club",
+      "alsoKnownAs": "",
+      "type": "Public",
+      "country": "NG",
+      "state": "Imo",
+      "city": "Owerri",
+      "latitude": 5.385937,
+      "longitude": 6.97164,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 70.4,
+      "slopeRating": 127,
+      "website": "",
+      "bookingUrl": "",
+      "amenities": [],
+      "coverImage": "",
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Men's Red Tees",
+          "color": "Red",
+          "gender": "Men",
+          "yardage": 6241,
+          "rating": 67.9,
+          "slope": 122
+        },
+        {
+          "name": "Men's Yellow Tees",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6241,
+          "rating": 70.4,
+          "slope": 127
+        },
+        {
+          "name": "Women's Red Tees",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 6228,
+          "rating": 72.9,
+          "slope": 128
+        },
+        {
+          "name": "Women's Yellow Tees",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6228,
+          "rating": 76,
+          "slope": 134
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 5,
+          "index": 7,
+          "distance": 514
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 13,
+          "distance": 183
+        },
+        {
+          "number": 3,
+          "par": 5,
+          "index": 15,
+          "distance": 459
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 3,
+          "distance": 491
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 11,
+          "distance": 440
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 1,
+          "distance": 177
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 17,
+          "distance": 351
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 5,
+          "distance": 338
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 382
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 8,
+          "distance": 363
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 2,
+          "distance": 177
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 16,
+          "distance": 307
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 6,
+          "distance": 371
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 12,
+          "distance": 396
+        },
+        {
+          "number": 15,
+          "par": 3,
+          "index": 4,
+          "distance": 175
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 18,
+          "distance": 351
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 10,
+          "distance": 310
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 14,
+          "distance": 456
+        }
+      ]
+    },
+    {
+      "name": "Calabar Golf Club",
+      "alsoKnownAs": null,
+      "type": "Parkland",
+      "country": "NG",
+      "state": "Cross River",
+      "city": "Calabar",
+      "latitude": 5.032855,
+      "longitude": 8.355987,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 71.9,
+      "slopeRating": 137,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Men's Yellow Tees",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6426,
+          "rating": 71.9,
+          "slope": 137
+        },
+        {
+          "name": "Men's Red Tees",
+          "color": "Red",
+          "gender": "Men",
+          "yardage": 5888,
+          "rating": 69.4,
+          "slope": 131
+        },
+        {
+          "name": "Women's Yellow Tees",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6426,
+          "rating": 77.7,
+          "slope": 140
+        },
+        {
+          "name": "Women's Red Tees",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5888,
+          "rating": 74.7,
+          "slope": 133
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 5,
+          "index": 7,
+          "distance": 625
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 13,
+          "distance": 241
+        },
+        {
+          "number": 3,
+          "par": 5,
+          "index": 15,
+          "distance": 528
+        },
+        {
+          "number": 4,
+          "par": 3,
+          "index": 3,
+          "distance": 132
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 11,
+          "distance": 396
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 1,
+          "distance": 391
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 17,
+          "distance": 290
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 5,
+          "distance": 405
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 405
+        },
+        {
+          "number": 10,
+          "par": 5,
+          "index": 8,
+          "distance": 537
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 2,
+          "distance": 164
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 16,
+          "distance": 359
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 6,
+          "distance": 283
+        },
+        {
+          "number": 14,
+          "par": 3,
+          "index": 12,
+          "distance": 164
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 4,
+          "distance": 307
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 18,
+          "distance": 319
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 10,
+          "distance": 386
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 14,
+          "distance": 494
+        }
+      ]
+    },
+    {
+      "name": "Ikeja Golf Course",
+      "alsoKnownAs": "",
+      "type": "Parkland",
+      "country": "NG",
+      "state": "Lagos",
+      "city": "Ikeja",
+      "latitude": 6.582392,
+      "longitude": 3.344826,
+      "holesCount": 18,
+      "par": 69,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 67.2,
+      "slopeRating": 132,
+      "website": "",
+      "bookingUrl": "",
+      "amenities": [],
+      "coverImage": "",
+      "status": "ACTIVE",
+      "isFeatured": true,
+      "teeBoxes": [
+        {
+          "name": "Black (Men)",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 5463,
+          "rating": 67.2,
+          "slope": 132
+        },
+        {
+          "name": "Red (Ladies)",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5109,
+          "rating": 70.6,
+          "slope": 128
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 17,
+          "distance": 286
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 7,
+          "distance": 177
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 428
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 11,
+          "distance": 279
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 1,
+          "distance": 520
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 15,
+          "distance": 75
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 5,
+          "distance": 366
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 13,
+          "distance": 292
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 347
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 18,
+          "distance": 286
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 10,
+          "distance": 177
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 4,
+          "distance": 428
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 14,
+          "distance": 279
+        },
+        {
+          "number": 14,
+          "par": 5,
+          "index": 2,
+          "distance": 520
+        },
+        {
+          "number": 15,
+          "par": 3,
+          "index": 16,
+          "distance": 75
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 6,
+          "distance": 366
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 8,
+          "distance": 215
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 12,
+          "distance": 347
+        }
+      ]
+    },
+    {
+      "name": "Ikoyi Club Golf Course",
+      "alsoKnownAs": "",
+      "type": "Parkland",
+      "country": "NG",
+      "state": "Lagos",
+      "city": "Lagos",
+      "latitude": 6.449363,
+      "longitude": 3.422519,
+      "holesCount": 18,
+      "par": 71,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 72.1,
+      "slopeRating": 133,
+      "website": "",
+      "bookingUrl": "",
+      "amenities": [],
+      "coverImage": "data:image/jpeg;base64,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",
+      "status": "ACTIVE",
+      "isFeatured": true,
+      "teeBoxes": [
+        {
+          "name": "WHITE (Champioship)",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 6389,
+          "rating": 72.1,
+          "slope": 133
+        },
+        {
+          "name": "Gold (Men)",
+          "color": "Gold",
+          "gender": "Men",
+          "yardage": 6182,
+          "rating": 69.9,
+          "slope": 131
+        },
+        {
+          "name": "Red (Ladies)",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5375,
+          "rating": 71.4,
+          "slope": 124
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 5,
+          "index": 13,
+          "distance": 529
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 15,
+          "distance": 305
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 5,
+          "distance": 394
+        },
+        {
+          "number": 4,
+          "par": 3,
+          "index": 17,
+          "distance": 135
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 9,
+          "distance": 565
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 1,
+          "distance": 206
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 389
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 11,
+          "distance": 381
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 3,
+          "distance": 420
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 4,
+          "distance": 456
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 8,
+          "distance": 399
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 16,
+          "distance": 131
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 18,
+          "distance": 292
+        },
+        {
+          "number": 14,
+          "par": 5,
+          "index": 10,
+          "distance": 520
+        },
+        {
+          "number": 15,
+          "par": 3,
+          "index": 2,
+          "distance": 213
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 14,
+          "distance": 323
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 6,
+          "distance": 386
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 12,
+          "distance": 345
+        }
+      ]
+    },
+    {
+      "name": "Kaduna Golf Course",
+      "alsoKnownAs": null,
+      "type": "Parkland",
+      "country": "NG",
+      "state": "Kaduna",
+      "city": "Kaduna",
+      "latitude": 10.525302,
+      "longitude": 7.44502,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 70.6,
+      "slopeRating": 123,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Yellow Tee",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6524,
+          "rating": 70.6,
+          "slope": 123
+        },
+        {
+          "name": "Yellow Tee Female",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6524,
+          "rating": 76.5,
+          "slope": 133
+        },
+        {
+          "name": "Red Tee Female",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5863,
+          "rating": 71.1,
+          "slope": 121
+        },
+        {
+          "name": "Red Tee",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5863,
+          "rating": 67.6,
+          "slope": 118
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 7,
+          "distance": 384
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 13,
+          "distance": 470
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 15,
+          "distance": 372
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 3,
+          "distance": 360
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 11,
+          "distance": 447
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 1,
+          "distance": 224
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 17,
+          "distance": 414
+        },
+        {
+          "number": 8,
+          "par": 3,
+          "index": 5,
+          "distance": 159
+        },
+        {
+          "number": 9,
+          "par": 5,
+          "index": 9,
+          "distance": 586
+        },
+        {
+          "number": 10,
+          "par": 3,
+          "index": 8,
+          "distance": 195
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 2,
+          "distance": 258
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 16,
+          "distance": 319
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 6,
+          "distance": 367
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 12,
+          "distance": 369
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 4,
+          "distance": 412
+        },
+        {
+          "number": 16,
+          "par": 5,
+          "index": 18,
+          "distance": 492
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 10,
+          "distance": 222
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 14,
+          "distance": 474
+        }
+      ]
+    },
+    {
+      "name": "Arabella Country Estate",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Western Cape",
+      "city": "Kleinmond",
+      "latitude": -34.3168,
+      "longitude": 19.1243,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 72.9,
+      "slopeRating": 126,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6793,
+          "rating": 72.9,
+          "slope": 126
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6333,
+          "rating": 70.7,
+          "slope": 120
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5898,
+          "rating": 69.2,
+          "slope": 114
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6793,
+          "rating": 79.8,
+          "slope": 146
+        },
+        {
+          "name": "White (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 6333,
+          "rating": 77,
+          "slope": 139
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 5898,
+          "rating": 74.6,
+          "slope": 132
+        },
+        {
+          "name": "Red (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 5423,
+          "rating": 72.2,
+          "slope": 124
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5423,
+          "rating": 66.6,
+          "slope": 108
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 367
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 2,
+          "distance": 481
+        },
+        {
+          "number": 3,
+          "par": 5,
+          "index": 3,
+          "distance": 493
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 4,
+          "distance": 437
+        },
+        {
+          "number": 5,
+          "par": 3,
+          "index": 5,
+          "distance": 167
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 422
+        },
+        {
+          "number": 7,
+          "par": 3,
+          "index": 7,
+          "distance": 197
+        },
+        {
+          "number": 8,
+          "par": 5,
+          "index": 8,
+          "distance": 545
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 311
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 386
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 401
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 12,
+          "distance": 357
+        },
+        {
+          "number": 13,
+          "par": 5,
+          "index": 13,
+          "distance": 534
+        },
+        {
+          "number": 14,
+          "par": 3,
+          "index": 14,
+          "distance": 185
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 15,
+          "distance": 419
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 352
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 182
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 18,
+          "distance": 548
+        }
+      ]
+    },
+    {
+      "name": "Durban Country Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "KwaZulu-Natal",
+      "city": "Durban",
+      "latitude": -29.8328,
+      "longitude": 31.0332,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 74,
+      "slopeRating": 146,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6793,
+          "rating": 74,
+          "slope": 146
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6370,
+          "rating": 71.7,
+          "slope": 143
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5916,
+          "rating": 70.2,
+          "slope": 132
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6793,
+          "rating": 81.8,
+          "slope": 153
+        },
+        {
+          "name": "White (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 6370,
+          "rating": 78.7,
+          "slope": 149
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 5916,
+          "rating": 75.7,
+          "slope": 145
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5438,
+          "rating": 68.4,
+          "slope": 121
+        },
+        {
+          "name": "Red (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 5438,
+          "rating": 73.1,
+          "slope": 137
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 410
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 2,
+          "distance": 179
+        },
+        {
+          "number": 3,
+          "par": 5,
+          "index": 3,
+          "distance": 509
+        },
+        {
+          "number": 4,
+          "par": 3,
+          "index": 4,
+          "distance": 172
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 464
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 318
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 370
+        },
+        {
+          "number": 8,
+          "par": 5,
+          "index": 8,
+          "distance": 506
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 428
+        },
+        {
+          "number": 10,
+          "par": 5,
+          "index": 10,
+          "distance": 582
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 476
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 12,
+          "distance": 148
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 334
+        },
+        {
+          "number": 14,
+          "par": 5,
+          "index": 14,
+          "distance": 567
+        },
+        {
+          "number": 15,
+          "par": 3,
+          "index": 15,
+          "distance": 153
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 415
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 17,
+          "distance": 431
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 319
+        }
+      ]
+    },
+    {
+      "name": "Fancourt (Links)",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Western Cape",
+      "city": "George",
+      "latitude": -33.966,
+      "longitude": 22.4208,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 77.8,
+      "slopeRating": 149,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Black",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 7579,
+          "rating": 77.8,
+          "slope": 149
+        },
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6845,
+          "rating": 74.1,
+          "slope": 141
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6254,
+          "rating": 70.9,
+          "slope": 137
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 6061,
+          "rating": 70,
+          "slope": 132
+        },
+        {
+          "name": "Black (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 7579,
+          "rating": 85.5,
+          "slope": 155
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 6845,
+          "rating": 80.9,
+          "slope": 155
+        },
+        {
+          "name": "White (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6254,
+          "rating": 77.5,
+          "slope": 146
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 6061,
+          "rating": 76.2,
+          "slope": 141
+        },
+        {
+          "name": "Red (Female)",
+          "color": "White",
+          "gender": "Women",
+          "yardage": 5605,
+          "rating": 73.3,
+          "slope": 133
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5605,
+          "rating": 67.7,
+          "slope": 123
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 395
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 2,
+          "distance": 236
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 469
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 4,
+          "distance": 494
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 5,
+          "distance": 548
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 341
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 475
+        },
+        {
+          "number": 8,
+          "par": 3,
+          "index": 8,
+          "distance": 202
+        },
+        {
+          "number": 9,
+          "par": 5,
+          "index": 9,
+          "distance": 609
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 407
+        },
+        {
+          "number": 11,
+          "par": 3,
+          "index": 11,
+          "distance": 160
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 12,
+          "distance": 481
+        },
+        {
+          "number": 13,
+          "par": 5,
+          "index": 13,
+          "distance": 532
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 360
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 15,
+          "distance": 476
+        },
+        {
+          "number": 16,
+          "par": 5,
+          "index": 16,
+          "distance": 583
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 185
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 615
+        }
+      ]
+    },
+    {
+      "name": "Fancourt (Montagu)",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Western Cape",
+      "city": "George",
+      "latitude": -33.9607,
+      "longitude": 22.4124,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 74.7,
+      "slopeRating": 135,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Black",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 7262,
+          "rating": 74.7,
+          "slope": 135
+        },
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6837,
+          "rating": 72.7,
+          "slope": 131
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6132,
+          "rating": 69.4,
+          "slope": 124
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5691,
+          "rating": 67.1,
+          "slope": 117
+        },
+        {
+          "name": "Black (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 7262,
+          "rating": 81.4,
+          "slope": 151
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 6837,
+          "rating": 79.1,
+          "slope": 146
+        },
+        {
+          "name": "White (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6132,
+          "rating": 75.3,
+          "slope": 137
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 5691,
+          "rating": 72.6,
+          "slope": 131
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5353,
+          "rating": 65.6,
+          "slope": 111
+        },
+        {
+          "name": "Red (Female)",
+          "color": "White",
+          "gender": "Women",
+          "yardage": 5353,
+          "rating": 71.2,
+          "slope": 127
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 417
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 2,
+          "distance": 190
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 452
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 4,
+          "distance": 573
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 418
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 450
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 466
+        },
+        {
+          "number": 8,
+          "par": 3,
+          "index": 8,
+          "distance": 194
+        },
+        {
+          "number": 9,
+          "par": 5,
+          "index": 9,
+          "distance": 587
+        },
+        {
+          "number": 10,
+          "par": 5,
+          "index": 10,
+          "distance": 524
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 380
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 12,
+          "distance": 205
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 476
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 424
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 15,
+          "distance": 424
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 339
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 202
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 18,
+          "distance": 531
+        }
+      ]
+    },
+    {
+      "name": "Glendower Golf Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Gauteng",
+      "city": "Johannesburg",
+      "latitude": -26.1536,
+      "longitude": 28.1497,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 75.6,
+      "slopeRating": 146,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 7539,
+          "rating": 75.6,
+          "slope": 146
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 7045,
+          "rating": 73.3,
+          "slope": 140
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 6542,
+          "rating": 70.9,
+          "slope": 134
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 7539,
+          "rating": 83.3,
+          "slope": 155
+        },
+        {
+          "name": "White (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 7045,
+          "rating": 80.2,
+          "slope": 154
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Green",
+          "gender": "Women",
+          "yardage": 6542,
+          "rating": 77.3,
+          "slope": 148
+        },
+        {
+          "name": "Ekurhuleni Women's Open",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6252,
+          "rating": 75.6,
+          "slope": 142
+        },
+        {
+          "name": "Red (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 5987,
+          "rating": 73.6,
+          "slope": 137
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5987,
+          "rating": 68.1,
+          "slope": 126
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 445
+        },
+        {
+          "number": 2,
+          "par": 5,
+          "index": 2,
+          "distance": 556
+        },
+        {
+          "number": 3,
+          "par": 3,
+          "index": 3,
+          "distance": 219
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 4,
+          "distance": 508
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 503
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 6,
+          "distance": 185
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 485
+        },
+        {
+          "number": 8,
+          "par": 5,
+          "index": 8,
+          "distance": 521
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 401
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 476
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 433
+        },
+        {
+          "number": 12,
+          "par": 4,
+          "index": 12,
+          "distance": 406
+        },
+        {
+          "number": 13,
+          "par": 5,
+          "index": 13,
+          "distance": 558
+        },
+        {
+          "number": 14,
+          "par": 3,
+          "index": 14,
+          "distance": 172
+        },
+        {
+          "number": 15,
+          "par": 5,
+          "index": 15,
+          "distance": 546
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 440
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 222
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 450
+        }
+      ]
+    },
+    {
+      "name": "Leopard Creek",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Mpumalanga",
+      "city": "Malelane",
+      "latitude": -25.441584,
+      "longitude": 31.534852,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 76,
+      "slopeRating": 147,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Gold",
+          "color": "Gold",
+          "gender": "Men",
+          "yardage": 7112,
+          "rating": 76,
+          "slope": 147
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6565,
+          "rating": 73.3,
+          "slope": 141
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5996,
+          "rating": 70.7,
+          "slope": 134
+        },
+        {
+          "name": "Green",
+          "color": "Green",
+          "gender": "Men",
+          "yardage": 4829,
+          "rating": 64.8,
+          "slope": 124
+        },
+        {
+          "name": "Gold (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 7112,
+          "rating": 83.3,
+          "slope": 155
+        },
+        {
+          "name": "White (Female)",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 6565,
+          "rating": 79.9,
+          "slope": 152
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 5996,
+          "rating": 76.7,
+          "slope": 149
+        },
+        {
+          "name": "Red (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 5464,
+          "rating": 74,
+          "slope": 141
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5464,
+          "rating": 67.9,
+          "slope": 129
+        },
+        {
+          "name": "Green (Female)",
+          "color": "White",
+          "gender": "Women",
+          "yardage": 4829,
+          "rating": 70.6,
+          "slope": 129
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 15,
+          "distance": 423
+        },
+        {
+          "number": 2,
+          "par": 5,
+          "index": 13,
+          "distance": 573
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 5,
+          "distance": 445
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 9,
+          "distance": 427
+        },
+        {
+          "number": 5,
+          "par": 3,
+          "index": 11,
+          "distance": 162
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 17,
+          "distance": 311
+        },
+        {
+          "number": 7,
+          "par": 3,
+          "index": 7,
+          "distance": 194
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 1,
+          "distance": 467
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 3,
+          "distance": 489
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 4,
+          "distance": 430
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 16,
+          "distance": 348
+        },
+        {
+          "number": 12,
+          "par": 3,
+          "index": 18,
+          "distance": 178
+        },
+        {
+          "number": 13,
+          "par": 5,
+          "index": 6,
+          "distance": 549
+        },
+        {
+          "number": 14,
+          "par": 4,
+          "index": 14,
+          "distance": 354
+        },
+        {
+          "number": 15,
+          "par": 5,
+          "index": 12,
+          "distance": 580
+        },
+        {
+          "number": 16,
+          "par": 3,
+          "index": 2,
+          "distance": 199
+        },
+        {
+          "number": 17,
+          "par": 4,
+          "index": 8,
+          "distance": 439
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 10,
+          "distance": 544
+        }
+      ]
+    },
+    {
+      "name": "Pearl Valley Golf & Country Estate",
+      "alsoKnownAs": "",
+      "type": "Public",
+      "country": "ZA",
+      "state": "WC",
+      "city": "Paarl",
+      "latitude": -33.8358,
+      "longitude": 18.9694,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 75,
+      "slopeRating": 133,
+      "website": "",
+      "bookingUrl": "",
+      "amenities": [],
+      "coverImage": "",
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Black",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 7259,
+          "rating": 75,
+          "slope": 133
+        },
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6886,
+          "rating": 72.8,
+          "slope": 133
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6335,
+          "rating": 70.3,
+          "slope": 125
+        },
+        {
+          "name": "Green",
+          "color": "Green",
+          "gender": "Men",
+          "yardage": 5986,
+          "rating": 68.6,
+          "slope": 119
+        },
+        {
+          "name": "Black (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 7259,
+          "rating": 82.9,
+          "slope": 146
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 6886,
+          "rating": 79.9,
+          "slope": 146
+        },
+        {
+          "name": "White (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6335,
+          "rating": 76.5,
+          "slope": 132
+        },
+        {
+          "name": "Green (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 5986,
+          "rating": 74.4,
+          "slope": 127
+        },
+        {
+          "name": "Red (Female)",
+          "color": "White",
+          "gender": "Women",
+          "yardage": 5090,
+          "rating": 69.1,
+          "slope": 117
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5090,
+          "rating": 64.2,
+          "slope": 104
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 389
+        },
+        {
+          "number": 2,
+          "par": 4,
+          "index": 2,
+          "distance": 421
+        },
+        {
+          "number": 3,
+          "par": 3,
+          "index": 3,
+          "distance": 196
+        },
+        {
+          "number": 4,
+          "par": 5,
+          "index": 4,
+          "distance": 596
+        },
+        {
+          "number": 5,
+          "par": 4,
+          "index": 5,
+          "distance": 383
+        },
+        {
+          "number": 6,
+          "par": 3,
+          "index": 6,
+          "distance": 202
+        },
+        {
+          "number": 7,
+          "par": 4,
+          "index": 7,
+          "distance": 453
+        },
+        {
+          "number": 8,
+          "par": 4,
+          "index": 8,
+          "distance": 424
+        },
+        {
+          "number": 9,
+          "par": 5,
+          "index": 9,
+          "distance": 585
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 398
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 415
+        },
+        {
+          "number": 12,
+          "par": 5,
+          "index": 12,
+          "distance": 574
+        },
+        {
+          "number": 13,
+          "par": 3,
+          "index": 13,
+          "distance": 202
+        },
+        {
+          "number": 14,
+          "par": 5,
+          "index": 14,
+          "distance": 546
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 15,
+          "distance": 349
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 423
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 229
+        },
+        {
+          "number": 18,
+          "par": 4,
+          "index": 18,
+          "distance": 466
+        }
+      ]
+    },
+    {
+      "name": "Steenberg Golf Club",
+      "alsoKnownAs": null,
+      "type": "Public",
+      "country": "ZA",
+      "state": "Western Cape",
+      "city": "Cape Town",
+      "latitude": -34.0725,
+      "longitude": 18.4235,
+      "holesCount": 18,
+      "par": 72,
+      "yearEstablished": null,
+      "architect": null,
+      "courseRating": 72.8,
+      "slopeRating": 127,
+      "website": null,
+      "bookingUrl": null,
+      "amenities": [],
+      "coverImage": null,
+      "status": "ACTIVE",
+      "isFeatured": false,
+      "teeBoxes": [
+        {
+          "name": "Yellow",
+          "color": "Yellow",
+          "gender": "Men",
+          "yardage": 6743,
+          "rating": 72.8,
+          "slope": 127
+        },
+        {
+          "name": "White",
+          "color": "White",
+          "gender": "Men",
+          "yardage": 6392,
+          "rating": 71,
+          "slope": 125
+        },
+        {
+          "name": "Blue",
+          "color": "Blue",
+          "gender": "Men",
+          "yardage": 5982,
+          "rating": 69.1,
+          "slope": 122
+        },
+        {
+          "name": "Blue/Red",
+          "color": "Black",
+          "gender": "Men",
+          "yardage": 5772,
+          "rating": 68.1,
+          "slope": 118
+        },
+        {
+          "name": "Green",
+          "color": "Green",
+          "gender": "Men",
+          "yardage": 5331,
+          "rating": 65.9,
+          "slope": 112
+        },
+        {
+          "name": "Yellow (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 6743,
+          "rating": 79.7,
+          "slope": 144
+        },
+        {
+          "name": "White (Female)",
+          "color": "Black",
+          "gender": "Women",
+          "yardage": 6392,
+          "rating": 77.7,
+          "slope": 136
+        },
+        {
+          "name": "Blue (Female)",
+          "color": "Blue",
+          "gender": "Women",
+          "yardage": 5982,
+          "rating": 74.9,
+          "slope": 129
+        },
+        {
+          "name": "Blue/Red (Female)",
+          "color": "White",
+          "gender": "Women",
+          "yardage": 5772,
+          "rating": 73.5,
+          "slope": 126
+        },
+        {
+          "name": "Red",
+          "color": "Red",
+          "gender": "Women",
+          "yardage": 5646,
+          "rating": 67.4,
+          "slope": 114
+        },
+        {
+          "name": "Red (Female)",
+          "color": "Gold",
+          "gender": "Women",
+          "yardage": 5646,
+          "rating": 72.9,
+          "slope": 124
+        },
+        {
+          "name": "Green (Female)",
+          "color": "Yellow",
+          "gender": "Women",
+          "yardage": 5331,
+          "rating": 71.2,
+          "slope": 120
+        }
+      ],
+      "holes": [
+        {
+          "number": 1,
+          "par": 4,
+          "index": 1,
+          "distance": 413
+        },
+        {
+          "number": 2,
+          "par": 3,
+          "index": 2,
+          "distance": 182
+        },
+        {
+          "number": 3,
+          "par": 4,
+          "index": 3,
+          "distance": 415
+        },
+        {
+          "number": 4,
+          "par": 4,
+          "index": 4,
+          "distance": 389
+        },
+        {
+          "number": 5,
+          "par": 5,
+          "index": 5,
+          "distance": 593
+        },
+        {
+          "number": 6,
+          "par": 4,
+          "index": 6,
+          "distance": 409
+        },
+        {
+          "number": 7,
+          "par": 3,
+          "index": 7,
+          "distance": 161
+        },
+        {
+          "number": 8,
+          "par": 5,
+          "index": 8,
+          "distance": 519
+        },
+        {
+          "number": 9,
+          "par": 4,
+          "index": 9,
+          "distance": 381
+        },
+        {
+          "number": 10,
+          "par": 4,
+          "index": 10,
+          "distance": 399
+        },
+        {
+          "number": 11,
+          "par": 4,
+          "index": 11,
+          "distance": 342
+        },
+        {
+          "number": 12,
+          "par": 5,
+          "index": 12,
+          "distance": 475
+        },
+        {
+          "number": 13,
+          "par": 4,
+          "index": 13,
+          "distance": 388
+        },
+        {
+          "number": 14,
+          "par": 3,
+          "index": 14,
+          "distance": 201
+        },
+        {
+          "number": 15,
+          "par": 4,
+          "index": 15,
+          "distance": 423
+        },
+        {
+          "number": 16,
+          "par": 4,
+          "index": 16,
+          "distance": 359
+        },
+        {
+          "number": 17,
+          "par": 3,
+          "index": 17,
+          "distance": 177
+        },
+        {
+          "number": 18,
+          "par": 5,
+          "index": 18,
+          "distance": 509
+        }
+      ]
+    }
+  ]
+}

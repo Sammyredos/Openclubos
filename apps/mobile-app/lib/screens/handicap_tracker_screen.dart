@@ -185,7 +185,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
         if (isPro) return '0.0';
       }
     }
-    return _isEmptyState ? '36.0' : '11.8';
+    return _isEmptyState ? '54.0' : '11.8';
   }
 
   List<Map<String, dynamic>> get _activeRounds {
@@ -394,7 +394,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
               : 'Low';
 
       return Scaffold(
-        backgroundColor: const Color(0xFFF4F6F3),
+        backgroundColor: const Color(0xFFF5F1E6),
         body: SafeArea(
           child: Column(
             children: [
@@ -435,17 +435,17 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                               child: Icon(
                                 Icons.arrow_back_rounded,
                                 size: 20,
-                                color: Color(0xFF0F172A),
+                                color: Color(0xFF0F3D2E),
                               ),
                             ),
                           ),
                         ),
                         Text(
                           'Handicap',
-                          style: GoogleFonts.dmSans(
+                          style: GoogleFonts.inter(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF0F3D2E),
                             letterSpacing: -0.3,
                           ),
                         ),
@@ -503,7 +503,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                   children: [
                                     Text(
                                       'CURRENT HCP\nINDEX',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 1.2,
@@ -522,7 +522,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                           children: [
                                             Text(
                                               _formattedIndex,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 52,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
@@ -533,7 +533,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             const SizedBox(width: 10),
                                             Text(
                                               'Index',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.w600,
                                                 color: Colors.white.withOpacity(0.60),
@@ -548,7 +548,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             if (context.mounted) {
                                               ScaffoldMessenger.of(context).showSnackBar(
                                                 SnackBar(
-                                                  backgroundColor: const Color(0xFF009A60),
+                                                  backgroundColor: const Color(0xFF1F6B4F),
                                                   behavior: SnackBarBehavior.floating,
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius: BorderRadius.circular(12),
@@ -564,7 +564,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                       Expanded(
                                                         child: Text(
                                                           'Handicap Index $_formattedIndex copied to clipboard!',
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 12.5,
                                                             fontWeight: FontWeight.w600,
                                                             color: Colors.white,
@@ -601,7 +601,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                     const SizedBox(height: 14),
                                     Text(
                                       'OpenClub Handicap',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
                                         color: Colors.white.withOpacity(0.60),
@@ -634,7 +634,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                   children: [
                                     Text(
                                       'Handicap Progress',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                         color: Colors.white,
@@ -643,7 +643,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                     const SizedBox(height: 6),
                                     Text(
                                       'Add 20 rounds to your history to get the most accurate handicap.',
-                                      style: GoogleFonts.dmSans(
+                                      style: GoogleFonts.inter(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w400,
                                         color: const Color(0xFF8FAEA2),
@@ -677,7 +677,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                 children: [
                                                   TextSpan(
                                                     text: '$emptyRoundsCount',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 22,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.white,
@@ -685,7 +685,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   ),
                                                   TextSpan(
                                                     text: '/20',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 20,
                                                       fontWeight: FontWeight.w400,
                                                       color: Colors.white.withOpacity(0.80),
@@ -708,7 +708,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             children: [
                                               Text(
                                                 bestCalculated,
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 18,
                                                   fontWeight: FontWeight.w700,
                                                   color: Colors.white,
@@ -717,7 +717,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               const SizedBox(height: 4),
                                               Text(
                                                 'Best calculated',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w400,
                                                   color: const Color(0xFF8FAEA2),
@@ -731,7 +731,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             children: [
                                               Text(
                                                 hcpAccuracy,
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 18,
                                                   fontWeight: FontWeight.w700,
                                                   color: Colors.white,
@@ -740,7 +740,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               const SizedBox(height: 4),
                                               Text(
                                                 'HCP accuracy',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w400,
                                                   color: const Color(0xFF8FAEA2),
@@ -799,10 +799,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                         children: [
                                           Text(
                                             emptyRoundsCount == 0 ? 'Get Started' : 'Building Your Index',
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF0F172A),
+                                              color: const Color(0xFF0F3D2E),
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -810,7 +810,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             emptyRoundsCount == 0
                                                 ? 'Play your first rounds with OpenClub to start calculating your OpenClub Handicap.'
                                                 : '$emptyRoundsCount of 20 rounds played. Play ${20 - emptyRoundsCount} more ${20 - emptyRoundsCount == 1 ? 'round' : 'rounds'} with OpenClub to unlock full handicap analytics.',
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,
                                               color: const Color(0xFF64748B),
@@ -838,7 +838,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F3),
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Column(
           children: [
@@ -879,17 +879,17 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                             child: Icon(
                               Icons.arrow_back_rounded,
                               size: 20,
-                              color: Color(0xFF0F172A),
+                              color: Color(0xFF0F3D2E),
                             ),
                           ),
                         ),
                       ),
                       Text(
                         'Handicap',
-                        style: GoogleFonts.dmSans(
+                        style: GoogleFonts.inter(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                          color: const Color(0xFF0F3D2E),
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -952,7 +952,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                           children: [
                                             Text(
                                               'CURRENT HCP\nINDEX',
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 10.5,
                                                 fontWeight: FontWeight.w700,
                                                 letterSpacing: 1.2,
@@ -993,7 +993,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                             : _trendDirection == 'DOWN'
                                                                 ? 'TRENDING\nDOWN'
                                                                 : 'STABLE\nINDEX',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 9.5,
                                                       fontWeight: FontWeight.w700,
                                                       letterSpacing: 0.8,
@@ -1019,7 +1019,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               children: [
                                                 Text(
                                                   _formattedIndex,
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 52,
                                                     fontWeight: FontWeight.w700,
                                                     color: Colors.white,
@@ -1030,7 +1030,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                 const SizedBox(width: 10),
                                                 Text(
                                                   'Index',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.w600,
                                                     color: Colors.white.withOpacity(0.60),
@@ -1045,7 +1045,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                 if (context.mounted) {
                                                   ScaffoldMessenger.of(context).showSnackBar(
                                                     SnackBar(
-                                                      backgroundColor: const Color(0xFF009A60),
+                                                      backgroundColor: const Color(0xFF1F6B4F),
                                                       behavior: SnackBarBehavior.floating,
                                                       shape: RoundedRectangleBorder(
                                                         borderRadius: BorderRadius.circular(12),
@@ -1061,7 +1061,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                           Expanded(
                                                             child: Text(
                                                               'Handicap Index $_formattedIndex copied to clipboard!',
-                                                              style: GoogleFonts.dmSans(
+                                                              style: GoogleFonts.inter(
                                                                 fontSize: 12.5,
                                                                 fontWeight: FontWeight.w600,
                                                                 color: Colors.white,
@@ -1121,7 +1121,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   ),
                                                   child: Text(
                                                     '365D LOW: ${(double.tryParse(lowIndex.toString()) ?? 0.0).toStringAsFixed(1)}',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.white.withOpacity(0.85),
@@ -1140,7 +1140,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   ),
                                                   child: Text(
                                                     'ESR $esrAdj APPLIED',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: const Color(0xFF00C853),
@@ -1159,7 +1159,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   ),
                                                   child: Text(
                                                     'SOFT CAP (50% BRAKE)',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.amber.shade300,
@@ -1178,7 +1178,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   ),
                                                   child: Text(
                                                     'HARD CAP (+5.0 MAX)',
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.w700,
                                                       color: Colors.red.shade200,
@@ -1193,7 +1193,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                         // Bottom Subtitle
                                         Text(
                                           '$_updatedAgoText · Official calculation',
-                                          style: GoogleFonts.dmSans(
+                                          style: GoogleFonts.inter(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
                                             color: Colors.white.withOpacity(0.60),
@@ -1268,17 +1268,17 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               children: [
                                                 Text(
                                                   'Index Trend',
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.w700,
-                                                    color: const Color(0xFF0F172A),
+                                                    color: const Color(0xFF0F3D2E),
                                                     letterSpacing: -0.2,
                                                   ),
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   roundsSubtitle,
-                                                  style: GoogleFonts.dmSans(
+                                                  style: GoogleFonts.inter(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.w500,
                                                     color: const Color(0xFF64748B),
@@ -1325,11 +1325,11 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                       ),
                                                       child: Text(
                                                         period,
-                                                        style: GoogleFonts.dmSans(
+                                                        style: GoogleFonts.inter(
                                                           fontSize: 11,
                                                           fontWeight: FontWeight.w700,
                                                           color: isSelected
-                                                              ? const Color(0xFF0F172A)
+                                                              ? const Color(0xFF0F3D2E)
                                                               : const Color(0xFF64748B),
                                                         ),
                                                       ),
@@ -1366,7 +1366,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                           children: [
                                             Text(
                                               startAxisLabel,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.w700,
                                                 letterSpacing: 0.8,
@@ -1375,7 +1375,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             ),
                                             Text(
                                               endAxisLabel,
-                                              style: GoogleFonts.dmSans(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.w700,
                                                 letterSpacing: 0.8,
@@ -1395,10 +1395,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                     children: [
                                       Text(
                                         'Recent Rounds',
-                                        style: GoogleFonts.dmSans(
+                                        style: GoogleFonts.inter(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
+                                          color: const Color(0xFF0F3D2E),
                                           letterSpacing: -0.2,
                                         ),
                                       ),
@@ -1407,7 +1407,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                           onTap: () => setState(() => _showAllRounds = !_showAllRounds),
                                           child: Text(
                                             _showAllRounds ? 'SHOW LESS' : 'SEE ALL',
-                                            style: GoogleFonts.dmSans(
+                                            style: GoogleFonts.inter(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: 0.8,
@@ -1449,10 +1449,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               width: 52,
                                               height: 52,
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFFEAF7EE),
+                                                color: const Color(0xFFC9F26B),
                                                 borderRadius: BorderRadius.circular(12),
                                                 border: Border.all(
-                                                  color: const Color(0xFFC6F0DB).withOpacity(0.7),
+                                                  color: const Color(0xFFE5DFD0).withOpacity(0.7),
                                                 ),
                                               ),
                                               child: Column(
@@ -1460,21 +1460,21 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                 children: [
                                                   Text(
                                                     round['day'].toString(),
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 18,
                                                       fontWeight: FontWeight.w700,
-                                                      color: const Color(0xFF009A60),
+                                                      color: const Color(0xFF1F6B4F),
                                                       height: 1.0,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 3),
                                                   Text(
                                                     round['month'].toString(),
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 9.5,
                                                       fontWeight: FontWeight.w700,
                                                       letterSpacing: 0.8,
-                                                      color: const Color(0xFF009A60),
+                                                      color: const Color(0xFF1F6B4F),
                                                     ),
                                                   ),
                                                 ],
@@ -1491,10 +1491,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                     round['courseName'].toString(),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
-                                                    style: GoogleFonts.dmSans(
+                                                    style: GoogleFonts.inter(
                                                       fontSize: 15,
                                                       fontWeight: FontWeight.w700,
-                                                      color: const Color(0xFF0F172A),
+                                                      color: const Color(0xFF0F3D2E),
                                                     ),
                                                   ),
                                                   const SizedBox(height: 3),
@@ -1502,7 +1502,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                     children: [
                                                       Text(
                                                         'Gross ${round['gross']}',
-                                                        style: GoogleFonts.dmSans(
+                                                        style: GoogleFonts.inter(
                                                           fontSize: 12,
                                                           fontWeight: FontWeight.w500,
                                                           color: const Color(0xFF64748B),
@@ -1512,7 +1512,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                         padding: const EdgeInsets.symmetric(horizontal: 6),
                                                         child: Text(
                                                           '|',
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 12,
                                                             color: const Color(0xFFCBD5E1),
                                                           ),
@@ -1522,10 +1522,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                         child: Text(
                                                           'Diff ${round['diff']}${esrVal < 0 ? ' · ESR ${esrVal.toStringAsFixed(1)}' : ''}',
                                                           overflow: TextOverflow.ellipsis,
-                                                          style: GoogleFonts.dmSans(
+                                                          style: GoogleFonts.inter(
                                                             fontSize: 12,
                                                             fontWeight: FontWeight.w600,
-                                                            color: const Color(0xFF009A60),
+                                                            color: const Color(0xFF1F6B4F),
                                                           ),
                                                         ),
                                                       ),
@@ -1544,23 +1544,23 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               ),
                                               decoration: BoxDecoration(
                                                 color: isCounted
-                                                    ? const Color(0xFFEAF7EE)
+                                                    ? const Color(0xFFF5F1E6)
                                                     : const Color(0xFFF4F5F7),
                                                 borderRadius: BorderRadius.circular(20),
                                                 border: isCounted
                                                     ? Border.all(
-                                                        color: const Color(0xFFC6F0DB).withOpacity(0.8),
+                                                        color: const Color(0xFFE5DFD0).withOpacity(0.8),
                                                       )
                                                     : null,
                                               ),
                                               child: Text(
                                                 round['status'].toString(),
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.8,
                                                   color: isCounted
-                                                      ? const Color(0xFF009A60)
+                                                      ? const Color(0xFF1F6B4F)
                                                       : const Color(0xFF64748B),
                                                 ),
                                               ),
@@ -1615,16 +1615,16 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                             children: [
                                               Text(
                                                 'Official index',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.w700,
-                                                  color: const Color(0xFF0F172A),
+                                                  color: const Color(0xFF0F3D2E),
                                                 ),
                                               ),
                                               const SizedBox(height: 4),
                                               Text(
                                                 'Your index is calculated using your 8 best score differentials from your last 20 rounds. Rounds marked Excluded do not count.',
-                                                style: GoogleFonts.dmSans(
+                                                style: GoogleFonts.inter(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w500,
                                                   color: const Color(0xFF64748B),
@@ -1676,7 +1676,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
         children: [
           Text(
             label,
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.inter(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
@@ -1687,10 +1687,10 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
           const SizedBox(height: 10),
           Text(
             value,
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.inter(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F172A),
+              color: const Color(0xFF0F3D2E),
               letterSpacing: -0.5,
               height: 1.0,
             ),
@@ -1698,7 +1698,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
           const SizedBox(height: 6),
           Text(
             subLabel,
-            style: GoogleFonts.dmSans(
+            style: GoogleFonts.inter(
               fontSize: 11,
               fontWeight: FontWeight.w500,
               color: const Color(0xFF94A3B8),
