@@ -22,8 +22,8 @@ dependencies:
   socket_io_client: ^3.0.0
   
   # Firebase & Notifications
-  firebase_core: ^3.1.0
-  firebase_messaging: ^15.0.1
+  firebase_core: ">=3.1.0 <6.0.0"
+  firebase_messaging: ">=15.0.1 <18.0.0"
   flutter_local_notifications: ^17.1.2
   
   # UI & Icons
