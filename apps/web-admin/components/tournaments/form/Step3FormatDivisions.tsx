@@ -17,16 +17,31 @@ function getTeeDivisionLabel(div?: string | null) {
   return "Club / Amateur";
 }
 
+type TeeGenderSlot = "MALE" | "FEMALE";
+
+function getActiveGenderSlotsForDivision(
+  div: string,
+  genderRestriction?: string,
+): TeeGenderSlot[] {
+  const restriction = String(genderRestriction || "ALL").toUpperCase();
+  const d = div.toLowerCase();
+  if (restriction === "MALE_ONLY") return ["MALE"];
+  if (restriction === "FEMALE_ONLY" || /lad(y|ies)|women|female/.test(d)) {
+    return ["FEMALE"];
+  }
+  if (/\bmen'?s?\b|\bmale\b/.test(d)) return ["MALE"];
+  return ["MALE", "FEMALE"];
+}
+
 function autoMatchTeeForDivision(
   div: string,
   teeBoxes: TeeBox[],
-  genderRestriction?: string,
+  genderSlot: TeeGenderSlot,
 ): TeeBox | undefined {
   const valid = teeBoxes.filter((t) => Boolean(t.id));
   if (!valid.length) return undefined;
   const d = div.toLowerCase();
-  const wantsWomen =
-    genderRestriction === "FEMALE_ONLY" || /lad(y|ies)|women|female/.test(d);
+  const wantsWomen = genderSlot === "FEMALE";
   const targetTier = /pro|champ|tour/.test(d)
     ? "PRO"
     : /junior|beginner|youth/.test(d)
@@ -35,11 +50,20 @@ function autoMatchTeeForDivision(
         ? "SENIOR"
         : "AMATEUR";
 
-  const genderPool = valid.filter((tb) => {
+  const exactGenderPool = valid.filter((tb) => {
+    const g = (tb.gender || "Mixed").toLowerCase();
+    return wantsWomen ? g === "women" : g === "men";
+  });
+  const genderOrMixedPool = valid.filter((tb) => {
     const g = (tb.gender || "Mixed").toLowerCase();
     return wantsWomen ? g === "women" || g === "mixed" : g === "men" || g === "mixed";
   });
-  const pool = genderPool.length > 0 ? genderPool : valid;
+  const pool =
+    exactGenderPool.length > 0
+      ? exactGenderPool
+      : genderOrMixedPool.length > 0
+        ? genderOrMixedPool
+        : valid;
   const byTier = (tier: string) =>
     pool.find((tb) => String(tb.division || "AMATEUR").toUpperCase() === tier);
 
@@ -57,6 +81,17 @@ function autoMatchTeeForDivision(
   );
 }
 
+function sortTeeBoxesForGender(teeBoxes: TeeBox[], genderSlot: TeeGenderSlot): TeeBox[] {
+  const valid = teeBoxes.filter((t) => Boolean(t.id));
+  const preferred = genderSlot === "FEMALE" ? "women" : "men";
+  return [...valid].sort((a, b) => {
+    const ga = (a.gender || "mixed").toLowerCase();
+    const gb = (b.gender || "mixed").toLowerCase();
+    const rank = (g: string) => (g === preferred ? 0 : g === "mixed" ? 1 : 2);
+    return rank(ga) - rank(gb);
+  });
+}
+
 export interface Step3FormatDivisionsProps {
   formData: TournamentFormData;
   set: (field: string, value: any) => void;
@@ -72,26 +107,65 @@ export function Step3FormatDivisions({
   showValidation,
   courseTeeBoxes = [],
 }: Step3FormatDivisionsProps) {
-  // Automatically sync division -> teeBoxId whenever divisions or course teeBoxes change
+  // Automatically sync division -> teeBoxId (including Men & Women slots for mixed divisions)
   useEffect(() => {
     if (!formData.divisions.length || !courseTeeBoxes.length) return;
     const validIds = new Set(courseTeeBoxes.map((t) => t.id).filter(Boolean));
     const currentMap = formData.divisionTeeMap || {};
     const nextMap: Record<string, string> = {};
+    const expectedKeys = new Set<string>();
     let changed = false;
 
     for (const div of formData.divisions) {
-      const existingId = currentMap[div];
-      if (existingId && validIds.has(existingId)) {
-        nextMap[div] = existingId;
+      const slots = getActiveGenderSlotsForDivision(div, formData.genderRestriction);
+      if (slots.length === 2) {
+        const maleKey = `${div}::MALE`;
+        const femaleKey = `${div}::FEMALE`;
+        expectedKeys.add(maleKey);
+        expectedKeys.add(femaleKey);
+        expectedKeys.add(div);
+
+        const existingMale = currentMap[maleKey] || currentMap[div];
+        if (existingMale && validIds.has(existingMale)) {
+          nextMap[maleKey] = existingMale;
+          nextMap[div] = existingMale;
+        } else {
+          const matchedMale = autoMatchTeeForDivision(div, courseTeeBoxes, "MALE");
+          if (matchedMale?.id) {
+            nextMap[maleKey] = matchedMale.id;
+            nextMap[div] = matchedMale.id;
+            changed = true;
+          }
+        }
+
+        const existingFemale = currentMap[femaleKey];
+        if (existingFemale && validIds.has(existingFemale)) {
+          nextMap[femaleKey] = existingFemale;
+        } else {
+          const matchedFemale = autoMatchTeeForDivision(div, courseTeeBoxes, "FEMALE");
+          if (matchedFemale?.id) {
+            nextMap[femaleKey] = matchedFemale.id;
+            changed = true;
+          }
+        }
+
+        if (currentMap[maleKey] !== nextMap[maleKey] || currentMap[femaleKey] !== nextMap[femaleKey]) {
+          changed = true;
+        }
       } else {
-        const matched = autoMatchTeeForDivision(
-          div,
-          courseTeeBoxes,
-          formData.genderRestriction,
-        );
-        if (matched?.id) {
-          nextMap[div] = matched.id;
+        const singleSlot = slots[0];
+        expectedKeys.add(div);
+        const existingId = currentMap[div] || currentMap[`${div}::${singleSlot}`];
+        if (existingId && validIds.has(existingId)) {
+          nextMap[div] = existingId;
+        } else {
+          const matched = autoMatchTeeForDivision(div, courseTeeBoxes, singleSlot);
+          if (matched?.id) {
+            nextMap[div] = matched.id;
+            changed = true;
+          }
+        }
+        if (currentMap[div] !== nextMap[div]) {
           changed = true;
         }
       }
@@ -99,7 +173,7 @@ export function Step3FormatDivisions({
 
     if (
       changed ||
-      Object.keys(currentMap).some((k) => !formData.divisions.includes(k))
+      Object.keys(currentMap).some((k) => !expectedKeys.has(k))
     ) {
       set("divisionTeeMap", nextMap);
     }
@@ -321,19 +395,113 @@ export function Step3FormatDivisions({
               <p className="text-[12px] text-[#64748B]">
                 Each division is automatically matched to its corresponding tee box on the selected course for WHS Course Handicap &amp; scoring. You can override any division below.
               </p>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {formData.divisions.map((div) => {
+                  const slots = getActiveGenderSlotsForDivision(div, formData.genderRestriction);
+                  if (slots.length === 2) {
+                    const maleKey = `${div}::MALE`;
+                    const femaleKey = `${div}::FEMALE`;
+                    const maleTeeId = formData.divisionTeeMap?.[maleKey] || formData.divisionTeeMap?.[div] || "";
+                    const femaleTeeId = formData.divisionTeeMap?.[femaleKey] || "";
+                    const maleTee = courseTeeBoxes.find((t) => t.id === maleTeeId);
+                    const femaleTee = courseTeeBoxes.find((t) => t.id === femaleTeeId);
+                    const maleOptions = sortTeeBoxesForGender(courseTeeBoxes, "MALE");
+                    const femaleOptions = sortTeeBoxesForGender(courseTeeBoxes, "FEMALE");
+
+                    return (
+                      <div
+                        key={div}
+                        className="grid grid-cols-1 lg:grid-cols-[150px_auto_minmax(0,1fr)] items-center gap-3.5 lg:gap-5 rounded-xl bg-white border border-[#E1EFE5] px-4 py-3.5"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-[14px] font-semibold text-[#0F172A] block truncate">
+                            {div}
+                          </span>
+                          <span className="text-[12px] font-normal text-[#64748B] block mt-0.5">
+                            Men &amp; Women
+                          </span>
+                        </div>
+                        <div className="hidden lg:block w-px self-stretch bg-[#E1EFE5] shrink-0" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+                          {/* Men's Tee */}
+                          <div className="min-w-0">
+                            <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
+                              Men&apos;s Tee
+                            </label>
+                            <select
+                              value={maleTeeId}
+                              onChange={(e) =>
+                                set("divisionTeeMap", {
+                                  ...(formData.divisionTeeMap || {}),
+                                  [maleKey]: e.target.value,
+                                  [div]: e.target.value,
+                                })
+                              }
+                              className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
+                            >
+                              {maleOptions.map((tb) => (
+                                <option key={tb.id} value={tb.id}>
+                                  {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                                </option>
+                              ))}
+                            </select>
+                            {maleTee && (
+                              <p className="text-[12px] text-[#64748B] mt-1 truncate">
+                                {maleTee.yardage ? `${Number(maleTee.yardage).toLocaleString()} yd` : "—"}
+                                {maleTee.rating ? ` · CR ${maleTee.rating}` : ""}
+                                {maleTee.slope ? ` / Slope ${maleTee.slope}` : ""}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Women's Tee */}
+                          <div className="min-w-0">
+                            <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
+                              Women&apos;s Tee
+                            </label>
+                            <select
+                              value={femaleTeeId}
+                              onChange={(e) =>
+                                set("divisionTeeMap", {
+                                  ...(formData.divisionTeeMap || {}),
+                                  [femaleKey]: e.target.value,
+                                })
+                              }
+                              className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
+                            >
+                              {femaleOptions.map((tb) => (
+                                <option key={tb.id} value={tb.id}>
+                                  {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                                </option>
+                              ))}
+                            </select>
+                            {femaleTee && (
+                              <p className="text-[12px] text-[#64748B] mt-1 truncate">
+                                {femaleTee.yardage ? `${Number(femaleTee.yardage).toLocaleString()} yd` : "—"}
+                                {femaleTee.rating ? ` · CR ${femaleTee.rating}` : ""}
+                                {femaleTee.slope ? ` / Slope ${femaleTee.slope}` : ""}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const singleSlot = slots[0];
                   const selectedTeeId = formData.divisionTeeMap?.[div] || "";
                   const selectedTee = courseTeeBoxes.find((t) => t.id === selectedTeeId);
+                  const options = sortTeeBoxesForGender(courseTeeBoxes, singleSlot);
+
                   return (
                     <div
                       key={div}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-white border border-[#E1EFE5] px-3.5 py-2.5"
+                      className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5 rounded-xl bg-white border border-[#E1EFE5] px-4 py-3"
                     >
                       <div className="min-w-0">
-                        <span className="text-[13px] font-semibold text-[#0F172A]">{div}</span>
+                        <span className="text-[14px] font-semibold text-[#0F172A] block truncate">{div}</span>
                         {selectedTee && (
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="text-[12px] text-[#64748B] mt-0.5 truncate">
                             {selectedTee.gender || "Mixed"} · {getTeeDivisionLabel(selectedTee.division)} ·{" "}
                             {selectedTee.yardage ? `${Number(selectedTee.yardage).toLocaleString()} yd` : "—"}
                             {selectedTee.rating ? ` · CR ${selectedTee.rating}` : ""}
@@ -341,6 +509,7 @@ export function Step3FormatDivisions({
                           </p>
                         )}
                       </div>
+                      <div className="hidden sm:block w-px h-9 bg-[#E1EFE5] shrink-0" />
                       <select
                         value={selectedTeeId}
                         onChange={(e) =>
@@ -349,15 +518,13 @@ export function Step3FormatDivisions({
                             [div]: e.target.value,
                           })
                         }
-                        className="h-9 px-3 rounded-lg border border-[#E1EFE5] bg-[#FAFCFB] text-[13px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-2 focus:ring-[#E8F5ED] sm:w-64"
+                        className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
                       >
-                        {courseTeeBoxes
-                          .filter((t) => Boolean(t.id))
-                          .map((tb) => (
-                            <option key={tb.id} value={tb.id}>
-                              {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
-                            </option>
-                          ))}
+                        {options.map((tb) => (
+                          <option key={tb.id} value={tb.id}>
+                            {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                          </option>
+                        ))}
                       </select>
                     </div>
                   );

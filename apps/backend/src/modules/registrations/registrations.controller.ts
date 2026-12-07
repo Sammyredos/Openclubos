@@ -38,7 +38,15 @@ export class RegistrationsController {
     const isAdmin =
       role === UserRole.SUPER_ADMIN || role === UserRole.CLUB_ADMIN;
     const userId = isAdmin && dto.userId ? dto.userId : req.user.id;
-    return this.registrationsService.register(userId, dto, isAdmin, req.user);
+    const headerIdemKey =
+      typeof req.headers?.['idempotency-key'] === 'string'
+        ? req.headers['idempotency-key'].trim()
+        : undefined;
+    const mergedDto =
+      !dto.idempotencyKey && headerIdemKey
+        ? { ...dto, idempotencyKey: headerIdemKey }
+        : dto;
+    return this.registrationsService.register(userId, mergedDto, isAdmin, req.user);
   }
 
   @Post('invite')
@@ -216,11 +224,11 @@ export class RegistrationsController {
   async overridePaymentStatus(
     @Request() req: any,
     @Param('id') id: string,
-    @Body('paymentStatus') paymentStatus: 'PAID' | 'UNPAID' | 'REFUNDED',
+    @Body('paymentStatus') paymentStatus: 'PAID' | 'UNPAID',
   ) {
-    if (!['PAID', 'UNPAID', 'REFUNDED'].includes(String(paymentStatus))) {
+    if (!['PAID', 'UNPAID'].includes(String(paymentStatus))) {
       throw new BadRequestException(
-        'Invalid paymentStatus. Must be PAID, UNPAID, or REFUNDED.',
+        'Invalid paymentStatus. Must be PAID or UNPAID.',
       );
     }
     const role = req.user?.role as UserRole;
@@ -231,17 +239,9 @@ export class RegistrationsController {
           'You do not have access to this registration',
         );
       }
-      if (
-        paymentStatus === 'REFUNDED' &&
-        !registration.tournament.isRefundable
-      ) {
+      if (paymentStatus !== 'UNPAID') {
         throw new ForbiddenException(
-          'Registrations can only be marked as refunded when the tournament has a refundable entry fee.',
-        );
-      }
-      if (paymentStatus !== 'REFUNDED' && paymentStatus !== 'UNPAID') {
-        throw new ForbiddenException(
-          'Organizers can only reset payment to Unpaid or mark Refunded on refundable tournaments.',
+          'Organizers can only reset payment status to Unpaid.',
         );
       }
     }

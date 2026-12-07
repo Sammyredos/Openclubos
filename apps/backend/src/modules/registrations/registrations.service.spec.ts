@@ -64,7 +64,9 @@ describe('RegistrationsService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
       },
-      $transaction: jest.fn((promises: any[]) => Promise.all(promises)),
+      $transaction: jest.fn((arg: any) =>
+        typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg),
+      ),
     };
 
     mockJobsService = {
@@ -478,7 +480,9 @@ describe('RegistrationsService', () => {
       expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
     });
 
-    it('ignores player paymentReference on free tournaments without crediting club wallet', async () => {
+
+
+    it('ignores player paymentReference on free tournaments so they stay UNPAID and auto-approve', async () => {
       mockPrisma.tournament.findUnique.mockResolvedValue({
         ...paidTournament,
         entryFee: 0,
@@ -497,8 +501,7 @@ describe('RegistrationsService', () => {
       });
 
       expect(res.status).toBe(RegistrationStatus.APPROVED);
-      expect(res.paymentStatus).toBe(PaymentStatus.PAID);
-      expect(mockPrisma.clubWallet.update).not.toHaveBeenCalled();
+      expect(res.paymentStatus).toBe(PaymentStatus.UNPAID);
     });
 
     it('forbids cross-club CLUB_ADMIN from using admin overrides on another club tournament', async () => {

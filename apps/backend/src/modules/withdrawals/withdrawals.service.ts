@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -32,7 +34,7 @@ export class WithdrawalsService {
     private readonly jobsService: JobsService,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
-  ) {}
+  ) { }
 
   /**
    * Serializes concurrent mutations targeting the same wallet or withdrawal entity
@@ -62,8 +64,12 @@ export class WithdrawalsService {
    * Retrieves and dynamically reconciles a club's wallet with real tournament entry fees and settled payouts.
    */
   async getWallet(clubId: string) {
+    return this.reconcileWalletInternal(clubId, this.prisma);
+  }
+
+  private async reconcileWalletInternal(clubId: string, db: any = this.prisma) {
     // 1. Calculate real tournament entry fee earnings for this club
-    const paidRegistrations = await this.prisma.registration.findMany({
+    const paidRegistrations = await db.registration.findMany({
       where: {
         tournament: { clubId },
         paymentStatus: 'PAID',
@@ -79,7 +85,7 @@ export class WithdrawalsService {
     );
 
     // 2. Calculate real completed (disbursed) payouts for this club
-    const completedWithdrawals = await this.prisma.withdrawalRequest.findMany({
+    const completedWithdrawals = await db.withdrawalRequest.findMany({
       where: { clubId, status: WithdrawalStatus.COMPLETED },
       select: { amount: true },
     });
@@ -88,9 +94,14 @@ export class WithdrawalsService {
       0,
     );
 
-    // 3. Calculate real pending withdrawals currently locked in escrow
-    const pendingWithdrawals = await this.prisma.withdrawalRequest.findMany({
-      where: { clubId, status: WithdrawalStatus.PENDING },
+    // 3. Calculate real pending / processing withdrawals currently locked in escrow
+    const pendingWithdrawals = await db.withdrawalRequest.findMany({
+      where: {
+        clubId,
+        status: {
+          in: [WithdrawalStatus.PENDING, WithdrawalStatus.PROCESSING],
+        },
+      },
       select: { amount: true },
     });
     const calculatedPending = pendingWithdrawals.reduce(
@@ -99,7 +110,7 @@ export class WithdrawalsService {
     );
 
     // 4. Check for any manual wallet adjustments
-    const manualAdjustments = await this.prisma.walletTransaction.findMany({
+    const manualAdjustments = await db.walletTransaction.findMany({
       where: {
         wallet: { clubId },
         type: WalletTransactionType.MANUAL_ADJUSTMENT,
@@ -118,7 +129,7 @@ export class WithdrawalsService {
     );
 
     // 5. Upsert and reconcile the club's wallet record in Postgres
-    const wallet = await this.prisma.clubWallet.upsert({
+    const wallet = await db.clubWallet.upsert({
       where: { clubId },
       create: {
         clubId,
@@ -316,11 +327,17 @@ export class WithdrawalsService {
         const savedAccount = await this.prisma.clubBankAccount.findUnique({
           where: { id: dto.bankAccountId },
         });
-        if (savedAccount) {
-          bankName = savedAccount.bankName;
-          accountNumber = savedAccount.accountNumber;
-          accountName = savedAccount.accountName;
+        if (!savedAccount) {
+          throw new NotFoundException('Selected bank account not found.');
         }
+        if (savedAccount.clubId !== clubId) {
+          throw new ForbiddenException(
+            'You do not have access to use another club bank account.',
+          );
+        }
+        bankName = savedAccount.bankName;
+        accountNumber = savedAccount.accountNumber;
+        accountName = savedAccount.accountName;
       }
 
       if (!bankName || !accountNumber || !accountName) {
@@ -338,21 +355,22 @@ export class WithdrawalsService {
 
       const trimmedIdempotencyKey = dto.idempotencyKey?.trim();
 
-      // 1. Idempotency check (explicit key or 60s rapid duplicate submission guard)
-      const existingPendingOrKeyed =
+      // Fast-path idempotency check BEFORE opening a DB write transaction
+      const preExisting =
         (await this.prisma.withdrawalRequest.findMany({
           where: trimmedIdempotencyKey
             ? {
-                clubId,
-                OR: [
-                  { reference: trimmedIdempotencyKey },
-                  { status: WithdrawalStatus.PENDING },
-                ],
-              }
+              clubId,
+              OR: [
+                { idempotencyKey: trimmedIdempotencyKey },
+                { reference: trimmedIdempotencyKey },
+                { status: WithdrawalStatus.PENDING },
+              ],
+            }
             : {
-                clubId,
-                status: WithdrawalStatus.PENDING,
-              },
+              clubId,
+              status: WithdrawalStatus.PENDING,
+            },
           include: {
             club: { select: { id: true, name: true, logo: true } },
             requestedBy: {
@@ -376,19 +394,21 @@ export class WithdrawalsService {
         })) || [];
 
       if (trimmedIdempotencyKey) {
-        const exactKeyMatch = existingPendingOrKeyed.find(
-          (req: any) => req.reference === trimmedIdempotencyKey,
+        const exactKeyMatch = preExisting.find(
+          (req: any) =>
+            req.idempotencyKey === trimmedIdempotencyKey ||
+            req.reference === trimmedIdempotencyKey,
         );
         if (exactKeyMatch) {
           return this.formatWithdrawalItem(exactKeyMatch);
         }
       }
 
-      const nowMs = Date.now();
-      const recentDuplicate = existingPendingOrKeyed.find((req: any) => {
+      const preNowMs = Date.now();
+      const preRecentDup = preExisting.find((req: any) => {
         if (req.status !== WithdrawalStatus.PENDING) return false;
         const createdMs = req.createdAt ? new Date(req.createdAt).getTime() : 0;
-        const isRecent = nowMs - createdMs >= 0 && nowMs - createdMs < 60_000;
+        const isRecent = preNowMs - createdMs >= 0 && preNowMs - createdMs < 60_000;
         return (
           isRecent &&
           req.userId === userId &&
@@ -397,12 +417,11 @@ export class WithdrawalsService {
           req.bankName === bankName
         );
       });
-
-      if (recentDuplicate) {
-        return this.formatWithdrawalItem(recentDuplicate);
+      if (preRecentDup) {
+        return this.formatWithdrawalItem(preRecentDup);
       }
 
-      // 2. Reconcile and verify available balance inside the club wallet lock
+      // Reconcile and verify available balance inside the club wallet lock
       const wallet = await this.getWallet(clubId);
       if (wallet.availableBalance < dto.amount) {
         throw new BadRequestException(
@@ -410,16 +429,58 @@ export class WithdrawalsService {
         );
       }
 
-      // Execute atomic wallet lock and withdrawal creation
-      const [updatedWallet, newRequest] = await this.prisma.$transaction([
-        this.prisma.clubWallet.update({
+      const executeRequest = async (tx: typeof this.prisma) => {
+        // Re-check dedicated idempotencyKey inside Postgres row lock
+        if (trimmedIdempotencyKey && typeof tx.withdrawalRequest?.findMany === 'function') {
+          const lockedExisting =
+            (await tx.withdrawalRequest.findMany({
+              where: {
+                clubId,
+                OR: [
+                  { idempotencyKey: trimmedIdempotencyKey },
+                  { reference: trimmedIdempotencyKey },
+                ],
+              },
+              include: {
+                club: { select: { id: true, name: true, logo: true } },
+                requestedBy: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true,
+                  },
+                },
+                wallet: {
+                  select: {
+                    id: true,
+                    balance: true,
+                    lockedBalance: true,
+                    totalWithdrawn: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: 'desc' },
+            })) || [];
+          const lockedKeyMatch = lockedExisting.find(
+            (req: any) =>
+              req.idempotencyKey === trimmedIdempotencyKey ||
+              req.reference === trimmedIdempotencyKey,
+          );
+          if (lockedKeyMatch) {
+            return { earlyReturn: this.formatWithdrawalItem(lockedKeyMatch) };
+          }
+        }
+
+        // Atomically lock wallet funds, create withdrawal request, and record ledger entry
+        const updatedWallet = await tx.clubWallet.update({
           where: { clubId },
           data: {
             balance: { decrement: dto.amount },
             lockedBalance: { increment: dto.amount },
           },
-        }),
-        this.prisma.withdrawalRequest.create({
+        });
+        const newRequest = await tx.withdrawalRequest.create({
           data: {
             clubId,
             walletId: wallet.id,
@@ -432,7 +493,7 @@ export class WithdrawalsService {
             status: WithdrawalStatus.PENDING,
             notes: dto.notes,
             ...(trimmedIdempotencyKey
-              ? { reference: trimmedIdempotencyKey }
+              ? { idempotencyKey: trimmedIdempotencyKey }
               : {}),
           },
           include: {
@@ -446,21 +507,38 @@ export class WithdrawalsService {
               },
             },
           },
-        }),
-      ]);
+        });
 
-      // Record wallet ledger transaction
-      await this.prisma.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          type: WalletTransactionType.WITHDRAWAL_LOCK,
-          amount: dto.amount,
-          balanceBefore: wallet.availableBalance,
-          balanceAfter: updatedWallet.balance,
-          reference: newRequest.id,
-          description: `Funds locked for withdrawal #${newRequest.id.substring(0, 8)} to ${bankName}`,
-        },
-      });
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: WalletTransactionType.WITHDRAWAL_LOCK,
+            amount: dto.amount,
+            balanceBefore: wallet.availableBalance,
+            balanceAfter: updatedWallet.balance,
+            reference: newRequest.id,
+            description: `Funds locked for withdrawal #${newRequest.id.substring(0, 8)} to ${bankName}`,
+          },
+        });
+
+        return { newRequest };
+      };
+
+      const txOutcome =
+        typeof this.prisma.$transaction === 'function'
+          ? await this.prisma.$transaction(async (tx: any) => {
+            if (typeof tx.$queryRaw === 'function') {
+              await tx.$queryRaw`SELECT id FROM "ClubWallet" WHERE "clubId" = ${clubId} FOR UPDATE`;
+            }
+            return executeRequest(tx);
+          })
+          : await executeRequest(this.prisma);
+
+      if ('earlyReturn' in txOutcome && txOutcome.earlyReturn) {
+        return txOutcome.earlyReturn;
+      }
+
+      const { newRequest } = txOutcome as { newRequest: any };
 
       // Send email notification safely
       const club = await this.prisma.club.findUnique({ where: { id: clubId } });
@@ -531,7 +609,9 @@ export class WithdrawalsService {
     dto: ApproveWithdrawalDto,
   ) {
     return this.withLock(`withdrawal:${id}`, async () => {
-      const request = await this.prisma.withdrawalRequest.findUnique({
+      const approvalKey = dto?.idempotencyKey?.trim() || undefined;
+      // Fast-path idempotent check for already-COMPLETED requests before opening a DB write transaction
+      const preCheckReq = await this.prisma.withdrawalRequest.findUnique({
         where: { id },
         include: {
           club: { select: { id: true, name: true, logo: true } },
@@ -541,25 +621,21 @@ export class WithdrawalsService {
           wallet: true,
         },
       });
-
-      if (!request) {
-        throw new NotFoundException('Withdrawal request not found.');
-      }
-
-      // Idempotent return if retried with matching idempotencyKey or reference on an already completed request in the database
-      if (request.status === WithdrawalStatus.COMPLETED) {
-        const candidateKey =
-          dto?.idempotencyKey?.trim() || dto?.reference?.trim();
+      if (preCheckReq && preCheckReq.status === WithdrawalStatus.COMPLETED) {
+        const candidateKey = approvalKey || dto?.reference?.trim();
         if (candidateKey) {
-          if (request.reference === candidateKey) {
+          if (
+            (preCheckReq as any).approvalIdempotencyKey === candidateKey ||
+            preCheckReq.reference === candidateKey
+          ) {
             return {
               success: true,
-              withdrawal: this.formatWithdrawalItem(request),
+              withdrawal: this.formatWithdrawalItem(preCheckReq),
             };
           }
           const existingPaidTx = await this.prisma.walletTransaction.findFirst({
             where: {
-              walletId: request.walletId,
+              walletId: preCheckReq.walletId,
               type: WalletTransactionType.WITHDRAWAL_PAID,
               reference: candidateKey,
             },
@@ -567,62 +643,137 @@ export class WithdrawalsService {
           if (existingPaidTx) {
             return {
               success: true,
-              withdrawal: this.formatWithdrawalItem(request),
+              withdrawal: this.formatWithdrawalItem(preCheckReq),
             };
           }
         }
       }
 
-      if (request.status !== WithdrawalStatus.PENDING) {
-        throw new BadRequestException(
-          `Cannot approve request in ${request.status} status.`,
-        );
-      }
+      const executeApprove = async (tx: typeof this.prisma) => {
+        const request = await tx.withdrawalRequest.findUnique({
+          where: { id },
+          include: {
+            club: { select: { id: true, name: true, logo: true } },
+            requestedBy: {
+              select: { id: true, email: true, firstName: true, lastName: true },
+            },
+            wallet: true,
+          },
+        });
 
-      // Check organizer admin wallet balance before confirming withdrawal
-      const wallet =
-        request.wallet ||
-        (await this.prisma.clubWallet.findUnique({
-          where: { id: request.walletId },
-        }));
+        if (!request) {
+          throw new NotFoundException('Withdrawal request not found.');
+        }
 
-      if (!wallet) {
-        throw new NotFoundException(
-          'Organizer club wallet not found for this withdrawal request.',
-        );
-      }
+        // Idempotent return if retried with matching approvalIdempotencyKey or reference on an already completed request
+        if (request.status === WithdrawalStatus.COMPLETED) {
+          const candidateKey = approvalKey || dto?.reference?.trim();
+          if (candidateKey) {
+            if (
+              (request as any).approvalIdempotencyKey === candidateKey ||
+              request.reference === candidateKey
+            ) {
+              return {
+                earlyReturn: {
+                  success: true,
+                  withdrawal: this.formatWithdrawalItem(request),
+                },
+              };
+            }
+            const existingPaidTx = await tx.walletTransaction.findFirst({
+              where: {
+                walletId: request.walletId,
+                type: WalletTransactionType.WITHDRAWAL_PAID,
+                reference: candidateKey,
+              },
+            });
+            if (existingPaidTx) {
+              return {
+                earlyReturn: {
+                  success: true,
+                  withdrawal: this.formatWithdrawalItem(request),
+                },
+              };
+            }
+          }
+        }
 
-      if (wallet.lockedBalance < request.amount) {
-        throw new BadRequestException(
-          `Insufficient locked funds in organizer wallet. Organizer currently has ₦${wallet.lockedBalance.toLocaleString()} locked in escrow, but this withdrawal requires ₦${request.amount.toLocaleString()}. Payout confirmation rejected to prevent overdraft.`,
-        );
-      }
+        if (request.status !== WithdrawalStatus.PENDING) {
+          throw new BadRequestException(
+            `Cannot approve request in ${request.status} status.`,
+          );
+        }
 
-      const d = new Date();
-      const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-      const deterministicIdSuffix = request.id
-        .replace(/-/g, '')
-        .substring(0, 8)
-        .toUpperCase();
-      const generatedRef =
-        dto.reference?.trim() ||
-        dto.idempotencyKey?.trim() ||
-        request.reference ||
-        `NIP/${dateStr}/WD-${deterministicIdSuffix}`;
+        // Maker-checker policy: prevent self-approval of one's own withdrawal request
+        if (request.userId && request.userId === adminUserId) {
+          throw new ForbiddenException(
+            'Maker-checker policy: you cannot approve a payout request that you submitted.',
+          );
+        }
 
-      const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
-        this.prisma.clubWallet.update({
+        // Lock the organizer wallet row as well before checking & decrementing lockedBalance
+        if (typeof (tx as any).$queryRaw === 'function') {
+          await (tx as any).$queryRaw`SELECT id FROM "ClubWallet" WHERE id = ${request.walletId} FOR UPDATE`;
+        }
+
+        const wallet =
+          (await tx.clubWallet.findUnique({
+            where: { id: request.walletId },
+          })) || request.wallet;
+
+        if (!wallet) {
+          throw new NotFoundException(
+            'Organizer club wallet not found for this withdrawal request.',
+          );
+        }
+
+        // Guard against 0.01 floating-point drift while strictly preventing overdraft
+        if (Number(wallet.lockedBalance) + 0.005 < Number(request.amount)) {
+          throw new BadRequestException(
+            `Insufficient locked funds in organizer wallet. Organizer currently has ₦${wallet.lockedBalance.toLocaleString()} locked in escrow, but this withdrawal requires ₦${request.amount.toLocaleString()}. Payout confirmation rejected to prevent overdraft.`,
+          );
+        }
+
+        const d = new Date();
+        const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const deterministicIdSuffix = request.id
+          .replace(/-/g, '')
+          .substring(0, 8)
+          .toUpperCase();
+        const generatedRef =
+          dto.reference?.trim() ||
+          approvalKey ||
+          request.reference ||
+          `NIP/${dateStr}/WD-${deterministicIdSuffix}`;
+
+        // Prevent duplicate WITHDRAWAL_PAID ledger write for the same payout reference
+        const duplicatePaidTx = await tx.walletTransaction.findFirst({
+          where: {
+            walletId: request.walletId,
+            type: WalletTransactionType.WITHDRAWAL_PAID,
+            reference: generatedRef,
+          },
+        });
+        if (duplicatePaidTx) {
+          throw new ConflictException(
+            'A payout transaction with this reference has already been recorded.',
+          );
+        }
+
+        const updatedWallet = await tx.clubWallet.update({
           where: { id: request.walletId },
           data: {
             lockedBalance: { decrement: request.amount },
             totalWithdrawn: { increment: request.amount },
           },
-        }),
-        this.prisma.withdrawalRequest.update({
+        });
+
+        const updatedRequest = await tx.withdrawalRequest.update({
           where: { id },
           data: {
             status: WithdrawalStatus.COMPLETED,
             reference: generatedRef,
+            ...(approvalKey ? { approvalIdempotencyKey: approvalKey } : {}),
             notes: dto.notes?.trim() || request.notes,
             processedAt: new Date(),
             processedById: adminUserId,
@@ -638,21 +789,43 @@ export class WithdrawalsService {
               },
             },
           },
-        }),
-      ]);
+        });
 
-      // Record payout transaction
-      await this.prisma.walletTransaction.create({
-        data: {
-          walletId: request.walletId,
-          type: WalletTransactionType.WITHDRAWAL_PAID,
-          amount: request.amount,
-          balanceBefore: updatedWallet.balance,
-          balanceAfter: updatedWallet.balance,
-          reference: generatedRef,
-          description: `Payout processed for withdrawal #${request.id.substring(0, 8)} via ${request.bankName}`,
-        },
-      });
+        // Atomic ledger write inside the same DB transaction
+        await tx.walletTransaction.create({
+          data: {
+            walletId: request.walletId,
+            type: WalletTransactionType.WITHDRAWAL_PAID,
+            amount: request.amount,
+            balanceBefore: updatedWallet.balance,
+            balanceAfter: updatedWallet.balance,
+            reference: generatedRef,
+            description: `Payout processed for withdrawal #${request.id.substring(0, 8)} via ${request.bankName}`,
+          },
+        });
+
+        return { request, updatedRequest, generatedRef };
+      };
+
+      const txOutcome =
+        typeof this.prisma.$transaction === 'function'
+          ? await this.prisma.$transaction(async (tx: any) => {
+            if (typeof tx.$queryRaw === 'function') {
+              await tx.$queryRaw`SELECT id FROM "WithdrawalRequest" WHERE id = ${id} FOR UPDATE`;
+            }
+            return executeApprove(tx);
+          })
+          : await executeApprove(this.prisma);
+
+      if ('earlyReturn' in txOutcome && txOutcome.earlyReturn) {
+        return txOutcome.earlyReturn;
+      }
+
+      const { request, updatedRequest, generatedRef } = txOutcome as {
+        request: any;
+        updatedRequest: any;
+        generatedRef: string;
+      };
 
       // Notify organizer via email
       if (request.requestedBy?.email && request.club?.name) {
@@ -706,35 +879,40 @@ export class WithdrawalsService {
     dto: RejectWithdrawalDto,
   ) {
     return this.withLock(`withdrawal:${id}`, async () => {
-      const request = await this.prisma.withdrawalRequest.findUnique({
-        where: { id },
-        include: {
-          club: { select: { id: true, name: true } },
-          requestedBy: {
-            select: { email: true, firstName: true, lastName: true },
+      const executeReject = async (tx: typeof this.prisma) => {
+        const request = await tx.withdrawalRequest.findUnique({
+          where: { id },
+          include: {
+            club: { select: { id: true, name: true } },
+            requestedBy: {
+              select: { email: true, firstName: true, lastName: true },
+            },
           },
-        },
-      });
+        });
 
-      if (!request) {
-        throw new NotFoundException('Withdrawal request not found.');
-      }
+        if (!request) {
+          throw new NotFoundException('Withdrawal request not found.');
+        }
 
-      if (request.status !== WithdrawalStatus.PENDING) {
-        throw new BadRequestException(
-          `Cannot reject request in ${request.status} status.`,
-        );
-      }
+        if (request.status !== WithdrawalStatus.PENDING) {
+          throw new BadRequestException(
+            `Cannot reject request in ${request.status} status.`,
+          );
+        }
 
-      const [updatedWallet, updatedRequest] = await this.prisma.$transaction([
-        this.prisma.clubWallet.update({
+        if (typeof (tx as any).$queryRaw === 'function') {
+          await (tx as any).$queryRaw`SELECT id FROM "ClubWallet" WHERE id = ${request.walletId} FOR UPDATE`;
+        }
+
+        const updatedWallet = await tx.clubWallet.update({
           where: { id: request.walletId },
           data: {
             lockedBalance: { decrement: request.amount },
             balance: { increment: request.amount },
           },
-        }),
-        this.prisma.withdrawalRequest.update({
+        });
+
+        const updatedRequest = await tx.withdrawalRequest.update({
           where: { id },
           data: {
             status: WithdrawalStatus.REJECTED,
@@ -753,21 +931,33 @@ export class WithdrawalsService {
               },
             },
           },
-        }),
-      ]);
+        });
 
-      // Record refund transaction
-      await this.prisma.walletTransaction.create({
-        data: {
-          walletId: request.walletId,
-          type: WalletTransactionType.WITHDRAWAL_REFUND,
-          amount: request.amount,
-          balanceBefore: updatedWallet.balance - request.amount,
-          balanceAfter: updatedWallet.balance,
-          reference: request.id,
-          description: `Funds refunded for rejected withdrawal #${request.id.substring(0, 8)} (${dto.reason})`,
-        },
-      });
+        // Atomic ledger write inside the same DB transaction
+        await tx.walletTransaction.create({
+          data: {
+            walletId: request.walletId,
+            type: WalletTransactionType.WITHDRAWAL_REFUND,
+            amount: request.amount,
+            balanceBefore: updatedWallet.balance - request.amount,
+            balanceAfter: updatedWallet.balance,
+            reference: request.id,
+            description: `Escrowed funds released for rejected withdrawal #${request.id.substring(0, 8)} (${dto.reason})`,
+          },
+        });
+
+        return { request, updatedRequest };
+      };
+
+      const { request, updatedRequest } =
+        typeof this.prisma.$transaction === 'function'
+          ? await this.prisma.$transaction(async (tx: any) => {
+            if (typeof tx.$queryRaw === 'function') {
+              await tx.$queryRaw`SELECT id FROM "WithdrawalRequest" WHERE id = ${id} FOR UPDATE`;
+            }
+            return executeReject(tx);
+          })
+          : await executeReject(this.prisma);
 
       // Notify organizer via email
       if (request.requestedBy?.email && request.club?.name) {
@@ -1230,27 +1420,27 @@ export class WithdrawalsService {
       rejectionReason: i.rejectionReason || undefined,
       club: i.club
         ? {
-            id: i.club.id,
-            name: i.club.name,
-            logo: i.club.logo || undefined,
-          }
+          id: i.club.id,
+          name: i.club.name,
+          logo: i.club.logo || undefined,
+        }
         : undefined,
       requestedBy: i.requestedBy
         ? {
-            id: i.requestedBy.id,
-            firstName: i.requestedBy.firstName,
-            lastName: i.requestedBy.lastName,
-            email: i.requestedBy.email,
-          }
+          id: i.requestedBy.id,
+          firstName: i.requestedBy.firstName,
+          lastName: i.requestedBy.lastName,
+          email: i.requestedBy.email,
+        }
         : undefined,
       wallet: i.wallet
         ? {
-            id: i.wallet.id,
-            balance: i.wallet.balance,
-            availableBalance: i.wallet.balance,
-            lockedBalance: i.wallet.lockedBalance,
-            totalWithdrawn: i.wallet.totalWithdrawn,
-          }
+          id: i.wallet.id,
+          balance: i.wallet.balance,
+          availableBalance: i.wallet.balance,
+          lockedBalance: i.wallet.lockedBalance,
+          totalWithdrawn: i.wallet.totalWithdrawn,
+        }
         : undefined,
     };
   }

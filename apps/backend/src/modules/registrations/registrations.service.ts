@@ -201,30 +201,61 @@ export class RegistrationsService {
     const {
       tournamentId,
       playerType,
+      division,
       paymentReference,
       status: requestedStatus,
       paymentStatus: requestedPaymentStatus,
       idempotencyKey,
     } = dto;
     const trimmedPaymentRef = paymentReference?.trim() || undefined;
+    const trimmedIdemKey = idempotencyKey?.trim() || undefined;
+    const HOLD_TTL_MS = 15 * 60 * 1000;
 
     return this.withLock(`tournament:${tournamentId}`, async () => {
-      // 1. Fetch tournament, user details, and approved registration count in parallel
-      const [tournament, user, approvedCount] = await Promise.all([
-        this.prisma.tournament.findUnique({
-          where: { id: tournamentId },
-          include: { club: { select: { name: true } } },
-        }),
-        this.prisma.user.findUnique({ where: { id: userId } }),
-        this.prisma.registration.count({
-          where: {
-            tournamentId,
-            status: {
-              in: [RegistrationStatus.APPROVED, RegistrationStatus.PENDING],
+      const executeRegistration = async (tx: typeof this.prisma) => {
+        // 0. Dedicated idempotency check (handles double-taps & network retries safely)
+        if (trimmedIdemKey && typeof tx.registration?.findFirst === 'function') {
+          const idemHit = await tx.registration.findFirst({
+            where: { idempotencyKey: trimmedIdemKey },
+          });
+          if (idemHit) {
+            if (
+              idemHit.userId !== userId ||
+              idemHit.tournamentId !== tournamentId
+            ) {
+              throw new ConflictException(
+                'Idempotency key has already been used for a different registration.',
+              );
+            }
+            return idemHit;
+          }
+        }
+
+        const now = new Date();
+        // 1. Fetch tournament, user details, and active (non-expired) slot count in parallel
+        const [tournament, user, approvedCount] = await Promise.all([
+          tx.tournament.findUnique({
+            where: { id: tournamentId },
+            include: { club: { select: { name: true } } },
+          }),
+          tx.user.findUnique({ where: { id: userId } }),
+          tx.registration.count({
+            where: {
+              tournamentId,
+              OR: [
+                { status: RegistrationStatus.APPROVED },
+                {
+                  status: RegistrationStatus.PENDING,
+                  OR: [
+                    { paymentStatus: PaymentStatus.PAID },
+                    { holdExpiresAt: null },
+                    { holdExpiresAt: { gt: now } },
+                  ],
+                },
+              ],
             },
-          },
-        }),
-      ]);
+          }),
+        ]);
 
       if (!tournament) throw new NotFoundException('Tournament not found');
       if (!user) throw new NotFoundException('User not found');
@@ -281,7 +312,7 @@ export class RegistrationsService {
       }
 
       // 4. Check for existing registration
-      const existing = await this.prisma.registration.findUnique({
+      const existing = await tx.registration.findUnique({
         where: { userId_tournamentId: { userId, tournamentId } },
       });
 
@@ -320,7 +351,7 @@ export class RegistrationsService {
         tournament.playerTypes &&
         tournament.playerTypes.length > 0
       ) {
-        const normalizedAllowed = tournament.playerTypes.map((p) =>
+        const normalizedAllowed = tournament.playerTypes.map((p: string) =>
           p.toUpperCase(),
         );
         const normalizedType = String(effectivePlayerType).toUpperCase();
@@ -356,11 +387,11 @@ export class RegistrationsService {
 
       // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
       const tournamentDivisions = Array.isArray(tournament.divisions)
-        ? tournament.divisions.map((d) => String(d).trim()).filter(Boolean)
+        ? tournament.divisions.map((d: string) => String(d).trim()).filter(Boolean)
         : [];
       const isAmateurOnlyTournament =
         tournamentDivisions.length > 0 &&
-        !tournamentDivisions.some((d) =>
+        !tournamentDivisions.some((d: string) =>
           /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
         );
       const isUserPro = Boolean(
@@ -369,6 +400,16 @@ export class RegistrationsService {
       if (isAmateurOnlyTournament && isUserPro) {
         throw new BadRequestException(
           'Professionals are not permitted to register for Amateur-only tournaments.',
+        );
+      }
+      const requestedDivision = String(division || '').trim();
+      if (
+        requestedDivision &&
+        /\bpro\b|professional/i.test(requestedDivision) &&
+        !isUserPro
+      ) {
+        throw new BadRequestException(
+          'Only verified Professionals can register in the Professional division.',
         );
       }
 
@@ -457,7 +498,10 @@ export class RegistrationsService {
       const existingAlreadyConsumesSlot =
         existing &&
         (existing.status === RegistrationStatus.APPROVED ||
-          existing.status === RegistrationStatus.PENDING);
+          (existing.status === RegistrationStatus.PENDING &&
+            (existing.paymentStatus === PaymentStatus.PAID ||
+              !existing.holdExpiresAt ||
+              new Date(existing.holdExpiresAt) > now)));
 
       if (
         tournament.maxPlayers &&
@@ -470,7 +514,7 @@ export class RegistrationsService {
             status === RegistrationStatus.APPROVED ||
             status === RegistrationStatus.PENDING
           ) {
-            await this.prisma.tournament.update({
+            await tx.tournament.update({
               where: { id: tournamentId },
               data: {
                 maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
@@ -492,26 +536,36 @@ export class RegistrationsService {
       const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
       const previousStatus = existing?.status;
       const computedStartingDay = this.computeStartingDay(tournament);
+      const holdExpiresAt =
+        status === RegistrationStatus.PENDING &&
+        paymentStatusVal === PaymentStatus.UNPAID
+          ? new Date(Date.now() + HOLD_TTL_MS)
+          : null;
+      const persistedPlayerType = requestedDivision || effectivePlayerType;
 
       // 8. Create or Update Registration
       const registration = existing
-        ? await this.prisma.registration.update({
+        ? await tx.registration.update({
             where: { id: existing.id },
             data: {
-              playerType: effectivePlayerType,
+              playerType: persistedPlayerType,
               status,
               paymentStatus: paymentStatusVal,
-              ...(effectiveRef ? { paymentReference: effectiveRef } : {}),
+              holdExpiresAt,
+              ...(trimmedPaymentRef ? { paymentReference: trimmedPaymentRef } : {}),
+              ...(trimmedIdemKey ? { idempotencyKey: trimmedIdemKey } : {}),
             },
           })
-        : await this.prisma.registration.create({
+        : await tx.registration.create({
             data: {
               userId,
               tournamentId,
-              playerType: effectivePlayerType,
+              playerType: persistedPlayerType,
               status,
               paymentStatus: paymentStatusVal,
-              paymentReference: effectiveRef,
+              paymentReference: trimmedPaymentRef,
+              idempotencyKey: trimmedIdemKey,
+              holdExpiresAt,
               startingDay: computedStartingDay,
             },
           });
@@ -540,18 +594,56 @@ export class RegistrationsService {
             ? tournament.divisions
             : [];
           const hasDiv = currentDivs.some(
-            (d) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
+            (d: string) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
           );
-          if (!hasDiv) {
-            await this.prisma.tournament.update({
-              where: { id: tournamentId },
-              data: {
-                divisions: [...currentDivs, normalizedDiv],
-              },
-            });
+            if (!hasDiv) {
+              await tx.tournament.update({
+                where: { id: tournamentId },
+                data: {
+                  divisions: [...currentDivs, normalizedDiv],
+                },
+              });
+            }
           }
         }
+
+        return {
+          registration,
+          tournament,
+          user,
+          status,
+          previousStatus,
+          paymentStatusVal,
+          wasAlreadyPaid,
+          effectiveRef,
+        };
+      };
+
+      const txResult =
+        typeof this.prisma.$transaction === 'function'
+          ? await this.prisma.$transaction(async (tx: any) => {
+              if (typeof tx.$queryRaw === 'function') {
+                await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+              }
+              return executeRegistration(tx);
+            })
+          : await executeRegistration(this.prisma);
+
+      // Early idempotent return (already existed with same idempotencyKey or status)
+      if (!txResult || !('registration' in txResult)) {
+        return txResult;
       }
+
+      const {
+        registration,
+        tournament,
+        user,
+        status,
+        previousStatus,
+        paymentStatusVal,
+        wasAlreadyPaid,
+        effectiveRef,
+      } = txResult;
 
       if (user?.email && previousStatus !== status) {
         if (status === RegistrationStatus.APPROVED) {

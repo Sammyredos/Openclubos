@@ -646,7 +646,7 @@ export function LandingPageDirect() {
                   <Wallet className="w-7 h-7 text-[#009A60] mb-6" />
                   <h4 className="font-bold text-[#0F172A] mb-2">Integrated Wallet</h4>
                   <p className="text-xs text-[#5B6B7F] font-medium leading-relaxed">
-                    Automated fee collection, refunds, and bank payouts.
+                    Automated fee collection and bank payouts.
                   </p>
                 </div>
                 <div className="flex flex-col h-full">

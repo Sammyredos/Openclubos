@@ -159,6 +159,7 @@ import { HubScreen } from "./_components/screens/HubScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
 import { TournamentFilterScreen } from "./_components/screens/TournamentFilterScreen";
 import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
+import { CheckoutSummaryScreen } from "./_components/screens/CheckoutSummaryScreen";
 import { LeaderboardScreen } from "./_components/screens/LeaderboardScreen";
 import { LoginScreen } from "./_components/screens/LoginScreen";
 import { RegisterScreen } from "./_components/screens/RegisterScreen";
@@ -184,7 +185,7 @@ export default function MobilePreviewPage() {
     "splash", "landing", "scoring", "attestation", "hub", "leaderboard", "handicap-tracker",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
-    "notifications", "tournaments", "tournament-filter", "tournament-details", "my-friends", "chat"
+    "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat"
   ], []);
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => {
@@ -469,8 +470,21 @@ export default function MobilePreviewPage() {
     }
     if (phoneContentScrollRef.current) {
       phoneContentScrollRef.current.scrollTop = 0;
+      const nestedScrollables = phoneContentScrollRef.current.querySelectorAll(".overflow-y-auto");
+      nestedScrollables.forEach((el) => {
+        (el as HTMLElement).scrollTop = 0;
+      });
     }
   };
+
+  // Ensure every screen starts scrolled to the top after React commits the new view
+  useEffect(() => {
+    scrollToTopAll();
+    const raf = requestAnimationFrame(() => {
+      scrollToTopAll();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeScreen]);
 
   // Sync screen with URL ?screen= and ?ref= query param when navigated externally
   useEffect(() => {
@@ -577,7 +591,6 @@ export default function MobilePreviewPage() {
   const [attestationConfirmed, setAttestationConfirmed] = useState(false);
   const [expandedPlayer, setExpandedPlayer] = useState<string | null>("player_1");
 
-  const [showAddFriendsModal, setShowAddFriendsModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showFriendRequestsModal, setShowFriendRequestsModal] = useState(false);
   const [showQrCodeModal, setShowQrCodeModal] = useState(false);
@@ -673,6 +686,10 @@ export default function MobilePreviewPage() {
     maxHandicap?: number | null;
     hasHandicapRestriction?: boolean;
     maxPlayers?: number | null;
+    fieldCount?: number | null;
+    rawFee?: number;
+    currency?: string;
+    divisions?: string[];
     playerTypes?: string[];
     visibility?: string;
   } | null>(null);
@@ -815,6 +832,9 @@ export default function MobilePreviewPage() {
       club: tournClub,
       fee: cleanFee,
       feeAmount: tournament.feeAmount,
+      rawFee: Number(tournament.rawFee ?? tournament.feeAmount ?? 0),
+      currency: tournament.currency || "NGN",
+      divisions: Array.isArray(tournament.divisions) ? tournament.divisions : undefined,
       date: displayDate,
       dateFull: displayDate,
       format: tournament.format || cleanFormat,
@@ -854,6 +874,12 @@ export default function MobilePreviewPage() {
       maxHandicap: tournament.maxHandicap,
       hasHandicapRestriction: tournament.hasHandicapRestriction,
       maxPlayers: tournament.maxPlayers,
+      fieldCount:
+        tournament.fieldCount !== undefined
+          ? Number(tournament.fieldCount)
+          : tournament._count?.registrations !== undefined
+            ? Number(tournament._count.registrations)
+            : undefined,
       playerTypes: tournament.playerTypes,
       visibility: tournament.visibility,
     });
@@ -6999,8 +7025,11 @@ export default function MobilePreviewPage() {
     return { eligible: true, buttonLabel: "Join Tournament", checks };
   };
 
-  const submitTournamentRegistration = async (t: any) => {
-    if (!t?.id || isRegisteringTournament) return;
+  const submitTournamentRegistration = async (
+    t: any,
+    options?: { division?: string; idempotencyKey?: string; skipConfirmModal?: boolean }
+  ): Promise<{ ok: boolean; data?: any; regCode?: string; status?: string; errorMessage?: string }> => {
+    if (!t?.id || isRegisteringTournament) return { ok: false };
     const token =
       typeof window !== "undefined"
         ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
@@ -7008,8 +7037,14 @@ export default function MobilePreviewPage() {
     if (!token && !authenticatedPlayer) {
       showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
       switchScreen("login");
-      return;
+      return { ok: false, errorMessage: "Sign in required" };
     }
+
+    const idemKey =
+      options?.idempotencyKey ||
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `reg-${t.id}-${Date.now()}`);
 
     setIsRegisteringTournament(true);
     try {
@@ -7019,9 +7054,14 @@ export default function MobilePreviewPage() {
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": idemKey,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ tournamentId: t.id }),
+        body: JSON.stringify({
+          tournamentId: t.id,
+          idempotencyKey: idemKey,
+          ...(options?.division ? { division: options.division } : {}),
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -7032,11 +7072,14 @@ export default function MobilePreviewPage() {
           buttonLabel: "Registration blocked",
           reason: rawMsg || "Unable to complete tournament registration.",
         });
-        return;
+        return { ok: false, errorMessage: rawMsg || "Unable to complete tournament registration." };
       }
 
       setRegisteredTournamentIds((prev) => (prev.includes(t.id) ? prev : [...prev, t.id]));
       setPaymentSheetTournament(null);
+      if (activeScreen === "checkout-summary" && !options?.skipConfirmModal) {
+        switchScreen("tournament-details");
+      }
       fetchTournamentsFromDatabase(false);
 
       const player = authenticatedPlayer as any;
@@ -7087,8 +7130,10 @@ export default function MobilePreviewPage() {
           : String(player?.gender || "").toUpperCase() === "MALE"
             ? "Men"
             : "Open";
-      const feeNum = Number(t.rawFee || 0);
-      const isWaitlisted = data?.status === "WAITLISTED";
+      const feeNum = Number(t.rawFee ?? t.feeAmount ?? 0);
+      const regStatusUpper = String(data?.status || "APPROVED").toUpperCase();
+      const isWaitlisted = regStatusUpper === "WAITLISTED";
+      const isPendingPayment = regStatusUpper === "PENDING" && data?.paymentStatus !== "PAID";
       const isPaid = feeNum > 0 && data?.paymentStatus === "PAID";
       const regCode = formatRegistrationCode(data?.id || t.id, t.startDate);
       if (t.id) {
@@ -7096,30 +7141,44 @@ export default function MobilePreviewPage() {
           ...prev,
           [t.id]: {
             id: data?.id || t.id,
-            status: isWaitlisted ? "WAITLISTED" : String(data?.status || "APPROVED").toUpperCase(),
+            status: isWaitlisted ? "WAITLISTED" : regStatusUpper,
             regCode,
           },
         }));
       }
 
-      setRegistrationConfirmedModal({
-        tournamentName: t.name || "Tournament",
-        statusLabel: isWaitlisted ? "Waitlisted" : "Approved",
-        heading: isWaitlisted ? "You're on the waitlist!" : "You're in!",
-        subtitle: isWaitlisted
-          ? "You've been added to the waitlist. We'll notify you if a spot opens."
-          : "Registration Approved. See you on the Tee.",
-        dates: t.dateFull || t.date || formatDateRange(t.startDate, t.endDate) || "Upcoming",
-        course: t.courseName || t.club || t.venue || "Golf Club",
-        division: `${genderLabel} · ${hcpDisplay}`,
-        entryFee: feeNum > 0 ? (t.fee || formatTournamentFee(feeNum, t.currency)) : "Free",
-        paymentBadge: feeNum <= 0 ? "FREE" : isPaid ? "PAID" : "PENDING",
-        teeTimeLabel: "PENDING",
-        regCode,
-        tournament: t,
-      });
+      if (!options?.skipConfirmModal) {
+        setRegistrationConfirmedModal({
+          tournamentName: t.name || "Tournament",
+          statusLabel: isWaitlisted
+            ? "Waitlisted"
+            : isPendingPayment
+              ? "Pending Payment"
+              : "Approved",
+          heading: isWaitlisted
+            ? "You're on the waitlist!"
+            : isPendingPayment
+              ? "Spot Reserved!"
+              : "You're in!",
+          subtitle: isWaitlisted
+            ? "You've been added to the waitlist. We'll notify you if a spot opens."
+            : isPendingPayment
+              ? "Your spot is held for 15 minutes while payment verification completes."
+              : "Registration Approved. See you on the Tee.",
+          dates: t.dateFull || t.date || formatDateRange(t.startDate, t.endDate) || "Upcoming",
+          course: t.courseName || t.club || t.venue || "Golf Club",
+          division: `${genderLabel} · ${hcpDisplay}`,
+          entryFee: feeNum > 0 ? (t.fee || formatTournamentFee(feeNum, t.currency)) : "Free",
+          paymentBadge: feeNum <= 0 ? "FREE" : isPaid ? "PAID" : "PENDING",
+          teeTimeLabel: "PENDING",
+          regCode,
+          tournament: t,
+        });
+      }
+      return { ok: true, data, regCode, status: regStatusUpper };
     } catch {
       showToast("Network error while registering. Please try again.", "error", "REGISTRATION ERROR");
+      return { ok: false, errorMessage: "Network error while registering." };
     } finally {
       setIsRegisteringTournament(false);
     }
@@ -7148,9 +7207,14 @@ export default function MobilePreviewPage() {
       return;
     }
 
-    const fee = Number(t.rawFee || 0);
-    if (fee > 0) {
-      setPaymentSheetTournament(t);
+    const fee = Number(
+      t.rawFee ??
+        t.feeAmount ??
+        Number(String(t.fee || "0").replace(/[^0-9.]/g, "")) ??
+        0
+    );
+    if (!isNaN(fee) && fee > 0) {
+      switchScreen("checkout-summary");
     } else {
       void submitTournamentRegistration(t);
     }
@@ -8328,8 +8392,6 @@ export default function MobilePreviewPage() {
       setAttestationConfirmed,
       expandedPlayer,
       setExpandedPlayer,
-      showAddFriendsModal,
-      setShowAddFriendsModal,
       showNotificationsModal,
       setShowNotificationsModal,
       showFriendRequestsModal,
@@ -8898,6 +8960,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}
+        {targetScreen === "checkout-summary" && <CheckoutSummaryScreen ctx={screenCtx} />}
         {targetScreen === "leaderboard" && <LeaderboardScreen ctx={screenCtx} />}
         {targetScreen === "login" && <LoginScreen ctx={screenCtx} />}
         {targetScreen === "register" && <RegisterScreen ctx={screenCtx} />}
@@ -9436,14 +9499,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
+                  <h3 className="font-serif text-[23px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Withdraw from Round?
                   </h3>
 
                   {/* Centered Body */}
-                  <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
+                  <p className="text-[14.5px] text-[#0f3d2e]/70 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
                     Forfeiting now will disqualify your score from the{" "}
-                    <strong className="font-bold text-[#0f3d2e]">
+                    <strong className="font-semibold text-[#0f3d2e]">
                       {activeRound?.tournamentName || "the tournament"}
                     </strong>
                     . This action cannot be undone.
@@ -9506,14 +9569,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
+                  <h3 className="font-serif text-[23px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Remove Friend?
                   </h3>
 
                   {/* Centered Body with bold name */}
-                  <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
+                  <p className="text-[14.5px] text-[#0f3d2e]/70 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
                     Are you sure you want to remove{" "}
-                    <strong className="font-bold text-[#0f3d2e]">
+                    <strong className="font-semibold text-[#0f3d2e]">
                       {unfriendCandidate.name}
                     </strong>{" "}
                     from your golf friends? You will no longer see their live scores and updates.
@@ -9565,14 +9628,14 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Centered Heading */}
-                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
+                  <h3 className="font-serif text-[23px] font-bold text-[#0f3d2e] tracking-tight text-center mb-2.5">
                     Block Golfer?
                   </h3>
 
                   {/* Centered Body with bold name */}
-                  <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
+                  <p className="text-[14.5px] text-[#0f3d2e]/70 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
                     Are you sure you want to block{" "}
-                    <strong className="font-bold text-[#0f3d2e]">
+                    <strong className="font-semibold text-[#0f3d2e]">
                       {blockCandidate.name}
                     </strong>
                     ? They will not be able to find your profile, view your rounds, or send you game requests.
@@ -9659,12 +9722,12 @@ export default function MobilePreviewPage() {
                   })()}
 
                   {/* Centered Heading: Golfer Full Name */}
-                  <h3 className="text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1.5">
+                  <h3 className="font-serif text-[23px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1.5">
                     {friendActionUser.name}
                   </h3>
 
                   {/* Centered Body / Subtitle */}
-                  <p className="text-[13.5px] text-[#64748B] text-center leading-relaxed max-w-[280px] mx-auto mb-7 font-normal">
+                  <p className="text-[14px] text-[#0f3d2e]/65 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
                     <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> • {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
                   </p>
 
@@ -9736,11 +9799,11 @@ export default function MobilePreviewPage() {
                     <ShieldCheck className="w-8 h-8 stroke-[2.2]" />
                   </div>
 
-                  <h3 className="text-[20px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1">
+                  <h3 className="font-serif text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1.5">
                     End-to-End Encryption
                   </h3>
 
-                  <p className="text-[12.5px] text-[#64748B] text-center leading-relaxed max-w-[300px] mx-auto mb-5 font-normal">
+                  <p className="text-[14px] text-[#0f3d2e]/70 text-center leading-relaxed max-w-[300px] mx-auto mb-5 font-normal">
                     Messages, attachments, and calls with <span className="font-semibold text-[#0f3d2e]">{activeChatFriend?.name || "this friend"}</span> are encrypted device-to-device.
                   </p>
 
@@ -9794,10 +9857,10 @@ export default function MobilePreviewPage() {
                     <Flag className="w-7 h-7 stroke-[2.2]" />
                   </div>
 
-                  <h3 className="text-[20px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1 shrink-0">
+                  <h3 className="font-serif text-[22px] font-bold text-[#0f3d2e] tracking-tight text-center mb-1.5 shrink-0">
                     Report Golfer
                   </h3>
-                  <p className="text-[13px] text-[#64748B] text-center mb-5 shrink-0 font-normal">
+                  <p className="text-[14px] text-[#0f3d2e]/70 text-center leading-relaxed mb-5 shrink-0 font-normal">
                     Help maintain a fair, respectful community. Select the infraction regarding{" "}
                     <strong className="font-semibold text-[#0f3d2e]">{reportCandidate.name}</strong>.
                   </p>
@@ -9872,383 +9935,6 @@ export default function MobilePreviewPage() {
             )}
 
             {/* --- BOTTOM SHEET 1: ADD GOLF FRIENDS MODAL (Full Device Frame Overlay) --- */}
-            {showAddFriendsModal && (
-              <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
-                onClick={() => {
-                  setShowAddFriendsModal(false);
-                  setVirtualKeyboard(null);
-                }}
-              >
-                <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"} transition-all`}
-                  style={{
-                    marginBottom: virtualKeyboard?.isOpen ? "270px" : "0px",
-                    maxHeight: virtualKeyboard?.isOpen ? "calc(100% - 280px)" : "90%",
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5" />
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0">
-                        <UserPlus className="h-5 w-5 text-[#0f3d2e]" />
-                      </div>
-                      <div>
-                        <h4 className="text-base font-bold text-[#0f3d2e]">Add Golf Friends</h4>
-                        <p className="text-xs text-slate-500">Connect with competitors and peer markers</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddFriendsModal(false);
-                        setVirtualKeyboard(null);
-                      }}
-                      className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                      title="Close"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="py-3 space-y-2.5 flex-1 min-h-0 flex flex-col">
-                    <div className="relative">
-                      <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#8CA0BA]" />
-                      <input
-                        type="text"
-                        value={friendsSearchQuery}
-                        onFocus={() => {
-                          openVirtualKeyboard({
-                            phoneIndex: index,
-                            type: "text",
-                            title: "Search Friends",
-                            queryValue: friendsSearchQuery,
-                            onInput: (char) => {
-                              setFriendsSearchQuery((prev) => {
-                                const next = prev + char;
-                                setVirtualKeyboard((k) => k ? { ...k, queryValue: next } : null);
-                                return next;
-                              });
-                            },
-                            onBackspace: () => {
-                              setFriendsSearchQuery((prev) => {
-                                const next = prev.slice(0, -1);
-                                setVirtualKeyboard((k) => k ? { ...k, queryValue: next } : null);
-                                return next;
-                              });
-                            },
-                          });
-                        }}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setFriendsSearchQuery(val);
-                          setVirtualKeyboard((k) => k ? { ...k, queryValue: val } : null);
-                        }}
-                        placeholder="Search by player name or golf club..."
-                        className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
-                      />
-                      {friendsSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFriendsSearchQuery("");
-                            setVirtualKeyboard((k) => k ? { ...k, queryValue: "" } : null);
-                          }}
-                          className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                          title="Clear search"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    {friendsSearchQuery.trim() ? (
-                      <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider pt-1 flex items-center justify-between">
-                        <span>{`Search Results (${filteredFriends.length})`}</span>
-                        <span className="text-[10px] text-emerald-600 font-semibold">Active Filter</span>
-                      </div>
-                    ) : null}
-
-                    {/* Incoming Friend Requests Section */}
-                    {incomingFriendRequests.length > 0 && (
-                      <div className="mb-2.5 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
-                            Received Requests ({incomingFriendRequests.length})
-                          </span>
-                          <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                        </div>
-                        <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-0.5 scrollbar-hide">
-                          {incomingFriendRequests.map((req: any) => (
-                            <div
-                              key={req.id}
-                              className="flex items-center justify-between p-2 rounded-xl bg-white border border-emerald-100 shadow-2xs"
-                            >
-                              <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
-                                <div className="w-8 h-8 rounded-full bg-[#f5f1e6] text-[#1f6b4f] font-bold text-xs flex items-center justify-center shrink-0">
-                                  {req.senderInitial || "G"}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-[#0f3d2e] truncate">{req.senderName}</div>
-                                  <div className="text-[10px] text-slate-500 truncate">
-                                    <span className="truncate">{req.senderClub || "OpenClub Golfer"}</span><span className="mx-1 text-slate-300 font-normal shrink-0">|</span><span className="shrink-0">{req.senderHcp || "0.0"} HCP</span>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handleAcceptFriendRequest(req)}
-                                  className="w-7 h-7 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white flex items-center justify-center shadow-2xs transition-all cursor-pointer"
-                                  title={`Accept friend request from ${req.senderName}`}
-                                >
-                                  <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeclineFriendRequest(req)}
-                                  className="w-7 h-7 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-600 border border-rose-200/80 flex items-center justify-center transition-colors cursor-pointer active:scale-95"
-                                  title={`Decline friend request from ${req.senderName}`}
-                                >
-                                  <X className="w-3 h-3 stroke-[2.5]" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex-1 overflow-y-auto max-h-[250px] space-y-2 pr-0.5 scrollbar-hide">
-                      {!friendsSearchQuery.trim() ? (
-                        <div className="py-7 text-center flex flex-col items-center justify-center">
-                          <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] mb-2.5 shadow-2xs">
-                            <UserPlus className="w-6 h-6 text-[#1f6b4f]" />
-                          </div>
-                          <p className="text-xs font-bold text-slate-800">Find Golf Friends</p>
-                          <p className="text-[11.5px] text-slate-500 mt-1 max-w-[240px] mx-auto leading-relaxed">
-                            Type a golfer&apos;s name, home club, or email above to search and connect.
-                          </p>
-                        </div>
-                      ) : filteredFriends.length > 0 ? (
-                        filteredFriends.map((player) => (
-                          <div
-                            key={player.id}
-                            className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-100 transition-colors"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
-                              <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#1f6b4f] font-bold text-xs flex items-center justify-center shrink-0">
-                                {player.initial}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                  <div className="text-xs font-bold text-[#0f3d2e] leading-tight">{formatPlayerName(player.name, player)}</div>
-                                  {(acceptedFriendIds.includes(player.id) || acceptedFriendIds.includes(player.name)) && (
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15 shrink-0 select-none">Friend</span>
-                                  )}
-                                </div>
-                                <div className="text-[10px] text-slate-500 truncate">
-                                  {player.club} • {formatHandicap(player.hcp, "0.0")} HCP
-                                </div>
-                              </div>
-                            </div>
-                            {acceptedFriendIds.includes(player.id) || acceptedFriendIds.includes(player.name) ? (
-                              <button
-                                type="button"
-                                onClick={() => setFriendActionUser({
-                                  id: player.id,
-                                  name: player.name,
-                                  club: player.club,
-                                  hcp: player.hcp,
-                                  avatar: player.avatar,
-                                  profilePhoto: player.profilePhoto,
-                                })}
-                                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-[#0f3d2e] border border-slate-200/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs shrink-0"
-                                title={`Manage connection with ${player.name}`}
-                                aria-label="Golfer Options"
-                              >
-                                <MoreHorizontal className="w-3.5 h-3.5 stroke-[2.2]" />
-                              </button>
-                            ) : blockedUserIds.some((bId) => {
-                              const bLower = String(bId).toLowerCase().trim();
-                              return bLower === String(player.id).toLowerCase().trim() || bLower === player.name.toLowerCase().trim();
-                            }) ? (
-                              <button
-                                type="button"
-                                onClick={() => handleUnblockUser(player.id, player.name)}
-                                className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold border border-slate-300 transition-colors cursor-pointer shrink-0 shadow-2xs"
-                                title={`Unblock ${player.name}`}
-                              >
-                                Unblock
-                              </button>
-                            ) : sentFriendRequests.includes(player.id) ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#1f6b4f] border border-emerald-200 text-[11px] font-bold shrink-0">
-                                <Send className="w-3 h-3" /> Sent
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const currentUserId = authenticatedPlayer?.id || "guest";
-                                  const sentKey = getSentRequestsKey(currentUserId);
-                                  const targetUserId = player.id;
-                                  const targetIncomingKey = getIncomingRequestsKey(targetUserId);
-                                  const targetNotifKey = getUserNotificationsKey(targetUserId);
-
-                                  // 1. Update sender's sent friend requests
-                                  setSentFriendRequests((prev) => {
-                                    const next = prev.includes(targetUserId) ? prev : [...prev, targetUserId];
-                                    try {
-                                      localStorage.setItem(sentKey, JSON.stringify(next));
-                                    } catch { }
-                                    return next;
-                                  });
-
-                                  // 2. Deliver incoming friend request to recipient's mailbox across ID, email, and name keys
-                                  try {
-                                    const newIncomingItem = {
-                                      id: `freq_${Date.now()}`,
-                                      senderId: currentUserId,
-                                      senderName: authenticatedPlayer?.name || "OpenClub Golfer",
-                                      senderEmail: authenticatedPlayer?.email || "",
-                                      senderClub: authenticatedPlayer?.club || "Ikoyi Golf Club",
-                                      senderHcp: authenticatedPlayer?.handicap ?? "0.0",
-                                      senderInitial: authenticatedPlayer?.name ? authenticatedPlayer.name.charAt(0).toUpperCase() : "G",
-                                      senderAvatar: authenticatedPlayer?.avatar || "",
-                                      targetId: player.id,
-                                      targetEmail: player.email || "",
-                                      targetName: player.name || "",
-                                      createdAt: new Date().toISOString(),
-                                      status: "PENDING",
-                                    };
-
-                                    const targetKeysToDeliver = [targetIncomingKey];
-                                    if (player.email) {
-                                      targetKeysToDeliver.push(getIncomingRequestsKey(player.email.toLowerCase().trim()));
-                                    }
-                                    const pNameSlug = player.name?.toLowerCase().trim().replace(/\s+/g, "_");
-                                    if (pNameSlug) {
-                                      targetKeysToDeliver.push(getIncomingRequestsKey(pNameSlug));
-                                    }
-
-                                    for (const destKey of targetKeysToDeliver) {
-                                      try {
-                                        const raw = localStorage.getItem(destKey);
-                                        const parsed = raw ? JSON.parse(raw) : [];
-                                        const filtered = parsed.filter((item: any) => item.senderId !== currentUserId);
-                                        localStorage.setItem(destKey, JSON.stringify([newIncomingItem, ...filtered]));
-                                      } catch { }
-                                    }
-
-                                    // Deliver in-app notification to recipient
-                                    const existingNotifsRaw = localStorage.getItem(targetNotifKey);
-                                    const existingNotifs = existingNotifsRaw ? JSON.parse(existingNotifsRaw) : [];
-                                    const newNotifItem = {
-                                      id: `notif_freq_${Date.now()}`,
-                                      title: "Friend Request",
-                                      body: `${authenticatedPlayer?.name || "A golfer"} sent you a friend request to connect on OpenClub.`,
-                                      isRead: false,
-                                      createdAt: new Date().toISOString(),
-                                      data: {
-                                        type: "FRIEND_REQUEST",
-                                        senderId: currentUserId,
-                                        senderName: authenticatedPlayer?.name || "A golfer",
-                                        requestId: newIncomingItem.id,
-                                      },
-                                    };
-                                    localStorage.setItem(targetNotifKey, JSON.stringify([newNotifItem, ...existingNotifs]));
-
-                                    // Also record in-app notification in SENDER'S mailbox
-                                    const senderNotifKey = getUserNotificationsKey(currentUserId);
-                                    const senderExistingRaw = localStorage.getItem(senderNotifKey);
-                                    const senderExisting = senderExistingRaw ? JSON.parse(senderExistingRaw) : [];
-                                    const senderNotifItem = {
-                                      id: `notif_sent_${Date.now()}`,
-                                      title: "Friend Request Sent",
-                                      body: `You sent a friend request to ${player.name} (${player.club} • ${player.hcp} HCP). Pending acceptance.`,
-                                      isRead: false,
-                                      createdAt: new Date().toISOString(),
-                                      data: {
-                                        type: "FRIEND_REQUEST_SENT",
-                                        targetUserId: player.id,
-                                        targetUserName: player.name,
-                                        targetUserClub: player.club,
-                                        targetUserHcp: player.hcp,
-                                        status: "PENDING",
-                                      },
-                                    };
-                                    localStorage.setItem(senderNotifKey, JSON.stringify([senderNotifItem, ...senderExisting]));
-                                    setMobileNotifications((prev) => [senderNotifItem, ...prev]);
-                                  } catch { }
-
-                                  // 3. Dispatch to backend API
-                                  try {
-                                    const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-                                    const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
-                                    if (token) {
-                                      fetch(`${backendBase}/notifications/send`, {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                          Authorization: `Bearer ${token}`,
-                                        },
-                                        body: JSON.stringify({
-                                          recipientId: targetUserId,
-                                          title: "Friend Request",
-                                          body: `${authenticatedPlayer?.name || "A golfer"} sent you a friend request to connect on OpenClub.`,
-                                          type: "SYSTEM",
-                                          data: {
-                                            type: "FRIEND_REQUEST",
-                                            senderId: currentUserId,
-                                            senderName: authenticatedPlayer?.name || "A golfer",
-                                          },
-                                        }),
-                                      }).catch(() => null);
-                                    }
-                                  } catch { }
-
-                                  showToast(`Friend request sent to ${player.name}!`, "success", "REQUEST SENT");
-                                }}
-                                className="px-3.5 py-1.5 rounded-lg bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white text-[11px] font-bold transition-all cursor-pointer shadow-xs shrink-0"
-                              >
-                                Add
-                              </button>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <div className="py-6 text-center flex flex-col items-center justify-center">
-                          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-                            <Search className="w-5 h-5" />
-                          </div>
-                          <p className="text-xs font-bold text-slate-700">No golfers found for &quot;{friendsSearchQuery}&quot;</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Search by another player name or golf club</p>
-                          <button
-                            type="button"
-                            onClick={() => setFriendsSearchQuery("")}
-                            className="mt-2 text-xs text-[#1f6b4f] font-semibold hover:underline cursor-pointer"
-                          >
-                            Clear search
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddFriendsModal(false);
-                      showToast("Invite link copied to clipboard!", "success", "SHARE INVITE");
-                    }}
-                    className="mt-2 w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    Share Invite Link or QR
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* --- BOTTOM SHEET: VIEW PLAYERS (ACTIVE ON-COURSE COMPETITORS) --- */}
             {showActivePlayersModal && (
@@ -10275,8 +9961,8 @@ export default function MobilePreviewPage() {
                         <Users className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-[#0f3d2e]">Active Players</h4>
-                        <p className="text-xs text-slate-500">Currently competing on the course</p>
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Active Players</h4>
+                        <p className="text-[13px] text-[#0f3d2e]/60">Currently competing on the course</p>
                       </div>
                     </div>
                     <button
@@ -10457,11 +10143,11 @@ export default function MobilePreviewPage() {
                         <QrCode className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight truncate">
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
                           {qrModalTab === "display" ? "My QR Code" : "Scan QR Code"}
                         </h4>
                         {qrModalTab === "display" && (
-                          <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5 truncate">
+                          <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5 truncate">
                             Connect with golfers on course instantly
                           </p>
                         )}
@@ -10470,7 +10156,7 @@ export default function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => setShowQrCodeModal(false)}
-                      className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shrink-0"
+                      className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 transition-colors cursor-pointer shrink-0"
                       title="Close"
                     >
                       <X className="w-4 h-4" />
@@ -10482,7 +10168,7 @@ export default function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => setQrModalTab("display")}
-                      className={`flex-1 py-2 rounded-lg text-xs transition-all cursor-pointer ${qrModalTab === "display"
+                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${qrModalTab === "display"
                         ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
                         : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                         }`}
@@ -10492,7 +10178,7 @@ export default function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => setQrModalTab("scan")}
-                      className={`flex-1 py-2 rounded-lg text-xs transition-all cursor-pointer ${qrModalTab === "scan"
+                      className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${qrModalTab === "scan"
                         ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
                         : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
                         }`}
@@ -10521,10 +10207,10 @@ export default function MobilePreviewPage() {
                               </div>
                             )}
                           </div>
-                          <p className="text-sm font-bold text-[#0f3d2e]">
+                          <p className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-snug">
                             {formatPlayerName(authenticatedPlayer?.name || "Player", authenticatedPlayer)}
                           </p>
-                          <p className="text-xs font-medium text-[#64748B] mt-0.5">
+                          <p className="text-[13.5px] font-medium text-[#0f3d2e]/65 mt-0.5">
                             <span>{authenticatedPlayer?.club || "OpenClub"}</span>
                             <span className="mx-1 text-slate-300">|</span>
                             <span>
@@ -10610,7 +10296,7 @@ export default function MobilePreviewPage() {
                           );
                         })()}
 
-                        <p className="text-[11.5px] text-slate-500 leading-tight">
+                        <p className="text-[13.5px] text-[#0f3d2e]/65 leading-relaxed">
                           Let other golfers scan your code on the course to connect instantly.
                         </p>
 
@@ -10729,9 +10415,9 @@ export default function MobilePreviewPage() {
                                 showToast("Failed to download QR code image.", "error", "SAVE ERROR");
                               }
                             }}
-                            className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#0f3d2e] text-xs font-bold shadow-2xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
+                            className="h-12 px-3 rounded-2xl bg-white hover:bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[14px] font-semibold shadow-2xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
                           >
-                            <Download className="w-3.5 h-3.5 text-[#1f6b4f]" />
+                            <Download className="w-4 h-4 text-[#1f6b4f]" />
                             <span>Save QR Image</span>
                           </button>
 
@@ -10766,7 +10452,7 @@ export default function MobilePreviewPage() {
                                 showToast("Invite link copied to clipboard!", "success", "LINK COPIED");
                               }
                             }}
-                            className="py-2.5 px-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
+                            className="h-12 px-3 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center gap-1.5"
                           >
                             <span>Share QR Code</span>
                           </button>
@@ -10865,19 +10551,19 @@ export default function MobilePreviewPage() {
 
                         {/* Guidance Strip with Optional Photo Upload Fallback */}
                         <div className="text-center py-2 px-4 space-y-1.5">
-                          <p className="text-xs font-bold text-[#0f3d2e] leading-relaxed">
+                          <p className="text-[14px] font-semibold text-[#0f3d2e] leading-relaxed">
                             Point camera or webcam at another golfer&apos;s QR code
                           </p>
-                          <p className="text-[11px] text-[#64748B] leading-tight">
+                          <p className="text-[13px] text-[#0f3d2e]/60 leading-snug">
                             Auto-detects rear phone camera on mobile
                           </p>
                           <div className="pt-1">
                             <button
                               type="button"
                               onClick={() => qrFileInputRef.current?.click()}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1f6b4f] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#1f6b4f] hover:underline cursor-pointer"
                             >
-                              <Upload className="w-3.5 h-3.5" />
+                              <Upload className="w-4 h-4" />
                               <span>Upload QR Code Image</span>
                             </button>
                           </div>
@@ -10906,8 +10592,8 @@ export default function MobilePreviewPage() {
                         <CalendarCheck className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">My Bookings</h4>
-                        <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Sessions & lessons booked with a Pro</p>
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">My Bookings</h4>
+                        <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5">Sessions & lessons booked with a Pro</p>
                       </div>
                     </div>
                     <button
@@ -11033,7 +10719,7 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Title: Handicap Index */}
-                  <h3 className="text-[26px] font-bold text-[#0f3d2e] tracking-tight leading-tight text-center">
+                  <h3 className="font-serif text-[28px] font-bold text-[#0f3d2e] tracking-tight leading-tight text-center">
                     {formatHandicap(authenticatedPlayer?.handicap, "12.0")}{" "}
                     HCP
                   </h3>
@@ -11119,8 +10805,8 @@ export default function MobilePreviewPage() {
                         <Bell className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">Notifications & Alerts</h4>
-                        <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Tee times, attestations & friend updates</p>
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Notifications & Alerts</h4>
+                        <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5">Tee times, attestations & friend updates</p>
                       </div>
                     </div>
                     <button
@@ -11250,8 +10936,8 @@ export default function MobilePreviewPage() {
                         <Users className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div>
-                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight">Friend Requests</h4>
-                        <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5">Manage connections & invitations</p>
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Friend Requests</h4>
+                        <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5">Manage connections & invitations</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -11438,7 +11124,7 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => {
                         setShowFriendRequestsModal(false);
-                        setShowAddFriendsModal(true);
+                        switchScreen("add-friends");
                       }}
                       className="w-full h-11 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                     >
@@ -11467,10 +11153,10 @@ export default function MobilePreviewPage() {
                         {currentInitials}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-[16px] font-bold text-[#0f3d2e] truncate leading-snug">
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate leading-snug">
                           {currentDisplayName}
                         </h4>
-                        <p className="text-[12.5px] text-slate-500 truncate mt-0.5">
+                        <p className="text-[13px] text-[#0f3d2e]/60 truncate mt-0.5">
                           {authenticatedPlayer?.email || (regEmail ? regEmail.trim().toLowerCase() : "samuel.obadina@gmail.com")}
                         </p>
                       </div>
@@ -11602,10 +11288,10 @@ export default function MobilePreviewPage() {
                         <Sliders className="h-5 w-5 text-[#0f3d2e]" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-base font-bold text-[#0f3d2e] leading-tight truncate">
+                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
                           Settings & Preferences
                         </h4>
-                        <p className="text-xs text-slate-500 font-medium leading-tight mt-0.5 truncate">
+                        <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5 truncate">
                           Manage preferences and sync with database
                         </p>
                       </div>

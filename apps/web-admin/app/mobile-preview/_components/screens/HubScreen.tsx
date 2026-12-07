@@ -167,7 +167,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
     parseHandicapDisplay,
     parseTournamentDateBadge,
     switchScreen,
-    setShowAddFriendsModal,
     setShowQrCodeModal,
     setQrModalTab,
     setShowMenuDrawer,
@@ -452,7 +451,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           playingNowCarouselRef.current.dataset.moved = "false";
                           return;
                         }
-                        setShowAddFriendsModal(true);
+                        switchScreen("add-friends");
                       }}
                       className="w-[54px] h-[54px] rounded-full border-2 border-[#1f6b4f] bg-white flex flex-col items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(0,154,96,0.12)] hover:bg-emerald-50/40 transition-all cursor-pointer group active:scale-95"
                       title="Invite Friends"

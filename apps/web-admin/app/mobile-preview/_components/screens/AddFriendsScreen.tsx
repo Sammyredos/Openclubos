@@ -994,33 +994,38 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
 
-              {/* Interactive Find from Contacts Modal Sheet */}
+              {/* Interactive Find from Contacts Bottom Drawer Sheet */}
               {showContactsModal && (
                 <div
-                  className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
                   onClick={() => setShowContactsModal(false)}
                 >
                   <div
-                    className={`w-full ${isTablet ? "" : "max-w-sm mx-auto"} bg-white rounded-t-[28px] sm:rounded-3xl p-5 shadow-2xl space-y-3.5 border border-slate-100 flex flex-col max-h-[85vh] animate-in fade-in slide-in-from-bottom duration-200`}
+                    className="w-full bg-white rounded-t-[28px] px-5 pt-3 pb-6 shadow-2xl space-y-3.5 border-t border-[#0f3d2e]/12 flex flex-col max-h-[88%] animate-in slide-in-from-bottom duration-200"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Bottom sheet drag handle for mobile view */}
-                    <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto -mt-1 mb-1 sm:hidden shrink-0" />
+                    {/* Bottom sheet drag handle */}
+                    <div className="w-10 h-1 bg-[#0f3d2e]/15 rounded-full mx-auto mb-1 shrink-0" />
 
-                    {/* Header: Address Book Squircle Badge + Title + Close Button (Matching Screenshot) */}
-                    <div className="flex items-center justify-between pb-2 shrink-0">
+                    {/* Header: Address Book Squircle Badge + Title + Close Button */}
+                    <div className="flex items-center justify-between pb-2 border-b border-[#0f3d2e]/10 shrink-0">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] shadow-xs shrink-0">
-                          <BookUser className="w-5 h-5 text-[#1f6b4f]" />
+                        <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] shadow-xs shrink-0">
+                          <BookUser className="w-5 h-5 text-[#0f3d2e]" />
                         </div>
-                        <h3 className="text-[17px] sm:text-lg font-bold text-[#0f3d2e] leading-tight truncate">
-                          Find From Contacts
-                        </h3>
+                        <div className="min-w-0">
+                          <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
+                            Find From Contacts
+                          </h3>
+                          <p className="text-[13px] font-normal text-[#0f3d2e]/60 leading-snug">
+                            Match golfers from your address book
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowContactsModal(false)}
-                        className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer transition-colors shrink-0"
+                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 cursor-pointer transition-colors shrink-0"
                         title="Close"
                       >
                         <X className="w-4 h-4" />

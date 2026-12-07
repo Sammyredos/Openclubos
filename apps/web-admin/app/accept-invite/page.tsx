@@ -88,7 +88,7 @@ function getRoleHighlights(role?: string, managerScope?: string | null) {
       {
         icon: Wallet,
         title: "Payments & Transactions",
-        desc: "Track entry fee collections, refunds, and payment overrides.",
+        desc: "Track entry fee collections, bank payouts, and payment overrides.",
       },
       {
         icon: ClipboardCheck,

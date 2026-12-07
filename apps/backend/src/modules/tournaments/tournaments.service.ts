@@ -284,7 +284,7 @@ export class TournamentsService implements OnModuleInit {
       paymentDeadline: dto.paymentDeadline
         ? new Date(dto.paymentDeadline)
         : null,
-      isRefundable: dto.isRefundable ?? false,
+      isRefundable: false,
       // Divisions
       divisions: dto.divisions ?? [],
       ...(await (async () => {
@@ -782,7 +782,7 @@ export class TournamentsService implements OnModuleInit {
       data.paymentDeadline = dto.paymentDeadline
         ? new Date(dto.paymentDeadline)
         : null;
-    if (dto.isRefundable !== undefined) data.isRefundable = dto.isRefundable;
+    if (dto.isRefundable !== undefined) data.isRefundable = false;
 
     if (dto.divisions !== undefined) data.divisions = dto.divisions;
     if (dto.divisionTeeMap !== undefined)

@@ -97,7 +97,7 @@ const PERMISSIONS_LIST = [
   { id: "Tournament Management", label: "Tournament Mgmt", desc: "Create and manage tournaments and events.", icon: Trophy },
   { id: "Registration Mgmt", label: "Registration Mgmt", desc: "Manage registrations and participants.", icon: Calendar },
   { id: "Scoring & Boards", label: "Scoring & Boards", desc: "Enter scores and manage leaderboards.", icon: Target },
-  { id: "Payments & Payouts", label: "Payments & Payouts", desc: "Manage payments, payouts and refunds.", icon: Building2 },
+  { id: "Payments & Payouts", label: "Payments & Payouts", desc: "Manage payments and bank payouts.", icon: Building2 },
   { id: "Reports & Analytics", label: "Reports & Analytics", desc: "View and export platform reports.", icon: AlertCircle },
   { id: "Golf Courses", label: "Golf Courses", desc: "Manage golf courses and tee boxes.", icon: MapPin },
   { id: "Platform Settings", label: "Platform Settings", desc: "Configure platform settings and preferences.", icon: Settings },

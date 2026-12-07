@@ -374,6 +374,8 @@ model Registration {
   paymentStatus    PaymentStatus      @default(UNPAID)
   playerType       String? // MEMBER, EXTERNAL, GUEST
   paymentReference String?
+  idempotencyKey   String?            @unique
+  holdExpiresAt    DateTime?
   extraStrokes     Int                @default(0)
   madeCut          Boolean? // null = pending/no cut, true = advanced, false = missed cut
   startingDay      Int                @default(1) // Tournament day the player joined (1 = Day 1, 2 = Day 2+, etc.)
@@ -643,7 +645,9 @@ model WithdrawalRequest {
   status          WithdrawalStatus @default(PENDING)
   notes           String?
   rejectionReason String?
-  reference       String?          // Payout transaction ref / bank receipt ref
+  reference              String?          // Payout transaction ref / bank receipt ref
+  idempotencyKey         String?          @unique
+  approvalIdempotencyKey String?          @unique
   
   processedAt     DateTime?
   processedById   String?

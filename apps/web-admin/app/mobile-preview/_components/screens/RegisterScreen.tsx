@@ -1354,7 +1354,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {/* Header */}
                   <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3 shrink-0">
                     <div>
-                      <h3 className="text-base font-semibold text-[#0f3d2e] tracking-tight">
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                         Select Home Golf Club
                       </h3>
                       <p className="text-[11px] text-[#64748B] mt-0.5 font-normal">
@@ -1567,7 +1567,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {/* Header */}
                   <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div>
-                      <h3 className="text-base font-bold text-[#0f3d2e]">Player Classification</h3>
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Player Classification</h3>
                       <p className="text-xs text-[#5B6B7F]">Select your tournament flight level</p>
                     </div>
                     <button
@@ -1709,7 +1709,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     {/* Header */}
                     <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3">
                       <div>
-                        <h3 className="text-base font-semibold text-[#0f3d2e] tracking-tight">
+                        <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                           Select Date of Birth
                         </h3>
                         <p className="text-[11px] text-[#64748B] mt-0.5 font-normal">
@@ -1891,7 +1891,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
                   <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div>
-                      <h3 className="text-base font-bold text-[#0f3d2e]">Select Country</h3>
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select Country</h3>
                       <p className="text-xs text-[#5B6B7F]">International & Regional Dial Codes</p>
                     </div>
                     <button
@@ -2026,7 +2026,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
                   <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div>
-                      <h3 className="text-base font-bold text-[#0f3d2e]">Select State</h3>
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select State</h3>
                       <p className="text-xs text-[#5B6B7F]">
                         {regCountry === "NG"
                           ? "Nigerian States & Federal Capital Territory"
@@ -2154,7 +2154,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 shrink-0" />
                   <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div>
-                      <h3 className="text-base font-bold text-[#0f3d2e]">Select City / LGA</h3>
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">Select City / LGA</h3>
                       <p className="text-xs text-[#5B6B7F]">
                         {regCountry === "NG"
                           ? `Local Government Areas in ${regState} State`

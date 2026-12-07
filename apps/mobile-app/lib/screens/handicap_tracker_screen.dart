@@ -1544,14 +1544,14 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                               ),
                                               decoration: BoxDecoration(
                                                 color: isCounted
-                                                    ? const Color(0xFFF5F1E6)
-                                                    : const Color(0xFFF4F5F7),
+                                                    ? const Color(0xFFC9F26B)
+                                                    : const Color(0xFFFFF1F2),
                                                 borderRadius: BorderRadius.circular(20),
-                                                border: isCounted
-                                                    ? Border.all(
-                                                        color: const Color(0xFFE5DFD0).withOpacity(0.8),
-                                                      )
-                                                    : null,
+                                                border: Border.all(
+                                                  color: isCounted
+                                                      ? const Color(0xFF0F3D2E).withOpacity(0.1)
+                                                      : const Color(0xFFFECDD3),
+                                                ),
                                               ),
                                               child: Text(
                                                 round['status'].toString(),
@@ -1560,8 +1560,8 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
                                                   fontWeight: FontWeight.w700,
                                                   letterSpacing: 0.8,
                                                   color: isCounted
-                                                      ? const Color(0xFF1F6B4F)
-                                                      : const Color(0xFF64748B),
+                                                      ? const Color(0xFF0F3D2E)
+                                                      : const Color(0xFFE11D48),
                                                 ),
                                               ),
                                             ),

@@ -648,15 +648,6 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
                   <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.waivedAmount || 0)}</div>
                   <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">{stats.waivedCount || 0} waived {stats.waivedCount === 1 ? "entry" : "entries"}</div>
                 </div>
-
-                {/* Card 5: Refunded Entries */}
-                <div className="p-5 flex flex-col">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-medium text-[#64748B] whitespace-nowrap">Refunded Entries</span>
-                  </div>
-                  <div className="text-3xl font-semibold mt-3 text-[#009A60]">{formatCurrency(stats.refundsAmount)}</div>
-                  <div className="text-[12px] text-[#94A3B8] mt-1 font-normal">Cancelled / Reversed</div>
-                </div>
               </>
             ) : (
               <>
@@ -713,7 +704,7 @@ export function OrganizerPaymentsView({ initialTab = "transactions" }: Organizer
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[#E1EFE5]">
             {activeTab === "transactions" ? (
               <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
-                {["All Transactions", "Paid", "Pending", "Refunded"].map((tab) => {
+                {["All Transactions", "Paid", "Pending"].map((tab) => {
                   const isActive =
                     (tab === "All Transactions" && (statusFilter === "All Status" || statusFilter === "All Transactions")) ||
                     statusFilter === tab;

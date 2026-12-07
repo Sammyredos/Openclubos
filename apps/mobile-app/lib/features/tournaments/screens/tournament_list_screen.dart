@@ -529,15 +529,7 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                         handicapDisplay = 'All HCP';
                       }
 
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/tournaments/details',
-                            arguments: tournament,
-                          );
-                        },
-                        child: Container(
+                      return Container(
                           margin: isTablet ? EdgeInsets.zero : const EdgeInsets.only(bottom: 18),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFFDF7),
@@ -1025,7 +1017,6 @@ class _TournamentListScreenState extends State<TournamentListScreen> {
                               ),
                             ],
                           ),
-                        ),
-                      );
+                        );
   }
 }

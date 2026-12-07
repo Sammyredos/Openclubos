@@ -1694,10 +1694,11 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
                                         Text(
                                           '$totalHoles',
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.fraunces(
                                             fontSize: 28,
                                             fontWeight: FontWeight.w700,
@@ -1708,6 +1709,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         const SizedBox(height: 6),
                                         Text(
                                           'Holes',
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.inter(
                                             fontSize: 11,
                                             color: Colors.white.withOpacity(0.6),
@@ -1719,15 +1721,15 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   Container(
                                     width: 1,
                                     height: 40,
-                                    margin: const EdgeInsets.symmetric(horizontal: 10),
                                     color: Colors.white.withOpacity(0.15),
                                   ),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
                                         Text(
                                           handicapText,
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.fraunces(
                                             fontSize: 26,
                                             fontWeight: FontWeight.w700,
@@ -1738,6 +1740,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         const SizedBox(height: 6),
                                         Text(
                                           'Handicap',
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.inter(
                                             fontSize: 11,
                                             color: Colors.white.withOpacity(0.6),
@@ -1749,15 +1752,15 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                   Container(
                                     width: 1,
                                     height: 40,
-                                    margin: const EdgeInsets.symmetric(horizontal: 10),
                                     color: Colors.white.withOpacity(0.15),
                                   ),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
                                         Text(
                                           '$maxPlayers',
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.fraunces(
                                             fontSize: 28,
                                             fontWeight: FontWeight.w700,
@@ -1767,7 +1770,8 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          'Max field',
+                                          'Max Players',
+                                          textAlign: TextAlign.center,
                                           style: GoogleFonts.inter(
                                             fontSize: 11,
                                             color: Colors.white.withOpacity(0.6),

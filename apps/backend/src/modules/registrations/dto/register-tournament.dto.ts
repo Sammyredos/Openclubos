@@ -26,5 +26,9 @@ export class RegisterTournamentDto {
 
   @IsString()
   @IsOptional()
+  division?: string;
+
+  @IsString()
+  @IsOptional()
   idempotencyKey?: string;
 }

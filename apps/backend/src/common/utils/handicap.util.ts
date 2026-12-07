@@ -144,6 +144,7 @@ export function mapTournamentDivisionToTier(division?: string | null, classifica
 
 /**
  * Automatically maps each tournament division name to the best matching TeeBox.id on a course.
+ * For mixed tournaments/divisions, populates both `${div}::MALE` and `${div}::FEMALE` (plus `div` fallback).
  */
 export function buildAutoDivisionTeeMap(
   divisions: string[] = [],
@@ -155,25 +156,25 @@ export function buildAutoDivisionTeeMap(
   if (!divisions.length || !validTees.length) return {};
 
   const validTeeIds = new Set(validTees.map((tb) => String(tb.id)));
-  const isFemaleOnly = String(genderRestriction || '').toUpperCase() === 'FEMALE_ONLY';
+  const restriction = String(genderRestriction || 'ALL').toUpperCase();
   const result: Record<string, string> = {};
 
-  for (const div of divisions) {
-    const existingId = existingMap?.[div];
-    if (existingId && validTeeIds.has(existingId)) {
-      result[div] = existingId;
-      continue;
-    }
-
-    const divLower = div.toLowerCase();
-    const wantsWomen = isFemaleOnly || /lad(y|ies)|women|female/.test(divLower);
+  const pickBestTee = (div: string, wantsWomen: boolean): AutoTeeBoxInput | undefined => {
     const targetTier = mapTournamentDivisionToTier(div);
-
+    const exactPool = validTees.filter((tb) => {
+      const g = normalizeTeeGender(tb.gender, tb.name, tb.color);
+      return wantsWomen ? g === 'Women' : g === 'Men';
+    });
     const genderPool = validTees.filter((tb) => {
       const g = normalizeTeeGender(tb.gender, tb.name, tb.color);
       return wantsWomen ? g === 'Women' || g === 'Mixed' : g === 'Men' || g === 'Mixed';
     });
-    const pool = genderPool.length > 0 ? genderPool : validTees;
+    const pool =
+      exactPool.length > 0
+        ? exactPool
+        : genderPool.length > 0
+          ? genderPool
+          : validTees;
 
     const byTier = (tier: TeeDivisionTier) =>
       pool.find((tb) => inferTeeBoxDivision(tb, validTees) === tier);
@@ -183,7 +184,52 @@ export function buildAutoDivisionTeeMap(
     if (!chosen && targetTier === 'SENIOR') chosen = [...pool].sort((a, b) => (a.yardage || 99999) - (b.yardage || 99999))[0];
     if (!chosen && targetTier === 'PRO') chosen = [...pool].sort((a, b) => (b.yardage || 0) - (a.yardage || 0))[0];
     if (!chosen) chosen = byTier('AMATEUR') || pool[0];
+    return chosen;
+  };
 
+  for (const div of divisions) {
+    const divLower = div.toLowerCase();
+    const isFemaleOnlyDiv =
+      restriction === 'FEMALE_ONLY' || /lad(y|ies)|women|female/.test(divLower);
+    const isMaleOnlyDiv =
+      restriction === 'MALE_ONLY' || /\bmen'?s?\b|\bmale\b/.test(divLower);
+
+    if (!isFemaleOnlyDiv && !isMaleOnlyDiv) {
+      const maleKey = `${div}::MALE`;
+      const femaleKey = `${div}::FEMALE`;
+
+      const existingMale = existingMap?.[maleKey] || existingMap?.[div];
+      if (existingMale && validTeeIds.has(existingMale)) {
+        result[maleKey] = existingMale;
+        result[div] = existingMale;
+      } else {
+        const chosenMale = pickBestTee(div, false);
+        if (chosenMale?.id) {
+          result[maleKey] = String(chosenMale.id);
+          result[div] = String(chosenMale.id);
+        }
+      }
+
+      const existingFemale = existingMap?.[femaleKey];
+      if (existingFemale && validTeeIds.has(existingFemale)) {
+        result[femaleKey] = existingFemale;
+      } else {
+        const chosenFemale = pickBestTee(div, true);
+        if (chosenFemale?.id) {
+          result[femaleKey] = String(chosenFemale.id);
+        }
+      }
+      continue;
+    }
+
+    const slotSuffix = isFemaleOnlyDiv ? 'FEMALE' : 'MALE';
+    const existingId = existingMap?.[div] || existingMap?.[`${div}::${slotSuffix}`];
+    if (existingId && validTeeIds.has(existingId)) {
+      result[div] = existingId;
+      continue;
+    }
+
+    const chosen = pickBestTee(div, isFemaleOnlyDiv);
     if (chosen?.id) {
       result[div] = String(chosen.id);
     }
@@ -249,9 +295,16 @@ export function resolveAutoTeeBox(
   );
 
   if (teeBoxes.length > 0) {
-    // 1. Honor explicit tournament division -> teeBoxId mapping when present
+    // 1. Honor explicit tournament division (+ gender) -> teeBoxId mapping when present
     if (options?.division && options?.divisionTeeMap) {
-      const mappedId = options.divisionTeeMap[options.division];
+      const upperGender = String(gender || '').toUpperCase();
+      const genderKey =
+        upperGender === 'FEMALE' || upperGender === 'MALE'
+          ? `${options.division}::${upperGender}`
+          : null;
+      const mappedId =
+        (genderKey ? options.divisionTeeMap[genderKey] : undefined) ??
+        options.divisionTeeMap[options.division];
       if (mappedId) {
         const exact = teeBoxes.find((tb) => tb.id === mappedId);
         if (exact) {

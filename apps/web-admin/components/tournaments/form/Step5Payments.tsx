@@ -73,35 +73,6 @@ export function Step5Payments({
 
         {Boolean(formData.entryFee && Number(formData.entryFee) > 0) && (
           <div className="pt-2 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
-            <div
-              className={cn(
-                "rounded-2xl border px-5 py-4 cursor-pointer transition-all bg-white flex items-center justify-between gap-4",
-                formData.isRefundable
-                  ? "border-[#009A60] bg-[#F4FDF8]"
-                  : "border-[#E1EFE5] hover:border-[#D1E5D8]",
-              )}
-              onClick={() => set("isRefundable", !formData.isRefundable)}
-            >
-              <div>
-                <p className="text-[14px] font-semibold text-[#0F172A]">Refundable entry fee</p>
-                <p className="text-[13px] font-normal text-[#64748B] leading-snug mt-0.5">
-                  Players who withdraw before the deadline receive a refund.
-                </p>
-              </div>
-              <div
-                className={cn(
-                  "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                  formData.isRefundable ? "bg-[#009A60]" : "bg-[#D1DDD6]",
-                )}
-              >
-                <div
-                  className={cn(
-                    "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                    formData.isRefundable ? "left-6" : "left-1",
-                  )}
-                />
-              </div>
-            </div>
             <div className="rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
               <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
               <p className="text-[13px] font-medium text-[#009A60]">

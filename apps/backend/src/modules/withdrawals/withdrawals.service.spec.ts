@@ -46,7 +46,9 @@ describe('WithdrawalsService', () => {
         findUnique: jest.fn(),
         findMany: jest.fn(),
       },
-      $transaction: jest.fn((promises: any[]) => Promise.all(promises)),
+      $transaction: jest.fn((arg: any) =>
+        typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg),
+      ),
     };
 
     mockJobsService = {

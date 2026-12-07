@@ -1045,8 +1045,8 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                             {/* Right Status Pill Badge */}
                             <span
                               className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${isCounted
-                                ? "bg-[#f5f1e6] border border-[#0f3d2e]/15/80 text-[#1f6b4f]"
-                                : "bg-[#F4F5F7] text-[#64748B]"
+                                ? "bg-[#c9f26b] border border-[#0f3d2e]/10 text-[#0f3d2e]"
+                                : "bg-rose-50 border border-rose-200/70 text-rose-600"
                                 }`}
                             >
                               {round.status}

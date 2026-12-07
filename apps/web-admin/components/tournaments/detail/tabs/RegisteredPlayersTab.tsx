@@ -293,7 +293,6 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                       { value: "All Payments", label: "All Payments" },
                       { value: "PAID", label: "Paid" },
                       { value: "UNPAID", label: "Unpaid" },
-                      { value: "REFUNDED", label: "Refunded" },
                     ]}
                     triggerClassName="h-10 text-[15px] font-normal rounded-xl bg-white"
                     className="w-40"
@@ -629,19 +628,6 @@ export function RegisteredPlayersTab({ ctx }: { ctx: any }) {
                                             placement="bottom-end"
                                           >
                                             <div className="w-44 py-1 bg-white rounded-xl shadow-2xl border border-[#E1EFE5] flex flex-col p-1.5 z-20">
-                                              {selectedTournament.isRefundable && (
-                                                <button
-                                                  type="button"
-                                                  className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                                                  onClick={() => {
-                                                    handleOverridePaymentStatus?.(r.id, "REFUNDED", "Refunded");
-                                                    closeMarkPaidDropdown();
-                                                  }}
-                                                >
-                                                  <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                                                  Mark Refunded
-                                                </button>
-                                              )}
                                               <button
                                                 type="button"
                                                 className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"

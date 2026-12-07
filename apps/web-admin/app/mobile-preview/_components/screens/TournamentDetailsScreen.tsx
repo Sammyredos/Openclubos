@@ -199,6 +199,38 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
     isTablet
   } = ctx;
 
+  const isDetailsActive = targetScreen === "tournament-details";
+  const activeMaxSpots = Number((selectedTournamentInfo as any)?.maxPlayers || 120);
+  const activeFilledSpots = Number(
+    (selectedTournamentInfo as any)?.fieldCount ??
+      (selectedTournamentInfo as any)?.playersCount ??
+      registeredPlayers?.length ??
+      0
+  );
+  const targetFillPct =
+    activeMaxSpots > 0
+      ? Math.min(100, Math.round((activeFilledSpots / activeMaxSpots) * 100))
+      : 0;
+  const [animatedFillPct, setAnimatedFillPct] = useState(0);
+
+  useEffect(() => {
+    if (!isDetailsActive) {
+      setAnimatedFillPct(0);
+      return;
+    }
+    setAnimatedFillPct(0);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setAnimatedFillPct(targetFillPct);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [isDetailsActive, (selectedTournamentInfo as any)?.id, targetFillPct]);
+
   return (
     <>
         {targetScreen === "tournament-details" && (() => {
@@ -408,8 +440,8 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       <span className="text-xs text-white/60">{tournFormat}</span>
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-white/15 mt-4">
-                      <div className="pr-2">
+                    <div className="grid grid-cols-3 divide-x divide-white/15 mt-4 text-center">
+                      <div className="px-2 flex flex-col items-center">
                         <div
                           className="font-serif text-[28px] font-bold leading-none text-white tabular-nums"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
@@ -419,7 +451,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         <div className="text-[11px] text-white/60 mt-1.5">Holes</div>
                       </div>
 
-                      <div className="px-3">
+                      <div className="px-2 flex flex-col items-center">
                         <div
                           className="font-serif text-[26px] font-bold leading-none text-white whitespace-nowrap"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
@@ -429,14 +461,14 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         <div className="text-[11px] text-white/60 mt-1.5">Handicap</div>
                       </div>
 
-                      <div className="pl-3">
+                      <div className="px-2 flex flex-col items-center">
                         <div
                           className="font-serif text-[28px] font-bold leading-none text-white tabular-nums"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
                           {maxSpots}
                         </div>
-                        <div className="text-[11px] text-white/60 mt-1.5">Max field</div>
+                        <div className="text-[11px] text-white/60 mt-1.5">Max Players</div>
                       </div>
                     </div>
 
@@ -448,8 +480,8 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       </div>
                       <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#c9f26b] transition-all duration-300"
-                          style={{ width: `${fillPct}%` }}
+                          className="h-full w-0 rounded-full bg-[#c9f26b] transition-[width] duration-500 ease-out"
+                          style={{ width: `${animatedFillPct}%` }}
                         />
                       </div>
                     </div>
@@ -822,29 +854,33 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 );
               })()}
 
-              {/* Eligibility Bottom Modal (Tailored Requirement Card + Browse Link) */}
+              {/* Eligibility Bottom Drawer Sheet (Tailored Requirement Card + Browse Link) */}
               {eligibilityModal && (
                 <div
-                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-3 normal-case"
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end normal-case animate-in fade-in duration-150"
                   style={{ textTransform: "none" }}
                   onClick={() => setEligibilityModal(null)}
                 >
                   <div
-                    className="w-full max-h-[90%] flex flex-col rounded-[28px] bg-white border border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200 normal-case"
+                    className="w-full max-h-[88%] flex flex-col rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200 normal-case"
                     style={{ textTransform: "none" }}
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {/* Bottom Sheet Drag Handle */}
+                    <div className="flex justify-center pt-3 pb-1 shrink-0">
+                      <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15" />
+                    </div>
                     {/* Header */}
-                    <div className="px-5 py-4 border-b border-[#0f3d2e]/12 flex items-center justify-between gap-3 shrink-0">
+                    <div className="px-5 pt-2 pb-4 border-b border-[#0f3d2e]/12 flex items-center justify-between gap-3 shrink-0">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                           <Ban className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-[15.5px] font-semibold text-[#0f3d2e] leading-snug normal-case">
+                          <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug normal-case">
                             {eligibilityModal.title}
                           </h3>
-                          <p className="text-[12px] font-normal text-[#94A3B8] leading-snug mt-0.5 normal-case">
+                          <p className="text-[13px] font-normal text-[#0f3d2e]/60 leading-snug mt-0.5 normal-case">
                             {eligibilityModal.subtitle}
                           </p>
                         </div>
@@ -852,7 +888,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       <button
                         type="button"
                         onClick={() => setEligibilityModal(null)}
-                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-slate-50 flex items-center justify-center text-[#64748B] shrink-0 cursor-pointer"
+                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 shrink-0 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -866,10 +902,10 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                           <SolidExclamationTriangle className="w-6 h-6" />
                         </div>
                       </div>
-                      <h4 className="text-[18px] font-semibold text-[#0f3d2e] leading-snug normal-case">
+                      <h4 className="font-serif text-[22px] font-bold text-[#0f3d2e] leading-snug normal-case">
                         {eligibilityModal.heading}
                       </h4>
-                      <p className="text-[13.5px] font-normal text-[#64748B] leading-relaxed mt-2 normal-case">
+                      <p className="text-[14.5px] font-normal text-[#0f3d2e]/70 leading-relaxed mt-2 normal-case">
                         {eligibilityModal.reason}
                       </p>
 
@@ -997,11 +1033,11 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Footer */}
-                    <div className="px-5 py-4 border-t border-[#0f3d2e]/12 bg-white space-y-3 shrink-0 text-center normal-case">
+                    <div className="px-5 pt-4 pb-6 border-t border-[#0f3d2e]/12 bg-white space-y-3 shrink-0 text-center normal-case">
                       <button
                         type="button"
                         onClick={() => setEligibilityModal(null)}
-                        className="w-full h-11 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14px] font-semibold cursor-pointer transition-colors normal-case"
+                        className="w-full h-12 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[15px] font-semibold cursor-pointer transition-colors normal-case"
                       >
                         Got it
                       </button>
@@ -1011,7 +1047,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                           setEligibilityModal(null);
                           switchScreen("tournaments");
                         }}
-                        className="w-full text-[13.5px] font-semibold text-[#1f6b4f] hover:text-[#008754] cursor-pointer py-1 normal-case"
+                        className="w-full text-[14.5px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer py-1 normal-case"
                       >
                         Browse Tournaments →
                       </button>
@@ -1020,18 +1056,20 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 </div>
               )}
 
-              {/* Registration Confirmed Bottom Modal (Eligibility Passed) */}
+              {/* Registration Confirmed Bottom Drawer Sheet (Eligibility Passed) */}
               {registrationConfirmedModal && (
                 <div
-                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-3 normal-case"
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end normal-case animate-in fade-in duration-150"
                   style={{ textTransform: "none" }}
                   onClick={() => setRegistrationConfirmedModal(null)}
                 >
                   <div
-                    className="w-full max-h-[92%] flex flex-col rounded-[28px] bg-white border border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200 normal-case"
+                    className="w-full max-h-[92%] flex flex-col rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200 normal-case"
                     style={{ textTransform: "none" }}
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {/* Bottom Sheet Drag Handle */}
+                    <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mt-3 shrink-0" />
                     {/* Header */}
                     <div className="px-5 py-4 border-b border-[#0f3d2e]/12 flex items-center justify-between gap-3 shrink-0">
                       <div className="flex items-center gap-3 min-w-0">
@@ -1185,44 +1223,54 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 </div>
               )}
 
-              {/* Payment & Registration Confirmation Sheet (Paid Tournaments) */}
+              {/* Payment & Registration Confirmation Bottom Drawer Sheet (Paid Tournaments) */}
               {paymentSheetTournament && (
-                <div className="absolute inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-end justify-center p-3">
-                  <div className="w-full rounded-[28px] bg-white border border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-200">
-                    <div className="px-5 py-4 border-b border-[#0f3d2e]/12 flex items-center justify-between">
-                      <div>
+                <div
+                  className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+                  onClick={() => !isRegisteringTournament && setPaymentSheetTournament(null)}
+                >
+                  <div
+                    className="w-full rounded-t-[28px] bg-white border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Bottom Sheet Drag Handle */}
+                    <div className="flex justify-center pt-3 pb-1 shrink-0">
+                      <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15" />
+                    </div>
+                    <div className="px-5 pt-2 pb-4 border-b border-[#0f3d2e]/12 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f6b4f]">
                           Tournament Payment
                         </p>
-                        <h3 className="text-[16px] font-bold text-[#0f3d2e] truncate max-w-[240px]">
+                        <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate max-w-[260px] mt-0.5">
                           {paymentSheetTournament.name}
                         </h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => !isRegisteringTournament && setPaymentSheetTournament(null)}
-                        className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                        className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 cursor-pointer shrink-0"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="p-5 space-y-4">
-                      <div className="rounded-2xl bg-[#F4FBF7] border border-[#0f3d2e]/12 p-4 space-y-2.5 text-[13px]">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#64748B]">Player</span>
-                          <span className="font-semibold text-[#0f3d2e]">
+                    <div className="px-5 pt-5 pb-6 space-y-4">
+                      <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-4 space-y-3 text-[14px]">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[#0f3d2e]/60">Player</span>
+                          <span className="text-[15px] font-semibold text-[#0f3d2e] truncate">
                             {(authenticatedPlayer as any)?.name || `${(authenticatedPlayer as any)?.firstName || ""} ${(authenticatedPlayer as any)?.lastName || ""}`.trim() || (authenticatedPlayer as any)?.email || "Golfer"}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#64748B]">Handicap Index</span>
-                          <span className="font-semibold text-[#0f3d2e]">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[#0f3d2e]/60">Handicap Index</span>
+                          <span className="text-[15px] font-semibold text-[#0f3d2e]">
                             {formatHandicap(handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap, "0.0")}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between border-t border-[#0f3d2e]/12 pt-2.5">
-                          <span className="font-medium text-[#334155]">Entry Fee</span>
-                          <span className="text-[16px] font-bold text-[#1f6b4f]">
+                        <div className="flex items-center justify-between gap-3 border-t border-[#0f3d2e]/12 pt-3">
+                          <span className="font-medium text-[#0f3d2e]/75">Entry Fee</span>
+                          <span className="font-serif text-[19px] font-bold text-[#1f6b4f]">
                             {paymentSheetTournament.entryFee}
                           </span>
                         </div>
@@ -1231,7 +1279,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         type="button"
                         disabled={isRegisteringTournament}
                         onClick={() => void submitTournamentRegistration(paymentSheetTournament)}
-                        className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-bold text-[14px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/25 cursor-pointer transition-all"
+                        className="w-full h-12 rounded-2xl bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-[#0f3d2e]/20 cursor-pointer transition-all"
                       >
                         <span>
                           {isRegisteringTournament
@@ -1244,7 +1292,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         type="button"
                         disabled={isRegisteringTournament}
                         onClick={() => setPaymentSheetTournament(null)}
-                        className="w-full h-10 rounded-full bg-white border border-[#0f3d2e]/12 text-[#475569] font-semibold text-[13px] hover:bg-slate-50 cursor-pointer"
+                        className="w-full h-11 rounded-2xl bg-white border border-[#0f3d2e]/12 text-[#0f3d2e]/70 font-semibold text-[14px] hover:bg-[#f5f1e6] cursor-pointer transition-colors"
                       >
                         Cancel
                       </button>

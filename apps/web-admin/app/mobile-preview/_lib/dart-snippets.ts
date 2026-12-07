@@ -1162,6 +1162,39 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> with 
   }
 }`,
     },
+    "checkout-summary": {
+      path: "apps/mobile-app/lib/features/tournaments/screens/checkout_summary_screen.dart",
+      summary:
+        "Step 1 of 4 tournament checkout summary screen ('Review your entry') featuring 4-step progress indicator, dark forest tournament hero card, editable player details & division card, fee breakdown with promo code support, rules/refund agreement checkbox, and sticky Proceed to payment CTA.",
+      snippet: `// Dart & Flutter: Checkout Summary Screen (Step 1 of 4)
+class CheckoutSummaryScreen extends StatefulWidget {
+  final Tournament tournament;
+  const CheckoutSummaryScreen({super.key, required this.tournament});
+
+  @override
+  State<CheckoutSummaryScreen> createState() => _CheckoutSummaryScreenState();
+}
+
+class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
+  bool _agreed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F1E6),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header: Back button + CHECKOUT eyebrow + 4-step progress bar
+            // Dark forest tournament summary card + Player details + Fee breakdown
+            // Agreement checkbox + Sticky Proceed to payment button
+          ],
+        ),
+      ),
+    );
+  }
+}`,
+    },
     chat: {
       path: "apps/mobile-app/lib/screens/chat_screen.dart",
       summary:

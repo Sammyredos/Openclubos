@@ -139,7 +139,7 @@ export default function OrganizerAnalyticsPage() {
         label: "Net club earnings",
         value: formatCurrency(k?.netClubEarnings ?? 0),
         delta: `${100 - (k?.takeRatePct ?? 5)}% net`,
-        caption: `After ${k?.takeRatePct ?? 5}% fee & refunds`,
+        caption: `After ${k?.takeRatePct ?? 5}% platform fee`,
         icon: Wallet,
       },
       {
@@ -508,22 +508,13 @@ export default function OrganizerAnalyticsPage() {
             </div>
           )}
 
-          <div className="pt-4 border-t border-[#E1EFE5] grid grid-cols-2 gap-3 text-[12px]">
+          <div className="pt-4 border-t border-[#E1EFE5] grid grid-cols-1 gap-3 text-[12px]">
             <div className="rounded-xl bg-[#FAFCFB] border border-[#E1EFE5] p-3">
               <p className="text-[#94A3B8] font-normal">Unpaid approved</p>
               <p className="text-[15px] font-semibold text-[#0F172A] mt-0.5">
                 {funnel?.unpaidApprovedCount ?? 0}{" "}
                 <span className="text-[12px] font-normal text-[#64748B]">
                   ({formatCurrency(funnel?.unpaidValue ?? 0)})
-                </span>
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#FAFCFB] border border-[#E1EFE5] p-3">
-              <p className="text-[#94A3B8] font-normal">Refunded</p>
-              <p className="text-[15px] font-semibold text-[#0F172A] mt-0.5">
-                {funnel?.refunded ?? 0}{" "}
-                <span className="text-[12px] font-normal text-[#64748B]">
-                  ({formatCurrency(funnel?.refundedValue ?? 0)})
                 </span>
               </p>
             </div>

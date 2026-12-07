@@ -164,7 +164,6 @@ export default function AnalyticsPage() {
       ["Payment Funnel", "Approved", funnel?.approved ?? 0, `${funnel?.registered ? Math.round(((funnel?.approved ?? 0) / funnel.registered) * 100) : 0}%`],
       ["Payment Funnel", "Paid", funnel?.paid ?? 0, `${funnel?.conversionRate ?? 0}%`],
       ["Payment Funnel", "Unpaid Value", `NGN ${funnel?.unpaidValue ?? 0}`, `${funnel?.unpaidApprovedCount ?? 0} approved, not paid`],
-      ["Payment Funnel", "Refunded Value", `NGN ${funnel?.refundedValue ?? 0}`, `${funnel?.refunded ?? 0} refunds issued`],
       [],
       ["Top Clubs", "Revenue (NGN)", "Events", "Fill Rate / Health"],
       ...(analyticsData.topOrganizers || []).map((c) => [
@@ -638,8 +637,8 @@ export default function AnalyticsPage() {
               ))}
             </div>
 
-            {/* Unpaid & Refunded Cards */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* Unpaid Value Card */}
+            <div className="grid grid-cols-1 gap-3">
               <div className="rounded-xl bg-[#FFFBEB] border border-amber-200/70 p-3">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">Unpaid Value</div>
                 <div className="text-[16px] font-semibold text-amber-700 mt-1">
@@ -647,15 +646,6 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="text-[11px] text-amber-700/80 mt-0.5">
                   {formatNumber(funnel?.unpaidApprovedCount ?? 0)} approved, not paid
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FFF1F2] border border-rose-200/70 p-3">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-rose-600">Refunded Value</div>
-                <div className="text-[16px] font-semibold text-rose-600 mt-1">
-                  {formatShortNaira(funnel?.refundedValue ?? 0)}
-                </div>
-                <div className="text-[11px] text-rose-600/80 mt-0.5">
-                  {formatNumber(funnel?.refunded ?? 0)} refunds issued
                 </div>
               </div>
             </div>

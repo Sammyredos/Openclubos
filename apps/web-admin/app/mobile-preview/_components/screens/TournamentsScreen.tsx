@@ -656,15 +656,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                   <div
                                     key={tournament.id || idx}
                                     data-hero-card="true"
-                                    onClick={(e) => {
-                                      const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
-                                      if (container?.dataset.moved === "true") {
-                                        container.dataset.moved = "false";
-                                        return;
-                                      }
-                                      openTournamentDetails(tournament);
-                                    }}
-                                    className="w-[315px] h-[224px] rounded-[22px] overflow-hidden shrink-0 relative bg-[#052417] border border-[#10B981]/25 shadow-md hover:shadow-lg transition-all group select-none snap-center cursor-pointer"
+                                    className="w-[315px] h-[224px] rounded-[22px] overflow-hidden shrink-0 relative bg-[#052417] border border-[#10B981]/25 shadow-md hover:shadow-lg transition-all group select-none snap-center"
                                   >
                                     {/* Luxury Forest Green Base Background */}
                                     <div className="absolute inset-0 bg-gradient-to-br from-[#062c1d] via-[#052417] to-[#02180f] pointer-events-none" />
@@ -858,14 +850,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                               container.dataset.moved = "false";
                                               return;
                                             }
-                                            const elig = getTournamentEligibility(tournament);
-                                            if (!elig.eligible) {
-                                              openTournamentDetails(tournament);
-                                              openEligibilityModal(tournament, elig);
-                                              return;
-                                            }
                                             openTournamentDetails(tournament);
-                                            handleJoinTournamentClick(tournament);
                                           }}
                                           className="flex-[7] h-[38px] rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
                                         >
@@ -1006,8 +991,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             return (
                               <div
                                 key={tournament.id}
-                                onClick={() => openTournamentDetails(tournament)}
-                                className="w-full bg-[#fffdf7] rounded-[28px] border border-[#0f3d2e]/10 shadow-[0_6px_24px_rgba(15,61,46,0.06)] transition-all duration-200 overflow-hidden cursor-pointer group"
+                                className="w-full bg-[#fffdf7] rounded-[28px] border border-[#0f3d2e]/10 shadow-[0_6px_24px_rgba(15,61,46,0.06)] transition-all duration-200 overflow-hidden group"
                               >
                                 {/* 1. Top Full-Bleed Scenic Cover Image */}
                                 <div className="relative w-full h-52 overflow-hidden bg-[#0f3d2e]">
@@ -1257,34 +1241,32 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                     {isUserReg ? (
                                       <button
                                         type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openTournamentDetails(tournament);
-                                        }}
-                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/10 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                                        onClick={() => openTournamentDetails(tournament)}
+                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/10 hover:bg-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
                                       >
                                         <Check className="w-4 h-4 text-[#1f6b4f] stroke-[2.5]" />
                                         <span>{isUserWaitlisted ? "On Waitlist" : "Registered — View details"}</span>
                                       </button>
                                     ) : isClosed ? (
-                                      <div className="w-full h-12 rounded-full bg-[#0f3d2e]/8 text-[#0f3d2e]/50 font-semibold text-[14px] flex items-center justify-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => openTournamentDetails(tournament)}
+                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/8 hover:bg-[#0f3d2e]/12 text-[#0f3d2e]/60 font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                                      >
                                         <Lock className="w-4 h-4" />
                                         <span>Registration closed</span>
-                                      </div>
+                                      </button>
                                     ) : (
                                       <button
                                         type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!eligibility.eligible) {
-                                            openEligibilityModal(tournament, eligibility);
-                                          } else {
-                                            handleJoinTournamentClick(tournament);
-                                          }
-                                        }}
+                                        onClick={() => openTournamentDetails(tournament)}
                                         className="w-full h-12 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] active:scale-[0.99] text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 transition-all cursor-pointer"
                                       >
-                                        <span>{eligibility.eligible ? "Join tournament" : eligibility.buttonLabel}</span>
+                                        <span>
+                                          {eligibility.eligible && !eligibility.isWaitlist
+                                            ? "Join tournament"
+                                            : eligibility.buttonLabel}
+                                        </span>
                                         <ArrowRight className="w-4 h-4 text-[#0f3d2e] stroke-[2.4]" />
                                       </button>
                                     )}
@@ -1332,10 +1314,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   {/* Sheet Header matching Player Classification design */}
                   <div className="flex items-start justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
                     <div className="pr-3">
-                      <h3 className="text-base font-bold text-[#0f3d2e] leading-snug">
+                      <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                         Tournament Filter
                       </h3>
-                      <p className="text-xs text-[#5B6B7F] font-normal mt-0.5 leading-snug">
+                      <p className="text-[13px] text-[#0f3d2e]/60 font-normal mt-0.5 leading-snug">
                         Refine by category, format, fee or host club
                       </p>
                     </div>
