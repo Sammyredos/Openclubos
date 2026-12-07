@@ -24,8 +24,8 @@
     "test:reality": "node test/reality-check.live.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1053.0",
-    "@aws-sdk/s3-request-presigner": "^3.1053.0",
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "@bull-board/api": "^9.0.0",
     "@bull-board/express": "^9.0.0",
     "@bull-board/nestjs": "^9.0.0",
