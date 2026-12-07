@@ -631,7 +631,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => setShowEditDivisionSheet(true)}
-                    className="text-[12.5px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer transition-colors"
+                    className="text-[12.5px] font-normal underline underline-offset-4 decoration-[#1f6b4f]/50 text-[#1f6b4f]/80 hover:text-[#0f3d2e] cursor-pointer transition-colors"
                   >
                     Edit
                   </button>

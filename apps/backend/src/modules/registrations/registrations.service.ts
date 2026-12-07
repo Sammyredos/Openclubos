@@ -30,7 +30,7 @@ export class RegistrationsService {
     private prisma: PrismaService,
     private jobsService: JobsService,
     private notificationsService: NotificationsService,
-  ) {}
+  ) { }
 
   /**
    * Serializes concurrent mutations on the same tournament or registration
@@ -257,441 +257,448 @@ export class RegistrationsService {
           }),
         ]);
 
-      if (!tournament) throw new NotFoundException('Tournament not found');
-      if (!user) throw new NotFoundException('User not found');
+        if (!tournament) throw new NotFoundException('Tournament not found');
+        if (!user) throw new NotFoundException('User not found');
 
-      if (
-        isAdmin &&
-        actor &&
-        actor.role !== UserRole.SUPER_ADMIN &&
-        (!actor.clubId || tournament.clubId !== actor.clubId)
-      ) {
-        throw new ForbiddenException(
-          'You do not have admin access to manage registrations for another club tournament',
-        );
-      }
-
-      // 2. Validate Tournament Status
-      if (tournament.status === TournamentStatus.DRAFT) {
-        throw new BadRequestException(
-          'Cannot register players for a draft tournament. Please publish the tournament first.',
-        );
-      }
-      if (
-        !isAdmin &&
-        tournament.status !== TournamentStatus.REGISTRATION_OPEN
-      ) {
-        throw new BadRequestException(
-          'Registration is currently closed for this tournament',
-        );
-      }
-
-      // 3. Validate Registration Window (Open & Close)
-      if (
-        !isAdmin &&
-        tournament.registrationOpenAt &&
-        new Date() < new Date(tournament.registrationOpenAt)
-      ) {
-        throw new BadRequestException(
-          'Registration has not opened yet for this tournament',
-        );
-      }
-      if (
-        !isAdmin &&
-        tournament.registrationCloseAt &&
-        new Date() > new Date(tournament.registrationCloseAt)
-      ) {
-        throw new BadRequestException('Registration deadline has passed');
-      }
-
-      // 3.5 Validate if Tournament has started (public players cannot self-register after Day 1; admins can override)
-      if (!isAdmin && new Date() > new Date(tournament.startDate)) {
-        throw new BadRequestException(
-          'Registration is closed. The tournament has already started and we do not accept new registrations after Day 1 has commenced.',
-        );
-      }
-
-      // 4. Check for existing registration
-      const existing = await tx.registration.findUnique({
-        where: { userId_tournamentId: { userId, tournamentId } },
-      });
-
-      // 4.1 Enforce Invite-Only visibility (uninvited players cannot self-register)
-      if (
-        !isAdmin &&
-        tournament.visibility === TournamentVisibility.INVITE_ONLY &&
-        !existing
-      ) {
-        throw new ForbiddenException(
-          'This tournament is invite-only. Only invited players can register.',
-        );
-      }
-
-      const effectiveRef =
-        trimmedPaymentRef || idempotencyKey?.trim() || undefined;
-
-      if (
-        existing &&
-        existing.status === RegistrationStatus.APPROVED &&
-        existing.paymentStatus === PaymentStatus.PAID
-      ) {
-        // Idempotent retry: if caller retries with the same paymentReference or idempotencyKey, return existing
-        if (effectiveRef && existing.paymentReference === effectiveRef) {
-          return existing;
-        }
-        throw new ConflictException(
-          'You are already registered for this tournament',
-        );
-      }
-
-      // 5. Validate Eligibility (Player Type)
-      const effectivePlayerType = playerType || user.role;
-      if (
-        !isAdmin &&
-        tournament.playerTypes &&
-        tournament.playerTypes.length > 0
-      ) {
-        const normalizedAllowed = tournament.playerTypes.map((p: string) =>
-          p.toUpperCase(),
-        );
-        const normalizedType = String(effectivePlayerType).toUpperCase();
-        const isAllowed =
-          normalizedAllowed.includes(normalizedType) ||
-          normalizedAllowed.includes('ALL') ||
-          (normalizedType === 'PLAYER' &&
-            normalizedAllowed.includes('MEMBER'));
-        if (!isAllowed) {
-          throw new BadRequestException(
-            `This tournament is only open to ${tournament.playerTypes.join(', ')} players.`,
+        if (
+          isAdmin &&
+          actor &&
+          actor.role !== UserRole.SUPER_ADMIN &&
+          (!actor.clubId || tournament.clubId !== actor.clubId)
+        ) {
+          throw new ForbiddenException(
+            'You do not have admin access to manage registrations for another club tournament',
           );
         }
-      }
 
-      // 5.5 Validate Eligibility (Gender)
-      if (
-        tournament.genderRestriction === 'MALE_ONLY' &&
-        user.gender !== 'MALE'
-      ) {
-        throw new BadRequestException(
-          'This tournament is restricted to male players only',
-        );
-      }
-      if (
-        tournament.genderRestriction === 'FEMALE_ONLY' &&
-        user.gender !== 'FEMALE'
-      ) {
-        throw new BadRequestException(
-          'This tournament is restricted to female players only',
-        );
-      }
-
-      // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
-      const tournamentDivisions = Array.isArray(tournament.divisions)
-        ? tournament.divisions.map((d: string) => String(d).trim()).filter(Boolean)
-        : [];
-      const isAmateurOnlyTournament =
-        tournamentDivisions.length > 0 &&
-        !tournamentDivisions.some((d: string) =>
-          /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
-        );
-      const isUserPro = Boolean(
-        user.isPro || user.classification === 'PROFESSIONAL',
-      );
-      if (isAmateurOnlyTournament && isUserPro) {
-        throw new BadRequestException(
-          'Professionals are not permitted to register for Amateur-only tournaments.',
-        );
-      }
-      const requestedDivision = String(division || '').trim();
-      if (
-        requestedDivision &&
-        /\bpro\b|professional/i.test(requestedDivision) &&
-        !isUserPro
-      ) {
-        throw new BadRequestException(
-          'Only verified Professionals can register in the Professional division.',
-        );
-      }
-
-      // 6. Validate Eligibility (Handicap)
-      if (tournament.hasHandicapRestriction) {
-        if (user.handicap === null) {
+        // 2. Validate Tournament Status
+        if (tournament.status === TournamentStatus.DRAFT) {
           throw new BadRequestException(
-            'A handicap index is required to register for this tournament',
+            'Cannot register players for a draft tournament. Please publish the tournament first.',
           );
         }
         if (
-          tournament.minHandicap !== null &&
-          user.handicap < tournament.minHandicap
+          !isAdmin &&
+          tournament.status !== TournamentStatus.REGISTRATION_OPEN
         ) {
           throw new BadRequestException(
-            `Your handicap (${user.handicap}) is below the minimum required (${tournament.minHandicap})`,
+            'Registration is currently closed for this tournament',
+          );
+        }
+
+        // 3. Validate Registration Window (Open & Close)
+        if (
+          !isAdmin &&
+          tournament.registrationOpenAt &&
+          new Date() < new Date(tournament.registrationOpenAt)
+        ) {
+          throw new BadRequestException(
+            'Registration has not opened yet for this tournament',
           );
         }
         if (
-          tournament.maxHandicap !== null &&
-          user.handicap > tournament.maxHandicap
+          !isAdmin &&
+          tournament.registrationCloseAt &&
+          new Date() > new Date(tournament.registrationCloseAt)
         ) {
+          throw new BadRequestException('Registration deadline has passed');
+        }
+
+        // 3.5 Validate if Tournament has started (public players cannot self-register after Day 1; admins can override)
+        if (!isAdmin && new Date() > new Date(tournament.startDate)) {
           throw new BadRequestException(
-            `Your handicap (${user.handicap}) exceeds the maximum allowed (${tournament.maxHandicap})`,
+            'Registration is closed. The tournament has already started and we do not accept new registrations after Day 1 has commenced.',
           );
         }
-      }
-      // 6.5 Validate Platform Maximum Handicap (WHS universal max = 54.0)
-      const userHandicap = user.handicap ?? 0;
-      const platformMax = 54;
 
-      if (userHandicap > platformMax) {
-        throw new BadRequestException(
-          `Your handicap ${userHandicap} exceeds the WHS platform maximum (${platformMax}.0). Please update your handicap in your profile.`,
-        );
-      }
-
-      // 7. Check Capacity & Waitlist
-      const entryFeeAmount = tournament.entryFee
-        ? Number(tournament.entryFee)
-        : 0;
-      let verifiedPayment = false;
-      if (!isAdmin && entryFeeAmount > 0 && trimmedPaymentRef) {
-        await this.verifyGatewayPaymentReference({
-          paymentReference: trimmedPaymentRef,
-          expectedAmount: entryFeeAmount,
-          currency: tournament.currency || 'NGN',
-          tournamentId,
-          userId,
+        // 4. Check for existing registration
+        const existing = await tx.registration.findUnique({
+          where: { userId_tournamentId: { userId, tournamentId } },
         });
-        verifiedPayment = true;
-      }
 
-      const isFreeTournament = !tournament.requiresPayment || entryFeeAmount <= 0;
-      const paymentStatusVal = isFreeTournament
-        ? PaymentStatus.PAID
-        : isAdmin && requestedPaymentStatus
-          ? (requestedPaymentStatus as PaymentStatus)
-          : verifiedPayment
-            ? PaymentStatus.PAID
-            : PaymentStatus.UNPAID;
+        // 4.1 Enforce Invite-Only visibility (uninvited players cannot self-register)
+        if (
+          !isAdmin &&
+          tournament.visibility === TournamentVisibility.INVITE_ONLY &&
+          !existing
+        ) {
+          throw new ForbiddenException(
+            'This tournament is invite-only. Only invited players can register.',
+          );
+        }
 
-      let status: RegistrationStatus =
-        isAdmin && requestedStatus
-          ? (requestedStatus as RegistrationStatus)
-          : RegistrationStatus.PENDING;
+        const effectiveRef =
+          trimmedPaymentRef || idempotencyKey?.trim() || undefined;
 
-      // Auto-approve if paid
-      if (
-        paymentStatusVal === PaymentStatus.PAID &&
-        status === RegistrationStatus.PENDING
-      ) {
-        status = RegistrationStatus.APPROVED;
-      }
-
-      // If existing registration already has the exact target status, paymentStatus, and reference, return idempotently
-      if (
-        existing &&
-        existing.status === status &&
-        existing.paymentStatus === paymentStatusVal &&
-        (!effectiveRef || existing.paymentReference === effectiveRef)
-      ) {
-        return existing;
-      }
-
-      const existingAlreadyConsumesSlot =
-        existing &&
-        (existing.status === RegistrationStatus.APPROVED ||
-          (existing.status === RegistrationStatus.PENDING &&
-            (existing.paymentStatus === PaymentStatus.PAID ||
-              !existing.holdExpiresAt ||
-              new Date(existing.holdExpiresAt) > now)));
-
-      if (
-        tournament.maxPlayers &&
-        approvedCount >= tournament.maxPlayers &&
-        !existingAlreadyConsumesSlot
-      ) {
-        if (isAdmin) {
-          // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
-          if (
-            status === RegistrationStatus.APPROVED ||
-            status === RegistrationStatus.PENDING
-          ) {
-            await tx.tournament.update({
-              where: { id: tournamentId },
-              data: {
-                maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
-              },
-            });
+        if (
+          existing &&
+          existing.status === RegistrationStatus.APPROVED &&
+          existing.paymentStatus === PaymentStatus.PAID
+        ) {
+          // Idempotent retry: if caller retries with the same paymentReference or idempotencyKey, return existing
+          if (effectiveRef && existing.paymentReference === effectiveRef) {
+            return existing;
           }
-        } else {
-          // Player registration
-          if (tournament.enableWaitlist) {
-            status = RegistrationStatus.WAITLISTED;
-          } else {
+          throw new ConflictException(
+            'You are already registered for this tournament',
+          );
+        }
+
+        // 5. Validate Eligibility (Player Type)
+        const effectivePlayerType = playerType || user.role;
+        if (
+          !isAdmin &&
+          tournament.playerTypes &&
+          tournament.playerTypes.length > 0
+        ) {
+          const normalizedAllowed = tournament.playerTypes.map((p: string) =>
+            p.toUpperCase(),
+          );
+          const normalizedType = String(
+            effectivePlayerType || '',
+          ).toUpperCase();
+          const isAllowed =
+            normalizedAllowed.includes('ALL') ||
+            normalizedAllowed.includes(normalizedType) ||
+            (normalizedType === 'PLAYER' &&
+              normalizedAllowed.includes('AMATEUR'));
+          if (!isAllowed) {
             throw new BadRequestException(
-              'Tournament has reached maximum capacity',
+              `This tournament is restricted to ${tournament.playerTypes.join(', ')} players`,
             );
           }
         }
-      }
 
-      const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
-      const previousStatus = existing?.status;
-      const computedStartingDay = this.computeStartingDay(tournament);
-      const holdExpiresAt =
-        status === RegistrationStatus.PENDING &&
-        paymentStatusVal === PaymentStatus.UNPAID
-          ? new Date(Date.now() + HOLD_TTL_MS)
-          : null;
-      const persistedPlayerType = requestedDivision || effectivePlayerType;
-
-      // 8. Create or Update Registration
-      const registration = existing
-        ? await tx.registration.update({
-            where: { id: existing.id },
-            data: {
-              playerType: persistedPlayerType,
-              status,
-              paymentStatus: paymentStatusVal,
-              holdExpiresAt,
-              ...(trimmedPaymentRef ? { paymentReference: trimmedPaymentRef } : {}),
-              ...(trimmedIdemKey ? { idempotencyKey: trimmedIdemKey } : {}),
-            },
-          })
-        : await tx.registration.create({
-            data: {
-              userId,
-              tournamentId,
-              playerType: persistedPlayerType,
-              status,
-              paymentStatus: paymentStatusVal,
-              paymentReference: trimmedPaymentRef,
-              idempotencyKey: trimmedIdemKey,
-              holdExpiresAt,
-              startingDay: computedStartingDay,
-            },
-          });
-
-      // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur),
-      // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
-      if (effectivePlayerType) {
-        const rawDiv = String(effectivePlayerType).trim();
-        let normalizedDiv: string | null = null;
-        if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
-          normalizedDiv = 'Professional';
-        } else if (/^amateurs?$/i.test(rawDiv)) {
-          normalizedDiv = 'Amateur';
-        } else if (/^seniors?$/i.test(rawDiv)) {
-          normalizedDiv = 'Seniors';
-        } else if (/^veterans?$/i.test(rawDiv)) {
-          normalizedDiv = 'Veteran';
-        } else if (/^juniors?$/i.test(rawDiv)) {
-          normalizedDiv = 'Juniors';
-        } else if (/^guests?$/i.test(rawDiv)) {
-          normalizedDiv = 'Guest';
+        // 5.5 Validate Eligibility (Gender)
+        if (
+          tournament.genderRestriction === 'MALE_ONLY' &&
+          user.gender !== 'MALE'
+        ) {
+          throw new BadRequestException(
+            'This tournament is restricted to male players only',
+          );
+        }
+        if (
+          tournament.genderRestriction === 'FEMALE_ONLY' &&
+          user.gender !== 'FEMALE'
+        ) {
+          throw new BadRequestException(
+            'This tournament is restricted to female players only',
+          );
         }
 
-        if (normalizedDiv) {
-          const currentDivs = Array.isArray(tournament.divisions)
-            ? tournament.divisions
-            : [];
-          const hasDiv = currentDivs.some(
-            (d: string) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
+        // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
+        const tournamentDivisions = Array.isArray(tournament.divisions)
+          ? tournament.divisions
+              .map((d: string) => String(d).trim())
+              .filter(Boolean)
+          : [];
+        const isAmateurOnlyTournament =
+          tournamentDivisions.length > 0 &&
+          !tournamentDivisions.some((d: string) =>
+            /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
           );
-            if (!hasDiv) {
-              await tx.tournament.update({
-                where: { id: tournamentId },
-                data: {
-                  divisions: [...currentDivs, normalizedDiv],
-                },
-              });
-            }
+        const isUserPro = Boolean(
+          user.isPro || user.classification === 'PROFESSIONAL',
+        );
+        if (isAmateurOnlyTournament && isUserPro) {
+          throw new BadRequestException(
+            'Professionals are not permitted to register for Amateur-only tournaments.',
+          );
+        }
+        const requestedDivision = String(division || '').trim();
+        if (
+          requestedDivision &&
+          /\bpro\b|professional/i.test(requestedDivision) &&
+          !isUserPro
+        ) {
+          throw new BadRequestException(
+            'Only verified Professionals can register in the Professional division.',
+          );
+        }
+
+        // 6. Validate Eligibility (Handicap)
+        if (tournament.hasHandicapRestriction) {
+          if (user.handicap === null) {
+            throw new BadRequestException(
+              'A handicap index is required to register for this tournament',
+            );
+          }
+          if (
+            tournament.minHandicap !== null &&
+            user.handicap < tournament.minHandicap
+          ) {
+            throw new BadRequestException(
+              `Your handicap (${user.handicap}) is below the minimum required (${tournament.minHandicap})`,
+            );
+          }
+          if (
+            tournament.maxHandicap !== null &&
+            user.handicap > tournament.maxHandicap
+          ) {
+            throw new BadRequestException(
+              `Your handicap (${user.handicap}) exceeds the maximum allowed (${tournament.maxHandicap})`,
+            );
           }
         }
+        // 6.5 Validate Platform Maximum Handicap (WHS universal max = 54.0)
+        const userHandicap = user.handicap ?? 0;
+        const platformMax = 54;
 
-        return {
-          registration,
-          tournament,
-          user,
-          status,
-          previousStatus,
-          paymentStatusVal,
-          wasAlreadyPaid,
-          effectiveRef,
-        };
-      };
-
-      const txResult =
-        typeof this.prisma.$transaction === 'function'
-          ? await this.prisma.$transaction(async (tx: any) => {
-              if (typeof tx.$queryRaw === 'function') {
-                await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
-              }
-              return executeRegistration(tx);
-            })
-          : await executeRegistration(this.prisma);
-
-      // Early idempotent return (already existed with same idempotencyKey or status)
-      if (!txResult || !('registration' in txResult)) {
-        return txResult;
-      }
-
-      const {
-        registration,
-        tournament,
-        user,
-        status,
-        previousStatus,
-        paymentStatusVal,
-        wasAlreadyPaid,
-        effectiveRef,
-      } = txResult;
-
-      if (user?.email && previousStatus !== status) {
-        if (status === RegistrationStatus.APPROVED) {
-          this.jobsService
-            .queueEmail('REGISTRATION_APPROVED', user.email, {
-              tournamentName: tournament.name,
-              organizerName: tournament.club?.name,
-            })
-            .catch((err) => {
-              console.error(
-                'Failed to queue registrationApproved email:',
-                err,
-              );
-            });
-        } else if (status === RegistrationStatus.WAITLISTED) {
-          this.jobsService
-            .queueEmail('WAITLIST_NOTIFICATION', user.email, {
-              tournamentName: tournament.name,
-              organizerName: tournament.club?.name,
-            })
-            .catch((err) => {
-              console.error(
-                'Failed to queue waitlistNotification email:',
-                err,
-              );
-            });
+        if (userHandicap > platformMax) {
+          throw new BadRequestException(
+            `Your handicap ${userHandicap} exceeds the WHS platform maximum (${platformMax}.0). Please update your handicap in your profile.`,
+          );
         }
-      }
 
-      if (
-        paymentStatusVal === PaymentStatus.PAID &&
-        !wasAlreadyPaid &&
-        tournament.clubId
-      ) {
-        await this.creditClubWalletAndNotifyIdempotent({
-          clubId: tournament.clubId,
-          tournamentId: tournament.id,
-          tournamentName: tournament.name,
-          entryFee: tournament.entryFee ? Number(tournament.entryFee) : 0,
-          registrationId: registration.id,
-          paymentReference: effectiveRef,
-          playerName:
-            `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player',
+            // 7. Check Capacity & Waitlist
+            const entryFeeAmount = tournament.entryFee
+              ? Number(tournament.entryFee)
+              : 0;
+            let verifiedPayment = false;
+            if (!isAdmin && entryFeeAmount > 0 && trimmedPaymentRef) {
+              await this.verifyGatewayPaymentReference({
+                paymentReference: trimmedPaymentRef,
+                expectedAmount: entryFeeAmount,
+                currency: tournament.currency || 'NGN',
+                tournamentId,
+                userId,
+              });
+              verifiedPayment = true;
+            }
+
+            const isFreeTournament =
+              tournament.requiresPayment === false || entryFeeAmount <= 0;
+            const paymentStatusVal = isFreeTournament
+              ? isAdmin && requestedPaymentStatus
+                ? (requestedPaymentStatus as PaymentStatus)
+                : PaymentStatus.UNPAID
+              : isAdmin && requestedPaymentStatus
+                ? (requestedPaymentStatus as PaymentStatus)
+                : verifiedPayment
+                  ? PaymentStatus.PAID
+                  : PaymentStatus.UNPAID;
+
+            let status: RegistrationStatus =
+              isAdmin && requestedStatus
+                ? (requestedStatus as RegistrationStatus)
+                : RegistrationStatus.PENDING;
+
+            // Auto-approve if paid or free tournament
+            if (
+              (isFreeTournament || paymentStatusVal === PaymentStatus.PAID) &&
+              status === RegistrationStatus.PENDING
+            ) {
+              status = RegistrationStatus.APPROVED;
+            }
+
+            // If existing registration already has the exact target status, paymentStatus, and reference, return idempotently
+            if (
+              existing &&
+              existing.status === status &&
+              existing.paymentStatus === paymentStatusVal &&
+              (!effectiveRef || existing.paymentReference === effectiveRef)
+            ) {
+              return existing;
+            }
+
+            const existingAlreadyConsumesSlot =
+              existing &&
+              (existing.status === RegistrationStatus.APPROVED ||
+                (existing.status === RegistrationStatus.PENDING &&
+                  (existing.paymentStatus === PaymentStatus.PAID ||
+                    !existing.holdExpiresAt ||
+                    new Date(existing.holdExpiresAt) > now)));
+
+            if (
+              tournament.maxPlayers &&
+              approvedCount >= tournament.maxPlayers &&
+              !existingAlreadyConsumesSlot
+            ) {
+              if (isAdmin) {
+                // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
+                if (
+                  status === RegistrationStatus.APPROVED ||
+                  status === RegistrationStatus.PENDING
+                ) {
+                  await tx.tournament.update({
+                    where: { id: tournamentId },
+                    data: {
+                      maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
+                    },
+                  });
+                }
+              } else {
+                // Player registration
+                if (tournament.enableWaitlist) {
+                  status = RegistrationStatus.WAITLISTED;
+                } else {
+                  throw new BadRequestException(
+                    'Tournament has reached maximum capacity',
+                  );
+                }
+              }
+            }
+
+            const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
+            const previousStatus = existing?.status;
+            const computedStartingDay = this.computeStartingDay(tournament);
+            const holdExpiresAt =
+              status === RegistrationStatus.PENDING &&
+                paymentStatusVal === PaymentStatus.UNPAID
+                ? new Date(Date.now() + HOLD_TTL_MS)
+                : null;
+            const persistedPlayerType = requestedDivision || effectivePlayerType;
+
+            // 8. Create or Update Registration
+            const registration = existing
+              ? await tx.registration.update({
+                where: { id: existing.id },
+                data: {
+                  playerType: persistedPlayerType,
+                  status,
+                  paymentStatus: paymentStatusVal,
+                  holdExpiresAt,
+                  ...(trimmedPaymentRef ? { paymentReference: trimmedPaymentRef } : {}),
+                  ...(trimmedIdemKey ? { idempotencyKey: trimmedIdemKey } : {}),
+                },
+              })
+              : await tx.registration.create({
+                data: {
+                  userId,
+                  tournamentId,
+                  playerType: persistedPlayerType,
+                  status,
+                  paymentStatus: paymentStatusVal,
+                  paymentReference: trimmedPaymentRef,
+                  idempotencyKey: trimmedIdemKey,
+                  holdExpiresAt,
+                  startingDay: computedStartingDay,
+                },
+              });
+
+            // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur),
+            // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
+            if (effectivePlayerType) {
+              const rawDiv = String(effectivePlayerType).trim();
+              let normalizedDiv: string | null = null;
+              if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
+                normalizedDiv = 'Professional';
+              } else if (/^amateurs?$/i.test(rawDiv)) {
+                normalizedDiv = 'Amateur';
+              } else if (/^seniors?$/i.test(rawDiv)) {
+                normalizedDiv = 'Seniors';
+              } else if (/^veterans?$/i.test(rawDiv)) {
+                normalizedDiv = 'Veteran';
+              } else if (/^juniors?$/i.test(rawDiv)) {
+                normalizedDiv = 'Juniors';
+              } else if (/^guests?$/i.test(rawDiv)) {
+                normalizedDiv = 'Guest';
+              }
+
+              if (normalizedDiv) {
+                const currentDivs = Array.isArray(tournament.divisions)
+                  ? tournament.divisions
+                  : [];
+                const hasDiv = currentDivs.some(
+                  (d: string) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
+                );
+                if (!hasDiv) {
+                  await tx.tournament.update({
+                    where: { id: tournamentId },
+                    data: {
+                      divisions: [...currentDivs, normalizedDiv],
+                    },
+                  });
+                }
+              }
+            }
+
+            return {
+              registration,
+              tournament,
+              user,
+              status,
+              previousStatus,
+              paymentStatusVal,
+              wasAlreadyPaid,
+              effectiveRef,
+            };
+          };
+
+          const txResult =
+            typeof this.prisma.$transaction === 'function'
+              ? await this.prisma.$transaction(async (tx: any) => {
+                if (typeof tx.$queryRaw === 'function') {
+                  await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+                }
+                return executeRegistration(tx);
+              })
+              : await executeRegistration(this.prisma);
+
+          // Early idempotent return (already existed with same idempotencyKey or status)
+          if (!txResult || !('registration' in txResult)) {
+            return txResult;
+          }
+
+          const {
+            registration,
+            tournament,
+            user,
+            status,
+            previousStatus,
+            paymentStatusVal,
+            wasAlreadyPaid,
+            effectiveRef,
+          } = txResult;
+
+          if (user?.email && previousStatus !== status) {
+            if (status === RegistrationStatus.APPROVED) {
+              this.jobsService
+                .queueEmail('REGISTRATION_APPROVED', user.email, {
+                  tournamentName: tournament.name,
+                  organizerName: tournament.club?.name,
+                })
+                .catch((err) => {
+                  console.error(
+                    'Failed to queue registrationApproved email:',
+                    err,
+                  );
+                });
+            } else if (status === RegistrationStatus.WAITLISTED) {
+              this.jobsService
+                .queueEmail('WAITLIST_NOTIFICATION', user.email, {
+                  tournamentName: tournament.name,
+                  organizerName: tournament.club?.name,
+                })
+                .catch((err) => {
+                  console.error(
+                    'Failed to queue waitlistNotification email:',
+                    err,
+                  );
+                });
+            }
+          }
+
+          if (
+            paymentStatusVal === PaymentStatus.PAID &&
+            !wasAlreadyPaid &&
+            tournament.clubId
+          ) {
+            await this.creditClubWalletAndNotifyIdempotent({
+              clubId: tournament.clubId,
+              tournamentId: tournament.id,
+              tournamentName: tournament.name,
+              entryFee: tournament.entryFee ? Number(tournament.entryFee) : 0,
+              registrationId: registration.id,
+              paymentReference: effectiveRef,
+              playerName:
+                `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player',
+            });
+          }
+
+          return registration;
         });
-      }
-
-      return registration;
-    });
   }
 
   /**
@@ -852,10 +859,10 @@ export class RegistrationsService {
         let user = rawEmail
           ? await this.prisma.user.findUnique({ where: { email: rawEmail } })
           : await this.prisma.user.findFirst({
-              where: {
-                phone: { equals: rawPhone, mode: 'insensitive' },
-              },
-            });
+            where: {
+              phone: { equals: rawPhone, mode: 'insensitive' },
+            },
+          });
         const isNewUser = !user;
 
         let effectiveEmail = rawEmail;
@@ -891,10 +898,10 @@ export class RegistrationsService {
         const now = Date.now();
         const hasFreshUnexpiredToken = Boolean(
           user &&
-            user.status === 'PENDING' &&
-            user.inviteToken != null &&
-            user.inviteTokenExpires != null &&
-            new Date(user.inviteTokenExpires).getTime() > now + 8 * 60 * 1000,
+          user.status === 'PENDING' &&
+          user.inviteToken != null &&
+          user.inviteTokenExpires != null &&
+          new Date(user.inviteTokenExpires).getTime() > now + 8 * 60 * 1000,
         );
 
         // Reuse the existing token if issued within the last 2 minutes so rapid retries do not invalidate the first email link
@@ -913,13 +920,13 @@ export class RegistrationsService {
             : undefined;
         const normalizedClassification =
           dto.classification &&
-          ['AMATEUR', 'PROFESSIONAL', 'BEGINNER'].includes(
-            dto.classification.trim().toUpperCase(),
-          )
+            ['AMATEUR', 'PROFESSIONAL', 'BEGINNER'].includes(
+              dto.classification.trim().toUpperCase(),
+            )
             ? (dto.classification.trim().toUpperCase() as
-                | 'AMATEUR'
-                | 'PROFESSIONAL'
-                | 'BEGINNER')
+              | 'AMATEUR'
+              | 'PROFESSIONAL'
+              | 'BEGINNER')
             : undefined;
 
         let matchedClubId: string | undefined;
@@ -957,9 +964,9 @@ export class RegistrationsService {
               ...(parsedHandicap !== undefined ? { handicap: parsedHandicap } : {}),
               ...(normalizedClassification
                 ? {
-                    classification: normalizedClassification,
-                    isPro: normalizedClassification === 'PROFESSIONAL',
-                  }
+                  classification: normalizedClassification,
+                  isPro: normalizedClassification === 'PROFESSIONAL',
+                }
                 : {}),
               ...(matchedClubId ? { clubId: matchedClubId } : {}),
             },
@@ -1073,18 +1080,18 @@ export class RegistrationsService {
         const registration = existing
           ? existing
           : await this.prisma.registration.create({
-              data: {
-                userId: user.id,
-                tournamentId,
-                playerType: effectivePlayerType,
-                status: effectiveStatus,
-                paymentStatus: effectivePaymentStatus,
-                ...(dto.paymentReference?.trim()
-                  ? { paymentReference: dto.paymentReference.trim() }
-                  : {}),
-                startingDay: computedStartingDay,
-              },
-            });
+            data: {
+              userId: user.id,
+              tournamentId,
+              playerType: effectivePlayerType,
+              status: effectiveStatus,
+              paymentStatus: effectivePaymentStatus,
+              ...(dto.paymentReference?.trim()
+                ? { paymentReference: dto.paymentReference.trim() }
+                : {}),
+              startingDay: computedStartingDay,
+            },
+          });
 
         // Auto-sync official golf ranking divisions (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur)
         // into tournament.divisions so invited late-entry players rank immediately on the leaderboard dropdown.
@@ -1344,12 +1351,12 @@ export class RegistrationsService {
       } else {
         where.status = query.excludeWaitlist
           ? {
-              notIn: [
-                RegistrationStatus.DISQUALIFIED,
-                RegistrationStatus.WAITLISTED,
-                RegistrationStatus.REJECTED,
-              ],
-            }
+            notIn: [
+              RegistrationStatus.DISQUALIFIED,
+              RegistrationStatus.WAITLISTED,
+              RegistrationStatus.REJECTED,
+            ],
+          }
           : { not: RegistrationStatus.DISQUALIFIED };
       }
     } else if (query.waitlistOnly) {
@@ -1600,9 +1607,9 @@ export class RegistrationsService {
         const tournamentForDay =
           takesSlot(status) && !takesSlot(registration.status)
             ? await this.prisma.tournament.findUnique({
-                where: { id: registration.tournamentId },
-                select: { startDate: true, endDate: true },
-              })
+              where: { id: registration.tournamentId },
+              select: { startDate: true, endDate: true },
+            })
             : null;
         const waitlistStartingDay = tournamentForDay
           ? this.computeStartingDay(tournamentForDay)
@@ -1720,12 +1727,12 @@ export class RegistrationsService {
 
       const isDuplicateInDb = trimmedKey
         ? activePenaltyLogs.some(
-            (log) => (log.after as any)?.idempotencyKey === trimmedKey,
-          )
+          (log) => (log.after as any)?.idempotencyKey === trimmedKey,
+        )
         : activePenaltyLogs.length > 0 &&
-          (activePenaltyLogs[0].after as any)?.delta === delta &&
-          activePenaltyLogs[0].createdAt &&
-          now - new Date(activePenaltyLogs[0].createdAt).getTime() < 15_000;
+        (activePenaltyLogs[0].after as any)?.delta === delta &&
+        activePenaltyLogs[0].createdAt &&
+        now - new Date(activePenaltyLogs[0].createdAt).getTime() < 15_000;
 
       if (isDuplicateInDb) {
         const existingRegistration = await this.prisma.registration.findUnique({
@@ -1966,14 +1973,14 @@ export class RegistrationsService {
         const logRecord = existingLog
           ? existingLog
           : await this.prisma.webhookLog.create({
-              data: {
-                provider: normalizedProvider,
-                eventId: normalizedEventId,
-                type,
-                status: 'PENDING',
-                payload,
-              },
-            });
+            data: {
+              provider: normalizedProvider,
+              eventId: normalizedEventId,
+              type,
+              status: 'PENDING',
+              payload,
+            },
+          });
 
         try {
           const registration = await this.confirmPayment(
