@@ -32,8 +32,47 @@ function saveCheckpoint(lastStoppedQuery = null) {
   fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify(checkpoint, null, 2), 'utf8');
 }
 
-// High-yield African golf clubs & destinations (script automatically resumes from last checkpoint)
+// High-yield African golf clubs & destinations (Nigeria prioritized first; script automatically resumes from last checkpoint)
 const SEARCH_TARGETS = [
+  // --- Nigeria Priority Targets (fetched first) ---
+  { query: 'nigeria', country: 'NG' },
+  { query: 'lagos', country: 'NG' },
+  { query: 'ikoyi', country: 'NG' },
+  { query: 'ikeja golf', country: 'NG' },
+  { query: 'abuja', country: 'NG' },
+  { query: 'tyb', country: 'NG' },
+  { query: 'dolphin golf', country: 'NG' },
+  { query: 'ibom golf', country: 'NG' },
+  { query: 'uyo', country: 'NG' },
+  { query: 'kaduna', country: 'NG' },
+  { query: 'kano', country: 'NG' },
+  { query: 'enugu', country: 'NG' },
+  { query: 'benin club', country: 'NG' },
+  { query: 'calabar', country: 'NG' },
+  { query: 'jos', country: 'NG' },
+  { query: 'rayfield', country: 'NG' },
+  { query: 'lamingo', country: 'NG' },
+  { query: 'ilorin', country: 'NG' },
+  { query: 'abeokuta', country: 'NG' },
+  { query: 'sagamu', country: 'NG' },
+  { query: 'warri', country: 'NG' },
+  { query: 'sapele', country: 'NG' },
+  { query: 'asaba', country: 'NG' },
+  { query: 'owerri', country: 'NG' },
+  { query: 'arsenal golf', country: 'NG' },
+  { query: 'smokin hills', country: 'NG' },
+  { query: 'miccom', country: 'NG' },
+  { query: 'air assault', country: 'NG' },
+  { query: 'python golf', country: 'NG' },
+  { query: 'zaria', country: 'NG' },
+  { query: 'minna', country: 'NG' },
+  { query: 'sokoto', country: 'NG' },
+  { query: 'akure', country: 'NG' },
+  { query: 'ekiti', country: 'NG' },
+  { query: 'bonny island', country: 'NG' },
+  { query: 'eleme', country: 'NG' },
+  { query: 'escravos', country: 'NG' },
+  // --- Previously completed & remaining African targets ---
   { query: 'fancourt', country: 'ZA' },
   { query: 'leopard creek', country: 'ZA' },
   { query: 'pearl valley', country: 'ZA' },
@@ -213,29 +252,58 @@ function normalizeHoleIndexes(rawHoles) {
   });
 }
 
-function inferTeeColor(teeName, usedColors, fallbackIdx) {
+function inferTeeColor(teeName, fallbackIdx = 0) {
   const palette = ['Black', 'Blue', 'White', 'Gold', 'Yellow', 'Red', 'Green'];
   const n = (teeName || '').toLowerCase();
-  let preferred = null;
-  if (n.includes('black') || n.includes('champ')) preferred = 'Black';
-  else if (n.includes('blue')) preferred = 'Blue';
-  else if (n.includes('white')) preferred = 'White';
-  else if (n.includes('gold')) preferred = 'Gold';
-  else if (n.includes('yellow')) preferred = 'Yellow';
-  else if (n.includes('red') || n.includes('lad') || n.includes('fem')) preferred = 'Red';
-  else if (n.includes('green')) preferred = 'Green';
-
-  if (preferred && !usedColors.has(preferred)) {
-    usedColors.add(preferred);
-    return preferred;
-  }
-  for (const c of palette) {
-    if (!usedColors.has(c)) {
-      usedColors.add(c);
-      return c;
-    }
-  }
+  if (n.includes('black')) return 'Black';
+  if (n.includes('blue')) return 'Blue';
+  if (n.includes('white')) return 'White';
+  if (n.includes('gold')) return 'Gold';
+  if (n.includes('yellow')) return 'Yellow';
+  if (n.includes('red')) return 'Red';
+  if (n.includes('green')) return 'Green';
+  if (n.includes('silver') || n.includes('grey') || n.includes('gray')) return 'Silver';
+  if (n.includes('orange')) return 'Orange';
+  if (n.includes('purple')) return 'Purple';
+  if (n.includes('champ') || n.includes('pro') || n.includes('tips')) return 'Black';
+  if (n.includes('lad') || n.includes('fem')) return 'Red';
   return palette[fallbackIdx % palette.length];
+}
+
+function assignTeeDivisions(tees) {
+  const byGender = new Map();
+  for (const t of tees) {
+    const g = t.gender || 'Men';
+    if (!byGender.has(g)) byGender.set(g, []);
+    byGender.get(g).push(t);
+  }
+  for (const [gender, group] of byGender.entries()) {
+    const sorted = [...group].sort(
+      (a, b) =>
+        (Number(b.yardage) || 0) - (Number(a.yardage) || 0) ||
+        (Number(b.rating) || 0) - (Number(a.rating) || 0) ||
+        (Number(b.slope) || 0) - (Number(a.slope) || 0),
+    );
+    sorted.forEach((t, idx) => {
+      const name = String(t.name || '');
+      if (/junior|acad|youth|beginner/i.test(name)) {
+        t.division = 'JUNIOR';
+      } else if (/senior|vet|forward/i.test(name)) {
+        t.division = 'SENIOR';
+      } else if (/champ|pro\b|tour|tips/i.test(name)) {
+        t.division = 'PRO';
+      } else if (idx === 0 && (sorted.length >= 2 || gender === 'Men')) {
+        t.division = 'PRO';
+      } else if (sorted.length >= 3 && idx === sorted.length - 1) {
+        t.division = 'SENIOR';
+      } else if (sorted.length === 2 && gender === 'Men' && /red/i.test(`${name} ${t.color || ''}`)) {
+        t.division = 'SENIOR';
+      } else {
+        t.division = 'AMATEUR';
+      }
+    });
+  }
+  return tees;
 }
 
 async function apiFetch(endpoint) {
@@ -285,17 +353,27 @@ for (const target of remainingTargets) {
     if (teesCount === 0) return false;
     const candCountry = (c.location?.country || '').toLowerCase();
     // Skip explicit non-African matches
-    if (['united states', 'united kingdom', 'canada', 'australia', 'spain', 'france', 'germany', 'italy', 'portugal', 'ireland', 'scotland', 'japan'].includes(candCountry)) {
+    if (['united states', 'united kingdom', 'canada', 'australia', 'spain', 'france', 'germany', 'italy', 'portugal', 'ireland', 'scotland', 'japan', 'mexico', 'brazil'].includes(candCountry)) {
       return false;
+    }
+    // For Nigeria targets, ensure candidate is actually in Nigeria (or within NG coordinates if country is blank/unknown)
+    if (target.country === 'NG') {
+      const isNgCountry = candCountry === 'nigeria' || candCountry === 'ng';
+      const lat = typeof c.location?.latitude === 'number' ? c.location.latitude : null;
+      const lon = typeof c.location?.longitude === 'number' ? c.location.longitude : null;
+      const inNgBox = lat !== null && lon !== null && lat >= 4.0 && lat <= 14.2 && lon >= 2.5 && lon <= 15.0;
+      if (candCountry && candCountry !== 'unknown' && !isNgCountry) return false;
+      if ((!candCountry || candCountry === 'unknown') && lat !== null && lon !== null && !inNgBox) return false;
     }
     const name = (c.club_name || c.course_name || '').trim();
     if (!name || existingNamesLower.has(name.toLowerCase())) return false;
     return true;
   });
 
-  // Take up to 2 best matches per target query so we cover many countries within quota
+  // For Nigeria targets take all matching Nigerian courses; for other targets take up to 2 best matches
   let queryHitLimit = false;
-  for (const cand of candidates.slice(0, 2)) {
+  const batch = target.country === 'NG' ? candidates : candidates.slice(0, 2);
+  for (const cand of batch) {
     fetchedApiIds.add(cand.id);
     const detailRes = await apiFetch(`/v1/courses/${cand.id}`);
     apiCalls++;
@@ -326,8 +404,20 @@ for (const target of remainingTargets) {
 
     if (existingNamesLower.has(courseName.toLowerCase())) continue;
 
+    // Verify country on full detail payload (search results sometimes omit country/coords)
+    const detailCountry = (detail.location?.country || '').toLowerCase();
+    const detailLat = typeof detail.location?.latitude === 'number' ? detail.location.latitude : null;
+    const detailLon = typeof detail.location?.longitude === 'number' ? detail.location.longitude : null;
+    if (target.country === 'NG') {
+      const isNg = detailCountry === 'nigeria' || detailCountry === 'ng';
+      const inNgBox = detailLat !== null && detailLon !== null && detailLat >= 4.0 && detailLat <= 14.2 && detailLon >= 2.5 && detailLon <= 15.0;
+      if (!isNg && !inNgBox) {
+        console.log(`  [SKIP non-NG] ${courseName} (${detail.location?.country || 'unknown'}, ${detailLat}, ${detailLon})`);
+        continue;
+      }
+    }
+
     const iso2 = resolveIso2(detail.location?.country, target.country);
-    const usedColors = new Set();
     const seenTeeNames = new Set();
     const teeBoxesData = [];
     allTees.forEach((t, idx) => {
@@ -337,13 +427,15 @@ for (const target of remainingTargets) {
       seenTeeNames.add(label.toLowerCase());
       teeBoxesData.push({
         name: label,
-        color: inferTeeColor(label, usedColors, idx),
+        color: inferTeeColor(label, idx),
         gender: t._gender === 'Female' ? 'Women' : 'Men',
+        division: 'AMATEUR',
         yardage: Math.round(Number(t.total_yards || 0)),
         rating: t.course_rating != null ? Number(t.course_rating) : null,
         slope: t.slope_rating != null ? Math.round(Number(t.slope_rating)) : null,
       });
     });
+    assignTeeDivisions(teeBoxesData);
 
     const holesData = normalizeHoleIndexes(primaryTee.holes);
     const lat = typeof detail.location?.latitude === 'number' ? detail.location.latitude : null;
@@ -385,9 +477,9 @@ for (const target of remainingTargets) {
   }
 }
 
-// Now gather ALL verified GolfCourseAPI courses (existing 5 + newly created)
+// Now gather ALL verified courses (those with real tee boxes & holes)
 const verifiedCourses = await prisma.course.findMany({
-  where: { courseRating: { not: null }, teeBoxes: { some: {} } },
+  where: { teeBoxes: { some: {} }, holes: { some: {} } },
   include: { holes: { orderBy: { number: 'asc' } } },
   orderBy: { name: 'asc' },
 });
