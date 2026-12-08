@@ -118,6 +118,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     handicapProfile,
     isRegisteringTournament,
     submitTournamentRegistration,
+    pendingCheckoutReceipt,
+    setPendingCheckoutReceipt,
     switchScreen,
     showToast,
   } = ctx;
@@ -130,6 +132,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     reference: string;
     status: string;
     paidAt: string;
+    isFree?: boolean;
+    division?: string;
   } | null>(null);
   const [failureInfo, setFailureInfo] = useState<{
     title: string;
@@ -159,8 +163,21 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Reset checkout step & generate a fresh idempotency key when entering checkout for a tournament
+  // (or jump directly to the unified "You're In!" ticket when coming from a free tournament registration)
   useEffect(() => {
     if (targetScreen === "checkout-summary") {
+      if (pendingCheckoutReceipt) {
+        setConfirmedReceipt({
+          reference: pendingCheckoutReceipt.reference,
+          status: pendingCheckoutReceipt.status,
+          paidAt: pendingCheckoutReceipt.paidAt,
+          isFree: pendingCheckoutReceipt.isFree,
+          division: pendingCheckoutReceipt.division,
+        });
+        setCheckoutStep("success");
+        setPendingCheckoutReceipt?.(null);
+        return;
+      }
       setCheckoutStep("review");
       setSelectedMethodId(null);
       setDetailTab("transfer");
@@ -173,7 +190,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
           : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       );
     }
-  }, [targetScreen, (selectedTournamentInfo as any)?.id]);
+  }, [targetScreen, (selectedTournamentInfo as any)?.id, pendingCheckoutReceipt]);
 
   // Always scroll to top when entering checkout or switching checkout views
   useEffect(() => {
@@ -272,9 +289,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const currency = (activeTournament as any).currency || "NGN";
   const rawEntryFee = Number(
     (activeTournament as any).rawFee ??
-      (activeTournament as any).feeAmount ??
-      Number(String((activeTournament as any).fee || "0").replace(/[^0-9.]/g, "")) ??
-      0
+    (activeTournament as any).feeAmount ??
+    Number(String((activeTournament as any).fee || "0").replace(/[^0-9.]/g, "")) ??
+    0
   );
   const entryFee = isNaN(rawEntryFee) || rawEntryFee < 0 ? 0 : rawEntryFee;
   const serviceCharge = entryFee > 0 ? Math.round(entryFee * 0.03) : 0;
@@ -284,7 +301,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
 
   const badgeLabel =
     (activeTournament as any).statusBadgeText &&
-    String((activeTournament as any).statusBadgeText).toUpperCase().includes("WAITLIST")
+      String((activeTournament as any).statusBadgeText).toUpperCase().includes("WAITLIST")
       ? "WAITLIST"
       : "JOINABLE";
 
@@ -418,6 +435,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
 
   const handleDownloadReceipt = () => {
     const refCode = confirmedReceipt?.reference || "OCO-ENTRY";
+    const isFree = Boolean(confirmedReceipt?.isFree) || entryFee <= 0;
     const text = [
       "OpenClubOS — Tournament Entry Receipt",
       "=====================================",
@@ -426,9 +444,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       `Date:        ${dateDisplay}`,
       `Venue:       ${venueDisplay}`,
       `Player:      ${playerName} (${playerEmail})`,
-      `Division:    ${activeDivision}`,
-      `Amount Paid: ${formattedTotal}`,
-      `Paid With:   ${paidWithDisplay}`,
+      `Division:    ${confirmedReceipt?.division || activeDivision}`,
+      `Amount Paid: ${isFree ? "Free Entry" : formattedTotal}`,
+      `Entry Type:  ${isFree ? "Free Registration" : paidWithDisplay}`,
       `Timestamp:   ${confirmedReceipt?.paidAt || ""}`,
     ].join("\n");
     try {
@@ -493,11 +511,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         key={method.id}
         type="button"
         onClick={() => setSelectedMethodId(method.id)}
-        className={`w-full text-left flex items-center gap-3.5 bg-[#fffdf7] rounded-[18px] border-2 p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.99] ${
-          isSelected
+        className={`w-full text-left flex items-center gap-3.5 bg-[#fffdf7] rounded-[18px] border-2 p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.99] ${isSelected
             ? "border-[#0f3d2e] shadow-md shadow-[#0f3d2e]/10"
             : "border-transparent hover:border-[#0f3d2e]/15"
-        }`}
+          }`}
       >
         {method.group === "gateway" && method.logoSrc ? (
           <div className="w-12 h-12 rounded-xl bg-white border border-[#0f3d2e]/10 p-2 flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
@@ -534,11 +551,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         </div>
 
         <div
-          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
-            isSelected
+          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${isSelected
               ? "bg-[#0f3d2e] border-2 border-[#0f3d2e]"
               : "border-2 border-[#0f3d2e]/25 bg-transparent"
-          }`}
+            }`}
         >
           {isSelected && <Check className="w-3 h-3 text-[#c9f26b] stroke-[3]" />}
         </div>
@@ -555,28 +571,28 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
           checkoutStep !== "success" &&
           checkoutStep !== "failed" && (
             <header className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => {
-                if (checkoutStep === "details") {
-                  setCheckoutStep("method");
-                } else if (checkoutStep === "method") {
-                  setCheckoutStep("review");
-                } else {
-                  switchScreen("tournament-details");
-                }
-              }}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
-              aria-label="Go back"
-            >
-              <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-            </button>
-            <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
-              {checkoutStep === "details" ? "SECURE CHECKOUT" : "CHECKOUT"}
-            </span>
-            <div className="w-10 shrink-0" />
-          </header>
-        )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (checkoutStep === "details") {
+                    setCheckoutStep("method");
+                  } else if (checkoutStep === "method") {
+                    setCheckoutStep("review");
+                  } else {
+                    switchScreen("tournament-details");
+                  }
+                }}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                aria-label="Go back"
+              >
+                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+              </button>
+              <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                {checkoutStep === "details" ? "SECURE CHECKOUT" : "CHECKOUT"}
+              </span>
+              <div className="w-10 shrink-0" />
+            </header>
+          )}
 
         {checkoutStep === "review" ? (
           <>
@@ -885,11 +901,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                       key={id}
                       type="button"
                       onClick={() => setDetailTab(id)}
-                      className={`rounded-2xl border-2 bg-[#fffdf7] py-3.5 px-2 flex flex-col items-center gap-2 transition-all cursor-pointer ${
-                        active
+                      className={`rounded-2xl border-2 bg-[#fffdf7] py-3.5 px-2 flex flex-col items-center gap-2 transition-all cursor-pointer ${active
                           ? "border-[#0f3d2e] text-[#0f3d2e] shadow-sm"
                           : "border-transparent text-[#0f3d2e]/55 hover:border-[#0f3d2e]/15"
-                      }`}
+                        }`}
                     >
                       <Icon className="w-5 h-5 stroke-[2.1]" />
                       <span className="text-[12.5px] font-bold">{label}</span>
@@ -1129,9 +1144,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                   return (
                     <div
                       key={stage}
-                      className={`flex items-center gap-3.5 transition-colors ${
-                        !isDone && !isCurrent ? "text-[#0f3d2e]/40" : "text-[#0f3d2e]"
-                      }`}
+                      className={`flex items-center gap-3.5 transition-colors ${!isDone && !isCurrent ? "text-[#0f3d2e]/40" : "text-[#0f3d2e]"
+                        }`}
                     >
                       {isDone ? (
                         <span className="w-7 h-7 rounded-full bg-[#c9f26b] text-[#0f3d2e] grid place-items-center shrink-0">
@@ -1290,6 +1304,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
           </div>
         ) : (() => {
           const isWaitlistSuccess = confirmedReceipt?.status === "WAITLISTED";
+          const isFreeSuccess = Boolean(confirmedReceipt?.isFree) || entryFee <= 0;
+          const displayDivision = confirmedReceipt?.division || activeDivision;
           return (
             /* Success / Waitlist Ticket Receipt Screen */
             <div className="pt-4 pb-4">
@@ -1315,7 +1331,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <p className="text-[14px] text-[#0f3d2e]/60 mt-2 max-w-[300px] mx-auto leading-relaxed">
                   {isWaitlistSuccess
                     ? "We've saved your place in line. You'll be notified immediately if a spot opens up."
-                    : "Payment successful. Your spot in the tournament is confirmed."}
+                    : isFreeSuccess
+                      ? "Registration successful. Your spot in the tournament is confirmed."
+                      : "Payment successful. Your spot in the tournament is confirmed."}
                 </p>
                 {isWaitlistSuccess ? (
                   <div className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 text-[12.5px] font-semibold text-[#1f6b4f]">
@@ -1327,7 +1345,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                     className="font-serif text-[34px] font-bold text-[#0f3d2e] mt-4 leading-none tabular-nums"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
-                    {formattedTotal}
+                    {isFreeSuccess ? "Free Entry" : formattedTotal}
                   </div>
                 )}
               </section>
@@ -1336,11 +1354,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               <section className="mt-7 bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/8 shadow-md shadow-[#0f3d2e]/5 overflow-hidden">
                 <div className="p-5 bg-gradient-to-br from-[#0f3d2e] via-[#0d4a36] to-[#06241a] text-white">
                   <span
-                    className={`inline-block text-[10px] font-bold tracking-[0.14em] uppercase px-2.5 py-1 rounded-md ${
-                      isWaitlistSuccess
+                    className={`inline-block text-[10px] font-bold tracking-[0.14em] uppercase px-2.5 py-1 rounded-md ${isWaitlistSuccess
                         ? "bg-[#c9f26b] text-[#0f3d2e]"
                         : "bg-white text-[#0f3d2e]"
-                    }`}
+                      }`}
                   >
                     {isWaitlistSuccess ? "WAITLISTED" : "REGISTERED"}
                   </span>
@@ -1377,14 +1394,22 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2.5">
                       <dt className="text-[#0f3d2e]/60">Division</dt>
-                      <dd className="font-semibold text-[#0f3d2e]">{activeDivision}</dd>
+                      <dd className="font-semibold text-[#0f3d2e]">{displayDivision}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2.5">
                       <dt className="text-[#0f3d2e]/60">
-                        {isWaitlistSuccess ? "Queue status" : "Paid with"}
+                        {isWaitlistSuccess
+                          ? "Queue status"
+                          : isFreeSuccess
+                            ? "Entry type"
+                            : "Paid with"}
                       </dt>
                       <dd className="font-semibold text-[#0f3d2e] truncate text-right">
-                        {isWaitlistSuccess ? "Priority Waitlist" : paidWithDisplay}
+                        {isWaitlistSuccess
+                          ? "Priority Waitlist"
+                          : isFreeSuccess
+                            ? "Free Registration"
+                            : paidWithDisplay}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2.5">
@@ -1403,7 +1428,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <span className="truncate">
                   {isWaitlistSuccess
                     ? `Updates will be sent to ${playerEmail}`
-                    : `A receipt has been sent to ${playerEmail}`}
+                    : isFreeSuccess
+                      ? `A confirmation has been sent to ${playerEmail}`
+                      : `A receipt has been sent to ${playerEmail}`}
                 </span>
               </p>
 
@@ -1447,77 +1474,74 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       {checkoutStep !== "confirming" &&
         checkoutStep !== "success" &&
         checkoutStep !== "failed" && (
-        <div className="shrink-0 px-4 pb-5 pt-4 bg-gradient-to-t from-[#f5f1e6] via-[#f5f1e6]/95 to-transparent">
-          {checkoutStep === "review" ? (
-            <button
-              type="button"
-              disabled={!agreed}
-              onClick={() => {
-                if (!agreed) return;
-                setCheckoutStep("method");
-              }}
-              className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${
-                agreed
-                  ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
-                  : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
-              }`}
-            >
-              <span>Proceed to payment</span>
-              <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
-            </button>
-          ) : checkoutStep === "method" ? (
-            <div>
-              <p className="text-center text-[12.5px] text-[#0f3d2e]/60 mb-2">
-                {selectedMethod
-                  ? `Ready to pay with ${selectedMethod.name}`
-                  : "Select a payment method to continue"}
-              </p>
+          <div className="shrink-0 px-4 pb-5 pt-4 bg-gradient-to-t from-[#f5f1e6] via-[#f5f1e6]/95 to-transparent">
+            {checkoutStep === "review" ? (
               <button
                 type="button"
-                disabled={!selectedMethod}
+                disabled={!agreed}
                 onClick={() => {
-                  if (!selectedMethod) return;
-                  if (selectedMethod.id === "card") {
-                    setDetailTab("card");
-                  } else {
-                    setDetailTab("transfer");
-                  }
-                  setTransferSecondsLeft(29 * 60 + 41);
-                  setCheckoutStep("details");
+                  if (!agreed) return;
+                  setCheckoutStep("method");
                 }}
-                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${
-                  selectedMethod
+                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${agreed
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
                     : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
-                }`}
+                  }`}
               >
-                <span>Pay {formattedTotal}</span>
+                <span>Proceed to payment</span>
                 <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
               </button>
-            </div>
-          ) : (
-            <div>
-              <button
-                type="button"
-                disabled={!isStep3CtaEnabled}
-                onClick={() => void handleCompletePayment()}
-                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${
-                  isStep3CtaEnabled
-                    ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
-                    : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
-                }`}
-              >
-                <Lock className="w-4 h-4 text-[#c9f26b] shrink-0" />
-                <span>{step3CtaLabel}</span>
-              </button>
-              <p className="mt-2.5 text-[11.5px] text-[#0f3d2e]/55 flex items-center justify-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
-                <span>Secured by {activeProvider.name} · 256-bit encryption</span>
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+            ) : checkoutStep === "method" ? (
+              <div>
+                <p className="text-center text-[12.5px] text-[#0f3d2e]/60 mb-2">
+                  {selectedMethod
+                    ? `Ready to pay with ${selectedMethod.name}`
+                    : "Select a payment method to continue"}
+                </p>
+                <button
+                  type="button"
+                  disabled={!selectedMethod}
+                  onClick={() => {
+                    if (!selectedMethod) return;
+                    if (selectedMethod.id === "card") {
+                      setDetailTab("card");
+                    } else {
+                      setDetailTab("transfer");
+                    }
+                    setTransferSecondsLeft(29 * 60 + 41);
+                    setCheckoutStep("details");
+                  }}
+                  className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${selectedMethod
+                      ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
+                      : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
+                    }`}
+                >
+                  <span>Pay {formattedTotal}</span>
+                  <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
+                </button>
+              </div>
+            ) : (
+              <div>
+                <button
+                  type="button"
+                  disabled={!isStep3CtaEnabled}
+                  onClick={() => void handleCompletePayment()}
+                  className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${isStep3CtaEnabled
+                      ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
+                      : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
+                    }`}
+                >
+                  <Lock className="w-4 h-4 text-[#c9f26b] shrink-0" />
+                  <span>{step3CtaLabel}</span>
+                </button>
+                <p className="mt-2.5 text-[11.5px] text-[#0f3d2e]/55 flex items-center justify-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                  <span>Secured by {activeProvider.name} · 256-bit encryption</span>
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Bottom Sheet: Edit Division */}
       {showEditDivisionSheet && (
@@ -1558,11 +1582,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                       setSelectedDivisionOverride(div);
                       setShowEditDivisionSheet(false);
                     }}
-                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between text-[14.5px] font-semibold transition-all cursor-pointer ${
-                      isSelected
+                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between text-[14.5px] font-semibold transition-all cursor-pointer ${isSelected
                         ? "bg-[#f5f1e6] border-[#0f3d2e] text-[#0f3d2e]"
                         : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60"
-                    }`}
+                      }`}
                   >
                     <span>{div}</span>
                     {isSelected && (

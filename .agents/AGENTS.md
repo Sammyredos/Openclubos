@@ -1,7 +1,7 @@
 # OpenClubOS Development & Agent Rules
 
 ## 1. Typography & Formatting Standards
-- **Font Family**: `Inter` (`@fontsource-variable/inter`, `font-family: var(--font-inter), 'Inter Variable', 'Inter', sans-serif`) across the entire web app from beginning to end, loaded at weights **400, 500, and 600** (the "OC" initials tile in the Notifications panel uses `600` Semibold so the web app uses only 400, 500, and 600). Body must use `antialiased`.
+- **Font Family**: `DM Sans` (self-hosted offline via `@fontsource-variable/dm-sans` at weights **400, 500, 600, and 700**, with `@fontsource-variable/inter` as fallback: `font-family: 'DM Sans Variable', 'DM Sans', var(--font-dm-sans), 'Inter Variable', 'Inter', sans-serif`) across the entire web app from beginning to end. Body must use `antialiased`.
 - **Font Weights**:
   - `400` (`font-normal`, Regular): Body text, descriptions, inactive sidebar links, emails, table sub-lines, inputs.
   - `500` (`font-medium`, Medium): Buttons, active sidebar link, small uppercase labels, player names in tables, tab counts.

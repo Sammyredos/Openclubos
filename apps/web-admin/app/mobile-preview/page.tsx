@@ -704,6 +704,14 @@ export default function MobilePreviewPage() {
     if (tIdx >= 0) {
       setSelectedTournamentIndex(tIdx);
     }
+    if (tournament?.id && typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem("openclub_mobile_active_tournament_id", String(tournament.id));
+        const url = new URL(window.location.href);
+        url.searchParams.set("tournamentId", String(tournament.id));
+        window.history.replaceState({}, "", url.toString());
+      } catch { }
+    }
 
     const cleanFee = tournament.fee === "Registration Closed" && tournament.feeAmount
       ? `₦${Number(tournament.feeAmount).toLocaleString()}`
@@ -1190,6 +1198,27 @@ export default function MobilePreviewPage() {
   const [selectedTournamentIndex, setSelectedTournamentIndex] = useState(0);
   const [isLoadingTournaments, setIsLoadingTournaments] = useState(true);
   const activeTournament: RealTournament | null = liveTournaments[selectedTournamentIndex] || liveTournaments[0] || null;
+  const restoredTournamentIdRef = useRef<string | null>(null);
+
+  // Restore the exact tournament the user was viewing when the browser reloads
+  useEffect(() => {
+    if (typeof window === "undefined" || liveTournaments.length === 0) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const savedId =
+        params.get("tournamentId") ||
+        sessionStorage.getItem("openclub_mobile_active_tournament_id");
+      if (!savedId || restoredTournamentIdRef.current === savedId) return;
+      const idx = liveTournaments.findIndex((t) => String(t.id) === String(savedId));
+      if (idx >= 0) {
+        restoredTournamentIdRef.current = savedId;
+        setSelectedTournamentIndex(idx);
+        if (activeScreen === "tournament-details" && !selectedTournamentInfo) {
+          openTournamentDetails(liveTournaments[idx]);
+        }
+      }
+    } catch { }
+  }, [liveTournaments, activeScreen, selectedTournamentInfo]);
 
   // --- Recent Golfing Rounds State ---
   const [recentRounds, setRecentRounds] = useState<{
@@ -6518,19 +6547,13 @@ export default function MobilePreviewPage() {
     };
   } | null>(null);
 
-  const [registrationConfirmedModal, setRegistrationConfirmedModal] = useState<{
-    tournamentName: string;
-    statusLabel: string;
-    heading: string;
-    subtitle: string;
-    dates: string;
-    course: string;
-    division: string;
-    entryFee: string;
-    paymentBadge: string;
-    teeTimeLabel: string;
-    regCode: string;
-    tournament: any;
+  const [pendingCheckoutReceipt, setPendingCheckoutReceipt] = useState<{
+    tournamentId?: string;
+    reference: string;
+    status: string;
+    paidAt: string;
+    isFree?: boolean;
+    division?: string;
   } | null>(null);
 
   const openEligibilityModal = (
@@ -7068,10 +7091,12 @@ export default function MobilePreviewPage() {
       if (!res.ok) {
         const rawMsg = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
         setPaymentSheetTournament(null);
-        openEligibilityModal(t, {
-          buttonLabel: "Registration blocked",
-          reason: rawMsg || "Unable to complete tournament registration.",
-        });
+        if (!options?.skipConfirmModal) {
+          openEligibilityModal(t, {
+            buttonLabel: "Registration blocked",
+            reason: rawMsg || "Unable to complete tournament registration.",
+          });
+        }
         return { ok: false, errorMessage: rawMsg || "Unable to complete tournament registration." };
       }
 
@@ -7148,32 +7173,22 @@ export default function MobilePreviewPage() {
       }
 
       if (!options?.skipConfirmModal) {
-        setRegistrationConfirmedModal({
-          tournamentName: t.name || "Tournament",
-          statusLabel: isWaitlisted
-            ? "Waitlisted"
-            : isPendingPayment
-              ? "Pending Payment"
-              : "Approved",
-          heading: isWaitlisted
-            ? "You're on the waitlist!"
-            : isPendingPayment
-              ? "Spot Reserved!"
-              : "You're in!",
-          subtitle: isWaitlisted
-            ? "You've been added to the waitlist. We'll notify you if a spot opens."
-            : isPendingPayment
-              ? "Your spot is held for 15 minutes while payment verification completes."
-              : "Registration Approved. See you on the Tee.",
-          dates: t.dateFull || t.date || formatDateRange(t.startDate, t.endDate) || "Upcoming",
-          course: t.courseName || t.club || t.venue || "Golf Club",
-          division: `${genderLabel} · ${hcpDisplay}`,
-          entryFee: feeNum > 0 ? (t.fee || formatTournamentFee(feeNum, t.currency)) : "Free",
-          paymentBadge: feeNum <= 0 ? "FREE" : isPaid ? "PAID" : "PENDING",
-          teeTimeLabel: "PENDING",
-          regCode,
-          tournament: t,
+        const paidAt = new Date().toLocaleString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
         });
+        setPendingCheckoutReceipt({
+          tournamentId: t.id,
+          reference: regCode,
+          status: regStatusUpper,
+          paidAt,
+          isFree: feeNum <= 0,
+          division: options?.division || `${genderLabel} · ${hcpDisplay}`,
+        });
+        switchScreen("checkout-summary");
       }
       return { ok: true, data, regCode, status: regStatusUpper };
     } catch {
@@ -7209,9 +7224,9 @@ export default function MobilePreviewPage() {
 
     const fee = Number(
       t.rawFee ??
-        t.feeAmount ??
-        Number(String(t.fee || "0").replace(/[^0-9.]/g, "")) ??
-        0
+      t.feeAmount ??
+      Number(String(t.fee || "0").replace(/[^0-9.]/g, "")) ??
+      0
     );
     if (!isNaN(fee) && fee > 0) {
       switchScreen("checkout-summary");
@@ -7363,13 +7378,13 @@ export default function MobilePreviewPage() {
                   prev[tournamentId]
                     ? prev
                     : {
-                        ...prev,
-                        [tournamentId]: {
-                          id: myEntry.id,
-                          status: String(myEntry.status || "APPROVED").toUpperCase(),
-                          regCode: formatRegistrationCode(myEntry.id, activeTournament?.startDate),
-                        },
-                      }
+                      ...prev,
+                      [tournamentId]: {
+                        id: myEntry.id,
+                        status: String(myEntry.status || "APPROVED").toUpperCase(),
+                        regCode: formatRegistrationCode(myEntry.id, activeTournament?.startDate),
+                      },
+                    }
                 );
               }
             }
@@ -8832,8 +8847,8 @@ export default function MobilePreviewPage() {
       setPaymentSheetTournament,
       eligibilityModal,
       setEligibilityModal,
-      registrationConfirmedModal,
-      setRegistrationConfirmedModal,
+      pendingCheckoutReceipt,
+      setPendingCheckoutReceipt,
       openEligibilityModal,
       getTournamentEligibility,
       submitTournamentRegistration,

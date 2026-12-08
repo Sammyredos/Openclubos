@@ -361,7 +361,8 @@ export class RegistrationsService {
             normalizedAllowed.includes('ALL') ||
             normalizedAllowed.includes(normalizedType) ||
             (normalizedType === 'PLAYER' &&
-              normalizedAllowed.includes('AMATEUR'));
+              (normalizedAllowed.includes('MEMBER') ||
+                normalizedAllowed.includes('AMATEUR')));
           if (!isAllowed) {
             throw new BadRequestException(
               `This tournament is restricted to ${tournament.playerTypes.join(', ')} players`,
@@ -390,8 +391,8 @@ export class RegistrationsService {
         // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
         const tournamentDivisions = Array.isArray(tournament.divisions)
           ? tournament.divisions
-              .map((d: string) => String(d).trim())
-              .filter(Boolean)
+            .map((d: string) => String(d).trim())
+            .filter(Boolean)
           : [];
         const isAmateurOnlyTournament =
           tournamentDivisions.length > 0 &&
@@ -451,254 +452,254 @@ export class RegistrationsService {
           );
         }
 
-            // 7. Check Capacity & Waitlist
-            const entryFeeAmount = tournament.entryFee
-              ? Number(tournament.entryFee)
-              : 0;
-            let verifiedPayment = false;
-            if (!isAdmin && entryFeeAmount > 0 && trimmedPaymentRef) {
-              await this.verifyGatewayPaymentReference({
-                paymentReference: trimmedPaymentRef,
-                expectedAmount: entryFeeAmount,
-                currency: tournament.currency || 'NGN',
-                tournamentId,
-                userId,
-              });
-              verifiedPayment = true;
-            }
+        // 7. Check Capacity & Waitlist
+        const entryFeeAmount = tournament.entryFee
+          ? Number(tournament.entryFee)
+          : 0;
+        let verifiedPayment = false;
+        if (!isAdmin && entryFeeAmount > 0 && trimmedPaymentRef) {
+          await this.verifyGatewayPaymentReference({
+            paymentReference: trimmedPaymentRef,
+            expectedAmount: entryFeeAmount,
+            currency: tournament.currency || 'NGN',
+            tournamentId,
+            userId,
+          });
+          verifiedPayment = true;
+        }
 
-            const isFreeTournament =
-              tournament.requiresPayment === false || entryFeeAmount <= 0;
-            const paymentStatusVal = isFreeTournament
-              ? isAdmin && requestedPaymentStatus
-                ? (requestedPaymentStatus as PaymentStatus)
-                : PaymentStatus.UNPAID
-              : isAdmin && requestedPaymentStatus
-                ? (requestedPaymentStatus as PaymentStatus)
-                : verifiedPayment
-                  ? PaymentStatus.PAID
-                  : PaymentStatus.UNPAID;
+        const isFreeTournament =
+          tournament.requiresPayment === false || entryFeeAmount <= 0;
+        const paymentStatusVal = isFreeTournament
+          ? isAdmin && requestedPaymentStatus
+            ? (requestedPaymentStatus as PaymentStatus)
+            : PaymentStatus.UNPAID
+          : isAdmin && requestedPaymentStatus
+            ? (requestedPaymentStatus as PaymentStatus)
+            : verifiedPayment
+              ? PaymentStatus.PAID
+              : PaymentStatus.UNPAID;
 
-            let status: RegistrationStatus =
-              isAdmin && requestedStatus
-                ? (requestedStatus as RegistrationStatus)
-                : RegistrationStatus.PENDING;
+        let status: RegistrationStatus =
+          isAdmin && requestedStatus
+            ? (requestedStatus as RegistrationStatus)
+            : RegistrationStatus.PENDING;
 
-            // Auto-approve if paid or free tournament
+        // Auto-approve if paid or free tournament
+        if (
+          (isFreeTournament || paymentStatusVal === PaymentStatus.PAID) &&
+          status === RegistrationStatus.PENDING
+        ) {
+          status = RegistrationStatus.APPROVED;
+        }
+
+        // If existing registration already has the exact target status, paymentStatus, and reference, return idempotently
+        if (
+          existing &&
+          existing.status === status &&
+          existing.paymentStatus === paymentStatusVal &&
+          (!effectiveRef || existing.paymentReference === effectiveRef)
+        ) {
+          return existing;
+        }
+
+        const existingAlreadyConsumesSlot =
+          existing &&
+          (existing.status === RegistrationStatus.APPROVED ||
+            (existing.status === RegistrationStatus.PENDING &&
+              (existing.paymentStatus === PaymentStatus.PAID ||
+                !existing.holdExpiresAt ||
+                new Date(existing.holdExpiresAt) > now)));
+
+        if (
+          tournament.maxPlayers &&
+          approvedCount >= tournament.maxPlayers &&
+          !existingAlreadyConsumesSlot
+        ) {
+          if (isAdmin) {
+            // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
             if (
-              (isFreeTournament || paymentStatusVal === PaymentStatus.PAID) &&
+              status === RegistrationStatus.APPROVED ||
               status === RegistrationStatus.PENDING
             ) {
-              status = RegistrationStatus.APPROVED;
-            }
-
-            // If existing registration already has the exact target status, paymentStatus, and reference, return idempotently
-            if (
-              existing &&
-              existing.status === status &&
-              existing.paymentStatus === paymentStatusVal &&
-              (!effectiveRef || existing.paymentReference === effectiveRef)
-            ) {
-              return existing;
-            }
-
-            const existingAlreadyConsumesSlot =
-              existing &&
-              (existing.status === RegistrationStatus.APPROVED ||
-                (existing.status === RegistrationStatus.PENDING &&
-                  (existing.paymentStatus === PaymentStatus.PAID ||
-                    !existing.holdExpiresAt ||
-                    new Date(existing.holdExpiresAt) > now)));
-
-            if (
-              tournament.maxPlayers &&
-              approvedCount >= tournament.maxPlayers &&
-              !existingAlreadyConsumesSlot
-            ) {
-              if (isAdmin) {
-                // Admin manual registration: Auto-increment maxPlayers if at capacity and approving
-                if (
-                  status === RegistrationStatus.APPROVED ||
-                  status === RegistrationStatus.PENDING
-                ) {
-                  await tx.tournament.update({
-                    where: { id: tournamentId },
-                    data: {
-                      maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
-                    },
-                  });
-                }
-              } else {
-                // Player registration
-                if (tournament.enableWaitlist) {
-                  status = RegistrationStatus.WAITLISTED;
-                } else {
-                  throw new BadRequestException(
-                    'Tournament has reached maximum capacity',
-                  );
-                }
-              }
-            }
-
-            const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
-            const previousStatus = existing?.status;
-            const computedStartingDay = this.computeStartingDay(tournament);
-            const holdExpiresAt =
-              status === RegistrationStatus.PENDING &&
-                paymentStatusVal === PaymentStatus.UNPAID
-                ? new Date(Date.now() + HOLD_TTL_MS)
-                : null;
-            const persistedPlayerType = requestedDivision || effectivePlayerType;
-
-            // 8. Create or Update Registration
-            const registration = existing
-              ? await tx.registration.update({
-                where: { id: existing.id },
+              await tx.tournament.update({
+                where: { id: tournamentId },
                 data: {
-                  playerType: persistedPlayerType,
-                  status,
-                  paymentStatus: paymentStatusVal,
-                  holdExpiresAt,
-                  ...(trimmedPaymentRef ? { paymentReference: trimmedPaymentRef } : {}),
-                  ...(trimmedIdemKey ? { idempotencyKey: trimmedIdemKey } : {}),
-                },
-              })
-              : await tx.registration.create({
-                data: {
-                  userId,
-                  tournamentId,
-                  playerType: persistedPlayerType,
-                  status,
-                  paymentStatus: paymentStatusVal,
-                  paymentReference: trimmedPaymentRef,
-                  idempotencyKey: trimmedIdemKey,
-                  holdExpiresAt,
-                  startingDay: computedStartingDay,
+                  maxPlayers: Math.max(tournament.maxPlayers, approvedCount + 1),
                 },
               });
-
-            // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur),
-            // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
-            if (effectivePlayerType) {
-              const rawDiv = String(effectivePlayerType).trim();
-              let normalizedDiv: string | null = null;
-              if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
-                normalizedDiv = 'Professional';
-              } else if (/^amateurs?$/i.test(rawDiv)) {
-                normalizedDiv = 'Amateur';
-              } else if (/^seniors?$/i.test(rawDiv)) {
-                normalizedDiv = 'Seniors';
-              } else if (/^veterans?$/i.test(rawDiv)) {
-                normalizedDiv = 'Veteran';
-              } else if (/^juniors?$/i.test(rawDiv)) {
-                normalizedDiv = 'Juniors';
-              } else if (/^guests?$/i.test(rawDiv)) {
-                normalizedDiv = 'Guest';
-              }
-
-              if (normalizedDiv) {
-                const currentDivs = Array.isArray(tournament.divisions)
-                  ? tournament.divisions
-                  : [];
-                const hasDiv = currentDivs.some(
-                  (d: string) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
-                );
-                if (!hasDiv) {
-                  await tx.tournament.update({
-                    where: { id: tournamentId },
-                    data: {
-                      divisions: [...currentDivs, normalizedDiv],
-                    },
-                  });
-                }
-              }
             }
+          } else {
+            // Player registration
+            if (tournament.enableWaitlist) {
+              status = RegistrationStatus.WAITLISTED;
+            } else {
+              throw new BadRequestException(
+                'Tournament has reached maximum capacity',
+              );
+            }
+          }
+        }
 
-            return {
-              registration,
-              tournament,
-              user,
+        const wasAlreadyPaid = existing?.paymentStatus === PaymentStatus.PAID;
+        const previousStatus = existing?.status;
+        const computedStartingDay = this.computeStartingDay(tournament);
+        const holdExpiresAt =
+          status === RegistrationStatus.PENDING &&
+            paymentStatusVal === PaymentStatus.UNPAID
+            ? new Date(Date.now() + HOLD_TTL_MS)
+            : null;
+        const persistedPlayerType = requestedDivision || effectivePlayerType;
+
+        // 8. Create or Update Registration
+        const registration = existing
+          ? await tx.registration.update({
+            where: { id: existing.id },
+            data: {
+              playerType: persistedPlayerType,
               status,
-              previousStatus,
-              paymentStatusVal,
-              wasAlreadyPaid,
-              effectiveRef,
-            };
-          };
+              paymentStatus: paymentStatusVal,
+              holdExpiresAt,
+              ...(trimmedPaymentRef ? { paymentReference: trimmedPaymentRef } : {}),
+              ...(trimmedIdemKey ? { idempotencyKey: trimmedIdemKey } : {}),
+            },
+          })
+          : await tx.registration.create({
+            data: {
+              userId,
+              tournamentId,
+              playerType: persistedPlayerType,
+              status,
+              paymentStatus: paymentStatusVal,
+              paymentReference: trimmedPaymentRef,
+              idempotencyKey: trimmedIdemKey,
+              holdExpiresAt,
+              startingDay: computedStartingDay,
+            },
+          });
 
-          const txResult =
-            typeof this.prisma.$transaction === 'function'
-              ? await this.prisma.$transaction(async (tx: any) => {
-                if (typeof tx.$queryRaw === 'function') {
-                  await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
-                }
-                return executeRegistration(tx);
-              })
-              : await executeRegistration(this.prisma);
-
-          // Early idempotent return (already existed with same idempotencyKey or status)
-          if (!txResult || !('registration' in txResult)) {
-            return txResult;
+        // If an official golf ranking division was assigned (e.g., Guest, Seniors, Veteran, Juniors, Professional, Amateur),
+        // ensure it is also present in tournament.divisions so the Leaderboard division dropdown displays it immediately.
+        if (effectivePlayerType) {
+          const rawDiv = String(effectivePlayerType).trim();
+          let normalizedDiv: string | null = null;
+          if (/^(pro\s*tour|pro(fessional)?s?)$/i.test(rawDiv)) {
+            normalizedDiv = 'Professional';
+          } else if (/^amateurs?$/i.test(rawDiv)) {
+            normalizedDiv = 'Amateur';
+          } else if (/^seniors?$/i.test(rawDiv)) {
+            normalizedDiv = 'Seniors';
+          } else if (/^veterans?$/i.test(rawDiv)) {
+            normalizedDiv = 'Veteran';
+          } else if (/^juniors?$/i.test(rawDiv)) {
+            normalizedDiv = 'Juniors';
+          } else if (/^guests?$/i.test(rawDiv)) {
+            normalizedDiv = 'Guest';
           }
 
-          const {
-            registration,
-            tournament,
-            user,
-            status,
-            previousStatus,
-            paymentStatusVal,
-            wasAlreadyPaid,
-            effectiveRef,
-          } = txResult;
-
-          if (user?.email && previousStatus !== status) {
-            if (status === RegistrationStatus.APPROVED) {
-              this.jobsService
-                .queueEmail('REGISTRATION_APPROVED', user.email, {
-                  tournamentName: tournament.name,
-                  organizerName: tournament.club?.name,
-                })
-                .catch((err) => {
-                  console.error(
-                    'Failed to queue registrationApproved email:',
-                    err,
-                  );
-                });
-            } else if (status === RegistrationStatus.WAITLISTED) {
-              this.jobsService
-                .queueEmail('WAITLIST_NOTIFICATION', user.email, {
-                  tournamentName: tournament.name,
-                  organizerName: tournament.club?.name,
-                })
-                .catch((err) => {
-                  console.error(
-                    'Failed to queue waitlistNotification email:',
-                    err,
-                  );
-                });
+          if (normalizedDiv) {
+            const currentDivs = Array.isArray(tournament.divisions)
+              ? tournament.divisions
+              : [];
+            const hasDiv = currentDivs.some(
+              (d: string) => String(d || '').trim().toLowerCase() === normalizedDiv!.toLowerCase(),
+            );
+            if (!hasDiv) {
+              await tx.tournament.update({
+                where: { id: tournamentId },
+                data: {
+                  divisions: [...currentDivs, normalizedDiv],
+                },
+              });
             }
           }
+        }
 
-          if (
-            paymentStatusVal === PaymentStatus.PAID &&
-            !wasAlreadyPaid &&
-            tournament.clubId
-          ) {
-            await this.creditClubWalletAndNotifyIdempotent({
-              clubId: tournament.clubId,
-              tournamentId: tournament.id,
+        return {
+          registration,
+          tournament,
+          user,
+          status,
+          previousStatus,
+          paymentStatusVal,
+          wasAlreadyPaid,
+          effectiveRef,
+        };
+      };
+
+      const txResult =
+        typeof this.prisma.$transaction === 'function'
+          ? await this.prisma.$transaction(async (tx: any) => {
+            if (typeof tx.$queryRaw === 'function') {
+              await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${tournamentId} FOR UPDATE`;
+            }
+            return executeRegistration(tx);
+          })
+          : await executeRegistration(this.prisma);
+
+      // Early idempotent return (already existed with same idempotencyKey or status)
+      if (!txResult || !('registration' in txResult)) {
+        return txResult;
+      }
+
+      const {
+        registration,
+        tournament,
+        user,
+        status,
+        previousStatus,
+        paymentStatusVal,
+        wasAlreadyPaid,
+        effectiveRef,
+      } = txResult;
+
+      if (user?.email && previousStatus !== status) {
+        if (status === RegistrationStatus.APPROVED) {
+          this.jobsService
+            .queueEmail('REGISTRATION_APPROVED', user.email, {
               tournamentName: tournament.name,
-              entryFee: tournament.entryFee ? Number(tournament.entryFee) : 0,
-              registrationId: registration.id,
-              paymentReference: effectiveRef,
-              playerName:
-                `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player',
+              organizerName: tournament.club?.name,
+            })
+            .catch((err) => {
+              console.error(
+                'Failed to queue registrationApproved email:',
+                err,
+              );
             });
-          }
+        } else if (status === RegistrationStatus.WAITLISTED) {
+          this.jobsService
+            .queueEmail('WAITLIST_NOTIFICATION', user.email, {
+              tournamentName: tournament.name,
+              organizerName: tournament.club?.name,
+            })
+            .catch((err) => {
+              console.error(
+                'Failed to queue waitlistNotification email:',
+                err,
+              );
+            });
+        }
+      }
 
-          return registration;
+      if (
+        paymentStatusVal === PaymentStatus.PAID &&
+        !wasAlreadyPaid &&
+        tournament.clubId
+      ) {
+        await this.creditClubWalletAndNotifyIdempotent({
+          clubId: tournament.clubId,
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          entryFee: tournament.entryFee ? Number(tournament.entryFee) : 0,
+          registrationId: registration.id,
+          paymentReference: effectiveRef,
+          playerName:
+            `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Player',
         });
+      }
+
+      return registration;
+    });
   }
 
   /**
