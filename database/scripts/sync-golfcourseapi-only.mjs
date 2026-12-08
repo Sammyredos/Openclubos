@@ -316,13 +316,24 @@ async function apiFetch(endpoint) {
   return { data: await res.json(), status: res.status };
 }
 
-// Keep track of courses already enriched with real GolfCourseAPI data in DB
+function normalizeClubKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\b(golf|club|course|country|resort|estate|international|section|links|1938|the|de|of|&|and)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+// Keep track of courses already in DB (exact + fuzzy root key to avoid re-fetching duplicates like "Ikeja Golf Club" vs "Ikeja Golf Course")
 const existingEnriched = await prisma.course.findMany({
-  where: { courseRating: { not: null }, teeBoxes: { some: {} } },
+  where: { teeBoxes: { some: {} }, holes: { some: {} } },
   include: { holes: { orderBy: { number: 'asc' } }, teeBoxes: true },
 });
 const existingNamesLower = new Set(existingEnriched.map((c) => c.name.toLowerCase().trim()));
-console.log(`Already have ${existingEnriched.length} verified GolfCourseAPI courses in DB.`);
+const existingClubKeys = new Set(
+  existingEnriched.map((c) => normalizeClubKey(c.name)).filter((k) => k.length >= 4),
+);
+console.log(`Already have ${existingEnriched.length} verified courses in DB (${existingClubKeys.size} unique club keys).`);
 
 let apiCalls = 0;
 let newlyCreated = [];
@@ -367,6 +378,8 @@ for (const target of remainingTargets) {
     }
     const name = (c.club_name || c.course_name || '').trim();
     if (!name || existingNamesLower.has(name.toLowerCase())) return false;
+    const clubKey = normalizeClubKey(name);
+    if (clubKey.length >= 4 && existingClubKeys.has(clubKey)) return false;
     return true;
   });
 
@@ -403,6 +416,8 @@ for (const target of remainingTargets) {
         : (detail.club_name || detail.course_name).trim();
 
     if (existingNamesLower.has(courseName.toLowerCase())) continue;
+    const detailClubKey = normalizeClubKey(courseName);
+    if (detailClubKey.length >= 4 && existingClubKeys.has(detailClubKey)) continue;
 
     // Verify country on full detail payload (search results sometimes omit country/coords)
     const detailCountry = (detail.location?.country || '').toLowerCase();
@@ -464,6 +479,7 @@ for (const target of remainingTargets) {
     });
 
     existingNamesLower.add(courseName.toLowerCase());
+    if (detailClubKey.length >= 4) existingClubKeys.add(detailClubKey);
     newlyCreated.push(created);
     console.log(
       `  [NEW] ${created.name} (${created.country}) | Rating: ${created.courseRating}, Slope: ${created.slopeRating}, Tees: ${created.teeBoxes.length}, Holes: ${created.holes.length}`
