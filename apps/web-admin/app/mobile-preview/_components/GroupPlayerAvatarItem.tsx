@@ -11,7 +11,7 @@ export function GroupPlayerAvatarItem({ player }: { player: GroupPlayer }) {
   return (
     <div
       title={player.name}
-      className="w-[28px] h-[28px] rounded-full border-[1.5px] border-[#052417] bg-[#0E3D27] text-[#10B981] flex items-center justify-center text-[10px] font-bold tracking-tight shrink-0 select-none uppercase shadow-xs ring-1 ring-[#10B981]/25 overflow-hidden"
+      className="w-[28px] h-[28px] rounded-full border-[1.5px] border-white/80 bg-[#0f3d2e] text-white flex items-center justify-center text-[10px] font-bold tracking-tight shrink-0 select-none uppercase shadow-xs overflow-hidden"
     >
       {player.avatar && !imgFailed ? (
         <img

@@ -491,7 +491,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                   <div className="flex rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 p-1 gap-1 mb-6 shrink-0">
                     {[
                       { id: "OVERVIEW", label: "Overview" },
-                      { id: "PLAYERS", label: "Tee Sheet" },
+                      { id: "PLAYERS", label: "Registered" },
                       { id: "LEADERBOARD", label: "Leaderboard" },
                     ].map((tab) => {
                       const isActive = tournamentDetailTab === tab.id;
@@ -674,7 +674,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                     />
                                   ) : null}
                                   <div
-                                    className={`w-11 h-11 rounded-full bg-[#c9f26b] text-[#0f3d2e] font-bold text-sm items-center justify-center border border-[#0f3d2e]/15 avatar-initials-fallback ${player.avatar || player.profilePhoto ? "hidden" : "flex"}`}
+                                    className={`w-11 h-11 rounded-full bg-[#0f3d2e] text-white font-bold text-sm items-center justify-center avatar-initials-fallback uppercase select-none ${player.avatar || player.profilePhoto ? "hidden" : "flex"}`}
                                   >
                                     {player.initials || getTwoInitials(player.name)}
                                   </div>

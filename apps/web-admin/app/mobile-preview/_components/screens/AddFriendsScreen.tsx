@@ -762,7 +762,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                 />
                               ) : null}
                               <div
-                                className={`w-11 h-11 rounded-full bg-[#c9f26b] text-[#0f3d2e] font-bold text-sm items-center justify-center border border-[#0f3d2e]/15 avatar-initials-fallback ${player.avatar || player.profilePhoto ? "hidden" : "flex"}`}
+                                className={`w-11 h-11 rounded-full bg-[#0f3d2e] text-white font-bold text-sm items-center justify-center avatar-initials-fallback uppercase select-none ${player.avatar || player.profilePhoto ? "hidden" : "flex"}`}
                               >
                                 {getTwoInitials(player.name)}
                               </div>
@@ -1162,7 +1162,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                       className="w-11 h-11 rounded-full object-cover border border-slate-200/80 shadow-2xs"
                                     />
                                   ) : (
-                                    <div className="w-11 h-11 rounded-full bg-[#c9f26b] text-[#0f3d2e] font-bold text-xs flex items-center justify-center border border-[#0f3d2e]/15 uppercase select-none shadow-2xs">
+                                    <div className="w-11 h-11 rounded-full bg-[#0f3d2e] text-white font-bold text-xs flex items-center justify-center uppercase select-none shadow-2xs">
                                       {getTwoInitials(contact.name)}
                                     </div>
                                   )}

@@ -72,7 +72,12 @@ export class CoursesService {
 
       if (tokens.length > 0) {
         where.AND = tokens.map((token) => ({
-          OR: [{ name: { contains: token, mode: 'insensitive' } }],
+          OR: [
+            { name: { contains: token, mode: 'insensitive' } },
+            { alsoKnownAs: { contains: token, mode: 'insensitive' } },
+            { city: { contains: token, mode: 'insensitive' } },
+            { state: { contains: token, mode: 'insensitive' } },
+          ],
         }));
       }
     }
@@ -80,7 +85,7 @@ export class CoursesService {
     if (query.status) where.status = query.status as CourseStatus;
     if (query.type) where.type = query.type;
 
-    const [courses, total] = await Promise.all([
+    let [courses, total] = await Promise.all([
       this.prisma.course.findMany({
         where,
         skip,
@@ -92,6 +97,40 @@ export class CoursesService {
       }),
       this.prisma.course.count({ where }),
     ]);
+
+    // Typo-tolerant pg_trgm similarity fallback when exact ILIKE search finds 0 rows
+    if (search && search.length >= 3 && total === 0 && typeof this.prisma.$queryRaw === 'function') {
+      try {
+        const fuzzyRows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id
+          FROM "Course"
+          WHERE word_similarity(${search}, COALESCE(name, '') || ' ' || COALESCE("alsoKnownAs", '') || ' ' || COALESCE(city, '') || ' ' || COALESCE(state, '')) > 0.35
+          ORDER BY word_similarity(${search}, COALESCE(name, '') || ' ' || COALESCE("alsoKnownAs", '') || ' ' || COALESCE(city, '') || ' ' || COALESCE(state, '')) DESC
+          LIMIT 50
+        `;
+        const fuzzyIds = fuzzyRows.map((r) => r.id);
+        if (fuzzyIds.length > 0) {
+          const fuzzyWhere: any = { id: { in: fuzzyIds } };
+          if (query.country) fuzzyWhere.country = query.country;
+          if (query.status) fuzzyWhere.status = query.status as CourseStatus;
+          if (query.type) fuzzyWhere.type = query.type;
+
+          [courses, total] = await Promise.all([
+            this.prisma.course.findMany({
+              where: fuzzyWhere,
+              skip,
+              take,
+              include: { _count: { select: { tournaments: true } } },
+            }),
+            this.prisma.course.count({ where: fuzzyWhere }),
+          ]);
+          const orderMap = new Map(fuzzyIds.map((id, i) => [id, i]));
+          courses.sort((a, b) => (orderMap.get(a.id) ?? 999) - (orderMap.get(b.id) ?? 999));
+        }
+      } catch {
+        // Fallback gracefully if pg_trgm is unavailable in a test/mock environment
+      }
+    }
 
     const totalCourses = await this.prisma.course.count();
     const activeCourses = await this.prisma.course.count({

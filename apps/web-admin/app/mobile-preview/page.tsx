@@ -208,6 +208,7 @@ export default function MobilePreviewPage() {
     return "hub";
   });
   const lastSyncedScreenRef = useRef<ScreenId | null>(activeScreen);
+  const [leaderboardReturnScreen, setLeaderboardReturnScreen] = useState<ScreenId>("hub");
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -542,6 +543,9 @@ export default function MobilePreviewPage() {
       const hasToken = typeof window !== "undefined" && (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"));
       const isAuth = (authenticatedPlayer && (authenticatedPlayer.id || authenticatedPlayer.email)) || hasToken;
       screen = isAuth ? "hub" : "login";
+    }
+    if (screen === "leaderboard" && activeScreen && activeScreen !== "leaderboard") {
+      setLeaderboardReturnScreen(activeScreen);
     }
     lastSyncedScreenRef.current = screen;
     setActiveScreen(screen);
@@ -1199,26 +1203,6 @@ export default function MobilePreviewPage() {
   const [isLoadingTournaments, setIsLoadingTournaments] = useState(true);
   const activeTournament: RealTournament | null = liveTournaments[selectedTournamentIndex] || liveTournaments[0] || null;
   const restoredTournamentIdRef = useRef<string | null>(null);
-
-  // Restore the exact tournament the user was viewing when the browser reloads
-  useEffect(() => {
-    if (typeof window === "undefined" || liveTournaments.length === 0) return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const savedId =
-        params.get("tournamentId") ||
-        sessionStorage.getItem("openclub_mobile_active_tournament_id");
-      if (!savedId || restoredTournamentIdRef.current === savedId) return;
-      const idx = liveTournaments.findIndex((t) => String(t.id) === String(savedId));
-      if (idx >= 0) {
-        restoredTournamentIdRef.current = savedId;
-        setSelectedTournamentIndex(idx);
-        if (activeScreen === "tournament-details" && !selectedTournamentInfo) {
-          openTournamentDetails(liveTournaments[idx]);
-        }
-      }
-    } catch { }
-  }, [liveTournaments, activeScreen, selectedTournamentInfo]);
 
   // --- Recent Golfing Rounds State ---
   const [recentRounds, setRecentRounds] = useState<{
@@ -6406,6 +6390,21 @@ export default function MobilePreviewPage() {
             };
           });
           setLiveTournaments(mapped);
+          if (typeof window !== "undefined") {
+            try {
+              const params = new URLSearchParams(window.location.search);
+              const savedId =
+                params.get("tournamentId") ||
+                sessionStorage.getItem("openclub_mobile_active_tournament_id");
+              if (savedId && restoredTournamentIdRef.current !== savedId) {
+                const matchIdx = mapped.findIndex((item: any) => String(item.id) === String(savedId));
+                if (matchIdx >= 0) {
+                  restoredTournamentIdRef.current = savedId;
+                  setSelectedTournamentIndex(matchIdx);
+                }
+              }
+            } catch { }
+          }
           setLastTournamentDbSync(new Date());
           if (isManualRefresh) {
             showToast(`Synchronized ${mapped.length} tournaments from database.`, "success", "DATABASE SYNCED");
@@ -7235,19 +7234,28 @@ export default function MobilePreviewPage() {
     }
   };
 
-  // Automatically open tournament details screen if ?tournamentId= or ?id= is passed in URL
+  const hasProcessedDeepLinkTournamentRef = useRef(false);
+
+  // Automatically open tournament details screen ONLY on initial deep-link (?id= / ?tournamentId= without an explicit ?screen=)
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || hasProcessedDeepLinkTournamentRef.current) return;
     try {
       const params = new URLSearchParams(window.location.search);
+      const explicitScreen = params.get("screen");
       const targetId = params.get("tournamentId") || params.get("id");
       if (!targetId) return;
+      // Never hijack the user away from another explicit screen (e.g., leaderboard, checkout-summary, scoring)
+      if (explicitScreen && explicitScreen !== "tournament-details") {
+        hasProcessedDeepLinkTournamentRef.current = true;
+        return;
+      }
 
       if (liveTournaments.length > 0) {
         const match = liveTournaments.find(
           (t) => String(t.id).toLowerCase() === targetId.toLowerCase()
         );
         if (match) {
+          hasProcessedDeepLinkTournamentRef.current = true;
           openTournamentDetails(match);
           return;
         }
@@ -7257,7 +7265,8 @@ export default function MobilePreviewPage() {
       fetch(`${backendBase}/tournaments/${encodeURIComponent(targetId)}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data && data.id) {
+          if (data && data.id && !hasProcessedDeepLinkTournamentRef.current) {
+            hasProcessedDeepLinkTournamentRef.current = true;
             openTournamentDetails(data);
           }
         })
@@ -8509,6 +8518,7 @@ export default function MobilePreviewPage() {
       tournamentDetailTab,
       setTournamentDetailTab,
       tournamentReturnScreen,
+      leaderboardReturnScreen,
       openTournamentDetails,
       isTournamentBookmarked,
       setIsTournamentBookmarked,

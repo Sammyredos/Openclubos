@@ -273,8 +273,8 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                             }}
                           />
                         ) : null}
-                        <div className={`chat-fallback w-full h-full items-center justify-center ${activeFriend.avatar ? "hidden" : "flex"}`}>
-                          <span className="text-xs font-bold text-[#1f6b4f]">
+                        <div className={`chat-fallback w-full h-full rounded-full bg-[#0f3d2e] text-white items-center justify-center uppercase select-none ${activeFriend.avatar ? "hidden" : "flex"}`}>
+                          <span className="text-xs font-bold text-white">
                             {getTwoInitials(activeFriend.name)}
                           </span>
                         </div>

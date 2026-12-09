@@ -914,7 +914,12 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       where: {
         tournamentId,
         status: { in: ['APPROVED', 'DISQUALIFIED'] },
-        paymentStatus: 'PAID',
+        OR: [
+          { paymentStatus: 'PAID' },
+          { tournament: { requiresPayment: false } },
+          { tournament: { entryFee: null } },
+          { tournament: { entryFee: { lte: 0 } } },
+        ],
       },
       select: {
         id: true,
@@ -930,6 +935,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             classification: true,
             isPro: true,
             profilePhoto: true,
+            club: { select: { name: true } },
           },
         },
       },
@@ -945,6 +951,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         userId: true,
         holeId: true,
         hole: { select: { par: true, number: true, distance: true } },
+        group: { select: { day: true } },
       },
     });
 

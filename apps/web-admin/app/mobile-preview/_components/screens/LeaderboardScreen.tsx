@@ -1,160 +1,139 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  Smartphone,
-  CheckCircle2,
-  Trophy,
-  Flag,
-  FileCode2,
-  RotateCcw,
-  Sparkles,
-  Award,
-  Calendar,
-  CalendarPlus,
-  DollarSign,
-  UserCheck,
-  LogOut,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  Delete,
-  Compass,
-  Plus,
-  Minus,
-  Check,
-  CheckCheck,
-  ShieldCheck,
-  ShieldAlert,
-  ExternalLink,
-  Copy,
-  QrCode,
-  Link2,
-  TableProperties,
   ArrowLeft,
-  ArrowRight,
-  Info,
-  Sliders,
-  Maximize2,
-  Minimize2,
-  Building2,
-  AlertTriangle,
-  AlertCircle,
-  ZoomIn,
-  Lock,
-  Users,
-  Eye,
-  EyeOff,
-  Mail,
-  UserPlus,
-  MapPin,
-  MapPinOff,
-  GraduationCap,
-  Search,
-  Camera,
-  Upload,
-  Download,
-  Mars,
-  Venus,
-  Loader2,
-  Bell,
+  ChevronDown,
   Clock,
-  Activity,
-  CloudSun,
-  Target,
-  Send,
-  KeyRound,
+  ExternalLink,
+  HelpCircle,
+  Loader2,
+  Search,
+  UserCheck,
+  Award,
+  Sparkles,
   X,
-  Menu,
-  Shield,
-  Home,
-  CalendarCheck,
-  Star,
-  Flame,
-  Share2,
-  Bookmark,
-  Heart,
-  Banknote,
-  Phone,
-  RefreshCw,
-  BookUser,
-  Contact,
-  Bot,
-  Lightbulb,
-  SlidersHorizontal,
-  UserMinus,
-  Ban,
-  MoreHorizontal,
-  Trash2,
-  Database,
-  Crown,
-  User,
-  Play,
-  MessageSquare,
-  Layers,
-  Mic,
-  MoreVertical,
-  Tag,
 } from "lucide-react";
-import {
-  UserPlusIcon as SolidUserPlus,
-  BellIcon as SolidBell,
-  ChatBubbleLeftIcon as SolidChatBubble,
-  Bars3Icon as SolidBars3,
-  QrCodeIcon as SolidQrCode,
-  ExclamationTriangleIcon as SolidExclamationTriangle,
-  LockClosedIcon as SolidLockClosed,
-} from "@heroicons/react/24/solid";
-import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
-import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
-import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
-import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
-import { Country, State, City } from "country-state-city";
-import { io } from "socket.io-client";
-import jsQR from "jsqr";
-import QRCode from "qrcode";
-import { toast } from "sonner";
+import { formatHandicap, formatTitleCase } from "@/lib/utils";
+import { getTwoInitials } from "../../_lib/helpers";
 
-// Extracted modules (phase 1 split)
-import type {
-  RealTournament,
-  CourseHole,
-  HoleScore,
-  LeaderboardPlayer,
-  AuthenticatedPlayer,
-  ScreenId,
-  DeviceModelId,
-  DeviceColorId,
-  ViewMode,
-  DeviceModelSpec,
-  ChassisColorSpec,
-  GroupPlayer,
-  DummyKeyboardConfig,
-} from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
-import {
-  getTwoInitials,
-  addMinutesToTimeString,
-  parseTeeTimeStatus,
-  generateUniqueQrMatrix,
-  getAppOrigin,
-  getAppHostname,
-  getUserInviteCode,
-  getUserNameSlug,
-  formatCompactFee,
-  formatTournamentDuration,
-} from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
-import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
-import { LuxuryClubCrest } from "../LuxuryClubCrest";
-import { SplashScreen } from "../SplashScreen";
-import { ScoringScreen } from "../ScoringScreen";
+interface RawLeaderboardScore {
+  strokes: number;
+  points?: number | null;
+  userId: string;
+  holeId?: string;
+  hole?: {
+    number: number;
+    par: number;
+    distance?: number | null;
+  } | null;
+  group?: {
+    day?: number | null;
+  } | null;
+  holeNumber?: number;
+  day?: number;
+}
 
+interface HoleScoreCell {
+  holeNumber: number;
+  par: number;
+  strokes: number | null;
+}
 
+interface PlayerRoundStats {
+  day: number;
+  holes: HoleScoreCell[];
+  holesPlayed: number;
+  totalStrokes: number;
+  parPlayed: number;
+  toPar: number | null; // null if 0 holes played
+}
+
+interface StandingEntry {
+  id: string;
+  name: string;
+  initials: string;
+  avatar?: string;
+  club: string;
+  handicap: number;
+  isCurrentUser: boolean;
+  madeCut: boolean | null;
+  rounds: Record<number, PlayerRoundStats>;
+  // Computed for currently active tab
+  displayToPar: number | null;
+  displayTotalStrokes: number;
+  displayThru: number;
+  isFinal: boolean;
+  rankLabel: string;
+  numericRank: number;
+}
+
+const AVATAR_COLORS = [
+  "bg-[#1f6b4f]",
+  "bg-[#0f3d2e]",
+  "bg-amber-700",
+  "bg-sky-800",
+  "bg-slate-700",
+  "bg-rose-800",
+  "bg-purple-700",
+  "bg-teal-700",
+];
+
+function formatToPar(val: number | null): string {
+  if (val === null) return "—";
+  if (val === 0) return "E";
+  if (val < 0) return `−${Math.abs(val)}`;
+  return `+${val}`;
+}
+
+function getScoreTextColor(val: number | null, onDark = false): string {
+  if (val === null) return onDark ? "text-[#f5f1e6]/50" : "text-[#0f3d2e]/40";
+  if (val < 0) return onDark ? "text-[#c9f26b]" : "text-[#1f6b4f]";
+  if (val === 0) return onDark ? "text-[#f5f1e6]" : "text-[#0f3d2e]";
+  return onDark ? "text-amber-300" : "text-orange-600";
+}
+
+function getHoleBadgeClass(strokes: number | null, par: number): string {
+  if (strokes === null) return "text-[#0f3d2e]/30 font-normal";
+  const diff = strokes - par;
+  if (diff <= -2) {
+    // Eagle or better
+    return "bg-[#c9f26b] text-[#0f3d2e] ring-1 ring-[#0f3d2e]/30 rounded-full font-bold";
+  }
+  if (diff === -1) {
+    // Birdie
+    return "bg-[#1f6b4f] text-white rounded-full font-bold";
+  }
+  if (diff === 0) {
+    // Par
+    return "text-[#0f3d2e] font-semibold";
+  }
+  if (diff === 1) {
+    // Bogey
+    return "bg-orange-100 text-orange-700 rounded-md font-semibold";
+  }
+  // Double bogey or worse
+  return "bg-rose-100 text-rose-700 rounded-md font-bold";
+}
+
+function computeTournamentDays(tournament: any, scores: RawLeaderboardScore[]): number {
+  let maxScoreDay = 1;
+  for (const s of scores) {
+    const d = Number(s.group?.day ?? s.day ?? 1);
+    if (d > maxScoreDay) maxScoreDay = d;
+  }
+  if (tournament?.startDate && tournament?.endDate) {
+    const start = new Date(tournament.startDate);
+    const end = new Date(tournament.endDate);
+    if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+      const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      if (diffDays >= 1 && diffDays <= 4) {
+        return Math.max(diffDays, maxScoreDay);
+      }
+    }
+  }
+  return Math.min(4, Math.max(1, maxScoreDay));
+}
 
 export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const {
@@ -162,107 +141,997 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     targetScreen,
     showToast,
     switchScreen,
-    registeredPlayers,
-    isLoadingLeaderboard
+    leaderboardReturnScreen,
+    registeredPlayers = [],
+    courseHoles = [],
+    authenticatedPlayer,
+    isLoadingLeaderboard,
   } = ctx;
 
-  return (
-    <>
-        {targetScreen === "leaderboard" && (
-          <div className="flex-1 flex flex-col pb-6 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0D1D19] via-[#090F16] to-[#06090E]">
-            {/* Header */}
-            <div className="px-5 pt-1 pb-3 flex items-center justify-between border-b border-emerald-950/40">
-              <button
-                onClick={() => switchScreen("hub")}
-                className="h-8 w-8 rounded-full bg-slate-900/60 flex items-center justify-center text-slate-300 hover:text-white"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <div className="text-center">
-                <h2 className="text-xs font-bold tracking-widest text-white uppercase">
-                  Live Standings
-                </h2>
-                <span className="text-[9px] text-slate-400 block truncate max-w-[180px]">
-                  {formatTitleCase(activeTournament?.name || "Championship Tournament")}
-                </span>
-              </div>
-              <button
-                onClick={() => showToast("Leaderboard refreshed from database")}
-                className="h-8 w-8 rounded-full bg-slate-900/60 flex items-center justify-center text-slate-300 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-emerald-400" />
-              </button>
+  const [rawRegistrations, setRawRegistrations] = useState<any[]>([]);
+  const [rawScores, setRawScores] = useState<RawLeaderboardScore[]>([]);
+  const [isFetching, setIsFetching] = useState(true);
+  const [hasLoadedFromApi, setHasLoadedFromApi] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [showHelp, setShowHelp] = useState(false);
+
+  const tournamentId = activeTournament?.id;
+
+  const fetchFullLeaderboard = useCallback(
+    async (silent = false) => {
+      if (!tournamentId) return;
+      if (!silent) setIsFetching(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const res = await fetch(`${backendBase}/scores/tournament/${tournamentId}/leaderboard-data`, {
+          credentials: "include",
+        }).catch(() => null);
+        if (res && res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data) {
+            setRawRegistrations(Array.isArray(data.registrations) ? data.registrations : []);
+            setRawScores(Array.isArray(data.scores) ? data.scores : []);
+            setLastUpdatedAt(new Date());
+          }
+        }
+      } finally {
+        setHasLoadedFromApi(true);
+        if (!silent) setIsFetching(false);
+      }
+    },
+    [tournamentId]
+  );
+
+  useEffect(() => {
+    if (targetScreen !== "leaderboard" || !tournamentId) return;
+    setSelectedTab("total");
+    setExpandedIds({});
+    setHasLoadedFromApi(false);
+    setRawRegistrations([]);
+    setRawScores([]);
+    void fetchFullLeaderboard(false);
+  }, [targetScreen, tournamentId, fetchFullLeaderboard]);
+
+  const totalDays = useMemo(
+    () => computeTournamentDays(activeTournament, rawScores),
+    [activeTournament, rawScores]
+  );
+
+  // Build hole par map (1..18) from courseHoles or scores
+  const holeParMap = useMemo(() => {
+    const map: Record<number, number> = {};
+    for (let h = 1; h <= 18; h++) map[h] = 4;
+    if (Array.isArray(courseHoles)) {
+      for (const ch of courseHoles) {
+        const num = Number(ch.number ?? ch.holeNumber);
+        const par = Number(ch.par);
+        if (num >= 1 && num <= 18 && par >= 3 && par <= 6) {
+          map[num] = par;
+        }
+      }
+    }
+    for (const s of rawScores) {
+      const num = Number(s.hole?.number ?? s.holeNumber);
+      const par = Number(s.hole?.par);
+      if (num >= 1 && num <= 18 && par >= 3 && par <= 6) {
+        map[num] = par;
+      }
+    }
+    return map;
+  }, [courseHoles, rawScores]);
+
+  // Determine which rounds have at least 1 recorded score
+  const activeRoundsSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const s of rawScores) {
+      const d = Number(s.group?.day ?? s.day ?? 1);
+      if (d >= 1) set.add(d);
+    }
+    return set;
+  }, [rawScores]);
+
+  const currentRoundNumber = useMemo(() => {
+    if (activeRoundsSet.size === 0) return 1;
+    return Math.max(...Array.from(activeRoundsSet));
+  }, [activeRoundsSet]);
+
+  // Build normalized player standings + 18-hole per-round scorecards
+  const standings = useMemo<StandingEntry[]>(() => {
+    const sourcePlayers: Array<{
+      id: string;
+      name: string;
+      initials: string;
+      avatar?: string;
+      club: string;
+      handicap: number;
+      madeCut: boolean | null;
+    }> = [];
+
+    const seen = new Set<string>();
+
+    if (rawRegistrations.length > 0) {
+      rawRegistrations.forEach((reg, idx) => {
+        const uid = reg.user?.id || reg.id;
+        if (!uid || seen.has(uid)) return;
+        seen.add(uid);
+        const fullName = reg.user
+          ? `${reg.user.firstName || ""} ${reg.user.lastName || ""}`.trim() || `Player ${idx + 1}`
+          : `Player ${idx + 1}`;
+        sourcePlayers.push({
+          id: uid,
+          name: fullName,
+          initials: getTwoInitials(fullName),
+          avatar: reg.user?.profilePhoto || reg.user?.avatar || undefined,
+          club: reg.user?.club?.name || "",
+          handicap: Number(reg.user?.handicap ?? reg.extraStrokes ?? 0),
+          madeCut: typeof reg.madeCut === "boolean" ? reg.madeCut : null,
+        });
+      });
+    } else if (hasLoadedFromApi && Array.isArray(registeredPlayers) && registeredPlayers.length > 0) {
+      registeredPlayers.forEach((p: any, idx: number) => {
+        const uid = p.id || p.registrationId || `p-${idx}`;
+        if (seen.has(uid)) return;
+        seen.add(uid);
+        const fullName = p.name || `Player ${idx + 1}`;
+        sourcePlayers.push({
+          id: uid,
+          name: fullName,
+          initials: p.initials || getTwoInitials(fullName),
+          avatar: p.profilePhoto || p.avatar || undefined,
+          club: p.clubName || p.club || "",
+          handicap: Number(p.handicap ?? 0),
+          madeCut: typeof p.madeCut === "boolean" ? p.madeCut : null,
+        });
+      });
+    }
+
+    // Group scores by userId -> day -> holeNumber
+    const scoreIndex: Record<string, Record<number, Record<number, number>>> = {};
+    for (const s of rawScores) {
+      const uid = s.userId;
+      const day = Number(s.group?.day ?? s.day ?? 1);
+      const holeNum = Number(s.hole?.number ?? s.holeNumber);
+      if (!uid || !(holeNum >= 1 && holeNum <= 18)) continue;
+      if (!scoreIndex[uid]) scoreIndex[uid] = {};
+      if (!scoreIndex[uid][day]) scoreIndex[uid][day] = {};
+      scoreIndex[uid][day][holeNum] = Number(s.strokes || 0);
+    }
+
+    const authId = authenticatedPlayer?.id;
+    const authEmail = String(authenticatedPlayer?.email || "").toLowerCase();
+
+    const entries: StandingEntry[] = sourcePlayers.map((p) => {
+      const rounds: Record<number, PlayerRoundStats> = {};
+      for (let d = 1; d <= totalDays; d++) {
+        const dayMap = scoreIndex[p.id]?.[d] || {};
+        const holes: HoleScoreCell[] = [];
+        let holesPlayed = 0;
+        let totalStrokes = 0;
+        let parPlayed = 0;
+        for (let h = 1; h <= 18; h++) {
+          const par = holeParMap[h] ?? 4;
+          const strokes = dayMap[h] !== undefined && dayMap[h] > 0 ? dayMap[h] : null;
+          holes.push({ holeNumber: h, par, strokes });
+          if (strokes !== null) {
+            holesPlayed++;
+            totalStrokes += strokes;
+            parPlayed += par;
+          }
+        }
+        rounds[d] = {
+          day: d,
+          holes,
+          holesPlayed,
+          totalStrokes,
+          parPlayed,
+          toPar: holesPlayed > 0 ? totalStrokes - parPlayed : null,
+        };
+      }
+
+      let displayToPar: number | null = null;
+      let displayTotalStrokes = 0;
+      let displayThru = 0;
+      let isFinal = false;
+
+      if (selectedTab === "total") {
+        let aggStrokes = 0;
+        let aggPar = 0;
+        let totalPlayedHoles = 0;
+        let latestDayWithScores = 1;
+        for (let d = 1; d <= totalDays; d++) {
+          const r = rounds[d];
+          if (r.holesPlayed > 0) {
+            aggStrokes += r.totalStrokes;
+            aggPar += r.parPlayed;
+            totalPlayedHoles += r.holesPlayed;
+            latestDayWithScores = d;
+          }
+        }
+        displayToPar = totalPlayedHoles > 0 ? aggStrokes - aggPar : null;
+        displayTotalStrokes = aggStrokes;
+        displayThru = rounds[latestDayWithScores]?.holesPlayed || 0;
+        isFinal = displayThru >= 18;
+      } else {
+        const r = rounds[selectedTab];
+        displayToPar = r?.toPar ?? null;
+        displayTotalStrokes = r?.totalStrokes ?? 0;
+        displayThru = r?.holesPlayed ?? 0;
+        isFinal = displayThru >= 18;
+      }
+
+      const isCurrentUser = Boolean(
+        (authId && p.id === authId) ||
+          (authEmail &&
+            authenticatedPlayer?.name &&
+            p.name.toLowerCase() === String(authenticatedPlayer.name).toLowerCase())
+      );
+
+      return {
+        ...p,
+        isCurrentUser,
+        rounds,
+        displayToPar,
+        displayTotalStrokes,
+        displayThru,
+        isFinal,
+        rankLabel: "—",
+        numericRank: 999,
+      };
+    });
+
+    // Sort: active/made-cut players first, missed-cut (madeCut === false) below the cut line
+    entries.sort((a, b) => {
+      const aMissed = a.madeCut === false ? 1 : 0;
+      const bMissed = b.madeCut === false ? 1 : 0;
+      if (aMissed !== bMissed) return aMissed - bMissed;
+      if (a.displayToPar === null && b.displayToPar === null) return a.name.localeCompare(b.name);
+      if (a.displayToPar === null) return 1;
+      if (b.displayToPar === null) return -1;
+      if (a.displayToPar !== b.displayToPar) return a.displayToPar - b.displayToPar;
+      if (b.displayThru !== a.displayThru) return b.displayThru - a.displayThru;
+      return a.name.localeCompare(b.name);
+    });
+
+    // Assign standard golf tie ranks (T1, 3, T4, ...) for active players; MC for missed-cut players
+    const scoreCounts = new Map<number, number>();
+    for (const e of entries) {
+      if (e.madeCut !== false && e.displayToPar !== null) {
+        scoreCounts.set(e.displayToPar, (scoreCounts.get(e.displayToPar) || 0) + 1);
+      }
+    }
+    let currentRank = 1;
+    entries.forEach((e, idx) => {
+      if (e.madeCut === false) {
+        e.rankLabel = "MC";
+        e.numericRank = 998;
+        return;
+      }
+      if (e.displayToPar === null) {
+        e.rankLabel = "—";
+        e.numericRank = 999;
+        return;
+      }
+      if (
+        idx > 0 &&
+        entries[idx - 1].madeCut !== false &&
+        entries[idx - 1].displayToPar === e.displayToPar
+      ) {
+        e.numericRank = entries[idx - 1].numericRank;
+      } else {
+        currentRank = idx + 1;
+        e.numericRank = currentRank;
+      }
+      const isTied = (scoreCounts.get(e.displayToPar) || 0) > 1;
+      e.rankLabel = isTied ? `T${e.numericRank}` : `${e.numericRank}`;
+    });
+
+    return entries;
+  }, [
+    rawRegistrations,
+    registeredPlayers,
+    hasLoadedFromApi,
+    rawScores,
+    totalDays,
+    holeParMap,
+    selectedTab,
+    authenticatedPlayer,
+    activeTournament,
+  ]);
+
+  const isSelectedRoundUnstarted =
+    typeof selectedTab === "number" && !activeRoundsSet.has(selectedTab) && rawScores.length > 0;
+
+  const leader = useMemo(
+    () => standings.find((s) => s.displayToPar !== null) || standings[0] || null,
+    [standings]
+  );
+
+  const currentUserEntry = useMemo(
+    () => standings.find((s) => s.isCurrentUser) || null,
+    [standings]
+  );
+
+  const tournamentSponsors: Array<{ name: string; tier?: string; url?: string; logoUrl?: string }> =
+    useMemo(() => {
+      const raw = (activeTournament as any)?.sponsors;
+      return Array.isArray(raw) ? raw.filter((s: any) => s?.name) : [];
+    }, [activeTournament]);
+
+  const titleSponsor =
+    tournamentSponsors.find((s) => /title|presenting|headline/i.test(String(s.tier || ""))) ||
+    tournamentSponsors[0] ||
+    null;
+
+  const partnerSponsors = useMemo(() => {
+    const others = tournamentSponsors.filter((s) => s !== titleSponsor);
+    return others.slice(0, 3);
+  }, [tournamentSponsors, titleSponsor]);
+
+  const formatLabel = useMemo(() => {
+    const raw = String(activeTournament?.format || "STROKE_PLAY").replace(/_/g, " ");
+    return raw.toUpperCase();
+  }, [activeTournament]);
+
+  const tabHintText = useMemo(() => {
+    if (selectedTab === "total") {
+      return "Total adds every round together. Tap any player to view their 18-hole scorecard.";
+    }
+    if (isSelectedRoundUnstarted) {
+      return `Round ${selectedTab} hasn't started yet. Scores appear here once players tee off.`;
+    }
+    const allFinal =
+      standings.some((s) => s.displayThru > 0) &&
+      standings.every((s) => s.displayThru === 0 || s.isFinal);
+    if (allFinal) {
+      return `Round ${selectedTab} is complete. Tap any player to view all 18 hole scores.`;
+    }
+    return `Live Round ${selectedTab} standings. Tap any player to inspect their 18-hole scores.`;
+  }, [selectedTab, isSelectedRoundUnstarted, standings]);
+
+  const filteredStandings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return standings;
+    return standings.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.club.toLowerCase().includes(q) ||
+        p.rankLabel.toLowerCase().includes(q)
+    );
+  }, [standings, searchQuery]);
+
+  const hasMissedCutPlayers = useMemo(
+    () => filteredStandings.some((p) => p.madeCut === false),
+    [filteredStandings]
+  );
+
+  const firstMissedCutIndex = useMemo(
+    () => filteredStandings.findIndex((p) => p.madeCut === false),
+    [filteredStandings]
+  );
+
+  const toggleRow = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  if (targetScreen !== "leaderboard") return null;
+
+  const tabs: Array<{ key: "total" | number; label: string }> = [
+    { key: "total", label: "Total" },
+    ...Array.from({ length: totalDays }, (_, i) => ({ key: i + 1, label: `R${i + 1}` })),
+  ];
+
+  const renderNineHoleGrid = (holes: HoleScoreCell[], totalLabel: "OUT" | "IN") => {
+    const parSum = holes.reduce((acc, h) => acc + h.par, 0);
+    const played = holes.filter((h) => h.strokes !== null);
+    const strokeSum = played.reduce((acc, h) => acc + (h.strokes || 0), 0);
+
+    return (
+      <div className="rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden">
+        <div className="grid grid-cols-10 text-center">
+          {/* Header Row: Hole # */}
+          {holes.map((h) => (
+            <div
+              key={`h-${h.holeNumber}`}
+              className="py-2 bg-[#0f3d2e]/[0.05] text-[#0f3d2e]/70 text-[11px] font-bold border-b border-[#0f3d2e]/10"
+            >
+              {h.holeNumber}
             </div>
+          ))}
+          <div className="py-2 bg-[#0f3d2e]/12 text-[#0f3d2e] text-[10.5px] font-bold border-b border-[#0f3d2e]/10">
+            {totalLabel}
+          </div>
 
-            <div className="px-4 pt-3 flex-1 flex flex-col">
-              {/* Course summary strip */}
-              <div className="rounded-xl p-2.5 bg-black/40 border border-slate-800/80 mb-3 flex items-center justify-between text-[10px] font-mono text-slate-400">
-                <span>PAR {activeTournament?.coursePar || 72}</span>
-                <span className="text-emerald-400">{activeTournament?.organizerClub || "Championship Club"}</span>
-                <span className="text-amber-400">FIELD: {activeTournament?.fieldCount || registeredPlayers.length}</span>
-              </div>
+          {/* Par Row */}
+          {holes.map((h) => (
+            <div
+              key={`p-${h.holeNumber}`}
+              className="py-1.5 text-[#0f3d2e]/50 text-[10.5px] font-medium border-b border-[#0f3d2e]/8"
+            >
+              {h.par}
+            </div>
+          ))}
+          <div className="py-1.5 bg-[#0f3d2e]/[0.04] text-[#0f3d2e]/75 text-[10.5px] font-semibold border-b border-[#0f3d2e]/8">
+            {parSum}
+          </div>
 
-              {/* Standings Table */}
-              <div className="rounded-2xl bg-[#0E1521]/90 border border-slate-800/80 overflow-hidden shadow-xl">
-                <div className="grid grid-cols-12 px-3 py-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 bg-slate-950/50">
-                  <span className="col-span-2">Pos</span>
-                  <span className="col-span-6">Player</span>
-                  <span className="col-span-2 text-center">HCP</span>
-                  <span className="col-span-2 text-right">Gross</span>
+          {/* Strokes Row */}
+          {holes.map((h) => (
+            <div
+              key={`s-${h.holeNumber}`}
+              className="py-2 flex items-center justify-center"
+            >
+              <span
+                className={`w-6 h-6 inline-flex items-center justify-center text-[12px] tabular-nums ${getHoleBadgeClass(
+                  h.strokes,
+                  h.par
+                )}`}
+              >
+                {h.strokes ?? "–"}
+              </span>
+            </div>
+          ))}
+          <div className="py-2 bg-[#0f3d2e]/[0.05] flex items-center justify-center font-bold text-[12px] text-[#0f3d2e] tabular-nums">
+            {played.length > 0 ? strokeSum : "–"}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
+      <div className="flex-1 overflow-y-auto scrollbar-hide pb-6">
+      {/* 1. Top Bar */}
+      <header className="flex items-center justify-between px-4 pt-4 pb-3 shrink-0">
+        <button
+          type="button"
+          onClick={() => switchScreen(leaderboardReturnScreen || "hub")}
+          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/8 shadow-xs grid place-items-center text-[#0f3d2e] hover:bg-white active:scale-95 transition-all cursor-pointer"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+        </button>
+
+        <h2
+          className="font-serif text-[18px] font-bold text-[#0f3d2e] tracking-tight"
+          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+        >
+          Leaderboard
+        </h2>
+
+        <button
+          type="button"
+          onClick={() => {
+            void fetchFullLeaderboard(false);
+            showToast("Leaderboard synced with live scores", "success", "UPDATED");
+          }}
+          className="inline-flex items-center gap-1.5 bg-[#0f3d2e] text-[#f5f1e6] text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1.5 rounded-full cursor-pointer active:scale-95 transition-transform"
+          title="Refresh live leaderboard"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] animate-pulse" />
+          <span>{activeTournament?.status === "COMPLETED" ? "FINAL" : "LIVE"}</span>
+        </button>
+      </header>
+
+      {/* 2. Tournament Event Card with Title Sponsor */}
+      <section className="px-4">
+        <div className="bg-[#fffdf7] rounded-[24px] shadow-md shadow-[#0f3d2e]/8 border border-[#0f3d2e]/6 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase">
+              ROUND {currentRoundNumber} OF {totalDays} · {formatLabel}
+            </span>
+            {isFetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1f6b4f]" />}
+          </div>
+
+          <h1
+            className="font-serif text-[23px] leading-tight font-bold text-[#0f3d2e] mt-2"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            {formatTitleCase(activeTournament?.name || "Championship Tournament")}
+          </h1>
+
+          <p className="text-[13px] text-[#0f3d2e]/60 mt-1">
+            Showing {standings.length} {standings.length === 1 ? "player" : "players"}
+            {activeTournament?.coursePar ? ` · Par ${activeTournament.coursePar}` : ""}
+            {lastUpdatedAt
+              ? ` · Updated ${lastUpdatedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+              : ""}
+          </p>
+
+          {/* Nested Title Sponsor / Host Club Bar */}
+          {(() => {
+            const badgeLogo =
+              titleSponsor?.logoUrl ||
+              activeTournament?.clubLogo ||
+              (activeTournament as any)?.organizerLogo ||
+              (activeTournament as any)?.club?.logoUrl ||
+              (activeTournament as any)?.course?.coverImage ||
+              null;
+            const badgeName =
+              titleSponsor?.name ||
+              activeTournament?.organizerClub ||
+              activeTournament?.clubName ||
+              "OpenClubOS Championship";
+            return (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f5f1e6] p-3">
+                <div className="w-11 h-11 rounded-xl bg-[#0f3d2e] text-[#c9f26b] grid place-items-center font-serif font-bold text-[15px] shrink-0 overflow-hidden border border-[#0f3d2e]/10">
+                  {badgeLogo ? (
+                    <img
+                      src={badgeLogo}
+                      alt={badgeName}
+                      className="w-full h-full object-contain p-1 bg-white"
+                    />
+                  ) : (
+                    getTwoInitials(badgeName)
+                  )}
                 </div>
-
-                {registeredPlayers.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400 text-xs">
-                    {isLoadingLeaderboard ? (
-                      <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                        <span>Loading live standings from database...</span>
-                      </div>
-                    ) : (
-                      <div className="space-y-1 py-4">
-                        <Award className="h-7 w-7 text-slate-500 mx-auto mb-1" />
-                        <p className="text-slate-300 font-medium text-xs">No Standings Yet</p>
-                        <p className="text-[10px] text-slate-500">
-                          No players or scores have been recorded in the database for this event.
-                        </p>
-                      </div>
-                    )}
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] font-bold tracking-[0.14em] text-[#0f3d2e]/50 uppercase">
+                    {titleSponsor ? "PRESENTED BY" : "HOST CLUB"}
                   </div>
+                  <div className="text-[14px] font-bold text-[#0f3d2e] truncate">
+                    {badgeName}
+                  </div>
+                </div>
+                {titleSponsor?.url ? (
+                  <a
+                    href={titleSponsor.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] no-underline shrink-0"
+                  >
+                    <span>Visit</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 ) : (
-                  registeredPlayers.map((p: any, idx: any) => (
-                    <div
-                      key={p.id || idx}
-                      className="grid grid-cols-12 px-3 py-2.5 text-xs items-center border-b border-slate-900/80 hover:bg-slate-800/30"
-                    >
-                      <span className="col-span-2 font-bold text-slate-200">
-                        {idx === 0 ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                            1
-                          </span>
-                        ) : idx === 1 ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-500/20 text-slate-200 border border-slate-500/30">
-                            2
-                          </span>
-                        ) : (
-                          `T${idx + 1}`
-                        )}
-                      </span>
-                      <span className="col-span-6 font-medium text-white truncate">
-                        {p.name}
-                      </span>
-                      <span className="col-span-2 text-center text-slate-400 font-mono text-[11px]">
-                        {p.handicap}
-                      </span>
-                      <span className="col-span-2 text-right font-bold text-emerald-400 font-mono text-[11px]">
-                        {p.gross}
-                      </span>
-                    </div>
-                  ))
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("tournament-details")}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer shrink-0"
+                  >
+                    <span>Details</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
                 )}
               </div>
+            );
+          })()}
+        </div>
+      </section>
+
+      {/* 3. Round / Day Segmented Tabs */}
+      <section className="px-4 mt-5">
+        <div
+          role="tablist"
+          className="grid gap-1 p-1 rounded-2xl bg-[#0f3d2e]/[0.06]"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        >
+          {tabs.map((tab) => {
+            const isActive = selectedTab === tab.key;
+            return (
+              <button
+                key={String(tab.key)}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setSelectedTab(tab.key)}
+                className={`py-2.5 rounded-xl text-[12px] font-bold transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                    : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[12px] text-[#0f3d2e]/60 mt-2 px-1 leading-snug">{tabHintText}</p>
+      </section>
+
+      {/* 4. Dark Hero CURRENT LEADER Card */}
+      {!isSelectedRoundUnstarted && leader && leader.displayToPar !== null && (
+        <section className="px-4 mt-4">
+          <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 relative overflow-hidden shadow-lg shadow-[#0f3d2e]/15">
+            <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#c9f26b]/12 pointer-events-none" />
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
+                  {selectedTab === "total"
+                    ? "CURRENT LEADER"
+                    : `ROUND ${selectedTab} LEADER`}
+                </span>
+                <div
+                  className="font-serif text-[20px] font-bold text-[#f5f1e6] truncate mt-1"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {leader.name}
+                </div>
+                <div className="text-[12px] text-[#f5f1e6]/70 mt-0.5 truncate">
+                  {leader.club ? `${leader.club} · ` : ""}
+                  {leader.isFinal
+                    ? "Final"
+                    : leader.displayThru > 0
+                      ? `Thru ${leader.displayThru}`
+                      : "Not started"}
+                </div>
+              </div>
+              <div
+                className={`font-serif text-[44px] font-bold leading-none tabular-nums shrink-0 ${getScoreTextColor(
+                  leader.displayToPar,
+                  true
+                )}`}
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {formatToPar(leader.displayToPar)}
+              </div>
+            </div>
+
+            {currentUserEntry && currentUserEntry.displayToPar !== null && (
+              <div className="relative mt-4 rounded-2xl bg-[#f5f1e6]/10 px-3 py-2.5 flex items-center gap-2 text-[12px] font-semibold text-[#f5f1e6]">
+                <UserCheck className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
+                <span className="truncate">
+                  {currentUserEntry.id === leader.id
+                    ? `You're ${currentUserEntry.rankLabel} · Leading the field`
+                    : (() => {
+                        const behind =
+                          (currentUserEntry.displayToPar ?? 0) - (leader.displayToPar ?? 0);
+                        return `You're ${currentUserEntry.rankLabel} · ${
+                          behind === 0
+                            ? "Tied for the lead"
+                            : `${behind} ${behind === 1 ? "shot" : "shots"} behind the leader`
+                        }`;
+                      })()}
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 5. Standings Section */}
+      <section className="px-4 mt-6">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-[10px] font-bold tracking-[0.16em] text-[#0f3d2e]/50 uppercase">
+            STANDINGS
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowHelp((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>How to read</span>
+          </button>
+        </div>
+
+        {/* Player Search Bar */}
+        {!isSelectedRoundUnstarted && hasLoadedFromApi && standings.length > 0 && (
+          <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-2.5 shadow-2xs focus-within:border-[#1f6b4f]/50 transition-colors">
+            <Search className="w-4 h-4 text-[#0f3d2e]/45 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search player name or club..."
+              className="flex-1 bg-transparent text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none min-w-0"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="w-5 h-5 rounded-full bg-[#0f3d2e]/10 text-[#0f3d2e]/70 hover:bg-[#0f3d2e]/20 grid place-items-center shrink-0 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Collapsible "How to read" Legend Card */}
+        {showHelp && (
+          <div className="mb-3 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/8 p-4 space-y-2.5 text-[13px] shadow-xs">
+            <div className="flex gap-3">
+              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">Pos</span>
+              <span className="text-[#0f3d2e]/75">
+                Where the player ranks. <strong className="text-[#0f3d2e]">T</strong> means tied
+                with another player.
+              </span>
+            </div>
+            <div className="flex gap-3">
+              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">Score</span>
+              <span className="text-[#0f3d2e]/75">
+                <strong className="text-[#0f3d2e]">E</strong> is even par.{" "}
+                <strong className="text-[#1f6b4f]">−2</strong> is 2 under par.{" "}
+                <strong className="text-orange-600">+1</strong> is 1 over par.
+              </span>
+            </div>
+            <div className="flex gap-3">
+              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">18H</span>
+              <span className="text-[#0f3d2e]/75">
+                Tap any player to expand their full 18-hole scorecard for the selected round (
+                <span className="inline-block px-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold">
+                  Eagle
+                </span>{" "}
+                <span className="inline-block px-1.5 rounded-full bg-[#1f6b4f] text-white text-[10px] font-bold">
+                  Birdie
+                </span>{" "}
+                <span className="inline-block px-1.5 rounded bg-orange-100 text-orange-700 text-[10px] font-bold">
+                  Bogey
+                </span>
+                ).
+              </span>
             </div>
           </div>
         )}
-    </>
+
+        {/* Empty State for Unstarted Future Rounds */}
+        {isSelectedRoundUnstarted ? (
+          <div className="rounded-[24px] bg-[#fffdf7] border border-dashed border-[#0f3d2e]/20 p-6 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+              <Clock className="w-5 h-5" />
+            </div>
+            <h3
+              className="font-serif text-[18px] font-bold text-[#0f3d2e] mt-3 normal-case"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif", textTransform: "none" }}
+            >
+              {`Round ${selectedTab} hasn't started`}
+            </h3>
+            <p className="text-[13px] text-[#0f3d2e]/60 mt-1 leading-relaxed normal-case" style={{ textTransform: "none" }}>
+              {`Scores for Round ${selectedTab} will appear here as soon as players tee off.`}
+            </p>
+          </div>
+        ) : !hasLoadedFromApi || ((isLoadingLeaderboard || isFetching) && standings.length === 0) ? (
+          <div className="space-y-2.5">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/6 px-3.5 py-3.5 flex items-center gap-3 animate-pulse"
+              >
+                <div className="w-5 h-4 rounded bg-[#0f3d2e]/10 shrink-0" />
+                <div className="w-10 h-10 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/12" />
+                  <div className="h-2.5 w-24 rounded bg-[#0f3d2e]/8" />
+                </div>
+                <div className="space-y-1.5 text-right">
+                  <div className="h-4 w-8 rounded bg-[#0f3d2e]/12 ml-auto" />
+                  <div className="h-2.5 w-12 rounded bg-[#0f3d2e]/8 ml-auto" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : standings.length === 0 ? (
+          <div className="rounded-[24px] bg-[#fffdf7] border border-dashed border-[#0f3d2e]/20 p-6 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+              <Award className="w-5 h-5" />
+            </div>
+            <h3
+              className="font-serif text-[18px] font-bold text-[#0f3d2e] mt-3"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              No Standings Yet
+            </h3>
+            <p className="text-[13px] text-[#0f3d2e]/60 mt-1">
+              No players or scores have been recorded for this tournament yet.
+            </p>
+          </div>
+        ) : filteredStandings.length === 0 ? (
+          <div className="rounded-[24px] bg-[#fffdf7] border border-dashed border-[#0f3d2e]/20 p-6 text-center">
+            <p className="text-[13.5px] font-semibold text-[#0f3d2e]">
+              No players match &ldquo;{searchQuery}&rdquo;
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="mt-2 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
+            >
+              Clear search
+            </button>
+          </div>
+        ) : (
+          /* Standings Rows */
+          <div className="space-y-2.5">
+            {filteredStandings.map((player, idx) => {
+              const isExpanded = Boolean(expandedIds[player.id]);
+              const isMissedCut = player.madeCut === false;
+              const showCutLineBefore =
+                hasMissedCutPlayers && firstMissedCutIndex === idx && idx > 0;
+
+              // Determine which day's 18-hole scorecard to show in the dropdown
+              const defaultRoundForTotal = (() => {
+                for (let d = totalDays; d >= 1; d--) {
+                  if (player.rounds[d]?.holesPlayed > 0) return d;
+                }
+                return currentRoundNumber;
+              })();
+
+              const activeDropdownDay =
+                typeof selectedTab === "number"
+                  ? selectedTab
+                  : defaultRoundForTotal;
+              const roundData = player.rounds[activeDropdownDay];
+              const frontNine = roundData?.holes.slice(0, 9) || [];
+              const backNine = roundData?.holes.slice(9, 18) || [];
+
+              return (
+                <React.Fragment key={player.id}>
+                  {showCutLineBefore && (
+                    <div className="py-1.5 flex items-center gap-2.5">
+                      <div className="flex-1 border-t-2 border-dashed border-rose-300/80" />
+                      <span className="text-[10px] font-bold uppercase tracking-[0.16em] px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/80 shrink-0">
+                        Missed Cut Line
+                      </span>
+                      <div className="flex-1 border-t-2 border-dashed border-rose-300/80" />
+                    </div>
+                  )}
+                  <div
+                    className={`rounded-2xl border transition-all overflow-hidden ${
+                      isMissedCut
+                        ? "bg-[#fffdf7]/70 border-rose-200/60 opacity-85"
+                        : player.isCurrentUser
+                          ? "bg-[#1f6b4f]/[0.08] border-[#1f6b4f]/30"
+                          : "bg-[#fffdf7] border-[#0f3d2e]/6 shadow-2xs"
+                    }`}
+                  >
+                    {/* Main Row */}
+                    <button
+                      type="button"
+                      onClick={() => toggleRow(player.id)}
+                      className="w-full px-3.5 py-3 flex items-center gap-2.5 text-left active:scale-[0.985] transition-transform cursor-pointer"
+                    >
+                      {/* Rank / MC */}
+                      {isMissedCut ? (
+                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 border border-rose-200/70 w-7 text-center shrink-0">
+                          MC
+                        </span>
+                      ) : (
+                        <span
+                          className="font-serif text-[14px] font-bold text-[#0f3d2e] w-6 text-center shrink-0 tabular-nums"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {player.rankLabel}
+                        </span>
+                      )}
+
+                      {/* Avatar (Unified Deep Forest #0f3d2e circle with crisp white initials) */}
+                      <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white font-bold text-[12px] grid place-items-center shrink-0 overflow-hidden uppercase select-none">
+                        {player.avatar ? (
+                          <img
+                            src={player.avatar}
+                            alt={player.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          player.initials
+                        )}
+                      </div>
+
+                    {/* Player Name & Meta */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[14px] font-bold text-[#0f3d2e] truncate">
+                          {player.name}
+                        </span>
+                        {player.isCurrentUser && (
+                          <span className="text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[#1f6b4f] text-[#fffdf7] shrink-0">
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 text-[11.5px] text-[#0f3d2e]/60 mt-0.5 min-w-0">
+                        {player.club && (
+                          <>
+                            <span className="truncate">{player.club}</span>
+                            <span className="shrink-0">·</span>
+                          </>
+                        )}
+                        <span className="shrink-0 font-medium">
+                          HCP {formatHandicap(player.handicap, "0.0")}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Score + Thru */}
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`font-serif text-[19px] font-bold leading-none tabular-nums ${getScoreTextColor(
+                          player.displayToPar,
+                          false
+                        )}`}
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {formatToPar(player.displayToPar)}
+                      </div>
+                      <div className="text-[10.5px] text-[#0f3d2e]/55 mt-1 font-medium">
+                        {player.displayThru === 0
+                          ? "Not started"
+                          : player.isFinal
+                            ? "Final"
+                            : `Thru ${player.displayThru}`}
+                      </div>
+                    </div>
+
+                    {/* Chevron */}
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#0f3d2e]/35 shrink-0 transition-transform duration-200 ${
+                        isExpanded ? "rotate-180 text-[#1f6b4f]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {/* Expanded 18-Hole Round Scorecard Dropdown */}
+                  {isExpanded && (
+                    <div className="px-3 pb-3.5 pt-0.5">
+                      <div className="rounded-xl bg-[#f5f1e6] p-3 space-y-2.5 border border-[#0f3d2e]/8">
+                        {/* Dropdown Header: Selected Day + Round Summary */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1f6b4f]">
+                            Round {activeDropdownDay} · 18 Holes
+                          </span>
+                          {roundData && roundData.holesPlayed > 0 && (
+                            <span className="text-[12px] font-bold text-[#0f3d2e] bg-[#fffdf7] border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full tabular-nums">
+                              {roundData.totalStrokes} ({formatToPar(roundData.toPar)})
+                            </span>
+                          )}
+                        </div>
+
+                        {roundData && roundData.holesPlayed > 0 ? (
+                          <div className="space-y-2.5">
+                            {renderNineHoleGrid(frontNine, "OUT")}
+                            {renderNineHoleGrid(backNine, "IN")}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 py-3 px-3 text-center text-[12px] text-[#0f3d2e]/60">
+                            No hole scores recorded for Round {activeDropdownDay} yet.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 6. Official Partners (only when tournament has sponsors configured) */}
+      {partnerSponsors.length > 0 && (
+        <section className="px-4 mt-7">
+          <div className="text-center text-[10px] font-bold tracking-[0.16em] text-[#0f3d2e]/50 uppercase">
+            OFFICIAL PARTNERS
+          </div>
+          <div
+            className="grid gap-2.5 mt-3"
+            style={{
+              gridTemplateColumns: `repeat(${Math.min(3, partnerSponsors.length)}, minmax(0, 1fr))`,
+            }}
+          >
+            {partnerSponsors.map((sp, i) => (
+              <div
+                key={`${sp.name}-${i}`}
+                className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/6 p-3 text-center flex flex-col items-center justify-center gap-1.5"
+              >
+                {sp.logoUrl ? (
+                  <img src={sp.logoUrl} alt={sp.name} className="w-6 h-6 object-contain" />
+                ) : (
+                  <Sparkles className="w-4 h-4 text-[#1f6b4f]" />
+                )}
+                <span className="text-[11px] font-bold text-[#0f3d2e] truncate w-full">
+                  {sp.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      </div>
+    </div>
   );
 }
