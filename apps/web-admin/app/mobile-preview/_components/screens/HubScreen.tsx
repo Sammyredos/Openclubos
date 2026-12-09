@@ -1075,7 +1075,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </button>
               </div>
 
-              {/* Upcoming Rounds Card (Senior Blue #2563EB + Event Overview Typography) */}
+              {/* Upcoming Rounds Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
               <div
                 role="button"
                 tabIndex={0}
@@ -1086,14 +1086,14 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     switchScreen("my-rounds");
                   }
                 }}
-                className="relative bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[28px] p-5 overflow-hidden shadow-xs transition-colors cursor-pointer group"
+                className="relative bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] rounded-[28px] p-5 overflow-hidden shadow-xs border border-[#1E3365] transition-colors cursor-pointer group"
               >
                 <div className="relative z-10 flex items-center justify-between gap-3.5">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     {/* Count Tile */}
-                    <div className="w-13 h-13 rounded-2xl border border-white/20 bg-white/12 flex items-center justify-center shrink-0">
+                    <div className="w-13 h-13 rounded-2xl border border-white/15 bg-white/10 flex items-center justify-center shrink-0">
                       <span
-                        className="font-serif text-[24px] font-bold text-white select-none leading-none tabular-nums"
+                        className="font-serif text-[24px] font-bold text-[#F9F6F0] select-none leading-none tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {upcomingRegisteredRounds.length}
@@ -1102,10 +1102,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
                     {/* Titles — Event Overview font color & weight hierarchy */}
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10.5px] font-semibold tracking-[0.18em] text-[#c9f26b] uppercase block leading-none">
+                      <span className="text-[10.5px] font-semibold tracking-[0.18em] text-[#E5C158] uppercase block leading-none">
                         UPCOMING ROUNDS
                       </span>
-                      <p className="text-[13px] font-normal text-white/85 mt-1.5 truncate">
+                      <p className="text-[13px] font-normal text-white/80 mt-1.5 truncate">
                         {nextUpcomingRound
                           ? `Next: ${formatTitleCase(nextUpcomingRound.name)}`
                           : "No upcoming rounds scheduled yet"}
@@ -1113,14 +1113,14 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* Lime Action Button */}
+                  {/* Champagne Gold Action Button */}
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       switchScreen("tournaments");
                     }}
-                    className="w-11 h-11 bg-[#c9f26b] hover:bg-[#d7f789] active:scale-95 text-[#0f3d2e] rounded-full flex items-center justify-center shadow-md shadow-black/15 transition-transform cursor-pointer shrink-0"
+                    className="w-11 h-11 bg-[#E5C158] hover:bg-[#ECCE74] active:scale-95 text-[#132247] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
                     title="Browse Tournaments to Join"
                     aria-label="Browse Tournaments to Join"
                   >
