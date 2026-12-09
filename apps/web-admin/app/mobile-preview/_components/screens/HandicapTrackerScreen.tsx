@@ -5,8 +5,6 @@ import {
   ArrowLeftIcon,
   ArrowTrendingDownIcon,
   ArrowTrendingUpIcon,
-  MinusIcon,
-  PlusIcon,
   ShareIcon,
   TrophyIcon,
 } from "@heroicons/react/24/solid";
@@ -32,27 +30,6 @@ function parseTimestamp(item: any): number {
   return Number.isFinite(ts) ? ts : 0;
 }
 
-const HANDICAP_FAQS = [
-  {
-    id: "what",
-    question: "What is a handicap index?",
-    answer:
-      "A Handicap Index is an official portable measure of your demonstrated golfing ability under the World Handicap System (WHS). Lower numbers represent stronger scoring ability, allowing golfers of all skill levels to compete fairly.",
-  },
-  {
-    id: "how-calc",
-    question: "How is it calculated?",
-    answer:
-      "After each attested 18-hole round, your score differential is computed using your gross score, the course rating, and the slope rating. Your index is the average of your best differentials (up to the best 8 of your most recent 20 rounds).",
-  },
-  {
-    id: "how-use",
-    question: "How do I use it?",
-    answer:
-      "Before a round or tournament, your Handicap Index is converted into a Course Handicap for the specific tees you are playing. That determines how many handicap strokes you receive for net scoring.",
-  },
-];
-
 export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
@@ -69,21 +46,17 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   const [timeframe, setTimeframe] = useState<TimeframeKey>("3M");
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
   const [showAllRounds, setShowAllRounds] = useState(false);
-  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
 
   // Real attested rounds from PostgreSQL (zero hardcoded mock data)
   const realRounds = useMemo(() => {
     const raw = Array.isArray(handicapProfile?.recentRounds) ? handicapProfile.recentRounds : [];
     return raw.map((r: any, idx: number) => {
-      const month = String(r.month || "JAN");
-      const formattedMonth =
-        month.length >= 3
-          ? month.charAt(0).toUpperCase() + month.slice(1, 3).toLowerCase()
-          : month;
-      const dayNum = String(r.day || "1").replace(/^0+/, "") || "1";
+      const month = String(r.month || "JAN").slice(0, 3).toUpperCase();
+      const dayPadded = String(r.day || "01").padStart(2, "0");
       return {
         id: String(r.id || `round_${idx}`),
-        dateLabel: `${formattedMonth} ${dayNum}`,
+        day: dayPadded,
+        month,
         courseName: String(r.courseName || r.tournamentName || "Golf Course"),
         gross: Number(r.grossScore ?? r.netScore ?? 0),
         diff: r.scoreDifferential != null ? Number(r.scoreDifferential) : null,
@@ -232,7 +205,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
     return { pts, polyline, activePoint: pts[activeIdx], activeIdx };
   })();
 
-  const visibleRounds = showAllRounds ? realRounds : realRounds.slice(0, 5);
+  const visibleRounds = showAllRounds ? realRounds : realRounds.slice(0, 3);
 
   const handleShareHandicap = async () => {
     const shareText = `OpenClubOS Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
@@ -530,13 +503,21 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
             </p>
           </section>
 
-          {/* 6. RECENT ROUNDS SECTION */}
+          {/* 6. RECENT ROUNDS SECTION (Former 3-Column Arrangement & Typography on Current Editorial Colors) */}
           <section className="pt-1">
             <div className="flex items-center justify-between mb-2.5 px-0.5">
-              <span className="text-[11px] font-semibold tracking-[0.12em] text-[#7A827E] uppercase">
-                RECENT ROUNDS
-              </span>
-              <span className="text-[11.5px] text-[#7A827E]">Lower is better</span>
+              <h2 className="text-[15px] font-bold text-[#0f3d2e] tracking-tight">
+                Recent Rounds
+              </h2>
+              {realRounds.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllRounds((v) => !v)}
+                  className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
+                >
+                  {showAllRounds ? "SHOW LESS" : "SEE ALL"}
+                </button>
+              )}
             </div>
 
             {visibleRounds.length > 0 ? (
@@ -545,57 +526,57 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                   {visibleRounds.map((round: any) => (
                     <div
                       key={round.id}
-                      className="rounded-[16px] bg-[#fffdf7] px-4 py-3.5 shadow-[0_2px_10px_rgba(15,61,46,0.04)] border border-[#0f3d2e]/6 flex items-center justify-between gap-3"
+                      className="rounded-[16px] bg-[#fffdf7] px-3.5 py-3 shadow-[0_2px_10px_rgba(15,61,46,0.04)] border border-[#0f3d2e]/6 flex items-center gap-3"
                     >
-                      {/* Left: Date + Gross */}
-                      <div className="w-[62px] shrink-0">
-                        <div className="text-[12.5px] font-bold text-[#0f3d2e] leading-tight">
-                          {round.dateLabel}
-                        </div>
-                        <div className="text-[11px] text-[#7A827E] mt-0.5 tabular-nums">
-                          Gross {round.gross > 0 ? round.gross : "—"}
-                        </div>
+                      {/* Left: Stacked Date Tile */}
+                      <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[17px] font-bold text-[#0f3d2e] leading-none tabular-nums">
+                          {round.day}
+                        </span>
+                        <span className="text-[9.5px] font-bold tracking-wider text-[#1f6b4f] uppercase leading-none mt-1">
+                          {round.month}
+                        </span>
                       </div>
 
-                      {/* Center: Course Name + COUNTS / NOT COUNTED */}
+                      {/* Center: Course Name + Inline Gross | Diff */}
                       <div className="flex-1 min-w-0">
-                        <div className="text-[14px] font-bold text-[#0f3d2e] truncate leading-snug">
+                        <div className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
                           {round.courseName}
                         </div>
-                        {round.counts ? (
-                          <span className="inline-block mt-1 px-2 py-0.5 rounded-[6px] bg-[#E5F2EB] text-[#134E36] text-[9.5px] font-bold uppercase tracking-wider">
-                            COUNTS
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[12px] leading-tight">
+                          <span className="text-[#7A827E] tabular-nums">
+                            Gross {round.gross > 0 ? round.gross : "—"}
                           </span>
-                        ) : (
-                          <span className="inline-block mt-1 text-[#7A827E] text-[9.5px] font-semibold uppercase tracking-wider">
-                            NOT COUNTED
+                          <span className="text-[#0f3d2e]/20">|</span>
+                          <span className="font-semibold text-[#1f6b4f] tabular-nums">
+                            Diff {round.diff !== null ? round.diff.toFixed(1) : "—"}
                           </span>
-                        )}
+                        </div>
                       </div>
 
-                      {/* Right: Differential */}
-                      <div className="text-right shrink-0">
-                        <div
-                          className="font-serif text-[20px] font-bold text-[#0f3d2e] leading-none tabular-nums"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
-                          {round.diff !== null ? round.diff.toFixed(1) : "—"}
-                        </div>
-                        <span className="text-[10.5px] text-[#7A827E] mt-0.5 block">
-                          differential
-                        </span>
+                      {/* Right: COUNTED / EXCLUDED Pill */}
+                      <div className="shrink-0">
+                        {round.counts ? (
+                          <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#E5F2EB] border border-[#1f6b4f]/20 text-[#134E36] text-[10px] font-bold uppercase tracking-wider">
+                            COUNTED
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#7A827E] text-[10px] font-bold uppercase tracking-wider">
+                            EXCLUDED
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
 
-                {realRounds.length > 5 && (
+                {realRounds.length > 3 && (
                   <button
                     type="button"
                     onClick={() => setShowAllRounds((v) => !v)}
                     className="mt-3 w-full h-11 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 shadow-2xs text-[13px] font-bold text-[#0f3d2e] transition-all cursor-pointer"
                   >
-                    {showAllRounds ? "Show fewer rounds" : `Show all ${realRounds.length} rounds`}
+                    {showAllRounds ? "Show Less" : `See More (${realRounds.length} rounds)`}
                   </button>
                 )}
               </>
@@ -618,44 +599,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                 </p>
               </div>
             )}
-          </section>
-
-          {/* 7. "NEW TO HANDICAPS? START HERE" FAQ ACCORDION */}
-          <section className="pt-1">
-            <span className="text-[11px] font-semibold tracking-[0.12em] text-[#7A827E] uppercase block mb-2.5 px-0.5">
-              NEW TO HANDICAPS? START HERE
-            </span>
-            <div className="space-y-2.5">
-              {HANDICAP_FAQS.map((faq) => {
-                const isOpen = openFaqId === faq.id;
-                return (
-                  <div
-                    key={faq.id}
-                    className="rounded-[16px] bg-[#fffdf7] shadow-[0_2px_10px_rgba(15,61,46,0.04)] border border-[#0f3d2e]/6 overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
-                    >
-                      <span className="text-[14px] font-bold text-[#0f3d2e] leading-snug">
-                        {faq.question}
-                      </span>
-                      {isOpen ? (
-                        <MinusIcon className="w-4 h-4 text-[#0f3d2e] shrink-0" />
-                      ) : (
-                        <PlusIcon className="w-4 h-4 text-[#0f3d2e] shrink-0" />
-                      )}
-                    </button>
-                    {isOpen && (
-                      <div className="px-4 pb-3.5 text-[12.5px] text-[#7A827E] leading-relaxed border-t border-[#0f3d2e]/6 pt-2.5">
-                        {faq.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </section>
         </div>
       </div>
