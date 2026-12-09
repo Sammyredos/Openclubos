@@ -243,7 +243,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => switchScreen("tournaments")}
-            className="inline-flex items-center gap-1 bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[13.5px] font-semibold px-3.5 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1 bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[13px] font-medium px-3.5 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
             <PlusIcon className="w-3.5 h-3.5 text-[#E5C158]" />
             <span>Join</span>
