@@ -6,7 +6,6 @@ import {
   ArrowTrendingDownIcon,
   ArrowTrendingUpIcon,
   MinusIcon,
-  PencilSquareIcon,
   PlusIcon,
   ShareIcon,
   TrophyIcon,
@@ -295,7 +294,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
       {/* SCROLLABLE BODY */}
       <div className="flex-1 overflow-y-auto scrollbar-hide">
-        <div className={`w-full ${isTablet ? "max-w-xl" : "max-w-sm"} mx-auto px-4 pt-1 pb-24 space-y-4`}>
+        <div className={`w-full ${isTablet ? "max-w-xl" : "max-w-sm"} mx-auto px-4 pt-1 pb-10 space-y-4`}>
           {/* 2. HERO HANDICAP INDEX CARD (Dark Forest Green) */}
           <section className="rounded-[24px] bg-[#0f3d2e] text-[#fffdf7] p-5 relative overflow-hidden shadow-[0_12px_28px_rgba(15,61,46,0.18)]">
             {/* Subtle top-right circular backdrop arc */}
@@ -666,20 +665,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
               })}
             </div>
           </section>
-        </div>
-      </div>
-
-      {/* 8. FLOATING PRIMARY CTA ("Post a new score") */}
-      <div className="absolute bottom-4 left-4 right-4 z-30 pointer-events-none">
-        <div className={`w-full ${isTablet ? "max-w-xl" : "max-w-sm"} mx-auto pointer-events-auto`}>
-          <button
-            type="button"
-            onClick={() => switchScreen("scoring")}
-            className="w-full h-[52px] rounded-[16px] bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-bold text-[15px] shadow-[0_10px_28px_rgba(15,61,46,0.28)] flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <PencilSquareIcon className="w-5 h-5" />
-            <span>Post a new score</span>
-          </button>
         </div>
       </div>
     </div>
