@@ -243,17 +243,17 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => switchScreen("tournaments")}
-            className="inline-flex items-center gap-1 bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[13px] font-semibold px-3.5 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1 bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[13.5px] font-semibold px-3.5 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
             <PlusIcon className="w-3.5 h-3.5 text-[#E5C158]" />
             <span>Join</span>
           </button>
         </header>
 
-        {/* 2. Segmented Tab Switcher (Exact QR Code Modal Tab UI & Typography) */}
+        {/* 2. Segmented Tab Switcher (Exact QR Code Modal Tab UI & Typography on #f5f1e6) */}
         <section className="px-4 mt-2">
           <div
-            className="flex rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-1 shrink-0"
+            className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0"
             role="tablist"
             aria-label="Rounds filter"
           >
@@ -333,8 +333,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* 2-Column Metrics Strip (Tee Time | Division — matching Event Overview dividers & typography) */}
-                  <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-5 pt-4 border-t border-white/15 text-center">
+                  {/* 2-Column Metrics Strip (Tee Time | Division — no top horizontal rule) */}
+                  <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-5 text-center">
                     <div className="px-2 flex flex-col items-center">
                       <div
                         className="font-serif text-[18px] font-bold leading-tight text-[#F9F6F0] truncate max-w-full"
@@ -415,9 +415,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               )}
             </>
           ) : (
-            /* Empty Upcoming State */
-            <section className="px-4 mt-6">
-              <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/8 p-7 text-center shadow-xs">
+            /* Empty Upcoming State (Seamless #f5f1e6 page background) */
+            <section className="px-6 mt-8">
+              <div className="bg-[#f5f1e6] py-6 text-center">
                 <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-5">
                   <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
                     <CalendarDaysIcon className="w-8 h-8" />
@@ -494,7 +494,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 ))}
               </div>
             ) : (
-              <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/8 p-7 text-center shadow-xs">
+              <div className="bg-[#f5f1e6] px-2 py-10 text-center">
                 <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-5">
                   <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
                     <TrophyIcon className="w-8 h-8" />

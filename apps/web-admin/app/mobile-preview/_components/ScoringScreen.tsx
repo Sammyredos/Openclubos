@@ -20,6 +20,7 @@ import { formatTitleCase } from "@/lib/utils";
 import type { RealTournament, CourseHole, HoleScore, ScreenId } from "../_lib/types";
 import { CountryFlag, resolvePlayerCountryIso } from "./CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
+import { getInMemoryMobileToken } from "../_lib/auth-memory";
 
 export interface ScoringScreenProps {
   activeTournament: RealTournament | null;
@@ -355,23 +356,22 @@ export function ScoringScreen({
   const handleSaveAndAdvance = async () => {
     if (isSavingHole) return;
     const strokesToSave = activeHoleScore.strokes;
-    const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
-        : null;
+    const token = getInMemoryMobileToken();
 
-    // Persist live to backend POST /api/scores whenever we have a real DB holeId & player JWT
-    if (currentHole.id && token) {
+    // Persist live to backend POST /api/scores using HttpOnly cookie (+ optional in-memory JWT)
+    if (currentHole.id && (token || authenticatedPlayer?.id)) {
       setIsSavingHole(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          "x-idempotency-key": `score-${activeTournament?.id || "t"}-${currentHole.id}-${activePlayerGroupId || "nogrp"}-${strokesToSave}`,
+        };
+        if (token) headers.Authorization = `Bearer ${token}`;
         const res = await fetch(`${backendBase}/scores`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            "x-idempotency-key": `score-${activeTournament?.id || "t"}-${currentHole.id}-${activePlayerGroupId || "nogrp"}-${strokesToSave}`,
-          },
+          credentials: "include",
+          headers,
           body: JSON.stringify({
             holeId: currentHole.id,
             strokes: strokesToSave,

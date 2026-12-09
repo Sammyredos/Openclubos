@@ -177,45 +177,15 @@ import { ChatScreen } from "./_components/screens/ChatScreen";
 import { NotificationsScreen } from "./_components/screens/NotificationsScreen";
 import { SystemStateScreen } from "./_components/screens/SystemStateScreen";
 import { HandicapTrackerScreen } from "./_components/screens/HandicapTrackerScreen";
+import {
+  getInMemoryMobileToken,
+  setInMemoryMobileToken,
+  hasMobileSessionHint,
+  markMobileSessionHint,
+  purgeSensitiveMobileLocalStorage,
+} from "./_lib/auth-memory";
 
 export type { DummyKeyboardConfig } from "./_lib/types";
-
-function isJwtUnexpired(token: string | null): boolean {
-  if (!token || typeof token !== "string") return false;
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const json = JSON.parse(atob(base64));
-    if (typeof json?.exp === "number") {
-      return json.exp * 1000 > Date.now() + 5_000;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function purgeExpiredMobileTokens(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const keys = ["openclub_access_token", "openclub_mobile_token"] as const;
-    let validToken: string | null = null;
-    for (const k of keys) {
-      const val = localStorage.getItem(k);
-      if (val) {
-        if (isJwtUnexpired(val)) {
-          if (!validToken) validToken = val;
-        } else {
-          localStorage.removeItem(k);
-        }
-      }
-    }
-    return validToken;
-  } catch {
-    return null;
-  }
-}
 
 export default function MobilePreviewPage() {
   const searchParams = useSearchParams();
@@ -230,8 +200,8 @@ export default function MobilePreviewPage() {
   ], []);
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => {
-    // Purge expired JWTs synchronously before any mount effects fire private polls
-    const validToken = purgeExpiredMobileTokens();
+    // Immediately clear any legacy sensitive tokens/PII from localStorage
+    purgeSensitiveMobileLocalStorage();
     if (urlScreen && validScreens.includes(urlScreen)) {
       return urlScreen;
     }
@@ -242,8 +212,7 @@ export default function MobilePreviewPage() {
         if (s && validScreens.includes(s)) {
           return s;
         }
-        const saved = localStorage.getItem("openclub_authenticated_player");
-        if (validToken || saved) return "hub";
+        if (hasMobileSessionHint()) return "hub";
         return "splash";
       } catch { }
     }
@@ -582,7 +551,7 @@ export default function MobilePreviewPage() {
 
   const switchScreen = (screen: ScreenId) => {
     if (screen === "landing") {
-      const hasToken = typeof window !== "undefined" && (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"));
+      const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
       const isAuth = (authenticatedPlayer && (authenticatedPlayer.id || authenticatedPlayer.email)) || hasToken;
       screen = isAuth ? "hub" : "login";
     }
@@ -1339,19 +1308,8 @@ export default function MobilePreviewPage() {
 
   const fetchHandicapProfile = useCallback(async (silent = false) => {
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    const token = typeof window !== "undefined"
-      ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"))
-      : null;
-    let userId = authenticatedPlayer?.id;
-    if (!userId && typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("openclub_authenticated_player");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          userId = parsed?.id;
-        }
-      } catch { }
-    }
+    const token = getInMemoryMobileToken();
+    const userId = authenticatedPlayer?.id;
     if (!userId && !token) return;
 
     if (!silent) setIsLoadingHandicapProfile(true);
@@ -1397,9 +1355,6 @@ export default function MobilePreviewPage() {
           ) {
             const nextPlayer = { ...authenticatedPlayer, handicap: data.handicapIndex };
             setAuthenticatedPlayer(nextPlayer);
-            try {
-              localStorage.setItem("openclub_authenticated_player", JSON.stringify(nextPlayer));
-            } catch { }
           }
         }
       }
@@ -1417,110 +1372,82 @@ export default function MobilePreviewPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker", activeScreen === "my-rounds"]);
 
-  // Helper to persist and update authenticated player
+  // Helper to update authenticated player in memory (no PII persisted to localStorage)
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
     setAuthenticatedPlayer(player);
-    if (typeof window !== "undefined") {
-      if (player) {
-        try {
-          localStorage.setItem("openclub_authenticated_player", JSON.stringify(player));
-          const pId = player.id || player.email;
-          if (pId) {
-            const accRaw = localStorage.getItem(getAcceptedFriendsKey(pId));
-            setAcceptedFriendIds(accRaw ? JSON.parse(accRaw) : []);
-
-            const dbRaw = localStorage.getItem(getDbFriendsKey(pId));
-            setDbAcceptedFriends(dbRaw ? JSON.parse(dbRaw) : []);
-
-            const notifRaw = localStorage.getItem(getUserNotificationsKey(pId));
-            setMobileNotifications(notifRaw ? JSON.parse(notifRaw) : []);
-
-            const incRaw = localStorage.getItem(getIncomingRequestsKey(pId));
-            setIncomingFriendRequests(incRaw ? JSON.parse(incRaw) : []);
-
-            const sentRaw = localStorage.getItem(getSentRequestsKey(pId));
-            setSentFriendRequests(sentRaw ? JSON.parse(sentRaw) : []);
-          }
-        } catch { }
-      } else {
-        try {
-          localStorage.removeItem("openclub_authenticated_player");
-          setAcceptedFriendIds([]);
-          setDbAcceptedFriends([]);
-          setMobileNotifications([]);
-          setIncomingFriendRequests([]);
-          setSentFriendRequests([]);
-        } catch { }
-      }
+    if (!player) {
+      setAcceptedFriendIds([]);
+      setDbAcceptedFriends([]);
+      setMobileNotifications([]);
+      setIncomingFriendRequests([]);
+      setSentFriendRequests([]);
     }
   };
 
-  // Restore authenticated player on mount
+  // Hydrate authenticated player from backend HttpOnly session cookie on mount (zero localStorage PII)
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("openclub_authenticated_player");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed === "object") {
-            // If stored club was populated with generic OpenClub fallback, sanitize with chosen/real club
-            if (parsed.club && (parsed.club.toLowerCase().includes("openclub") || parsed.club.toLowerCase().includes("open club"))) {
-              parsed.club = "Ikoyi Golf Club";
-              try {
-                localStorage.setItem("openclub_authenticated_player", JSON.stringify(parsed));
-              } catch { }
-            }
-            setAuthenticatedPlayer(parsed);
-            // Hydrate missing profile fields (like gender, dob, role) from /auth/me for existing sessions
-            const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
-            if (token && (!parsed.gender || !parsed.role)) {
-              const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
-              fetch(`${apiBase}/auth/me`, {
-                credentials: "include",
-                headers: { Authorization: `Bearer ${token}` },
-              })
-                .then((r) => {
-                  if (r.status === 401 && typeof window !== "undefined") {
-                    try {
-                      localStorage.removeItem("openclub_access_token");
-                      localStorage.removeItem("openclub_mobile_token");
-                    } catch { }
-                    return null;
-                  }
-                  return r.ok ? r.json() : null;
-                })
-                .then((me) => {
-                  if (!me || typeof me !== "object") return;
-                  setAuthenticatedPlayer((prev) => {
-                    if (!prev) return prev;
-                    const updated: AuthenticatedPlayer = {
-                      ...prev,
-                      gender: me.gender || prev.gender,
-                      role: me.role || prev.role,
-                      dob: me.dob || prev.dob,
-                      handicap: me.handicap !== undefined && me.handicap !== null ? me.handicap : prev.handicap,
-                    };
-                    try {
-                      localStorage.setItem("openclub_authenticated_player", JSON.stringify(updated));
-                    } catch { }
-                    return updated;
-                  });
-                })
-                .catch(() => { });
-            }
-          }
+    if (typeof window === "undefined") return;
+    purgeSensitiveMobileLocalStorage();
+
+    if (!hasMobileSessionHint()) return;
+    let cancelled = false;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+    const token = getInMemoryMobileToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    fetch(`${apiBase}/auth/me`, {
+      credentials: "include",
+      headers,
+    })
+      .then((r) => {
+        if (r.status === 401) {
+          setInMemoryMobileToken(null);
+          markMobileSessionHint(false);
+          return null;
         }
-        const savedEmail = localStorage.getItem("openclub_last_user_email");
-        if (savedEmail) {
-          setRememberedEmail(savedEmail);
-          setLoginEmail((prev) => prev || savedEmail);
-        }
-        const synced = localStorage.getItem("openclub_contacts_synced");
-        if (synced === "true") {
-          setShowContactsConnected(true);
-        }
-      } catch { }
-    }
+        return r.ok ? r.json() : null;
+      })
+      .then((me) => {
+        if (cancelled || !me || typeof me !== "object" || !me.id) return;
+        markMobileSessionHint(true);
+        const rawName = `${me.firstName || ""} ${me.lastName || ""}`.trim();
+        const name =
+          rawName ||
+          me.name ||
+          (me.email ? me.email.split("@")[0] : "Tournament Player");
+        const initials =
+          `${me.firstName?.[0] || ""}${me.lastName?.[0] || ""}`.toUpperCase() ||
+          (me.email ? me.email.substring(0, 2).toUpperCase() : "OC");
+        const clubName =
+          me.club?.name && !me.club.name.toLowerCase().includes("openclub")
+            ? me.club.name
+            : me.homeClub || me.club?.name || "Ikoyi Golf Club";
+        setAuthenticatedPlayer({
+          id: me.id,
+          name,
+          firstName: me.firstName,
+          lastName: me.lastName,
+          email: me.email || "",
+          handicap: me.handicap ?? 0,
+          gender: me.gender || undefined,
+          role: me.role || "PLAYER",
+          dob: me.dob || undefined,
+          club: clubName,
+          city: me.city || "",
+          state: me.state || "",
+          avatar: initials,
+          profilePhoto: me.profilePhoto || undefined,
+          status: me.status || "ACTIVE",
+          isPro: Boolean(me.isPro),
+          classification: me.classification || undefined,
+        });
+      })
+      .catch(() => { });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Direct Session Check:
@@ -1530,7 +1457,7 @@ export default function MobilePreviewPage() {
     }
     if (typeof window !== "undefined") {
       try {
-        const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+        const token = getInMemoryMobileToken();
         if (token && token.trim().length > 0) return true;
         const saved = localStorage.getItem("openclub_authenticated_player");
         if (saved && saved.trim().length > 0) return true;
@@ -1544,7 +1471,7 @@ export default function MobilePreviewPage() {
     if (activeScreen !== "chat" || !activeChatFriend?.name) return;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
     const friendTarget = activeChatFriend.id || activeChatFriend.name;
     const friendKey = String(friendTarget).toLowerCase().trim().replace(/\s+/g, "-");
     const rawFriendId = String(activeChatFriend.id || "").toLowerCase().trim();
@@ -1643,7 +1570,7 @@ export default function MobilePreviewPage() {
     // Persist real message to PostgreSQL database via backend API
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
     const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -1722,7 +1649,7 @@ export default function MobilePreviewPage() {
     // Persist real message to PostgreSQL database via backend API
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
     const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -1965,7 +1892,7 @@ export default function MobilePreviewPage() {
 
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
     const headers: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -1997,7 +1924,7 @@ export default function MobilePreviewPage() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
+        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
         if (!token) return;
         const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
@@ -2029,7 +1956,7 @@ export default function MobilePreviewPage() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
+        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
         if (!token) return;
         const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
@@ -2497,7 +2424,7 @@ export default function MobilePreviewPage() {
   useEffect(() => {
     const token =
       typeof window !== "undefined"
-        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        ? getInMemoryMobileToken()
         : null;
     if (!token || !authenticatedPlayer?.id) return;
     const userId = authenticatedPlayer.id;
@@ -3228,8 +3155,8 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
         const authToken =
           typeof window !== "undefined"
-            ? localStorage.getItem("openclub_access_token") ||
-            localStorage.getItem("openclub_mobile_token") ||
+            ? getInMemoryMobileToken() ||
+            getInMemoryMobileToken() ||
             localStorage.getItem("oc_token") ||
             localStorage.getItem("accessToken")
             : null;
@@ -3444,7 +3371,7 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
         const token =
           typeof window !== "undefined"
-            ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+            ? getInMemoryMobileToken()
             : null;
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
@@ -3963,7 +3890,7 @@ export default function MobilePreviewPage() {
       localStorage.setItem(senderNotifKey, JSON.stringify([acceptNotif, ...filteredSenderNotifs]));
 
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4082,7 +4009,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4256,7 +4183,7 @@ export default function MobilePreviewPage() {
     // 4. Synchronize with database via dedicated cancel and unfriend endpoints
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = {
         "Content-Type": "application/json",
         "x-user-id": currentUserId,
@@ -4295,7 +4222,7 @@ export default function MobilePreviewPage() {
     setIsSubmittingReport(true);
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = {
         "Content-Type": "application/json",
         "x-user-id": currentUserId,
@@ -4538,7 +4465,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4682,7 +4609,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4713,7 +4640,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4836,7 +4763,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+      const token = getInMemoryMobileToken();
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4882,7 +4809,7 @@ export default function MobilePreviewPage() {
       if (!currentUserId) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
+        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
         if (!token) return;
         const headers: Record<string, string> = {
           "x-user-id": currentUserId,
@@ -5019,7 +4946,7 @@ export default function MobilePreviewPage() {
       setIsLoadingCompetitors(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
+        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
         const currentUserId = authenticatedPlayer?.id;
         const headers: Record<string, string> = {};
         if (token) {
@@ -5081,7 +5008,7 @@ export default function MobilePreviewPage() {
     const timer = setTimeout(async () => {
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
+        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
         const currentUserId = authenticatedPlayer?.id;
         const headers: Record<string, string> = {};
         if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -5142,7 +5069,7 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token =
           typeof window !== "undefined"
-            ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+            ? getInMemoryMobileToken()
             : null;
         if (!token) {
           if (isMounted) setMobileNotifications([]);
@@ -6556,11 +6483,8 @@ export default function MobilePreviewPage() {
   >({});
 
   useEffect(() => {
-    const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
-        : null;
-    if (!token) {
+    const token = getInMemoryMobileToken();
+    if (!token && !authenticatedPlayer?.id) {
       setRegisteredTournamentIds([]);
       setMyRegistrationsMap({});
       return;
@@ -7150,7 +7074,7 @@ export default function MobilePreviewPage() {
     if (!t?.id || isRegisteringTournament) return { ok: false };
     const token =
       typeof window !== "undefined"
-        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        ? getInMemoryMobileToken()
         : null;
     if (!token && !authenticatedPlayer) {
       showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
@@ -7298,7 +7222,7 @@ export default function MobilePreviewPage() {
     if (!t) return;
     const token =
       typeof window !== "undefined"
-        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        ? getInMemoryMobileToken()
         : null;
     if (!authenticatedPlayer && !token) {
       showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
@@ -7602,16 +7526,14 @@ export default function MobilePreviewPage() {
         return;
       }
 
-      // Successful player login directly from database
+      // Successful player login directly from database — store JWT strictly in memory (HttpOnly cookie persists session)
       const user = data.user || data;
       if (data.accessToken) {
-        try {
-          localStorage.setItem("openclub_access_token", data.accessToken);
-          localStorage.setItem("openclub_mobile_token", data.accessToken);
-          localStorage.setItem("openclub_last_user_email", user.email || email);
-          setRememberedEmail(user.email || email);
-        } catch { }
+        setInMemoryMobileToken(data.accessToken);
+      } else {
+        markMobileSessionHint(true);
       }
+      setRememberedEmail(user.email || email);
       const rawName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
       const name = rawName || (user.name ? user.name : user.email ? (user.email.split("@")[0].toLowerCase() === "admin" ? "Tournament Administrator" : user.email.split("@")[0]) : "Tournament Player");
       const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || user.email.substring(0, 2).toUpperCase();
@@ -11040,7 +10962,7 @@ export default function MobilePreviewPage() {
                       }
                       try {
                         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-                        const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+                        const token = getInMemoryMobileToken();
                         if (token) {
                           await fetch(`${backendBase}/notifications/mark-all-read`, {
                             method: "POST",
@@ -11384,6 +11306,14 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => {
                         setShowMenuDrawer(false);
+                        const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+                        fetch(`${backendBase}/auth/logout`, {
+                          method: "POST",
+                          credentials: "include",
+                        }).catch(() => { });
+                        setInMemoryMobileToken(null);
+                        markMobileSessionHint(false);
+                        purgeSensitiveMobileLocalStorage();
                         updateAuthenticatedPlayer(null);
                         setSentFriendRequests([]);
                         setAcceptedFriendIds([]);
@@ -11397,9 +11327,6 @@ export default function MobilePreviewPage() {
                         if (typeof window !== "undefined") {
                           try {
                             sessionStorage.removeItem("openclub_inactivity_notified");
-                            localStorage.removeItem("openclub_access_token");
-                            localStorage.removeItem("openclub_mobile_token");
-                            localStorage.removeItem("openclub_user_notifications_guest");
                           } catch { }
                         }
                         switchScreen("login");
