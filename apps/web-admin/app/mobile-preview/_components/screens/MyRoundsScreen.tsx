@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -10,6 +10,7 @@ import {
   TrophyIcon,
 } from "@heroicons/react/24/solid";
 import { formatTitleCase } from "@/lib/utils";
+import { getGroupings } from "@/lib/api/tournaments";
 import { SmartImage } from "@/components/ui/smart-image";
 
 function getTwoInitials(name?: string | null): string {
@@ -49,6 +50,50 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   } = ctx;
 
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
+  const [featuredGroupings, setFeaturedGroupings] = useState<any>(null);
+
+  const upcomingTournamentIds = useMemo(() => {
+    const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+    const matched = (Array.isArray(liveTournaments) ? liveTournaments : []).filter((t: any) => {
+      if (!t?.id || !regSet.has(t.id)) return false;
+      const st = String(t.status || t.rawStatus || "").toUpperCase();
+      return st !== "COMPLETED" && st !== "CANCELLED";
+    });
+    matched.sort((a: any, b: any) => {
+      const aLive = String(a.status || "").toUpperCase() === "LIVE" ? 0 : 1;
+      const bLive = String(b.status || "").toUpperCase() === "LIVE" ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      const ta = a.startDate ? new Date(a.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+      const tb = b.startDate ? new Date(b.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+      return ta - tb;
+    });
+    return matched.map((t: any) => t.id);
+  }, [liveTournaments, registeredTournamentIds]);
+
+  const nextTournamentId = upcomingTournamentIds[0] || null;
+
+  // Hydrate real flight/tee-time assignment from PostgreSQL for the player's next upcoming tournament
+  useEffect(() => {
+    if (targetScreen !== "my-rounds" || !nextTournamentId) {
+      setFeaturedGroupings(null);
+      return;
+    }
+    let cancelled = false;
+    getGroupings(nextTournamentId, 1)
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.groups)) {
+          setFeaturedGroupings(data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFeaturedGroupings(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetScreen, nextTournamentId]);
+
+  const activeGroupings = featuredGroupings || tournamentGroupings;
 
   const upcomingRounds = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -75,10 +120,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         (daysUntil !== null && daysUntil <= 0);
       const isWaitlisted = String(reg?.status || "").toUpperCase() === "WAITLISTED";
 
-      // Resolve tee time / group if groupings loaded for this tournament
-      let teeTime = t.teeStartTime || "08:00 AM";
+      // Resolve tee time / group from PostgreSQL groupings for this tournament
+      let teeTime = t.teeStartTime || "TBD";
       let startHole = "Hole 1";
-      const groups = Array.isArray(tournamentGroupings?.groups) ? tournamentGroupings.groups : [];
+      const groups =
+        t.id === nextTournamentId && Array.isArray(activeGroupings?.groups)
+          ? activeGroupings.groups
+          : [];
       const authId = String(authenticatedPlayer?.id || "");
       const authEmail = String(authenticatedPlayer?.email || "").toLowerCase();
       if (groups.length > 0 && (authId || authEmail)) {
@@ -97,10 +145,11 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         }
       }
 
-      const division =
+      const rawDiv =
         reg?.division ||
         reg?.playerType ||
         (authenticatedPlayer?.isPro ? "Professional" : "Amateur");
+      const division = formatTitleCase(String(rawDiv).replace(/_/g, " "));
 
       return {
         tournament: t,
@@ -120,7 +169,31 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         division,
       };
     });
-  }, [liveTournaments, registeredTournamentIds, myRegistrationsMap, tournamentGroupings, authenticatedPlayer]);
+  }, [liveTournaments, registeredTournamentIds, myRegistrationsMap, activeGroupings, nextTournamentId, authenticatedPlayer]);
+
+  // Combine real DB handicap rounds with any COMPLETED registered tournaments
+  const completedRounds = useMemo(() => {
+    const base = Array.isArray(recentRounds) ? [...recentRounds] : [];
+    const seenIds = new Set(base.map((r: any) => String(r.id)));
+    const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+    for (const t of Array.isArray(liveTournaments) ? liveTournaments : []) {
+      if (!t?.id || !regSet.has(t.id) || seenIds.has(String(t.id))) continue;
+      const st = String(t.status || t.rawStatus || "").toUpperCase();
+      if (st === "COMPLETED") {
+        const { month, day } = getDateParts(t.endDate || t.startDate);
+        base.push({
+          id: String(t.id),
+          clubName: formatTitleCase(t.name || t.courseName || "Completed Tournament"),
+          holes: t.courseHoles || 18,
+          status: "COMPLETED",
+          netScore: "—",
+          day,
+          month,
+        });
+      }
+    }
+    return base;
+  }, [recentRounds, liveTournaments, registeredTournamentIds]);
 
   if (targetScreen !== "my-rounds") return null;
 
@@ -180,10 +253,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           </button>
         </header>
 
-        {/* 2. Segmented Tab Switcher */}
+        {/* 2. Segmented Tab Switcher (Exact QR Code Modal Tab UI & Typography) */}
         <section className="px-4 mt-2">
           <div
-            className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#0f3d2e]/[0.06] border border-[#0f3d2e]/8"
+            className="flex rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-1 shrink-0"
             role="tablist"
             aria-label="Rounds filter"
           >
@@ -192,10 +265,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               role="tab"
               aria-selected={tab === "upcoming"}
               onClick={() => setTab("upcoming")}
-              className={`py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 tab === "upcoming"
-                  ? "bg-[#2563EB] text-white shadow-xs"
-                  : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
+                  ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
               }`}
             >
               Upcoming ({upcomingRounds.length})
@@ -205,13 +278,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               role="tab"
               aria-selected={tab === "completed"}
               onClick={() => setTab("completed")}
-              className={`py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 tab === "completed"
-                  ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
-                  : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
+                  ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
               }`}
             >
-              Completed ({recentRounds.length})
+              Completed ({completedRounds.length})
             </button>
           </div>
         </section>
@@ -386,9 +459,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         ) : (
           /* 4. COMPLETED TAB */
           <section className="px-4 mt-4">
-            {recentRounds.length > 0 ? (
+            {completedRounds.length > 0 ? (
               <div className="space-y-2.5">
-                {recentRounds.map((round: any) => (
+                {completedRounds.map((round: any) => (
                   <button
                     key={round.id}
                     type="button"

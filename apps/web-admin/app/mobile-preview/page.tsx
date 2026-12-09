@@ -1377,6 +1377,19 @@ export default function MobilePreviewPage() {
         const data = await res.json();
         if (data && typeof data === "object") {
           setHandicapProfile(data);
+          if (Array.isArray(data.recentRounds) && data.recentRounds.length > 0) {
+            setRecentRounds(
+              data.recentRounds.map((r: any, idx: number) => ({
+                id: String(r.id || `db_round_${idx}`),
+                clubName: r.courseName || r.tournamentName || authenticatedPlayer?.club || "Golf Course",
+                holes: Number(r.holesPlayed || 18),
+                status: r.status === "COUNTED" || r.isCounting ? "ATTESTED" : "COMPLETED",
+                netScore: Number(r.netScore ?? r.grossScore ?? 0),
+                day: String(r.day || "01").padStart(2, "0"),
+                month: String(r.month || "JAN").toUpperCase(),
+              }))
+            );
+          }
           if (
             typeof data.handicapIndex === "number" &&
             authenticatedPlayer &&
@@ -1402,7 +1415,7 @@ export default function MobilePreviewPage() {
       fetchHandicapProfile(Boolean(handicapProfile));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker"]);
+  }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker", activeScreen === "my-rounds"]);
 
   // Helper to persist and update authenticated player
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
@@ -6571,7 +6584,7 @@ export default function MobilePreviewPage() {
               : [];
         if (cancelled) return;
         const ids: string[] = [];
-        const map: Record<string, { id: string; status: string; regCode: string }> = {};
+        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null }> = {};
         for (const reg of items) {
           const tId = reg.tournamentId || reg.tournament?.id;
           if (!tId) continue;
@@ -6582,6 +6595,7 @@ export default function MobilePreviewPage() {
             id: reg.id,
             status,
             regCode: formatRegistrationCode(reg.id, reg.tournament?.startDate),
+            playerType: reg.playerType || null,
           };
         }
         setRegisteredTournamentIds(Array.from(new Set(ids)));
