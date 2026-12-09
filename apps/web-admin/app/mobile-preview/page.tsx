@@ -6129,6 +6129,7 @@ export default function MobilePreviewPage() {
           handicap: handicapNum,
           gender: regGender || undefined,
           phone: formattedPhone,
+          country: regCountry || undefined,
           city: regCity.trim(),
           state: regState.trim(),
           dob: regDob.trim(),
@@ -7221,17 +7222,7 @@ export default function MobilePreviewPage() {
       return;
     }
 
-    const fee = Number(
-      t.rawFee ??
-      t.feeAmount ??
-      Number(String(t.fee || "0").replace(/[^0-9.]/g, "")) ??
-      0
-    );
-    if (!isNaN(fee) && fee > 0) {
-      switchScreen("checkout-summary");
-    } else {
-      void submitTournamentRegistration(t);
-    }
+    switchScreen("checkout-summary");
   };
 
   const hasProcessedDeepLinkTournamentRef = useRef(false);
@@ -7293,6 +7284,7 @@ export default function MobilePreviewPage() {
           if (isMounted && data?.course?.holes && data.course.holes.length > 0) {
             const sorted = [...data.course.holes].sort((a, b) => a.number - b.number);
             setCourseHoles(sorted.map((h: any) => ({
+              id: h.id,
               number: h.number,
               par: h.par,
               yards: h.distance || 350,
@@ -7358,6 +7350,9 @@ export default function MobilePreviewPage() {
                 email: reg.user?.email || "",
                 avatar: photoUrl,
                 profilePhoto: photoUrl,
+                club: reg.user?.club?.name || "",
+                country: reg.user?.country || reg.user?.club?.country || undefined,
+                phone: reg.user?.phone || undefined,
                 handicap: reg.user?.handicap ?? reg.extraStrokes ?? 0,
                 seed: idx + 1,
                 gross: hasScores ? `${totalStrokes}` : "--",
@@ -8976,6 +8971,10 @@ export default function MobilePreviewPage() {
             switchScreen={switchScreen}
             setShowScorecardModal={setShowScorecardModal}
             showToast={showToast}
+            authenticatedPlayer={authenticatedPlayer}
+            registeredPlayers={registeredPlayers}
+            tournamentGroupings={tournamentGroupings}
+            onScoreSaved={() => setRegistrationRefreshTick((t) => t + 1)}
           />
         )}
 

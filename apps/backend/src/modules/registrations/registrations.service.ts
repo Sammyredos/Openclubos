@@ -417,6 +417,18 @@ export class RegistrationsService {
             'Only verified Professionals can register in the Professional division.',
           );
         }
+        const CHAMPIONSHIP_MAX_HANDICAP = 9.0;
+        if (
+          requestedDivision &&
+          /\bchampionship\b/i.test(requestedDivision) &&
+          !isUserPro
+        ) {
+          if (user.handicap === null || user.handicap > CHAMPIONSHIP_MAX_HANDICAP) {
+            throw new BadRequestException(
+              `Championship division requires a Handicap Index of ${CHAMPIONSHIP_MAX_HANDICAP.toFixed(1)} or lower (your handicap is ${user.handicap ?? 'unset'}). Please register in the Amateur division.`,
+            );
+          }
+        }
 
         // 6. Validate Eligibility (Handicap)
         if (tournament.hasHandicapRestriction) {

@@ -53,6 +53,10 @@ const CLUB_DOMAINS = [
   { match: /wild coast sun/i, domains: ['suninternational.com', 'www.suninternational.com'] },
   { match: /woodhill country club/i, domains: ['woodhillgolfestate.co.za', 'www.woodhillgolfestate.co.za', 'woodhill.co.za'] },
   { match: /zimbali country club/i, domains: ['zimbalicountryclub.co.za', 'www.zimbalicountryclub.co.za', 'zimbali.co.za'] },
+  { match: /somabay golf/i, domains: ['somabaygolf.com', 'www.somabaygolf.com', 'somabay.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/cascades-at-soma-bay'] },
+  { match: /ile aux cerfs/i, domains: ['ileauxcerfsgolfclub.com', 'www.ileauxcerfsgolfclub.com', 'ileauxcerfsleisureisland.com', 'www.ileauxcerfsleisureisland.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/ile-aux-cerfs'] },
+  { match: /kigali golf/i, domains: ['kigaligolf.rw', 'www.kigaligolf.rw', 'kigaligolfresort.com', 'www.kigaligolfresort.com'], fallbackPages: ['https://www.allsquaregolf.com/golf-courses/rwanda/kigali-golf-club', 'https://www.top100golfcourses.com/golf-course/kigali', 'https://www.hole19golf.com/courses/kigali-golf-club'] },
+  { match: /bonny island golf/i, domains: ['nigerialng.com', 'www.nigerialng.com'], fallbackPages: ['https://www.golfpass.com/travel-advisor/courses/25610-bonny-island-golf-club', 'https://www.allsquaregolf.com/golf-courses/nigeria/bonny-island-golf-club'] },
 ];
 
 const UA =

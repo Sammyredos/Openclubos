@@ -28,6 +28,7 @@ model User {
   proTourId      String?
   dob            String?
   gender       Gender?
+  country      String?
   state        String?
   city         String?
   address      String?

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatHandicap, formatTitleCase } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
+import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 
 interface RawLeaderboardScore {
   strokes: number;
@@ -55,6 +56,7 @@ interface StandingEntry {
   initials: string;
   avatar?: string;
   club: string;
+  countryIso: string | null;
   handicap: number;
   isCurrentUser: boolean;
   madeCut: boolean | null;
@@ -155,7 +157,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
   const tournamentId = activeTournament?.id;
@@ -188,7 +190,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   useEffect(() => {
     if (targetScreen !== "leaderboard" || !tournamentId) return;
     setSelectedTab("total");
-    setExpandedIds({});
+    setExpandedPlayerId(null);
     setHasLoadedFromApi(false);
     setRawRegistrations([]);
     setRawScores([]);
@@ -246,6 +248,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       initials: string;
       avatar?: string;
       club: string;
+      countryIso: string | null;
       handicap: number;
       madeCut: boolean | null;
     }> = [];
@@ -266,6 +269,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           initials: getTwoInitials(fullName),
           avatar: reg.user?.profilePhoto || reg.user?.avatar || undefined,
           club: reg.user?.club?.name || "",
+          countryIso: resolvePlayerCountryIso(reg.user),
           handicap: Number(reg.user?.handicap ?? reg.extraStrokes ?? 0),
           madeCut: typeof reg.madeCut === "boolean" ? reg.madeCut : null,
         });
@@ -282,6 +286,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           initials: p.initials || getTwoInitials(fullName),
           avatar: p.profilePhoto || p.avatar || undefined,
           club: p.clubName || p.club || "",
+          countryIso: resolvePlayerCountryIso(p),
           handicap: Number(p.handicap ?? 0),
           madeCut: typeof p.madeCut === "boolean" ? p.madeCut : null,
         });
@@ -513,7 +518,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   );
 
   const toggleRow = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    setExpandedPlayerId((prev) => (prev === id ? null : id));
   };
 
   if (targetScreen !== "leaderboard") return null;
@@ -745,10 +750,11 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                     : `ROUND ${selectedTab} LEADER`}
                 </span>
                 <div
-                  className="font-serif text-[20px] font-bold text-[#f5f1e6] truncate mt-1"
+                  className="font-serif text-[20px] font-bold text-[#f5f1e6] mt-1 flex items-center gap-2.5 min-w-0"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  {leader.name}
+                  <CountryFlag iso={leader.countryIso} className="w-5 h-[15px]" />
+                  <span className="truncate">{leader.name}</span>
                 </div>
                 <div className="text-[12px] text-[#f5f1e6]/70 mt-0.5 truncate">
                   {leader.club ? `${leader.club} · ` : ""}
@@ -794,23 +800,9 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
       {/* 5. Standings Section */}
       <section className="px-4 mt-6">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[10px] font-bold tracking-[0.16em] text-[#0f3d2e]/50 uppercase">
-            STANDINGS
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowHelp((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>How to read</span>
-          </button>
-        </div>
-
-        {/* Player Search Bar */}
+        {/* Player Search Bar (above Standings & How to read) */}
         {!isSelectedRoundUnstarted && hasLoadedFromApi && standings.length > 0 && (
-          <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-2.5 shadow-2xs focus-within:border-[#1f6b4f]/50 transition-colors">
+          <div className="mb-4 flex items-center gap-2.5 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-2.5 shadow-2xs focus-within:border-[#1f6b4f]/50 transition-colors">
             <Search className="w-4 h-4 text-[#0f3d2e]/45 shrink-0" />
             <input
               type="text"
@@ -832,42 +824,19 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* Collapsible "How to read" Legend Card */}
-        {showHelp && (
-          <div className="mb-3 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/8 p-4 space-y-2.5 text-[13px] shadow-xs">
-            <div className="flex gap-3">
-              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">Pos</span>
-              <span className="text-[#0f3d2e]/75">
-                Where the player ranks. <strong className="text-[#0f3d2e]">T</strong> means tied
-                with another player.
-              </span>
-            </div>
-            <div className="flex gap-3">
-              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">Score</span>
-              <span className="text-[#0f3d2e]/75">
-                <strong className="text-[#0f3d2e]">E</strong> is even par.{" "}
-                <strong className="text-[#1f6b4f]">−2</strong> is 2 under par.{" "}
-                <strong className="text-orange-600">+1</strong> is 1 over par.
-              </span>
-            </div>
-            <div className="flex gap-3">
-              <span className="w-11 shrink-0 font-bold text-[#1f6b4f]">18H</span>
-              <span className="text-[#0f3d2e]/75">
-                Tap any player to expand their full 18-hole scorecard for the selected round (
-                <span className="inline-block px-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold">
-                  Eagle
-                </span>{" "}
-                <span className="inline-block px-1.5 rounded-full bg-[#1f6b4f] text-white text-[10px] font-bold">
-                  Birdie
-                </span>{" "}
-                <span className="inline-block px-1.5 rounded bg-orange-100 text-orange-700 text-[10px] font-bold">
-                  Bogey
-                </span>
-                ).
-              </span>
-            </div>
-          </div>
-        )}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-[10px] font-bold tracking-[0.16em] text-[#0f3d2e]/50 uppercase">
+            STANDINGS
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>How to read</span>
+          </button>
+        </div>
 
         {/* Empty State for Unstarted Future Rounds */}
         {isSelectedRoundUnstarted ? (
@@ -937,7 +906,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           /* Standings Rows */
           <div className="space-y-2.5">
             {filteredStandings.map((player, idx) => {
-              const isExpanded = Boolean(expandedIds[player.id]);
+              const isExpanded = expandedPlayerId === player.id;
               const isMissedCut = player.madeCut === false;
               const showCutLineBefore =
                 hasMissedCutPlayers && firstMissedCutIndex === idx && idx > 0;
@@ -1013,7 +982,8 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
                     {/* Player Name & Meta */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CountryFlag iso={player.countryIso} className="w-[18px] h-[13px]" />
                         <span className="text-[14px] font-bold text-[#0f3d2e] truncate">
                           {player.name}
                         </span>
@@ -1132,6 +1102,128 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         </section>
       )}
       </div>
+
+      {/* How to Read Editorial Bottom Drawer Sheet */}
+      {showHelp && (
+        <div
+          className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+          style={{ textTransform: "none" }}
+          onClick={() => setShowHelp(false)}
+        >
+          <div
+            className="w-full max-h-[85%] flex flex-col rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drag Handle */}
+            <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mt-3 shrink-0" />
+
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 text-[#0f3d2e] grid place-items-center shrink-0">
+                  <HelpCircle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3
+                    className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-snug"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    How to read the board
+                  </h3>
+                  <p className="text-[12.5px] text-[#0f3d2e]/60 mt-0.5">
+                    Quick guide to golf scoring &amp; badges
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHelp(false)}
+                className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] grid place-items-center text-[#0f3d2e]/70 shrink-0 cursor-pointer"
+                aria-label="Close guide"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-5 py-5 overflow-y-auto space-y-4 text-[13.5px]">
+              <div className="rounded-2xl bg-white border border-[#0f3d2e]/10 divide-y divide-[#0f3d2e]/8">
+                <div className="p-3.5 flex gap-3">
+                  <span className="w-14 shrink-0 font-bold text-[#1f6b4f]">Pos</span>
+                  <p className="text-[#0f3d2e]/75 leading-relaxed">
+                    Player rank on the board. <strong className="text-[#0f3d2e]">T</strong> means tied for that position, and{" "}
+                    <strong className="text-rose-600">MC</strong> means missed the tournament cut.
+                  </p>
+                </div>
+                <div className="p-3.5 flex gap-3">
+                  <span className="w-14 shrink-0 font-bold text-[#1f6b4f]">Score</span>
+                  <p className="text-[#0f3d2e]/75 leading-relaxed">
+                    <strong className="text-[#0f3d2e]">E</strong> is even par.{" "}
+                    <strong className="text-[#1f6b4f]">−2</strong> is 2 under par (better).{" "}
+                    <strong className="text-orange-600">+1</strong> is 1 over par.
+                  </p>
+                </div>
+                <div className="p-3.5 flex gap-3">
+                  <span className="w-14 shrink-0 font-bold text-[#1f6b4f]">Thru</span>
+                  <p className="text-[#0f3d2e]/75 leading-relaxed">
+                    How many holes the player has completed in the selected round.{" "}
+                    <strong className="text-[#0f3d2e]">Final</strong> means all 18 holes are finished.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/8 p-4">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e]/55 mb-3">
+                  18-Hole Scorecard Key
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 text-[12.5px]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-[#c9f26b] text-[#0f3d2e] ring-1 ring-[#0f3d2e]/30 font-bold text-[11px] grid place-items-center">
+                      3
+                    </span>
+                    <span className="text-[#0f3d2e]/80 font-medium">Eagle or better (−2)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-[#1f6b4f] text-white font-bold text-[11px] grid place-items-center">
+                      3
+                    </span>
+                    <span className="text-[#0f3d2e]/80 font-medium">Birdie (−1)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 text-[#0f3d2e] font-semibold text-[12px] grid place-items-center">
+                      4
+                    </span>
+                    <span className="text-[#0f3d2e]/80 font-medium">Par (E)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-md bg-orange-100 text-orange-700 font-semibold text-[11px] grid place-items-center">
+                      5
+                    </span>
+                    <span className="text-[#0f3d2e]/80 font-medium">Bogey (+1)</span>
+                  </div>
+                  <div className="flex items-center gap-2 col-span-2">
+                    <span className="w-6 h-6 rounded-md bg-rose-100 text-rose-700 font-bold text-[11px] grid place-items-center">
+                      6
+                    </span>
+                    <span className="text-[#0f3d2e]/80 font-medium">Double bogey or worse (+2)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-4 border-t border-[#0f3d2e]/10 bg-[#fffdf7] shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHelp(false)}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[14.5px] font-semibold cursor-pointer transition-colors"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

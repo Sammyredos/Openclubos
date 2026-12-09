@@ -537,3 +537,56 @@ body {
   transform: translateY(0);
   opacity: 1;
 }
+
+/* Modern Subtle Scrollbars (Desktop Web Admin) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.16) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.16);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(15, 23, 42, 0.32);
+}
+
+/* Mobile Preview: ultra-thin subtle indicator only on hover/scroll */
+.mobile-preview-editorial .scrollbar-hide {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.mobile-preview-editorial .scrollbar-hide:hover {
+  scrollbar-color: rgba(15, 61, 46, 0.22) transparent;
+}
+
+.mobile-preview-editorial .scrollbar-hide::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+.mobile-preview-editorial .scrollbar-hide::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mobile-preview-editorial .scrollbar-hide::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+.mobile-preview-editorial .scrollbar-hide:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 61, 46, 0.22);
+}

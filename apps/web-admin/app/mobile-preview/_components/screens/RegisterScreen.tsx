@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { CountryFlag } from "../CountryFlag";
 import {
   Smartphone,
   CheckCircle2,
@@ -970,12 +971,12 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setCountrySearchQuery("");
                             setShowCountryModal(true);
                           }}
-                          className="h-12 px-2.5 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
+                          className="h-12 px-3 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
                           title="Change country"
                         >
-                          <span className="text-base leading-none">{regCountryFlag}</span>
+                          <CountryFlag iso={regCountry} className="w-5 h-[15px]" />
                           <span>+{regPhoneCode}</span>
-                          <span className="text-[#8CA0BA] text-[10px] ml-0.5">▼</span>
+                          <span className="text-[#8CA0BA] text-[10px]">▼</span>
                         </button>
                         <input
                           type="tel"
@@ -1282,8 +1283,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         </div>
                         <div className="flex items-center justify-between text-xs pt-1 border-t border-[#0f3d2e]/12">
                           <span className="text-[#8CA0BA] font-normal shrink-0">Phone Number</span>
-                          <span className="text-[#0f3d2e] font-medium text-[13px] text-right">
-                            {regPhone ? `${regCountryFlag} +${regPhoneCode} ${regPhone}` : "+1 (555) 012-3456"}
+                          <span className="text-[#0f3d2e] font-medium text-[13px] text-right inline-flex items-center gap-2">
+                            <CountryFlag iso={regPhone ? regCountry : "US"} className="w-[18px] h-[13px]" />
+                            <span>{regPhone ? `+${regPhoneCode} ${regPhone}` : "+1 (555) 012-3456"}</span>
                           </span>
                         </div>
                       </div>
@@ -1985,7 +1987,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               }`}
                           >
                             <div className="flex items-center gap-3">
-                              <span className="text-2xl leading-none">{c.flag}</span>
+                              <CountryFlag iso={c.isoCode} className="w-6 h-[18px]" />
                               <div>
                                 <p className={`text-sm font-semibold ${isSelected ? "text-[#1f6b4f]" : "text-[#0f3d2e]"}`}>
                                   {c.name}

@@ -51,6 +51,7 @@ export interface RealTournament {
 }
 
 export interface CourseHole {
+  id?: string;
   number: number;
   par: number;
   yards: number;
@@ -78,6 +79,8 @@ export interface LeaderboardPlayer {
   b9: string;
   putts: number;
   club?: string;
+  country?: string;
+  phone?: string;
   avatar?: string;
   profilePhoto?: string;
   email?: string;

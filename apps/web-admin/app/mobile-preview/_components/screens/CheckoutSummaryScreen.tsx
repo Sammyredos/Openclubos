@@ -15,19 +15,23 @@ import {
   Copy,
   CreditCard,
   Download,
+  FileText,
   Flag,
   Hash,
+  Image as ImageIcon,
   Landmark,
   Lock,
   Mail,
   MapPin,
   MessageCircle,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Tag,
   X,
 } from "lucide-react";
 import { formatHandicap, formatRegistrationCode, normalizeTournamentDivisions } from "@/lib/utils";
+import { buildReceiptPdfBlob, buildReceiptPngBlob, ReceiptExportData } from "../receiptExport";
 
 function formatCurrencyAmount(amount: number, currency?: string) {
   const code = String(currency || "NGN").toUpperCase();
@@ -144,6 +148,9 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [showEditDivisionSheet, setShowEditDivisionSheet] = useState(false);
+  const [showReceiptSheet, setShowReceiptSheet] = useState(false);
+  const [receiptFormat, setReceiptFormat] = useState<"pdf" | "image">("pdf");
+  const [isExportingReceipt, setIsExportingReceipt] = useState(false);
   const [selectedDivisionOverride, setSelectedDivisionOverride] = useState<string | null>(null);
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
 
@@ -240,31 +247,72 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     [authenticatedPlayer]
   );
 
-  const availableDivisions = useMemo(() => {
+  const numericPlayerHcp = useMemo(() => {
+    const raw = handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 18.0;
+  }, [handicapProfile, authenticatedPlayer]);
+
+  const CHAMPIONSHIP_MAX_HANDICAP = 9.0;
+
+  const divisionOptions = useMemo(() => {
     const raw = (activeTournament as any).divisions;
     const normalized = normalizeTournamentDivisions(
       Array.isArray(raw) && raw.length > 0 ? raw : [(activeTournament as any).division || "Amateur"]
     );
     const all = normalized.length > 0 ? normalized : ["Amateur"];
-    const eligible = all.filter((div) => {
+
+    const evaluated: Array<{ name: string; eligible: boolean; lockReason?: string }> = all.map((div) => {
       const lower = div.toLowerCase();
       const isProDiv = /\bpro\b|professional/.test(lower);
       const isAmateurDiv = /\bamateur\b/.test(lower);
+      const isChampionshipDiv = /\bchampionship\b/.test(lower);
       const isLadiesDiv = /lad(y|ies)|women|female/.test(lower);
       const isMenDiv = /\bmen'?s?\b|\bmale\b/.test(lower);
 
-      if (isProDiv && !isPlayerPro) return false;
-      if (isAmateurDiv && isPlayerPro) return false;
-      if (isLadiesDiv && playerGender === "MALE") return false;
-      if (isMenDiv && playerGender === "FEMALE") return false;
-      return true;
+      if (isProDiv && !isPlayerPro) {
+        return { name: div, eligible: false, lockReason: "Verified Professionals only" };
+      }
+      if (isAmateurDiv && isPlayerPro) {
+        return { name: div, eligible: false, lockReason: "Amateur players only" };
+      }
+      if (isChampionshipDiv && !isPlayerPro && numericPlayerHcp > CHAMPIONSHIP_MAX_HANDICAP) {
+        return {
+          name: div,
+          eligible: false,
+          lockReason: `Requires HCP ≤ ${CHAMPIONSHIP_MAX_HANDICAP.toFixed(1)} (Your HCP: ${numericPlayerHcp.toFixed(1)})`,
+        };
+      }
+      if (isLadiesDiv && playerGender === "MALE") {
+        return { name: div, eligible: false, lockReason: "Ladies division only" };
+      }
+      if (isMenDiv && playerGender === "FEMALE") {
+        return { name: div, eligible: false, lockReason: "Men's division only" };
+      }
+      return { name: div, eligible: true };
     });
-    return eligible.length > 0 ? eligible : [isPlayerPro ? "Professional" : "Amateur"];
-  }, [activeTournament, isPlayerPro, playerGender]);
+
+    const hasEligible = evaluated.some((d) => d.eligible);
+    if (!hasEligible) {
+      const fallbackName = isPlayerPro ? "Professional" : "Amateur";
+      if (!evaluated.some((d) => d.name.toLowerCase() === fallbackName.toLowerCase())) {
+        evaluated.unshift({ name: fallbackName, eligible: true });
+      }
+    }
+    return evaluated;
+  }, [activeTournament, isPlayerPro, playerGender, numericPlayerHcp]);
+
+  const availableDivisions = useMemo(
+    () => divisionOptions.filter((d) => d.eligible).map((d) => d.name),
+    [divisionOptions]
+  );
 
   const defaultDivision = useMemo(() => {
     if (isPlayerPro && availableDivisions.some((d) => /\bpro\b|professional/i.test(d))) {
       return availableDivisions.find((d) => /\bpro\b|professional/i.test(d)) || availableDivisions[0];
+    }
+    if (!isPlayerPro && availableDivisions.some((d) => /\bamateur\b/i.test(d))) {
+      return availableDivisions.find((d) => /\bamateur\b/i.test(d)) || availableDivisions[0];
     }
     return availableDivisions[0] || (isPlayerPro ? "Professional" : "Amateur");
   }, [isPlayerPro, availableDivisions]);
@@ -276,10 +324,14 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
 
   if (targetScreen !== "checkout-summary") return null;
 
-  const playerName =
+  const rawPlayerName =
     (authenticatedPlayer as any)?.name ||
     `${(authenticatedPlayer as any)?.firstName || ""} ${(authenticatedPlayer as any)?.lastName || ""}`.trim() ||
     "Chidi Okafor";
+  const playerName = rawPlayerName
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/(^|[\s'-])([a-zA-Z])/g, (_: string, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`);
   const playerEmail = (authenticatedPlayer as any)?.email || "player@openclubos.com";
   const hcpValue = formatHandicap(
     handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap,
@@ -297,7 +349,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   const serviceCharge = entryFee > 0 ? Math.round(entryFee * 0.03) : 0;
   const discount = appliedPromo?.discount || 0;
   const totalAmount = Math.max(0, entryFee + serviceCharge - discount);
-  const formattedTotal = formatCurrencyAmount(totalAmount, currency);
+  const isFreeEntry = totalAmount <= 0;
+  const formattedTotal = isFreeEntry ? "Free" : formatCurrencyAmount(totalAmount, currency);
 
   const badgeLabel =
     (activeTournament as any).statusBadgeText &&
@@ -426,6 +479,44 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     setCheckoutStep("success");
   };
 
+  const handleFreeRegistration = async () => {
+    if (!agreed || isRegisteringTournament) return;
+    const provisionalRef = formatRegistrationCode(
+      `${activeTournament.id || "tourn"}-${(authenticatedPlayer as any)?.id || "player"}`,
+      new Date().toISOString()
+    );
+    const result = await submitTournamentRegistration(activeTournament, {
+      division: activeDivision,
+      idempotencyKey: checkoutIdempotencyKey,
+      skipConfirmModal: true,
+    });
+
+    if (!result?.ok) {
+      setFailureInfo({
+        title: "Registration could not be completed",
+        message:
+          result?.errorMessage ||
+          "We could not complete your tournament registration right now. Please try again.",
+      });
+      setCheckoutStep("failed");
+      return;
+    }
+
+    setConfirmedReceipt({
+      reference: result.regCode || provisionalRef,
+      status: result.status || "APPROVED",
+      isFree: true,
+      paidAt: new Date().toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    });
+    setCheckoutStep("success");
+  };
+
   const paidWithDisplay =
     detailTab === "card"
       ? `${activeProvider.name} · Card ${cardNumber.replace(/\s/g, "").slice(-4) || "4081"}`
@@ -433,35 +524,128 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         ? `${activeProvider.name} · USSD (${activeUssdBankObj.name})`
         : `${activeProvider.name} · Bank Transfer`;
 
-  const handleDownloadReceipt = () => {
+  const getReceiptExportData = (): ReceiptExportData => {
     const refCode = confirmedReceipt?.reference || "OCO-ENTRY";
+    const isWaitlist = String(confirmedReceipt?.status || "").toUpperCase() === "WAITLISTED";
     const isFree = Boolean(confirmedReceipt?.isFree) || entryFee <= 0;
-    const text = [
-      "OpenClubOS — Tournament Entry Receipt",
-      "=====================================",
-      `Reference:   ${refCode}`,
-      `Tournament:  ${activeTournament.name}`,
-      `Date:        ${dateDisplay}`,
-      `Venue:       ${venueDisplay}`,
-      `Player:      ${playerName} (${playerEmail})`,
-      `Division:    ${confirmedReceipt?.division || activeDivision}`,
-      `Amount Paid: ${isFree ? "Free Entry" : formattedTotal}`,
-      `Entry Type:  ${isFree ? "Free Registration" : paidWithDisplay}`,
-      `Timestamp:   ${confirmedReceipt?.paidAt || ""}`,
-    ].join("\n");
+    return {
+      reference: refCode,
+      tournamentName: activeTournament.name || "OpenClubOS Tournament",
+      dateDisplay,
+      venueDisplay,
+      playerName,
+      playerEmail,
+      division: confirmedReceipt?.division || activeDivision,
+      handicap: hcpValue,
+      amountDisplay: isFree ? "Free Entry" : formattedTotal,
+      entryTypeDisplay: isWaitlist
+        ? "Priority Waitlist"
+        : isFree
+          ? "Free Registration"
+          : paidWithDisplay,
+      timestamp:
+        confirmedReceipt?.paidAt ||
+        new Date().toLocaleString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      statusLabel: isWaitlist ? "WAITLISTED" : "REGISTERED",
+      isWaitlist,
+      isFree,
+    };
+  };
+
+  const handleDownloadReceiptFile = async (format: "pdf" | "image") => {
+    if (isExportingReceipt) return;
+    setIsExportingReceipt(true);
     try {
-      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const data = getReceiptExportData();
+      const blob =
+        format === "pdf" ? await buildReceiptPdfBlob(data) : await buildReceiptPngBlob(data);
+      const ext = format === "pdf" ? "pdf" : "png";
+      const fileName = `OpenClubOS-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `OpenClubOS-Receipt-${refCode}.txt`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`Receipt ${refCode} downloaded.`, "success", "RECEIPT SAVED");
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(
+        `${format === "pdf" ? "PDF receipt" : "Receipt image"} (${data.reference}) saved.`,
+        "success",
+        format === "pdf" ? "PDF DOWNLOADED" : "IMAGE SAVED"
+      );
+      setShowReceiptSheet(false);
     } catch {
-      showToast("Receipt ready in your email inbox.", "success", "RECEIPT");
+      showToast("Could not generate receipt file. Please try again.", "error", "EXPORT FAILED");
+    } finally {
+      setIsExportingReceipt(false);
+    }
+  };
+
+  const handleShareReceiptFile = async (format: "pdf" | "image") => {
+    if (isExportingReceipt) return;
+    setIsExportingReceipt(true);
+    try {
+      const data = getReceiptExportData();
+      const blob =
+        format === "pdf" ? await buildReceiptPdfBlob(data) : await buildReceiptPngBlob(data);
+      const ext = format === "pdf" ? "pdf" : "png";
+      const mime = format === "pdf" ? "application/pdf" : "image/png";
+      const fileName = `OpenClubOS-${data.isWaitlist ? "Waitlist" : "Receipt"}-${data.reference}.${ext}`;
+      const file = new File([blob], fileName, { type: mime });
+      const shareTitle = `${data.tournamentName} — ${data.isWaitlist ? "Waitlist Slip" : "Entry Receipt"}`;
+      const shareText = `${data.playerName} · ${data.tournamentName} (${data.reference}) · ${data.amountDisplay}`;
+
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function"
+      ) {
+        try {
+          if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: shareTitle, text: shareText, files: [file] });
+            showToast("Receipt shared successfully.", "success", "SHARED");
+            setShowReceiptSheet(false);
+            return;
+          }
+          await navigator.share({ title: shareTitle, text: shareText });
+          showToast("Receipt details shared.", "success", "SHARED");
+          setShowReceiptSheet(false);
+          return;
+        } catch (err: any) {
+          if (err?.name === "AbortError") {
+            return;
+          }
+        }
+      }
+
+      // Fallback on desktop browsers without Web Share: copy summary + download file
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText).catch(() => null);
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(
+        `${format === "pdf" ? "PDF" : "Image"} saved & details copied to share.`,
+        "success",
+        "READY TO SHARE"
+      );
+      setShowReceiptSheet(false);
+    } catch {
+      showToast("Unable to share receipt right now.", "error", "SHARE FAILED");
+    } finally {
+      setIsExportingReceipt(false);
     }
   };
 
@@ -588,7 +772,11 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
               </button>
               <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
-                {checkoutStep === "details" ? "SECURE CHECKOUT" : "CHECKOUT"}
+                {isFreeEntry
+                  ? "REGISTRATION"
+                  : checkoutStep === "details"
+                    ? "SECURE CHECKOUT"
+                    : "CHECKOUT"}
               </span>
               <div className="w-10 shrink-0" />
             </header>
@@ -605,7 +793,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 Review your entry
               </h1>
               <p className="text-[14px] text-[#0f3d2e]/60 mt-1">
-                Confirm details before paying
+                {isFreeEntry ? "Confirm details to register" : "Confirm details before paying"}
               </p>
             </div>
 
@@ -643,15 +831,13 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 >
                   Player details
                 </h3>
-                {availableDivisions.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditDivisionSheet(true)}
-                    className="text-[12.5px] font-normal underline underline-offset-4 decoration-[#1f6b4f]/50 text-[#1f6b4f]/80 hover:text-[#0f3d2e] cursor-pointer transition-colors"
-                  >
-                    Edit
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowEditDivisionSheet(true)}
+                  className="text-[13px] font-medium underline underline-offset-4 decoration-[#1f6b4f]/60 text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer transition-colors"
+                >
+                  Edit
+                </button>
               </div>
 
               <dl className="mt-3 divide-y divide-[#0f3d2e]/10 text-[14px]">
@@ -691,16 +877,18 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <div className="flex items-center justify-between">
                   <span className="text-[#0f3d2e]/65">Tournament entry fee</span>
                   <span className="font-semibold text-[#0f3d2e] tabular-nums">
-                    {formatCurrencyAmount(entryFee, currency)}
+                    {entryFee <= 0 ? "Free" : formatCurrencyAmount(entryFee, currency)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-[#0f3d2e]/65">Service charge</span>
-                  <span className="font-semibold text-[#0f3d2e] tabular-nums">
-                    {formatCurrencyAmount(serviceCharge, currency)}
-                  </span>
-                </div>
+                {entryFee > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#0f3d2e]/65">Service charge</span>
+                    <span className="font-semibold text-[#0f3d2e] tabular-nums">
+                      {formatCurrencyAmount(serviceCharge, currency)}
+                    </span>
+                  </div>
+                )}
 
                 {appliedPromo && (
                   <div className="flex items-center justify-between text-[#1f6b4f]">
@@ -711,8 +899,8 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                   </div>
                 )}
 
-                {/* Promo Code Row */}
-                {promoOpen ? (
+                {/* Promo Code Row (only for paid tournaments) */}
+                {entryFee > 0 && (promoOpen ? (
                   <div className="flex items-center gap-3 rounded-xl bg-[#f5f1e6] border border-dashed border-[#0f3d2e]/25 px-3.5 py-2">
                     <Tag className="w-4 h-4 text-[#1f6b4f] shrink-0" />
                     <input
@@ -757,7 +945,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                       </button>
                     )}
                   </div>
-                )}
+                ))}
               </div>
 
               {/* Total Row */}
@@ -1423,16 +1611,21 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               </section>
 
               {/* Email Confirmation Notice */}
-              <p className="text-[12.5px] text-[#0f3d2e]/65 flex items-center justify-center gap-2 mt-4">
-                <Mail className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
-                <span className="truncate">
-                  {isWaitlistSuccess
-                    ? `Updates will be sent to ${playerEmail}`
-                    : isFreeSuccess
-                      ? `A confirmation has been sent to ${playerEmail}`
-                      : `A receipt has been sent to ${playerEmail}`}
-                </span>
-              </p>
+              <div className="mt-4 px-2 text-center text-[12.5px] text-[#0f3d2e]/75 leading-relaxed">
+                <div className="inline-flex items-center justify-center gap-1.5 font-medium">
+                  <Mail className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                  <span>
+                    {isWaitlistSuccess
+                      ? "Updates will be sent to"
+                      : isFreeSuccess
+                        ? "A confirmation has been sent to"
+                        : "A receipt has been sent to"}
+                  </span>
+                </div>
+                <p className="font-semibold text-[#0f3d2e] break-all mt-0.5">
+                  {playerEmail}
+                </p>
+              </div>
 
               {/* Action Buttons */}
               <div className="mt-6 space-y-3">
@@ -1449,7 +1642,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={handleDownloadReceipt}
+                    onClick={() => setShowReceiptSheet(true)}
                     className="h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[14px] font-semibold text-[#0f3d2e] flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Download className="w-4 h-4 text-[#1f6b4f] shrink-0" />
@@ -1478,17 +1671,27 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
             {checkoutStep === "review" ? (
               <button
                 type="button"
-                disabled={!agreed}
+                disabled={!agreed || isRegisteringTournament}
                 onClick={() => {
-                  if (!agreed) return;
-                  setCheckoutStep("method");
+                  if (!agreed || isRegisteringTournament) return;
+                  if (isFreeEntry) {
+                    void handleFreeRegistration();
+                  } else {
+                    setCheckoutStep("method");
+                  }
                 }}
-                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${agreed
+                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${agreed && !isRegisteringTournament
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
                     : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
                   }`}
               >
-                <span>Proceed to payment</span>
+                <span>
+                  {isFreeEntry
+                    ? isRegisteringTournament
+                      ? "Registering..."
+                      : "Register"
+                    : "Proceed to payment"}
+                </span>
                 <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
               </button>
             ) : checkoutStep === "method" ? (
@@ -1543,6 +1746,171 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
+      {/* Bottom Sheet: Download & Share Receipt (PDF / Image) */}
+      {showReceiptSheet && (() => {
+        const previewData = getReceiptExportData();
+        return (
+          <div
+            className="absolute inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex flex-col justify-end animate-in fade-in duration-150"
+            onClick={() => !isExportingReceipt && setShowReceiptSheet(false)}
+          >
+            <div
+              className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] overflow-y-auto scrollbar-hide"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto mb-3" />
+
+              {/* Header */}
+              <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#0f3d2e]/10">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+                    {receiptFormat === "pdf" ? (
+                      <FileText className="w-5 h-5 stroke-[2.2]" />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 stroke-[2.2]" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h4
+                      className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {previewData.isWaitlist ? "Waitlist Slip" : "Tournament Receipt"}
+                    </h4>
+                    <p className="text-[12.5px] text-[#0f3d2e]/60 truncate">
+                      Download or share as PDF or Image
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isExportingReceipt}
+                  onClick={() => setShowReceiptSheet(false)}
+                  className="w-9 h-9 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-[#f5f1e6] flex items-center justify-center text-[#0f3d2e]/60 cursor-pointer shrink-0"
+                  aria-label="Close receipt options"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Consistent Segmented Tab Switcher: PDF | Image */}
+              <div
+                className="mt-4 grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/10"
+                role="tablist"
+                aria-label="Receipt format"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={receiptFormat === "pdf"}
+                  onClick={() => setReceiptFormat("pdf")}
+                  className={`py-2.5 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    receiptFormat === "pdf"
+                      ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                  }`}
+                >
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={receiptFormat === "image"}
+                  onClick={() => setReceiptFormat("image")}
+                  className={`py-2.5 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    receiptFormat === "image"
+                      ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                  }`}
+                >
+                  <ImageIcon className="w-4 h-4 shrink-0" />
+                  <span>Image</span>
+                </button>
+              </div>
+
+              {/* Branded Receipt Preview Card */}
+              <div className="mt-4 rounded-[20px] border border-[#0f3d2e]/12 bg-white overflow-hidden shadow-xs">
+                <div className="px-4 py-3.5 bg-gradient-to-br from-[#0f3d2e] via-[#0d4a36] to-[#06241a] text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold tracking-[0.16em] uppercase text-[#c9f26b]">
+                      OPENCLUBOS · {receiptFormat === "pdf" ? "A4 PDF" : "HD PNG"}
+                    </span>
+                    <span
+                      className={`text-[9.5px] font-bold tracking-[0.12em] uppercase px-2 py-0.5 rounded-full ${
+                        previewData.isWaitlist
+                          ? "bg-[#c9f26b] text-[#0f3d2e]"
+                          : "bg-white text-[#0f3d2e]"
+                      }`}
+                    >
+                      {previewData.statusLabel}
+                    </span>
+                  </div>
+                  <p
+                    className="font-serif text-[16px] font-bold text-white mt-2 leading-snug truncate"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {previewData.tournamentName}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between text-[12px] text-white/80">
+                    <span className="truncate">{previewData.playerName}</span>
+                    <span className="font-serif text-[16px] font-bold text-[#c9f26b] shrink-0 ml-2">
+                      {previewData.amountDisplay}
+                    </span>
+                  </div>
+                </div>
+                <div className="relative border-t-2 border-dashed border-[#0f3d2e]/15 px-4 py-3 bg-[#fffdf7] space-y-1.5 text-[12px]">
+                  <span className="absolute -left-2.5 -top-2.5 w-5 h-5 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+                  <span className="absolute -right-2.5 -top-2.5 w-5 h-5 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#0f3d2e]/55">Reference</span>
+                    <span className="font-mono font-bold text-[#1f6b4f]">{previewData.reference}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#0f3d2e]/55">Division</span>
+                    <span className="font-semibold text-[#0f3d2e]">{previewData.division}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#0f3d2e]/55">Format</span>
+                    <span className="font-semibold text-[#0f3d2e]">
+                      {receiptFormat === "pdf" ? "Printable PDF Document (.pdf)" : "High-Resolution Card (.png)"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons under BOTH PDF & Image tabs: Download + Share */}
+              <div className="mt-5 space-y-2.5">
+                <button
+                  type="button"
+                  disabled={isExportingReceipt}
+                  onClick={() => void handleDownloadReceiptFile(receiptFormat)}
+                  className="w-full h-13 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 active:scale-[0.99] text-white font-semibold text-[14.5px] shadow-lg shadow-[#0f3d2e]/20 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <Download className="w-4 h-4 text-[#c9f26b] stroke-[2.3] shrink-0" />
+                  <span>
+                    {isExportingReceipt
+                      ? "Generating..."
+                      : receiptFormat === "pdf"
+                        ? "Download PDF"
+                        : "Download Image"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isExportingReceipt}
+                  onClick={() => void handleShareReceiptFile(receiptFormat)}
+                  className="w-full h-12 rounded-full bg-white hover:bg-[#f5f1e6] disabled:opacity-60 border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Share2 className="w-4 h-4 text-[#1f6b4f] stroke-[2.2] shrink-0" />
+                  <span>{receiptFormat === "pdf" ? "Share PDF" : "Share Image"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Bottom Sheet: Edit Division */}
       {showEditDivisionSheet && (
         <div
@@ -1572,30 +1940,47 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               </button>
             </div>
             <div className="py-4 space-y-2">
-              {availableDivisions.map((div) => {
-                const isSelected = activeDivision === div;
+              {divisionOptions.map((opt) => {
+                const isSelected = opt.eligible && activeDivision === opt.name;
                 return (
                   <button
-                    key={div}
+                    key={opt.name}
                     type="button"
+                    disabled={!opt.eligible}
                     onClick={() => {
-                      setSelectedDivisionOverride(div);
+                      if (!opt.eligible) return;
+                      setSelectedDivisionOverride(opt.name);
                       setShowEditDivisionSheet(false);
                     }}
-                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between text-[14.5px] font-semibold transition-all cursor-pointer ${isSelected
-                        ? "bg-[#f5f1e6] border-[#0f3d2e] text-[#0f3d2e]"
-                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60"
-                      }`}
+                    className={`w-full px-4 py-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all ${
+                      !opt.eligible
+                        ? "bg-[#f5f1e6]/50 border-[#0f3d2e]/10 text-[#0f3d2e]/45 cursor-not-allowed"
+                        : isSelected
+                          ? "bg-[#f5f1e6] border-[#0f3d2e] text-[#0f3d2e] cursor-pointer"
+                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60 cursor-pointer"
+                    }`}
                   >
-                    <span>{div}</span>
-                    {isSelected && (
-                      <span className="w-6 h-6 rounded-full bg-[#c9f26b] text-[#0f3d2e] flex items-center justify-center">
+                    <div className="min-w-0">
+                      <span className="text-[14.5px] font-semibold block truncate">{opt.name}</span>
+                      {!opt.eligible && opt.lockReason && (
+                        <span className="text-[11.5px] font-normal text-[#0f3d2e]/55 block mt-0.5">
+                          {opt.lockReason}
+                        </span>
+                      )}
+                    </div>
+                    {!opt.eligible ? (
+                      <Lock className="w-4 h-4 text-[#0f3d2e]/35 shrink-0" />
+                    ) : isSelected ? (
+                      <span className="w-6 h-6 rounded-full bg-[#c9f26b] text-[#0f3d2e] flex items-center justify-center shrink-0">
                         <Check className="w-3.5 h-3.5 stroke-[2.8]" />
                       </span>
-                    )}
+                    ) : null}
                   </button>
                 );
               })}
+              <p className="pt-2 px-1 text-[11.5px] text-[#0f3d2e]/55 leading-relaxed">
+                Under WHS rules, your Name and Handicap Index are locked to your verified profile.
+              </p>
             </div>
           </div>
         </div>

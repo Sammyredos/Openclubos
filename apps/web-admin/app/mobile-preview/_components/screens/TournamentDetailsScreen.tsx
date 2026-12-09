@@ -162,6 +162,7 @@ import {
 import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
+import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
 
@@ -684,8 +685,9 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                   </div>
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight">
-                                    {formatPlayerName(player.name, player)}
+                                  <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight flex items-center gap-2 min-w-0">
+                                    <CountryFlag iso={resolvePlayerCountryIso(player)} className="w-[18px] h-[13px]" />
+                                    <span className="truncate">{formatPlayerName(player.name, player)}</span>
                                   </h4>
                                   <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
                                     {player.club && (
@@ -697,11 +699,6 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                     <span className="shrink-0">{formatHandicap(player.handicap ?? (player as any).hcp, "0.0")} HCP</span>
                                   </p>
                                 </div>
-                              </div>
-                              <div className="shrink-0 flex items-center pl-2">
-                                <span className="px-2.5 py-0.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15/80 text-[10.5px] font-bold text-[#1f6b4f] capitalize">
-                                  Verified
-                                </span>
                               </div>
                             </div>
                           ))

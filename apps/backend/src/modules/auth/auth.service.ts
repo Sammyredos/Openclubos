@@ -34,6 +34,7 @@ interface PendingRegistrationData {
   lastName: string | null;
   password: string;
   phone: string | null;
+  country: string | null;
   city: string | null;
   state: string | null;
   dob: string | null;
@@ -195,6 +196,7 @@ export class AuthService implements OnModuleInit {
       lastName,
       password: hashedPassword,
       phone: phone || null,
+      country: registerDto.country?.trim() || null,
       city: city || null,
       state: state || null,
       dob: dob || null,
@@ -330,6 +332,7 @@ export class AuthService implements OnModuleInit {
             lastName: pending.lastName || existing.lastName,
             password: pending.password || existing.password,
             phone: pending.phone || existing.phone,
+            country: pending.country || existing.country,
             city: pending.city || existing.city,
             state: pending.state || existing.state,
             dob: pending.dob || existing.dob,
@@ -364,6 +367,7 @@ export class AuthService implements OnModuleInit {
             lastName: pending.lastName,
             password: pending.password,
             phone: pending.phone,
+            country: pending.country,
             city: pending.city,
             state: pending.state,
             dob: pending.dob,
@@ -514,6 +518,7 @@ export class AuthService implements OnModuleInit {
         lastName: null,
         password: '',
         phone: null,
+        country: null,
         city: null,
         state: null,
         dob: null,
