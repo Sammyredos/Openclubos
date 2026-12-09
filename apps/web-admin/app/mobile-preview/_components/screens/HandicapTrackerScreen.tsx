@@ -19,17 +19,9 @@ function getWhsCountingMeta(roundsCount: number): {
   shortLabel: string;
   windowCount: number;
 } {
-  const windowCount = Math.min(20, Math.max(0, roundsCount));
-  if (roundsCount < 3) {
-    return { countingCount: 0, shortLabel: `${roundsCount} of 3`, windowCount: 3 };
+  if (roundsCount < 20) {
+    return { countingCount: 0, shortLabel: `${roundsCount} of 20`, windowCount: 20 };
   }
-  if (roundsCount <= 5) return { countingCount: 1, shortLabel: `1 of ${windowCount}`, windowCount };
-  if (roundsCount <= 8) return { countingCount: 2, shortLabel: `2 of ${windowCount}`, windowCount };
-  if (roundsCount <= 11) return { countingCount: 3, shortLabel: `3 of ${windowCount}`, windowCount };
-  if (roundsCount <= 14) return { countingCount: 4, shortLabel: `4 of ${windowCount}`, windowCount };
-  if (roundsCount <= 16) return { countingCount: 5, shortLabel: `5 of ${windowCount}`, windowCount };
-  if (roundsCount <= 18) return { countingCount: 6, shortLabel: `6 of ${windowCount}`, windowCount };
-  if (roundsCount === 19) return { countingCount: 7, shortLabel: "7 of 19", windowCount: 19 };
   return { countingCount: 8, shortLabel: "8 of 20", windowCount: 20 };
 }
 
@@ -112,7 +104,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   const numericIndex = useMemo(() => {
     if (currentIsPro) return 0;
     const candidate =
-      realRoundsCount >= 3
+      realRoundsCount >= 20
         ? (handicapProfile?.calculatedIndex ?? handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap)
         : (handicapProfile?.handicapIndex ?? authenticatedPlayer?.handicap);
     const n = Number(candidate);
@@ -176,12 +168,12 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
         footer: "Professional status active. Post tournament rounds to keep your scoring record current.",
       };
     }
-    if (realRoundsCount < 3) {
-      const remaining = 3 - realRoundsCount;
+    if (realRoundsCount < 20) {
+      const remaining = 20 - realRoundsCount;
       return {
         heading: "Establish Index",
-        progressPct: Math.round((realRoundsCount / 3) * 100),
-        footer: `${remaining} more ${remaining === 1 ? "round" : "rounds"} to go. Keep posting scores to unlock your official WHS index.`,
+        progressPct: Math.round((realRoundsCount / 20) * 100),
+        footer: `${remaining} more ${remaining === 1 ? "round" : "rounds"} to go. Complete 20 attested rounds to unlock your official WHS index.`,
       };
     }
     const idx = numericIndex ?? 0;
@@ -337,8 +329,8 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium bg-white/10 text-white/80">
                     {currentIsPro
                       ? "Professional · Scratch"
-                      : realRoundsCount < 3
-                        ? `${realRoundsCount} of 3 rounds to establish`
+                      : realRoundsCount < 20
+                        ? `${realRoundsCount} of 20 rounds to establish`
                         : `Steady over ${timeframeLabel}`}
                   </span>
                 )}
