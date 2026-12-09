@@ -957,7 +957,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                             Contacts Synced
                           </h4>
                           <span className="text-[10.5px] font-bold text-[#1f6b4f]/80 tracking-wider uppercase block mt-0.5">
-                            84 GOLFERS FOUND
+                            {phoneAddressBookContacts.length} {phoneAddressBookContacts.length === 1 ? "GOLFER" : "GOLFERS"} FOUND
                           </span>
                         </div>
                       </div>
@@ -968,7 +968,13 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           setIsSyncingContacts(true);
                           setTimeout(() => {
                             setIsSyncingContacts(false);
-                            showToast("Address book synchronized! 84 golfers matched on OpenclubOS.", "success", "CONTACTS SYNCED");
+                            showToast(
+                              phoneAddressBookContacts.length > 0
+                                ? `Address book synchronized! ${phoneAddressBookContacts.length} golfers matched on OpenclubOS.`
+                                : "Address book synchronized. No matching contacts found yet.",
+                              "success",
+                              "CONTACTS SYNCED"
+                            );
                           }, 600);
                         }}
                         className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-[#1f6b4f] text-[11px] font-bold border border-[#0f3d2e]/15 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95 shrink-0"
@@ -1012,7 +1018,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           : "text-[#64748B] hover:text-[#0f3d2e]"
                           }`}
                       >
-                        ALL (84)
+                        ALL ({phoneAddressBookContacts.length})
                       </button>
                       <button
                         type="button"
@@ -1022,7 +1028,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           : "text-[#64748B] hover:text-[#0f3d2e]"
                           }`}
                       >
-                        ON APP (12)
+                        ON APP ({phoneAddressBookContacts.filter((c) => c.isOnOpenclub).length})
                       </button>
                       <button
                         type="button"
@@ -1032,7 +1038,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                           : "text-[#64748B] hover:text-[#0f3d2e]"
                           }`}
                       >
-                        INVITE (72)
+                        INVITE ({phoneAddressBookContacts.filter((c) => !c.isOnOpenclub).length})
                       </button>
                     </div>
 
