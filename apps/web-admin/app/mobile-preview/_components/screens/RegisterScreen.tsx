@@ -1470,18 +1470,18 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                               }`}
                           >
                             {clubLogo ? (
-                              <div className={`w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0 border border-[#0f3d2e]/12 bg-white shadow-2xs`}>
+                              <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[#0f3d2e]/10 bg-white p-1.5 shadow-2xs">
                                 <img
                                   src={clubLogo}
                                   alt={c.name}
-                                  className="w-full h-full object-cover"
+                                  className="w-full h-full object-contain rounded-full"
                                   onError={(e) => {
                                     (e.currentTarget as HTMLElement).style.display = "none";
                                   }}
                                 />
                               </div>
                             ) : (
-                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#0f3d2e]/12 text-[#0f3d2e]"
+                              <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isSelected ? "bg-[#0f3d2e] text-white" : "bg-[#c9f26b] border border-[#0f3d2e]/12 text-[#0f3d2e]"
                                 }`}>
                                 <MapPin className="h-4 w-4" />
                               </div>

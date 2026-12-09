@@ -663,13 +663,17 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               "OpenClubOS Championship";
             return (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f5f1e6] p-3">
-                <div className="w-11 h-11 rounded-xl bg-[#0f3d2e] text-[#c9f26b] grid place-items-center font-serif font-bold text-[15px] shrink-0 overflow-hidden border border-[#0f3d2e]/10">
+                <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 overflow-hidden p-2">
                   <SmartImage
                     src={badgeLogo}
                     alt={badgeName}
                     shimmerTheme="editorial"
-                    className="w-full h-full object-contain p-1 bg-white"
-                    fallback={<span>{getTwoInitials(badgeName)}</span>}
+                    className="w-full h-full object-contain rounded-full"
+                    fallback={
+                      <span className="w-full h-full rounded-full bg-[#0f3d2e] text-[#c9f26b] grid place-items-center font-serif font-bold text-[14px]">
+                        {getTwoInitials(badgeName)}
+                      </span>
+                    }
                   />
                 </div>
                 <div className="flex-1 min-w-0">

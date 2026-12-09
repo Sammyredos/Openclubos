@@ -309,14 +309,14 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     </span>
                   </div>
 
-                  {/* Rounded Club Logo Card + Title */}
+                  {/* Circular Club Logo Medallion + Title */}
                   <div className="relative mt-4 flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-white text-[#132247] grid place-items-center font-serif font-bold text-[14px] shrink-0 overflow-hidden shadow-xs border border-white/25 p-1.5">
+                    <div className="w-12 h-12 rounded-full bg-white text-[#132247] flex items-center justify-center font-serif font-bold text-[14px] shrink-0 overflow-hidden shadow-xs border border-white/25 p-2">
                       <SmartImage
                         src={featuredRound.clubLogo}
                         alt={featuredRound.clubName}
                         shimmerTheme="editorial"
-                        className="w-full h-full object-contain rounded-xl"
+                        className="w-full h-full object-contain rounded-full"
                         fallback={<span>{getTwoInitials(featuredRound.clubName)}</span>}
                       />
                     </div>
