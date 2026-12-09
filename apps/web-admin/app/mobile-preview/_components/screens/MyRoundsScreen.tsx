@@ -173,7 +173,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => switchScreen("tournaments")}
-            className="inline-flex items-center gap-1 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-[#f5f1e6] text-[11.5px] font-bold px-3 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold px-3.5 py-2 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
             <PlusIcon className="w-3.5 h-3.5 text-[#c9f26b]" />
             <span>Join</span>
@@ -192,9 +192,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               role="tab"
               aria-selected={tab === "upcoming"}
               onClick={() => setTab("upcoming")}
-              className={`py-2.5 rounded-xl text-[12.5px] font-bold transition-all cursor-pointer ${
+              className={`py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
                 tab === "upcoming"
-                  ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                  ? "bg-[#2563EB] text-white shadow-xs"
                   : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
               }`}
             >
@@ -205,7 +205,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               role="tab"
               aria-selected={tab === "completed"}
               onClick={() => setTab("completed")}
-              className={`py-2.5 rounded-xl text-[12.5px] font-bold transition-all cursor-pointer ${
+              className={`py-2.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
                 tab === "completed"
                   ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
                   : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
@@ -220,83 +220,79 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         {tab === "upcoming" ? (
           featuredRound ? (
             <>
-              {/* Featured Next Round Hero Card */}
+              {/* Featured Next Round Hero Card (Senior Blue #2563EB + Event Overview Typography) */}
               <section className="px-4 mt-4">
-                <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 relative overflow-hidden shadow-lg shadow-[#0f3d2e]/15">
-                  <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#c9f26b]/12 pointer-events-none" />
-
+                <div className="rounded-[28px] bg-[#2563EB] text-white p-5 relative overflow-hidden shadow-lg shadow-[#2563EB]/20">
+                  {/* Top Row: Event Overview micro-label + format */}
                   <div className="relative flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] uppercase px-2.5 py-1 rounded-full ${
-                        featuredRound.isWaitlisted
-                          ? "bg-sky-200 text-sky-950"
-                          : "bg-[#c9f26b] text-[#0f3d2e]"
-                      }`}
-                    >
-                      {featuredRound.isLive && !featuredRound.isWaitlisted && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0f3d2e] animate-pulse" />
-                      )}
+                    <span className="text-[11px] font-semibold tracking-[0.2em] text-[#c9f26b] uppercase">
                       {featuredRound.isWaitlisted
                         ? "WAITLISTED"
                         : featuredRound.isLive
                           ? "LIVE TODAY"
                           : featuredRound.daysUntil && featuredRound.daysUntil > 0
                             ? `IN ${featuredRound.daysUntil} ${featuredRound.daysUntil === 1 ? "DAY" : "DAYS"}`
-                            : "NEXT UP"}
+                            : "UPCOMING ROUND"}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#f5f1e6]/70 truncate">
+                    <span className="text-xs font-normal text-white/70 truncate">
                       {featuredRound.format} · {featuredRound.holes} Holes
                     </span>
                   </div>
 
-                  <div className="relative mt-4 flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-[#fffdf7] text-[#0f3d2e] grid place-items-center font-serif font-bold text-[14px] shrink-0 overflow-hidden">
+                  {/* Rounded Club Logo Card + Title */}
+                  <div className="relative mt-4 flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-white text-[#0f3d2e] grid place-items-center font-serif font-bold text-[14px] shrink-0 overflow-hidden shadow-xs border border-white/25 p-1.5">
                       <SmartImage
                         src={featuredRound.clubLogo}
                         alt={featuredRound.clubName}
                         shimmerTheme="editorial"
-                        className="w-full h-full object-contain p-1"
+                        className="w-full h-full object-contain rounded-xl"
                         fallback={<span>{getTwoInitials(featuredRound.clubName)}</span>}
                       />
                     </div>
                     <div className="min-w-0">
                       <h2
-                        className="font-serif text-[21px] font-bold text-[#f5f1e6] leading-snug truncate"
+                        className="font-serif text-[21px] font-bold text-white leading-snug truncate"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {featuredRound.name}
                       </h2>
-                      <p className="text-[12.5px] text-[#f5f1e6]/75 truncate mt-0.5">
+                      <p className="text-[12.5px] font-normal text-white/75 truncate mt-0.5">
                         {featuredRound.clubName}
                       </p>
                     </div>
                   </div>
 
-                  {/* 3 Inset Info Tiles */}
-                  <div className="relative grid grid-cols-3 gap-2 mt-4">
-                    <div className="rounded-2xl bg-[#f5f1e6]/10 p-3">
-                      <span className="text-[9.5px] font-bold tracking-wider text-[#f5f1e6]/60 uppercase block">
-                        TEE TIME
-                      </span>
-                      <span className="text-[13px] font-bold text-[#f5f1e6] mt-1 block truncate">
+                  {/* 3-Column Metrics Strip (matching Event Overview dividers & font colors/weights) */}
+                  <div className="relative grid grid-cols-3 divide-x divide-white/20 mt-5 pt-4 border-t border-white/15 text-center">
+                    <div className="px-2 flex flex-col items-center">
+                      <div
+                        className="font-serif text-[17px] font-bold leading-tight text-white truncate max-w-full"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
                         {featuredRound.teeTime}
-                      </span>
+                      </div>
+                      <div className="text-[11px] font-normal text-white/70 mt-1">Tee Time</div>
                     </div>
-                    <div className="rounded-2xl bg-[#f5f1e6]/10 p-3">
-                      <span className="text-[9.5px] font-bold tracking-wider text-[#f5f1e6]/60 uppercase block">
-                        START
-                      </span>
-                      <span className="text-[13px] font-bold text-[#f5f1e6] mt-1 block truncate">
+
+                    <div className="px-2 flex flex-col items-center">
+                      <div
+                        className="font-serif text-[17px] font-bold leading-tight text-white truncate max-w-full"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
                         {featuredRound.startHole}
-                      </span>
+                      </div>
+                      <div className="text-[11px] font-normal text-white/70 mt-1">Start</div>
                     </div>
-                    <div className="rounded-2xl bg-[#f5f1e6]/10 p-3">
-                      <span className="text-[9.5px] font-bold tracking-wider text-[#f5f1e6]/60 uppercase block">
-                        DIVISION
-                      </span>
-                      <span className="text-[13px] font-bold text-[#c9f26b] mt-1 block truncate">
+
+                    <div className="px-2 flex flex-col items-center">
+                      <div
+                        className="font-serif text-[17px] font-bold leading-tight text-[#c9f26b] truncate max-w-full"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
                         {featuredRound.division}
-                      </span>
+                      </div>
+                      <div className="text-[11px] font-normal text-white/70 mt-1">Division</div>
                     </div>
                   </div>
 
@@ -304,7 +300,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => openTournament(featuredRound.tournament, featuredRound.isLive && !featuredRound.isWaitlisted)}
-                    className="relative w-full mt-4 h-12 rounded-full bg-[#c9f26b] hover:bg-[#b9e656] active:scale-[0.99] text-[#0f3d2e] font-bold text-[13.5px] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md"
+                    className="relative w-full mt-5 h-12 rounded-full bg-[#c9f26b] hover:bg-[#b9e656] active:scale-[0.99] text-[#0f3d2e] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md"
                   >
                     <span>
                       {featuredRound.isLive && !featuredRound.isWaitlisted
@@ -379,7 +375,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => switchScreen("tournaments")}
-                  className="mt-6 w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-[#0f3d2e]/15"
+                  className="mt-6 w-full h-12 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shadow-[#2563EB]/20"
                 >
                   <span>Discover Tournaments</span>
                   <ArrowRightIcon className="w-4 h-4 text-[#c9f26b]" />

@@ -1063,19 +1063,19 @@ export function HubScreen({ ctx }: { ctx: any }) {
             <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
               {/* Section Header */}
               <div className="flex items-center justify-between mb-2.5">
-                <h3 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight">
+                <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
                   Rounds ({upcomingRegisteredRounds.length + recentRounds.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => switchScreen("my-rounds")}
-                  className="text-[13px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
+                  className="text-[13px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
                 >
                   View Schedule
                 </button>
               </div>
 
-              {/* Upcoming Rounds Deep Forest Editorial Card */}
+              {/* Upcoming Rounds Card (Senior Blue #2563EB + Event Overview Typography) */}
               <div
                 role="button"
                 tabIndex={0}
@@ -1086,39 +1086,26 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     switchScreen("my-rounds");
                   }
                 }}
-                className="relative bg-[#0f3d2e] hover:bg-[#144c3a] rounded-[24px] p-4 sm:p-5 overflow-hidden shadow-xs border border-[#0f3d2e]/15 transition-colors cursor-pointer group"
+                className="relative bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-[28px] p-5 overflow-hidden shadow-xs transition-colors cursor-pointer group"
               >
-                {/* Subtle Editorial Dot Pattern */}
-                <div
-                  className="absolute inset-0 opacity-15 pointer-events-none"
-                  style={{
-                    backgroundImage: "radial-gradient(#c9f26b 0.8px, transparent 0.8px)",
-                    backgroundSize: "18px 18px",
-                  }}
-                />
-
                 <div className="relative z-10 flex items-center justify-between gap-3.5">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    {/* Editorial Count Tile */}
-                    <div className="w-13 h-13 rounded-2xl border border-[#c9f26b]/35 bg-[#c9f26b]/15 flex items-center justify-center shrink-0">
-                      <span className="font-serif text-[22px] font-bold text-[#c9f26b] select-none leading-none">
+                    {/* Count Tile */}
+                    <div className="w-13 h-13 rounded-2xl border border-white/20 bg-white/12 flex items-center justify-center shrink-0">
+                      <span
+                        className="font-serif text-[24px] font-bold text-white select-none leading-none tabular-nums"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
                         {upcomingRegisteredRounds.length}
                       </span>
                     </div>
 
-                    {/* Titles */}
+                    {/* Titles — Event Overview font color & weight hierarchy */}
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-[#fffdf7] font-bold text-[15px] leading-tight">
-                          Upcoming Rounds
-                        </h4>
-                        {upcomingRegisteredRounds.length > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b]/20 text-[#c9f26b] text-[9.5px] font-bold uppercase tracking-wider">
-                            Scheduled
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[#fffdf7]/65 text-[12px] mt-0.5 truncate">
+                      <span className="text-[10.5px] font-semibold tracking-[0.18em] text-[#c9f26b] uppercase block leading-none">
+                        UPCOMING ROUNDS
+                      </span>
+                      <p className="text-[13px] font-normal text-white/85 mt-1.5 truncate">
                         {nextUpcomingRound
                           ? `Next: ${formatTitleCase(nextUpcomingRound.name)}`
                           : "No upcoming rounds scheduled yet"}
@@ -1133,11 +1120,11 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       e.stopPropagation();
                       switchScreen("tournaments");
                     }}
-                    className="w-11 h-11 bg-[#c9f26b] hover:bg-[#d7f789] active:scale-95 text-[#0f3d2e] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
+                    className="w-11 h-11 bg-[#c9f26b] hover:bg-[#d7f789] active:scale-95 text-[#0f3d2e] rounded-full flex items-center justify-center shadow-md shadow-black/15 transition-transform cursor-pointer shrink-0"
                     title="Browse Tournaments to Join"
                     aria-label="Browse Tournaments to Join"
                   >
-                    <Plus className="w-5 h-5 stroke-[2.5]" />
+                    <Plus className="w-5 h-5 stroke-[2.2]" />
                   </button>
                 </div>
               </div>
