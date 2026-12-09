@@ -1059,12 +1059,12 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 3.5 ROUNDS SECTION (EDITORIAL SCHEDULE + RECENT ROUNDS) --- */}
+            {/* --- 3.5 ROUNDS SECTION (UPCOMING SCHEDULE CARD) --- */}
             <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
               {/* Section Header */}
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
-                  Rounds ({upcomingRegisteredRounds.length + recentRounds.length})
+                  Rounds ({upcomingRegisteredRounds.length})
                 </h3>
                 <button
                   type="button"
@@ -1093,19 +1093,22 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     {/* Count Tile */}
                     <div className="w-13 h-13 rounded-2xl border border-white/15 bg-white/10 flex items-center justify-center shrink-0">
                       <span
-                        className="font-serif text-[24px] font-bold text-[#F9F6F0] select-none leading-none tabular-nums"
+                        className="font-serif text-[24px] font-bold text-[#fffdf7] select-none leading-none tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {upcomingRegisteredRounds.length}
                       </span>
                     </div>
 
-                    {/* Titles — Event Overview font color & weight hierarchy */}
+                    {/* Titles — Matching Handicap Card Fraunces Serif Typography */}
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10.5px] font-semibold tracking-[0.18em] text-[#E5C158] uppercase block leading-none">
-                        UPCOMING ROUNDS
-                      </span>
-                      <p className="text-[13px] font-normal text-white/80 mt-1.5 truncate">
+                      <h4
+                        className="font-serif text-[19px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        Upcoming Rounds
+                      </h4>
+                      <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
                         {nextUpcomingRound
                           ? `Next: ${formatTitleCase(nextUpcomingRound.name)}`
                           : "No upcoming rounds scheduled yet"}
@@ -1128,60 +1131,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   </button>
                 </div>
               </div>
-
-              {/* Completed Rounds Scorecard Cards (Clearly Separated from Upcoming) */}
-              {recentRounds.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-2 px-1">
-                    Recent Rounds
-                  </p>
-                  <div className="space-y-3">
-                  {recentRounds.map((round: any) => (
-                    <div
-                      key={round.id}
-                      onClick={() => switchScreen("my-rounds")}
-                      className="bg-[#fffdf7] rounded-2xl border border-[#0f3d2e]/10 hover:border-[#1f6b4f] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
-                    >
-                      {/* Cream Date Badge */}
-                      <div className="w-13 h-13 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
-                          {round.month}
-                        </span>
-                        <span className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-none mt-1">
-                          {round.day}
-                        </span>
-                      </div>
-
-                      {/* Middle Info */}
-                      <div className="min-w-0 flex-1 ml-3 pr-2">
-                        <h4 className="text-[15px] font-bold text-[#0f3d2e] leading-snug truncate group-hover:text-[#1f6b4f] transition-colors">
-                          {round.clubName}
-                        </h4>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[12px] text-[#0f3d2e]/60 font-normal">
-                            {round.holes} Holes
-                          </span>
-                          <span className="text-[#0f3d2e]/25">•</span>
-                          <span className="text-[11px] font-bold text-[#1f6b4f] tracking-wide">
-                            {round.status}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right Net Score Column */}
-                      <div className="flex flex-col items-end shrink-0 pl-1">
-                        <span className="font-serif text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none">
-                          {round.netScore}
-                        </span>
-                        <span className="text-[8.5px] font-bold text-[#0f3d2e]/45 tracking-wider uppercase mt-1 leading-none">
-                          NET SCORE
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Consistent Persistent Bottom Navigation Bar */}
