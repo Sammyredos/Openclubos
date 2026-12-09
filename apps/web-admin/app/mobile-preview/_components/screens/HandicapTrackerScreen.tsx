@@ -213,11 +213,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   }
 
   const displayIndex = currentIsPro ? "0.0" : numericIndex !== null ? numericIndex.toFixed(1) : "—";
-  const playingAtCourse =
-    realRounds[0]?.courseName ||
-    authenticatedPlayer?.club ||
-    "Home Club";
-  const courseStrokes = numericIndex !== null ? Math.round(numericIndex) : "—";
 
   const timeframeLabel = timeframe === "3M" ? "3 months" : timeframe === "6M" ? "6 months" : "1 year";
 
@@ -306,70 +301,48 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
             {/* Subtle top-right circular backdrop arc */}
             <div className="absolute -right-8 -top-10 w-40 h-40 rounded-full bg-white/[0.06] pointer-events-none" />
 
-            {/* Top Row: Left Index + Right Playing At */}
-            <div className="relative z-10 flex items-start justify-between gap-3">
-              {/* Left Column */}
-              <div className="min-w-0">
-                <span className="text-[10.5px] font-semibold tracking-[0.14em] text-[#4ADE80] uppercase block">
-                  HANDICAP INDEX
-                </span>
-                <div
-                  className="font-serif text-[52px] font-bold leading-none text-[#fffdf7] tabular-nums mt-1.5"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
-                  {displayIndex}
-                </div>
-
-                {/* Trend Pill Badge */}
-                <div className="mt-3">
-                  {timeframeDelta !== null && timeframeDelta !== 0 ? (
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium ${
-                        timeframeDelta < 0
-                          ? "bg-[#22C55E]/18 text-[#4ADE80]"
-                          : "bg-amber-400/18 text-amber-200"
-                      }`}
-                    >
-                      {timeframeDelta < 0 ? (
-                        <ArrowTrendingDownIcon className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <ArrowTrendingUpIcon className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>
-                        {timeframeDelta < 0
-                          ? `Down ${Math.abs(timeframeDelta).toFixed(1)} in ${timeframeLabel}`
-                          : `Up ${timeframeDelta.toFixed(1)} in ${timeframeLabel}`}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium bg-white/10 text-white/80">
-                      {currentIsPro
-                        ? "Professional · Scratch"
-                        : realRoundsCount < 3
-                          ? `${realRoundsCount} of 3 rounds to establish`
-                          : `Steady over ${timeframeLabel}`}
-                    </span>
-                  )}
-                </div>
+            {/* Top Row: Handicap Index & Trend */}
+            <div className="relative z-10">
+              <span className="text-[10.5px] font-semibold tracking-[0.14em] text-[#4ADE80] uppercase block">
+                HANDICAP INDEX
+              </span>
+              <div
+                className="font-serif text-[52px] font-bold leading-none text-[#fffdf7] tabular-nums mt-1.5"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {displayIndex}
               </div>
 
-              {/* Right Column: Playing At */}
-              <div className="text-right shrink-0 max-w-[130px] pt-0.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.14em] text-white/60 uppercase block">
-                  PLAYING AT
-                </span>
-                <p className="text-[13.5px] font-bold text-white leading-snug mt-0.5 truncate">
-                  {playingAtCourse}
-                </p>
-                <div
-                  className="font-serif text-[28px] font-bold text-white leading-none mt-1.5 tabular-nums"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
-                  {courseStrokes}
-                </div>
-                <span className="text-[11px] font-normal text-white/60 block mt-0.5">
-                  strokes
-                </span>
+              {/* Trend Pill Badge */}
+              <div className="mt-3">
+                {timeframeDelta !== null && timeframeDelta !== 0 ? (
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium ${
+                      timeframeDelta < 0
+                        ? "bg-[#22C55E]/18 text-[#4ADE80]"
+                        : "bg-amber-400/18 text-amber-200"
+                    }`}
+                  >
+                    {timeframeDelta < 0 ? (
+                      <ArrowTrendingDownIcon className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <ArrowTrendingUpIcon className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>
+                      {timeframeDelta < 0
+                        ? `Down ${Math.abs(timeframeDelta).toFixed(1)} in ${timeframeLabel}`
+                        : `Up ${timeframeDelta.toFixed(1)} in ${timeframeLabel}`}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium bg-white/10 text-white/80">
+                    {currentIsPro
+                      ? "Professional · Scratch"
+                      : realRoundsCount < 3
+                        ? `${realRoundsCount} of 3 rounds to establish`
+                        : `Steady over ${timeframeLabel}`}
+                  </span>
+                )}
               </div>
             </div>
 
