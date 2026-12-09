@@ -215,14 +215,14 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#132247] h-full relative overflow-hidden">
       <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
         {/* 1. Top Header Bar */}
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
             onClick={() => switchScreen("hub")}
-            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer shrink-0"
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white hover:border-[#132247]/30 active:scale-95 transition-all cursor-pointer shrink-0"
             aria-label="Go back"
           >
             <ArrowLeftIcon className="w-4 h-4" />
@@ -230,12 +230,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
           <div className="text-center min-w-0 px-2">
             <h1
-              className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
+              className="font-serif text-[19px] font-bold text-[#132247] leading-tight"
               style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
             >
               My Rounds
             </h1>
-            <p className="text-[10px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase mt-0.5">
+            <p className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/65 uppercase mt-0.5">
               SCHEDULE &amp; HISTORY
             </p>
           </div>
@@ -250,10 +250,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           </button>
         </header>
 
-        {/* 2. Segmented Tab Switcher (Exact QR Code Modal Tab UI & Typography on #f5f1e6) */}
+        {/* 2. Segmented Tab Switcher (QR Tab Geometry in Regal Deep Navy on #f5f1e6) */}
         <section className="px-4 mt-2">
           <div
-            className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 shrink-0"
+            className="flex rounded-xl bg-[#f5f1e6] border border-[#132247]/15 p-1 shrink-0"
             role="tablist"
             aria-label="Rounds filter"
           >
@@ -264,8 +264,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               onClick={() => setTab("upcoming")}
               className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 tab === "upcoming"
-                  ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
-                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                  ? "bg-[#132247] text-[#F9F6F0] font-semibold shadow-xs"
+                  : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
               Upcoming ({upcomingRounds.length})
@@ -277,8 +277,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               onClick={() => setTab("completed")}
               className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 tab === "completed"
-                  ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
-                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                  ? "bg-[#132247] text-[#F9F6F0] font-semibold shadow-xs"
+                  : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
               Completed ({completedRounds.length})
@@ -375,7 +375,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               {/* Remaining Upcoming Registered Rounds */}
               {remainingUpcoming.length > 0 && (
                 <section className="px-4 mt-6">
-                  <span className="text-[10px] font-bold tracking-[0.16em] text-[#0f3d2e]/50 uppercase block mb-3">
+                  <span className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/55 uppercase block mb-3">
                     UPCOMING SCHEDULE
                   </span>
                   <div className="space-y-2.5">
@@ -384,30 +384,30 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                         key={item.id}
                         type="button"
                         onClick={() => openTournament(item.tournament, false)}
-                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#0f3d2e]/8 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
+                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
                               {item.month}
                             </span>
                             <span
-                              className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-none mt-1"
+                              className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
                               style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                             >
                               {item.day}
                             </span>
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
+                            <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
                               {item.name}
                             </h3>
-                            <p className="text-[12px] text-[#0f3d2e]/60 truncate mt-0.5">
+                            <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
                               {item.clubName} · {item.division}
                             </p>
                           </div>
                         </div>
-                        <ChevronRightIcon className="w-4 h-4 text-[#0f3d2e]/35 shrink-0" />
+                        <ChevronRightIcon className="w-4 h-4 text-[#132247]/35 shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -415,21 +415,21 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               )}
             </>
           ) : (
-            /* Empty Upcoming State (Seamless #f5f1e6 page background) */
+            /* Empty Upcoming State (Seamless #f5f1e6 page background + Champagne Gold double halo) */
             <section className="px-6 mt-8">
               <div className="bg-[#f5f1e6] py-6 text-center">
-                <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-5">
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                <div className="w-[100px] h-[100px] rounded-[32px] bg-[#E5C158]/30 grid place-items-center mx-auto mb-5">
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#E5C158] border border-[#132247]/10 grid place-items-center text-[#132247]">
                     <CalendarDaysIcon className="w-8 h-8" />
                   </div>
                 </div>
                 <h2
-                  className="font-serif text-[22px] font-bold text-[#0f3d2e]"
+                  className="font-serif text-[22px] font-bold text-[#132247]"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   No upcoming rounds
                 </h2>
-                <p className="text-[13.5px] text-[#0f3d2e]/60 mt-2 max-w-[260px] mx-auto leading-relaxed">
+                <p className="text-[13.5px] text-[#132247]/65 mt-2 max-w-[260px] mx-auto leading-relaxed">
                   Register for a club tournament to see your tee times, flights, and live scoring schedule here.
                 </p>
                 <button
@@ -456,37 +456,37 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       showToast(`${round.clubName} · Net Score ${round.netScore}`, "success", "ROUND DETAILS");
                       switchScreen("handicap-tracker");
                     }}
-                    className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#0f3d2e]/8 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                    className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
+                      <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
                           {round.month}
                         </span>
                         <span
-                          className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-none mt-1"
+                          className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
                           {round.day}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
+                        <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
                           {round.clubName}
                         </h3>
-                        <p className="text-[12px] text-[#0f3d2e]/60 truncate mt-0.5">
+                        <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
                           {round.holes} Holes · {round.status}
                         </p>
                       </div>
                     </div>
                     <div className="text-right shrink-0">
                       <span
-                        className="font-serif text-[22px] font-bold text-[#0f3d2e] leading-none block tabular-nums"
+                        className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {round.netScore}
                       </span>
-                      <span className="text-[9px] font-bold tracking-wider text-[#0f3d2e]/45 uppercase">
+                      <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
                         NET SCORE
                       </span>
                     </div>
@@ -495,18 +495,18 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               </div>
             ) : (
               <div className="bg-[#f5f1e6] px-2 py-10 text-center">
-                <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-5">
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                <div className="w-[100px] h-[100px] rounded-[32px] bg-[#E5C158]/30 grid place-items-center mx-auto mb-5">
+                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#E5C158] border border-[#132247]/10 grid place-items-center text-[#132247]">
                     <TrophyIcon className="w-8 h-8" />
                   </div>
                 </div>
                 <h2
-                  className="font-serif text-[22px] font-bold text-[#0f3d2e]"
+                  className="font-serif text-[22px] font-bold text-[#132247]"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   No completed rounds yet
                 </h2>
-                <p className="text-[13.5px] text-[#0f3d2e]/60 mt-2 max-w-[260px] mx-auto leading-relaxed">
+                <p className="text-[13.5px] text-[#132247]/65 mt-2 max-w-[260px] mx-auto leading-relaxed">
                   Once you finish and attest a tournament round, your official scorecards will appear here.
                 </p>
               </div>
