@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowTrendingDownIcon,
   ArrowTrendingUpIcon,
-  CalculatorIcon,
   ChartBarIcon,
   CheckBadgeIcon,
   SparklesIcon,
@@ -14,22 +13,6 @@ import {
 } from "@heroicons/react/24/solid";
 
 type TrendPeriod = "3M" | "6M" | "1Y" | "ALL";
-
-interface CourseTeeOption {
-  id: string;
-  name: string;
-  color?: string | null;
-  courseRating?: number | null;
-  slopeRating?: number | null;
-  par?: number | null;
-}
-
-interface CourseCalcItem {
-  id: string;
-  name: string;
-  par: number;
-  teeBoxes: CourseTeeOption[];
-}
 
 function getWhsRuleSummary(roundsCount: number): {
   countingCount: number;
@@ -72,72 +55,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
   const [period, setPeriod] = useState<TrendPeriod>("ALL");
   const [showAllRounds, setShowAllRounds] = useState(false);
-
-  // Live Course Handicap Calculator state (wired to real PostgreSQL courses)
-  const [calcCourses, setCalcCourses] = useState<CourseCalcItem[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
-  const [selectedTeeId, setSelectedTeeId] = useState<string>("");
-  const [isLoadingCourses, setIsLoadingCourses] = useState(false);
-
-  useEffect(() => {
-    if (targetScreen !== "handicap-tracker" || calcCourses.length > 0) return;
-    let cancelled = false;
-    setIsLoadingCourses(true);
-    const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
-    fetch(`${backendBase}/courses?take=60`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((payload) => {
-        if (cancelled || !payload) return;
-        const rows: any[] = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.courses)
-            ? payload.courses
-            : Array.isArray(payload?.data)
-              ? payload.data
-              : [];
-        const usable: CourseCalcItem[] = rows
-          .filter((c) => c?.id && c?.name)
-          .map((c) => {
-            const tees: CourseTeeOption[] = Array.isArray(c.teeBoxes)
-              ? c.teeBoxes
-                  .filter((tb: any) => tb?.id && (tb?.slopeRating || tb?.courseRating))
-                  .map((tb: any) => ({
-                    id: String(tb.id),
-                    name: String(tb.name || tb.color || "Standard Tee"),
-                    color: tb.color || null,
-                    courseRating: tb.courseRating != null ? Number(tb.courseRating) : null,
-                    slopeRating: tb.slopeRating != null ? Number(tb.slopeRating) : null,
-                    par: tb.par != null ? Number(tb.par) : Number(c.par || 72),
-                  }))
-              : [];
-            return {
-              id: String(c.id),
-              name: String(c.name),
-              par: Number(c.par || 72),
-              teeBoxes: tees,
-            };
-          })
-          .filter((c) => c.teeBoxes.length > 0);
-
-        setCalcCourses(usable);
-        if (usable.length > 0) {
-          const homeClubName = String(authenticatedPlayer?.club || "").toLowerCase();
-          const preferred =
-            usable.find((c) => homeClubName && c.name.toLowerCase().includes(homeClubName.split(" ")[0])) ||
-            usable[0];
-          setSelectedCourseId(preferred.id);
-          setSelectedTeeId(preferred.teeBoxes[0]?.id || "");
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setIsLoadingCourses(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [targetScreen, calcCourses.length, authenticatedPlayer?.club]);
 
   // All real DB rounds (zero fake/dummy fallback!)
   const realRounds = useMemo(() => {
@@ -225,28 +142,6 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
     const n = Number(candidate);
     return Number.isFinite(n) && n >= 0 ? n : null;
   }, [currentIsPro, realRoundsCount, handicapProfile, authenticatedPlayer?.handicap]);
-
-  const selectedCourse = useMemo(
-    () => calcCourses.find((c) => c.id === selectedCourseId) || calcCourses[0] || null,
-    [calcCourses, selectedCourseId],
-  );
-
-  const selectedTee = useMemo(
-    () =>
-      selectedCourse?.teeBoxes.find((tb) => tb.id === selectedTeeId) ||
-      selectedCourse?.teeBoxes[0] ||
-      null,
-    [selectedCourse, selectedTeeId],
-  );
-
-  const computedCourseHandicap = useMemo(() => {
-    if (numericIndex === null || !selectedTee) return null;
-    const slope = selectedTee.slopeRating ?? 113;
-    const cr = selectedTee.courseRating ?? selectedTee.par ?? selectedCourse?.par ?? 72;
-    const par = selectedTee.par ?? selectedCourse?.par ?? 72;
-    // Official WHS Course Handicap formula: Index * (Slope / 113) + (CR - Par)
-    return Math.round(numericIndex * (slope / 113) + (cr - par));
-  }, [numericIndex, selectedTee, selectedCourse]);
 
   if (targetScreen !== "handicap-tracker") return null;
 
@@ -355,13 +250,12 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
               {trendDelta !== null && hasOfficialIndex && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                    trendDir === "DOWN"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${trendDir === "DOWN"
                       ? "bg-[#c9f26b] text-[#0f3d2e]"
                       : trendDir === "UP"
                         ? "bg-rose-400/20 text-rose-200"
                         : "bg-white/10 text-white/80"
-                  }`}
+                    }`}
                 >
                   {trendDir === "DOWN" ? (
                     <ArrowTrendingDownIcon className="w-3.5 h-3.5" />
@@ -507,11 +401,10 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                       key={p}
                       type="button"
                       onClick={() => setPeriod(p)}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-semibold transition-all cursor-pointer ${
-                        period === p
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-semibold transition-all cursor-pointer ${period === p
                           ? "bg-[#0f3d2e] text-white shadow-xs"
                           : "text-[#0f3d2e]/60 hover:text-[#0f3d2e]"
-                      }`}
+                        }`}
                     >
                       {p}
                     </button>
@@ -574,100 +467,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
             </section>
           )}
 
-          {/* 4. LIVE COURSE HANDICAP CALCULATOR (Wired to 60 Real PostgreSQL Courses) */}
-          <section className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
-                  <CalculatorIcon className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
-                    Course Handicap Calculator
-                  </h2>
-                  <p className="text-[11px] text-[#0f3d2e]/55">Live WHS slope &amp; rating lookup</p>
-                </div>
-              </div>
-
-              {computedCourseHandicap !== null && (
-                <div className="px-3 py-1.5 rounded-xl bg-[#0f3d2e] text-white text-right shrink-0">
-                  <span
-                    className="font-serif text-[18px] font-bold text-[#c9f26b] leading-none block tabular-nums"
-                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                  >
-                    {computedCourseHandicap}
-                  </span>
-                  <span className="text-[8.5px] font-semibold uppercase tracking-wider text-white/70">
-                    CHCP
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {isLoadingCourses ? (
-              <div className="h-16 rounded-xl bg-[#f5f1e6] animate-pulse" />
-            ) : calcCourses.length > 0 ? (
-              <div className="space-y-2.5">
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]/55 block mb-1">
-                    Course ({calcCourses.length} rated courses)
-                  </label>
-                  <select
-                    value={selectedCourse?.id || ""}
-                    onChange={(e) => {
-                      const nextCourse = calcCourses.find((c) => c.id === e.target.value);
-                      setSelectedCourseId(e.target.value);
-                      setSelectedTeeId(nextCourse?.teeBoxes[0]?.id || "");
-                    }}
-                    className="w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3 py-2 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                  >
-                    {calcCourses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {selectedCourse && selectedCourse.teeBoxes.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]/55 block mb-1">
-                        Tee Box
-                      </label>
-                      <select
-                        value={selectedTee?.id || ""}
-                        onChange={(e) => setSelectedTeeId(e.target.value)}
-                        className="w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3 py-2 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#1f6b4f]"
-                      >
-                        {selectedCourse.teeBoxes.map((tb) => (
-                          <option key={tb.id} value={tb.id}>
-                            {tb.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 px-3 py-2 flex flex-col justify-center">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]/50">
-                        CR / Slope / Par
-                      </span>
-                      <span className="text-[12.5px] font-bold text-[#0f3d2e] mt-0.5 tabular-nums">
-                        {selectedTee?.courseRating ?? "—"} / {selectedTee?.slopeRating ?? "—"} /{" "}
-                        {selectedTee?.par ?? selectedCourse.par}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-[12px] text-[#0f3d2e]/60">
-                Sign in or connect to load rated courses for Course Handicap calculation.
-              </p>
-            )}
-          </section>
-
-          {/* 5. REAL ATTESTED ROUNDS HISTORY (Zero Dummy Pebble Beach Data) */}
+          {/* 4. REAL ATTESTED ROUNDS HISTORY (Zero Dummy Pebble Beach Data) */}
           <section>
             <div className="flex items-center justify-between mb-2.5 px-1">
               <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
@@ -711,11 +511,10 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
                         </h4>
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isCounted
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isCounted
                                 ? "bg-[#c9f26b] text-[#0f3d2e]"
                                 : "bg-[#f5f1e6] text-[#0f3d2e]/60"
-                            }`}
+                              }`}
                           >
                             {isCounted && <CheckBadgeIcon className="w-3 h-3" />}
                             {isCounted ? "COUNTED" : "EXCLUDED"}

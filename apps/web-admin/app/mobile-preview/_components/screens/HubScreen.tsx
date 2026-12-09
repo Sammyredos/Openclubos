@@ -1103,7 +1103,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     {/* Titles — Matching Handicap Card Fraunces Serif Typography */}
                     <div className="min-w-0 flex-1">
                       <h4
-                        className="font-serif text-[19px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
+                        className="font-serif text-[16.5px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         Upcoming Rounds
