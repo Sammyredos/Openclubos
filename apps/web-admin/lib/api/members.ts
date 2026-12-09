@@ -67,6 +67,7 @@ export async function getMembers(params: {
   status?: string;
   clubId?: string;
   role?: string;
+  signal?: AbortSignal;
 }): Promise<MembersResponse & { stats?: AdminUsersStats }> {
   const token = getAuthToken();
   const searchParams = new URLSearchParams();
@@ -81,6 +82,7 @@ export async function getMembers(params: {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
     },
+    signal: params.signal,
   });
 
   if (!res.ok) {
@@ -99,6 +101,7 @@ export async function getAdminUsers(params: {
   role?: string;
   handicap?: string;
   isPrimaryOrganizer?: boolean;
+  signal?: AbortSignal;
 }): Promise<AdminUsersResponse> {
   const token = getAuthToken();
   const searchParams = new URLSearchParams();
@@ -115,7 +118,9 @@ export async function getAdminUsers(params: {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
     },
-    credentials: 'include', cache: 'no-store',
+    credentials: 'include',
+    cache: 'no-store',
+    signal: params.signal,
   });
 
   if (!res.ok) {

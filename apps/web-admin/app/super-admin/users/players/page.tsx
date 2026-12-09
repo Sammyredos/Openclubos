@@ -234,10 +234,19 @@ function SuperAdminUsersContent() {
   const pageSafe = Math.min(currentPage, totalPages);
   const paginatedUsers = allUsers;
 
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const hasLoadedOnceRef = useRef(false);
+
   async function reload() {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++requestSeqRef.current;
 
-
-    setLoading(true);
+    if (!hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await getAdminUsers({
@@ -247,30 +256,32 @@ function SuperAdminUsersContent() {
         role: "PLAYER",
         status: statusFilter !== "All Status" ? statusFilter : undefined,
         handicap: handicapFilter !== "All Handicaps" ? handicapFilter : undefined,
+        signal: controller.signal,
       });
+      if (reqId !== requestSeqRef.current) return;
+      hasLoadedOnceRef.current = true;
       setAllUsers(Array.isArray(data.items) ? data.items : []);
       if (data.total !== undefined && !data.stats) {
-        // Some endpoints return total directly
         setStats(prev => prev ? { ...prev, totalUsers: data.total } : null);
       }
       setStats(data.stats ?? null);
-    } catch (e: unknown) {
+    } catch (e: any) {
+      if (e?.name === "AbortError" || controller.signal.aborted) return;
+      if (reqId !== requestSeqRef.current) return;
       setError(getErrorMessage(e) || "Failed to load users");
       setAllUsers([]);
       setStats(null);
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (cancelled) return;
-      await reload();
-    })();
+    void reload();
     return () => {
-      cancelled = true;
+      abortControllerRef.current?.abort();
     };
   }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage]);
 

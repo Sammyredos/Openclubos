@@ -145,4 +145,10 @@
   - **Empty-state icon boxes** use uniform square dimensions **`76px × 76px`** (`rounded-[24px]`).
   - Do not use faint cream (`#f5f1e6` / `#F0FAF4`) for icon tiles on white or paper cards.
 
+## 8. Production Network, Polling & Image Optimization Rules
+- **No Unauthenticated Polling or Sockets**: Never call auth-protected API routes (`/auth/me`, `/friends/*`, `/notifications`, `/registrations/my`, etc.) or open authenticated WebSockets without verifying a valid JWT token first.
+- **Prefer WebSocket Push Over `setInterval` Polling**: Use Socket.io events for real-time updates (scores, chat, presence, notifications). Any fallback `setInterval` poller must pause when the tab/app is backgrounded (`document.hidden`) and clean up on unmount.
+- **Cancel Stale Search Requests**: Every server-side debounced search page must use `AbortController` + a monotonic request sequence ref so earlier partial responses never overwrite newer results.
+- **Compress Images Before DB Save**: All raster uploads (`Course.coverImage`, `Club.logo`, `User.profilePhoto`, `Tournament.bannerUrl`) must pass through `optimizeImageDataUri` (`sharp` → WebP) before persisting to PostgreSQL.
+
 

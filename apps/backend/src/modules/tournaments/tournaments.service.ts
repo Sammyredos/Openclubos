@@ -12,6 +12,7 @@ import { Cron } from '@nestjs/schedule';
 import { RegistrationStatus, TournamentStatus, TournamentVisibility, UserRole } from '@prisma/client';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { buildAutoDivisionTeeMap } from '../../common/utils/handicap.util';
 import { toTitleCase } from '../../common/utils/string.util';
 import { JobsService } from '../jobs/jobs.service';
@@ -233,7 +234,7 @@ export class TournamentsService implements OnModuleInit {
       description: dto.description ?? null,
       bannerUrl:
         dto.bannerUrl && !dto.bannerUrl.includes('yellow-9')
-          ? dto.bannerUrl
+          ? await optimizeImageDataUri(dto.bannerUrl, 'banner')
           : GOLF_COURSE_BANNERS[
           BANNER_PERMUTATION[
           Math.floor(Math.random() * BANNER_PERMUTATION.length)
@@ -724,7 +725,9 @@ export class TournamentsService implements OnModuleInit {
     if (dto.name !== undefined) data.name = toTitleCase(dto.name);
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.bannerUrl !== undefined)
-      data.bannerUrl = dto.bannerUrl || '/yellow-9-flag-realistic.png';
+      data.bannerUrl = dto.bannerUrl
+        ? await optimizeImageDataUri(dto.bannerUrl, 'banner')
+        : '/yellow-9-flag-realistic.png';
     if (dto.venue !== undefined) data.venue = dto.venue;
     if (dto.location !== undefined) data.location = dto.location;
     if (dto.clubId !== undefined) data.clubId = dto.clubId;

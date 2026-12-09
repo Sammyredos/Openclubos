@@ -9,6 +9,7 @@ import {
 import { MemberStatus, UserRole, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma.service';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { JobsService } from '../jobs/jobs.service';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
@@ -208,7 +209,7 @@ export class MembersService {
           address: createMemberDto.clubAddress?.trim() || null,
           state: createMemberDto.orgState || null,
           city: createMemberDto.orgCity || null,
-          logo: createMemberDto.clubLogo || null,
+          logo: (await optimizeImageDataUri(createMemberDto.clubLogo, 'logo')) || null,
           plan: (createMemberDto.clubPlan as 'PRO' | 'BASIC') || 'BASIC',
           type: createMemberDto.clubType || 'Golf Club',
           website: createMemberDto.clubWebsite || null,
@@ -268,7 +269,9 @@ export class MembersService {
         handicap: createMemberDto.handicap,
         password: hashedPassword,
         role: createMemberDto.role || UserRole.PLAYER,
-        profilePhoto: createMemberDto.profilePhoto,
+        profilePhoto:
+          (await optimizeImageDataUri(createMemberDto.profilePhoto, 'avatar')) ||
+          undefined,
         dob: createMemberDto.dob || null,
         gender: createMemberDto.gender || null,
         state: createMemberDto.state || null,
@@ -882,7 +885,13 @@ export class MembersService {
                 ? { city: updateMemberDto.orgCity || null }
                 : {}),
               ...(updateMemberDto.clubLogo !== undefined
-                ? { logo: updateMemberDto.clubLogo || null }
+                ? {
+                    logo:
+                      (await optimizeImageDataUri(
+                        updateMemberDto.clubLogo,
+                        'logo',
+                      )) || null,
+                  }
                 : {}),
               ...(updateMemberDto.clubPlan !== undefined
                 ? { plan: updateMemberDto.clubPlan }
@@ -914,7 +923,11 @@ export class MembersService {
               address: updateMemberDto.clubAddress?.trim() || null,
               state: updateMemberDto.orgState || null,
               city: updateMemberDto.orgCity || null,
-              logo: updateMemberDto.clubLogo || null,
+              logo:
+                (await optimizeImageDataUri(
+                  updateMemberDto.clubLogo,
+                  'logo',
+                )) || null,
               plan: updateMemberDto.clubPlan || 'BASIC',
               type: updateMemberDto.clubType || 'Golf Club',
               website: updateMemberDto.clubWebsite || null,
@@ -930,6 +943,12 @@ export class MembersService {
     }
 
     const data: any = { ...updateMemberDto };
+    if (typeof data.profilePhoto === 'string' && data.profilePhoto) {
+      data.profilePhoto = await optimizeImageDataUri(
+        data.profilePhoto,
+        'avatar',
+      );
+    }
     if (typeof data.phone === 'string') data.phone = data.phone.trim() || null;
     if (nextRole !== UserRole.CLUB_ADMIN && nextRole !== UserRole.MARKER) {
       data.clubId = null;

@@ -43,6 +43,7 @@ import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, formatNumber } from "@/lib/utils";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SmartImage } from "@/components/ui/smart-image";
 import { toast } from "sonner";
 import { Course, CourseStats, getAdminCourses, deleteCourse, updateCourse } from "@/lib/api/courses";
 import { Country } from "country-state-city";
@@ -125,8 +126,19 @@ export default function SuperAdminGolfCoursesPage() {
   const pageSafe = Math.min(currentPage, totalPages);
   const paginatedCourses = filteredCourses;
 
-  const fetchCourses = async () => {
-    setLoading(true);
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const hasLoadedStatsRef = useRef(false);
+
+  const fetchCourses = async (forceRefreshStats = false) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++requestSeqRef.current;
+
+    if (!hasLoadedStatsRef.current) {
+      setLoading(true);
+    }
     try {
       const res = await getAdminCourses({
         skip: (currentPage - 1) * itemsPerPage,
@@ -135,19 +147,32 @@ export default function SuperAdminGolfCoursesPage() {
         country: countryFilter !== "All Countries" ? countryFilter : undefined,
         status: statusFilter !== "All Status" ? statusFilter : undefined,
         type: typeFilter !== "All Types" ? typeFilter : undefined,
+        includeStats: forceRefreshStats || !hasLoadedStatsRef.current,
+        signal: controller.signal,
       });
+      if (reqId !== requestSeqRef.current) return;
       setAllCourses(res.items);
       setTotalCourses(res.total || res.items.length);
-      if (res.stats) setStats(res.stats);
+      if (res.stats) {
+        setStats(res.stats);
+        hasLoadedStatsRef.current = true;
+      }
     } catch (e: any) {
+      if (e?.name === "AbortError" || controller.signal.aborted) return;
+      if (reqId !== requestSeqRef.current) return;
       toast.error(e.message || "Failed to load golf courses");
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchCourses();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [currentPage, itemsPerPage, debouncedSearchQuery, countryFilter, statusFilter, typeFilter]);
 
   const openStatusModal = (c: Course) => {
@@ -165,7 +190,7 @@ export default function SuperAdminGolfCoursesPage() {
       await updateCourse(selectedCourse.id, { status: nextStatus });
       toast.success(statusAction === "activate" ? "Course activated" : "Course deactivated");
       setIsStatusModalOpen(false);
-      fetchCourses();
+      fetchCourses(true);
     } catch (e: any) {
       toast.error(e.message || "Failed to update course status");
     } finally {
@@ -538,7 +563,20 @@ export default function SuperAdminGolfCoursesPage() {
                             )}
                           >
                             {course.coverImage ? (
-                              <img src={course.coverImage} alt={course.name} className="w-full h-full object-cover bg-white" />
+                              <SmartImage
+                                src={course.coverImage}
+                                alt={course.name}
+                                shimmerTheme="admin"
+                                className="w-full h-full object-cover bg-white"
+                                fallback={
+                                  <Flag
+                                    className={cn(
+                                      "w-4 h-4",
+                                      isFlagship ? "fill-white text-white" : "fill-[#009A60] text-[#009A60]"
+                                    )}
+                                  />
+                                }
+                              />
                             ) : (
                               <Flag
                                 className={cn(

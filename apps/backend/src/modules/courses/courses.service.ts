@@ -7,6 +7,7 @@ import {
 import { CourseStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 
 @Injectable()
 export class CoursesService {
@@ -60,6 +61,7 @@ export class CoursesService {
     country?: string;
     status?: string;
     type?: string;
+    includeStats?: boolean;
   }) {
     const skip = query.skip ?? 0;
     const take = query.take ?? 10;
@@ -132,29 +134,27 @@ export class CoursesService {
       }
     }
 
-    const totalCourses = await this.prisma.course.count();
-    const activeCourses = await this.prisma.course.count({
-      where: { status: CourseStatus.ACTIVE },
-    });
-
-    // Get unique countries for stats
-    const uniqueCountries = await this.prisma.course.groupBy({
-      by: ['country'],
-      _count: true,
-    });
-
-    // Get unique cities for stats
-    const uniqueCities = await this.prisma.course.groupBy({
-      by: ['city'],
-      where: { city: { not: null } },
-      _count: true,
-    });
-
     const items = courses.map((c) => ({
       ...c,
       holes: c.holesCount,
       tournamentCount: c._count.tournaments,
     }));
+
+    if (query.includeStats === false) {
+      return { items, total };
+    }
+
+    const [totalCourses, activeCourses, uniqueCountries, uniqueCities] =
+      await Promise.all([
+        this.prisma.course.count(),
+        this.prisma.course.count({ where: { status: CourseStatus.ACTIVE } }),
+        this.prisma.course.groupBy({ by: ['country'], _count: true }),
+        this.prisma.course.groupBy({
+          by: ['city'],
+          where: { city: { not: null } },
+          _count: true,
+        }),
+      ]);
 
     return {
       items,
@@ -241,6 +241,9 @@ export class CoursesService {
   async create(dto: any, actor?: { role?: UserRole | string }) {
     this.assertSuperAdmin(actor);
     const data = this.mapPayloadToData(dto);
+    if (data.coverImage) {
+      data.coverImage = await optimizeImageDataUri(data.coverImage, 'logo');
+    }
 
     // Uniqueness checks
     if (data.email) {
@@ -320,6 +323,9 @@ export class CoursesService {
     if (!existing) throw new NotFoundException('Course not found');
 
     const data = this.mapPayloadToData(dto);
+    if (data.coverImage) {
+      data.coverImage = await optimizeImageDataUri(data.coverImage, 'logo');
+    }
 
     // Uniqueness checks
     if (data.email && data.email !== existing.email) {

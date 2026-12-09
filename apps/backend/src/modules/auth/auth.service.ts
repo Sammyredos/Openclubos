@@ -23,6 +23,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { CacheService } from '../../common/cache/cache.service';
 import { PrismaService } from '../../common/prisma.service';
+import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { EmailService } from '../email/email.service';
 import { JobsService } from '../jobs/jobs.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
@@ -209,7 +210,8 @@ export class AuthService implements OnModuleInit {
       role: UserRole.PLAYER,
       otpCode,
       expiresAt,
-      profilePhoto: registerDto.profilePhoto || null,
+      profilePhoto:
+        (await optimizeImageDataUri(registerDto.profilePhoto, 'avatar')) || null,
     };
 
     // Store in-memory and CacheService (Redis) with 24-hour TTL - NOT in PostgreSQL User table yet!
@@ -690,7 +692,7 @@ export class AuthService implements OnModuleInit {
             dto.organizationType === 'Other' && dto.customOrganizationType
               ? dto.customOrganizationType
               : dto.organizationType,
-          logo: dto.organizationLogo || null,
+          logo: (await optimizeImageDataUri(dto.organizationLogo, 'logo')) || null,
           status: 'ACTIVE',
           plan: 'BASIC',
           country: dto.country || null,

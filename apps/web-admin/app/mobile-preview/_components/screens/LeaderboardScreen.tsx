@@ -17,6 +17,7 @@ import {
 import { formatHandicap, formatTitleCase } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
+import { SmartImage } from "@/components/ui/smart-image";
 
 interface RawLeaderboardScore {
   strokes: number;
@@ -663,15 +664,13 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
             return (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f5f1e6] p-3">
                 <div className="w-11 h-11 rounded-xl bg-[#0f3d2e] text-[#c9f26b] grid place-items-center font-serif font-bold text-[15px] shrink-0 overflow-hidden border border-[#0f3d2e]/10">
-                  {badgeLogo ? (
-                    <img
-                      src={badgeLogo}
-                      alt={badgeName}
-                      className="w-full h-full object-contain p-1 bg-white"
-                    />
-                  ) : (
-                    getTwoInitials(badgeName)
-                  )}
+                  <SmartImage
+                    src={badgeLogo}
+                    alt={badgeName}
+                    shimmerTheme="editorial"
+                    className="w-full h-full object-contain p-1 bg-white"
+                    fallback={<span>{getTwoInitials(badgeName)}</span>}
+                  />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] font-bold tracking-[0.14em] text-[#0f3d2e]/50 uppercase">
@@ -969,15 +968,13 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
                       {/* Avatar (Unified Deep Forest #0f3d2e circle with crisp white initials) */}
                       <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white font-bold text-[12px] grid place-items-center shrink-0 overflow-hidden uppercase select-none">
-                        {player.avatar ? (
-                          <img
-                            src={player.avatar}
-                            alt={player.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          player.initials
-                        )}
+                        <SmartImage
+                          src={player.avatar}
+                          alt={player.name}
+                          shimmerTheme="editorial"
+                          className="w-full h-full object-cover"
+                          fallback={<span>{player.initials}</span>}
+                        />
                       </div>
 
                     {/* Player Name & Meta */}

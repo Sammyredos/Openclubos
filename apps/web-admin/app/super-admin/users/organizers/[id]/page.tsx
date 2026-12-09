@@ -251,8 +251,17 @@ export default function SuperAdminTeamPage() {
   const pageSafe = Math.min(currentPage, totalPages);
   const paginatedUsers = allUsers;
 
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const hasLoadedOnceRef = useRef(false);
+
   async function reload(silent = false) {
-    if (!silent) {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++requestSeqRef.current;
+
+    if (!silent && !hasLoadedOnceRef.current) {
       setLoading(true);
     }
     setError(null);
@@ -268,31 +277,32 @@ export default function SuperAdminTeamPage() {
         status: statusFilter !== "All Status" ? statusFilter : undefined,
         handicap: handicapFilter !== "All Handicaps" ? handicapFilter : undefined,
         clubId: id,
+        signal: controller.signal,
       });
+      if (reqId !== requestSeqRef.current) return;
+      hasLoadedOnceRef.current = true;
       setAllUsers(Array.isArray(data.items) ? (data.items as unknown as AdminUser[]) : []);
       const fetchedStats = data.stats || { totalUsers: data.total, activeUsers: data.total, suspendedUsers: 0, newThisMonth: 0, superAdmins: 0, roles: {} };
       setStats(fetchedStats as any);
-    } catch (e: unknown) {
+    } catch (e: any) {
+      if (e?.name === "AbortError" || controller.signal.aborted) return;
+      if (reqId !== requestSeqRef.current) return;
       if (!silent) {
         setError(getErrorMessage(e) || "Failed to load users");
         setAllUsers([]);
         setStats(null);
       }
     } finally {
-      if (!silent) {
+      if (reqId === requestSeqRef.current && !silent) {
         setLoading(false);
       }
     }
   }
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (cancelled) return;
-      await reload();
-    })();
+    void reload();
     return () => {
-      cancelled = true;
+      abortControllerRef.current?.abort();
     };
   }, [debouncedSearchQuery, roleFilter, statusFilter, handicapFilter, currentPage, id]);
 

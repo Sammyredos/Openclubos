@@ -6,6 +6,7 @@ requireBackend('dotenv').config({ path: ['.env', 'database/.env', 'apps/backend/
 
 const { PrismaClient } = requireBackend('@prisma/client');
 const { PrismaPg } = requireBackend('@prisma/adapter-pg');
+const sharp = createRequire(path.resolve(process.cwd(), 'package.json'))('sharp');
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -295,13 +296,45 @@ async function main() {
       continue;
     }
 
+    let finalDataUri = logoResult.dataUri;
+    let finalBytes = logoResult.bytes;
+    let finalMime = logoResult.mime;
+    if (finalDataUri && !/^data:image\/svg\+xml/i.test(finalDataUri)) {
+      const b64Match = finalDataUri.match(/^data:image\/[a-z0-9.+-]+;base64,(.+)$/i);
+      if (b64Match) {
+        try {
+          const inBuf = Buffer.from(b64Match[1], 'base64');
+          let outBuf = await sharp(inBuf)
+            .rotate()
+            .resize(128, 128, { fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 68, effort: 6 })
+            .toBuffer();
+          if (outBuf.length > 6 * 1024) {
+            outBuf = await sharp(inBuf)
+              .rotate()
+              .resize(104, 104, { fit: 'inside', withoutEnlargement: true })
+              .webp({ quality: 48, effort: 6 })
+              .toBuffer();
+          }
+          const webpUri = `data:image/webp;base64,${outBuf.toString('base64')}`;
+          if (webpUri.length < finalDataUri.length) {
+            finalDataUri = webpUri;
+            finalBytes = outBuf.length;
+            finalMime = 'image/webp';
+          }
+        } catch {
+          // keep original if sharp cannot decode
+        }
+      }
+    }
+
     await prisma.course.update({
       where: { id: course.id },
-      data: { coverImage: logoResult.dataUri },
+      data: { coverImage: finalDataUri },
     });
     updatedCount++;
     console.log(
-      `  [OK] ${course.name} (${course.country}) | ${logoResult.kind} | ${logoResult.mime} | ${(logoResult.bytes / 1024).toFixed(1)} KB`
+      `  [OK] ${course.name} (${course.country}) | ${logoResult.kind} | ${finalMime} | ${(finalBytes / 1024).toFixed(1)} KB`
     );
   }
 

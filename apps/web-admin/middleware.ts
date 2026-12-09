@@ -130,8 +130,8 @@ function getFallback(role: string): string {
   const map: Record<string, string> = {
     SUPER_ADMIN: '/super-admin/dashboard',
     CLUB_ADMIN: '/organizer-admin/dashboard',
-    PLAYER: '/app/home',
-    MARKER: '/app/scoring',
+    PLAYER: '/mobile-preview',
+    MARKER: '/mobile-preview?screen=scoring',
   };
   return map[role] ?? '/login';
 }

@@ -19,6 +19,7 @@ import {
 import { formatTitleCase } from "@/lib/utils";
 import type { RealTournament, CourseHole, HoleScore, ScreenId } from "../_lib/types";
 import { CountryFlag, resolvePlayerCountryIso } from "./CountryFlag";
+import { SmartImage } from "@/components/ui/smart-image";
 
 export interface ScoringScreenProps {
   activeTournament: RealTournament | null;
@@ -932,15 +933,13 @@ export function ScoringScreen({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-9 h-9 rounded-full bg-[#0f3d2e] text-white text-[11.5px] font-bold grid place-items-center shrink-0 overflow-hidden uppercase">
-                        {member.avatar ? (
-                          <img
-                            src={member.avatar}
-                            alt={member.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          member.initials
-                        )}
+                        <SmartImage
+                          src={member.avatar}
+                          alt={member.name}
+                          shimmerTheme="editorial"
+                          className="w-full h-full object-cover"
+                          fallback={<span>{member.initials}</span>}
+                        />
                       </div>
                       <div className="flex items-center gap-2 min-w-0">
                         <CountryFlag iso={member.countryIso} className="w-[18px] h-[13px]" />

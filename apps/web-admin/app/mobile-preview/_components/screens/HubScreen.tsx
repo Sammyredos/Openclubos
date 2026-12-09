@@ -178,6 +178,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
     setScorecardViewSection,
     unreadMessagesCount,
     liveTournaments,
+    registeredTournamentIds = [],
     recentRounds,
     activeCompetitorsData,
     authenticatedPlayer,
@@ -191,6 +192,17 @@ export function HubScreen({ ctx }: { ctx: any }) {
     currentLocation,
     currentHandicap
   } = ctx;
+
+  const upcomingRegisteredRounds = React.useMemo(() => {
+    const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+    return (Array.isArray(liveTournaments) ? liveTournaments : []).filter((t: any) => {
+      if (!t?.id || !regSet.has(t.id)) return false;
+      const st = String(t.status || t.rawStatus || "").toUpperCase();
+      return st !== "COMPLETED" && st !== "CANCELLED";
+    });
+  }, [liveTournaments, registeredTournamentIds]);
+
+  const nextUpcomingRound = upcomingRegisteredRounds[0] || null;
 
   return (
     <>
@@ -1047,88 +1059,108 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 3.5 ROUNDS SECTION (UX PILOT DESIGN) --- */}
+            {/* --- 3.5 ROUNDS SECTION (EDITORIAL SCHEDULE + RECENT ROUNDS) --- */}
             <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
               {/* Section Header */}
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight">
-                  Rounds ({recentRounds.length})
+                  Rounds ({upcomingRegisteredRounds.length + recentRounds.length})
                 </h3>
                 <button
                   type="button"
-                  onClick={() => {
-                    showToast("Viewing all past round scorecards", "success", "ROUNDS HISTORY");
-                  }}
+                  onClick={() => switchScreen("my-rounds")}
                   className="text-[13px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
                 >
-                  View History
+                  View Schedule
                 </button>
               </div>
 
-              {/* Upcoming Rounds Tactical Dark Card */}
-              <div className="relative bg-[#1A1A1A] rounded-[24px] p-4 sm:p-5 overflow-hidden shadow-xs border border-white/5">
-                {/* Radial Dot Pattern Texture */}
+              {/* Upcoming Rounds Deep Forest Editorial Card */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => switchScreen("my-rounds")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    switchScreen("my-rounds");
+                  }
+                }}
+                className="relative bg-[#0f3d2e] hover:bg-[#144c3a] rounded-[24px] p-4 sm:p-5 overflow-hidden shadow-xs border border-[#0f3d2e]/15 transition-colors cursor-pointer group"
+              >
+                {/* Subtle Editorial Dot Pattern */}
                 <div
-                  className="absolute inset-0 opacity-10 pointer-events-none"
+                  className="absolute inset-0 opacity-15 pointer-events-none"
                   style={{
-                    backgroundImage: "radial-gradient(#00C853 0.8px, transparent 0.8px)",
+                    backgroundImage: "radial-gradient(#c9f26b 0.8px, transparent 0.8px)",
                     backgroundSize: "18px 18px",
                   }}
                 />
 
                 <div className="relative z-10 flex items-center justify-between gap-3.5">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    {/* Dashed Count Box */}
-                    <div className="w-13 h-13 rounded-2xl border-2 border-dashed border-[#1f6b4f]/50 bg-black/30 flex items-center justify-center shrink-0">
-                      <span className="text-xl font-bold text-[#1f6b4f] select-none leading-none">
-                        {recentRounds.length}
+                    {/* Editorial Count Tile */}
+                    <div className="w-13 h-13 rounded-2xl border border-[#c9f26b]/35 bg-[#c9f26b]/15 flex items-center justify-center shrink-0">
+                      <span className="font-serif text-[22px] font-bold text-[#c9f26b] select-none leading-none">
+                        {upcomingRegisteredRounds.length}
                       </span>
                     </div>
 
                     {/* Titles */}
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-white font-bold text-[15px] leading-tight">
-                        Upcoming Rounds
-                      </h4>
-                      <p className="text-white/50 text-[12px] mt-0.5 truncate">
-                        {recentRounds.length > 0 ? `${recentRounds.length} Completed Rounds Logged` : "No Rounds Scheduled Yet"}
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-[#fffdf7] font-bold text-[15px] leading-tight">
+                          Upcoming Rounds
+                        </h4>
+                        {upcomingRegisteredRounds.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b]/20 text-[#c9f26b] text-[9.5px] font-bold uppercase tracking-wider">
+                            Scheduled
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[#fffdf7]/65 text-[12px] mt-0.5 truncate">
+                        {nextUpcomingRound
+                          ? `Next: ${formatTitleCase(nextUpcomingRound.name)}`
+                          : "No upcoming rounds scheduled yet"}
                       </p>
                     </div>
                   </div>
 
-                  {/* Circular Plus Action Button */}
+                  {/* Lime Action Button */}
                   <button
                     type="button"
-                    onClick={() => {
-                      showToast("Schedule a new tournament or practice round.", "success", "SCHEDULE ROUND");
-                      switchScreen("scoring");
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      switchScreen("tournaments");
                     }}
-                    className="w-11 h-11 bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white rounded-full flex items-center justify-center shadow-md shadow-[#009A60]/25 transition-transform cursor-pointer shrink-0"
-                    title="Schedule New Round"
-                    aria-label="Schedule New Round"
+                    className="w-11 h-11 bg-[#c9f26b] hover:bg-[#d7f789] active:scale-95 text-[#0f3d2e] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
+                    title="Browse Tournaments to Join"
+                    aria-label="Browse Tournaments to Join"
                   >
-                    <Plus className="w-5 h-5 stroke-[2.4]" />
+                    <Plus className="w-5 h-5 stroke-[2.5]" />
                   </button>
                 </div>
               </div>
 
-              {/* Completed Rounds Scorecard Cards (Preserving Live Data & History) */}
+              {/* Completed Rounds Scorecard Cards (Clearly Separated from Upcoming) */}
               {recentRounds.length > 0 && (
-                <div className="space-y-3 mt-3">
+                <div className="mt-4">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-2 px-1">
+                    Recent Rounds
+                  </p>
+                  <div className="space-y-3">
                   {recentRounds.map((round: any) => (
                     <div
                       key={round.id}
-                      onClick={() => {
-                        showToast(`${round.clubName} • Net Score ${round.netScore}`, "success", "ROUND DETAILS");
-                      }}
-                      className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#1f6b4f] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
+                      onClick={() => switchScreen("my-rounds")}
+                      className="bg-[#fffdf7] rounded-2xl border border-[#0f3d2e]/10 hover:border-[#1f6b4f] p-3 flex items-center justify-between transition-all shadow-2xs cursor-pointer group"
                     >
-                      {/* Mint Date Badge */}
-                      <div className="w-13 h-13 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/15/70 flex flex-col items-center justify-center shrink-0">
+                      {/* Cream Date Badge */}
+                      <div className="w-13 h-13 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
                         <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
                           {round.month}
                         </span>
-                        <span className="text-[17px] font-bold text-[#1f6b4f] leading-none mt-1">
+                        <span className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-none mt-1">
                           {round.day}
                         </span>
                       </div>
@@ -1139,10 +1171,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           {round.clubName}
                         </h4>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[12px] text-slate-500 font-normal">
+                          <span className="text-[12px] text-[#0f3d2e]/60 font-normal">
                             {round.holes} Holes
                           </span>
-                          <span className="text-slate-300">•</span>
+                          <span className="text-[#0f3d2e]/25">•</span>
                           <span className="text-[11px] font-bold text-[#1f6b4f] tracking-wide">
                             {round.status}
                           </span>
@@ -1151,15 +1183,16 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
                       {/* Right Net Score Column */}
                       <div className="flex flex-col items-end shrink-0 pl-1">
-                        <span className="text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none">
+                        <span className="font-serif text-[22px] font-bold text-[#0f3d2e] tracking-tight leading-none">
                           {round.netScore}
                         </span>
-                        <span className="text-[8.5px] font-bold text-slate-400 tracking-wider uppercase mt-1 leading-none">
+                        <span className="text-[8.5px] font-bold text-[#0f3d2e]/45 tracking-wider uppercase mt-1 leading-none">
                           NET SCORE
                         </span>
                       </div>
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
             </div>

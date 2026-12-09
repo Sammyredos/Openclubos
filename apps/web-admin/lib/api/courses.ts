@@ -99,6 +99,8 @@ export async function getAdminCourses(params: {
   city?: string;
   type?: string;
   status?: string;
+  includeStats?: boolean;
+  signal?: AbortSignal;
 }): Promise<CourseResponse> {
   const token = getAuthToken();
   const searchParams = new URLSearchParams();
@@ -109,12 +111,15 @@ export async function getAdminCourses(params: {
   if (params.city) searchParams.append('city', params.city);
   if (params.type) searchParams.append('type', params.type);
   if (params.status) searchParams.append('status', params.status);
+  if (params.includeStats === false) searchParams.append('includeStats', 'false');
 
   const res = await fetch(`${API_BASE}/courses/admin?${searchParams.toString()}`, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : undefined),
     },
-    credentials: 'include', cache: 'no-store',
+    credentials: 'include',
+    cache: 'no-store',
+    signal: params.signal,
   });
 
   if (!res.ok) {

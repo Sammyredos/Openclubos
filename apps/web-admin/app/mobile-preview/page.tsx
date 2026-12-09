@@ -43,6 +43,7 @@ import {
   Building2,
   AlertTriangle,
   AlertCircle,
+  WifiOff,
   ZoomIn,
   Lock,
   Users,
@@ -156,6 +157,7 @@ import { ScoringScreen } from "./_components/ScoringScreen";
 
 import { AttestationScreen } from "./_components/screens/AttestationScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
+import { MyRoundsScreen } from "./_components/screens/MyRoundsScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
 import { TournamentFilterScreen } from "./_components/screens/TournamentFilterScreen";
 import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
@@ -173,22 +175,63 @@ import { SyncContactsScreen } from "./_components/screens/SyncContactsScreen";
 import { MyFriendsScreen } from "./_components/screens/MyFriendsScreen";
 import { ChatScreen } from "./_components/screens/ChatScreen";
 import { NotificationsScreen } from "./_components/screens/NotificationsScreen";
+import { SystemStateScreen } from "./_components/screens/SystemStateScreen";
 import { HandicapTrackerScreen } from "./_components/screens/HandicapTrackerScreen";
 
 export type { DummyKeyboardConfig } from "./_lib/types";
+
+function isJwtUnexpired(token: string | null): boolean {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(base64));
+    if (typeof json?.exp === "number") {
+      return json.exp * 1000 > Date.now() + 5_000;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function purgeExpiredMobileTokens(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const keys = ["openclub_access_token", "openclub_mobile_token"] as const;
+    let validToken: string | null = null;
+    for (const k of keys) {
+      const val = localStorage.getItem(k);
+      if (val) {
+        if (isJwtUnexpired(val)) {
+          if (!validToken) validToken = val;
+        } else {
+          localStorage.removeItem(k);
+        }
+      }
+    }
+    return validToken;
+  } catch {
+    return null;
+  }
+}
 
 export default function MobilePreviewPage() {
   const searchParams = useSearchParams();
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "attestation", "hub", "leaderboard", "handicap-tracker",
+    "splash", "landing", "scoring", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
-    "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat"
+    "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
+    "offline", "not-found", "error-state", "session-expired", "maintenance", "update-required"
   ], []);
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => {
+    // Purge expired JWTs synchronously before any mount effects fire private polls
+    const validToken = purgeExpiredMobileTokens();
     if (urlScreen && validScreens.includes(urlScreen)) {
       return urlScreen;
     }
@@ -199,9 +242,8 @@ export default function MobilePreviewPage() {
         if (s && validScreens.includes(s)) {
           return s;
         }
-        const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
         const saved = localStorage.getItem("openclub_authenticated_player");
-        if (token || saved) return "hub";
+        if (validToken || saved) return "hub";
         return "splash";
       } catch { }
     }
@@ -1424,7 +1466,16 @@ export default function MobilePreviewPage() {
                 credentials: "include",
                 headers: { Authorization: `Bearer ${token}` },
               })
-                .then((r) => (r.ok ? r.json() : null))
+                .then((r) => {
+                  if (r.status === 401 && typeof window !== "undefined") {
+                    try {
+                      localStorage.removeItem("openclub_access_token");
+                      localStorage.removeItem("openclub_mobile_token");
+                    } catch { }
+                    return null;
+                  }
+                  return r.ok ? r.json() : null;
+                })
                 .then((me) => {
                   if (!me || typeof me !== "object") return;
                   setAuthenticatedPlayer((prev) => {
@@ -1912,15 +1963,30 @@ export default function MobilePreviewPage() {
     }).catch(() => null);
   }, [authenticatedPlayer, unreadCountsBySender]);
 
+  const [isNetworkOffline, setIsNetworkOffline] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncOnline = () => setIsNetworkOffline(!navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
+
   // Fetch online presence authoritatively from backend database/API on mount and interval
   useEffect(() => {
     let isMounted = true;
     const fetchOnlinePresence = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
-        const headers: Record<string, string> = {};
-        if (token) headers["Authorization"] = `Bearer ${token}`;
+        if (!token) return;
+        const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
 
         const res = await fetch(`${backendBase}/friends/online`, { headers }).catch(() => null);
@@ -1947,11 +2013,12 @@ export default function MobilePreviewPage() {
   useEffect(() => {
     let isMounted = true;
     const fetchUnreadMessages = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
-        const headers: Record<string, string> = {};
-        if (token) headers["Authorization"] = `Bearer ${token}`;
+        if (!token) return;
+        const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
 
         const res = await fetch(`${backendBase}/friends/messages/unread`, { headers }).catch(() => null);
@@ -2415,7 +2482,12 @@ export default function MobilePreviewPage() {
 
   // --- Real-Time Socket Connection for Friend Activity & Notifications ---
   useEffect(() => {
-    const userId = authenticatedPlayer?.id || authenticatedPlayer?.email || "player-user";
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        : null;
+    if (!token || !authenticatedPlayer?.id) return;
+    const userId = authenticatedPlayer.id;
 
     const getSocketUrl = () => {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
@@ -4797,9 +4869,12 @@ export default function MobilePreviewPage() {
       if (!currentUserId) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const headers: Record<string, string> = { "x-user-id": currentUserId };
         const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
-        if (token) headers["Authorization"] = `Bearer ${token}`;
+        if (!token) return;
+        const headers: Record<string, string> = {
+          "x-user-id": currentUserId,
+          Authorization: `Bearer ${token}`,
+        };
 
         // 1. Fetch accepted friends from DB — merge with local storage cached friends
         // so freshly connected mutual QR friends are preserved even during asynchronous DB sync
@@ -5056,8 +5131,14 @@ export default function MobilePreviewPage() {
           typeof window !== "undefined"
             ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
             : null;
-        const notifHeaders: Record<string, string> = { "x-user-id": currentUserId };
-        if (token) notifHeaders["Authorization"] = `Bearer ${token}`;
+        if (!token) {
+          if (isMounted) setMobileNotifications([]);
+          return;
+        }
+        const notifHeaders: Record<string, string> = {
+          "x-user-id": currentUserId,
+          Authorization: `Bearer ${token}`,
+        };
         const res = await fetch(`${backendBase}/notifications`, {
           headers: notifHeaders,
         }).catch(() => null);
@@ -6466,7 +6547,7 @@ export default function MobilePreviewPage() {
       typeof window !== "undefined"
         ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
         : null;
-    if (!authenticatedPlayer?.id && !token) {
+    if (!token) {
       setRegisteredTournamentIds([]);
       setMyRegistrationsMap({});
       return;
@@ -8981,6 +9062,7 @@ export default function MobilePreviewPage() {
         {/* 2. ATTESTATION SCREEN */}
         {targetScreen === "attestation" && <AttestationScreen ctx={screenCtx} />}
         {targetScreen === "hub" && <HubScreen ctx={screenCtx} />}
+        {targetScreen === "my-rounds" && <MyRoundsScreen ctx={screenCtx} />}
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}
@@ -8999,6 +9081,31 @@ export default function MobilePreviewPage() {
         {targetScreen === "chat" && <ChatScreen ctx={screenCtx} />}
         {targetScreen === "notifications" && <NotificationsScreen ctx={screenCtx} />}
         {targetScreen === "handicap-tracker" && <HandicapTrackerScreen ctx={screenCtx} />}
+        {(targetScreen === "offline" ||
+          targetScreen === "not-found" ||
+          targetScreen === "error-state" ||
+          targetScreen === "session-expired" ||
+          targetScreen === "maintenance" ||
+          targetScreen === "update-required") && (
+          <SystemStateScreen
+            variant={targetScreen}
+            switchScreen={switchScreen}
+            showToast={showToast}
+          />
+        )}
+        {isNetworkOffline && targetScreen !== "offline" && (
+          <button
+            type="button"
+            onClick={() => switchScreen("offline")}
+            className="absolute top-2 left-3 right-3 z-50 rounded-full bg-[#0f3d2e] text-[#f5f1e6] px-3.5 py-2 text-[11.5px] font-semibold shadow-lg flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <span className="w-2 h-2 rounded-full bg-[#c9f26b] shrink-0" />
+              <span className="truncate">You&apos;re offline · Scores saved locally</span>
+            </span>
+            <span className="text-[#c9f26b] font-bold shrink-0">Details</span>
+          </button>
+        )}
       </div>
     );
   };
@@ -9089,6 +9196,7 @@ export default function MobilePreviewPage() {
                 <option value="scoring">Scoring</option>
                 <option value="attestation">Attestation</option>
                 <option value="hub">Home</option>
+                <option value="my-rounds">My Rounds</option>
                 <option value="tournaments">Tournaments</option>
                 <option value="tournament-filter">Tournament Filter</option>
                 <option value="tournament-details">Tournament Details</option>
@@ -11331,8 +11439,7 @@ export default function MobilePreviewPage() {
                   </div>
 
                   {/* Sheet Body: Scrollable Content */}
-                  <div className="overflow-y-auto max-h-[440px] scrollbar-hide space-y-4 py-2 text-xs">
-                    {/* Connected Database User Banner */}
+                  <div className="flex-1 overflow-y-auto py-3.5 space-y-4 scrollbar-hide">
                     <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 h-9 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] font-bold text-xs shrink-0">
@@ -11734,6 +11841,7 @@ export default function MobilePreviewPage() {
 
           <Link
             href="/super-admin/dashboard"
+            prefetch={false}
             className="no-underline px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#0D1522] border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 hover:bg-slate-800/80 transition-all flex items-center gap-1.5 shadow-xs ml-1"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -11745,7 +11853,7 @@ export default function MobilePreviewPage() {
       {/* Main Workspace: Left Control Sidebar + Device Stage + Code Inspector */}
       <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
         {/* Left Studio Sidebar: Vertically Arranged Navigation & Controls */}
-        <aside className="w-72 border-r border-slate-800/80 bg-[#090E17]/95 flex flex-col shrink-0 overflow-y-auto z-20 select-none">
+        <aside className="hidden lg:flex w-72 border-r border-slate-800/80 bg-[#090E17]/95 flex-col shrink-0 overflow-y-auto z-20 select-none">
           {/* Dynamic 3 Approaches Simulation Switcher */}
           {/* Splash Re-run Action */}
           <div className="p-3 border-b border-slate-800/70 bg-[#0C121D]/80">
@@ -11769,7 +11877,7 @@ export default function MobilePreviewPage() {
                 Screens
               </span>
               <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                21 Views
+                28 Views
               </span>
             </div>
 
@@ -11785,6 +11893,7 @@ export default function MobilePreviewPage() {
                 { id: "scoring", label: "Scoring", icon: Flag },
                 { id: "attestation", label: "Attestation", icon: UserCheck },
                 { id: "hub", label: "Home", icon: Home },
+                { id: "my-rounds", label: "My Rounds", icon: CalendarCheck },
                 { id: "tournaments", label: "Tournaments", icon: Trophy },
                 { id: "tournament-filter", label: "Tournament Filter", icon: SlidersHorizontal },
                 { id: "tournament-details", label: "Tournament Details", icon: Trophy },
@@ -11796,6 +11905,12 @@ export default function MobilePreviewPage() {
                 { id: "leaderboard", label: "Leaderboard", icon: Award },
                 { id: "handicap-tracker-empty", label: "Handicap Tracker (Empty)", icon: Activity, screenId: "handicap-tracker", mode: "empty" as const },
                 { id: "handicap-tracker-active", label: "Handicap Tracker (20 Rounds)", icon: Activity, screenId: "handicap-tracker", mode: "populated" as const },
+                { id: "offline", label: "Offline / No Network", icon: WifiOff },
+                { id: "not-found", label: "404 · Not Found", icon: Compass },
+                { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
+                { id: "session-expired", label: "Session Expired", icon: Lock },
+                { id: "maintenance", label: "Maintenance (503)", icon: ShieldAlert },
+                { id: "update-required", label: "App Update Required", icon: Download },
               ].map((item) => {
                 const Icon = item.icon;
                 const targetId = ("screenId" in item && item.screenId ? item.screenId : item.id) as ScreenId;

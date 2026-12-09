@@ -163,6 +163,7 @@ import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
+import { SmartImage } from "@/components/ui/smart-image";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
 
@@ -397,13 +398,12 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 {/* 2. HERO PHOTO BANNER WITH INSET DATE BADGE */}
                 <div className="px-5 mt-5">
                   <div className="relative h-56 rounded-[28px] overflow-hidden bg-[#0f3d2e]">
-                    <img
+                    <SmartImage
                       src={resolveTournamentBanner(activeTournament.bannerUrl, 0)}
                       alt={activeTournament.name}
-                      onError={(e) => {
-                        e.currentTarget.src = "/images/tournaments/course_banner_01.jpg";
-                      }}
-                      className="absolute inset-0 w-full h-full object-cover"
+                      shimmerTheme="dark"
+                      containerClassName="absolute inset-0"
+                      className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/60 to-transparent pointer-events-none" />
 
@@ -662,22 +662,18 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <div className="relative shrink-0">
-                                  {player.avatar || player.profilePhoto ? (
-                                    <img
+                                  <div className="w-11 h-11 rounded-full bg-[#0f3d2e] text-white font-bold text-sm flex items-center justify-center uppercase select-none overflow-hidden border border-slate-200">
+                                    <SmartImage
                                       src={player.avatar || player.profilePhoto}
                                       alt={player.name}
-                                      className="w-11 h-11 rounded-full object-cover border border-slate-200"
-                                      onError={(e) => {
-                                        (e.currentTarget as HTMLElement).style.display = "none";
-                                        const fb = e.currentTarget.parentElement?.querySelector(".avatar-initials-fallback") as HTMLElement;
-                                        if (fb) fb.style.display = "flex";
-                                      }}
+                                      shimmerTheme="editorial"
+                                      className="w-full h-full object-cover"
+                                      fallback={
+                                        <span className="w-full h-full flex items-center justify-center bg-[#0f3d2e] text-white font-bold text-sm uppercase">
+                                          {player.initials || getTwoInitials(player.name)}
+                                        </span>
+                                      }
                                     />
-                                  ) : null}
-                                  <div
-                                    className={`w-11 h-11 rounded-full bg-[#0f3d2e] text-white font-bold text-sm items-center justify-center avatar-initials-fallback uppercase select-none ${player.avatar || player.profilePhoto ? "hidden" : "flex"}`}
-                                  >
-                                    {player.initials || getTwoInitials(player.name)}
                                   </div>
                                   {/* Status check badge from friend request screen */}
                                   <div className="w-4 h-4 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center text-white absolute -bottom-0.5 -right-0.5 shadow-xs">

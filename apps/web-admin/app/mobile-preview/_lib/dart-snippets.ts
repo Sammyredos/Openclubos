@@ -1255,4 +1255,39 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
   }
 }`,
     },
+    offline: {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "Offline / No Network recovery screen with automatic local score persistence reassurance and Retry Connection CTA.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.offline)`,
+    },
+    "not-found": {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "404 Not Found editorial screen for missing tournament or invite links.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.notFound)`,
+    },
+    "error-state": {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "Unexpected Error recovery screen with Try Again and Back to Home actions.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.error)`,
+    },
+    "session-expired": {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "Session Expired prompt directing the golfer cleanly back to Sign In.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.sessionExpired)`,
+    },
+    maintenance: {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "Scheduled Clubhouse Maintenance (503) screen with status check CTA.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.maintenance)`,
+    },
+    "update-required": {
+      path: "apps/mobile-app/lib/screens/system_state_screen.dart",
+      summary: "Force Update / App Version Outdated screen prompting App Store / Play Store update.",
+      snippet: `// SystemStateScreen(variant: SystemStateVariant.updateRequired)`,
+    },
+    "my-rounds": {
+      path: "apps/mobile-app/lib/screens/my_rounds_screen.dart",
+      summary: "Editorial My Rounds schedule screen with Upcoming & Completed tabs, featured Next Up hero card (tee time, starting hole, division, Live Scoring / Tee Sheet CTA), remaining scheduled rounds, and completed scorecard history.",
+      snippet: `// MyRoundsScreen — Upcoming & Completed tournament rounds`,
+    },
 };

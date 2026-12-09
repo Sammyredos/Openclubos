@@ -32,34 +32,43 @@ function saveCheckpoint(lastStoppedQuery = null) {
   fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify(checkpoint, null, 2), 'utf8');
 }
 
-// High-yield African golf clubs & destinations (Nigeria prioritized first; script automatically resumes from last checkpoint)
+const IS_DRY_RUN = process.argv.includes('--dry-run');
+
+// High-yield African golf clubs & destinations:
+// STRICTLY NIGERIA FIRST, then the rest of Africa as a whole.
+// Targets marked `broad: true` are city/country discovery queries; specific club targets are skipped with 0 API calls if already in DB.
 const SEARCH_TARGETS = [
-  // --- Nigeria Priority Targets (fetched first) ---
-  { query: 'nigeria', country: 'NG' },
-  { query: 'lagos', country: 'NG' },
+  // --- 1. NIGERIA PRIORITY TARGETS (ALWAYS RUN FIRST) ---
+  { query: 'nigeria', country: 'NG', broad: true },
+  { query: 'lagos', country: 'NG', broad: true },
+  { query: 'abuja', country: 'NG', broad: true },
+  { query: 'port harcourt', country: 'NG', broad: true },
   { query: 'ikoyi', country: 'NG' },
   { query: 'ikeja golf', country: 'NG' },
-  { query: 'abuja', country: 'NG' },
+  { query: 'lakowe', country: 'NG' },
+  { query: 'ibb golf', country: 'NG' },
+  { query: 'ibadan', country: 'NG' },
+  { query: 'ibom golf', country: 'NG' },
+  { query: 'abeokuta', country: 'NG' },
+  { query: 'arsenal golf', country: 'NG' },
+  { query: 'bonny island', country: 'NG' },
+  { query: 'calabar', country: 'NG' },
+  { query: 'kaduna', country: 'NG' },
   { query: 'tyb', country: 'NG' },
   { query: 'dolphin golf', country: 'NG' },
-  { query: 'ibom golf', country: 'NG' },
   { query: 'uyo', country: 'NG' },
-  { query: 'kaduna', country: 'NG' },
   { query: 'kano', country: 'NG' },
   { query: 'enugu', country: 'NG' },
   { query: 'benin club', country: 'NG' },
-  { query: 'calabar', country: 'NG' },
   { query: 'jos', country: 'NG' },
   { query: 'rayfield', country: 'NG' },
   { query: 'lamingo', country: 'NG' },
   { query: 'ilorin', country: 'NG' },
-  { query: 'abeokuta', country: 'NG' },
   { query: 'sagamu', country: 'NG' },
   { query: 'warri', country: 'NG' },
   { query: 'sapele', country: 'NG' },
   { query: 'asaba', country: 'NG' },
   { query: 'owerri', country: 'NG' },
-  { query: 'arsenal golf', country: 'NG' },
   { query: 'smokin hills', country: 'NG' },
   { query: 'miccom', country: 'NG' },
   { query: 'air assault', country: 'NG' },
@@ -69,10 +78,9 @@ const SEARCH_TARGETS = [
   { query: 'sokoto', country: 'NG' },
   { query: 'akure', country: 'NG' },
   { query: 'ekiti', country: 'NG' },
-  { query: 'bonny island', country: 'NG' },
   { query: 'eleme', country: 'NG' },
   { query: 'escravos', country: 'NG' },
-  // --- Previously completed & remaining African targets ---
+  // --- 2. REST OF AFRICA AS A WHOLE ---
   { query: 'fancourt', country: 'ZA' },
   { query: 'leopard creek', country: 'ZA' },
   { query: 'pearl valley', country: 'ZA' },
@@ -85,15 +93,10 @@ const SEARCH_TARGETS = [
   { query: 'muthaiga', country: 'KE' },
   { query: 'vipingo', country: 'KE' },
   { query: 'achimota', country: 'GH' },
-  { query: 'marrakech', country: 'MA' },
+  { query: 'marrakech', country: 'MA', broad: true },
   { query: 'mazagan', country: 'MA' },
   { query: 'heritage bel ombre', country: 'MU' },
   { query: 'katameya', country: 'EG' },
-  { query: 'ibadan', country: 'NG' },
-  { query: 'ibb golf', country: 'NG' },
-  { query: 'lakowe', country: 'NG' },
-  { query: 'port harcourt', country: 'NG' },
-  // --- Resume starts here ---
   { query: 'royal harare', country: 'ZW' },
   { query: 'lusaka golf', country: 'ZM' },
   { query: 'windhoek', country: 'NA' },
@@ -331,17 +334,64 @@ const existingEnriched = await prisma.course.findMany({
 });
 const existingNamesLower = new Set(existingEnriched.map((c) => c.name.toLowerCase().trim()));
 const existingClubKeys = new Set(
-  existingEnriched.map((c) => normalizeClubKey(c.name)).filter((k) => k.length >= 4),
+  existingEnriched.map((c) => normalizeClubKey(c.name)).filter((k) => k.length >= 3),
 );
+
+// Helper: check BEFORE making any API call whether a specific club target is already in PostgreSQL
+function isTargetAlreadyInDb(target) {
+  if (target.broad) return false;
+  const qLower = target.query.toLowerCase().trim();
+  const qKey = normalizeClubKey(target.query);
+  if (existingNamesLower.has(qLower)) return true;
+  if (qKey.length >= 3 && existingClubKeys.has(qKey)) return true;
+  for (const existing of existingEnriched) {
+    const eName = existing.name.toLowerCase();
+    const eKey = normalizeClubKey(existing.name);
+    if (target.country && existing.country && existing.country.toUpperCase() !== target.country.toUpperCase()) {
+      continue;
+    }
+    if (qKey.length >= 4 && (eName.includes(qKey) || eKey.includes(qKey))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Always order Nigeria targets first, then the rest of Africa as a whole
+const orderedTargets = [
+  ...SEARCH_TARGETS.filter((t) => t.country === 'NG'),
+  ...SEARCH_TARGETS.filter((t) => t.country !== 'NG'),
+];
+
+const skippedAlreadyInDb = [];
+const remainingTargets = [];
+for (const target of orderedTargets) {
+  if (isTargetAlreadyInDb(target)) {
+    skippedAlreadyInDb.push(target.query);
+    completedSet.add(target.query.toLowerCase());
+    continue;
+  }
+  if (completedSet.has(target.query.toLowerCase())) continue;
+  remainingTargets.push(target);
+}
+
+const remainingNgCount = remainingTargets.filter((t) => t.country === 'NG').length;
+const remainingAfricaCount = remainingTargets.length - remainingNgCount;
 console.log(`Already have ${existingEnriched.length} verified courses in DB (${existingClubKeys.size} unique club keys).`);
+console.log(`DB-first pre-check skipped ${skippedAlreadyInDb.length} targets already in DB (0 API calls used).`);
+console.log(`Queued for API: ${remainingTargets.length} missing targets (${remainingNgCount} Nigeria first, ${remainingAfricaCount} rest of Africa). Resuming from: "${remainingTargets[0]?.query ?? 'DONE'}"`);
+
+if (IS_DRY_RUN) {
+  console.log('\n[DRY RUN] No API calls made. Next queued targets:');
+  remainingTargets.slice(0, 20).forEach((t, i) => console.log(`  ${i + 1}. [${t.country}] ${t.query}`));
+  await prisma.$disconnect();
+  process.exit(0);
+}
 
 let apiCalls = 0;
 let newlyCreated = [];
 let hitRateLimit = false;
 const fetchedApiIds = new Set();
-
-const remainingTargets = SEARCH_TARGETS.filter((t) => !completedSet.has(t.query.toLowerCase()));
-console.log(`Checkpoint: ${completedSet.size} queries already completed, ${remainingTargets.length} remaining. Resuming from: "${remainingTargets[0]?.query ?? 'DONE'}"`);
 
 for (const target of remainingTargets) {
   if (hitRateLimit) break;

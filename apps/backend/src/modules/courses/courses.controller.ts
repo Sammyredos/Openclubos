@@ -65,6 +65,7 @@ export class CoursesController {
     @Query('country') country?: string,
     @Query('status') status?: string,
     @Query('type') type?: string,
+    @Query('includeStats') includeStats?: string,
   ) {
     return this.coursesService.findAllAdmin({
       skip: skip ? parseInt(skip) : undefined,
@@ -73,6 +74,7 @@ export class CoursesController {
       country,
       status,
       type,
+      includeStats: includeStats !== 'false',
     });
   }
 
