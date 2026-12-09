@@ -766,7 +766,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
                     switchScreen("tournament-details");
                   }
                 }}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
                 aria-label="Go back"
               >
                 <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
@@ -1371,7 +1371,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => switchScreen("tournament-details")}
-                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
                 aria-label="Close checkout"
               >
                 <X className="w-4 h-4 stroke-[2.2]" />

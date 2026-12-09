@@ -342,7 +342,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => switchScreen(tournamentReturnScreen || "hub")}
-                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
+                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   aria-label="Go back"
                 >
                   <ArrowLeft className="w-4 h-4 text-[#0f3d2e] stroke-[2.2]" />
@@ -362,7 +362,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       "TOURNAMENT SAVED"
                     );
                   }}
-                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 hover:bg-white active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
+                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   title="Bookmark tournament"
                 >
                   <SolidBookmark

@@ -175,7 +175,7 @@ export function AttestationScreen({ ctx }: { ctx: any }) {
             <div className="px-5 pt-1 pb-3 flex items-center justify-between border-b border-emerald-950/40">
               <button
                 onClick={() => switchScreen("scoring")}
-                className="h-8 w-8 rounded-full bg-slate-900/60 flex items-center justify-center text-slate-300 hover:text-white"
+                className="h-8 w-8 rounded-full bg-slate-900/60 border border-white/20 flex items-center justify-center text-slate-300 hover:text-white hover:border-white/35 transition-colors"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
