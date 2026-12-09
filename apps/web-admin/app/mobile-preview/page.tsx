@@ -11818,7 +11818,7 @@ export default function MobilePreviewPage() {
                 Screens
               </span>
               <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                28 Views
+                27 Views
               </span>
             </div>
 
@@ -11844,8 +11844,7 @@ export default function MobilePreviewPage() {
                 { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
                 { id: "notifications", label: "Notifications", icon: Bell },
                 { id: "leaderboard", label: "Leaderboard", icon: Award },
-                { id: "handicap-tracker-empty", label: "Handicap Tracker (Empty)", icon: Activity, screenId: "handicap-tracker", mode: "empty" as const },
-                { id: "handicap-tracker-active", label: "Handicap Tracker (20 Rounds)", icon: Activity, screenId: "handicap-tracker", mode: "populated" as const },
+                { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
                 { id: "offline", label: "Offline / No Network", icon: WifiOff },
                 { id: "not-found", label: "404 · Not Found", icon: Compass },
                 { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
@@ -11854,21 +11853,13 @@ export default function MobilePreviewPage() {
                 { id: "update-required", label: "App Update Required", icon: Download },
               ].map((item) => {
                 const Icon = item.icon;
-                const targetId = ("screenId" in item && item.screenId ? item.screenId : item.id) as ScreenId;
-                const isActive =
-                  "mode" in item && item.mode
-                    ? activeScreen === "handicap-tracker" && hcpTrackerStateMode === item.mode
-                    : activeScreen === item.id;
+                const targetId = item.id as ScreenId;
+                const isActive = activeScreen === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      if ("mode" in item && item.mode) {
-                        setHcpTrackerStateMode(item.mode);
-                      }
-                      switchScreen(targetId);
-                    }}
+                    onClick={() => switchScreen(targetId)}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
                       ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
                       : "text-slate-300 hover:text-white hover:bg-slate-800/60"
