@@ -223,7 +223,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
 
                 {/* Title: "Verify email" */}
                 <h1
-                  className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2"
+                  className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight mb-2"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   Verify email
@@ -284,7 +284,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-white border border-[#0f3d2e]/12 focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
+                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-semibold bg-white border border-[#0f3d2e]/12 focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
                     />
                   ))}
                 </div>
@@ -294,7 +294,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                   type="button"
                   onClick={handleVerifySubmit}
                   disabled={otpDigits.some((d: any) => !d) || isVerifying}
-                  className={`w-full h-12.5 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d: any) => !d) && !isVerifying
+                  className={`w-full h-12.5 rounded-full text-[15px] font-medium transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d: any) => !d) && !isVerifying
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
                     : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}

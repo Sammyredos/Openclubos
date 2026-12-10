@@ -314,7 +314,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
               {regStep === 1 && (
                 <div className="space-y-3.5">
                   <div>
-                    <h1 className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
+                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
                       Create Player Account
                     </h1>
                     <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
@@ -362,7 +362,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* First Name */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">First Name</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">First Name</label>
                     <input
                       type="text"
                       value={regFirstName}
@@ -377,13 +377,13 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setRegFirstName(e.target.value)}
                       placeholder="Alex"
-                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
                     />
                   </div>
 
                   {/* Last Name */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Last Name</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Last Name</label>
                     <input
                       type="text"
                       value={regLastName}
@@ -398,14 +398,14 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setRegLastName(e.target.value)}
                       placeholder="Wright"
-                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
                     />
                   </div>
 
                   {/* Email Address */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[13px] font-medium text-[#0f3d2e]/80 block">Email Address</label>
+                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block">Email Address</label>
                       {isCheckingEmail && (
                         <span className="text-xs text-[#1f6b4f] flex items-center gap-1 font-medium">
                           <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
@@ -436,7 +436,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         placeholder="player@domain.com"
-                        className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regEmailError
+                        className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all ${regEmailError
                           ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                           : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
                           }`}
@@ -457,7 +457,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Password */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Password</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Password</label>
                     <div className="relative">
                       <input
                         type={regShowPassword ? "text" : "password"}
@@ -478,7 +478,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
                       />
                       <button
                         type="button"
@@ -522,7 +522,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Confirm Password</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Confirm Password</label>
                     <div className="relative">
                       <input
                         type={regShowConfirm ? "text" : "password"}
@@ -543,7 +543,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegConfirmPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all"
                       />
                       {regConfirmPassword && regConfirmPassword === regPassword ? (
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1f6b4f]">
@@ -623,7 +623,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
               {regStep === 2 && (
                 <div className="space-y-3.5">
                   <div>
-                    <h1 className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
+                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
                       Your Golf Profile
                     </h1>
                     <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
@@ -633,7 +633,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Player Classification */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Player Classification</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Player Classification</label>
                     <div className="relative">
                       <input
                         type="text"
@@ -649,7 +649,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }
                         onClick={() => setShowClassificationModal(true)}
                         placeholder="Select player classification..."
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
                       />
                       <button
                         type="button"
@@ -668,7 +668,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {(regClassification === "BEGINNER" || regClassification === "AMATEUR") && (
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[13px] font-medium text-[#0f3d2e]/80">
+                        <label className="text-[13px] font-normal text-[#0f3d2e]/75">
                           Official Handicap Index
                         </label>
                         {regClassification === "BEGINNER" && (
@@ -756,7 +756,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Home Golf Club */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Home Golf Club</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Home Golf Club</label>
                     <div className="relative">
                       <MapPin className="h-4 w-4 text-[#5B6B7F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
@@ -768,7 +768,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setShowClubModal(true);
                         }}
                         placeholder="Select or search home golf club..."
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
                       />
                       <button
                         type="button"
@@ -788,7 +788,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Gender Segmented Control */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Gender</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Gender</label>
                     <div className="h-12 bg-white border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-2 gap-1">
                       <button
                         type="button"
@@ -817,7 +817,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
 
                   {/* Date of Birth */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">Date of Birth</label>
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">Date of Birth</label>
                     <div className="relative">
                       <input
                         type="text"
@@ -832,7 +832,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           setShowDobCalendar(true);
                         }}
                         placeholder="MM / DD / YYYY"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all cursor-pointer select-none"
                       />
                       <button
                         type="button"
@@ -883,7 +883,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
               {regStep === 3 && (
                 <div className="space-y-3.5">
                   <div>
-                    <h1 className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
+                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight mb-2 leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
                       Player Contact & Avatar
                     </h1>
                     <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed font-medium">
@@ -955,7 +955,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {/* Mobile Phone Number */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[13px] font-medium text-[#0f3d2e]/80 block">
+                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block">
                         Mobile Phone Number
                       </label>
                       {isCheckingPhone && (
@@ -1014,7 +1014,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                         }}
                         placeholder={regCountry === "NG" ? "803 555 0192" : "Phone number"}
-                        className={`flex-1 h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regPhoneError
+                        className={`flex-1 h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-normal focus:outline-hidden transition-all ${regPhoneError
                           ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                           : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
                           }`}
@@ -1034,7 +1034,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                   {/* State & City / LGA */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
+                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
                         State
                       </label>
                       <button
@@ -1050,7 +1050,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                       </button>
                     </div>
                     <div>
-                      <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
+                      <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
                         City / LGA
                       </label>
                       <button
@@ -1166,7 +1166,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
               {regStep === 4 && (
                 <div className="space-y-4">
                   <div>
-                    <h1 className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
+                    <h1 className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
                       Review your details
                     </h1>
                     <p className="text-[12.5px] text-[#5B6B7F] mt-1 leading-relaxed font-normal">

@@ -205,7 +205,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               {/* Title & Subtitle */}
               <div className="text-center space-y-1.5 pb-1">
                 <h2
-                  className="font-serif text-[24px] font-bold tracking-tight text-[#0f3d2e] leading-tight"
+                  className="font-serif text-[24px] font-semibold tracking-tight text-[#0f3d2e] leading-tight"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   Welcome Back
@@ -243,7 +243,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span className="text-[14px] font-medium text-[#374151] group-hover:text-[#0f3d2e]">
+                <span className="text-[14px] font-normal text-[#374151] group-hover:text-[#0f3d2e]">
                   Continue with Google
                 </span>
               </button>
@@ -251,7 +251,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               {/* 3. Divider: "OR EMAIL LOGIN" */}
               <div className="flex items-center gap-3 my-2 px-1">
                 <div className="flex-1 h-px bg-slate-200/80" />
-                <span className="text-[10.5px] font-bold tracking-[0.14em] text-[#8CA0BA] uppercase">
+                <span className="text-[10.5px] font-medium tracking-[0.14em] text-[#8CA0BA] uppercase">
                   OR EMAIL LOGIN
                 </span>
                 <div className="flex-1 h-px bg-slate-200/80" />
@@ -261,7 +261,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               <div className="space-y-4 pt-0.5">
                 {/* Email Address */}
                 <div>
-                  <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5 text-left">
+                  <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5 text-left">
                     Email Address
                   </label>
                   <div className="relative flex items-center">
@@ -286,7 +286,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                         if (loginError) setLoginError(null);
                       }}
                       placeholder="player@golfclub.com"
-                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
+                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
                         }`}
                     />
                   </div>
@@ -295,7 +295,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 {/* Password */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80">
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75">
                       Password
                     </label>
                     <button
@@ -327,7 +327,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
+                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
                         }`}
                     />
                     <button
@@ -353,7 +353,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                   type="button"
                   disabled={!loginEmail.trim() || !loginPassword.trim() || isLoggingIn || isCurrentMobileEmailLocked}
                   onClick={() => handleLoginSubmit(loginEmail)}
-                  className={`w-full h-12 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
+                  className={`w-full h-12 rounded-full text-[15px] font-medium transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
                     : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}

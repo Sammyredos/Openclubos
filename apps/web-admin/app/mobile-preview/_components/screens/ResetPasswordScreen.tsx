@@ -207,7 +207,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                 {/* Title & Subtitle (Centralized) */}
                 <div className="text-center space-y-2 mb-6">
                   <h1
-                    className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
+                    className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
                     Set New Password
@@ -221,7 +221,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                 <div className="space-y-4 pt-1">
                   {/* Field 1: Password */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
                       Password
                     </label>
                     <div className="relative">
@@ -239,7 +239,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setNewResetPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                       <button
                         type="button"
@@ -283,7 +283,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
 
                   {/* Field 2: Confirm Password */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
                       Confirm Password
                     </label>
                     <div className="relative">
@@ -301,7 +301,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setConfirmResetPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                       {confirmResetPassword && confirmResetPassword === newResetPassword && calcPasswordStrength(confirmResetPassword) === 4 ? (
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1f6b4f]">

@@ -209,7 +209,7 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
 
                 {/* Title */}
                 <h1
-                  className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2"
+                  className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight mb-2"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   Check Your Inbox
@@ -228,7 +228,7 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                     showToast("Reset link confirmed: Opening Set New Password screen...", "success", "PASSWORD RESET");
                     switchScreen("reset-password");
                   }}
-                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-medium text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
                 >
                   <Send className="w-4 h-4 text-white -rotate-12 stroke-[2.5]" />
                   <span>Open Email App</span>
@@ -238,14 +238,14 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                 <div className="text-center text-[12.5px] text-[#64748B] font-medium">
                   Didn&apos;t receive the email?{" "}
                   {checkInboxCountdown > 0 ? (
-                    <span className="font-bold text-[#1f6b4f] tracking-wider text-[11.5px]">
+                    <span className="font-medium text-[#1f6b4f] tracking-wider text-[11.5px]">
                       RESEND IN {checkInboxCountdown}s
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => handleResendFromInbox()}
-                      className="font-bold text-[#1f6b4f] hover:underline tracking-wider text-[11.5px] cursor-pointer inline-block"
+                      className="font-medium text-[#1f6b4f] hover:underline tracking-wider text-[11.5px] cursor-pointer inline-block"
                     >
                       RESEND NOW
                     </button>

@@ -201,7 +201,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                 {/* Title & Explanatory Subtitle */}
                 <div className="text-center space-y-2 mb-7">
                   <h1
-                    className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
+                    className="font-serif text-[24px] font-semibold text-[#0f3d2e] tracking-tight leading-tight"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
                     Forgot Password?
@@ -215,7 +215,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                 <div className="w-full space-y-4 text-left">
                   {/* Field: EMAIL ADDRESS */}
                   <div>
-                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
+                    <label className="text-[13px] font-normal text-[#0f3d2e]/75 block mb-1.5">
                       Email Address
                     </label>
                     <div className="relative flex items-center">
@@ -236,7 +236,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setForgotEmail(e.target.value)}
                         placeholder="player@golfclub.com"
-                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-normal text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                     </div>
                   </div>
@@ -247,7 +247,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                       type="button"
                       disabled={!forgotEmail.trim() || isSubmittingForgot}
                       onClick={() => handleForgotSubmit()}
-                      className={`w-full h-12 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
+                      className={`w-full h-12 rounded-full text-[15px] font-medium transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
                         ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
                         : "bg-[#0f3d2e]/40 text-white/75 cursor-not-allowed shadow-none"
                         }`}
