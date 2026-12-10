@@ -366,6 +366,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
               (t as any).divisionTeeMap && typeof (t as any).divisionTeeMap === "object"
                 ? ((t as any).divisionTeeMap as Record<string, string>)
                 : {},
+            strictProOnly: Boolean((t as any).strictProOnly),
             allowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
             allowGuests: t.allowGuests ?? false,
             allowExternalPlayers: t.allowExternalPlayers ?? false,
@@ -709,6 +710,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
         ...(f.divisionTeeMap && Object.keys(f.divisionTeeMap).length > 0
           ? { divisionTeeMap: f.divisionTeeMap }
           : {}),
+        strictProOnly: Boolean(f.strictProOnly),
         requiresPayment: Boolean(f.entryFee && Number(f.entryFee) > 0),
         entryFee: f.entryFee && Number(f.entryFee) > 0 ? Number(f.entryFee) : null,
         currency: f.currency ? f.currency.toUpperCase() : "NGN",

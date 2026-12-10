@@ -69,6 +69,7 @@ export const DEFAULT_FORM = {
   holes: 18,
   divisions: [] as string[],
   divisionTeeMap: {} as Record<string, string>,
+  strictProOnly: false,
   allowRegisteredPlayers: true,
   allowGuests: false,
   allowExternalPlayers: false,

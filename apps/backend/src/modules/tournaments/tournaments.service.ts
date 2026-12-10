@@ -293,6 +293,7 @@ export class TournamentsService implements OnModuleInit {
       isRefundable: false,
       // Divisions
       divisions: dto.divisions ?? [],
+      strictProOnly: Boolean(dto.strictProOnly),
       ...(await (async () => {
         const divs = dto.divisions ?? [];
         if (dto.courseId && divs.length > 0) {
@@ -795,6 +796,8 @@ export class TournamentsService implements OnModuleInit {
     if (dto.divisions !== undefined) data.divisions = dto.divisions;
     if (dto.divisionTeeMap !== undefined)
       data.divisionTeeMap = dto.divisionTeeMap;
+    if (dto.strictProOnly !== undefined)
+      data.strictProOnly = Boolean(dto.strictProOnly);
 
     if (dto.autoGrouping !== undefined) data.autoGrouping = dto.autoGrouping;
     if (dto.startType !== undefined) data.startType = dto.startType;

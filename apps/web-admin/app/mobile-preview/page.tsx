@@ -6383,6 +6383,7 @@ export default function MobilePreviewPage() {
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
               rawDivisions: Array.isArray(t.divisions) ? t.divisions : [],
+              strictProOnly: Boolean(t.strictProOnly),
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
               hcpLimit: (() => {
                 const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;

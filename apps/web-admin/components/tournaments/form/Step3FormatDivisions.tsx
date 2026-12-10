@@ -534,11 +534,67 @@ export function Step3FormatDivisions({
           )}
 
           {isProOnlyTournament(formData.divisions) && (
-            <div className="flex items-start gap-2.5 rounded-xl bg-[#F5FAF6] border border-[#E1EFE5] px-4 py-3 text-[13px] text-[#334155]">
-              <ShieldCheckIcon className="w-4.5 h-4.5 text-[#009A60] shrink-0 mt-0.5" />
-              <span>
-                <strong className="font-semibold text-[#0F172A]">PRO Tour Event:</strong> Verified Professionals and eligible Amateurs (controlled via Handicap Restrictions &amp; Visibility) can register. Under R&amp;A/USGA rules, Amateur entrants compete for trophy/Low Amateur honours and do not receive cash prize money.
-              </span>
+            <div className="rounded-2xl bg-[#F5FAF6] border border-[#E1EFE5] p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheckIcon className="w-5 h-5 text-[#009A60] shrink-0 mt-0.5" />
+                <div>
+                  <h5 className="text-[14px] font-semibold text-[#0F172A]">
+                    Pro Tour Entry Eligibility
+                  </h5>
+                  <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                    Choose whether elite Category 1 Amateurs may compete alongside Verified Professionals, or restrict registration strictly to Professionals.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => set("strictProOnly", false)}
+                  className={cn(
+                    "text-left rounded-xl border p-3.5 transition-all cursor-pointer",
+                    !formData.strictProOnly
+                      ? "bg-white border-[#009A60] ring-2 ring-[#009A60]/15 shadow-2xs"
+                      : "bg-white/70 border-[#E1EFE5] hover:border-[#009A60]/40",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                      Pros &amp; Category 1 Amateurs
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60]">
+                      Recommended
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] font-normal text-[#64748B] mt-1.5 leading-relaxed">
+                    Open to <strong className="font-medium text-[#0F172A]">Verified Professionals</strong> and{" "}
+                    <strong className="font-medium text-[#0F172A]">Category 1 Amateurs (HCP ≤ 5.0)</strong>. Amateurs play scratch (gross) for trophy / Low Amateur honours and waive cash purse payouts above R&amp;A/USGA limits. Category 2–6 amateurs are automatically blocked.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => set("strictProOnly", true)}
+                  className={cn(
+                    "text-left rounded-xl border p-3.5 transition-all cursor-pointer",
+                    formData.strictProOnly
+                      ? "bg-white border-[#009A60] ring-2 ring-[#009A60]/15 shadow-2xs"
+                      : "bg-white/70 border-[#E1EFE5] hover:border-[#009A60]/40",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                      Strict Pro-Only (No Amateurs)
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">
+                      Closed Tour
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] font-normal text-[#64748B] mt-1.5 leading-relaxed">
+                    Closed professional event. <strong className="font-medium text-[#0F172A]">Verified Professionals only</strong> — all Amateur entries (including Category 1 &amp; scratch amateurs) are blocked at registration.
+                  </p>
+                </button>
+              </div>
             </div>
           )}
         </div>

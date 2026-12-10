@@ -254,13 +254,42 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
   }, [handicapProfile, authenticatedPlayer]);
 
   const CHAMPIONSHIP_MAX_HANDICAP = 9.0;
+  const CATEGORY_1_MAX_HANDICAP = 5.0;
 
-  const divisionOptions = useMemo(() => {
-    const raw = (activeTournament as any).divisions;
-    const normalized = normalizeTournamentDivisions(
-      Array.isArray(raw) && raw.length > 0 ? raw : [(activeTournament as any).division || "Amateur"]
-    );
+  const { divisionOptions, proTourIneligibleReason } = useMemo(() => {
+    const rawArr = Array.isArray((activeTournament as any).rawDivisions) && (activeTournament as any).rawDivisions.length > 0
+      ? (activeTournament as any).rawDivisions
+      : Array.isArray((activeTournament as any).divisions) && (activeTournament as any).divisions.length > 0
+        ? (activeTournament as any).divisions
+        : [(activeTournament as any).division || "Amateur"];
+    const normalized = normalizeTournamentDivisions(rawArr);
     const all = normalized.length > 0 ? normalized : ["Amateur"];
+
+    const isProOnlyTour =
+      all.length > 0 && all.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+    const isAmateurOnlyTour =
+      all.length > 0 && !all.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+    const isStrictProOnly = Boolean((activeTournament as any).strictProOnly);
+    const tourMaxHcp =
+      (activeTournament as any).hasHandicapRestriction && (activeTournament as any).maxHandicap != null
+        ? Number((activeTournament as any).maxHandicap)
+        : null;
+    const effectiveProTourMaxHcp =
+      tourMaxHcp !== null && Number.isFinite(tourMaxHcp)
+        ? Math.min(CATEGORY_1_MAX_HANDICAP, tourMaxHcp)
+        : CATEGORY_1_MAX_HANDICAP;
+
+    let ineligibleReason: string | null = null;
+    if (isAmateurOnlyTour && isPlayerPro) {
+      ineligibleReason = "Professionals are not permitted to register for Amateur-only tournaments.";
+    } else if (isProOnlyTour && !isPlayerPro) {
+      if (isStrictProOnly) {
+        ineligibleReason =
+          "This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.";
+      } else if (numericPlayerHcp > effectiveProTourMaxHcp) {
+        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${numericPlayerHcp.toFixed(1)}.`;
+      }
+    }
 
     const evaluated: Array<{ name: string; eligible: boolean; lockReason?: string }> = all.map((div) => {
       const lower = div.toLowerCase();
@@ -271,7 +300,13 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       const isMenDiv = /\bmen'?s?\b|\bmale\b/.test(lower);
 
       if (isProDiv && !isPlayerPro) {
-        return { name: div, eligible: false, lockReason: "Verified Professionals only" };
+        return {
+          name: div,
+          eligible: false,
+          lockReason: isProOnlyTour && !isStrictProOnly
+            ? `Verified Pros only (Cat. 1 Amateurs HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)} enter as Amateur)`
+            : "Verified Professionals only",
+        };
       }
       if (isAmateurDiv && isPlayerPro) {
         return { name: div, eligible: false, lockReason: "Amateur players only" };
@@ -292,14 +327,16 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       return { name: div, eligible: true };
     });
 
-    const hasEligible = evaluated.some((d) => d.eligible);
-    if (!hasEligible) {
+    // If a Category 1 Amateur (HCP <= 5.0) is eligible for an Open Pro Tour, offer Amateur (Low Amateur honours)
+    if (isProOnlyTour && !isPlayerPro && !ineligibleReason) {
+      evaluated.unshift({ name: "Amateur", eligible: true });
+    } else if (!ineligibleReason && !evaluated.some((d) => d.eligible)) {
       const fallbackName = isPlayerPro ? "Professional" : "Amateur";
       if (!evaluated.some((d) => d.name.toLowerCase() === fallbackName.toLowerCase())) {
         evaluated.unshift({ name: fallbackName, eligible: true });
       }
     }
-    return evaluated;
+    return { divisionOptions: evaluated, proTourIneligibleReason: ineligibleReason };
   }, [activeTournament, isPlayerPro, playerGender, numericPlayerHcp]);
 
   const availableDivisions = useMemo(
@@ -1669,31 +1706,42 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
         checkoutStep !== "failed" && (
           <div className="shrink-0 px-4 pb-5 pt-4 bg-gradient-to-t from-[#f5f1e6] via-[#f5f1e6]/95 to-transparent">
             {checkoutStep === "review" ? (
-              <button
-                type="button"
-                disabled={!agreed || isRegisteringTournament}
-                onClick={() => {
-                  if (!agreed || isRegisteringTournament) return;
-                  if (isFreeEntry) {
-                    void handleFreeRegistration();
-                  } else {
-                    setCheckoutStep("method");
-                  }
-                }}
-                className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${agreed && !isRegisteringTournament
-                    ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
-                    : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
-                  }`}
-              >
-                <span>
-                  {isFreeEntry
-                    ? isRegisteringTournament
-                      ? "Registering..."
-                      : "Register"
-                    : "Proceed to payment"}
-                </span>
-                <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
-              </button>
+              <div className="space-y-2.5">
+                {proTourIneligibleReason && (
+                  <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-[12.5px] font-medium text-rose-700 leading-snug">
+                    {proTourIneligibleReason}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={!agreed || isRegisteringTournament || Boolean(proTourIneligibleReason)}
+                  onClick={() => {
+                    if (!agreed || isRegisteringTournament || proTourIneligibleReason) return;
+                    if (isFreeEntry) {
+                      void handleFreeRegistration();
+                    } else {
+                      setCheckoutStep("method");
+                    }
+                  }}
+                  className={`w-full h-14 rounded-full font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-all ${agreed && !isRegisteringTournament && !proTourIneligibleReason
+                      ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white shadow-xl shadow-[#0f3d2e]/20 cursor-pointer"
+                      : "bg-[#0f3d2e]/25 text-white/75 shadow-none cursor-not-allowed"
+                    }`}
+                >
+                  <span>
+                    {proTourIneligibleReason
+                      ? "Not Eligible to Register"
+                      : isFreeEntry
+                        ? isRegisteringTournament
+                          ? "Registering..."
+                          : "Register"
+                        : "Proceed to payment"}
+                  </span>
+                  {!proTourIneligibleReason && (
+                    <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.5]" />
+                  )}
+                </button>
+              </div>
             ) : checkoutStep === "method" ? (
               <div>
                 <p className="text-center text-[12.5px] text-[#0f3d2e]/60 mb-2">

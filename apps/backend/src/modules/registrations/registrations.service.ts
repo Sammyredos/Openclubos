@@ -388,7 +388,7 @@ export class RegistrationsService {
           );
         }
 
-        // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments)
+        // 5.6 Validate Eligibility (Block Professionals from Amateur-only tournaments & enforce Pro Tour rules)
         const tournamentDivisions = Array.isArray(tournament.divisions)
           ? tournament.divisions
             .map((d: string) => String(d).trim())
@@ -399,6 +399,12 @@ export class RegistrationsService {
           !tournamentDivisions.some((d: string) =>
             /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
           );
+        const isProOnlyDivisions =
+          tournamentDivisions.length > 0 &&
+          tournamentDivisions.every((d: string) =>
+            /^(pro\s*tour|pro(fessional)?s?)$/i.test(d),
+          );
+        const isStrictProOnly = Boolean((tournament as any).strictProOnly);
         const isUserPro = Boolean(
           user.isPro || user.classification === 'PROFESSIONAL',
         );
@@ -406,6 +412,28 @@ export class RegistrationsService {
           throw new BadRequestException(
             'Professionals are not permitted to register for Amateur-only tournaments.',
           );
+        }
+        const CATEGORY_1_MAX_HANDICAP = 5.0;
+        if (isProOnlyDivisions && !isUserPro) {
+          if (isStrictProOnly) {
+            throw new BadRequestException(
+              'This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.',
+            );
+          }
+          const effectiveProTourMaxHcp =
+            tournament.hasHandicapRestriction && tournament.maxHandicap !== null
+              ? Math.min(CATEGORY_1_MAX_HANDICAP, tournament.maxHandicap)
+              : CATEGORY_1_MAX_HANDICAP;
+          if (user.handicap === null || user.handicap === undefined) {
+            throw new BadRequestException(
+              `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+            );
+          }
+          if (user.handicap > effectiveProTourMaxHcp) {
+            throw new BadRequestException(
+              `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${user.handicap.toFixed(1)}.`,
+            );
+          }
         }
         const requestedDivision = String(division || '').trim();
         if (
@@ -609,7 +637,8 @@ export class RegistrationsService {
             normalizedDiv = 'Guest';
           }
 
-          if (normalizedDiv) {
+          // Do not auto-append "Amateur" into a Pro-only tournament's divisions when a Category 1 Amateur enters for Low Amateur honours
+          if (normalizedDiv && !(isProOnlyDivisions && normalizedDiv === 'Amateur')) {
             const currentDivs = Array.isArray(tournament.divisions)
               ? tournament.divisions
               : [];

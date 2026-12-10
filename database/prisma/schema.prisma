@@ -292,6 +292,7 @@ model Tournament {
   // Step 7: Divisions
   divisions      String[] @default([])
   divisionTeeMap Json?
+  strictProOnly  Boolean  @default(false)
 
   // Step 8: Grouping Settings
   autoGrouping       Boolean @default(false)
