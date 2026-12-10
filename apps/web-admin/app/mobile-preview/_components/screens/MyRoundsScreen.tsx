@@ -51,7 +51,13 @@ function formatTeeTimeLabel(raw?: string | null): string | null {
   }
   const d = new Date(trimmed);
   if (isNaN(d.getTime())) return null;
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  // Backend stores organizer tee times using setUTCHours(h, m), so format in UTC to preserve exact wall-clock time
+  return d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  });
 }
 
 export function MyRoundsScreen({ ctx }: { ctx: any }) {
@@ -155,6 +161,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
       // Only show a real clock time once the player is actually assigned to a flight in PostgreSQL
       let teeTime = formatTeeTimeLabel(reg?.groupStartTime) || "TBA";
+      let assignedGroupName: string | null = reg?.groupName ? String(reg.groupName).trim() : null;
       const groups =
         t.id === nextTournamentId && Array.isArray(activeGroupings?.groups)
           ? activeGroupings.groups
@@ -180,7 +187,17 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         if (formattedFromGroup) {
           teeTime = formattedFromGroup;
         }
+        if (myGrp?.name) {
+          assignedGroupName = String(myGrp.name).trim();
+        }
       }
+
+      const isShotgun = String(t.startType || "").toUpperCase() === "SHOTGUN";
+      const teeTimeLabel = isShotgun
+        ? teeTime !== "TBA" && assignedGroupName
+          ? `Shotgun · ${assignedGroupName}`
+          : "Shotgun Start"
+        : "Tee Time";
 
       const rawDiv =
         reg?.division ||
@@ -202,6 +219,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         isLive,
         isWaitlisted,
         teeTime,
+        teeTimeLabel,
         division,
       };
     });
@@ -383,7 +401,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       >
                         {featuredRound.teeTime}
                       </div>
-                      <div className="text-[11px] font-normal text-white/70 mt-1">Tee Time</div>
+                      <div className="text-[11px] font-normal text-white/70 mt-1">
+                        {featuredRound.teeTimeLabel}
+                      </div>
                     </div>
 
                     <div className="px-2 flex flex-col items-center">
