@@ -279,9 +279,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         }
         base.push({
           id: String(t.id),
-          clubName: formatTitleCase(t.name || t.courseName || "Completed Tournament"),
+          tournamentId: String(t.id),
+          tournamentName: formatTitleCase(t.name || "Completed Tournament"),
+          clubName: t.courseName || t.clubName || "Golf Club",
           holes: t.courseHoles || 18,
           status: "COMPLETED",
+          grossScore: "—",
           netScore: "—",
           day,
           month,
@@ -860,48 +863,61 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             {completedRounds.length > 0 ? (
               <>
                 <div className="space-y-2.5">
-                  {completedRounds.slice(0, completedDisplayLimit).map((round: any) => (
-                    <button
-                      key={round.id}
-                      type="button"
-                      onClick={() => setSelectedCompletedRound(round)}
-                      className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
-                          <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
-                            {round.month}
-                          </span>
+                  {completedRounds.slice(0, completedDisplayLimit).map((round: any) => {
+                    const cardTitle = round.tournamentName
+                      ? formatTitleCase(round.tournamentName)
+                      : round.clubName;
+                    const cardSubtitle = round.tournamentName
+                      ? `${round.clubName}${round.roundNumber ? ` · R${round.roundNumber}` : ""} · ${round.holes} Holes`
+                      : `${round.roundNumber ? `R${round.roundNumber} · ` : ""}${round.holes} Holes · ${round.status}`;
+                    const cardGross =
+                      Array.isArray(round.holeScores) && round.holeScores.length > 0
+                        ? round.holeScores.reduce((acc: number, h: any) => acc + Number(h.strokes || 0), 0)
+                        : typeof round.grossScore === "number" && round.grossScore > 0
+                          ? round.grossScore
+                          : round.grossScore || "—";
+                    return (
+                      <button
+                        key={round.id}
+                        type="button"
+                        onClick={() => setSelectedCompletedRound(round)}
+                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
+                              {round.month}
+                            </span>
+                            <span
+                              className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
+                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                            >
+                              {round.day}
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
+                              {cardTitle}
+                            </h3>
+                            <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
+                              {cardSubtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
                           <span
-                            className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
+                            className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
                             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                           >
-                            {round.day}
+                            {cardGross}
+                          </span>
+                          <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
+                            GROSS SCORE
                           </span>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
-                            {round.clubName}
-                          </h3>
-                          <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
-                            {round.roundNumber ? `R${round.roundNumber} · ` : ""}
-                            {round.holes} Holes · {round.status}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span
-                          className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
-                          {round.netScore}
-                        </span>
-                        <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
-                          NET SCORE
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
                 {completedRounds.length > completedDisplayLimit && (
                   <button
