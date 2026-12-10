@@ -249,16 +249,30 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     });
   }, [liveTournaments, registeredTournamentIds, myRegistrationsMap, activeGroupings, nextTournamentId, authenticatedPlayer]);
 
-  // Combine real DB handicap rounds with any COMPLETED registered tournaments
+  // Combine real DB handicap rounds with any COMPLETED registered tournaments (deduplicated)
   const completedRounds = useMemo(() => {
     const base = Array.isArray(recentRounds) ? [...recentRounds] : [];
     const seenIds = new Set(base.map((r: any) => String(r.id)));
+    const scoredCourseDates = new Set(
+      base.map((r: any) =>
+        `${String(r.clubName || "").trim().toLowerCase()}|${String(r.month || "").toUpperCase()}|${String(r.day || "").padStart(2, "0")}`
+      )
+    );
+    const scoredCourses = new Set(
+      base.map((r: any) => String(r.clubName || "").trim().toLowerCase()).filter(Boolean)
+    );
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
     for (const t of Array.isArray(liveTournaments) ? liveTournaments : []) {
       if (!t?.id || !regSet.has(t.id) || seenIds.has(String(t.id))) continue;
       const st = String(t.status || t.rawStatus || "").toUpperCase();
       if (st === "COMPLETED") {
         const { month, day } = getDateParts(t.endDate || t.startDate);
+        const courseNorm = String(t.courseName || t.clubName || "").trim().toLowerCase();
+        const dateKey = `${courseNorm}|${month}|${day}`;
+        // Skip appending a duplicate "—" placeholder when real scored rounds already exist for this tournament's course
+        if (courseNorm && (scoredCourseDates.has(dateKey) || scoredCourses.has(courseNorm))) {
+          continue;
+        }
         base.push({
           id: String(t.id),
           clubName: formatTitleCase(t.name || t.courseName || "Completed Tournament"),

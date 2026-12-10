@@ -159,6 +159,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
+  const [expandedRoundByPlayer, setExpandedRoundByPlayer] = useState<Record<string, number>>({});
   const [showHelp, setShowHelp] = useState(false);
 
   const tournamentId = activeTournament?.id;
@@ -171,6 +172,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const res = await fetch(`${backendBase}/scores/tournament/${tournamentId}/leaderboard-data`, {
           credentials: "include",
+          cache: "no-store",
         }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
@@ -192,6 +194,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     if (targetScreen !== "leaderboard" || !tournamentId) return;
     setSelectedTab("total");
     setExpandedPlayerId(null);
+    setExpandedRoundByPlayer({});
     setHasLoadedFromApi(false);
     setRawRegistrations([]);
     setRawScores([]);
@@ -725,7 +728,10 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setSelectedTab(tab.key)}
+                onClick={() => {
+                  setSelectedTab(tab.key);
+                  setExpandedRoundByPlayer({});
+                }}
                 className={`py-2.5 rounded-xl text-[12px] font-bold transition-all cursor-pointer ${
                   isActive
                     ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
@@ -923,9 +929,10 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               })();
 
               const activeDropdownDay =
-                typeof selectedTab === "number"
+                expandedRoundByPlayer[player.id] ??
+                (typeof selectedTab === "number"
                   ? selectedTab
-                  : defaultRoundForTotal;
+                  : defaultRoundForTotal);
               const roundData = player.rounds[activeDropdownDay];
               const frontNine = roundData?.holes.slice(0, 9) || [];
               const backNine = roundData?.holes.slice(9, 18) || [];
@@ -1039,6 +1046,51 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                   {isExpanded && (
                     <div className="px-3 pb-3.5 pt-0.5">
                       <div className="rounded-xl bg-[#f5f1e6] p-3 space-y-2.5 border border-[#0f3d2e]/8">
+                        {/* Per-Player Round Switcher Tabs (R1..Rn) */}
+                        {totalDays > 1 && (
+                          <div
+                            className="grid gap-1 p-1 rounded-xl bg-[#0f3d2e]/[0.06]"
+                            style={{ gridTemplateColumns: `repeat(${totalDays}, minmax(0, 1fr))` }}
+                          >
+                            {Array.from({ length: totalDays }, (_, i) => i + 1).map((dayNum) => {
+                              const rStats = player.rounds[dayNum];
+                              const hasScore = Boolean(rStats && rStats.holesPlayed > 0);
+                              const isRoundActive = activeDropdownDay === dayNum;
+                              return (
+                                <button
+                                  key={`p-r-${dayNum}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedRoundByPlayer((prev) => ({
+                                      ...prev,
+                                      [player.id]: dayNum,
+                                    }));
+                                  }}
+                                  className={`py-1.5 px-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer tabular-nums flex items-center justify-center gap-1 ${
+                                    isRoundActive
+                                      ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                                      : hasScore
+                                        ? "text-[#0f3d2e]/75 hover:text-[#0f3d2e]"
+                                        : "text-[#0f3d2e]/35 hover:text-[#0f3d2e]/55"
+                                  }`}
+                                >
+                                  <span>R{dayNum}</span>
+                                  {hasScore && (
+                                    <span
+                                      className={`text-[10px] font-semibold ${
+                                        isRoundActive ? "text-[#c9f26b]" : "text-[#1f6b4f]"
+                                      }`}
+                                    >
+                                      {rStats.totalStrokes}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         {/* Dropdown Header: Selected Day + Round Summary */}
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1f6b4f]">
