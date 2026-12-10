@@ -58,6 +58,8 @@ const CLUB_DOMAINS = [
   { match: /ile aux cerfs/i, domains: ['ileauxcerfsgolfclub.com', 'www.ileauxcerfsgolfclub.com', 'ileauxcerfsleisureisland.com', 'www.ileauxcerfsleisureisland.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/ile-aux-cerfs'] },
   { match: /kigali golf/i, domains: ['kigaligolf.rw', 'www.kigaligolf.rw', 'kigaligolfresort.com', 'www.kigaligolfresort.com'], fallbackPages: ['https://www.allsquaregolf.com/golf-courses/rwanda/kigali-golf-club', 'https://www.top100golfcourses.com/golf-course/kigali', 'https://www.hole19golf.com/courses/kigali-golf-club'] },
   { match: /bonny island golf/i, domains: ['nigerialng.com', 'www.nigerialng.com'], fallbackPages: ['https://www.golfpass.com/travel-advisor/courses/25610-bonny-island-golf-club', 'https://www.allsquaregolf.com/golf-courses/nigeria/bonny-island-golf-club'] },
+  { match: /phakalane/i, domains: ['phakalanehotel.com', 'www.phakalanehotel.com', 'phakalane.com', 'www.phakalane.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/phakalane'] },
+  { match: /polana golf/i, domains: ['fmg.org.mz', 'www.fmg.org.mz'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/polana', 'https://www.allsquaregolf.com/golf-courses/mozambique/polana-golf-club', 'https://www.golfpass.com/travel-advisor/courses/25563-polana-golf-club'] },
 ];
 
 const UA =
