@@ -199,11 +199,35 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           : "Shotgun Start"
         : "Tee Time";
 
-      const rawDiv =
-        reg?.division ||
-        reg?.playerType ||
-        (authenticatedPlayer?.isPro ? "Professional" : "Amateur");
-      const division = formatTitleCase(String(rawDiv).replace(/_/g, " "));
+      const NON_DIVISION_TYPES = new Set([
+        "PLAYER",
+        "MEMBER",
+        "EXTERNAL",
+        "GUEST",
+        "NON_MEMBER",
+        "NON-MEMBER",
+        "STAFF",
+        "COMPETITOR",
+        "VISITOR",
+      ]);
+      const candidateDiv = String(reg?.division || reg?.playerType || "").trim();
+      const isRealDivision =
+        Boolean(candidateDiv) &&
+        !NON_DIVISION_TYPES.has(candidateDiv.toUpperCase().replace(/\s+/g, "_"));
+
+      const playerHcp = Number(authenticatedPlayer?.handicap);
+      const tourneyDivs: string[] = Array.isArray(t.rawDivisions) ? t.rawDivisions : [];
+      const hasChampDiv = tourneyDivs.some((d) => /champ/i.test(String(d)));
+      const fallbackDiv = authenticatedPlayer?.isPro
+        ? "Professional"
+        : tourneyDivs.length === 1
+          ? String(tourneyDivs[0])
+          : Number.isFinite(playerHcp) && playerHcp <= 9.0 && hasChampDiv
+            ? "Championship"
+            : "Amateur";
+      const division = formatTitleCase(
+        String(isRealDivision ? candidateDiv : fallbackDiv).replace(/_/g, " ")
+      );
 
       return {
         tournament: t,
