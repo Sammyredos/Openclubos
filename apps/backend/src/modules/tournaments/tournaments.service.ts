@@ -496,9 +496,140 @@ export class TournamentsService implements OnModuleInit {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    // When a signed-in viewer requests public tournaments, attach server-computed
+    // viewerEligibility in the exact same response so the mobile UI renders the
+    // final locked/unlocked state on frame 1 with zero hydration flicker.
+    let viewer: {
+      id: string;
+      role: string;
+      isPro: boolean;
+      classification: string | null;
+      handicap: number | null;
+      gender: string | null;
+    } | null = null;
+    if (query.viewerUserId) {
+      viewer = await this.prisma.user.findUnique({
+        where: { id: query.viewerUserId },
+        select: {
+          id: true,
+          role: true,
+          isPro: true,
+          classification: true,
+          handicap: true,
+          gender: true,
+        },
+      });
+    }
+
+    const computeViewerEligibility = (item: any) => {
+      if (!viewer) return null;
+      const isUserPro = Boolean(
+        viewer.isPro ||
+          String(viewer.classification || '').toUpperCase() === 'PROFESSIONAL',
+      );
+      const userGender = String(viewer.gender || '').toUpperCase();
+      const userHcp =
+        viewer.handicap !== null && viewer.handicap !== undefined
+          ? Number(viewer.handicap)
+          : null;
+      const divs: string[] = Array.isArray(item.divisions)
+        ? item.divisions.map((d: any) => String(d || '').trim()).filter(Boolean)
+        : [];
+      const isAmateurOnly =
+        divs.length > 0 &&
+        !divs.some((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+      const isProOnly =
+        divs.length > 0 &&
+        divs.every((d) => /^(pro\s*tour|pro(fessional)?s?)$/i.test(d));
+      const isStrictProOnly = Boolean(item.strictProOnly);
+
+      if (isAmateurOnly && isUserPro) {
+        return {
+          eligible: false,
+          buttonLabel: 'Amateurs Only',
+          reason:
+            'Professionals are not permitted to register for Amateur tournaments.',
+        };
+      }
+      if (isProOnly && !isUserPro) {
+        if (isStrictProOnly) {
+          return {
+            eligible: false,
+            buttonLabel: 'Professionals Only',
+            reason:
+              'This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.',
+          };
+        }
+        const CATEGORY_1_MAX_HCP = 5.0;
+        const rawTourMax =
+          item.hasHandicapRestriction && item.maxHandicap != null
+            ? Number(item.maxHandicap)
+            : null;
+        const effectiveMax =
+          rawTourMax !== null && !Number.isNaN(rawTourMax)
+            ? Math.min(CATEGORY_1_MAX_HCP, rawTourMax)
+            : CATEGORY_1_MAX_HCP;
+        if (userHcp === null || Number.isNaN(userHcp)) {
+          return {
+            eligible: false,
+            buttonLabel: 'Pros & Cat. 1 Only',
+            reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. A verified Handicap Index is required.`,
+          };
+        }
+        if (userHcp > effectiveMax) {
+          return {
+            eligible: false,
+            buttonLabel: 'Pros & Cat. 1 Only',
+            reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveMax.toFixed(1)}) only. Your Handicap Index is ${userHcp.toFixed(1)}.`,
+          };
+        }
+      }
+      if (item.genderRestriction === 'MALE_ONLY' && userGender !== 'MALE') {
+        return {
+          eligible: false,
+          buttonLabel: 'Male Players Only',
+          reason: 'This tournament is open to male players only.',
+        };
+      }
+      if (item.genderRestriction === 'FEMALE_ONLY' && userGender !== 'FEMALE') {
+        return {
+          eligible: false,
+          buttonLabel: 'Female Players Only',
+          reason: 'This tournament is open to female players only.',
+        };
+      }
+      if (item.hasHandicapRestriction) {
+        if (userHcp === null || Number.isNaN(userHcp)) {
+          return {
+            eligible: false,
+            buttonLabel: 'Handicap Required',
+            reason:
+              'A handicap index is required in your profile to register for this tournament.',
+          };
+        }
+        if (item.minHandicap != null && userHcp < Number(item.minHandicap)) {
+          return {
+            eligible: false,
+            buttonLabel: 'Handicap Not Eligible',
+            reason: `Your handicap (${userHcp}) is below the minimum required (${item.minHandicap}).`,
+          };
+        }
+        if (item.maxHandicap != null && userHcp > Number(item.maxHandicap)) {
+          return {
+            eligible: false,
+            buttonLabel: 'Handicap Not Eligible',
+            reason: `Your handicap (${userHcp}) exceeds the maximum allowed (${item.maxHandicap}).`,
+          };
+        }
+      }
+      return { eligible: true, buttonLabel: 'Register Now' };
+    };
+
     return items.map((item: any) => ({
       ...item,
       name: toTitleCase(item.name),
+      ...(viewer ? { viewerEligibility: computeViewerEligibility(item) } : {}),
     }));
   }
 

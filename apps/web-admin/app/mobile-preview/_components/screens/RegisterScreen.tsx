@@ -263,9 +263,9 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "register" && (
-          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
+          <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Header Navigation (Fixed pinned header) */}
-            <div className="px-6 pt-4 pb-3 border-b border-slate-100 bg-white shrink-0 z-10">
+            <div className="px-6 pt-4 pb-3 border-b border-[#0f3d2e]/10 bg-[#f5f1e6] shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto">
                 <div className="h-10 flex items-center justify-between mb-3">
                   <button
@@ -377,7 +377,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegFirstName(e.target.value)}
                         placeholder="Alex"
-                        className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                       />
                     </div>
 
@@ -398,7 +398,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setRegLastName(e.target.value)}
                         placeholder="Wright"
-                        className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                       />
                     </div>
 
@@ -438,7 +438,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           placeholder="player@domain.com"
                           className={`w-full h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regEmailError
                             ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                            : "bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
+                            : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
                             }`}
                         />
                       </div>
@@ -478,7 +478,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }}
                           onChange={(e) => setRegPassword(e.target.value)}
                           placeholder="••••••••••••"
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                         />
                         <button
                           type="button"
@@ -543,7 +543,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }}
                           onChange={(e) => setRegConfirmPassword(e.target.value)}
                           placeholder="••••••••••••"
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                         />
                         {regConfirmPassword && regConfirmPassword === regPassword ? (
                           <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1f6b4f]">
@@ -649,7 +649,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           }
                           onClick={() => setShowClassificationModal(true)}
                           placeholder="Select player classification..."
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
                         />
                         <button
                           type="button"
@@ -739,7 +739,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             placeholder={regClassification === "BEGINNER" ? "36" : "e.g. 12.4 (0 – 54)"}
                             className={`w-full h-12 border rounded-xl px-3.5 pr-14 text-[13.5px] leading-normal font-medium transition-all ${regClassification === "BEGINNER"
                               ? "bg-slate-100 border-[#0f3d2e]/12 text-[#64748B] cursor-not-allowed select-none"
-                              : "bg-[#f5f1e6] border-[#0f3d2e]/12 text-[#0f3d2e] focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden"
+                              : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e] focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden"
                               }`}
                           />
                           <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-[#1f6b4f] tracking-wider uppercase">
@@ -768,7 +768,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowClubModal(true);
                           }}
                           placeholder="Select or search home golf club..."
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
                         />
                         <button
                           type="button"
@@ -789,12 +789,12 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                     {/* Gender Segmented Control */}
                     <div>
                       <label className="text-[14.5px] font-bold text-[#0f3d2e] tracking-tight block mb-1.5">Gender</label>
-                      <div className="h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-2 gap-1">
+                      <div className="h-12 bg-white border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-2 gap-1">
                         <button
                           type="button"
                           onClick={() => setRegGender("MALE")}
                           className={`h-full rounded-lg text-[13.5px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${regGender === "MALE"
-                            ? "bg-white text-[#1f6b4f] border border-[#0f3d2e]/12 shadow-xs"
+                            ? "bg-[#0f3d2e] text-white shadow-xs"
                             : "text-[#62758D] hover:text-slate-800 border border-transparent"
                             }`}
                         >
@@ -805,7 +805,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           type="button"
                           onClick={() => setRegGender("FEMALE")}
                           className={`h-full rounded-lg text-[13.5px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${regGender === "FEMALE"
-                            ? "bg-white text-[#1f6b4f] border border-[#0f3d2e]/12 shadow-xs"
+                            ? "bg-[#0f3d2e] text-white shadow-xs"
                             : "text-[#62758D] hover:text-slate-800 border border-transparent"
                             }`}
                         >
@@ -832,7 +832,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setShowDobCalendar(true);
                           }}
                           placeholder="MM / DD / YYYY"
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all cursor-pointer select-none"
                         />
                         <button
                           type="button"
@@ -971,7 +971,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setCountrySearchQuery("");
                             setShowCountryModal(true);
                           }}
-                          className="h-12 px-3 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
+                          className="h-12 px-3 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-[#0f3d2e] shrink-0 transition-all cursor-pointer"
                           title="Change country"
                         >
                           <CountryFlag iso={regCountry} className="w-5 h-[15px]" />
@@ -1016,7 +1016,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           placeholder={regCountry === "NG" ? "803 555 0192" : "Phone number"}
                           className={`flex-1 h-12 rounded-xl px-3.5 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all ${regPhoneError
                             ? "bg-rose-50/60 border-2 border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                            : "bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
+                            : "bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20"
                             }`}
                         />
                       </div>
@@ -1043,7 +1043,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setStateSearchQuery("");
                             setShowStateModal(true);
                           }}
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
                         >
                           <span className="truncate">{regState || "Select State"}</span>
                           <span className="text-[#8CA0BA] text-[10px] ml-1 shrink-0">▼</span>
@@ -1059,7 +1059,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                             setCitySearchQuery("");
                             setShowCityModal(true);
                           }}
-                          className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
+                          className="w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f] rounded-xl px-3.5 flex items-center justify-between text-[13.5px] leading-normal font-medium text-[#0f3d2e] transition-all cursor-pointer text-left"
                         >
                           <span className="truncate">{regCity || "Select LGA"}</span>
                           <span className="text-[#8CA0BA] text-[10px] ml-1 shrink-0">▼</span>
@@ -1188,7 +1188,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           Edit
                         </button>
                       </div>
-                      <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
+                      <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-[#8CA0BA] font-normal shrink-0">Full Name</span>
                           <span className="text-[#0f3d2e] font-medium text-[13px] text-right truncate flex-1 ml-4" title={`${regFirstName || "Alex"} ${regLastName || "Thompson"}`}>
@@ -1226,7 +1226,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           Edit
                         </button>
                       </div>
-                      <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2 relative">
+                      <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2 relative">
                         <div className="flex items-center justify-between pb-1 border-b border-[#0f3d2e]/12">
                           <span className="text-[#8CA0BA] font-normal text-xs shrink-0">Classification</span>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1274,7 +1274,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           Edit
                         </button>
                       </div>
-                      <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
+                      <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl p-3.5 shadow-2xs space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-[#8CA0BA] font-normal shrink-0">Email</span>
                           <span className="text-[#0f3d2e] font-medium text-[13px] text-right truncate flex-1 ml-4" title={regEmail || "alex.t@example.com"}>
@@ -1409,7 +1409,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                       }}
                       placeholder="Search golf club or location..."
-                      className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
+                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden transition-all"
                     />
                     {clubSearchQuery ? (
                       <button
@@ -1942,7 +1942,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                       }}
                       placeholder="Search country name or dial code..."
-                      className="w-full h-10 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                      className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                     />
                   </div>
 
@@ -2081,7 +2081,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                       }}
                       placeholder="Search states..."
-                      className="w-full h-10 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                      className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                     />
                   </div>
 
@@ -2209,7 +2209,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                         setVirtualKeyboard((k: any) => k ? { ...k, queryValue: val } : null);
                       }}
                       placeholder={`Search in ${regState}...`}
-                      className="w-full h-10 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
+                      className="w-full h-10 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] rounded-xl pl-9 pr-3.5 text-xs font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden"
                     />
                   </div>
 

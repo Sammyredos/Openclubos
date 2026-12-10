@@ -180,7 +180,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "login" && (
-          <div className="flex-1 flex flex-col justify-between p-6 bg-white overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+          <div className="flex-1 flex flex-col justify-between p-6 bg-[#f5f1e6] overflow-y-auto scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
             <div className="w-full max-w-sm mx-auto space-y-4">
               {/* 1. Header with Brand Squircle Badge */}
               <div className="flex justify-center pt-2 pb-1">
@@ -283,7 +283,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                         if (loginError) setLoginError(null);
                       }}
                       placeholder="player@golfclub.com"
-                      className={`w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
+                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-3.5 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
                         }`}
                     />
                   </div>
@@ -324,7 +324,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
+                      className={`w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl pl-10 pr-10 text-[13.5px] font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all ${isLoggingIn ? "opacity-60 cursor-not-allowed bg-slate-100/80" : ""
                         }`}
                     />
                     <button

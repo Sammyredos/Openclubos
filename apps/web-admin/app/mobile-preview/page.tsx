@@ -689,6 +689,7 @@ export default function MobilePreviewPage() {
     division?: string;
     rawDivisions?: string[];
     strictProOnly?: boolean;
+    viewerEligibility?: { eligible: boolean; buttonLabel: string; reason?: string } | null;
     registrationOpenAt?: string;
     registrationCloseAt?: string;
     startDate?: string;
@@ -887,6 +888,7 @@ export default function MobilePreviewPage() {
           ? tournament.divisions
           : [],
       strictProOnly: Boolean(tournament.strictProOnly),
+      viewerEligibility: (tournament as any).viewerEligibility ?? null,
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",
@@ -1312,9 +1314,8 @@ export default function MobilePreviewPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authenticatedPlayer, setAuthenticatedPlayer] = useState<AuthenticatedPlayer | null>(null);
-  const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(() =>
-    typeof window !== "undefined" ? hasMobileSessionHint() : false
-  );
+  // Start true on both server and client so SSR and initial hydration never flash unlocked CTAs before /auth/me settles
+  const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(true);
   const [showPassword, setShowPassword] = useState(false);
 
   const fetchHandicapProfile = useCallback(async (silent = false) => {
@@ -1385,6 +1386,13 @@ export default function MobilePreviewPage() {
 
   // Helper to update authenticated player in memory (no PII persisted to localStorage)
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
+    const isSwitchingAccount = (player?.id || null) !== (authenticatedPlayer?.id || null);
+    if (isSwitchingAccount) {
+      setHandicapProfile(null);
+      setRecentRounds([]);
+      setRegisteredTournamentIds([]);
+      setMyRegistrationsMap({});
+    }
     setAuthenticatedPlayer(player);
     if (!player) {
       setAcceptedFriendIds([]);
@@ -6323,19 +6331,21 @@ export default function MobilePreviewPage() {
         setIsLoadingTournaments(true);
       }
       const backendBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-      let res = await fetch(`${backendBase}/tournaments/public`, {
+      const memToken = getInMemoryMobileToken();
+      const pubHeaders: Record<string, string> = {};
+      if (memToken) pubHeaders.Authorization = `Bearer ${memToken}`;
+      const fetchOpts: RequestInit = {
         cache: 'no-store',
-      }).catch(() => null);
+        credentials: 'include',
+        headers: pubHeaders,
+      };
+      let res = await fetch(`${backendBase}/tournaments/public`, fetchOpts).catch(() => null);
 
       if (!res || !res.ok) {
-        res = await fetch('/api/tournaments/public', {
-          cache: 'no-store',
-        }).catch(() => null);
+        res = await fetch('/api/tournaments/public', fetchOpts).catch(() => null);
       }
       if (!res || !res.ok) {
-        res = await fetch('http://localhost:3001/api/tournaments/public', {
-          cache: 'no-store',
-        }).catch(() => null);
+        res = await fetch('http://localhost:3001/api/tournaments/public', fetchOpts).catch(() => null);
       }
 
       if (res && res.ok) {
@@ -6402,6 +6412,7 @@ export default function MobilePreviewPage() {
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
               rawDivisions: Array.isArray(t.divisions) ? t.divisions : [],
               strictProOnly: Boolean(t.strictProOnly),
+              viewerEligibility: t.viewerEligibility ?? null,
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
               hcpLimit: (() => {
                 const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;
@@ -7114,6 +7125,18 @@ export default function MobilePreviewPage() {
           });
         }
       }
+    } else if ((t as any).viewerEligibility && (t as any).viewerEligibility.eligible === false) {
+      const ve = (t as any).viewerEligibility;
+      checks.push({
+        label: "Eligibility",
+        requirement: ve.buttonLabel || "Restricted",
+        userValue: "Not eligible",
+        passed: false,
+      });
+      failures.push({
+        reason: ve.reason || "You are not eligible to register for this tournament.",
+        buttonLabel: ve.buttonLabel || "Not Eligible",
+      });
     }
 
     const maxPlayers = t.maxPlayers != null ? Number(t.maxPlayers) : null;
@@ -7647,6 +7670,7 @@ export default function MobilePreviewPage() {
 
       // Seamless direct transition to tournament hub without intrusive toast
       setGroupingsRefreshKey((k) => k + 1);
+      void fetchTournamentsFromDatabase(false);
       switchScreen("hub");
     } catch {
       setLoginError(null);

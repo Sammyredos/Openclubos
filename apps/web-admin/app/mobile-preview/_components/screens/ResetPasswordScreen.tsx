@@ -178,9 +178,9 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "reset-password" && (
-          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
+          <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Navigation Row: Circular Back Button (Exact match with signup screen) */}
-            <div className="px-6 pt-4 pb-2 bg-white shrink-0 z-10">
+            <div className="px-6 pt-4 pb-2 bg-[#f5f1e6] shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto h-10 flex items-center justify-between">
                 <button
                   type="button"
@@ -236,7 +236,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setNewResetPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                       <button
                         type="button"
@@ -298,7 +298,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                         }}
                         onChange={(e) => setConfirmResetPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
+                        className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 pr-10 text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] focus:outline-hidden transition-all"
                       />
                       {confirmResetPassword && confirmResetPassword === newResetPassword && calcPasswordStrength(confirmResetPassword) === 4 ? (
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#1f6b4f]">

@@ -177,9 +177,9 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
   return (
     <>
         {targetScreen === "verify" && (
-          <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative">
+          <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
             {/* Top Header Navigation (Fixed pinned header matching registration) */}
-            <div className="px-6 pt-4 pb-2 bg-white shrink-0 z-10">
+            <div className="px-6 pt-4 pb-2 bg-[#f5f1e6] shrink-0 z-10">
               <div className="w-full max-w-sm mx-auto h-10 flex items-center justify-between">
                 <button
                   type="button"
@@ -281,7 +281,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                       }}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-[#f5f1e6] border border-[#0f3d2e]/12 focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
+                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-white border border-[#0f3d2e]/12 focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-2xl text-[#111827] focus:outline-hidden transition-all shadow-2xs"
                     />
                   ))}
                 </div>
