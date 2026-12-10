@@ -3,8 +3,7 @@
 import React, { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { cn, GOLF_DIVISIONS, isProOnlyTournament } from "@/lib/utils";
-import { ShieldCheckIcon } from "@heroicons/react/24/solid";
-import { Flag, ListOrdered, X } from "lucide-react";
+import { ListOrdered, RefreshCw } from "lucide-react";
 import { Field } from "./FormPrimitives";
 import type { TournamentFormData } from "./tournamentFormTypes";
 import type { TeeBox } from "@/lib/api/courses";
@@ -333,69 +332,73 @@ export function Step3FormatDivisions({
         <hr className="border-t border-[#E1EFE5]" />
 
         {/* ── Divisions ── */}
-        <div className="space-y-3.5">
-          <div>
-            <h4 className="text-[16px] font-semibold text-[#0F172A]">
-              Divisions <span className="text-red-500">*</span>
-            </h4>
-            <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
-              Select the golfing divisions competing in this tournament. All handicap categories (Category 1 – 5/6) are classed under{" "}
-              <span className="font-medium text-[#0F172A]">Amateur</span>. Only selected divisions will appear on the leaderboard filter.
-            </p>
-          </div>
+        <div className="space-y-6">
+          {/* Section 1: Divisions Selection */}
+          <div className="space-y-3.5">
+            <div>
+              <h4 className="text-[16px] font-semibold text-[#0F172A]">
+                Divisions <span className="text-[#009A60]">*</span>
+              </h4>
+              <p className="text-[14px] font-normal text-[#64748B] mt-1 leading-relaxed">
+                Select the divisions competing in this tournament. Handicap categories 1–5/6 are classed under{" "}
+                <span className="font-semibold text-[#0F172A]">Amateur</span>. Only selected divisions appear in the leaderboard filter.
+              </p>
+            </div>
 
-          <div className="flex flex-wrap gap-2">
-            {GOLF_DIVISIONS.map((div) => {
-              const selected = formData.divisions.includes(div);
-              return (
-                <button
-                  key={div}
-                  type="button"
-                  onClick={() => {
-                    set(
-                      "divisions",
+            <div className="flex flex-wrap gap-2.5">
+              {GOLF_DIVISIONS.map((div) => {
+                const selected = formData.divisions.includes(div);
+                return (
+                  <button
+                    key={div}
+                    type="button"
+                    onClick={() => {
+                      set(
+                        "divisions",
+                        selected
+                          ? formData.divisions.filter((d) => d !== div)
+                          : [...formData.divisions, div],
+                      );
+                    }}
+                    className={cn(
+                      "px-4 py-2 rounded-full text-[13.5px] font-medium border transition-all cursor-pointer",
                       selected
-                        ? formData.divisions.filter((d) => d !== div)
-                        : [...formData.divisions, div],
-                    );
-                  }}
-                  className={cn(
-                    "px-4 py-2 rounded-full text-[13px] font-medium border transition-all cursor-pointer flex items-center gap-1.5",
-                    selected
-                      ? "bg-[#E8F5ED] border-[#009A60] text-[#009A60] font-semibold shadow-2xs"
-                      : "bg-white border-[#E1EFE5] text-[#475569] hover:border-[#009A60]/50 hover:text-[#0F172A]",
-                  )}
-                >
-                  <span>{div}</span>
-                  {selected && <X className="w-3.5 h-3.5 text-[#009A60]" />}
-                </button>
-              );
-            })}
+                        ? "bg-[#009A60] border-[#009A60] text-white font-semibold shadow-xs"
+                        : "bg-white border-[#E1EFE5] text-[#334155] hover:border-[#009A60]/50 hover:text-[#0F172A]",
+                    )}
+                  >
+                    {div}
+                  </button>
+                );
+              })}
+            </div>
+
+            {formData.divisions.length === 0 && showValidation && (
+              <p className="text-[12px] font-medium text-rose-500">
+                Please select at least one division.
+              </p>
+            )}
           </div>
 
-          {formData.divisions.length === 0 && showValidation && (
-            <p className="text-[12px] font-medium text-rose-500">
-              Please select at least one division.
-            </p>
-          )}
-
+          {/* Section 2: Tee boxes by division */}
           {formData.divisions.length > 0 && courseTeeBoxes.length > 0 && (
-            <div className="rounded-2xl bg-[#F5FAF6] border border-[#E1EFE5] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Flag className="w-4 h-4 text-[#009A60]" />
-                  <span className="text-[13px] font-semibold text-[#0F172A]">
-                    Assigned Tee Boxes by Division
-                  </span>
+            <div className="space-y-3.5 pt-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h5 className="text-[15px] font-semibold text-[#0F172A]">
+                    Tee boxes by division
+                  </h5>
+                  <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                    Matched automatically to the selected course for handicap and scoring. Override any division below.
+                  </p>
                 </div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#009A60] bg-[#E8F5ED] px-2.5 py-0.5 rounded-full">
-                  Auto-Synced from Course
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#009A60] bg-[#E8F5ED] px-3 py-1 rounded-full shrink-0">
+                  <RefreshCw className="w-3.5 h-3.5 text-[#009A60]" />
+                  <span>Synced from course</span>
                 </span>
               </div>
-              <p className="text-[12px] text-[#64748B]">
-                Each division is automatically matched to its corresponding tee box on the selected course for WHS Course Handicap &amp; scoring. You can override any division below.
-              </p>
-              <div className="space-y-2.5">
+
+              <div className="space-y-3">
                 {formData.divisions.map((div) => {
                   const slots = getActiveGenderSlotsForDivision(div, formData.genderRestriction);
                   if (slots.length === 2) {
@@ -411,18 +414,17 @@ export function Step3FormatDivisions({
                     return (
                       <div
                         key={div}
-                        className="grid grid-cols-1 lg:grid-cols-[150px_auto_minmax(0,1fr)] items-center gap-3.5 lg:gap-5 rounded-xl bg-white border border-[#E1EFE5] px-4 py-3.5"
+                        className="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,1fr)] items-start lg:items-center gap-4 rounded-2xl bg-white border border-[#E1EFE5] p-4 sm:p-5"
                       >
                         <div className="min-w-0">
-                          <span className="text-[14px] font-semibold text-[#0F172A] block truncate">
+                          <span className="text-[14.5px] font-semibold text-[#0F172A] block truncate">
                             {div}
                           </span>
-                          <span className="text-[12px] font-normal text-[#64748B] block mt-0.5">
+                          <span className="text-[12.5px] font-normal text-[#64748B] block mt-0.5">
                             Men &amp; Women
                           </span>
                         </div>
-                        <div className="hidden lg:block w-px self-stretch bg-[#E1EFE5] shrink-0" />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
                           {/* Men's Tee */}
                           <div className="min-w-0">
                             <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
@@ -437,19 +439,19 @@ export function Step3FormatDivisions({
                                   [div]: e.target.value,
                                 })
                               }
-                              className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
+                              className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
                             >
                               {maleOptions.map((tb) => (
                                 <option key={tb.id} value={tb.id}>
-                                  {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                                  {tb.name} · {getTeeDivisionLabel(tb.division)}
                                 </option>
                               ))}
                             </select>
                             {maleTee && (
-                              <p className="text-[12px] text-[#64748B] mt-1 truncate">
+                              <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                                 {maleTee.yardage ? `${Number(maleTee.yardage).toLocaleString()} yd` : "—"}
                                 {maleTee.rating ? ` · CR ${maleTee.rating}` : ""}
-                                {maleTee.slope ? ` / Slope ${maleTee.slope}` : ""}
+                                {maleTee.slope ? ` · Slope ${maleTee.slope}` : ""}
                               </p>
                             )}
                           </div>
@@ -467,19 +469,19 @@ export function Step3FormatDivisions({
                                   [femaleKey]: e.target.value,
                                 })
                               }
-                              className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
+                              className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
                             >
                               {femaleOptions.map((tb) => (
                                 <option key={tb.id} value={tb.id}>
-                                  {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
+                                  {tb.name} · {getTeeDivisionLabel(tb.division)}
                                 </option>
                               ))}
                             </select>
                             {femaleTee && (
-                              <p className="text-[12px] text-[#64748B] mt-1 truncate">
+                              <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                                 {femaleTee.yardage ? `${Number(femaleTee.yardage).toLocaleString()} yd` : "—"}
                                 {femaleTee.rating ? ` · CR ${femaleTee.rating}` : ""}
-                                {femaleTee.slope ? ` / Slope ${femaleTee.slope}` : ""}
+                                {femaleTee.slope ? ` · Slope ${femaleTee.slope}` : ""}
                               </p>
                             )}
                           </div>
@@ -496,36 +498,44 @@ export function Step3FormatDivisions({
                   return (
                     <div
                       key={div}
-                      className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5 rounded-xl bg-white border border-[#E1EFE5] px-4 py-3"
+                      className="grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] items-start sm:items-center gap-4 rounded-2xl bg-white border border-[#E1EFE5] p-4 sm:p-5"
                     >
                       <div className="min-w-0">
-                        <span className="text-[14px] font-semibold text-[#0F172A] block truncate">{div}</span>
+                        <span className="text-[14.5px] font-semibold text-[#0F172A] block truncate">
+                          {div}
+                        </span>
+                        <span className="text-[12.5px] font-normal text-[#64748B] block mt-0.5">
+                          {singleSlot === "FEMALE" ? "Women" : "Men"}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
+                          {singleSlot === "FEMALE" ? "Women's Tee" : "Men's Tee"}
+                        </label>
+                        <select
+                          value={selectedTeeId}
+                          onChange={(e) =>
+                            set("divisionTeeMap", {
+                              ...(formData.divisionTeeMap || {}),
+                              [div]: e.target.value,
+                            })
+                          }
+                          className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
+                        >
+                          {options.map((tb) => (
+                            <option key={tb.id} value={tb.id}>
+                              {tb.name} · {getTeeDivisionLabel(tb.division)}
+                            </option>
+                          ))}
+                        </select>
                         {selectedTee && (
-                          <p className="text-[12px] text-[#64748B] mt-0.5 truncate">
-                            {selectedTee.gender || "Mixed"} · {getTeeDivisionLabel(selectedTee.division)} ·{" "}
+                          <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                             {selectedTee.yardage ? `${Number(selectedTee.yardage).toLocaleString()} yd` : "—"}
                             {selectedTee.rating ? ` · CR ${selectedTee.rating}` : ""}
-                            {selectedTee.slope ? ` / Slope ${selectedTee.slope}` : ""}
+                            {selectedTee.slope ? ` · Slope ${selectedTee.slope}` : ""}
                           </p>
                         )}
                       </div>
-                      <div className="hidden sm:block w-px h-9 bg-[#E1EFE5] shrink-0" />
-                      <select
-                        value={selectedTeeId}
-                        onChange={(e) =>
-                          set("divisionTeeMap", {
-                            ...(formData.divisionTeeMap || {}),
-                            [div]: e.target.value,
-                          })
-                        }
-                        className="w-full h-11 px-3.5 rounded-xl border border-[#E1EFE5] bg-white text-[14px] font-medium text-[#0F172A] focus:outline-none focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
-                      >
-                        {options.map((tb) => (
-                          <option key={tb.id} value={tb.id}>
-                            {tb.name} ({tb.gender || "Mixed"} · {getTeeDivisionLabel(tb.division)})
-                          </option>
-                        ))}
-                      </select>
                     </div>
                   );
                 })}
@@ -533,42 +543,39 @@ export function Step3FormatDivisions({
             </div>
           )}
 
+          {/* Section 3: Pro Tour entry eligibility */}
           {isProOnlyTournament(formData.divisions) && (
-            <div className="rounded-2xl bg-[#F5FAF6] border border-[#E1EFE5] p-4 sm:p-5 space-y-3.5">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheckIcon className="w-5 h-5 text-[#009A60] shrink-0 mt-0.5" />
-                <div>
-                  <h5 className="text-[14px] font-semibold text-[#0F172A]">
-                    Pro Tour Entry Eligibility
-                  </h5>
-                  <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
-                    Choose whether elite Category 1 Amateurs may compete alongside Verified Professionals, or restrict registration strictly to Professionals.
-                  </p>
-                </div>
+            <div className="space-y-3.5 pt-2">
+              <div>
+                <h5 className="text-[15px] font-semibold text-[#0F172A]">
+                  Pro Tour entry eligibility
+                </h5>
+                <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                  Allow elite Category 1 amateurs alongside verified professionals, or restrict to professionals only.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <button
                   type="button"
                   onClick={() => set("strictProOnly", false)}
                   className={cn(
-                    "text-left rounded-xl border p-3.5 transition-all cursor-pointer",
+                    "text-left rounded-2xl bg-white p-4 sm:p-5 transition-all cursor-pointer",
                     !formData.strictProOnly
-                      ? "bg-white border-[#009A60] ring-2 ring-[#009A60]/15 shadow-2xs"
-                      : "bg-white/70 border-[#E1EFE5] hover:border-[#009A60]/40",
+                      ? "border-2 border-[#009A60] shadow-xs"
+                      : "border border-[#E1EFE5] hover:border-[#009A60]/50",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                    <span className="text-[14.5px] font-semibold text-[#0F172A]">
                       Pros &amp; Category 1 Amateurs
                     </span>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60]">
+                    <span className="text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] shrink-0">
                       Recommended
                     </span>
                   </div>
-                  <p className="text-[12.5px] font-normal text-[#64748B] mt-1.5 leading-relaxed">
-                    Open to <strong className="font-medium text-[#0F172A]">Verified Professionals</strong> and{" "}
-                    <strong className="font-medium text-[#0F172A]">Category 1 Amateurs (HCP ≤ 5.0)</strong>. Amateurs play scratch (gross) for trophy / Low Amateur honours and waive cash purse payouts above R&amp;A/USGA limits. Category 2–6 amateurs are automatically blocked.
+                  <p className="text-[13px] font-normal text-[#64748B] mt-2 leading-relaxed">
+                    Verified Professionals and Category 1 Amateurs (HCP ≤ 5.0). Amateurs play scratch for trophy honours and waive cash purses. Category 2–6 are blocked.
                   </p>
                 </button>
 
@@ -576,22 +583,22 @@ export function Step3FormatDivisions({
                   type="button"
                   onClick={() => set("strictProOnly", true)}
                   className={cn(
-                    "text-left rounded-xl border p-3.5 transition-all cursor-pointer",
+                    "text-left rounded-2xl bg-white p-4 sm:p-5 transition-all cursor-pointer",
                     formData.strictProOnly
-                      ? "bg-white border-[#009A60] ring-2 ring-[#009A60]/15 shadow-2xs"
-                      : "bg-white/70 border-[#E1EFE5] hover:border-[#009A60]/40",
+                      ? "border-2 border-[#009A60] shadow-xs"
+                      : "border border-[#E1EFE5] hover:border-[#009A60]/50",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13.5px] font-semibold text-[#0F172A]">
-                      Strict Pro-Only (No Amateurs)
+                    <span className="text-[14.5px] font-semibold text-[#0F172A]">
+                      Strict Pro-Only
                     </span>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">
-                      Closed Tour
+                    <span className="text-[11.5px] font-medium px-2.5 py-0.5 rounded-full bg-[#F4F7F5] text-[#64748B] shrink-0">
+                      Closed tour
                     </span>
                   </div>
-                  <p className="text-[12.5px] font-normal text-[#64748B] mt-1.5 leading-relaxed">
-                    Closed professional event. <strong className="font-medium text-[#0F172A]">Verified Professionals only</strong> — all Amateur entries (including Category 1 &amp; scratch amateurs) are blocked at registration.
+                  <p className="text-[13px] font-normal text-[#64748B] mt-2 leading-relaxed">
+                    Verified Professionals only. All amateur entries, including Category 1 scratch players, are blocked at registration.
                   </p>
                 </button>
               </div>
