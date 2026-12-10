@@ -159,7 +159,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
-  const [expandedRoundByPlayer, setExpandedRoundByPlayer] = useState<Record<string, number>>({});
+  const [expandedRoundByPlayer, setExpandedRoundByPlayer] = useState<Record<string, "total" | number>>({});
   const [showHelp, setShowHelp] = useState(false);
 
   const tournamentId = activeTournament?.id;
@@ -920,7 +920,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               const showCutLineBefore =
                 hasMissedCutPlayers && firstMissedCutIndex === idx && idx > 0;
 
-              // Determine which day's 18-hole scorecard to show in the dropdown
+              // Determine which view ("total" or R1..Rx) to show in the expanded player scorecard
               const defaultRoundForTotal = (() => {
                 for (let d = totalDays; d >= 1; d--) {
                   if (player.rounds[d]?.holesPlayed > 0) return d;
@@ -928,14 +928,34 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                 return currentRoundNumber;
               })();
 
-              const activeDropdownDay =
+              const activeDropdownView: "total" | number =
                 expandedRoundByPlayer[player.id] ??
-                (typeof selectedTab === "number"
-                  ? selectedTab
-                  : defaultRoundForTotal);
+                (totalDays > 1 && selectedTab === "total"
+                  ? "total"
+                  : typeof selectedTab === "number"
+                    ? selectedTab
+                    : defaultRoundForTotal);
+              const isDropdownTotal = totalDays > 1 && activeDropdownView === "total";
+              const activeDropdownDay =
+                typeof activeDropdownView === "number" ? activeDropdownView : defaultRoundForTotal;
               const roundData = player.rounds[activeDropdownDay];
               const frontNine = roundData?.holes.slice(0, 9) || [];
               const backNine = roundData?.holes.slice(9, 18) || [];
+
+              const playedRoundEntries = Array.from({ length: totalDays }, (_, i) => i + 1)
+                .map((dayNum) => {
+                  const r = player.rounds[dayNum];
+                  if (!r || r.holesPlayed <= 0) return null;
+                  const f9 = r.holes.slice(0, 9).filter((h) => h.strokes !== null);
+                  const b9 = r.holes.slice(9, 18).filter((h) => h.strokes !== null);
+                  const outSum = f9.length > 0 ? f9.reduce((acc, h) => acc + (h.strokes || 0), 0) : null;
+                  const inSum = b9.length > 0 ? b9.reduce((acc, h) => acc + (h.strokes || 0), 0) : null;
+                  return { dayNum, stats: r, outSum, inSum };
+                })
+                .filter((x): x is NonNullable<typeof x> => x !== null);
+
+              const totalAggStrokes = playedRoundEntries.reduce((acc, e) => acc + e.stats.totalStrokes, 0);
+              const totalAggToPar = playedRoundEntries.reduce((acc, e) => acc + (e.stats.toPar ?? 0), 0);
 
               return (
                 <React.Fragment key={player.id}>
@@ -1046,16 +1066,33 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                   {isExpanded && (
                     <div className="px-3 pb-3.5 pt-0.5">
                       <div className="rounded-xl bg-[#f5f1e6] p-3 space-y-2.5 border border-[#0f3d2e]/8">
-                        {/* Per-Player Round Switcher Tabs (R1..Rn) */}
+                        {/* Per-Player Round Switcher Tabs (Total, R1..Rx) */}
                         {totalDays > 1 && (
                           <div
                             className="grid gap-1 p-1 rounded-xl bg-[#0f3d2e]/[0.06]"
-                            style={{ gridTemplateColumns: `repeat(${totalDays}, minmax(0, 1fr))` }}
+                            style={{ gridTemplateColumns: `repeat(${totalDays + 1}, minmax(0, 1fr))` }}
                           >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedRoundByPlayer((prev) => ({
+                                  ...prev,
+                                  [player.id]: "total",
+                                }));
+                              }}
+                              className={`py-1.5 px-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
+                                isDropdownTotal
+                                  ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
+                                  : "text-[#0f3d2e]/75 hover:text-[#0f3d2e]"
+                              }`}
+                            >
+                              Total
+                            </button>
                             {Array.from({ length: totalDays }, (_, i) => i + 1).map((dayNum) => {
                               const rStats = player.rounds[dayNum];
                               const hasScore = Boolean(rStats && rStats.holesPlayed > 0);
-                              const isRoundActive = activeDropdownDay === dayNum;
+                              const isRoundActive = !isDropdownTotal && activeDropdownDay === dayNum;
                               return (
                                 <button
                                   key={`p-r-${dayNum}`}
@@ -1067,7 +1104,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                                       [player.id]: dayNum,
                                     }));
                                   }}
-                                  className={`py-1.5 px-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer tabular-nums flex items-center justify-center gap-1 ${
+                                  className={`py-1.5 px-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
                                     isRoundActive
                                       ? "bg-[#0f3d2e] text-[#f5f1e6] shadow-xs"
                                       : hasScore
@@ -1075,43 +1112,103 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                                         : "text-[#0f3d2e]/35 hover:text-[#0f3d2e]/55"
                                   }`}
                                 >
-                                  <span>R{dayNum}</span>
-                                  {hasScore && (
-                                    <span
-                                      className={`text-[10px] font-semibold ${
-                                        isRoundActive ? "text-[#c9f26b]" : "text-[#1f6b4f]"
-                                      }`}
-                                    >
-                                      {rStats.totalStrokes}
-                                    </span>
-                                  )}
+                                  R{dayNum}
                                 </button>
                               );
                             })}
                           </div>
                         )}
 
-                        {/* Dropdown Header: Selected Day + Round Summary */}
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1f6b4f]">
-                            Round {activeDropdownDay} · 18 Holes
-                          </span>
-                          {roundData && roundData.holesPlayed > 0 && (
-                            <span className="text-[12px] font-bold text-[#0f3d2e] bg-[#fffdf7] border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full tabular-nums">
-                              {roundData.totalStrokes} ({formatToPar(roundData.toPar)})
-                            </span>
-                          )}
-                        </div>
+                        {isDropdownTotal ? (
+                          <>
+                            {/* Total Summary Header */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1f6b4f]">
+                                Total · {playedRoundEntries.length}{" "}
+                                {playedRoundEntries.length === 1 ? "Round" : "Rounds"}
+                              </span>
+                              {playedRoundEntries.length > 0 && (
+                                <span className="text-[12px] font-bold text-[#0f3d2e] bg-[#fffdf7] border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full tabular-nums">
+                                  {totalAggStrokes} ({formatToPar(totalAggToPar)})
+                                </span>
+                              )}
+                            </div>
 
-                        {roundData && roundData.holesPlayed > 0 ? (
-                          <div className="space-y-2.5">
-                            {renderNineHoleGrid(frontNine, "OUT")}
-                            {renderNineHoleGrid(backNine, "IN")}
-                          </div>
+                            {playedRoundEntries.length > 0 ? (
+                              <div className="rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10 divide-y divide-[#0f3d2e]/8 overflow-hidden">
+                                {playedRoundEntries.map((entry) => (
+                                  <button
+                                    key={`p-tot-r-${entry.dayNum}`}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setExpandedRoundByPlayer((prev) => ({
+                                        ...prev,
+                                        [player.id]: entry.dayNum,
+                                      }));
+                                    }}
+                                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#0f3d2e]/[0.03] active:bg-[#0f3d2e]/[0.06] transition-colors cursor-pointer"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span className="w-8 h-8 rounded-lg bg-[#f5f1e6] border border-[#0f3d2e]/12 grid place-items-center text-[11px] font-bold text-[#0f3d2e] shrink-0">
+                                        R{entry.dayNum}
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="text-[13px] font-semibold text-[#0f3d2e] leading-snug">
+                                          Round {entry.dayNum}
+                                        </div>
+                                        <div className="text-[11px] text-[#0f3d2e]/55 tabular-nums">
+                                          {entry.outSum !== null && entry.inSum !== null
+                                            ? `OUT ${entry.outSum} · IN ${entry.inSum}`
+                                            : `${entry.stats.holesPlayed} holes`}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="text-right shrink-0 tabular-nums">
+                                      <div
+                                        className="font-serif text-[16px] font-bold text-[#0f3d2e] leading-none"
+                                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                                      >
+                                        {entry.stats.totalStrokes}
+                                      </div>
+                                      <div className="text-[10.5px] font-semibold text-[#1f6b4f] mt-0.5">
+                                        {formatToPar(entry.stats.toPar)}
+                                      </div>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="rounded-xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 py-3 px-3 text-center text-[12px] text-[#0f3d2e]/60">
+                                No completed rounds recorded yet.
+                              </div>
+                            )}
+                          </>
                         ) : (
-                          <div className="rounded-xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 py-3 px-3 text-center text-[12px] text-[#0f3d2e]/60">
-                            No hole scores recorded for Round {activeDropdownDay} yet.
-                          </div>
+                          <>
+                            {/* Dropdown Header: Selected Day + Round Summary */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1f6b4f]">
+                                Round {activeDropdownDay} · 18 Holes
+                              </span>
+                              {roundData && roundData.holesPlayed > 0 && (
+                                <span className="text-[12px] font-bold text-[#0f3d2e] bg-[#fffdf7] border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full tabular-nums">
+                                  {roundData.totalStrokes} ({formatToPar(roundData.toPar)})
+                                </span>
+                              )}
+                            </div>
+
+                            {roundData && roundData.holesPlayed > 0 ? (
+                              <div className="space-y-2.5">
+                                {renderNineHoleGrid(frontNine, "OUT")}
+                                {renderNineHoleGrid(backNine, "IN")}
+                              </div>
+                            ) : (
+                              <div className="rounded-xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 py-3 px-3 text-center text-[12px] text-[#0f3d2e]/60">
+                                No hole scores recorded for Round {activeDropdownDay} yet.
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
