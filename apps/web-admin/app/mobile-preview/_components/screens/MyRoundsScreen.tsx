@@ -79,6 +79,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
   const [featuredGroupings, setFeaturedGroupings] = useState<any>(null);
+  const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
 
   const upcomingTournamentIds = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -288,6 +289,251 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   }, [recentRounds, liveTournaments, registeredTournamentIds]);
 
   if (targetScreen !== "my-rounds") return null;
+
+  const getScoreBadgeStyle = (strokes: number | null, par: number) => {
+    if (strokes === null) return "text-[#132247]/35 font-normal";
+    const diff = strokes - par;
+    if (diff <= -2) return "bg-[#E5C158] text-[#132247] ring-1 ring-[#132247]/25 rounded-full font-bold";
+    if (diff === -1) return "bg-[#132247] text-[#F9F6F0] rounded-full font-bold";
+    if (diff === 0) return "text-[#132247] font-semibold";
+    if (diff === 1) return "bg-orange-100 text-orange-700 rounded-md font-semibold";
+    return "bg-rose-100 text-rose-700 rounded-md font-bold";
+  };
+
+  const renderCompletedNineGrid = (
+    holes: Array<{ holeNumber: number; par: number; strokes: number | null }>,
+    label: "OUT" | "IN"
+  ) => {
+    const parSum = holes.reduce((acc, h) => acc + h.par, 0);
+    const played = holes.filter((h) => h.strokes !== null);
+    const strokeSum = played.reduce((acc, h) => acc + (h.strokes || 0), 0);
+    return (
+      <div className="rounded-2xl bg-[#fffdf7] border border-[#132247]/10 overflow-hidden shadow-2xs">
+        <div className="grid grid-cols-10 text-center">
+          {holes.map((h) => (
+            <div
+              key={`ch-${h.holeNumber}`}
+              className="py-2 bg-[#132247]/[0.05] text-[#132247]/70 text-[11px] font-semibold border-b border-[#132247]/10"
+            >
+              {h.holeNumber}
+            </div>
+          ))}
+          <div className="py-2 bg-[#132247]/10 text-[#132247] text-[10.5px] font-bold border-b border-[#132247]/10">
+            {label}
+          </div>
+
+          {holes.map((h) => (
+            <div
+              key={`cp-${h.holeNumber}`}
+              className="py-1.5 text-[#132247]/50 text-[10.5px] font-normal border-b border-[#132247]/8"
+            >
+              {h.par}
+            </div>
+          ))}
+          <div className="py-1.5 bg-[#132247]/[0.04] text-[#132247]/75 text-[10.5px] font-semibold border-b border-[#132247]/8">
+            {parSum}
+          </div>
+
+          {holes.map((h) => (
+            <div key={`cs-${h.holeNumber}`} className="py-2 flex items-center justify-center">
+              <span
+                className={`w-6 h-6 inline-flex items-center justify-center text-[12px] tabular-nums ${getScoreBadgeStyle(
+                  h.strokes,
+                  h.par
+                )}`}
+              >
+                {h.strokes ?? "–"}
+              </span>
+            </div>
+          ))}
+          <div className="py-2 bg-[#132247]/[0.05] flex items-center justify-center font-bold text-[12px] text-[#132247] tabular-nums">
+            {played.length > 0 ? strokeSum : "–"}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (selectedCompletedRound) {
+    const rawHoles: Array<{ holeNumber: number; par: number; strokes: number }> = Array.isArray(
+      selectedCompletedRound.holeScores
+    )
+      ? selectedCompletedRound.holeScores
+      : [];
+    const holeMap = new Map(rawHoles.map((h) => [h.holeNumber, h]));
+    const full18 = Array.from({ length: 18 }, (_, i) => {
+      const num = i + 1;
+      const found = holeMap.get(num);
+      return {
+        holeNumber: num,
+        par: found?.par ?? 4,
+        strokes: found?.strokes ?? null,
+      };
+    });
+    const frontNine = full18.slice(0, 9);
+    const backNine = full18.slice(9, 18);
+    const totalGross =
+      rawHoles.length > 0
+        ? rawHoles.reduce((acc, h) => acc + h.strokes, 0)
+        : Number(selectedCompletedRound.grossScore || selectedCompletedRound.netScore || 0);
+    const totalParPlayed =
+      rawHoles.length > 0
+        ? rawHoles.reduce((acc, h) => acc + h.par, 0)
+        : Number(selectedCompletedRound.par || 72);
+    const toParVal = totalGross > 0 ? totalGross - totalParPlayed : null;
+    const toParText =
+      toParVal === null ? "—" : toParVal === 0 ? "E" : toParVal < 0 ? `−${Math.abs(toParVal)}` : `+${toParVal}`;
+    const matchedTourneyIdx = selectedCompletedRound.tournamentId
+      ? (Array.isArray(liveTournaments) ? liveTournaments : []).findIndex(
+          (t: any) => String(t.id) === String(selectedCompletedRound.tournamentId)
+        )
+      : -1;
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#132247] h-full relative overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
+          <header className="flex items-center justify-between px-4 pt-5 pb-3">
+            <button
+              type="button"
+              onClick={() => setSelectedCompletedRound(null)}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white active:scale-95 transition-all cursor-pointer shrink-0"
+              aria-label="Back to My Rounds"
+            >
+              <ArrowLeftIcon className="w-4 h-4" />
+            </button>
+            <div className="text-center min-w-0 px-2">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#132247] leading-tight"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Round Scorecard
+              </h1>
+              <p className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/65 uppercase mt-0.5">
+                {selectedCompletedRound.month} {selectedCompletedRound.day} · {selectedCompletedRound.status || "COMPLETED"}
+              </p>
+            </div>
+            <div className="w-10 shrink-0" />
+          </header>
+
+          {/* Summary Card */}
+          <section className="px-4 mt-2">
+            <div className="rounded-[24px] bg-[#132247] text-[#F9F6F0] p-5 shadow-lg shadow-[#132247]/15">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-[0.14em] uppercase text-[#E5C158]">
+                <span className="truncate">
+                  {selectedCompletedRound.tournamentName
+                    ? `${formatTitleCase(selectedCompletedRound.tournamentName)}${
+                        selectedCompletedRound.roundNumber ? ` · R${selectedCompletedRound.roundNumber}` : ""
+                      }`
+                    : `${selectedCompletedRound.holes || 18} Holes`}
+                </span>
+                <span className="shrink-0 text-[#F9F6F0]/75">PAR {totalParPlayed}</span>
+              </div>
+
+              <h2
+                className="font-serif text-[22px] font-bold text-[#F9F6F0] leading-tight mt-1.5"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {selectedCompletedRound.clubName}
+              </h2>
+
+              <div className="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-4 gap-2 text-center">
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">Gross</div>
+                  <div
+                    className="font-serif text-[22px] font-bold text-[#F9F6F0] mt-0.5 tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {totalGross > 0 ? totalGross : "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">Net</div>
+                  <div
+                    className="font-serif text-[22px] font-bold text-[#E5C158] mt-0.5 tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {selectedCompletedRound.netScore ?? "—"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">To Par</div>
+                  <div
+                    className="font-serif text-[22px] font-bold text-[#F9F6F0] mt-0.5 tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {toParText}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">Diff</div>
+                  <div
+                    className="font-serif text-[22px] font-bold text-[#F9F6F0] mt-0.5 tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {typeof selectedCompletedRound.scoreDifferential === "number"
+                      ? selectedCompletedRound.scoreDifferential.toFixed(1)
+                      : "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Hole-by-Hole Scorecard */}
+          <section className="px-4 mt-5 space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#132247]/65">
+                18-Hole Breakdown
+              </span>
+              <span className="text-[11px] text-[#132247]/55">
+                {rawHoles.length > 0 ? `${rawHoles.length} holes recorded` : "Summary round"}
+              </span>
+            </div>
+            {rawHoles.length > 0 ? (
+              <div className="space-y-3">
+                {renderCompletedNineGrid(frontNine, "OUT")}
+                {renderCompletedNineGrid(backNine, "IN")}
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#132247]/15 p-5 text-center text-[13px] text-[#132247]/65">
+                Hole-by-hole details are not available for this round summary.
+              </div>
+            )}
+          </section>
+
+          {/* Actions */}
+          <section className="px-4 mt-6 space-y-2.5">
+            {matchedTourneyIdx >= 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof setSelectedTournamentIndex === "function") {
+                    setSelectedTournamentIndex(matchedTourneyIdx);
+                  }
+                  setSelectedCompletedRound(null);
+                  switchScreen("leaderboard");
+                }}
+                className="w-full h-12 rounded-full bg-[#E5C158] hover:bg-[#d9b347] text-[#132247] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-all shadow-sm"
+              >
+                <span>View Tournament Leaderboard</span>
+                <ArrowRightIcon className="w-4 h-4 text-[#132247]" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCompletedRound(null);
+                switchScreen("handicap-tracker");
+              }}
+              className="w-full h-11 rounded-full bg-[#fffdf7] hover:bg-white border border-[#132247]/15 text-[#132247] font-medium text-[13.5px] flex items-center justify-center cursor-pointer transition-all"
+            >
+              View Handicap Tracker
+            </button>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   const featuredRound = upcomingRounds[0] || null;
   const remainingUpcoming = upcomingRounds.slice(1);
@@ -552,8 +798,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     key={round.id}
                     type="button"
                     onClick={() => {
-                      showToast(`${round.clubName} · Net Score ${round.netScore}`, "success", "ROUND DETAILS");
-                      switchScreen("handicap-tracker");
+                      setSelectedCompletedRound(round);
                     }}
                     className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                   >

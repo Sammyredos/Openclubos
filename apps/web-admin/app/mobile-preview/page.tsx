@@ -1234,6 +1234,13 @@ export default function MobilePreviewPage() {
     holes: number;
     status: string;
     netScore: number;
+    grossScore?: number;
+    par?: number;
+    scoreDifferential?: number;
+    tournamentId?: string | null;
+    tournamentName?: string | null;
+    roundNumber?: number | null;
+    holeScores?: Array<{ holeNumber: number; par: number; strokes: number }>;
     month: string;
     day: string;
   }[]>([]);
@@ -1357,6 +1364,13 @@ export default function MobilePreviewPage() {
                 holes: Number(r.holesPlayed || 18),
                 status: r.status === "COUNTED" || r.isCounting ? "ATTESTED" : "COMPLETED",
                 netScore: Number(r.netScore ?? r.grossScore ?? 0),
+                grossScore: Number(r.rawGrossScore ?? r.grossScore ?? 0),
+                par: Number(r.par || 72),
+                scoreDifferential: typeof r.scoreDifferential === "number" ? r.scoreDifferential : undefined,
+                tournamentId: r.tournamentId || null,
+                tournamentName: r.tournamentName || null,
+                roundNumber: r.roundNumber != null ? Number(r.roundNumber) : null,
+                holeScores: Array.isArray(r.holeScores) ? r.holeScores : [],
                 day: String(r.day || "01").padStart(2, "0"),
                 month: String(r.month || "JAN").toUpperCase(),
               }))

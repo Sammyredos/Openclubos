@@ -1630,9 +1630,11 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           },
           group: {
             select: {
+              day: true,
               tournamentId: true,
               tournament: {
                 select: {
+                  name: true,
                   format: true,
                   divisionTeeMap: true,
                 },
@@ -1662,6 +1664,9 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       {
         id: string;
         courseId: string;
+        tournamentId: string | null;
+        tournamentName: string | null;
+        roundNumber: number | null;
         date: Date;
         courseName: string;
         courseRating: number;
@@ -1699,9 +1704,13 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           : new Date(score.recordedAt || Date.now());
       const dateKey = `${recordedDate.toISOString().split('T')[0]}_${course.id}`;
       if (!roundsMap.has(dateKey)) {
+        const grp = (score as any).group;
         roundsMap.set(dateKey, {
           id: dateKey,
           courseId: course.id,
+          tournamentId: grp?.tournamentId || null,
+          tournamentName: grp?.tournament?.name || null,
+          roundNumber: grp?.day != null ? Number(grp.day) : null,
           date: recordedDate,
           courseName: course.name || 'Championship Golf Course',
           courseRating: resolvedTee.courseRating || resolvedTee.par || 72,
@@ -1744,6 +1753,10 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       day: string;
       month: string;
       courseName: string;
+      tournamentId: string | null;
+      tournamentName: string | null;
+      roundNumber: number | null;
+      par: number;
       holesPlayed: number;
       grossScore: number;
       rawGrossScore: number;
@@ -1754,6 +1767,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       pccAdjustment: number;
       isCounting: boolean;
       status: 'COUNTED' | 'EXCLUDED';
+      holeScores: Array<{ holeNumber: number; par: number; strokes: number }>;
     }> = [];
 
     const baseUserHandicap = Number((user.handicap || 0).toFixed(1));
@@ -1786,6 +1800,14 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const dayStr = String(round.date.getUTCDate()).padStart(2, '0');
         const monthStr = MONTH_NAMES[round.date.getUTCMonth()] || 'JAN';
 
+        const sortedHoles = [...holeScores]
+          .sort((a, b) => a.holeNumber - b.holeNumber)
+          .map((h) => ({
+            holeNumber: h.holeNumber,
+            par: h.par,
+            strokes: h.strokes,
+          }));
+
         calculatedRounds.push({
           id: round.id,
           date: isoDate,
@@ -1793,6 +1815,10 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           day: dayStr,
           month: monthStr,
           courseName: round.courseName,
+          tournamentId: round.tournamentId,
+          tournamentName: round.tournamentName,
+          roundNumber: round.roundNumber,
+          par: round.par,
           holesPlayed: holeScores.length,
           grossScore,
           rawGrossScore,
@@ -1803,6 +1829,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           pccAdjustment,
           isCounting: false,
           status: 'EXCLUDED',
+          holeScores: sortedHoles,
         });
       }
     }
