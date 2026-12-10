@@ -81,7 +81,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
   const [featuredGroupings, setFeaturedGroupings] = useState<any>(null);
   const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
-  const [scorecardViewMode, setScorecardViewMode] = useState<string>("TOTAL");
   const [upcomingDisplayLimit, setUpcomingDisplayLimit] = useState(2);
   const [completedDisplayLimit, setCompletedDisplayLimit] = useState(5);
 
@@ -359,7 +358,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   };
 
   if (selectedCompletedRound) {
-    // Collect all REAL played days for the same multi-day tournament (zero dummy days)
+    // Collect all REAL played rounds for the same multi-day tournament (zero dummy rounds)
     const siblingDays = selectedCompletedRound.tournamentId
       ? completedRounds
           .filter(
@@ -372,44 +371,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       : [];
 
     const hasMultiDay = siblingDays.length > 1;
-    const isTotalView = hasMultiDay && scorecardViewMode === "TOTAL";
-    const activeDayRound =
-      hasMultiDay && !isTotalView
-        ? siblingDays.find((d: any) => String(d.id) === String(scorecardViewMode)) || selectedCompletedRound
-        : selectedCompletedRound;
+    const activeDayRound = selectedCompletedRound;
 
-    const getRoundMetrics = (r: any) => {
-      const rHoles: Array<{ holeNumber: number; par: number; strokes: number }> = Array.isArray(r?.holeScores)
-        ? r.holeScores
-        : [];
-      const gross =
-        rHoles.length > 0
-          ? rHoles.reduce((acc, h) => acc + Number(h.strokes || 0), 0)
-          : Number(r?.grossScore || r?.netScore || 0);
-      const par =
-        rHoles.length > 0
-          ? rHoles.reduce((acc, h) => acc + Number(h.par || 0), 0)
-          : Number(r?.par || 72);
-      const net =
-        typeof r?.netScore === "number"
-          ? r.netScore
-          : Number.isFinite(Number(r?.netScore))
-            ? Number(r.netScore)
-            : null;
-      const toPar = gross > 0 ? gross - par : null;
-      const diff = typeof r?.scoreDifferential === "number" ? r.scoreDifferential : null;
-      const frontPlayed = rHoles.filter((h) => h.holeNumber >= 1 && h.holeNumber <= 9);
-      const backPlayed = rHoles.filter((h) => h.holeNumber >= 10 && h.holeNumber <= 18);
-      const outSum = frontPlayed.length > 0 ? frontPlayed.reduce((acc, h) => acc + Number(h.strokes || 0), 0) : null;
-      const inSum = backPlayed.length > 0 ? backPlayed.reduce((acc, h) => acc + Number(h.strokes || 0), 0) : null;
-      return { rHoles, gross, par, net, toPar, diff, outSum, inSum };
-    };
-
-    const formatToPar = (val: number | null) =>
-      val === null ? "—" : val === 0 ? "E" : val < 0 ? `−${Math.abs(val)}` : `+${val}`;
-
-    const activeMetrics = getRoundMetrics(activeDayRound);
-    const rawHoles = activeMetrics.rHoles;
+    const rawHoles: Array<{ holeNumber: number; par: number; strokes: number }> = Array.isArray(
+      activeDayRound.holeScores
+    )
+      ? activeDayRound.holeScores
+      : [];
     const holeMap = new Map(rawHoles.map((h) => [h.holeNumber, h]));
     const full18 = Array.from({ length: 18 }, (_, i) => {
       const num = i + 1;
@@ -423,28 +391,25 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     const frontNine = full18.slice(0, 9);
     const backNine = full18.slice(9, 18);
 
-    // Aggregate totals across all real played days when "Total" is active
-    const daySummaries = siblingDays.map((d: any) => ({ round: d, ...getRoundMetrics(d) }));
-    const aggGross = daySummaries.reduce((acc, d) => acc + d.gross, 0);
-    const aggPar = daySummaries.reduce((acc, d) => acc + d.par, 0);
-    const aggNetList = daySummaries.map((d) => d.net).filter((n): n is number => n !== null);
-    const aggNet = aggNetList.length > 0 ? aggNetList.reduce((acc, n) => acc + n, 0) : null;
-    const aggDiffList = daySummaries.map((d) => d.diff).filter((n): n is number => n !== null);
-    const aggAvgDiff =
-      aggDiffList.length > 0 ? aggDiffList.reduce((acc, n) => acc + n, 0) / aggDiffList.length : null;
-
-    const displayPar = isTotalView ? aggPar : activeMetrics.par;
-    const displayGross = isTotalView ? aggGross : activeMetrics.gross;
-    const displayNet = isTotalView ? aggNet : activeMetrics.net;
-    const displayToParText = formatToPar(isTotalView ? (aggGross > 0 ? aggGross - aggPar : null) : activeMetrics.toPar);
-    const displayDiffLabel = isTotalView ? "Avg Diff" : "Diff";
-    const displayDiffText = isTotalView
-      ? aggAvgDiff !== null
-        ? aggAvgDiff.toFixed(1)
-        : "—"
-      : activeMetrics.diff !== null
-        ? activeMetrics.diff.toFixed(1)
-        : "—";
+    const displayGross =
+      rawHoles.length > 0
+        ? rawHoles.reduce((acc, h) => acc + Number(h.strokes || 0), 0)
+        : Number(activeDayRound.grossScore || activeDayRound.netScore || 0);
+    const displayPar =
+      rawHoles.length > 0
+        ? rawHoles.reduce((acc, h) => acc + Number(h.par || 0), 0)
+        : Number(activeDayRound.par || 72);
+    const displayNet =
+      typeof activeDayRound.netScore === "number"
+        ? activeDayRound.netScore
+        : Number.isFinite(Number(activeDayRound.netScore))
+          ? Number(activeDayRound.netScore)
+          : null;
+    const toParVal = displayGross > 0 ? displayGross - displayPar : null;
+    const displayToParText =
+      toParVal === null ? "—" : toParVal === 0 ? "E" : toParVal < 0 ? `−${Math.abs(toParVal)}` : `+${toParVal}`;
+    const displayDiffText =
+      typeof activeDayRound.scoreDifferential === "number" ? activeDayRound.scoreDifferential.toFixed(1) : "—";
 
     const matchedTourneyIdx = selectedCompletedRound.tournamentId
       ? (Array.isArray(liveTournaments) ? liveTournaments : []).findIndex(
@@ -452,9 +417,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         )
       : -1;
 
-    const headerSubtext = isTotalView
-      ? `${siblingDays[0].month} ${siblingDays[0].day} – ${siblingDays[siblingDays.length - 1].month} ${siblingDays[siblingDays.length - 1].day} · ${siblingDays.length} ROUNDS`
-      : `${activeDayRound.month} ${activeDayRound.day} · ${activeDayRound.status || "COMPLETED"}`;
+    const headerSubtext = `${activeDayRound.month} ${activeDayRound.day} · ${activeDayRound.status || "COMPLETED"}`;
 
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#132247] h-full relative overflow-hidden">
@@ -462,10 +425,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           <header className="flex items-center justify-between px-4 pt-5 pb-3">
             <button
               type="button"
-              onClick={() => {
-                setSelectedCompletedRound(null);
-                setScorecardViewMode("TOTAL");
-              }}
+              onClick={() => setSelectedCompletedRound(null)}
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white active:scale-95 transition-all cursor-pointer shrink-0"
               aria-label="Back to My Rounds"
             >
@@ -491,11 +451,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               <div className="flex items-center justify-between gap-2 text-[10px] font-bold tracking-[0.14em] uppercase text-[#E5C158]">
                 <span className="truncate">
                   {activeDayRound.tournamentName
-                    ? isTotalView
-                      ? `${formatTitleCase(activeDayRound.tournamentName)} · Total`
-                      : `${formatTitleCase(activeDayRound.tournamentName)}${
-                          activeDayRound.roundNumber ? ` · R${activeDayRound.roundNumber}` : ""
-                        }`
+                    ? `${formatTitleCase(activeDayRound.tournamentName)}${
+                        activeDayRound.roundNumber ? ` · R${activeDayRound.roundNumber}` : ""
+                      }`
                     : `${activeDayRound.holes || 18} Holes`}
                 </span>
                 <span className="shrink-0 text-[#F9F6F0]/75">PAR {displayPar}</span>
@@ -537,9 +495,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">
-                    {displayDiffLabel}
-                  </div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">Diff</div>
                   <div
                     className="font-serif text-[22px] font-bold text-[#F9F6F0] mt-0.5 tabular-nums"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
@@ -551,34 +507,20 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             </div>
           </section>
 
-          {/* Total + Per-Day Switcher (Total, D1, D2, ..., Dx) — strictly real played days from PostgreSQL */}
+          {/* Per-Round Switcher (R1, R2, ..., Rx) — strictly real played rounds from PostgreSQL */}
           {hasMultiDay && (
             <section className="px-4 mt-4">
               <div
                 className="grid gap-1 p-1 rounded-xl bg-[#132247]/[0.06]"
-                style={{ gridTemplateColumns: `repeat(${siblingDays.length + 1}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${siblingDays.length}, minmax(0, 1fr))` }}
               >
-                <button
-                  type="button"
-                  onClick={() => setScorecardViewMode("TOTAL")}
-                  className={`py-2 px-1 rounded-lg text-[12px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
-                    isTotalView
-                      ? "bg-[#132247] text-[#F9F6F0] shadow-xs"
-                      : "text-[#132247]/70 hover:text-[#132247]"
-                  }`}
-                >
-                  Total
-                </button>
                 {siblingDays.map((dayRound: any) => {
-                  const isActiveDay = !isTotalView && String(dayRound.id) === String(activeDayRound.id);
+                  const isActiveDay = String(dayRound.id) === String(activeDayRound.id);
                   return (
                     <button
                       key={dayRound.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedCompletedRound(dayRound);
-                        setScorecardViewMode(String(dayRound.id));
-                      }}
+                      onClick={() => setSelectedCompletedRound(dayRound)}
                       className={`py-2 px-1 rounded-lg text-[12px] font-semibold transition-all cursor-pointer flex items-center justify-center ${
                         isActiveDay
                           ? "bg-[#132247] text-[#F9F6F0] shadow-xs"
@@ -593,86 +535,27 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             </section>
           )}
 
-          {/* Round-by-Round Summary (Total) OR Hole-by-Hole Scorecard (D1–Dx / Single Day) */}
-          {isTotalView ? (
-            <section className="px-4 mt-5 space-y-3">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#132247]/65">
-                  Round-by-Round
-                </span>
-                <span className="text-[11px] text-[#132247]/55 shrink-0">
-                  Tap for 18-hole card
-                </span>
+          {/* 18-Hole Scorecard Breakdown */}
+          <section className="px-4 mt-5 space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#132247]/65">
+                18-Hole Breakdown
+              </span>
+              <span className="text-[11px] text-[#132247]/55">
+                {rawHoles.length > 0 ? `${rawHoles.length} holes recorded` : "Summary round"}
+              </span>
+            </div>
+            {rawHoles.length > 0 ? (
+              <div className="space-y-3">
+                {renderCompletedNineGrid(frontNine, "OUT")}
+                {renderCompletedNineGrid(backNine, "IN")}
               </div>
-              <div className="rounded-2xl bg-[#fffdf7] border border-[#132247]/10 divide-y divide-[#132247]/8 overflow-hidden shadow-2xs">
-                {daySummaries.map((d) => (
-                  <button
-                    key={d.round.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCompletedRound(d.round);
-                      setScorecardViewMode(String(d.round.id));
-                    }}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#132247]/[0.025] active:bg-[#132247]/[0.05] transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex items-center justify-center shrink-0">
-                        <span className="text-[12px] font-bold text-[#132247]">
-                          R{d.round.roundNumber}
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[14px] font-semibold text-[#132247] leading-snug">
-                          Round {d.round.roundNumber} · {d.round.month} {d.round.day}
-                        </div>
-                        <div className="text-[11.5px] text-[#132247]/55 mt-0.5 tabular-nums">
-                          {d.outSum !== null && d.inSum !== null
-                            ? `OUT ${d.outSum} · IN ${d.inSum}`
-                            : `${d.round.holes || 18} Holes`}
-                          {d.net !== null ? ` · Net ${d.net}` : ""}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <div className="text-right tabular-nums">
-                        <div
-                          className="font-serif text-[20px] font-bold text-[#132247] leading-none"
-                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                        >
-                          {d.gross > 0 ? d.gross : "—"}
-                        </div>
-                        <div className="text-[10.5px] font-semibold text-[#132247]/55 mt-0.5">
-                          {formatToPar(d.toPar)}
-                        </div>
-                      </div>
-                      <ArrowRightIcon className="w-3.5 h-3.5 text-[#132247]/35" />
-                    </div>
-                  </button>
-                ))}
+            ) : (
+              <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#132247]/15 p-5 text-center text-[13px] text-[#132247]/65">
+                Hole-by-hole details are not available for this round summary.
               </div>
-            </section>
-          ) : (
-            <section className="px-4 mt-5 space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#132247]/65">
-                  18-Hole Breakdown
-                </span>
-                <span className="text-[11px] text-[#132247]/55">
-                  {rawHoles.length > 0 ? `${rawHoles.length} holes recorded` : "Summary round"}
-                </span>
-              </div>
-              {rawHoles.length > 0 ? (
-                <div className="space-y-3">
-                  {renderCompletedNineGrid(frontNine, "OUT")}
-                  {renderCompletedNineGrid(backNine, "IN")}
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#132247]/15 p-5 text-center text-[13px] text-[#132247]/65">
-                  Hole-by-hole details are not available for this round summary.
-                </div>
-              )}
-            </section>
-          )}
+            )}
+          </section>
 
           {/* Actions */}
           <section className="px-4 mt-6 space-y-2.5">
@@ -981,10 +864,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     <button
                       key={round.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedCompletedRound(round);
-                        setScorecardViewMode("TOTAL");
-                      }}
+                      onClick={() => setSelectedCompletedRound(round)}
                       className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
