@@ -220,6 +220,7 @@ export default function MobilePreviewPage() {
   });
   const lastSyncedScreenRef = useRef<ScreenId | null>(activeScreen);
   const [leaderboardReturnScreen, setLeaderboardReturnScreen] = useState<ScreenId>("hub");
+  const [handicapReturnScreen, setHandicapReturnScreen] = useState<ScreenId>("hub");
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -557,6 +558,9 @@ export default function MobilePreviewPage() {
     }
     if (screen === "leaderboard" && activeScreen && activeScreen !== "leaderboard") {
       setLeaderboardReturnScreen(activeScreen);
+    }
+    if (screen === "handicap-tracker" && activeScreen && activeScreen !== "handicap-tracker") {
+      setHandicapReturnScreen(activeScreen);
     }
     lastSyncedScreenRef.current = screen;
     setActiveScreen(screen);
@@ -8680,6 +8684,7 @@ export default function MobilePreviewPage() {
       setTournamentDetailTab,
       tournamentReturnScreen,
       leaderboardReturnScreen,
+      handicapReturnScreen,
       openTournamentDetails,
       isTournamentBookmarked,
       setIsTournamentBookmarked,

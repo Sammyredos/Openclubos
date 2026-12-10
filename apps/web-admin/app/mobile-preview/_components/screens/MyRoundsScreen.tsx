@@ -388,6 +388,17 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           (t: any) => String(t.id) === String(selectedCompletedRound.tournamentId)
         )
       : -1;
+    // Collect all REAL played days for the same multi-day tournament (zero dummy days)
+    const siblingDays = selectedCompletedRound.tournamentId
+      ? completedRounds
+          .filter(
+            (r: any) =>
+              r?.tournamentId &&
+              String(r.tournamentId) === String(selectedCompletedRound.tournamentId) &&
+              r.roundNumber != null
+          )
+          .sort((a: any, b: any) => Number(a.roundNumber) - Number(b.roundNumber))
+      : [];
 
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#132247] h-full relative overflow-hidden">
@@ -436,7 +447,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 {selectedCompletedRound.clubName}
               </h2>
 
-              <div className="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-4 gap-2 text-center">
+              <div className="mt-4 pt-1 grid grid-cols-4 gap-2 text-center">
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.12em] text-[#F9F6F0]/60 font-medium">Gross</div>
                   <div
@@ -478,6 +489,47 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
           </section>
+
+          {/* Per-Day Switcher (D1, D2, D3, D4) — strictly real played days from PostgreSQL */}
+          {siblingDays.length > 1 && (
+            <section className="px-4 mt-4">
+              <div
+                className="grid gap-1.5 p-1 rounded-xl bg-[#132247]/[0.06]"
+                style={{ gridTemplateColumns: `repeat(${siblingDays.length}, minmax(0, 1fr))` }}
+              >
+                {siblingDays.map((dayRound: any) => {
+                  const isActiveDay = String(dayRound.id) === String(selectedCompletedRound.id);
+                  const dayGross =
+                    Array.isArray(dayRound.holeScores) && dayRound.holeScores.length > 0
+                      ? dayRound.holeScores.reduce((acc: number, h: any) => acc + Number(h.strokes || 0), 0)
+                      : Number(dayRound.grossScore || 0);
+                  return (
+                    <button
+                      key={dayRound.id}
+                      type="button"
+                      onClick={() => setSelectedCompletedRound(dayRound)}
+                      className={`py-2 px-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer tabular-nums flex items-center justify-center gap-1 ${
+                        isActiveDay
+                          ? "bg-[#132247] text-[#F9F6F0] shadow-xs"
+                          : "text-[#132247]/70 hover:text-[#132247]"
+                      }`}
+                    >
+                      <span>D{dayRound.roundNumber}</span>
+                      {dayGross > 0 && (
+                        <span
+                          className={`text-[10.5px] font-medium ${
+                            isActiveDay ? "text-[#E5C158]" : "text-[#132247]/55"
+                          }`}
+                        >
+                          {dayGross}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Hole-by-Hole Scorecard */}
           <section className="px-4 mt-5 space-y-3">
@@ -819,6 +871,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                           {round.clubName}
                         </h3>
                         <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
+                          {round.roundNumber ? `D${round.roundNumber} · ` : ""}
                           {round.holes} Holes · {round.status}
                         </p>
                       </div>

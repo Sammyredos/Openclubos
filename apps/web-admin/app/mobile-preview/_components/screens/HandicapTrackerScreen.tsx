@@ -33,6 +33,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    handicapReturnScreen,
     handicapProfile,
     isLoadingHandicapProfile,
     authenticatedPlayer,
@@ -230,7 +231,7 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
       <header className="w-full px-4 pt-5 pb-3 flex items-center justify-between sticky top-0 z-30 bg-[#f5f1e6]/95 backdrop-blur-md shrink-0">
         <button
           type="button"
-          onClick={() => switchScreen("hub")}
+          onClick={() => switchScreen(handicapReturnScreen || "hub")}
           className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
           aria-label="Go back"
           title="Back to Home"

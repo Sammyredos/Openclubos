@@ -1635,6 +1635,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
               tournament: {
                 select: {
                   name: true,
+                  startDate: true,
                   format: true,
                   divisionTeeMap: true,
                 },
@@ -1707,11 +1708,29 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         const grp = (score as any).group;
         roundsMap.set(dateKey, {
           id: dateKey,
+      const grp = (score as any).group;
+      const roundKey =
+        grp?.tournamentId && grp?.day != null
+          ? `${grp.tournamentId}_day_${grp.day}`
+          : `${recordedDate.toISOString().split('T')[0]}_${course.id}`;
+      if (!roundsMap.has(roundKey)) {
+        let effectiveDate = recordedDate;
+        if (grp?.tournament?.startDate && grp?.day != null) {
+          const baseStart = new Date(grp.tournament.startDate);
+          if (!Number.isNaN(baseStart.getTime())) {
+            effectiveDate = new Date(
+              baseStart.getTime() + (Math.max(1, Number(grp.day)) - 1) * 86400000,
+            );
+          }
+        }
+        roundsMap.set(roundKey, {
+          id: roundKey,
           courseId: course.id,
           tournamentId: grp?.tournamentId || null,
           tournamentName: grp?.tournament?.name || null,
           roundNumber: grp?.day != null ? Number(grp.day) : null,
           date: recordedDate,
+          date: effectiveDate,
           courseName: course.name || 'Championship Golf Course',
           courseRating: resolvedTee.courseRating || resolvedTee.par || 72,
           slopeRating: resolvedTee.slopeRating || 113,
@@ -1720,6 +1739,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         });
       }
       const roundEntry = roundsMap.get(dateKey)!;
+      const roundEntry = roundsMap.get(roundKey)!;
       // Keep most recent entry per hole number within the round
       if (!roundEntry.holeScoresMap.has(score.hole.number)) {
         roundEntry.holeScoresMap.set(score.hole.number, {
@@ -1759,6 +1779,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
       par: number;
       holesPlayed: number;
       grossScore: number;
+      netScore: number;
       rawGrossScore: number;
       adjustedGrossScore: number;
       rawScoreDifferential: number;
@@ -1808,6 +1829,8 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
             strokes: h.strokes,
           }));
 
+        const netScore = Math.max(0, grossScore - courseHandicap);
+
         calculatedRounds.push({
           id: round.id,
           date: isoDate,
@@ -1821,6 +1844,7 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           par: round.par,
           holesPlayed: holeScores.length,
           grossScore,
+          netScore,
           rawGrossScore,
           adjustedGrossScore,
           rawScoreDifferential: rawDiff,
