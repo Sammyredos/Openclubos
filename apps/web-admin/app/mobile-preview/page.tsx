@@ -1312,6 +1312,9 @@ export default function MobilePreviewPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authenticatedPlayer, setAuthenticatedPlayer] = useState<AuthenticatedPlayer | null>(null);
+  const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(() =>
+    typeof window !== "undefined" ? hasMobileSessionHint() : false
+  );
   const [showPassword, setShowPassword] = useState(false);
 
   const fetchHandicapProfile = useCallback(async (silent = false) => {
@@ -1397,7 +1400,11 @@ export default function MobilePreviewPage() {
     if (typeof window === "undefined") return;
     purgeSensitiveMobileLocalStorage();
 
-    if (!hasMobileSessionHint()) return;
+    if (!hasMobileSessionHint()) {
+      setIsHydratingAuth(false);
+      return;
+    }
+    setIsHydratingAuth(true);
     let cancelled = false;
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
     const token = getInMemoryMobileToken();
@@ -1451,7 +1458,10 @@ export default function MobilePreviewPage() {
           classification: me.classification || undefined,
         });
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => {
+        if (!cancelled) setIsHydratingAuth(false);
+      });
 
     return () => {
       cancelled = true;
@@ -8724,6 +8734,7 @@ export default function MobilePreviewPage() {
       setSelectedTournamentIndex,
       isLoadingTournaments,
       setIsLoadingTournaments,
+      isHydratingAuth,
       recentRounds,
       setRecentRounds,
       courseHoles,

@@ -204,6 +204,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
     setBookmarkedTournaments,
     liveTournaments,
     isLoadingTournaments,
+    isHydratingAuth = false,
     courseHoles,
     registeredTournamentIds,
     myRegistrationsMap,
@@ -218,7 +219,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
   return (
     <>
       {targetScreen === "tournaments" && (() => {
-        if (isLoadingTournaments) {
+        if (isLoadingTournaments || isHydratingAuth) {
           return renderTournamentsSkeleton();
         }
         // Dynamic real tournaments directly wired to the database

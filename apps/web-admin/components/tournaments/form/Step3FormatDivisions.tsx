@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { Input } from "@/components/ui/input";
+import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, GOLF_DIVISIONS, isProOnlyTournament } from "@/lib/utils";
 import { ListOrdered, RefreshCw } from "lucide-react";
 import { Field } from "./FormPrimitives";
@@ -430,23 +430,21 @@ export function Step3FormatDivisions({
                             <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
                               Men&apos;s Tee
                             </label>
-                            <select
+                            <SearchableSelect
                               value={maleTeeId}
-                              onChange={(e) =>
+                              onValueChange={(v) =>
                                 set("divisionTeeMap", {
                                   ...(formData.divisionTeeMap || {}),
-                                  [maleKey]: e.target.value,
-                                  [div]: e.target.value,
+                                  [maleKey]: v,
+                                  [div]: v,
                                 })
                               }
-                              className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
-                            >
-                              {maleOptions.map((tb) => (
-                                <option key={tb.id} value={tb.id}>
-                                  {tb.name} · {getTeeDivisionLabel(tb.division)}
-                                </option>
-                              ))}
-                            </select>
+                              options={maleOptions.map((tb) => ({
+                                value: tb.id!,
+                                label: `${tb.name} · ${getTeeDivisionLabel(tb.division)}`,
+                              }))}
+                              placeholder="Select men's tee..."
+                            />
                             {maleTee && (
                               <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                                 {maleTee.yardage ? `${Number(maleTee.yardage).toLocaleString()} yd` : "—"}
@@ -461,22 +459,20 @@ export function Step3FormatDivisions({
                             <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
                               Women&apos;s Tee
                             </label>
-                            <select
+                            <SearchableSelect
                               value={femaleTeeId}
-                              onChange={(e) =>
+                              onValueChange={(v) =>
                                 set("divisionTeeMap", {
                                   ...(formData.divisionTeeMap || {}),
-                                  [femaleKey]: e.target.value,
+                                  [femaleKey]: v,
                                 })
                               }
-                              className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
-                            >
-                              {femaleOptions.map((tb) => (
-                                <option key={tb.id} value={tb.id}>
-                                  {tb.name} · {getTeeDivisionLabel(tb.division)}
-                                </option>
-                              ))}
-                            </select>
+                              options={femaleOptions.map((tb) => ({
+                                value: tb.id!,
+                                label: `${tb.name} · ${getTeeDivisionLabel(tb.division)}`,
+                              }))}
+                              placeholder="Select women's tee..."
+                            />
                             {femaleTee && (
                               <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                                 {femaleTee.yardage ? `${Number(femaleTee.yardage).toLocaleString()} yd` : "—"}
@@ -512,22 +508,20 @@ export function Step3FormatDivisions({
                         <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8] mb-1.5 block">
                           {singleSlot === "FEMALE" ? "Women's Tee" : "Men's Tee"}
                         </label>
-                        <select
+                        <SearchableSelect
                           value={selectedTeeId}
-                          onChange={(e) =>
+                          onValueChange={(v) =>
                             set("divisionTeeMap", {
                               ...(formData.divisionTeeMap || {}),
-                              [div]: e.target.value,
+                              [div]: v,
                             })
                           }
-                          className="w-full h-10 px-3.5 rounded-xl border border-transparent bg-[#F4F7F5] text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:bg-white focus:border-[#009A60] focus:ring-4 focus:ring-[#009A60]/10 transition-all"
-                        >
-                          {options.map((tb) => (
-                            <option key={tb.id} value={tb.id}>
-                              {tb.name} · {getTeeDivisionLabel(tb.division)}
-                            </option>
-                          ))}
-                        </select>
+                          options={options.map((tb) => ({
+                            value: tb.id!,
+                            label: `${tb.name} · ${getTeeDivisionLabel(tb.division)}`,
+                          }))}
+                          placeholder={singleSlot === "FEMALE" ? "Select women's tee..." : "Select men's tee..."}
+                        />
                         {selectedTee && (
                           <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 truncate">
                             {selectedTee.yardage ? `${Number(selectedTee.yardage).toLocaleString()} yd` : "—"}
