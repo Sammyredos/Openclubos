@@ -462,6 +462,7 @@ export class TournamentsService implements OnModuleInit {
         registrationCloseAt: true,
         registrationOpenAt: true,
         divisions: true,
+        strictProOnly: true,
         genderRestriction: true,
         club: {
           select: { id: true, name: true, logo: true, city: true, state: true },

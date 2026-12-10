@@ -247,11 +247,14 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     [authenticatedPlayer]
   );
 
-  const numericPlayerHcp = useMemo(() => {
+  const nullablePlayerHcp = useMemo(() => {
     const raw = handicapProfile?.handicapIndex ?? (authenticatedPlayer as any)?.handicap;
+    if (raw === null || raw === undefined || raw === "") return null;
     const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : 18.0;
+    return Number.isFinite(parsed) ? parsed : null;
   }, [handicapProfile, authenticatedPlayer]);
+
+  const numericPlayerHcp = nullablePlayerHcp ?? 18.0;
 
   const CHAMPIONSHIP_MAX_HANDICAP = 9.0;
   const CATEGORY_1_MAX_HANDICAP = 5.0;
@@ -286,8 +289,10 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       if (isStrictProOnly) {
         ineligibleReason =
           "This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.";
-      } else if (numericPlayerHcp > effectiveProTourMaxHcp) {
-        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${numericPlayerHcp.toFixed(1)}.`;
+      } else if (nullablePlayerHcp === null) {
+        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`;
+      } else if (nullablePlayerHcp > effectiveProTourMaxHcp) {
+        ineligibleReason = `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${nullablePlayerHcp.toFixed(1)}.`;
       }
     }
 
@@ -337,7 +342,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       }
     }
     return { divisionOptions: evaluated, proTourIneligibleReason: ineligibleReason };
-  }, [activeTournament, isPlayerPro, playerGender, numericPlayerHcp]);
+  }, [activeTournament, isPlayerPro, playerGender, nullablePlayerHcp, numericPlayerHcp]);
 
   const availableDivisions = useMemo(
     () => divisionOptions.filter((d) => d.eligible).map((d) => d.name),

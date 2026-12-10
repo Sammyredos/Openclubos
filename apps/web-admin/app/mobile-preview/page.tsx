@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
   Smartphone,
   CheckCircle2,
@@ -6933,9 +6933,10 @@ export default function MobilePreviewPage() {
         }
       }
 
-      const amateurOnly = isAmateurOnlyTournament(
-        (t as any).rawDivisions?.length ? (t as any).rawDivisions : t.divisions
-      );
+      const rawDivisionsInput = (t as any).rawDivisions?.length ? (t as any).rawDivisions : t.divisions;
+      const amateurOnly = isAmateurOnlyTournament(rawDivisionsInput);
+      const proOnlyTour = isProOnlyTournament(rawDivisionsInput);
+      const strictProOnly = Boolean((t as any).strictProOnly);
       const playerIsPro = Boolean(
         player.isPro ||
         String(player.classification || "").toUpperCase() === "PROFESSIONAL" ||
@@ -6952,6 +6953,62 @@ export default function MobilePreviewPage() {
           reason: "Professionals are not permitted to register for Amateur tournaments.",
           buttonLabel: "Amateurs Only",
         });
+      }
+      if (proOnlyTour && !playerIsPro) {
+        if (strictProOnly) {
+          checks.push({
+            label: "Division",
+            requirement: "Required: Verified Professional",
+            userValue: "Amateur",
+            passed: false,
+          });
+          failures.push({
+            reason: "This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.",
+            buttonLabel: "Professionals Only",
+          });
+        } else {
+          const CATEGORY_1_MAX_HCP = 5.0;
+          const rawTourMax = t.hasHandicapRestriction && t.maxHandicap != null ? Number(t.maxHandicap) : null;
+          const effectiveProTourMaxHcp =
+            rawTourMax !== null && !Number.isNaN(rawTourMax)
+              ? Math.min(CATEGORY_1_MAX_HCP, rawTourMax)
+              : CATEGORY_1_MAX_HCP;
+          const rawPlayerHcp = handicapProfile?.handicapIndex ?? player.handicap ?? player.handicapIndex ?? player.hcp;
+          const parsedPlayerHcp =
+            rawPlayerHcp !== null && rawPlayerHcp !== undefined && rawPlayerHcp !== "" && !Number.isNaN(Number(rawPlayerHcp))
+              ? Number(rawPlayerHcp)
+              : null;
+          if (parsedPlayerHcp === null) {
+            checks.push({
+              label: "Division",
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              userValue: "Amateur (HCP not set)",
+              passed: false,
+            });
+            failures.push({
+              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+              buttonLabel: "Pros & Cat. 1 Only",
+            });
+          } else if (parsedPlayerHcp > effectiveProTourMaxHcp) {
+            checks.push({
+              label: "Division",
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              userValue: `Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
+              passed: false,
+            });
+            failures.push({
+              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${parsedPlayerHcp.toFixed(1)}.`,
+              buttonLabel: "Pros & Cat. 1 Only",
+            });
+          } else {
+            checks.push({
+              label: "Division",
+              requirement: `Required: Pro or Cat. 1 (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)})`,
+              userValue: `Cat. 1 Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
+              passed: true,
+            });
+          }
+        }
       }
 
       if (Array.isArray(t.playerTypes) && t.playerTypes.length > 0) {
