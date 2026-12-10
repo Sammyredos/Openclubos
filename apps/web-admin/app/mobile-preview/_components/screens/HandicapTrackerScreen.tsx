@@ -6,7 +6,6 @@ import {
   ArrowTrendingDownIcon,
   ArrowTrendingUpIcon,
   ShareIcon,
-  TrophyIcon,
 } from "@heroicons/react/24/solid";
 import { Target } from "lucide-react";
 
@@ -346,129 +345,124 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
             </p>
           </section>
 
-          {/* 3. TIMEFRAME SEGMENTED CONTROL */}
-          <div
-            className="grid grid-cols-3 p-1 rounded-[16px] bg-[#EAE6DD]"
-            role="tablist"
-            aria-label="Handicap trend timeframe"
-          >
-            {(
-              [
-                { id: "3M", label: "3 months" },
-                { id: "6M", label: "6 months" },
-                { id: "1Y", label: "1 year" },
-              ] as const
-            ).map((opt) => {
-              const active = timeframe === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setTimeframe(opt.id);
-                    setSelectedPointIdx(null);
-                  }}
-                  className={`py-2.5 rounded-[12px] text-[12.5px] transition-all cursor-pointer ${
-                    active
-                      ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
-                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 4. "YOUR INDEX OVER TIME" INTERACTIVE LINE CHART CARD */}
-          <section className="rounded-[20px] bg-[#fffdf7] p-4 shadow-[0_4px_16px_rgba(15,61,46,0.05)] border border-[#0f3d2e]/6">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-[15px] font-bold text-[#0f3d2e] leading-snug">
-                  Your index over time
-                </h2>
-                <p className="text-[12px] text-[#7A827E] mt-0.5">
-                  Tap a point to see its value.
-                </p>
+          {/* 3 & 4. TIMEFRAME TABS + "YOUR INDEX OVER TIME" CHART (Hidden until real trend data exists) */}
+          {chartPoints && (
+            <>
+              <div
+                className="grid grid-cols-3 p-1 rounded-[16px] bg-[#EAE6DD]"
+                role="tablist"
+                aria-label="Handicap trend timeframe"
+              >
+                {(
+                  [
+                    { id: "3M", label: "3 months" },
+                    { id: "6M", label: "6 months" },
+                    { id: "1Y", label: "1 year" },
+                  ] as const
+                ).map((opt) => {
+                  const active = timeframe === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setTimeframe(opt.id);
+                        setSelectedPointIdx(null);
+                      }}
+                      className={`py-2.5 rounded-[12px] text-[12.5px] transition-all cursor-pointer ${
+                        active
+                          ? "bg-[#0f3d2e] text-white font-semibold shadow-xs"
+                          : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
-              {chartPoints?.activePoint && (
-                <span className="px-3 py-1 rounded-full bg-[#E5F2EB] text-[#134E36] text-[12px] font-semibold shrink-0 tabular-nums">
-                  {chartPoints.activePoint.shortMonth} · {chartPoints.activePoint.value.toFixed(1)}
-                </span>
-              )}
-            </div>
 
-            {chartPoints ? (
-              <div className="mt-4">
-                <svg viewBox="0 0 300 120" className="w-full h-32 overflow-visible">
-                  {/* 3 subtle horizontal gridlines */}
-                  <line x1="12" y1="24" x2="288" y2="24" stroke="#ECEAE4" strokeWidth="1" />
-                  <line x1="12" y1="60" x2="288" y2="60" stroke="#ECEAE4" strokeWidth="1" />
-                  <line x1="12" y1="96" x2="288" y2="96" stroke="#ECEAE4" strokeWidth="1" />
-
-                  {/* Trend polyline */}
-                  <polyline
-                    points={chartPoints.polyline}
-                    fill="none"
-                    stroke="#0f3d2e"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Interactive Tappable Data Points */}
-                  {chartPoints.pts.map((pt) => {
-                    const isSelected = pt.idx === chartPoints.activeIdx;
-                    return (
-                      <g
-                        key={pt.key}
-                        onClick={() => setSelectedPointIdx(pt.idx)}
-                        className="cursor-pointer"
-                      >
-                        {/* Invisible larger tap target */}
-                        <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isSelected ? 5.5 : 4}
-                          fill={isSelected ? "#22C55E" : "#FFFFFF"}
-                          stroke="#0f3d2e"
-                          strokeWidth="2.2"
-                        />
-                      </g>
-                    );
-                  })}
-                </svg>
-
-                {/* X-Axis Month Labels */}
-                <div className="flex items-center justify-between px-3 mt-1">
-                  {chartPoints.pts.map((pt) => {
-                    const isSelected = pt.idx === chartPoints.activeIdx;
-                    return (
-                      <button
-                        key={pt.key}
-                        type="button"
-                        onClick={() => setSelectedPointIdx(pt.idx)}
-                        className={`text-[11px] cursor-pointer transition-colors ${
-                          isSelected ? "font-semibold text-[#0f3d2e]" : "text-[#7A827E]"
-                        }`}
-                      >
-                        {pt.shortMonth}
-                      </button>
-                    );
-                  })}
+              <section className="rounded-[20px] bg-[#fffdf7] p-4 shadow-[0_4px_16px_rgba(15,61,46,0.05)] border border-[#0f3d2e]/6">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-bold text-[#0f3d2e] leading-snug">
+                      Your index over time
+                    </h2>
+                    <p className="text-[12px] text-[#7A827E] mt-0.5">
+                      Tap a point to see its value.
+                    </p>
+                  </div>
+                  {chartPoints.activePoint && (
+                    <span className="px-3 py-1 rounded-full bg-[#E5F2EB] text-[#134E36] text-[12px] font-semibold shrink-0 tabular-nums">
+                      {chartPoints.activePoint.shortMonth} · {chartPoints.activePoint.value.toFixed(1)}
+                    </span>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <div className="mt-4 py-6 rounded-2xl bg-[#f5f1e6] px-4 text-center">
-                <p className="text-[12.5px] text-[#7A827E] leading-relaxed">
-                  Post at least 2 attested rounds in the last {timeframeLabel} to view your interactive trend line.
-                </p>
-              </div>
-            )}
-          </section>
+
+                <div className="mt-4">
+                  <svg viewBox="0 0 300 120" className="w-full h-32 overflow-visible">
+                    {/* 3 subtle horizontal gridlines */}
+                    <line x1="12" y1="24" x2="288" y2="24" stroke="#ECEAE4" strokeWidth="1" />
+                    <line x1="12" y1="60" x2="288" y2="60" stroke="#ECEAE4" strokeWidth="1" />
+                    <line x1="12" y1="96" x2="288" y2="96" stroke="#ECEAE4" strokeWidth="1" />
+
+                    {/* Trend polyline */}
+                    <polyline
+                      points={chartPoints.polyline}
+                      fill="none"
+                      stroke="#0f3d2e"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Interactive Tappable Data Points */}
+                    {chartPoints.pts.map((pt) => {
+                      const isSelected = pt.idx === chartPoints.activeIdx;
+                      return (
+                        <g
+                          key={pt.key}
+                          onClick={() => setSelectedPointIdx(pt.idx)}
+                          className="cursor-pointer"
+                        >
+                          {/* Invisible larger tap target */}
+                          <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={isSelected ? 5.5 : 4}
+                            fill={isSelected ? "#22C55E" : "#FFFFFF"}
+                            stroke="#0f3d2e"
+                            strokeWidth="2.2"
+                          />
+                        </g>
+                      );
+                    })}
+                  </svg>
+
+                  {/* X-Axis Month Labels */}
+                  <div className="flex items-center justify-between px-3 mt-1">
+                    {chartPoints.pts.map((pt) => {
+                      const isSelected = pt.idx === chartPoints.activeIdx;
+                      return (
+                        <button
+                          key={pt.key}
+                          type="button"
+                          onClick={() => setSelectedPointIdx(pt.idx)}
+                          className={`text-[11px] cursor-pointer transition-colors ${
+                            isSelected ? "font-semibold text-[#0f3d2e]" : "text-[#7A827E]"
+                          }`}
+                        >
+                          {pt.shortMonth}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
 
           {/* 5. NEXT GOAL CARD */}
           <section className="rounded-[20px] bg-[#fffdf7] p-4 shadow-[0_4px_16px_rgba(15,61,46,0.05)] border border-[#0f3d2e]/6">
@@ -503,103 +497,83 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
             </p>
           </section>
 
-          {/* 6. RECENT ROUNDS SECTION (Former 3-Column Arrangement & Typography on Current Editorial Colors) */}
-          <section className="pt-1">
-            <div className="flex items-center justify-between mb-2.5 px-0.5">
-              <h2 className="text-[15px] font-bold text-[#0f3d2e] tracking-tight">
-                Recent Rounds
-              </h2>
-              {realRounds.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllRounds((v) => !v)}
-                  className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
-                >
-                  {showAllRounds ? "SHOW LESS" : "SEE ALL"}
-                </button>
-              )}
-            </div>
-
-            {visibleRounds.length > 0 ? (
-              <>
-                <div className="space-y-2.5">
-                  {visibleRounds.map((round: any) => (
-                    <div
-                      key={round.id}
-                      className="rounded-[16px] bg-[#fffdf7] px-3.5 py-3 shadow-[0_2px_10px_rgba(15,61,46,0.04)] border border-[#0f3d2e]/6 flex items-center gap-3"
-                    >
-                      {/* Left: Stacked Date Tile */}
-                      <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[17px] font-bold text-[#0f3d2e] leading-none tabular-nums">
-                          {round.day}
-                        </span>
-                        <span className="text-[9.5px] font-bold tracking-wider text-[#1f6b4f] uppercase leading-none mt-1">
-                          {round.month}
-                        </span>
-                      </div>
-
-                      {/* Center: Course Name + Inline Gross | Diff */}
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
-                          {round.courseName}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[12px] leading-tight">
-                          <span className="text-[#7A827E] tabular-nums">
-                            Gross {round.gross > 0 ? round.gross : "—"}
-                          </span>
-                          <span className="text-[#0f3d2e]/20">|</span>
-                          <span className="font-semibold text-[#1f6b4f] tabular-nums">
-                            Diff {round.diff !== null ? round.diff.toFixed(1) : "—"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Right: COUNTED / EXCLUDED Pill */}
-                      <div className="shrink-0">
-                        {round.counts ? (
-                          <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#E5F2EB] border border-[#1f6b4f]/20 text-[#134E36] text-[10px] font-bold uppercase tracking-wider">
-                            COUNTED
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#7A827E] text-[10px] font-bold uppercase tracking-wider">
-                            EXCLUDED
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
+          {/* 6. RECENT ROUNDS SECTION (Only rendered when real rounds exist — no empty state) */}
+          {visibleRounds.length > 0 && (
+            <section className="pt-1">
+              <div className="flex items-center justify-between mb-2.5 px-0.5">
+                <h2 className="text-[15px] font-bold text-[#0f3d2e] tracking-tight">
+                  Recent Rounds
+                </h2>
                 {realRounds.length > 3 && (
                   <button
                     type="button"
                     onClick={() => setShowAllRounds((v) => !v)}
-                    className="mt-3 w-full h-11 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 shadow-2xs text-[13px] font-bold text-[#0f3d2e] transition-all cursor-pointer"
+                    className="text-[11px] font-bold uppercase tracking-wider text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
                   >
-                    {showAllRounds ? "Show Less" : `See More (${realRounds.length} rounds)`}
+                    {showAllRounds ? "SHOW LESS" : "SEE ALL"}
                   </button>
                 )}
-              </>
-            ) : (
-              /* Seamless #f5f1e6 Empty State when 0 real rounds logged */
-              <div className="bg-[#f5f1e6] py-8 px-4 text-center">
-                <div className="w-[96px] h-[96px] rounded-[30px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
-                  <div className="w-[72px] h-[72px] rounded-[22px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
-                    <TrophyIcon className="w-8 h-8" />
-                  </div>
-                </div>
-                <h3
-                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
-                  No rounds posted yet
-                </h3>
-                <p className="text-[13px] text-[#7A827E] mt-1.5 max-w-[260px] mx-auto leading-relaxed">
-                  Post and attest your tournament rounds to populate your official WHS history here.
-                </p>
               </div>
-            )}
-          </section>
+
+              <div className="space-y-2.5">
+                {visibleRounds.map((round: any) => (
+                  <div
+                    key={round.id}
+                    className="rounded-[16px] bg-[#fffdf7] px-3.5 py-3 shadow-[0_2px_10px_rgba(15,61,46,0.04)] border border-[#0f3d2e]/6 flex items-center gap-3"
+                  >
+                    {/* Left: Stacked Date Tile */}
+                    <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-[17px] font-bold text-[#0f3d2e] leading-none tabular-nums">
+                        {round.day}
+                      </span>
+                      <span className="text-[9.5px] font-bold tracking-wider text-[#1f6b4f] uppercase leading-none mt-1">
+                        {round.month}
+                      </span>
+                    </div>
+
+                    {/* Center: Course Name + Inline Gross | Diff */}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[14.5px] font-bold text-[#0f3d2e] truncate leading-snug">
+                        {round.courseName}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[12px] leading-tight">
+                        <span className="text-[#7A827E] tabular-nums">
+                          Gross {round.gross > 0 ? round.gross : "—"}
+                        </span>
+                        <span className="text-[#0f3d2e]/20">|</span>
+                        <span className="font-semibold text-[#1f6b4f] tabular-nums">
+                          Diff {round.diff !== null ? round.diff.toFixed(1) : "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right: COUNTED / EXCLUDED Pill */}
+                    <div className="shrink-0">
+                      {round.counts ? (
+                        <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#E5F2EB] border border-[#1f6b4f]/20 text-[#134E36] text-[10px] font-bold uppercase tracking-wider">
+                          COUNTED
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#7A827E] text-[10px] font-bold uppercase tracking-wider">
+                          EXCLUDED
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {realRounds.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllRounds((v) => !v)}
+                  className="mt-3 w-full h-11 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 shadow-2xs text-[13px] font-bold text-[#0f3d2e] transition-all cursor-pointer"
+                >
+                  {showAllRounds ? "Show Less" : `See More (${realRounds.length} rounds)`}
+                </button>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </div>
