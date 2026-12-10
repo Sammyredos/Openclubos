@@ -840,42 +840,59 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       <div className="flex-1 min-h-1.5" />
 
                                       {/* Bottom Action Buttons (Register 70%, Details 30%) */}
-                                      <div className="flex items-center gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
-                                            if (container?.dataset.moved === "true") {
-                                              container.dataset.moved = "false";
-                                              return;
-                                            }
-                                            openTournamentDetails(tournament);
-                                          }}
-                                          className="flex-[7] h-[38px] rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer capitalize"
-                                        >
-                                          <span>{tournament.status === "Live" ? "View Live Scores" : "Register Now"}</span>
-                                          <ChevronRight className="w-4 h-4" />
-                                        </button>
+                                      {(() => {
+                                        const heroElig = getTournamentEligibility(tournament);
+                                        const heroLabel =
+                                          tournament.status === "Live"
+                                            ? "View Live Scores"
+                                            : heroElig.eligible
+                                              ? heroElig.buttonLabel === "Register Now"
+                                                ? "Register Now"
+                                                : heroElig.buttonLabel
+                                              : heroElig.buttonLabel;
+                                        return (
+                                          <div className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
+                                                if (container?.dataset.moved === "true") {
+                                                  container.dataset.moved = "false";
+                                                  return;
+                                                }
+                                                openTournamentDetails(tournament);
+                                              }}
+                                              className={`flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
+                                                tournament.status === "Live" || heroElig.eligible
+                                                  ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white"
+                                                  : "bg-amber-100/95 hover:bg-amber-200/90 text-amber-950"
+                                              }`}
+                                            >
+                                              <span className="truncate">{heroLabel}</span>
+                                              <ChevronRight className="w-4 h-4 shrink-0" />
+                                            </button>
 
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
-                                            if (container?.dataset.moved === "true") {
-                                              container.dataset.moved = "false";
-                                              return;
-                                            }
-                                            openTournamentDetails(tournament);
-                                          }}
-                                          className="flex-[3] h-[38px] rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0f3d2e] font-semibold text-[12px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer border border-slate-200/60 hover:border-slate-300 capitalize"
-                                          title="Tournament Details"
-                                        >
-                                          <Info className="w-3.5 h-3.5 text-[#1f6b4f]" />
-                                          <span>Details</span>
-                                        </button>
-                                      </div>
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                const container = e.currentTarget.closest('[data-hero-carousel]') as HTMLElement | null;
+                                                if (container?.dataset.moved === "true") {
+                                                  container.dataset.moved = "false";
+                                                  return;
+                                                }
+                                                openTournamentDetails(tournament);
+                                              }}
+                                              className="flex-[3] h-[38px] rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0f3d2e] font-semibold text-[12px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer border border-slate-200/60 hover:border-slate-300 capitalize"
+                                              title="Tournament Details"
+                                            >
+                                              <Info className="w-3.5 h-3.5 text-[#1f6b4f]" />
+                                              <span>Details</span>
+                                            </button>
+                                          </div>
+                                        );
+                                      })()}
                                     </div>
                                   </div>
                                 );
