@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
   Inject,
+  Optional,
   forwardRef,
   OnModuleInit,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { buildAutoDivisionTeeMap } from '../../common/utils/handicap.util';
 import { toTitleCase } from '../../common/utils/string.util';
 import { JobsService } from '../jobs/jobs.service';
+import { LeaderboardGateway } from '../scores/leaderboard.gateway';
 import { SendchampService } from '../sendchamp/sendchamp.service';
 import { CreateTournamentDto } from './dto/create-tournament.dto';
 import { UpdateTournamentDto } from './dto/update-tournament.dto';
@@ -87,6 +89,9 @@ export class TournamentsService implements OnModuleInit {
     @Inject(forwardRef(() => JobsService))
     private jobsService: JobsService,
     private sendchampService: SendchampService,
+    @Optional()
+    @Inject(forwardRef(() => LeaderboardGateway))
+    private leaderboardGateway?: LeaderboardGateway,
   ) { }
 
   private normalizeActor(
@@ -2539,6 +2544,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
       await this.prisma.group.deleteMany({
         where: { tournamentId, day },
       });
+      this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, day);
       return this.getGroupings(tournamentId, day);
     });
   }
@@ -2565,6 +2571,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           startTime: dto.startTime ? new Date(dto.startTime) : null,
         },
       });
+      this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, dto.day);
       return this.getGroupings(tournamentId, dto.day);
     });
   }
@@ -2614,6 +2621,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
           },
         });
       }
+      this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, day);
       return this.getGroupings(tournamentId, day);
     });
   }
@@ -3257,6 +3265,7 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
         currentGroupIndex++;
       }
 
+      this.leaderboardGateway?.broadcastGroupingsUpdate(tournamentId, day);
       return this.getGroupings(tournamentId, day);
     });
   }

@@ -33,6 +33,27 @@ function getDateParts(rawDate?: string | null): { month: string; day: string; da
   return { month, day, daysUntil: diffDays };
 }
 
+function formatTeeTimeLabel(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  // Already formatted clock string like "07:20 AM" or "7:20"
+  if (/^\d{1,2}:\d{2}(\s*[AP]M)?$/i.test(trimmed)) {
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})(?:\s*([AP]M))?$/i);
+    if (!match) return trimmed;
+    let h = parseInt(match[1], 10);
+    const m = match[2];
+    const suffix = match[3] ? match[3].toUpperCase() : h >= 12 ? "PM" : "AM";
+    if (!match[3]) {
+      h = h % 12 || 12;
+    }
+    return `${h}:${m} ${suffix}`;
+  }
+  const d = new Date(trimmed);
+  if (isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
 export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
@@ -46,6 +67,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     openTournamentDetails,
     setSelectedTournamentIndex,
     setTournamentDetailTab,
+    registrationRefreshTick = 0,
     showToast,
   } = ctx;
 
@@ -72,26 +94,37 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
   const nextTournamentId = upcomingTournamentIds[0] || null;
 
-  // Hydrate real flight/tee-time assignment from PostgreSQL for the player's next upcoming tournament
+  // Hydrate real flight/tee-time assignment from PostgreSQL (re-runs on WebSocket groupings:updated push or tab return — zero polling)
   useEffect(() => {
     if (targetScreen !== "my-rounds" || !nextTournamentId) {
       setFeaturedGroupings(null);
       return;
     }
     let cancelled = false;
-    getGroupings(nextTournamentId, 1)
-      .then((data) => {
-        if (!cancelled && data && Array.isArray(data.groups)) {
-          setFeaturedGroupings(data);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFeaturedGroupings(null);
-      });
+    const loadGroupings = () => {
+      getGroupings(nextTournamentId, 1)
+        .then((data) => {
+          if (!cancelled && data && Array.isArray(data.groups)) {
+            setFeaturedGroupings(data);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setFeaturedGroupings(null);
+        });
+    };
+    loadGroupings();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadGroupings();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [targetScreen, nextTournamentId]);
+  }, [targetScreen, nextTournamentId, registrationRefreshTick]);
 
   const activeGroupings = featuredGroupings || tournamentGroupings;
 
@@ -121,25 +154,31 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       const isWaitlisted = String(reg?.status || "").toUpperCase() === "WAITLISTED";
 
       // Only show a real clock time once the player is actually assigned to a flight in PostgreSQL
-      let teeTime = "TBA";
+      let teeTime = formatTeeTimeLabel(reg?.groupStartTime) || "TBA";
       const groups =
         t.id === nextTournamentId && Array.isArray(activeGroupings?.groups)
           ? activeGroupings.groups
           : [];
       const authId = String(authenticatedPlayer?.id || "");
       const authEmail = String(authenticatedPlayer?.email || "").toLowerCase();
-      if (groups.length > 0 && (authId || authEmail)) {
-        const myGrp = groups.find(
-          (g: any) =>
-            Array.isArray(g.players) &&
-            g.players.some(
-              (p: any) =>
-                (authId && String(p.userId || p.id || p.user?.id || "") === authId) ||
-                (authEmail && String(p.email || p.user?.email || "").toLowerCase() === authEmail)
-            )
-        );
-        if (myGrp && myGrp.teeTime) {
-          teeTime = String(myGrp.teeTime);
+      const regId = String(reg?.id || "");
+      if (groups.length > 0 && (authId || authEmail || regId)) {
+        const myGrp = groups.find((g: any) => {
+          const members = Array.isArray(g.registrations)
+            ? g.registrations
+            : Array.isArray(g.players)
+              ? g.players
+              : [];
+          return members.some(
+            (p: any) =>
+              (regId && String(p.id || p.registrationId || "") === regId) ||
+              (authId && String(p.user?.id || p.userId || p.id || "") === authId) ||
+              (authEmail && String(p.user?.email || p.email || "").toLowerCase() === authEmail)
+          );
+        });
+        const formattedFromGroup = formatTeeTimeLabel(myGrp?.startTime || myGrp?.teeTime);
+        if (formattedFromGroup) {
+          teeTime = formattedFromGroup;
         }
       }
 

@@ -2461,6 +2461,11 @@ export default function MobilePreviewPage() {
       });
     });
 
+    // Live Groupings / Tee-Time Push (zero polling)
+    socket.on("groupings:updated", () => {
+      setRegistrationRefreshTick((t) => t + 1);
+    });
+
     // 1. Live Friend Request Received
     socket.on("friend:request_received", (payload: any) => {
       if (!payload) return;
@@ -6508,18 +6513,23 @@ export default function MobilePreviewPage() {
               : [];
         if (cancelled) return;
         const ids: string[] = [];
-        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null }> = {};
+        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null; groupStartTime?: string | null; groupName?: string | null }> = {};
         for (const reg of items) {
           const tId = reg.tournamentId || reg.tournament?.id;
           if (!tId) continue;
           const status = String(reg.status || "APPROVED").toUpperCase();
           if (status === "REJECTED" || status === "CANCELLED") continue;
           ids.push(tId);
+          const firstGroup = Array.isArray(reg.groupings) && reg.groupings.length > 0
+            ? reg.groupings[0]?.group || null
+            : null;
           map[tId] = {
             id: reg.id,
             status,
             regCode: formatRegistrationCode(reg.id, reg.tournament?.startDate),
             playerType: reg.playerType || null,
+            groupStartTime: firstGroup?.startTime || null,
+            groupName: firstGroup?.name || null,
           };
         }
         setRegisteredTournamentIds(Array.from(new Set(ids)));

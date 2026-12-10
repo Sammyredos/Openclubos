@@ -65,4 +65,14 @@ export class LeaderboardGateway {
       this.server.to(room).emit(`leaderboard:${tournamentId}`, data);
     }
   }
+
+  broadcastGroupingsUpdate(tournamentId: string, day: number) {
+    if (this.server) {
+      const payload = { tournamentId, day, updatedAt: new Date().toISOString() };
+      this.server.emit('groupings:updated', payload);
+      this.server
+        .to(`tournament:${tournamentId}`)
+        .emit(`groupings:${tournamentId}`, payload);
+    }
+  }
 }

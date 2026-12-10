@@ -1322,6 +1322,23 @@ export class RegistrationsService {
         extraStrokes: true,
         userId: true,
         tournamentId: true,
+        groupings: {
+          select: {
+            group: {
+              select: {
+                id: true,
+                name: true,
+                day: true,
+                startTime: true,
+              },
+            },
+          },
+          orderBy: {
+            group: {
+              day: 'asc',
+            },
+          },
+        },
         tournament: {
           select: {
             id: true,
