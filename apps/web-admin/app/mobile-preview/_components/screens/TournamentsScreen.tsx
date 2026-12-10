@@ -876,11 +876,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                                 }
                                                 openTournamentDetails(tournament);
                                               }}
-                                              className={`flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-                                                tournament.status === "Live" || heroIsReg || heroElig.eligible
+                                              className={`flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${tournament.status === "Live" || heroIsReg || heroElig.eligible
                                                   ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white"
                                                   : "bg-amber-100/95 hover:bg-amber-200/90 text-amber-950"
-                                              }`}
+                                                }`}
                                             >
                                               {heroIsReg && <Check className="w-3.5 h-3.5 text-[#c9f26b] stroke-[2.5] shrink-0" />}
                                               <span className="truncate">{heroLabel}</span>
@@ -1346,14 +1345,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                 onClick={() => setShowTournamentFilterModal(false)}
               >
                 <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
+                  className={`relative z-10 bg-[#f5f1e6] rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Drag Handle */}
-                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 shrink-0" />
+                  <div className="w-10 h-1 bg-[#0f3d2e]/15 rounded-full mx-auto mb-3.5 shrink-0" />
 
                   {/* Sheet Header matching Player Classification design */}
-                  <div className="flex items-start justify-between pb-3 border-b border-[#f1f5f9] mb-3.5 shrink-0">
+                  <div className="flex items-start justify-between pb-3 border-b border-[#0f3d2e]/10 mb-3.5 shrink-0">
                     <div className="pr-3">
                       <h3 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug">
                         Tournament Filter
@@ -1368,10 +1367,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setShowTournamentFilterModal(false);
                         setIsHostClubDropdownOpen(false);
                       }}
-                      className="h-8 w-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer shrink-0 mt-0.5"
+                      className="h-8 w-8 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e]/70 hover:text-[#0f3d2e] hover:bg-white transition-colors cursor-pointer shrink-0 mt-0.5"
                       title="Close"
                     >
-                      <X className="w-4 h-4 text-slate-500" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -1396,9 +1395,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               key={cat}
                               type="button"
                               onClick={() => setTournamentFilter(cat)}
-                              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
-                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
+                              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all border text-center cursor-pointer ${active
+                                ? "bg-[#0f3d2e] text-white border-[#0f3d2e] shadow-xs"
+                                : "bg-[#fffdf7] text-[#0f3d2e]/80 border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                                 }`}
                             >
                               {cat === "All" ? "All Tournaments" : cat}
@@ -1426,9 +1425,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               key={fmt}
                               type="button"
                               onClick={() => setTournamentFormatFilter(fmt)}
-                              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
-                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
+                              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all border text-center cursor-pointer ${active
+                                ? "bg-[#0f3d2e] text-white border-[#0f3d2e] shadow-xs"
+                                : "bg-[#fffdf7] text-[#0f3d2e]/80 border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                                 }`}
                             >
                               {fmt === "All" ? "All Formats" : fmt}
@@ -1456,9 +1455,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               key={fee}
                               type="button"
                               onClick={() => setTournamentFeeFilter(fee)}
-                              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
-                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
+                              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all border text-center cursor-pointer ${active
+                                ? "bg-[#0f3d2e] text-white border-[#0f3d2e] shadow-xs"
+                                : "bg-[#fffdf7] text-[#0f3d2e]/80 border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                                 }`}
                             >
                               {fee === "All" ? "All Fees" : fee}
@@ -1485,9 +1484,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             setIsHostClubDropdownOpen((prev: any) => !prev);
                             setHostClubSearchQuery("");
                           }}
-                          className={`w-full h-11 bg-[#f5f1e6] border rounded-xl px-3 text-xs font-semibold text-[#0f3d2e] flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99] ${isHostClubDropdownOpen
-                            ? "border-[#1f6b4f] ring-2 ring-[#009A60]/20 shadow-xs"
-                            : "border-[#0f3d2e]/12 hover:border-slate-300"
+                          className={`w-full h-11 bg-[#fffdf7] border rounded-xl px-3 text-xs font-semibold text-[#0f3d2e] flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99] ${isHostClubDropdownOpen
+                            ? "border-[#1f6b4f] ring-2 ring-[#1f6b4f]/20 shadow-xs"
+                            : "border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                             }`}
                         >
                           <span className="truncate">
@@ -1614,9 +1613,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               key={sortItem.id}
                               type="button"
                               onClick={() => setTournamentSortOrder(sortItem.id as any)}
-                              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border text-center cursor-pointer ${active
-                                ? "bg-[#0f3d2e] text-white border-[#1f6b4f] shadow-xs"
-                                : "bg-[#f5f1e6] text-[#475569] border-[#0f3d2e]/12 hover:border-slate-300"
+                              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all border text-center cursor-pointer ${active
+                                ? "bg-[#0f3d2e] text-white border-[#0f3d2e] shadow-xs"
+                                : "bg-[#fffdf7] text-[#0f3d2e]/80 border-[#0f3d2e]/12 hover:bg-white hover:border-[#0f3d2e]/25"
                                 }`}
                             >
                               {sortItem.label}
@@ -1628,7 +1627,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   </div>
 
                   {/* Footer Buttons */}
-                  <div className="flex gap-2.5 pt-3 mt-2 border-t border-slate-100 shrink-0">
+                  <div className="flex gap-2.5 pt-3 mt-2 border-t border-[#0f3d2e]/10 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -1641,7 +1640,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setHostClubSearchQuery("");
                         showToast("Filters reset to default", "success", "FILTERS RESET");
                       }}
-                      className="py-3 px-4 rounded-xl border border-[#0f3d2e]/12 bg-white hover:bg-slate-50 active:scale-98 text-slate-700 font-bold text-xs shadow-2xs transition-all cursor-pointer shrink-0"
+                      className="py-3 px-4 rounded-xl border border-[#0f3d2e]/15 bg-[#fffdf7] hover:bg-white active:scale-98 text-[#0f3d2e] font-semibold text-xs shadow-2xs transition-all cursor-pointer shrink-0"
                     >Reset All</button>
                     <button
                       type="button"
@@ -1651,7 +1650,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         setHostClubSearchQuery("");
                         showToast(`Showing ${filteredTournaments.length} tournaments`, "success", "FILTERS APPLIED");
                       }}
-                      className="flex-1 py-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      className="flex-1 py-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Apply Filters</span>

@@ -5,6 +5,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarDaysIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   PlusIcon,
   TrophyIcon,
@@ -81,6 +82,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [featuredGroupings, setFeaturedGroupings] = useState<any>(null);
   const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
   const [scorecardViewMode, setScorecardViewMode] = useState<string>("TOTAL");
+  const [upcomingDisplayLimit, setUpcomingDisplayLimit] = useState(2);
+  const [completedDisplayLimit, setCompletedDisplayLimit] = useState(5);
 
   const upcomingTournamentIds = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -894,7 +897,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     UPCOMING SCHEDULE
                   </span>
                   <div className="space-y-2.5">
-                    {remainingUpcoming.map((item: any) => (
+                    {remainingUpcoming.slice(0, upcomingDisplayLimit).map((item: any) => (
                       <button
                         key={item.id}
                         type="button"
@@ -926,6 +929,16 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </button>
                     ))}
                   </div>
+                  {remainingUpcoming.length > upcomingDisplayLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setUpcomingDisplayLimit((prev) => prev + 5)}
+                      className="w-full py-3 rounded-full bg-[#fffdf7] border border-[#132247]/12 text-[13px] font-semibold text-[#132247] hover:bg-[#132247] hover:text-[#F9F6F0] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-3"
+                    >
+                      <ChevronDownIcon className="w-4 h-4" />
+                      <span>See More ({remainingUpcoming.length - upcomingDisplayLimit} remaining)</span>
+                    </button>
+                  )}
                 </section>
               )}
             </>
@@ -962,53 +975,65 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           /* 4. COMPLETED TAB */
           <section className="px-4 mt-4">
             {completedRounds.length > 0 ? (
-              <div className="space-y-2.5">
-                {completedRounds.map((round: any) => (
-                  <button
-                    key={round.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCompletedRound(round);
-                      setScorecardViewMode("TOTAL");
-                    }}
-                    className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
-                          {round.month}
-                        </span>
+              <>
+                <div className="space-y-2.5">
+                  {completedRounds.slice(0, completedDisplayLimit).map((round: any) => (
+                    <button
+                      key={round.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCompletedRound(round);
+                        setScorecardViewMode("TOTAL");
+                      }}
+                      className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                          <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
+                            {round.month}
+                          </span>
+                          <span
+                            className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
+                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          >
+                            {round.day}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
+                            {round.clubName}
+                          </h3>
+                          <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
+                            {round.roundNumber ? `R${round.roundNumber} · ` : ""}
+                            {round.holes} Holes · {round.status}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
                         <span
-                          className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
+                          className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
-                          {round.day}
+                          {round.netScore}
+                        </span>
+                        <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
+                          NET SCORE
                         </span>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
-                          {round.clubName}
-                        </h3>
-                        <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
-                          {round.roundNumber ? `R${round.roundNumber} · ` : ""}
-                          {round.holes} Holes · {round.status}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span
-                        className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {round.netScore}
-                      </span>
-                      <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
-                        NET SCORE
-                      </span>
-                    </div>
+                    </button>
+                  ))}
+                </div>
+                {completedRounds.length > completedDisplayLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setCompletedDisplayLimit((prev) => prev + 5)}
+                    className="w-full py-3 rounded-full bg-[#fffdf7] border border-[#132247]/12 text-[13px] font-semibold text-[#132247] hover:bg-[#132247] hover:text-[#F9F6F0] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-3"
+                  >
+                    <ChevronDownIcon className="w-4 h-4" />
+                    <span>See More ({completedRounds.length - completedDisplayLimit} remaining)</span>
                   </button>
-                ))}
-              </div>
+                )}
+              </>
             ) : (
               <div className="bg-[#f5f1e6] px-2 py-10 text-center">
                 <div className="w-[100px] h-[100px] rounded-[32px] bg-[#E5C158]/30 grid place-items-center mx-auto mb-5">
