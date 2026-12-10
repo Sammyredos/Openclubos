@@ -294,6 +294,76 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     return base;
   }, [recentRounds, liveTournaments, registeredTournamentIds]);
 
+  // Group multi-day tournament rounds into 1 card per tournament on My Rounds → Completed
+  // (Handicap Tracker remains WHS-compliant with individual 18-hole rounds)
+  const groupedCompletedEvents = useMemo(() => {
+    const getGross = (r: any): number => {
+      if (Array.isArray(r?.holeScores) && r.holeScores.length > 0) {
+        return r.holeScores.reduce((acc: number, h: any) => acc + Number(h.strokes || 0), 0);
+      }
+      const g = Number(r?.grossScore || 0);
+      return Number.isFinite(g) && g > 0 ? g : 0;
+    };
+
+    const byTournament = new Map<string, any[]>();
+    const orderedKeys: Array<{ type: "tournament"; key: string } | { type: "single"; round: any }> = [];
+
+    for (const r of completedRounds) {
+      if (r?.tournamentId) {
+        const key = String(r.tournamentId);
+        if (!byTournament.has(key)) {
+          byTournament.set(key, []);
+          orderedKeys.push({ type: "tournament", key });
+        }
+        byTournament.get(key)!.push(r);
+      } else {
+        orderedKeys.push({ type: "single", round: r });
+      }
+    }
+
+    return orderedKeys.map((entry) => {
+      if (entry.type === "single") {
+        const r = entry.round;
+        const g = getGross(r);
+        return {
+          id: String(r.id),
+          defaultRound: r,
+          month: r.month,
+          day: r.day,
+          title: r.tournamentName ? formatTitleCase(r.tournamentName) : r.clubName,
+          subtitle: `${r.holes || 18} Holes · ${r.status || "COMPLETED"}`,
+          displayGross: g > 0 ? g : r.grossScore || "—",
+          scoreLabel: "GROSS SCORE",
+        };
+      }
+
+      const rounds = [...(byTournament.get(entry.key) || [])].sort(
+        (a: any, b: any) => Number(a.roundNumber || 0) - Number(b.roundNumber || 0)
+      );
+      const firstRound = rounds[0];
+      const latestRound = rounds[rounds.length - 1];
+      const isMultiRound = rounds.length > 1;
+      const totalGross = rounds.reduce((acc, r) => acc + getGross(r), 0);
+      const clubName = firstRound.clubName || "Golf Club";
+      const title = firstRound.tournamentName
+        ? formatTitleCase(firstRound.tournamentName)
+        : clubName;
+
+      return {
+        id: `tourn_${entry.key}`,
+        defaultRound: firstRound,
+        month: latestRound.month,
+        day: latestRound.day,
+        title,
+        subtitle: isMultiRound
+          ? `${clubName} · ${rounds.length} Rounds`
+          : `${clubName}${firstRound.roundNumber ? ` · R${firstRound.roundNumber}` : ""} · ${firstRound.holes || 18} Holes`,
+        displayGross: totalGross > 0 ? totalGross : firstRound.grossScore || "—",
+        scoreLabel: isMultiRound ? "TOTAL GROSS" : "GROSS SCORE",
+      };
+    });
+  }, [completedRounds]);
+
   if (targetScreen !== "my-rounds") return null;
 
   const getScoreBadgeStyle = (strokes: number | null, par: number) => {
@@ -683,7 +753,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
-              Completed ({completedRounds.length})
+              Completed ({groupedCompletedEvents.length})
             </button>
           </div>
         </section>
@@ -860,73 +930,59 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         ) : (
           /* 4. COMPLETED TAB */
           <section className="px-4 mt-4">
-            {completedRounds.length > 0 ? (
+            {groupedCompletedEvents.length > 0 ? (
               <>
                 <div className="space-y-2.5">
-                  {completedRounds.slice(0, completedDisplayLimit).map((round: any) => {
-                    const cardTitle = round.tournamentName
-                      ? formatTitleCase(round.tournamentName)
-                      : round.clubName;
-                    const cardSubtitle = round.tournamentName
-                      ? `${round.clubName}${round.roundNumber ? ` · R${round.roundNumber}` : ""} · ${round.holes} Holes`
-                      : `${round.roundNumber ? `R${round.roundNumber} · ` : ""}${round.holes} Holes · ${round.status}`;
-                    const cardGross =
-                      Array.isArray(round.holeScores) && round.holeScores.length > 0
-                        ? round.holeScores.reduce((acc: number, h: any) => acc + Number(h.strokes || 0), 0)
-                        : typeof round.grossScore === "number" && round.grossScore > 0
-                          ? round.grossScore
-                          : round.grossScore || "—";
-                    return (
-                      <button
-                        key={round.id}
-                        type="button"
-                        onClick={() => setSelectedCompletedRound(round)}
-                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
-                              {round.month}
-                            </span>
-                            <span
-                              className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
-                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                            >
-                              {round.day}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
-                              {cardTitle}
-                            </h3>
-                            <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
-                              {cardSubtitle}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
+                  {groupedCompletedEvents.slice(0, completedDisplayLimit).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedCompletedRound(item.defaultRound)}
+                      className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                          <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
+                            {item.month}
+                          </span>
                           <span
-                            className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
+                            className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
                             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                           >
-                            {cardGross}
-                          </span>
-                          <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
-                            GROSS SCORE
+                            {item.day}
                           </span>
                         </div>
-                      </button>
-                    );
-                  })}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-[14.5px] font-bold text-[#132247] truncate leading-snug">
+                            {item.title}
+                          </h3>
+                          <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span
+                          className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {item.displayGross}
+                        </span>
+                        <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
+                          {item.scoreLabel}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                {completedRounds.length > completedDisplayLimit && (
+                {groupedCompletedEvents.length > completedDisplayLimit && (
                   <button
                     type="button"
                     onClick={() => setCompletedDisplayLimit((prev) => prev + 5)}
                     className="w-full py-3 rounded-full bg-[#fffdf7] border border-[#132247]/12 text-[13px] font-semibold text-[#132247] hover:bg-[#132247] hover:text-[#F9F6F0] transition-all cursor-pointer active:scale-[0.98] flex items-center justify-center gap-2 mt-3"
                   >
                     <ChevronDownIcon className="w-4 h-4" />
-                    <span>See More ({completedRounds.length - completedDisplayLimit} remaining)</span>
+                    <span>See More ({groupedCompletedEvents.length - completedDisplayLimit} remaining)</span>
                   </button>
                 )}
               </>
