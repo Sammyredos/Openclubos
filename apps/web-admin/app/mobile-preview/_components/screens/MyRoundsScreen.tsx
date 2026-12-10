@@ -491,7 +491,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     ? isTotalView
                       ? `${formatTitleCase(activeDayRound.tournamentName)} · Total`
                       : `${formatTitleCase(activeDayRound.tournamentName)}${
-                          activeDayRound.roundNumber ? ` · D${activeDayRound.roundNumber}` : ""
+                          activeDayRound.roundNumber ? ` · R${activeDayRound.roundNumber}` : ""
                         }`
                     : `${activeDayRound.holes || 18} Holes`}
                 </span>
@@ -582,7 +582,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                           : "text-[#132247]/70 hover:text-[#132247]"
                       }`}
                     >
-                      D{dayRound.roundNumber}
+                      R{dayRound.roundNumber}
                     </button>
                   );
                 })}
@@ -593,12 +593,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           {/* Round-by-Round Summary (Total) OR Hole-by-Hole Scorecard (D1–Dx / Single Day) */}
           {isTotalView ? (
             <section className="px-4 mt-5 space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#132247]/65">
-                  Round-by-Round Summary
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#132247]/65">
+                  Round-by-Round
                 </span>
-                <span className="text-[11px] text-[#132247]/55">
-                  Tap a day for 18-hole card
+                <span className="text-[11px] text-[#132247]/55 shrink-0">
+                  Tap for 18-hole card
                 </span>
               </div>
               <div className="rounded-2xl bg-[#fffdf7] border border-[#132247]/10 divide-y divide-[#132247]/8 overflow-hidden shadow-2xs">
@@ -615,12 +615,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex items-center justify-center shrink-0">
                         <span className="text-[12px] font-bold text-[#132247]">
-                          D{d.round.roundNumber}
+                          R{d.round.roundNumber}
                         </span>
                       </div>
                       <div className="min-w-0">
                         <div className="text-[14px] font-semibold text-[#132247] leading-snug">
-                          Day {d.round.roundNumber} · {d.round.month} {d.round.day}
+                          Round {d.round.roundNumber} · {d.round.month} {d.round.day}
                         </div>
                         <div className="text-[11.5px] text-[#132247]/55 mt-0.5 tabular-nums">
                           {d.outSum !== null && d.inSum !== null
@@ -990,7 +990,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                           {round.clubName}
                         </h3>
                         <p className="text-[12px] text-[#132247]/60 truncate mt-0.5">
-                          {round.roundNumber ? `D${round.roundNumber} · ` : ""}
+                          {round.roundNumber ? `R${round.roundNumber} · ` : ""}
                           {round.holes} Holes · {round.status}
                         </p>
                       </div>
