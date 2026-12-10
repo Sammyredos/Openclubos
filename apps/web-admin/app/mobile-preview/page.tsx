@@ -687,6 +687,8 @@ export default function MobilePreviewPage() {
     duration?: string;
     handicapEligibility?: string;
     division?: string;
+    rawDivisions?: string[];
+    strictProOnly?: boolean;
     registrationOpenAt?: string;
     registrationCloseAt?: string;
     startDate?: string;
@@ -704,7 +706,7 @@ export default function MobilePreviewPage() {
     fieldCount?: number | null;
     rawFee?: number;
     currency?: string;
-    divisions?: string[];
+    divisions?: string | string[];
     playerTypes?: string[];
     visibility?: string;
   } | null>(null);
@@ -879,6 +881,12 @@ export default function MobilePreviewPage() {
           : "All HCP"
       ),
       division: tournament.division || (tournament.statusBadgeText?.includes("CHAMPIONSHIP") ? "CHAMPIONSHIP" : "CHAMPIONSHIP"),
+      rawDivisions: Array.isArray(tournament.rawDivisions)
+        ? tournament.rawDivisions
+        : Array.isArray(tournament.divisions)
+          ? tournament.divisions
+          : [],
+      strictProOnly: Boolean(tournament.strictProOnly),
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",
@@ -6584,6 +6592,8 @@ export default function MobilePreviewPage() {
     paidAt: string;
     isFree?: boolean;
     division?: string;
+    rawDivisions?: string[];
+    strictProOnly?: boolean;
   } | null>(null);
 
   const openEligibilityModal = (

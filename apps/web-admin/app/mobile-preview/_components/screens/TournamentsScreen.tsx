@@ -1273,6 +1273,15 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         <Lock className="w-4 h-4" />
                                         <span>Registration closed</span>
                                       </button>
+                                    ) : !eligibility.eligible ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openTournamentDetails(tournament)}
+                                        className="w-full h-12 rounded-full bg-amber-50 hover:bg-amber-100/80 border border-amber-200 active:scale-[0.99] text-amber-900 font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-all cursor-pointer"
+                                      >
+                                        <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+                                        <span className="truncate">{eligibility.buttonLabel}</span>
+                                      </button>
                                     ) : (
                                       <button
                                         type="button"
