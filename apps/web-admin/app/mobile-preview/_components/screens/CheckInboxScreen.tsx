@@ -208,12 +208,15 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                 </div>
 
                 {/* Title */}
-                <h1 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight">
+                <h1
+                  className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
                   Check Your Inbox
                 </h1>
 
                 {/* Description with dynamic recipient email */}
-                <p className="text-[13.5px] text-[#64748B] leading-relaxed max-w-[285px] mb-7 font-normal">
+                <p className="text-[14px] text-[#64748B] leading-relaxed max-w-[290px] mb-7 font-normal">
                   We&apos;ve sent password reset instructions to{" "}
                   <span className="font-bold text-[#0f3d2e]">{checkInboxEmail || "your email address"}</span>.
                 </p>
@@ -225,7 +228,7 @@ export function CheckInboxScreen({ ctx }: { ctx: any }) {
                     showToast("Reset link confirmed: Opening Set New Password screen...", "success", "PASSWORD RESET");
                     switchScreen("reset-password");
                   }}
-                  className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[15px] flex items-center justify-center gap-2 shadow-md shadow-emerald-700/20 active:scale-[0.99] transition-all cursor-pointer mb-5"
                 >
                   <Send className="w-4 h-4 text-white -rotate-12 stroke-[2.5]" />
                   <span>Open Email App</span>

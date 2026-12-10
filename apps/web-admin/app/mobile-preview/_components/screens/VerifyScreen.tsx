@@ -222,12 +222,15 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                 </div>
 
                 {/* Title: "Verify email" */}
-                <h1 className="text-[18px] font-bold text-[#111827] tracking-tight mb-2">
+                <h1
+                  className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
                   Verify email
                 </h1>
 
                 {/* Description */}
-                <div className="text-[13px] text-[#5B6B7F] leading-relaxed mb-6 font-normal">
+                <div className="text-[14px] text-[#64748B] leading-relaxed mb-6 font-normal">
                   <p>We&apos;ve sent a 6-digit verification code to</p>
                   <p className="text-[#111827] font-bold text-sm mt-0.5 break-all">
                     {verifyEmailTarget}
@@ -291,7 +294,7 @@ export function VerifyScreen({ ctx }: { ctx: any }) {
                   type="button"
                   onClick={handleVerifySubmit}
                   disabled={otpDigits.some((d: any) => !d) || isVerifying}
-                  className={`w-full h-12.5 rounded-2xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d: any) => !d) && !isVerifying
+                  className={`w-full h-12.5 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${!otpDigits.some((d: any) => !d) && !isVerifying
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 cursor-pointer"
                     : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}

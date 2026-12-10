@@ -690,6 +690,7 @@ export default function MobilePreviewPage() {
     rawDivisions?: string[];
     strictProOnly?: boolean;
     viewerEligibility?: { eligible: boolean; buttonLabel: string; reason?: string } | null;
+    viewerRegistration?: { id: string; status: string; paymentStatus?: string | null; division?: string | null } | null;
     registrationOpenAt?: string;
     registrationCloseAt?: string;
     startDate?: string;
@@ -889,6 +890,7 @@ export default function MobilePreviewPage() {
           : [],
       strictProOnly: Boolean(tournament.strictProOnly),
       viewerEligibility: (tournament as any).viewerEligibility ?? null,
+      viewerRegistration: (tournament as any).viewerRegistration ?? null,
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",
@@ -6413,6 +6415,7 @@ export default function MobilePreviewPage() {
               rawDivisions: Array.isArray(t.divisions) ? t.divisions : [],
               strictProOnly: Boolean(t.strictProOnly),
               viewerEligibility: t.viewerEligibility ?? null,
+              viewerRegistration: t.viewerRegistration ?? null,
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
               hcpLimit: (() => {
                 const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;
@@ -6447,6 +6450,26 @@ export default function MobilePreviewPage() {
             };
           });
           setLiveTournaments(mapped);
+          // Immediately seed registeredTournamentIds & myRegistrationsMap from server-attached viewerRegistration
+          // so Registered / On Waitlist buttons paint on frame 1 with zero flicker before /registrations/my settles
+          const serverRegIds: string[] = [];
+          const serverRegMap: Record<string, { id: string; status: string; regCode: string; division?: string }> = {};
+          for (const item of mapped as any[]) {
+            if (item?.id && item?.viewerRegistration) {
+              const vr = item.viewerRegistration;
+              serverRegIds.push(String(item.id));
+              serverRegMap[String(item.id)] = {
+                id: String(vr.id || item.id),
+                status: String(vr.status || "APPROVED").toUpperCase(),
+                regCode: formatRegistrationCode(String(vr.id || item.id), item.startDate),
+                division: vr.division || undefined,
+              };
+            }
+          }
+          if (serverRegIds.length > 0) {
+            setRegisteredTournamentIds((prev) => Array.from(new Set([...prev, ...serverRegIds])));
+            setMyRegistrationsMap((prev) => ({ ...serverRegMap, ...prev }));
+          }
           if (typeof window !== "undefined") {
             try {
               const params = new URLSearchParams(window.location.search);

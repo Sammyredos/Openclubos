@@ -200,10 +200,13 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
 
                 {/* Title & Explanatory Subtitle */}
                 <div className="text-center space-y-2 mb-7">
-                  <h1 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight leading-tight mb-2">
+                  <h1
+                    className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
                     Forgot Password?
                   </h1>
-                  <p className="text-[13px] text-[#64748B] leading-relaxed font-normal max-w-[285px] mx-auto">
+                  <p className="text-[14px] text-[#64748B] leading-relaxed font-normal max-w-[290px] mx-auto">
                     Enter the email associated with your tournament player account and we&apos;ll send you instructions to reset your password.
                   </p>
                 </div>
@@ -212,7 +215,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                 <div className="w-full space-y-4 text-left">
                   {/* Field: EMAIL ADDRESS */}
                   <div>
-                    <label className="text-[14.5px] font-bold text-[#0f3d2e] tracking-tight block mb-1.5">
+                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
                       Email Address
                     </label>
                     <div className="relative flex items-center">
@@ -244,7 +247,7 @@ export function ForgotPasswordScreen({ ctx }: { ctx: any }) {
                       type="button"
                       disabled={!forgotEmail.trim() || isSubmittingForgot}
                       onClick={() => handleForgotSubmit()}
-                      className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
+                      className={`w-full h-12 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${forgotEmail.trim() && !isSubmittingForgot
                         ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
                         : "bg-[#0f3d2e]/40 text-white/75 cursor-not-allowed shadow-none"
                         }`}

@@ -206,10 +206,13 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
 
                 {/* Title & Subtitle (Centralized) */}
                 <div className="text-center space-y-2 mb-6">
-                  <h1 className="text-[18px] font-bold text-[#0f3d2e] tracking-tight mb-2 leading-tight">
+                  <h1
+                    className="font-serif text-[24px] font-bold text-[#0f3d2e] tracking-tight leading-tight"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
                     Set New Password
                   </h1>
-                  <p className="text-[13.5px] text-[#64748B] leading-relaxed font-normal max-w-[285px] mx-auto">
+                  <p className="text-[14px] text-[#64748B] leading-relaxed font-normal max-w-[290px] mx-auto">
                     Create a strong password to secure your tournament player account. Your new password must be different from previous ones.
                   </p>
                 </div>
@@ -218,7 +221,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
                 <div className="space-y-4 pt-1">
                   {/* Field 1: Password */}
                   <div>
-                    <label className="text-[13.5px] font-semibold text-[#0f3d2e] tracking-tight block mb-1.5">
+                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
                       Password
                     </label>
                     <div className="relative">
@@ -280,7 +283,7 @@ export function ResetPasswordScreen({ ctx }: { ctx: any }) {
 
                   {/* Field 2: Confirm Password */}
                   <div>
-                    <label className="text-[13.5px] font-semibold text-[#0f3d2e] tracking-tight block mb-1.5">
+                    <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5">
                       Confirm Password
                     </label>
                     <div className="relative">

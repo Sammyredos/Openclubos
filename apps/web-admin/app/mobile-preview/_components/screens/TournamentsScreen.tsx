@@ -842,15 +842,27 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
 
                                       {/* Bottom Action Buttons (Register 70%, Details 30%) */}
                                       {(() => {
+                                        const heroViewerReg = (tournament as any).viewerRegistration;
+                                        const heroIsReg =
+                                          Boolean(heroViewerReg) ||
+                                          Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));
+                                        const heroRegEntry = tournament.id ? myRegistrationsMap[tournament.id] : undefined;
+                                        const heroIsWaitlisted =
+                                          heroIsReg &&
+                                          String(heroViewerReg?.status || heroRegEntry?.status || "").toUpperCase() === "WAITLISTED";
                                         const heroElig = getTournamentEligibility(tournament);
                                         const heroLabel =
                                           tournament.status === "Live"
                                             ? "View Live Scores"
-                                            : heroElig.eligible
-                                              ? heroElig.buttonLabel === "Register Now"
-                                                ? "Register Now"
-                                                : heroElig.buttonLabel
-                                              : heroElig.buttonLabel;
+                                            : heroIsReg
+                                              ? heroIsWaitlisted
+                                                ? "On Waitlist"
+                                                : "Registered"
+                                              : heroElig.eligible
+                                                ? heroElig.buttonLabel === "Register Now"
+                                                  ? "Register Now"
+                                                  : heroElig.buttonLabel
+                                                : heroElig.buttonLabel;
                                         return (
                                           <div className="flex items-center gap-2">
                                             <button
@@ -865,13 +877,14 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                                 openTournamentDetails(tournament);
                                               }}
                                               className={`flex-[7] h-[38px] rounded-xl font-semibold text-[12.5px] flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-                                                tournament.status === "Live" || heroElig.eligible
+                                                tournament.status === "Live" || heroIsReg || heroElig.eligible
                                                   ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white"
                                                   : "bg-amber-100/95 hover:bg-amber-200/90 text-amber-950"
                                               }`}
                                             >
+                                              {heroIsReg && <Check className="w-3.5 h-3.5 text-[#c9f26b] stroke-[2.5] shrink-0" />}
                                               <span className="truncate">{heroLabel}</span>
-                                              <ChevronRight className="w-4 h-4 shrink-0" />
+                                              {!heroIsReg && <ChevronRight className="w-4 h-4 shrink-0" />}
                                             </button>
 
                                             <button
@@ -985,9 +998,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             const hcpInfo = parseHandicapDisplay(tournament.hcpLimit, tournament.minHandicap, tournament.maxHandicap);
                             const handicapDisplay = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
 
-                            const isUserReg = Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));
+                            const viewerReg = (tournament as any).viewerRegistration;
+                            const isUserReg = Boolean(viewerReg) || Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));
                             const myReg = tournament.id ? myRegistrationsMap[tournament.id] : undefined;
-                            const isUserWaitlisted = isUserReg && String(myReg?.status || "").toUpperCase() === "WAITLISTED";
+                            const isUserWaitlisted = isUserReg && String(viewerReg?.status || myReg?.status || "").toUpperCase() === "WAITLISTED";
                             const rawSt = String((tournament as any).rawStatus || "").toUpperCase();
                             const closeAt = (tournament as any).registrationCloseAt || (tournament as any).registrationDeadline;
                             const isDeadlinePassed = Boolean(closeAt && !isNaN(new Date(closeAt).getTime()) && Date.now() > new Date(closeAt).getTime());

@@ -747,9 +747,10 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
               {/* 3. PINNED BOTTOM ACTION BAR */}
               {(() => {
                 const eligibility = getTournamentEligibility(activeTournament);
-                const isUserRegistered = Boolean(activeTournament.id && registeredTournamentIds.includes(activeTournament.id));
+                const viewerReg = (activeTournament as any).viewerRegistration;
+                const isUserRegistered = Boolean(viewerReg) || Boolean(activeTournament.id && registeredTournamentIds.includes(activeTournament.id));
                 const myReg = activeTournament.id ? myRegistrationsMap[activeTournament.id] : undefined;
-                const isUserWaitlisted = isUserRegistered && String(myReg?.status || "").toUpperCase() === "WAITLISTED";
+                const isUserWaitlisted = isUserRegistered && String(viewerReg?.status || myReg?.status || "").toUpperCase() === "WAITLISTED";
                 const displayRegCode =
                   myReg?.regCode ||
                   (activeTournament.id

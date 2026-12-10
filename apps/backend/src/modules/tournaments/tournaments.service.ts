@@ -450,6 +450,7 @@ export class TournamentsService implements OnModuleInit {
         scoringType: true,
         holes: true,
         maxPlayers: true,
+        enableWaitlist: true,
         playerTypes: true,
         isFeatured: true,
         venue: true,
@@ -498,8 +499,9 @@ export class TournamentsService implements OnModuleInit {
     });
 
     // When a signed-in viewer requests public tournaments, attach server-computed
-    // viewerEligibility in the exact same response so the mobile UI renders the
-    // final locked/unlocked state on frame 1 with zero hydration flicker.
+    // viewerRegistration + viewerEligibility in the exact same response so the
+    // mobile UI renders every final button state (Registered, Waitlisted, Closed,
+    // Full, Professionals Only, Pros & Cat. 1 Only, etc.) on frame 1 with zero flicker.
     let viewer: {
       id: string;
       role: string;
@@ -508,22 +510,106 @@ export class TournamentsService implements OnModuleInit {
       handicap: number | null;
       gender: string | null;
     } | null = null;
+    const viewerRegByTournament = new Map<
+      string,
+      { id: string; status: string; paymentStatus: string | null; division: string | null }
+    >();
     if (query.viewerUserId) {
-      viewer = await this.prisma.user.findUnique({
-        where: { id: query.viewerUserId },
-        select: {
-          id: true,
-          role: true,
-          isPro: true,
-          classification: true,
-          handicap: true,
-          gender: true,
-        },
-      });
+      const [userRow, userRegs] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: query.viewerUserId },
+          select: {
+            id: true,
+            role: true,
+            isPro: true,
+            classification: true,
+            handicap: true,
+            gender: true,
+          },
+        }),
+        this.prisma.registration.findMany({
+          where: {
+            userId: query.viewerUserId,
+            tournamentId: { in: items.map((i: any) => i.id) },
+            status: { notIn: ['REJECTED'] },
+          },
+          select: {
+            id: true,
+            tournamentId: true,
+            status: true,
+            paymentStatus: true,
+            playerType: true,
+          },
+        }),
+      ]);
+      viewer = userRow;
+      for (const r of userRegs) {
+        viewerRegByTournament.set(r.tournamentId, {
+          id: r.id,
+          status: String(r.status || 'APPROVED'),
+          paymentStatus: r.paymentStatus ? String(r.paymentStatus) : null,
+          division: r.playerType ? String(r.playerType) : null,
+        });
+      }
     }
 
+    const now = new Date();
     const computeViewerEligibility = (item: any) => {
       if (!viewer) return null;
+
+      // 1. Lifecycle & visibility gates
+      const vis = String(item.visibility || 'PUBLIC').toUpperCase();
+      if (vis === 'INVITE_ONLY') {
+        return {
+          eligible: false,
+          buttonLabel: 'Invite Only',
+          reason: 'This tournament is invite-only. Only invited players can register.',
+        };
+      }
+      const rawSt = String(item.status || '').toUpperCase();
+      if (rawSt === 'COMPLETED') {
+        return {
+          eligible: false,
+          buttonLabel: 'Tournament Completed',
+          reason: 'This tournament has already been completed.',
+        };
+      }
+      if (rawSt === 'CANCELLED') {
+        return {
+          eligible: false,
+          buttonLabel: 'Cancelled',
+          reason: 'This tournament has been cancelled.',
+        };
+      }
+      if (rawSt && rawSt !== 'REGISTRATION_OPEN') {
+        return {
+          eligible: false,
+          buttonLabel: 'Registration Closed',
+          reason: 'Registration is currently closed for this tournament.',
+        };
+      }
+      if (item.registrationOpenAt && now < new Date(item.registrationOpenAt)) {
+        return {
+          eligible: false,
+          buttonLabel: 'Registration Not Open',
+          reason: 'Registration has not opened yet for this tournament.',
+        };
+      }
+      if (item.registrationCloseAt && now > new Date(item.registrationCloseAt)) {
+        return {
+          eligible: false,
+          buttonLabel: 'Registration Closed',
+          reason: 'The registration deadline for this tournament has passed.',
+        };
+      }
+      if (item.startDate && now > new Date(item.startDate)) {
+        return {
+          eligible: false,
+          buttonLabel: 'Tournament Started',
+          reason: 'Registration is closed because this tournament has already started.',
+        };
+      }
+
       const isUserPro = Boolean(
         viewer.isPro ||
           String(viewer.classification || '').toUpperCase() === 'PROFESSIONAL',
@@ -623,13 +709,33 @@ export class TournamentsService implements OnModuleInit {
           };
         }
       }
+
+      // Capacity / Waitlist gate
+      const maxPlayers = item.maxPlayers != null ? Number(item.maxPlayers) : null;
+      const fieldCount = item._count?.registrations != null ? Number(item._count.registrations) : 0;
+      if (maxPlayers && maxPlayers > 0 && fieldCount >= maxPlayers) {
+        if (item.enableWaitlist) {
+          return { eligible: true, isWaitlist: true, buttonLabel: 'Join Waitlist' };
+        }
+        return {
+          eligible: false,
+          buttonLabel: 'Tournament Full',
+          reason: 'This tournament has reached maximum player capacity.',
+        };
+      }
+
       return { eligible: true, buttonLabel: 'Register Now' };
     };
 
     return items.map((item: any) => ({
       ...item,
       name: toTitleCase(item.name),
-      ...(viewer ? { viewerEligibility: computeViewerEligibility(item) } : {}),
+      ...(viewer
+        ? {
+            viewerRegistration: viewerRegByTournament.get(item.id) ?? null,
+            viewerEligibility: computeViewerEligibility(item),
+          }
+        : {}),
     }));
   }
 

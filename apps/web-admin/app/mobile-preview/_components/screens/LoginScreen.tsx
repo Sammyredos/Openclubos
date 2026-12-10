@@ -203,11 +203,14 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               </div>
 
               {/* Title & Subtitle */}
-              <div className="text-center space-y-1 pb-1">
-                <h2 className="text-[18px] font-bold tracking-tight text-[#0f3d2e] leading-tight">
+              <div className="text-center space-y-1.5 pb-1">
+                <h2
+                  className="font-serif text-[24px] font-bold tracking-tight text-[#0f3d2e] leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
                   Welcome Back
                 </h2>
-                <p className="text-[12px] text-[#64748B] font-medium">
+                <p className="text-[14px] text-[#64748B] font-normal leading-relaxed">
                   Continue with email
                 </p>
               </div>
@@ -258,7 +261,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
               <div className="space-y-4 pt-0.5">
                 {/* Email Address */}
                 <div>
-                  <label className="text-[14.5px] font-bold text-[#0f3d2e] tracking-tight block mb-1.5 text-left">
+                  <label className="text-[13px] font-medium text-[#0f3d2e]/80 block mb-1.5 text-left">
                     Email Address
                   </label>
                   <div className="relative flex items-center">
@@ -292,14 +295,14 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 {/* Password */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[14.5px] font-bold text-[#0f3d2e] tracking-tight">
+                    <label className="text-[13px] font-medium text-[#0f3d2e]/80">
                       Password
                     </label>
                     <button
                       type="button"
                       disabled={isLoggingIn}
                       onClick={() => !isLoggingIn && switchScreen("forgot-password")}
-                      className={`text-[12px] font-bold text-[#1f6b4f] hover:underline ${isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
+                      className={`text-[13px] font-medium text-[#1f6b4f] hover:underline ${isLoggingIn ? "opacity-50 pointer-events-none" : "cursor-pointer"
                         }`}
                     >
                       Forgot Password?
@@ -350,7 +353,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                   type="button"
                   disabled={!loginEmail.trim() || !loginPassword.trim() || isLoggingIn || isCurrentMobileEmailLocked}
                   onClick={() => handleLoginSubmit(loginEmail)}
-                  className={`w-full h-12 rounded-xl text-[15px] font-bold transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
+                  className={`w-full h-12 rounded-full text-[15px] font-semibold transition-all flex items-center justify-center gap-2 ${loginEmail.trim() && loginPassword.trim() && !isLoggingIn && !isCurrentMobileEmailLocked
                     ? "bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 active:scale-[0.99] cursor-pointer"
                     : "bg-[#0f3d2e]/35 text-white/75 cursor-not-allowed shadow-none"
                     }`}
