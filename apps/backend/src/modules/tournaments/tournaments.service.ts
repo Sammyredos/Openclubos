@@ -832,6 +832,7 @@ export class TournamentsService implements OnModuleInit {
               registrations: {
                 where: { status: { in: ['APPROVED', 'PENDING'] } },
               },
+              groups: true,
             },
           },
         },
@@ -932,6 +933,7 @@ export class TournamentsService implements OnModuleInit {
               registrations: {
                 where: { status: { in: ['APPROVED', 'PENDING'] } },
               },
+              groups: true,
             },
           },
         },
@@ -1067,6 +1069,180 @@ export class TournamentsService implements OnModuleInit {
     }
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
+
+    // ── Post-Registration & Post-Groupings Integrity Locks (Rules 1–7) ──
+    const [activeRegistrationsCount, groupsCount] = await Promise.all([
+      this.prisma.registration.count({
+        where: {
+          tournamentId: id,
+          status: { not: 'REJECTED' },
+        },
+      }),
+      this.prisma.group.count({
+        where: { tournamentId: id },
+      }),
+    ]);
+
+    if (activeRegistrationsCount > 0) {
+      // 1. Published Divisions cannot be deselected (adding new divisions is allowed)
+      if (dto.divisions !== undefined) {
+        const existingDivs = Array.isArray(existing.divisions)
+          ? existing.divisions.map((d) => String(d).trim()).filter(Boolean)
+          : [];
+        const incomingSet = new Set(
+          (Array.isArray(dto.divisions) ? dto.divisions : []).map((d) =>
+            String(d).trim().toLowerCase(),
+          ),
+        );
+        const removedDivs = existingDivs.filter(
+          (d) => !incomingSet.has(d.toLowerCase()),
+        );
+        if (removedDivs.length > 0) {
+          throw new BadRequestException(
+            `Cannot remove published division(s) (${removedDivs.join(', ')}) because ${activeRegistrationsCount} player(s) have already registered. You can still add new divisions.`,
+          );
+        }
+      }
+
+      // 2. Pro Tour Entry Eligibility (strictProOnly) cannot be changed once players have registered
+      if (
+        dto.strictProOnly !== undefined &&
+        Boolean(dto.strictProOnly) !== Boolean((existing as any).strictProOnly)
+      ) {
+        throw new BadRequestException(
+          `Pro Tour entry eligibility cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+
+      // 3. Entry Fee, Currency & Payment Requirement cannot be changed once players have registered
+      if (
+        dto.entryFee !== undefined &&
+        Number(dto.entryFee) !== Number(existing.entryFee ?? 0)
+      ) {
+        throw new BadRequestException(
+          `Entry fee cannot be modified once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (
+        dto.currency !== undefined &&
+        String(dto.currency).toUpperCase() !==
+          String(existing.currency || 'NGN').toUpperCase()
+      ) {
+        throw new BadRequestException(
+          `Tournament currency cannot be modified once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (
+        dto.requiresPayment !== undefined &&
+        Boolean(dto.requiresPayment) !== Boolean(existing.requiresPayment)
+      ) {
+        throw new BadRequestException(
+          `Payment requirement cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+
+      // 4. Max Players cannot be lowered below active registered player count
+      if (
+        dto.maxPlayers !== undefined &&
+        dto.maxPlayers !== null &&
+        Number(dto.maxPlayers) > 0 &&
+        Number(dto.maxPlayers) < activeRegistrationsCount
+      ) {
+        throw new BadRequestException(
+          `Max total players (${dto.maxPlayers}) cannot be lower than the ${activeRegistrationsCount} player(s) already registered.`,
+        );
+      }
+
+      // 5. Format, Scoring Type & Holes cannot be changed once players have registered
+      if (dto.format !== undefined && dto.format !== existing.format) {
+        throw new BadRequestException(
+          `Tournament format cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (
+        dto.scoringType !== undefined &&
+        dto.scoringType !== existing.scoringType
+      ) {
+        throw new BadRequestException(
+          `Scoring type cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (
+        dto.holes !== undefined &&
+        Number(dto.holes) !== Number(existing.holes)
+      ) {
+        throw new BadRequestException(
+          `Holes per round cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+
+      // 6. Eligibility Restrictions cannot be tightened once players have registered
+      if (
+        dto.genderRestriction !== undefined &&
+        dto.genderRestriction !== existing.genderRestriction
+      ) {
+        throw new BadRequestException(
+          `Gender restriction cannot be changed once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (
+        !existing.hasHandicapRestriction &&
+        dto.hasHandicapRestriction === true
+      ) {
+        throw new BadRequestException(
+          `Handicap restrictions cannot be enabled once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+      if (existing.hasHandicapRestriction) {
+        if (
+          dto.minHandicap !== undefined &&
+          dto.minHandicap !== null &&
+          existing.minHandicap !== null &&
+          Number(dto.minHandicap) > Number(existing.minHandicap)
+        ) {
+          throw new BadRequestException(
+            `Minimum handicap cannot be raised above ${existing.minHandicap} once players have registered.`,
+          );
+        }
+        if (
+          dto.maxHandicap !== undefined &&
+          dto.maxHandicap !== null &&
+          existing.maxHandicap !== null &&
+          Number(dto.maxHandicap) < Number(existing.maxHandicap)
+        ) {
+          throw new BadRequestException(
+            `Maximum handicap cannot be lowered below ${existing.maxHandicap} once players have registered.`,
+          );
+        }
+      }
+      if (
+        (existing.allowRegisteredPlayers &&
+          dto.allowRegisteredPlayers === false) ||
+        (existing.allowGuests && dto.allowGuests === false) ||
+        (existing.allowExternalPlayers && dto.allowExternalPlayers === false)
+      ) {
+        throw new BadRequestException(
+          `Allowed player categories cannot be disabled once ${activeRegistrationsCount} player(s) have already registered.`,
+        );
+      }
+    }
+
+    // 7. Start Type & Players Per Tee Flight cannot be changed once flights/groupings exist
+    if (groupsCount > 0) {
+      if (dto.startType !== undefined && dto.startType !== existing.startType) {
+        throw new BadRequestException(
+          `Start type cannot be changed because ${groupsCount} flight(s) have already been generated. Reset flights first to change start type.`,
+        );
+      }
+      if (
+        dto.maxPlayersPerGroup !== undefined &&
+        Number(dto.maxPlayersPerGroup) !== Number(existing.maxPlayersPerGroup)
+      ) {
+        throw new BadRequestException(
+          `Players per tee flight cannot be changed because ${groupsCount} flight(s) have already been generated. Reset flights first to change group size.`,
+        );
+      }
+    }
 
     // Auto-sync divisionTeeMap whenever course, divisions, gender restriction, or explicit overrides change
     if (
@@ -1380,6 +1556,7 @@ export class TournamentsService implements OnModuleInit {
               registrations: {
                 where: { status: { in: ['APPROVED', 'PENDING'] } },
               },
+              groups: true,
             },
           },
         },

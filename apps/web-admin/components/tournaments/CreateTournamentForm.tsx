@@ -51,6 +51,7 @@ import {
   COMMON_CURRENCIES,
   DEFAULT_FORM,
   TournamentFormData,
+  TournamentEditLocks,
   RuleModalState,
   getErrorMessage,
   validateStep,
@@ -96,6 +97,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
   const [courseTeeBoxes, setCourseTeeBoxes] = useState<TeeBox[]>([]);
   const [formData, setFormData] = useState<FormData>({ ...DEFAULT_FORM });
   const [originalStatus, setOriginalStatus] = useState<string | null>(null);
+  const [editLocks, setEditLocks] = useState<TournamentEditLocks | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
   const [aiUsageCount, setAiUsageCount] = useState(0);
@@ -322,6 +324,28 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
       Promise.all([coursesPromise, getTournament(tournamentId)])
         .then(([, t]) => {
           setOriginalStatus(t.status);
+          const loadedDivisions = normalizeTournamentDivisions(t.divisions || []);
+          setEditLocks({
+            registrationsCount: Number((t as any)._count?.registrations ?? 0),
+            groupsCount: Number((t as any)._count?.groups ?? 0),
+            publishedDivisions: loadedDivisions,
+            originalStrictProOnly: Boolean((t as any).strictProOnly),
+            originalEntryFee: Number(t.entryFee ?? 0),
+            originalCurrency: String(t.currency || "NGN").toUpperCase(),
+            originalRequiresPayment: Boolean(t.requiresPayment),
+            originalFormat: String(t.format || "STROKE_PLAY"),
+            originalScoringType: String(t.scoringType || "GROSS"),
+            originalHoles: Number(t.holes || 18),
+            originalGenderRestriction: String(t.genderRestriction || "MIXED"),
+            originalHasHandicapRestriction: Boolean(t.hasHandicapRestriction),
+            originalMinHandicap: t.minHandicap != null ? Number(t.minHandicap) : null,
+            originalMaxHandicap: t.maxHandicap != null ? Number(t.maxHandicap) : null,
+            originalAllowRegisteredPlayers: t.allowRegisteredPlayers ?? true,
+            originalAllowGuests: t.allowGuests ?? false,
+            originalAllowExternalPlayers: t.allowExternalPlayers ?? false,
+            originalStartType: String(t.startType || "TEE_TIMES"),
+            originalMaxPlayersPerGroup: Number(t.maxPlayersPerGroup || 4),
+          });
 
           const loadedVenue = t.venue || "NG";
           let loadedLocation = t.location || "";
@@ -851,6 +875,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             tournamentId={tournamentId}
             showValidation={showValidation}
             courseTeeBoxes={courseTeeBoxes}
+            editLocks={editLocks}
+            setRuleModal={setRuleModal}
           />
         );
       case 4:
@@ -862,6 +888,7 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             isMultiDay={isMultiDay}
             setRuleModal={setRuleModal}
             setStep={setStep}
+            editLocks={editLocks}
           />
         );
       case 5:
@@ -870,6 +897,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             formData={formData}
             set={set}
             currencyOptions={currencyOptions}
+            editLocks={editLocks}
+            setRuleModal={setRuleModal}
           />
         );
       case 6:
@@ -878,6 +907,8 @@ export function CreateTournamentForm({ redirectPath, tournamentId }: FormProps) 
             formData={formData}
             set={set}
             formatFriendlyDate={formatFriendlyDate}
+            editLocks={editLocks}
+            setRuleModal={setRuleModal}
           />
         );
       case 7:

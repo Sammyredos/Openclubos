@@ -1703,11 +1703,6 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
         score.recordedAt instanceof Date
           ? score.recordedAt
           : new Date(score.recordedAt || Date.now());
-      const dateKey = `${recordedDate.toISOString().split('T')[0]}_${course.id}`;
-      if (!roundsMap.has(dateKey)) {
-        const grp = (score as any).group;
-        roundsMap.set(dateKey, {
-          id: dateKey,
       const grp = (score as any).group;
       const roundKey =
         grp?.tournamentId && grp?.day != null
@@ -1729,7 +1724,6 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           tournamentId: grp?.tournamentId || null,
           tournamentName: grp?.tournament?.name || null,
           roundNumber: grp?.day != null ? Number(grp.day) : null,
-          date: recordedDate,
           date: effectiveDate,
           courseName: course.name || 'Championship Golf Course',
           courseRating: resolvedTee.courseRating || resolvedTee.par || 72,
@@ -1738,7 +1732,6 @@ export class ScoresService implements OnModuleInit, OnModuleDestroy {
           holeScoresMap: new Map(),
         });
       }
-      const roundEntry = roundsMap.get(dateKey)!;
       const roundEntry = roundsMap.get(roundKey)!;
       // Keep most recent entry per hole number within the round
       if (!roundEntry.holeScoresMap.has(score.hole.number)) {

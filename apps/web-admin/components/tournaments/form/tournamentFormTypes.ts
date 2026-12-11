@@ -5,6 +5,28 @@ export type FormProps = {
   tournamentId?: string;
 };
 
+export interface TournamentEditLocks {
+  registrationsCount: number;
+  groupsCount: number;
+  publishedDivisions: string[];
+  originalStrictProOnly: boolean;
+  originalEntryFee: number;
+  originalCurrency: string;
+  originalRequiresPayment: boolean;
+  originalFormat: string;
+  originalScoringType: string;
+  originalHoles: number;
+  originalGenderRestriction: string;
+  originalHasHandicapRestriction: boolean;
+  originalMinHandicap: number | null;
+  originalMaxHandicap: number | null;
+  originalAllowRegisteredPlayers: boolean;
+  originalAllowGuests: boolean;
+  originalAllowExternalPlayers: boolean;
+  originalStartType: string;
+  originalMaxPlayersPerGroup: number;
+}
+
 export const STEPS = [
   "Basic Details",
   "Schedule",

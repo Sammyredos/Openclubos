@@ -4,9 +4,9 @@ import React from "react";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, normalizeTournamentDivisions } from "@/lib/utils";
 import { InformationCircleIcon } from "@heroicons/react/24/solid";
-import { Users } from "lucide-react";
+import { Lock, Users } from "lucide-react";
 import { Field } from "./FormPrimitives";
-import type { RuleModalState, TournamentFormData } from "./tournamentFormTypes";
+import type { RuleModalState, TournamentEditLocks, TournamentFormData } from "./tournamentFormTypes";
 
 export interface Step4EligibilityProps {
   formData: TournamentFormData;
@@ -15,6 +15,7 @@ export interface Step4EligibilityProps {
   isMultiDay: boolean;
   setRuleModal: React.Dispatch<React.SetStateAction<RuleModalState | null>>;
   setStep: React.Dispatch<React.SetStateAction<number>>;
+  editLocks?: TournamentEditLocks | null;
 }
 
 export function Step4Eligibility({
@@ -24,7 +25,40 @@ export function Step4Eligibility({
   isMultiDay,
   setRuleModal,
   setStep,
+  editLocks,
 }: Step4EligibilityProps) {
+  const registrationsCount = editLocks?.registrationsCount ?? 0;
+  const hasRegistrations = registrationsCount > 0;
+  const tournamentLabel = formData.name.trim() || "Tournament Setup";
+
+  const showEligibilityLockModal = (
+    title: string,
+    heading: string,
+    description: React.ReactNode,
+    rightTag: string,
+  ) => {
+    setRuleModal({
+      title,
+      subtitle: `Eligibility & Capacity · ${tournamentLabel}`,
+      iconType: "danger",
+      heading,
+      description,
+      metrics: [
+        { label: "Registered Players", value: registrationsCount, highlight: true },
+        { label: "Status", value: "Locked" },
+      ],
+      contextNote: {
+        left: (
+          <>
+            Protection active once <strong className="font-semibold text-[#0F172A]">players begin registering</strong>
+          </>
+        ),
+        right: rightTag,
+      },
+      cancelLabel: "Got It",
+      hideAction: true,
+    });
+  };
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="px-6 py-4 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-3.5">
@@ -52,14 +86,38 @@ export function Step4Eligibility({
             <Field label="Max Total Players">
               <Input
                 type="number"
+                min={hasRegistrations ? registrationsCount : 1}
                 value={formData.maxPlayers}
                 placeholder="e.g. 144"
                 onChange={(e) => set("maxPlayers", e.target.value)}
+                onBlur={() => {
+                  if (
+                    hasRegistrations &&
+                    formData.maxPlayers !== "" &&
+                    Number(formData.maxPlayers) > 0 &&
+                    Number(formData.maxPlayers) < registrationsCount
+                  ) {
+                    const attempted = Number(formData.maxPlayers);
+                    set("maxPlayers", String(registrationsCount));
+                    showEligibilityLockModal(
+                      "Capacity Too Low",
+                      "Cannot set capacity below registered players",
+                      <>
+                        You entered <strong className="font-semibold text-[#0F172A]">{attempted}</strong>, but{" "}
+                        <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                        are already registered. Max capacity has been set to the minimum allowed ({registrationsCount}).
+                      </>,
+                      "CAPACITY FLOOR",
+                    );
+                  }
+                }}
               />
               <div className="mt-2.5 rounded-2xl bg-[#F4FBF7] border border-[#E1EFE5] px-4 py-3.5 flex items-center gap-2.5">
                 <InformationCircleIcon className="w-4 h-4 text-[#009A60] shrink-0" />
                 <p className="text-[13px] font-medium text-[#009A60]">
-                  Leave empty for unlimited players.
+                  {hasRegistrations
+                    ? `Minimum allowed: ${registrationsCount} (currently registered). Leave empty for unlimited.`
+                    : "Leave empty for unlimited players."}
                 </p>
               </div>
             </Field>
@@ -117,15 +175,33 @@ export function Step4Eligibility({
                 <button
                   key={value}
                   type="button"
-                  onClick={() => set("genderRestriction", value)}
+                  onClick={() => {
+                    if (hasRegistrations && value !== formData.genderRestriction) {
+                      showEligibilityLockModal(
+                        "Gender Restriction Locked",
+                        "Cannot change gender restriction",
+                        <>
+                          <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                          have already registered. Changing the gender restriction now could disqualify already-registered players.
+                        </>,
+                        "GENDER LOCKED",
+                      );
+                      return;
+                    }
+                    set("genderRestriction", value);
+                  }}
                   className={cn(
                     "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl text-[14px] transition-all cursor-pointer",
                     active
                       ? "bg-[#009A60] text-white font-semibold shadow-xs"
                       : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium",
+                    hasRegistrations && !active && "opacity-60",
                   )}
                 >
-                  {label}
+                  <span className="inline-flex items-center gap-1.5">
+                    {hasRegistrations && active && <Lock className="w-3.5 h-3.5 text-white/85" />}
+                    <span>{label}</span>
+                  </span>
                 </button>
               );
             })}
@@ -140,6 +216,18 @@ export function Step4Eligibility({
             className="flex items-center justify-between cursor-pointer"
             onClick={() => {
               const next = !formData.hasHandicapRestriction;
+              if (hasRegistrations && !editLocks?.originalHasHandicapRestriction && next) {
+                showEligibilityLockModal(
+                  "Handicap Restriction Locked",
+                  "Cannot enable handicap restrictions",
+                  <>
+                    <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                    have already registered without a handicap limit. Enabling restrictions now would retroactively disqualify existing registrants.
+                  </>,
+                  "ELIGIBILITY LOCKED",
+                );
+                return;
+              }
               set("hasHandicapRestriction", next);
               if (next && formData.minHandicap === "") {
                 set("minHandicap", "0");
@@ -178,6 +266,27 @@ export function Step4Eligibility({
                     step="0.1"
                     value={formData.minHandicap}
                     onChange={(e) => set("minHandicap", e.target.value)}
+                    onBlur={() => {
+                      if (
+                        hasRegistrations &&
+                        editLocks?.originalHasHandicapRestriction &&
+                        editLocks.originalMinHandicap !== null &&
+                        formData.minHandicap !== "" &&
+                        Number(formData.minHandicap) > editLocks.originalMinHandicap
+                      ) {
+                        set("minHandicap", String(editLocks.originalMinHandicap));
+                        showEligibilityLockModal(
+                          "Cannot Tighten Minimum Handicap",
+                          "Minimum handicap cannot be raised",
+                          <>
+                            Minimum handicap was published at{" "}
+                            <strong className="font-semibold text-[#0F172A]">{editLocks.originalMinHandicap}</strong>{" "}
+                            and players have already registered. You can widen the range (lower the minimum), but not tighten it.
+                          </>,
+                          "NO TIGHTENING",
+                        );
+                      }
+                    }}
                     placeholder="0"
                   />
                 </Field>
@@ -189,6 +298,27 @@ export function Step4Eligibility({
                     step="0.1"
                     value={formData.maxHandicap}
                     onChange={(e) => set("maxHandicap", e.target.value)}
+                    onBlur={() => {
+                      if (
+                        hasRegistrations &&
+                        editLocks?.originalHasHandicapRestriction &&
+                        editLocks.originalMaxHandicap !== null &&
+                        formData.maxHandicap !== "" &&
+                        Number(formData.maxHandicap) < editLocks.originalMaxHandicap
+                      ) {
+                        set("maxHandicap", String(editLocks.originalMaxHandicap));
+                        showEligibilityLockModal(
+                          "Cannot Tighten Maximum Handicap",
+                          "Maximum handicap cannot be lowered",
+                          <>
+                            Maximum handicap was published at{" "}
+                            <strong className="font-semibold text-[#0F172A]">{editLocks.originalMaxHandicap}</strong>{" "}
+                            and players have already registered. You can widen the range (raise the maximum), but not tighten it.
+                          </>,
+                          "NO TIGHTENING",
+                        );
+                      }
+                    }}
                     placeholder="54"
                   />
                 </Field>

@@ -3,9 +3,9 @@
 import React, { useEffect } from "react";
 import { Input, SearchableSelect } from "@/components/ui/input";
 import { cn, GOLF_DIVISIONS, isProOnlyTournament } from "@/lib/utils";
-import { ListOrdered, RefreshCw } from "lucide-react";
+import { ListOrdered, Lock, RefreshCw } from "lucide-react";
 import { Field } from "./FormPrimitives";
-import type { TournamentFormData } from "./tournamentFormTypes";
+import type { RuleModalState, TournamentEditLocks, TournamentFormData } from "./tournamentFormTypes";
 import type { TeeBox } from "@/lib/api/courses";
 
 function getTeeDivisionLabel(div?: string | null) {
@@ -97,6 +97,8 @@ export interface Step3FormatDivisionsProps {
   tournamentId?: string;
   showValidation: boolean;
   courseTeeBoxes?: TeeBox[];
+  editLocks?: TournamentEditLocks | null;
+  setRuleModal?: React.Dispatch<React.SetStateAction<RuleModalState | null>>;
 }
 
 export function Step3FormatDivisions({
@@ -105,7 +107,39 @@ export function Step3FormatDivisions({
   tournamentId,
   showValidation,
   courseTeeBoxes = [],
+  editLocks,
+  setRuleModal,
 }: Step3FormatDivisionsProps) {
+  const registrationsCount = editLocks?.registrationsCount ?? 0;
+  const hasRegistrations = Boolean(tournamentId && registrationsCount > 0);
+  const publishedDivSet = new Set(
+    (editLocks?.publishedDivisions || []).map((d) => String(d).trim().toLowerCase()),
+  );
+  const tournamentLabel = formData.name.trim() || "Tournament Setup";
+
+  const showLockError = (title: string, heading: string, description: React.ReactNode, rightTag: string) => {
+    setRuleModal?.({
+      title,
+      subtitle: `Format & Divisions · ${tournamentLabel}`,
+      iconType: "danger",
+      heading,
+      description,
+      metrics: [
+        { label: "Registered Players", value: registrationsCount, highlight: true },
+        { label: "Status", value: "Locked" },
+      ],
+      contextNote: {
+        left: (
+          <>
+            Protection active once <strong className="font-semibold text-[#0F172A]">players begin registering</strong>
+          </>
+        ),
+        right: rightTag,
+      },
+      cancelLabel: "Got It",
+      hideAction: true,
+    });
+  };
   // Automatically sync division -> teeBoxId (including Men & Women slots for mixed divisions)
   useEffect(() => {
     if (!formData.divisions.length || !courseTeeBoxes.length) return;
@@ -236,15 +270,30 @@ export function Step3FormatDivisions({
                 <button
                   key={value}
                   type="button"
-                  onClick={() => set("format", value)}
-                  disabled={!!tournamentId}
+                  onClick={() => {
+                    if (hasRegistrations && value !== formData.format) {
+                      showLockError(
+                        "Tournament Format Locked",
+                        "Cannot change playing format",
+                        <>
+                          <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                          already registered for this tournament under the published format. Changing it now would invalidate player entries and scoring rules.
+                        </>,
+                        "FORMAT LOCKED",
+                      );
+                      return;
+                    }
+                    if (tournamentId) return;
+                    set("format", value);
+                  }}
                   className={cn(
                     "w-full text-left rounded-2xl border px-4 py-3.5 flex items-start gap-3 transition-all cursor-pointer",
                     fullWidth && "md:col-span-2",
                     active
                       ? "border-[#009A60] bg-[#F4FDF8] ring-1 ring-[#009A60]/15"
                       : "border-[#E1EFE5] bg-white hover:border-emerald-200 hover:bg-[#F8FBF9]",
-                    !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none",
+                    !!tournamentId && !hasRegistrations && "opacity-60 cursor-not-allowed",
+                    hasRegistrations && !active && "opacity-65",
                   )}
                 >
                   <div
@@ -289,14 +338,29 @@ export function Step3FormatDivisions({
                     <button
                       key={value}
                       type="button"
-                      onClick={() => set("scoringType", value)}
-                      disabled={!!tournamentId}
+                      onClick={() => {
+                        if (hasRegistrations && value !== formData.scoringType) {
+                          showLockError(
+                            "Scoring Type Locked",
+                            "Cannot change scoring type",
+                            <>
+                              <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                              have already registered. Switching between Gross, Net, and Both after registration begins breaks leaderboard and handicap expectations.
+                            </>,
+                            "SCORING LOCKED",
+                          );
+                          return;
+                        }
+                        if (tournamentId) return;
+                        set("scoringType", value);
+                      }}
                       className={cn(
                         "flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl gap-0.5 text-[14px] transition-all cursor-pointer",
                         active
                           ? "bg-[#009A60] text-white font-semibold shadow-xs"
                           : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium",
-                        !!tournamentId && "opacity-60 cursor-not-allowed pointer-events-none",
+                        !!tournamentId && !hasRegistrations && "opacity-60 cursor-not-allowed",
+                        hasRegistrations && !active && "opacity-65",
                       )}
                     >
                       {label}
@@ -315,15 +379,41 @@ export function Step3FormatDivisions({
             </div>
 
             <Field label="Holes Per Round (Daily)" required>
-              <Input
-                type="number"
-                value={formData.holes}
-                min={1}
-                max={18}
-                onChange={(e) => set("holes", Number(e.target.value))}
-              />
+              <div
+                className={cn(hasRegistrations && "cursor-pointer")}
+                onClick={() => {
+                  if (hasRegistrations) {
+                    showLockError(
+                      "Holes Per Round Locked",
+                      "Cannot change daily holes",
+                      <>
+                        <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                        have already registered for a{" "}
+                        <strong className="font-semibold text-[#0F172A]">{editLocks?.originalHoles || formData.holes}-hole</strong>{" "}
+                        round. Holes per round cannot be changed once registration has started.
+                      </>,
+                      "HOLES LOCKED",
+                    );
+                  }
+                }}
+              >
+                <Input
+                  type="number"
+                  value={formData.holes}
+                  min={1}
+                  max={18}
+                  readOnly={hasRegistrations}
+                  onChange={(e) => {
+                    if (hasRegistrations) return;
+                    set("holes", Number(e.target.value));
+                  }}
+                  className={cn(hasRegistrations && "bg-[#F4F7F5] text-[#64748B] cursor-not-allowed")}
+                />
+              </div>
               <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5 leading-tight">
-                For multi-day events, this is the played holes per day.
+                {hasRegistrations
+                  ? "Locked because players have already registered."
+                  : "For multi-day events, this is the played holes per day."}
               </p>
             </Field>
           </div>
@@ -348,11 +438,26 @@ export function Step3FormatDivisions({
             <div className="flex flex-wrap gap-2.5">
               {GOLF_DIVISIONS.map((div) => {
                 const selected = formData.divisions.includes(div);
+                const isPublishedLocked =
+                  hasRegistrations && selected && publishedDivSet.has(div.toLowerCase());
                 return (
                   <button
                     key={div}
                     type="button"
                     onClick={() => {
+                      if (isPublishedLocked) {
+                        showLockError(
+                          "Published Division Locked",
+                          `Cannot remove ${div} division`,
+                          <>
+                            The <strong className="font-semibold text-[#0F172A]">{div}</strong> division is already published and{" "}
+                            <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                            have started registering. Removing it would strand registered players from leaderboards, flights, and tee box assignments. You can still add new divisions.
+                          </>,
+                          "ADD NEW ONLY",
+                        );
+                        return;
+                      }
                       set(
                         "divisions",
                         selected
@@ -361,17 +466,30 @@ export function Step3FormatDivisions({
                       );
                     }}
                     className={cn(
-                      "px-4 py-2 rounded-full text-[13.5px] font-medium border transition-all cursor-pointer",
+                      "px-4 py-2 rounded-full text-[13.5px] font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5",
                       selected
                         ? "bg-[#009A60] border-[#009A60] text-white font-semibold shadow-xs"
                         : "bg-white border-[#E1EFE5] text-[#334155] hover:border-[#009A60]/50 hover:text-[#0F172A]",
                     )}
+                    title={isPublishedLocked ? "Published division locked while players are registered" : undefined}
                   >
-                    {div}
+                    {isPublishedLocked && <Lock className="w-3.5 h-3.5 text-white/85 shrink-0" />}
+                    <span>{div}</span>
                   </button>
                 );
               })}
             </div>
+
+            {hasRegistrations && (
+              <div className="rounded-xl bg-[#F4F7F5] border border-[#E1EFE5] px-3.5 py-2.5 flex items-center gap-2 text-[12.5px] text-[#64748B]">
+                <Lock className="w-3.5 h-3.5 text-[#009A60] shrink-0" />
+                <span>
+                  Published divisions are locked while{" "}
+                  <strong className="font-semibold text-[#0F172A]">{registrationsCount}</strong>{" "}
+                  player{registrationsCount === 1 ? "" : "s"} are registered. You can still add new divisions.
+                </span>
+              </div>
+            )}
 
             {formData.divisions.length === 0 && showValidation && (
               <p className="text-[12px] font-medium text-rose-500">
@@ -552,12 +670,27 @@ export function Step3FormatDivisions({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <button
                   type="button"
-                  onClick={() => set("strictProOnly", false)}
+                  onClick={() => {
+                    if (hasRegistrations && formData.strictProOnly) {
+                      showLockError(
+                        "Pro Tour Eligibility Locked",
+                        "Cannot change Pro Tour eligibility",
+                        <>
+                          <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                          have already registered. Pro Tour entry eligibility cannot be modified after registration begins.
+                        </>,
+                        "ELIGIBILITY LOCKED",
+                      );
+                      return;
+                    }
+                    set("strictProOnly", false);
+                  }}
                   className={cn(
                     "text-left rounded-2xl bg-white p-4 sm:p-5 transition-all cursor-pointer",
                     !formData.strictProOnly
                       ? "border-2 border-[#009A60] shadow-xs"
                       : "border border-[#E1EFE5] hover:border-[#009A60]/50",
+                    hasRegistrations && formData.strictProOnly && "opacity-65",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -575,12 +708,27 @@ export function Step3FormatDivisions({
 
                 <button
                   type="button"
-                  onClick={() => set("strictProOnly", true)}
+                  onClick={() => {
+                    if (hasRegistrations && !formData.strictProOnly) {
+                      showLockError(
+                        "Pro Tour Eligibility Locked",
+                        "Cannot tighten to Strict Pro-Only",
+                        <>
+                          <strong className="font-semibold text-[#0F172A]">{registrationsCount} player{registrationsCount === 1 ? "" : "s"}</strong>{" "}
+                          have already registered. Switching to Strict Pro-Only after registration begins could invalidate registered Category 1 amateurs.
+                        </>,
+                        "ELIGIBILITY LOCKED",
+                      );
+                      return;
+                    }
+                    set("strictProOnly", true);
+                  }}
                   className={cn(
                     "text-left rounded-2xl bg-white p-4 sm:p-5 transition-all cursor-pointer",
                     formData.strictProOnly
                       ? "border-2 border-[#009A60] shadow-xs"
                       : "border border-[#E1EFE5] hover:border-[#009A60]/50",
+                    hasRegistrations && !formData.strictProOnly && "opacity-65",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
