@@ -188,6 +188,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [selectedService, setSelectedService] = useState<CoachingServiceItem | null>(null);
   const dateOptions = useMemo(() => getNext30Dates(), []);
   const [selectedDateIso, setSelectedDateIso] = useState(dateOptions[0]?.iso || "");
+  const [visibleMonthLabel, setVisibleMonthLabel] = useState(
+    dateOptions[0]?.monthYearLabel || "",
+  );
   const [unavailableDates, setUnavailableDates] = useState<Set<string>>(() => new Set());
   const [slots, setSlots] = useState<CoachingSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -316,6 +319,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     setSelectedSlot(null);
     setUnavailableDates(new Set());
     setSelectedDateIso(dateOptions[0]?.iso || "");
+    setVisibleMonthLabel(dateOptions[0]?.monthYearLabel || "");
     setView("select-time");
 
     const proId = rescheduleTarget?.proId || proProfile?.id || service.proId;
@@ -331,6 +335,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           const firstOpen = dateOptions.find((d) => !disabledSet.has(d.iso));
           if (firstOpen) {
             setSelectedDateIso(firstOpen.iso);
+            setVisibleMonthLabel(firstOpen.monthYearLabel);
           }
         })
         .catch(() => {
@@ -913,21 +918,36 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </span>
             </div>
 
-            {/* 30-Day Date Strip with Dynamic Month Header & Disabled Unavailable Days */}
+            {/* 30-Day Date Strip with Smart Scroll Month Header (Inter) & Disabled Unavailable Days */}
             <div>
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
                   CHOOSE DATE
                 </span>
                 <span
-                  className="font-serif text-[13.5px] font-bold text-[#0f3d2e]"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  className="font-sans text-[13px] font-semibold text-[#0f3d2e] transition-all"
+                  style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
                 >
-                  {dateOptions.find((d) => d.iso === selectedDateIso)?.monthYearLabel ||
+                  {visibleMonthLabel ||
+                    dateOptions.find((d) => d.iso === selectedDateIso)?.monthYearLabel ||
                     dateOptions[0]?.monthYearLabel}
                 </span>
               </div>
-              <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+              <div
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  // Each card is 64px wide + 8px gap = 72px; detect the leading visible card
+                  const idx = Math.max(
+                    0,
+                    Math.min(dateOptions.length - 1, Math.floor((el.scrollLeft + 28) / 72)),
+                  );
+                  const nextMonth = dateOptions[idx]?.monthYearLabel;
+                  if (nextMonth && nextMonth !== visibleMonthLabel) {
+                    setVisibleMonthLabel(nextMonth);
+                  }
+                }}
+                className="flex gap-2 overflow-x-auto scrollbar-hide pb-1"
+              >
                 {dateOptions.map((d) => {
                   const isUnavailable = unavailableDates.has(d.iso);
                   const active = !isUnavailable && selectedDateIso === d.iso;
@@ -939,6 +959,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       onClick={() => {
                         if (isUnavailable) return;
                         setSelectedDateIso(d.iso);
+                        setVisibleMonthLabel(d.monthYearLabel);
                         setSelectedSlot(null);
                       }}
                       className={`w-[64px] py-2.5 rounded-2xl border flex flex-col items-center justify-center shrink-0 transition-all ${
@@ -1688,7 +1709,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       : [];
 
     return (
-      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8 relative">
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full relative overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
@@ -1994,32 +2016,30 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </button>
 
               {/* Days Off / Unavailable Dates Section */}
-              <div className="pt-4 mt-2 border-t border-[#0f3d2e]/10 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
-                      DAYS OFF / UNAVAILABLE DATES
-                    </span>
-                    <p className="text-[11.5px] text-[#0f3d2e]/55">
-                      Block specific dates when you&apos;re away or playing tournaments
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const def = dateOptions[0]?.iso || "";
-                      setBlockStartDate(def);
-                      setBlockEndDate(def);
-                      setBlockFullDay(true);
-                      setBlockReason("");
-                      setShowBlockModal(true);
-                    }}
-                    className="h-8 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Block Date</span>
-                  </button>
+              <div className="pt-4 mt-2 border-t border-[#0f3d2e]/10 space-y-3">
+                <div>
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                    DAYS OFF / UNAVAILABLE DATES
+                  </span>
+                  <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5">
+                    Block specific dates when you&apos;re away or playing tournaments.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const def = dateOptions[0]?.iso || "";
+                    setBlockStartDate(def);
+                    setBlockEndDate(def);
+                    setBlockFullDay(true);
+                    setBlockReason("");
+                    setShowBlockModal(true);
+                  }}
+                  className="w-full h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Block Date</span>
+                </button>
 
                 {Array.isArray(proDashboard?.blockedSlots) && proDashboard.blockedSlots.length > 0 ? (
                   <div className="space-y-2">
@@ -2192,17 +2212,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           )}
         </div>
+        </div>
 
         {/* Request Payout Bottom Sheet */}
         {showPayoutModal && (
           <div
-            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
             onClick={() => setShowPayoutModal(false)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
               <div className="flex items-center justify-between">
                 <div>
                   <h3
@@ -2291,13 +2313,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Add / Edit Service Sheet Modal */}
         {showServiceModal && (
           <div
-            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
             onClick={() => setShowServiceModal(false)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
               <div className="flex items-center justify-between">
                 <h3
                   className="font-serif text-[18px] font-bold text-[#0f3d2e]"
@@ -2433,13 +2456,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         {/* Block Unavailable Date Bottom Sheet */}
         {showBlockModal && (
           <div
-            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
             onClick={() => setShowBlockModal(false)}
           >
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
               <div className="flex items-center justify-between">
                 <h3
                   className="font-serif text-[18px] font-bold text-[#0f3d2e]"
