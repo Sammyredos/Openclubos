@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -9,16 +10,30 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
+  CreditCard,
+  Download,
+  FileText,
+  Hash,
+  Image as ImageIcon,
   Info,
+  Landmark,
   Lock,
+  MessageCircle,
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Star,
   Trash2,
   X,
 } from "lucide-react";
+import {
+  buildReceiptPdfBlob,
+  buildReceiptPngBlob,
+  type ReceiptExportData,
+} from "../receiptExport";
 import {
   coachingApi,
   type CoachingBookingItem,
@@ -41,6 +56,78 @@ type CoachingStep =
   | "confirmed"
   | "my-lessons"
   | "my-coaching";
+
+type BookingPaymentMethodOption = {
+  id: string;
+  name: string;
+  subtitle: string;
+  group: "gateway" | "other";
+  badge?: string;
+  logoSrc?: string;
+  icon?: "bank" | "card";
+};
+
+const BOOKING_PAYMENT_METHODS: BookingPaymentMethodOption[] = [
+  {
+    id: "paystack",
+    name: "Paystack",
+    subtitle: "Card, bank & USSD",
+    group: "gateway",
+    badge: "POPULAR",
+    logoSrc: "/images/payments/paystack.png",
+  },
+  {
+    id: "flutterwave",
+    name: "Flutterwave",
+    subtitle: "Card, bank & mobile money",
+    group: "gateway",
+    logoSrc: "/images/payments/flutterwave.png",
+  },
+  {
+    id: "opay",
+    name: "OPay",
+    subtitle: "Pay from your OPay wallet",
+    group: "gateway",
+    logoSrc: "/images/payments/opay.png",
+  },
+  {
+    id: "moniepoint",
+    name: "Moniepoint",
+    subtitle: "Pay with your Moniepoint account",
+    group: "gateway",
+    logoSrc: "/images/payments/moniepoint.png",
+  },
+  {
+    id: "palmpay",
+    name: "PalmPay",
+    subtitle: "Pay from your PalmPay wallet",
+    group: "gateway",
+    logoSrc: "/images/payments/palmpay.png",
+  },
+  {
+    id: "bank-transfer",
+    name: "Bank Transfer",
+    subtitle: "Transfer to a one-time account",
+    group: "other",
+    icon: "bank",
+  },
+  {
+    id: "card",
+    name: "Debit / Credit Card",
+    subtitle: "Visa, Mastercard, Verve",
+    group: "other",
+    icon: "card",
+  },
+];
+
+const BOOKING_USSD_BANKS = [
+  { name: "GTBank", codePrefix: "*737*000*" },
+  { name: "Access Bank", codePrefix: "*901*000*" },
+  { name: "Zenith Bank", codePrefix: "*966*000*" },
+  { name: "First Bank", codePrefix: "*894*000*" },
+  { name: "UBA", codePrefix: "*919*000*" },
+  { name: "Fidelity Bank", codePrefix: "*770*000*" },
+];
 
 const SPECIALTY_FILTERS = [
   "All",
@@ -304,9 +391,43 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   // Reschedule mode
   const [reschedulingBooking, setReschedulingBooking] = useState<CoachingBookingItem | null>(null);
 
-  // Checkout & receipt
+  // Checkout & receipt (Matches Tournament Checkout 5-Step Flow)
   const [paying, setPaying] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<CoachingBookingItem | null>(null);
+  const [bookingCheckoutStep, setBookingCheckoutStep] = useState<
+    "review" | "method" | "details" | "confirming" | "failed"
+  >("review");
+  const [agreedBookingTerms, setAgreedBookingTerms] = useState(true);
+  const [selectedBookingMethod, setSelectedBookingMethod] = useState<string>("paystack");
+  const [bookingDetailTab, setBookingDetailTab] = useState<"transfer" | "ussd" | "card">("transfer");
+  const [bookingTransferSeconds, setBookingTransferSeconds] = useState(29 * 60 + 41);
+  const [bookingUssdBank, setBookingUssdBank] = useState(BOOKING_USSD_BANKS[0].name);
+  const [bookingCardNumber, setBookingCardNumber] = useState("");
+  const [bookingCardExpiry, setBookingCardExpiry] = useState("");
+  const [bookingCardCvv, setBookingCardCvv] = useState("");
+  const [bookingSaveCard, setBookingSaveCard] = useState(false);
+  const [bookingFailureInfo, setBookingFailureInfo] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
+  const [showBookingReceiptSheet, setShowBookingReceiptSheet] = useState(false);
+  const [bookingReceiptFormat, setBookingReceiptFormat] = useState<"pdf" | "image">("pdf");
+  const [exportingBookingReceipt, setExportingBookingReceipt] = useState(false);
+
+  // Countdown timer for virtual account transfer on Step 3
+  useEffect(() => {
+    if (
+      view !== "confirm-pay" ||
+      bookingCheckoutStep !== "details" ||
+      bookingDetailTab !== "transfer"
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setBookingTransferSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [view, bookingCheckoutStep, bookingDetailTab]);
 
   // My Lessons
   const [myBookings, setMyBookings] = useState<CoachingBookingItem[]>([]);
@@ -622,7 +743,25 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       return;
     }
 
+    if (bookingDetailTab === "card" && bookingCheckoutStep === "details") {
+      const digits = bookingCardNumber.replace(/\D/g, "");
+      if (digits.length < 12) {
+        showToast?.("Please enter a valid card number", "error", "INVALID CARD");
+        return;
+      }
+      if (!/^\d{2}\/\d{2}$/.test(bookingCardExpiry.trim())) {
+        showToast?.("Please enter expiry date as MM/YY", "error", "INVALID EXPIRY");
+        return;
+      }
+      if (bookingCardCvv.replace(/\D/g, "").length < 3) {
+        showToast?.("Please enter a 3-digit CVV", "error", "INVALID CVV");
+        return;
+      }
+    }
+
     setPaying(true);
+    setBookingFailureInfo(null);
+    setBookingCheckoutStep("confirming");
     try {
       const created = await coachingApi.createBooking(
         {
@@ -638,12 +777,83 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         token,
       );
       setConfirmedBooking(confirmed);
+      setBookingCheckoutStep("review");
       setView("confirmed");
       showToast?.("Lesson payment verified & confirmed!", "success", "BOOKING CONFIRMED");
     } catch (e: any) {
-      showToast?.(e?.message || "Payment verification failed", "error", "PAYMENT FAILED");
+      const msg = e?.message || "We could not complete your coaching payment. Please try again.";
+      setBookingFailureInfo({
+        title: "Payment could not be confirmed",
+        message: msg,
+      });
+      setBookingCheckoutStep("failed");
+      showToast?.(msg, "error", "PAYMENT FAILED");
     } finally {
       setPaying(false);
+    }
+  };
+
+  const handleExportBookingReceipt = async (format: "pdf" | "image") => {
+    if (!confirmedBooking || exportingBookingReceipt) return;
+    setExportingBookingReceipt(true);
+    try {
+      const proName =
+        `${confirmedBooking.pro?.firstName || ""} ${confirmedBooking.pro?.lastName || ""}`.trim() ||
+        "Club Pro";
+      const dt = new Date(confirmedBooking.scheduledStart);
+      const dtLabel = dt.toLocaleString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      const receiptData: ReceiptExportData = {
+        reference: confirmedBooking.bookingCode || confirmedBooking.id,
+        tournamentName: `${confirmedBooking.service?.title || "Coaching Lesson"} · Pro ${proName}`,
+        dateDisplay: dtLabel,
+        venueDisplay: confirmedBooking.club?.name || "Golf Club",
+        playerName: authenticatedPlayer?.name || "Player",
+        playerEmail: authenticatedPlayer?.email || "",
+        division: "Pro Coaching",
+        handicap: confirmedBooking.service?.category || "Lesson",
+        amountDisplay: formatMoney(confirmedBooking.totalPaidAmount, confirmedBooking.currency),
+        entryTypeDisplay: `Paid via ${
+          BOOKING_PAYMENT_METHODS.find((m) => m.id === selectedBookingMethod)?.name || "Paystack"
+        }`,
+        timestamp: new Date().toLocaleString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+        statusLabel: "REGISTERED",
+      };
+      const blob =
+        format === "pdf"
+          ? await buildReceiptPdfBlob(receiptData)
+          : await buildReceiptPngBlob(receiptData);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `OpenClubOS-Coaching-${confirmedBooking.bookingCode || "Receipt"}.${
+        format === "pdf" ? "pdf" : "png"
+      }`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setShowBookingReceiptSheet(false);
+      showToast?.(
+        `Receipt saved as ${format === "pdf" ? "PDF" : "Image"}`,
+        "success",
+        "RECEIPT DOWNLOADED",
+      );
+    } catch {
+      showToast?.("Could not export receipt right now", "error", "EXPORT FAILED");
+    } finally {
+      setExportingBookingReceipt(false);
     }
   };
 
@@ -912,6 +1122,14 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <div className="space-y-2.5 pt-6">
           <button
             type="button"
+            onClick={() => setShowBookingReceiptSheet(true)}
+            className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+          >
+            <Download className="w-4 h-4 text-[#1f6b4f]" />
+            <span>Download Receipt</span>
+          </button>
+          <button
+            type="button"
             onClick={openMyLessons}
             className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer transition-all"
           >
@@ -925,143 +1143,781 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             Back to Home
           </button>
         </div>
+
+        {/* Receipt Export Bottom Sheet (Matching Tournament Receipt Exporter) */}
+        {showBookingReceiptSheet && (
+          <div
+            className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-end justify-center p-0 sm:p-4"
+            onClick={() => setShowBookingReceiptSheet(false)}
+          >
+            <div
+              className="w-full max-w-[430px] rounded-t-[28px] sm:rounded-[28px] bg-[#f5f1e6] border border-[#0f3d2e]/12 p-5 space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Download Receipt
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowBookingReceiptSheet(false)}
+                  className="w-8 h-8 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setBookingReceiptFormat("pdf")}
+                  className={`rounded-2xl border-2 p-3.5 flex flex-col items-center gap-2 cursor-pointer transition-all ${
+                    bookingReceiptFormat === "pdf"
+                      ? "border-[#0f3d2e] bg-[#fffdf7] text-[#0f3d2e]"
+                      : "border-[#0f3d2e]/10 bg-[#fffdf7]/60 text-[#0f3d2e]/60"
+                  }`}
+                >
+                  <FileText className="w-5 h-5" />
+                  <span className="text-[13px] font-bold">PDF Document</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingReceiptFormat("image")}
+                  className={`rounded-2xl border-2 p-3.5 flex flex-col items-center gap-2 cursor-pointer transition-all ${
+                    bookingReceiptFormat === "image"
+                      ? "border-[#0f3d2e] bg-[#fffdf7] text-[#0f3d2e]"
+                      : "border-[#0f3d2e]/10 bg-[#fffdf7]/60 text-[#0f3d2e]/60"
+                  }`}
+                >
+                  <ImageIcon className="w-5 h-5" />
+                  <span className="text-[13px] font-bold">PNG Image</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={exportingBookingReceipt}
+                onClick={() => void handleExportBookingReceipt(bookingReceiptFormat)}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                <Download className="w-4 h-4 text-[#c9f26b]" />
+                <span>
+                  {exportingBookingReceipt
+                    ? "Generating..."
+                    : `Save as ${bookingReceiptFormat === "pdf" ? "PDF" : "PNG"}`}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  // ── SCREEN 5: CONFIRM & PAY ──
+  // ── SCREEN 5: MULTI-STEP CHECKOUT (MATCHING TOURNAMENT PAYMENT FLOW) ──
   if (view === "confirm-pay" && selectedService && selectedSlot) {
     const proName = proProfile?.name || "Club Pro";
     const clubName = proProfile?.club?.name || selectedClub?.name || "Golf Club";
     const chosenDateObj = dateOptions.find((d) => d.iso === selectedDateIso);
+    const formattedTotal = formatMoney(totalDue, selectedService.currency);
+    const gatewayOptions = BOOKING_PAYMENT_METHODS.filter((m) => m.group === "gateway");
+    const otherOptions = BOOKING_PAYMENT_METHODS.filter((m) => m.group === "other");
+    const activeProvider =
+      BOOKING_PAYMENT_METHODS.find((m) => m.id === selectedBookingMethod) ||
+      BOOKING_PAYMENT_METHODS[0];
+    const activeUssdBankObj =
+      BOOKING_USSD_BANKS.find((b) => b.name === bookingUssdBank) || BOOKING_USSD_BANKS[0];
+    const ussdDialCode = `${activeUssdBankObj.codePrefix}${Math.round(totalDue)}#`;
+    const virtualAccountNumber = `8104${String(selectedService.id || "2026")
+      .replace(/[^0-9]/g, "")
+      .padEnd(6, "482910")
+      .slice(0, 6)}`;
+    const countdownMin = String(Math.floor(bookingTransferSeconds / 60)).padStart(2, "0");
+    const countdownSec = String(bookingTransferSeconds % 60).padStart(2, "0");
+    const paidWithDisplay =
+      bookingDetailTab === "transfer"
+        ? `${activeProvider.name} · Bank Transfer`
+        : bookingDetailTab === "ussd"
+          ? `${activeUssdBankObj.name} · USSD`
+          : `${activeProvider.name} · Card`;
+
+    const handleCardNumInput = (val: string) => {
+      const digits = val.replace(/\D/g, "").slice(0, 16);
+      setBookingCardNumber(digits.replace(/(.{4})/g, "$1 ").trim());
+    };
+    const handleCardExpInput = (val: string) => {
+      const digits = val.replace(/\D/g, "").slice(0, 4);
+      setBookingCardExpiry(
+        digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits,
+      );
+    };
+
+    const renderBookingMethodCard = (method: BookingPaymentMethodOption) => {
+      const isSelected = selectedBookingMethod === method.id;
+      return (
+        <button
+          key={method.id}
+          type="button"
+          onClick={() => setSelectedBookingMethod(method.id)}
+          className={`w-full rounded-[20px] border-2 bg-[#fffdf7] px-4 py-3.5 flex items-center gap-3.5 text-left transition-all cursor-pointer ${
+            isSelected
+              ? "border-[#0f3d2e] shadow-sm"
+              : "border-transparent hover:border-[#0f3d2e]/15"
+          }`}
+        >
+          {method.logoSrc ? (
+            <div className="w-11 h-11 rounded-2xl bg-white border border-[#0f3d2e]/10 grid place-items-center p-2 shrink-0 overflow-hidden">
+              <img src={method.logoSrc} alt={method.name} className="w-full h-full object-contain" />
+            </div>
+          ) : (
+            <div className="w-11 h-11 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+              {method.icon === "bank" ? (
+                <Landmark className="w-5 h-5 stroke-[2.2]" />
+              ) : (
+                <CreditCard className="w-5 h-5 stroke-[2.2]" />
+              )}
+            </div>
+          )}
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-[14.5px] font-bold text-[#0f3d2e] leading-snug truncate">
+                {method.name}
+              </span>
+              {method.badge && (
+                <span className="text-[9.5px] font-bold tracking-wider uppercase bg-[#c9f26b]/45 text-[#0f3d2e] px-2 py-0.5 rounded-md shrink-0">
+                  {method.badge}
+                </span>
+              )}
+            </div>
+            <p className="text-[12.5px] text-[#0f3d2e]/60 leading-snug mt-0.5 truncate">
+              {method.subtitle}
+            </p>
+          </div>
+
+          <div
+            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
+              isSelected
+                ? "bg-[#0f3d2e] border-2 border-[#0f3d2e]"
+                : "border-2 border-[#0f3d2e]/25 bg-transparent"
+            }`}
+          >
+            {isSelected && <Check className="w-3 h-3 text-[#c9f26b] stroke-[3]" />}
+          </div>
+        </button>
+      );
+    };
 
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
-        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
-          <header className="flex items-center justify-between px-4 pt-5 pb-3">
-            <button
-              type="button"
-              onClick={() => setView("select-time")}
-              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
-              aria-label="Back"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <h1
-              className="font-serif text-[19px] font-bold text-[#0f3d2e]"
-              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-            >
-              Confirm &amp; Pay
-            </h1>
-            <div className="w-10" />
-          </header>
-
-          <div className="px-4 mt-2 space-y-4">
-            {/* Dark Forest Session Card */}
-            <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
-                COACHING SESSION
-              </span>
-              <h2
-                className="font-serif text-[21px] font-bold text-white mt-1 leading-snug"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-4 pb-8">
+          {/* Top Header (Hidden on Confirming & Failed screens) */}
+          {bookingCheckoutStep !== "confirming" && bookingCheckoutStep !== "failed" && (
+            <header className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  if (bookingCheckoutStep === "details") {
+                    setBookingCheckoutStep("method");
+                  } else if (bookingCheckoutStep === "method") {
+                    setBookingCheckoutStep("review");
+                  } else {
+                    setView("select-time");
+                  }
+                }}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                aria-label="Go back"
               >
-                {selectedService.title}
-              </h2>
-              <div className="flex items-center gap-3 mt-3.5">
-                <div className="w-10 h-10 rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-white/15 grid place-items-center text-[12px] font-bold shrink-0">
-                  <SmartImage
-                    src={proProfile?.profilePhoto || undefined}
-                    alt={proName}
-                    className="w-full h-full object-cover"
-                    fallback={<span>{getTwoInitials(proName)}</span>}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-white truncate">{proName}</div>
-                  <div className="text-[12px] text-white/70 truncate">{clubName}</div>
-                </div>
-              </div>
-              <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
-                    DATE &amp; TIME
-                  </span>
-                  <span className="text-[13px] font-semibold text-white mt-0.5 block">
-                    {chosenDateObj?.label || selectedDateIso} · {selectedSlot.label}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
-                    DURATION
-                  </span>
-                  <span className="text-[13px] font-semibold text-white mt-0.5 block">
-                    {selectedService.durationMinutes} Minutes
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Price Breakdown Card */}
-            <div className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
-                PRICE BREAKDOWN
+                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+              </button>
+              <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                {bookingCheckoutStep === "details" ? "SECURE CHECKOUT" : "CHECKOUT"}
               </span>
-              <div className="flex justify-between text-[13.5px]">
-                <span className="text-[#0f3d2e]/65">Lesson Fee</span>
-                <span className="font-semibold text-[#0f3d2e]">
-                  {formatMoney(lessonFee, selectedService.currency)}
-                </span>
-              </div>
-              <div className="flex justify-between text-[13.5px]">
-                <span className="text-[#0f3d2e]/65">Platform Service Fee ({feePct}%)</span>
-                <span className="font-semibold text-[#0f3d2e]">
-                  {formatMoney(platformFee, selectedService.currency)}
-                </span>
-              </div>
-              <div className="border-t border-[#0f3d2e]/10 pt-3 flex items-center justify-between">
-                <span className="text-[14px] font-bold text-[#0f3d2e]">Total Due</span>
-                <span
-                  className="font-serif text-[22px] font-bold text-[#0f3d2e]"
+              <div className="w-10 shrink-0" />
+            </header>
+          )}
+
+          {bookingCheckoutStep === "review" ? (
+            <div className="mt-5 space-y-4">
+              <div className="px-1">
+                <h1
+                  className="font-serif text-[28px] font-bold text-[#0f3d2e] leading-tight"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
-                  {formatMoney(totalDue, selectedService.currency)}
-                </span>
+                  Confirm booking
+                </h1>
+                <p className="text-[13.5px] text-[#0f3d2e]/60 mt-1">
+                  Review your coaching session before payment
+                </p>
               </div>
-            </div>
 
-            {/* Policy Notice Card */}
-            <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
-                <Info className="w-4 h-4" />
+              {/* Dark Forest Session Card */}
+              <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
+                  COACHING SESSION
+                </span>
+                <h2
+                  className="font-serif text-[21px] font-bold text-white mt-1 leading-snug"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {selectedService.title}
+                </h2>
+                <div className="flex items-center gap-3 mt-3.5">
+                  <div className="w-10 h-10 rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-white/15 grid place-items-center text-[12px] font-bold shrink-0">
+                    <SmartImage
+                      src={proProfile?.profilePhoto || undefined}
+                      alt={proName}
+                      className="w-full h-full object-cover"
+                      fallback={<span>{getTwoInitials(proName)}</span>}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-semibold text-white truncate">{proName}</div>
+                    <div className="text-[12px] text-white/70 truncate">{clubName}</div>
+                  </div>
+                </div>
+                <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
+                      DATE &amp; TIME
+                    </span>
+                    <span className="text-[13px] font-semibold text-white mt-0.5 block">
+                      {chosenDateObj?.label || selectedDateIso} · {selectedSlot.label}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
+                      DURATION
+                    </span>
+                    <span className="text-[13px] font-semibold text-white mt-0.5 block">
+                      {selectedService.durationMinutes} Minutes
+                    </span>
+                  </div>
+                </div>
               </div>
-              <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
-                Bookings are non-refundable. Free rescheduling is available up to{" "}
-                {proProfile?.platformConfig?.rescheduleCutoffHours ?? 24} hours before your session.
+
+              {/* Price Breakdown Card */}
+              <div className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                  PRICE BREAKDOWN
+                </span>
+                <div className="flex justify-between text-[13.5px]">
+                  <span className="text-[#0f3d2e]/65">Lesson Fee</span>
+                  <span className="font-semibold text-[#0f3d2e]">
+                    {formatMoney(lessonFee, selectedService.currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[13.5px]">
+                  <span className="text-[#0f3d2e]/65">Platform Service Fee ({feePct}%)</span>
+                  <span className="font-semibold text-[#0f3d2e]">
+                    {formatMoney(platformFee, selectedService.currency)}
+                  </span>
+                </div>
+                <div className="border-t border-[#0f3d2e]/10 pt-3 flex items-center justify-between">
+                  <span className="text-[14px] font-bold text-[#0f3d2e]">Total Due</span>
+                  <span
+                    className="font-serif text-[22px] font-bold text-[#0f3d2e]"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {formattedTotal}
+                  </span>
+                </div>
+              </div>
+
+              {/* Policy Notice Card */}
+              <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+                  <Info className="w-4 h-4" />
+                </div>
+                <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
+                  Bookings are non-refundable. Free rescheduling is available up to{" "}
+                  {proProfile?.platformConfig?.rescheduleCutoffHours ?? 24} hours before your
+                  session.
+                </p>
+              </div>
+
+              {/* Terms Checkbox (Matching Tournament Checkout) */}
+              <label className="flex items-start gap-3 px-1 pt-1 text-[13px] text-[#0f3d2e]/75 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={agreedBookingTerms}
+                  onChange={(e) => setAgreedBookingTerms(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#0f3d2e] rounded cursor-pointer shrink-0"
+                />
+                <span>I agree to the coaching booking and rescheduling policy.</span>
+              </label>
+            </div>
+          ) : bookingCheckoutStep === "method" ? (
+            <>
+              <div className="mt-5 px-1">
+                <h1
+                  className="font-serif text-[30px] font-bold text-[#0f3d2e] leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Payment method
+                </h1>
+                <p className="text-[14px] text-[#0f3d2e]/60 mt-1">
+                  Choose how you&apos;d like to pay
+                </p>
+              </div>
+
+              {/* Amount Due Summary Card */}
+              <section className="mt-5 rounded-[20px] bg-[#0f3d2e] text-white px-5 py-4 flex items-center justify-between gap-4 shadow-lg shadow-[#0f3d2e]/15">
+                <div className="shrink-0">
+                  <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
+                    AMOUNT DUE
+                  </span>
+                  <span
+                    className="font-serif text-[26px] font-bold text-white leading-tight mt-0.5 block tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {formattedTotal}
+                  </span>
+                </div>
+                <p className="text-right text-[12.5px] text-white/75 leading-snug line-clamp-2 max-w-[165px]">
+                  {selectedService.title}
+                </p>
+              </section>
+
+              {/* Section 1: Pay with a Gateway */}
+              <section className="mt-6">
+                <p className="px-1 text-[11px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                  PAY WITH A GATEWAY
+                </p>
+                <div className="mt-2.5 space-y-2.5">{gatewayOptions.map(renderBookingMethodCard)}</div>
+              </section>
+
+              {/* Section 2: Other Options */}
+              <section className="mt-6">
+                <p className="px-1 text-[11px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                  OTHER OPTIONS
+                </p>
+                <div className="mt-2.5 space-y-2.5">{otherOptions.map(renderBookingMethodCard)}</div>
+              </section>
+
+              <p className="mt-5 text-[12.5px] text-[#0f3d2e]/60 flex items-center justify-center gap-2.5">
+                <Lock className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                <span>Payments are encrypted and secured</span>
+              </p>
+            </>
+          ) : bookingCheckoutStep === "details" ? (
+            <>
+              {/* Step 3: Order Summary Hero Card */}
+              <section className="mt-5 rounded-[22px] bg-gradient-to-br from-[#0f3d2e] via-[#0d4a36] to-[#06241a] text-white p-4 flex items-center gap-3.5 shadow-xl shadow-[#0f3d2e]/20 border border-white/10">
+                <div className="w-12 h-12 shrink-0 rounded-2xl bg-white/10 border border-white/15 grid place-items-center text-[#c9f26b]">
+                  <CalendarDaysIcon className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] text-white/65 truncate">{selectedService.title}</p>
+                  <p
+                    className="font-serif text-[24px] font-bold text-white leading-tight mt-0.5 tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {formattedTotal}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] text-white/60 block">Pay with</span>
+                  <div className="mt-1 inline-flex items-center gap-1.5 bg-white rounded-lg px-2 py-1 text-[#0f3d2e] font-bold text-[11px]">
+                    {activeProvider.logoSrc && (
+                      <img
+                        src={activeProvider.logoSrc}
+                        alt={activeProvider.name}
+                        className="w-4 h-4 object-contain shrink-0"
+                      />
+                    )}
+                    <span>{activeProvider.name}</span>
+                  </div>
+                </div>
+              </section>
+
+              {/* Step 3: Payment Method Tabs (Transfer FIRST, USSD second, Card LAST) */}
+              <section className="mt-6">
+                <p className="mb-2.5 px-1 text-[11px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                  PAY WITH
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {[
+                    { id: "transfer" as const, label: "Transfer", Icon: Landmark },
+                    { id: "ussd" as const, label: "USSD", Icon: Hash },
+                    { id: "card" as const, label: "Card", Icon: CreditCard },
+                  ].map(({ id, label, Icon }) => {
+                    const active = bookingDetailTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setBookingDetailTab(id)}
+                        className={`rounded-2xl border-2 bg-[#fffdf7] py-3.5 px-2 flex flex-col items-center gap-2 transition-all cursor-pointer ${
+                          active
+                            ? "border-[#0f3d2e] text-[#0f3d2e] shadow-sm"
+                            : "border-transparent text-[#0f3d2e]/55 hover:border-[#0f3d2e]/15"
+                        }`}
+                      >
+                        <Icon className="w-5 h-5 stroke-[2.1]" />
+                        <span className="text-[12.5px] font-bold">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Step 3: Active Payment Panel */}
+              <section className="mt-4 bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/8 shadow-sm p-5">
+                {bookingDetailTab === "transfer" && (
+                  <div>
+                    <p className="text-[14px] text-[#0f3d2e]/70 leading-relaxed">
+                      Transfer exactly{" "}
+                      <strong className="font-bold text-[#0f3d2e] mr-1">{formattedTotal}</strong>
+                      to this account. It&apos;s valid for this booking only.
+                    </p>
+                    <div className="mt-4 rounded-2xl bg-[#0f3d2e] text-white p-5">
+                      <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
+                        TITAN {activeProvider.name.toUpperCase()} MFB
+                      </span>
+                      <div className="flex items-center justify-between gap-3 mt-2">
+                        <span
+                          className="font-serif text-[24px] font-bold tracking-wide leading-none tabular-nums"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {virtualAccountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(virtualAccountNumber);
+                            showToast?.(
+                              `Account number ${virtualAccountNumber} copied`,
+                              "success",
+                              "COPIED",
+                            );
+                          }}
+                          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 grid place-items-center text-white cursor-pointer transition-colors shrink-0"
+                          aria-label="Copy account number"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="text-[12px] text-white/65 mt-2">
+                        OpenClubOS · Pro Coaching Booking
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between rounded-xl bg-[#f5f1e6] px-4 py-3 text-[13.5px]">
+                      <span className="flex items-center gap-2.5 text-[#0f3d2e]/65">
+                        <Clock className="w-4 h-4 text-[#1f6b4f] shrink-0" />
+                        <span>Expires in</span>
+                      </span>
+                      <span className="font-bold text-orange-500 tabular-nums">
+                        {countdownMin}:{countdownSec}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {bookingDetailTab === "ussd" && (
+                  <div className="space-y-3.5">
+                    <p className="text-[14px] text-[#0f3d2e]/70 leading-relaxed">
+                      Select your bank, then dial the code on your phone.
+                    </p>
+                    <div className="relative">
+                      <select
+                        value={bookingUssdBank}
+                        onChange={(e) => setBookingUssdBank(e.target.value)}
+                        className="w-full h-12 appearance-none rounded-xl border border-[#0f3d2e]/15 bg-white px-4 pr-10 text-[14px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e] cursor-pointer"
+                      >
+                        {BOOKING_USSD_BANKS.map((bank) => (
+                          <option key={bank.name} value={bank.name}>
+                            {bank.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#0f3d2e]/45 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <div className="rounded-2xl bg-[#0f3d2e] text-white p-5">
+                      <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
+                        DIAL · {activeUssdBankObj.name.toUpperCase()}
+                      </span>
+                      <div className="flex items-center justify-between gap-3 mt-2.5">
+                        <span
+                          className="font-serif text-[20px] sm:text-[22px] font-bold leading-tight tabular-nums break-all min-w-0"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {ussdDialCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(ussdDialCode);
+                            showToast?.(`USSD code ${ussdDialCode} copied`, "success", "COPIED");
+                          }}
+                          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 grid place-items-center text-white cursor-pointer transition-colors shrink-0"
+                          aria-label="Copy USSD code"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="text-[12px] text-white/65 mt-2">
+                        OpenClubOS · Pro Coaching Booking
+                      </p>
+                    </div>
+                    <p className="text-[12.5px] text-[#0f3d2e]/60 text-center leading-relaxed">
+                      We&apos;ll confirm automatically once you complete the prompt.
+                    </p>
+                  </div>
+                )}
+
+                {bookingDetailTab === "card" && (
+                  <div className="space-y-4">
+                    <label className="block">
+                      <span className="text-[12.5px] font-semibold text-[#0f3d2e]/75 block">
+                        Card number
+                      </span>
+                      <div className="relative mt-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={19}
+                          value={bookingCardNumber}
+                          onChange={(e) => handleCardNumInput(e.target.value)}
+                          placeholder="0000 0000 0000 0000"
+                          className="w-full h-12 py-3 pl-4 pr-11 rounded-xl border border-[#0f3d2e]/15 bg-white outline-none focus:border-[#0f3d2e] text-[14px] tracking-wider text-[#0f3d2e] placeholder:text-[#0f3d2e]/35"
+                        />
+                        <CreditCard className="w-4 h-4 text-[#0f3d2e]/35 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="text-[12.5px] font-semibold text-[#0f3d2e]/75 block">
+                          Expiry date
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={bookingCardExpiry}
+                          onChange={(e) => handleCardExpInput(e.target.value)}
+                          placeholder="MM/YY"
+                          className="mt-1.5 w-full h-12 py-3 px-4 rounded-xl border border-[#0f3d2e]/15 bg-white outline-none focus:border-[#0f3d2e] text-[14px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/35"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[12.5px] font-semibold text-[#0f3d2e]/75 block">
+                          CVV
+                        </span>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={3}
+                          value={bookingCardCvv}
+                          onChange={(e) =>
+                            setBookingCardCvv(e.target.value.replace(/\D/g, "").slice(0, 3))
+                          }
+                          placeholder="123"
+                          className="mt-1.5 w-full h-12 py-3 px-4 rounded-xl border border-[#0f3d2e]/15 bg-white outline-none focus:border-[#0f3d2e] text-[14px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/35"
+                        />
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-2.5 text-[13px] text-[#0f3d2e]/70 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={bookingSaveCard}
+                        onChange={(e) => setBookingSaveCard(e.target.checked)}
+                        className="w-4 h-4 accent-[#0f3d2e] rounded cursor-pointer"
+                      />
+                      <span>Save card for faster bookings</span>
+                    </label>
+                  </div>
+                )}
+              </section>
+            </>
+          ) : bookingCheckoutStep === "confirming" ? (
+            <div className="min-h-[72vh] flex flex-col items-center justify-center text-center px-3">
+              <div className="relative w-24 h-24 mx-auto">
+                <div className="absolute inset-0 rounded-full border-4 border-[#0f3d2e]/10" />
+                <div className="absolute inset-0 rounded-full border-4 border-t-[#0f3d2e] border-r-[#1f6b4f] border-b-transparent border-l-transparent animate-spin" />
+                <div className="absolute inset-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] grid place-items-center">
+                  <Lock className="w-7 h-7 stroke-[2.2]" />
+                </div>
+              </div>
+              <h1
+                className="font-serif text-[26px] font-bold text-[#0f3d2e] mt-6 leading-tight"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Confirming payment
+              </h1>
+              <p className="text-[14px] text-[#0f3d2e]/65 mt-2 max-w-[280px] leading-relaxed">
+                Verifying your {formattedTotal} payment with {activeProvider.name} and reserving
+                your slot with Pro {proName}...
               </p>
             </div>
-          </div>
+          ) : (
+            /* Payment Failed Screen (Matching Tournament Checkout) */
+            <div className="pb-4">
+              <header className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBookingCheckoutStep("review");
+                    setView("select-time");
+                  }}
+                  className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
+                  aria-label="Close checkout"
+                >
+                  <X className="w-4 h-4 stroke-[2.2]" />
+                </button>
+                <span className="text-[12px] font-bold tracking-[0.2em] text-[#1f6b4f] uppercase">
+                  CHECKOUT
+                </span>
+                <div className="w-10 shrink-0" />
+              </header>
+
+              <section className="text-center mt-6">
+                <div className="w-24 h-24 mx-auto rounded-full bg-rose-500/12 flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-[#EF4444] text-white grid place-items-center shadow-md shadow-rose-500/20">
+                    <X className="w-7 h-7 stroke-[2.8]" />
+                  </div>
+                </div>
+                <h1
+                  className="font-serif text-[30px] font-bold text-[#0f3d2e] mt-6 leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Payment failed
+                </h1>
+                <p className="text-[14px] text-[#0f3d2e]/60 mt-2 max-w-[300px] mx-auto leading-relaxed">
+                  We couldn&apos;t complete your payment. You have not been charged.
+                </p>
+              </section>
+
+              <section className="mt-6 bg-[#fffdf7] rounded-[24px] border border-rose-200/75 shadow-sm p-5 text-left">
+                <div className="flex items-start gap-3 pb-4 border-b border-[#0f3d2e]/10">
+                  <span className="w-6 h-6 rounded-full bg-[#EF4444] text-white grid place-items-center shrink-0 mt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-bold text-[#0f3d2e] leading-snug">
+                      {bookingFailureInfo?.title || "Payment declined"}
+                    </p>
+                    <p className="text-[13px] text-[#0f3d2e]/60 leading-relaxed mt-1">
+                      {bookingFailureInfo?.message ||
+                        "Please try again or choose another payment method."}
+                    </p>
+                  </div>
+                </div>
+                <dl className="pt-3.5 space-y-2.5 text-[14px]">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-[#0f3d2e]/60">Amount</dt>
+                    <dd className="font-bold text-[#0f3d2e] tabular-nums">{formattedTotal}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-[#0f3d2e]/60">Method</dt>
+                    <dd className="font-semibold text-[#0f3d2e] truncate text-right">
+                      {paidWithDisplay}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <div className="mt-6 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmAndPay()}
+                  className="w-full h-14 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-semibold text-[15px] shadow-xl shadow-[#0f3d2e]/20 flex items-center justify-center gap-2.5 cursor-pointer transition-all"
+                >
+                  <RotateCcw className="w-4 h-4 text-[#c9f26b] stroke-[2.4]" />
+                  <span>Try again</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingCheckoutStep("method")}
+                  className="w-full h-13 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 text-[14.5px] font-semibold text-[#0f3d2e] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  Change payment method
+                </button>
+              </div>
+
+              <div className="mt-5 rounded-[20px] bg-[#FEFCE8] border border-amber-200/80 p-4 flex items-start gap-3 text-left">
+                <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-bold text-[#78350F] leading-snug">
+                    Money debited but no confirmation?
+                  </p>
+                  <p className="text-[12.5px] text-[#92400E]/85 leading-relaxed mt-1">
+                    Some payments take up to 10 minutes to confirm. We&apos;ll update your booking
+                    automatically and notify you.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 text-center">
+                <button
+                  type="button"
+                  onClick={() =>
+                    showToast?.("Support notified for your coaching booking.", "success", "SUPPORT")
+                  }
+                  className="inline-flex items-center justify-center gap-2 text-[13.5px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer py-1 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Contact support</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 space-y-2.5 shrink-0">
-          <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#0f3d2e]/55">
-            <Lock className="w-3 h-3" />
-            <span>Secured by Paystack</span>
+        {/* Sticky Bottom CTA (for Review, Method & Details steps) */}
+        {(bookingCheckoutStep === "review" ||
+          bookingCheckoutStep === "method" ||
+          bookingCheckoutStep === "details") && (
+          <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+            {bookingCheckoutStep === "review" ? (
+              <button
+                type="button"
+                disabled={!agreedBookingTerms}
+                onClick={() => setBookingCheckoutStep("method")}
+                className="w-full h-13 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-50 text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-[#0f3d2e]/15"
+              >
+                <span>Continue to Payment</span>
+                <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+              </button>
+            ) : bookingCheckoutStep === "method" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedBookingMethod === "card") {
+                    setBookingDetailTab("card");
+                  } else {
+                    setBookingDetailTab("transfer");
+                  }
+                  setBookingTransferSeconds(29 * 60 + 41);
+                  setBookingCheckoutStep("details");
+                }}
+                className="w-full h-13 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-[#0f3d2e]/15"
+              >
+                <span>Continue with {activeProvider.name}</span>
+                <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={paying}
+                onClick={() => void handleConfirmAndPay()}
+                className="w-full h-13 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14.5px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-[#0f3d2e]/15"
+              >
+                <span>
+                  {bookingDetailTab === "transfer"
+                    ? "I've sent the transfer"
+                    : bookingDetailTab === "ussd"
+                      ? "I've completed USSD payment"
+                      : `Pay ${formattedTotal}`}
+                </span>
+                <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            disabled={paying}
-            onClick={handleConfirmAndPay}
-            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
-          >
-            <span>
-              {paying
-                ? "Verifying Payment..."
-                : `Pay ${formatMoney(totalDue, selectedService.currency)} & Confirm Booking`}
-            </span>
-            {!paying && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
-          </button>
-        </div>
+        )}
       </div>
     );
   }
@@ -1270,6 +2126,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               if (reschedulingBooking) {
                 void handleConfirmAndPay();
               } else {
+                setBookingCheckoutStep("review");
+                setBookingFailureInfo(null);
                 setView("confirm-pay");
               }
             }}
