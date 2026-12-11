@@ -69,6 +69,9 @@ function normalizeServiceCategory(raw?: string | null): string {
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Module-level stale-while-revalidate cache for instant re-entry into Book a Pro
+let cachedCoachingClubs: CoachingClubItem[] | null = null;
 const MONTH_SHORT = [
   "JAN",
   "FEB",
@@ -124,8 +127,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const [view, setView] = useState<CoachingStep>("clubs");
   const [clubSearch, setClubSearch] = useState("");
-  const [clubs, setClubs] = useState<CoachingClubItem[]>([]);
-  const [loadingClubs, setLoadingClubs] = useState(false);
+  const [clubs, setClubs] = useState<CoachingClubItem[]>(() => cachedCoachingClubs || []);
+  const [loadingClubs, setLoadingClubs] = useState<boolean>(() => !cachedCoachingClubs);
 
   const [selectedClub, setSelectedClub] = useState<CoachingClubItem | null>(null);
   const [clubPros, setClubPros] = useState<CoachingProSummary[]>([]);
@@ -172,23 +175,33 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   >([]);
   const [savingAvail, setSavingAvail] = useState(false);
 
-  const loadClubs = useCallback(async (q?: string) => {
-    setLoadingClubs(true);
+  const loadClubs = useCallback(async (q?: string, silent = false) => {
+    if (!silent) setLoadingClubs(true);
     try {
       const list = await coachingApi.listClubs(q);
-      setClubs(Array.isArray(list) ? list : []);
+      const next = Array.isArray(list) ? list : [];
+      if (!q) {
+        cachedCoachingClubs = next;
+      }
+      setClubs(next);
     } catch {
-      setClubs([]);
+      if (!silent) setClubs([]);
     } finally {
-      setLoadingClubs(false);
+      if (!silent) setLoadingClubs(false);
     }
   }, []);
 
   useEffect(() => {
     if (targetScreen !== "pro-coaching") return;
+    const trimmed = clubSearch.trim();
+    if (!trimmed) {
+      // Immediate fetch on open (zero debounce delay); silent refresh if cached
+      void loadClubs(undefined, Boolean(cachedCoachingClubs && cachedCoachingClubs.length > 0));
+      return;
+    }
     const t = setTimeout(() => {
-      void loadClubs(clubSearch.trim() || undefined);
-    }, 200);
+      void loadClubs(trimmed, false);
+    }, 180);
     return () => clearTimeout(t);
   }, [targetScreen, clubSearch, loadClubs]);
 
@@ -770,8 +783,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </span>
               {loadingSlots ? (
                 <div className="grid grid-cols-3 gap-2.5 animate-pulse">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="h-11 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10" />
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                    <div
+                      key={i}
+                      className="h-11 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10 flex items-center justify-center"
+                    >
+                      <div className="h-3 w-12 rounded-full bg-[#0f3d2e]/12" />
+                    </div>
                   ))}
                 </div>
               ) : slots.length === 0 ? (
@@ -856,10 +874,50 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         </header>
 
         {loadingProfile || !proProfile ? (
-          <div className="px-4 mt-3 space-y-4 animate-pulse">
-            <div className="h-52 rounded-[26px] bg-[#0f3d2e]/85" />
-            <div className="h-28 rounded-[22px] bg-[#fffdf7]" />
-            <div className="h-28 rounded-[22px] bg-[#fffdf7]" />
+          <div className="px-4 mt-3 space-y-5 animate-pulse">
+            {/* Dark Forest Pro Hero Skeleton */}
+            <div className="rounded-[26px] bg-[#0f3d2e] p-5 space-y-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-16 h-16 rounded-full bg-white/15 shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-24 rounded-full bg-[#c9f26b]/35" />
+                  <div className="h-5 w-40 rounded-lg bg-white/25" />
+                  <div className="h-3 w-32 rounded-full bg-white/15" />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-3 w-full rounded-full bg-white/15" />
+                <div className="h-3 w-4/5 rounded-full bg-white/15" />
+              </div>
+              <div className="flex gap-2">
+                <div className="h-6 w-20 rounded-full bg-white/15" />
+                <div className="h-6 w-24 rounded-full bg-white/15" />
+                <div className="h-6 w-16 rounded-full bg-white/15" />
+              </div>
+            </div>
+            {/* Services Offered Skeleton */}
+            <div className="space-y-3">
+              <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/12 ml-1" />
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 w-20 rounded-full bg-[#0f3d2e]/10" />
+                      <div className="h-4 w-44 rounded-lg bg-[#0f3d2e]/15" />
+                    </div>
+                    <div className="h-6 w-16 rounded-full bg-[#0f3d2e]/10" />
+                  </div>
+                  <div className="h-3 w-5/6 rounded-full bg-[#0f3d2e]/10" />
+                  <div className="pt-1 flex items-center justify-between">
+                    <div className="h-6 w-24 rounded-lg bg-[#0f3d2e]/15" />
+                    <div className="h-9 w-24 rounded-full bg-[#c9f26b]/60" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="px-4 mt-2 space-y-5">
@@ -1078,8 +1136,30 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           {/* Pro Cards */}
           {loadingPros ? (
             <div className="space-y-3 animate-pulse">
-              {[0, 1].map((i) => (
-                <div key={i} className="h-44 rounded-[24px] bg-[#fffdf7]" />
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-14 h-14 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                    <div className="flex-1 space-y-2 pt-0.5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-4 w-32 rounded-lg bg-[#0f3d2e]/15" />
+                        <div className="h-4 w-20 rounded-full bg-[#c9f26b]/60" />
+                      </div>
+                      <div className="h-3 w-40 rounded-full bg-[#0f3d2e]/10" />
+                      <div className="flex gap-1.5 pt-0.5">
+                        <div className="h-5 w-16 rounded-full bg-[#0f3d2e]/8" />
+                        <div className="h-5 w-20 rounded-full bg-[#0f3d2e]/8" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between">
+                    <div className="h-5 w-28 rounded-lg bg-[#0f3d2e]/12" />
+                    <div className="h-9 w-20 rounded-full bg-[#0f3d2e]/18" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : clubPros.length === 0 ? (
@@ -1154,19 +1234,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
                   <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between gap-2">
                     <span
-                      className="font-serif text-[17px] font-bold text-[#1f6b4f]"
+                      className="font-serif text-[16px] font-bold text-[#1f6b4f] whitespace-nowrap"
                       style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                     >
                       {pro.startingPrice !== null
                         ? `From ${formatMoney(pro.startingPrice, pro.currency)}`
-                        : "Services coming soon"}
+                        : "Coming soon"}
                     </span>
                     <button
                       type="button"
                       onClick={() => openProProfile(pro.id)}
-                      className="px-4 py-2 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
+                      className="px-4 py-2 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
                     >
-                      <span>View Services</span>
+                      <span>View</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#c9f26b]" />
                     </button>
                   </div>
@@ -1240,8 +1320,26 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
           {loadingMyBookings ? (
             <div className="space-y-3 animate-pulse">
-              {[0, 1].map((i) => (
-                <div key={i} className="h-36 rounded-[22px] bg-[#fffdf7]" />
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-12 h-12 rounded-2xl bg-[#0f3d2e]/10 shrink-0" />
+                      <div className="space-y-2 flex-1">
+                        <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
+                        <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
+                      </div>
+                    </div>
+                    <div className="h-5 w-20 rounded-full bg-[#c9f26b]/60" />
+                  </div>
+                  <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between">
+                    <div className="h-3.5 w-24 rounded-full bg-[#0f3d2e]/10" />
+                    <div className="h-8 w-24 rounded-full bg-[#0f3d2e]/12" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : list.length === 0 ? (
@@ -1464,7 +1562,22 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           {loadingProDash ? (
             <div className="space-y-3 animate-pulse">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-24 rounded-[20px] bg-[#fffdf7]" />
+                <div
+                  key={i}
+                  className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 w-40 rounded-lg bg-[#0f3d2e]/15" />
+                      <div className="h-3 w-24 rounded-full bg-[#0f3d2e]/10" />
+                    </div>
+                    <div className="h-6 w-16 rounded-full bg-[#c9f26b]/55" />
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="h-5 w-24 rounded-lg bg-[#0f3d2e]/12" />
+                    <div className="w-9 h-9 rounded-full bg-[#0f3d2e]/10" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : proTab === "services" ? (
@@ -1918,8 +2031,33 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </span>
           {loadingClubs ? (
             <div className="space-y-3 animate-pulse">
+              {/* Home Club Skeleton */}
+              <div className="rounded-[22px] bg-[#fffdf7] border-2 border-[#c9f26b]/60 p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 flex-1">
+                  <div className="w-12 h-12 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
+                    <div className="h-3 w-24 rounded-full bg-[#0f3d2e]/10" />
+                    <div className="h-5 w-24 rounded-full bg-[#c9f26b]/60" />
+                  </div>
+                </div>
+                <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+              </div>
+              {/* Club Rows Skeleton */}
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-20 rounded-[20px] bg-[#fffdf7]" />
+                <div
+                  key={i}
+                  className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 flex-1">
+                    <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 w-40 rounded-lg bg-[#0f3d2e]/15" />
+                      <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
+                    </div>
+                  </div>
+                  <div className="h-6 w-20 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+                </div>
               ))}
             </div>
           ) : otherClubs.length === 0 ? (

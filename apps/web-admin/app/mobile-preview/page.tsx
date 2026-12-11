@@ -8367,13 +8367,72 @@ export default function MobilePreviewPage() {
     </div>
   );
 
+  const renderProCoachingSkeleton = () => (
+    <div className="flex-1 min-h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden animate-pulse">
+      {/* Header Bone */}
+      <div className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
+        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shrink-0" />
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="h-4 w-24 rounded-lg bg-[#0f3d2e]/15" />
+          <div className="h-2.5 w-28 rounded-full bg-[#1f6b4f]/20" />
+        </div>
+        <div className="h-9 w-24 rounded-full bg-[#0f3d2e]/15 shrink-0" />
+      </div>
+
+      <div className="px-4 mt-2 space-y-5">
+        {/* Search Input Bone */}
+        <div className="h-12 w-full rounded-full bg-white border border-[#0f3d2e]/10 px-4 flex items-center gap-3">
+          <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
+          <div className="h-3.5 w-40 rounded-full bg-[#0f3d2e]/10" />
+        </div>
+
+        {/* Home Club Card Bone */}
+        <div className="space-y-2.5">
+          <div className="h-3 w-28 rounded-full bg-[#1f6b4f]/20" />
+          <div className="rounded-[22px] bg-[#fffdf7] border-2 border-[#c9f26b]/60 p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 flex-1">
+              <div className="w-12 h-12 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+              <div className="space-y-2 flex-1">
+                <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
+                <div className="h-3 w-24 rounded-full bg-[#0f3d2e]/10" />
+                <div className="h-5 w-24 rounded-full bg-[#c9f26b]/60" />
+              </div>
+            </div>
+            <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+          </div>
+        </div>
+
+        {/* All Golf Clubs List Bones */}
+        <div className="space-y-2.5">
+          <div className="h-3 w-24 rounded-full bg-[#1f6b4f]/20" />
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 flex-1">
+                <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-40 rounded-lg bg-[#0f3d2e]/15" />
+                  <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
+                </div>
+              </div>
+              <div className="h-6 w-20 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
   const renderScreenSkeleton = (screen: ScreenId) => {
     switch (screen) {
       case "hub":
         return renderHubSkeleton();
       case "my-rounds":
-      case "pro-coaching":
         return renderMyRoundsSkeleton();
+      case "pro-coaching":
+        return renderProCoachingSkeleton();
       case "tournaments":
         return renderTournamentsSkeleton();
       case "tournament-filter":

@@ -54,10 +54,42 @@ function generateBookingCode(): string {
 
 @Injectable()
 export class CoachingService {
+  private clubsCache: { data: any[]; expiresAt: number } | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  private invalidateClubsCache() {
+    this.clubsCache = null;
+  }
+
+  private isExcludedOrgOrDummyClub(club: { name?: string | null; type?: string | null }, verifiedProsCount: number): boolean {
+    if (verifiedProsCount > 0) return false;
+    const typeLower = String(club.type || '').trim().toLowerCase();
+    if (
+      typeLower.includes('organizer') ||
+      typeLower.includes('organiser') ||
+      typeLower.includes('organization') ||
+      typeLower.includes('organisation') ||
+      typeLower.includes('corporate') ||
+      typeLower.includes('association')
+    ) {
+      return true;
+    }
+    const name = String(club.name || '').trim();
+    if (
+      /^openclub\s+golf\s+club\s*\d*$/i.test(name) ||
+      /^openclub\s+admin/i.test(name) ||
+      /^oakwood\s+country\s+club$/i.test(name) ||
+      /^demo\s+/i.test(name) ||
+      /^test\s+/i.test(name)
+    ) {
+      return true;
+    }
+    return false;
+  }
 
   async getPlatformConfig() {
     const existing = await this.prisma.coachingPlatformConfig.findUnique({
@@ -147,70 +179,111 @@ export class CoachingService {
   // ── 1. PLAYER DISCOVERY ENDPOINTS ──
 
   async listClubsWithPros(search?: string) {
-    const q = search?.trim();
-    const clubs = await this.prisma.club.findMany({
-      where: {
-        deletedAt: null,
-        status: 'ACTIVE',
-        ...(q
-          ? {
-              OR: [
-                { name: { contains: q, mode: 'insensitive' } },
-                { city: { contains: q, mode: 'insensitive' } },
-                { state: { contains: q, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        name: true,
-        city: true,
-        state: true,
-        country: true,
-        logo: true,
-        users: {
+    const q = search?.trim().toLowerCase();
+    let allClubs: any[];
+
+    if (this.clubsCache && this.clubsCache.expiresAt > Date.now()) {
+      allClubs = this.clubsCache.data;
+    } else {
+      const [clubs, verifiedPros] = await Promise.all([
+        this.prisma.club.findMany({
+          where: {
+            deletedAt: null,
+            status: 'ACTIVE',
+          },
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            state: true,
+            country: true,
+            logo: true,
+            type: true,
+          },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.user.findMany({
           where: {
             deletedAt: null,
             isVerifiedPro: true,
+            clubId: { not: null },
             OR: [
               { classification: PlayerClassification.PROFESSIONAL },
               { isPro: true },
             ],
           },
           select: {
-            id: true,
+            clubId: true,
             _count: {
               select: {
                 coachingServices: { where: { isActive: true } },
               },
             },
           },
-        },
-      },
-      orderBy: { name: 'asc' },
-    });
+        }),
+      ]);
 
-    const mapped = clubs.map((club) => ({
-      id: club.id,
-      name: club.name,
-      city: club.city,
-      state: club.state,
-      location: [club.city, club.state].filter(Boolean).join(', ') || club.country || 'Nigeria',
-      logo: club.logo,
-      verifiedProsCount: club.users.length,
-      bookableProsCount: club.users.filter((u) => u._count.coachingServices > 0).length,
-    }));
-
-    // Sort clubs with verified pros first, then alphabetically
-    mapped.sort((a, b) => {
-      if (b.verifiedProsCount !== a.verifiedProsCount) {
-        return b.verifiedProsCount - a.verifiedProsCount;
+      const proStatsByClub = new Map<
+        string,
+        { verifiedProsCount: number; bookableProsCount: number }
+      >();
+      for (const u of verifiedPros) {
+        if (!u.clubId) continue;
+        const cur = proStatsByClub.get(u.clubId) || {
+          verifiedProsCount: 0,
+          bookableProsCount: 0,
+        };
+        cur.verifiedProsCount += 1;
+        if (u._count.coachingServices > 0) {
+          cur.bookableProsCount += 1;
+        }
+        proStatsByClub.set(u.clubId, cur);
       }
-      return a.name.localeCompare(b.name);
-    });
 
-    return mapped;
+      allClubs = clubs
+        .filter((club) => {
+          const stats = proStatsByClub.get(club.id);
+          return !this.isExcludedOrgOrDummyClub(club, stats?.verifiedProsCount || 0);
+        })
+        .map((club) => {
+          const stats = proStatsByClub.get(club.id);
+          return {
+            id: club.id,
+            name: club.name,
+            city: club.city,
+            state: club.state,
+            location:
+              [club.city, club.state].filter(Boolean).join(', ') ||
+              club.country ||
+              'Nigeria',
+            logo: club.logo,
+            verifiedProsCount: stats?.verifiedProsCount || 0,
+            bookableProsCount: stats?.bookableProsCount || 0,
+          };
+        });
+
+      // Sort clubs with verified pros first, then alphabetically
+      allClubs.sort((a, b) => {
+        if (b.verifiedProsCount !== a.verifiedProsCount) {
+          return b.verifiedProsCount - a.verifiedProsCount;
+        }
+        return a.name.localeCompare(b.name);
+      });
+
+      this.clubsCache = {
+        data: allClubs,
+        expiresAt: Date.now() + 60_000,
+      };
+    }
+
+    if (!q) return allClubs;
+    return allClubs.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        String(c.city || '').toLowerCase().includes(q) ||
+        String(c.state || '').toLowerCase().includes(q) ||
+        String(c.location || '').toLowerCase().includes(q),
+    );
   }
 
   async listClubPros(clubId: string, specialty?: string) {
@@ -1005,7 +1078,7 @@ export class CoachingService {
       throw new BadRequestException('Service price must be greater than 0.');
     }
 
-    return this.prisma.coachingService.create({
+    const created = await this.prisma.coachingService.create({
       data: {
         proId: pro.id,
         clubId: pro.clubId!,
@@ -1018,6 +1091,8 @@ export class CoachingService {
         isActive: true,
       },
     });
+    this.invalidateClubsCache();
+    return created;
   }
 
   async updateService(
@@ -1038,7 +1113,7 @@ export class CoachingService {
     });
     if (!existing) throw new NotFoundException('Service not found.');
 
-    return this.prisma.coachingService.update({
+    const updated = await this.prisma.coachingService.update({
       where: { id: serviceId },
       data: {
         ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
@@ -1057,6 +1132,8 @@ export class CoachingService {
         ...(dto.isActive !== undefined ? { isActive: Boolean(dto.isActive) } : {}),
       },
     });
+    this.invalidateClubsCache();
+    return updated;
   }
 
   async upsertAvailability(
@@ -1152,7 +1229,7 @@ export class CoachingService {
 
     const nextVerified = Boolean(dto.isVerifiedPro);
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: memberId },
       data: {
         isVerifiedPro: nextVerified,
@@ -1191,6 +1268,8 @@ export class CoachingService {
         proExperienceYears: true,
       },
     });
+    this.invalidateClubsCache();
+    return updated;
   }
 
   async listAdminOverview(
