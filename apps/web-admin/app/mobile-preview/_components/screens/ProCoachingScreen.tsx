@@ -28,6 +28,7 @@ import {
   type CoachingSlot,
 } from "@/lib/api/coaching";
 import { SmartImage } from "@/components/ui/smart-image";
+import { CalendarDaysIcon, PlusIcon as SolidPlusIcon } from "@heroicons/react/24/solid";
 import { getCurrencySymbol } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 
@@ -1598,33 +1599,44 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={() => setView("clubs")}
-            className="h-9 px-3 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
           >
-            <Plus className="w-3.5 h-3.5 text-[#c9f26b]" />
+            <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+              <SolidPlusIcon className="w-3 h-3 text-[#0f3d2e]" />
+            </span>
             <span>Book</span>
           </button>
         </header>
 
         <div className="px-4 mt-2 space-y-4">
-          <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
+          {/* Segmented Tab Switcher matching My Rounds geometry & typography */}
+          <div
+            className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/15 p-1 shrink-0"
+            role="tablist"
+            aria-label="Lessons filter"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={lessonsTab === "upcoming"}
               onClick={() => setLessonsTab("upcoming")}
-              className={`flex-1 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 lessonsTab === "upcoming"
-                  ? "bg-[#0f3d2e] text-white shadow-xs"
-                  : "text-[#0f3d2e]/65"
+                  ? "bg-[#0f3d2e] text-[#f5f1e6] font-semibold shadow-xs"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
               }`}
             >
               Upcoming ({upcoming.length})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={lessonsTab === "completed"}
               onClick={() => setLessonsTab("completed")}
-              className={`flex-1 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg text-[13.5px] transition-all cursor-pointer ${
                 lessonsTab === "completed"
-                  ? "bg-[#0f3d2e] text-white shadow-xs"
-                  : "text-[#0f3d2e]/65"
+                  ? "bg-[#0f3d2e] text-[#f5f1e6] font-semibold shadow-xs"
+                  : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] font-medium"
               }`}
             >
               Completed ({completed.length})
@@ -3000,9 +3012,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <button
           type="button"
           onClick={openMyLessons}
-          className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
         >
-          My Lessons
+          <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+            <CalendarDaysIcon className="w-3 h-3 text-[#0f3d2e]" />
+          </span>
+          <span>My Lessons</span>
         </button>
       </header>
 

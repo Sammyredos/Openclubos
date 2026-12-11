@@ -812,8 +812,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* 2-Column Metrics Strip (Tee Time | Division — no top horizontal rule) */}
-                  <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-5 text-center">
+                  {/* 2-Column Metrics Strip (Tee Time | Division — with subtle top horizontal divider) */}
+                  <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-4 pt-4 border-t border-white/15 text-center">
                     <div className="px-2 flex flex-col items-center">
                       <div
                         className="font-serif text-[18px] font-bold leading-tight text-[#F9F6F0] truncate max-w-full"
