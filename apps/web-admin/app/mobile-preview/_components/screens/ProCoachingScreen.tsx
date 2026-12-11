@@ -283,6 +283,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   const [selectedClub, setSelectedClub] = useState<CoachingClubItem | null>(null);
   const [clubPros, setClubPros] = useState<CoachingProSummary[]>([]);
+  const [proSearch, setProSearch] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("All");
   const [loadingPros, setLoadingPros] = useState(false);
 
@@ -411,6 +412,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     const cacheKey = `${club.id}::All`;
     const cached = cachedClubProsByKey.get(cacheKey);
     setSelectedClub(club);
+    setProSearch("");
     setSpecialtyFilter("All");
     if (cached) {
       setClubPros(cached);
@@ -1548,6 +1550,28 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           </div>
 
+          {/* Coach Search Input */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={proSearch}
+              onChange={(e) => setProSearch(e.target.value)}
+              placeholder="Search coaches by name or specialty..."
+              className="w-full h-11 pl-11 pr-10 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+            />
+            {proSearch && (
+              <button
+                type="button"
+                onClick={() => setProSearch("")}
+                aria-label="Clear coach search"
+                className="w-6 h-6 rounded-full bg-[#f5f1e6] hover:bg-[#ebe6da] text-[#0f3d2e]/70 grid place-items-center absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           {/* Specialty Filter Pills (Smart Edge Fade + Breathable Chevron Cue + Peek) */}
           <HorizontalScrollRow
             ariaLabel="Filter pros by specialty"
@@ -1574,54 +1598,85 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </HorizontalScrollRow>
 
           {/* Pro Cards */}
-          {loadingPros ? (
-            <div className="space-y-3 animate-pulse">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-14 h-14 rounded-full bg-[#0f3d2e]/12 shrink-0" />
-                    <div className="flex-1 space-y-2 pt-0.5">
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-32 rounded-lg bg-[#0f3d2e]/15" />
-                        <div className="h-4 w-20 rounded-full bg-[#c9f26b]/60" />
+          {(() => {
+            const q = proSearch.trim().toLowerCase();
+            const filteredClubPros = q
+              ? clubPros.filter((p) => {
+                  const specs = Array.isArray(p.proSpecialties)
+                    ? p.proSpecialties.join(" ").toLowerCase()
+                    : "";
+                  return (
+                    String(p.name || "").toLowerCase().includes(q) ||
+                    String(p.proBio || "").toLowerCase().includes(q) ||
+                    specs.includes(q)
+                  );
+                })
+              : clubPros;
+            if (loadingPros) {
+              return (
+                <div className="space-y-3 animate-pulse">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-14 h-14 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                        <div className="flex-1 space-y-2 pt-0.5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-4 w-32 rounded-lg bg-[#0f3d2e]/15" />
+                            <div className="h-4 w-20 rounded-full bg-[#c9f26b]/60" />
+                          </div>
+                          <div className="h-3 w-40 rounded-full bg-[#0f3d2e]/10" />
+                          <div className="flex gap-1.5 pt-0.5">
+                            <div className="h-5 w-16 rounded-full bg-[#0f3d2e]/8" />
+                            <div className="h-5 w-20 rounded-full bg-[#0f3d2e]/8" />
+                          </div>
+                        </div>
                       </div>
-                      <div className="h-3 w-40 rounded-full bg-[#0f3d2e]/10" />
-                      <div className="flex gap-1.5 pt-0.5">
-                        <div className="h-5 w-16 rounded-full bg-[#0f3d2e]/8" />
-                        <div className="h-5 w-20 rounded-full bg-[#0f3d2e]/8" />
+                      <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between">
+                        <div className="h-5 w-28 rounded-lg bg-[#0f3d2e]/12" />
+                        <div className="h-9 w-20 rounded-full bg-[#0f3d2e]/18" />
                       </div>
                     </div>
-                  </div>
-                  <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between">
-                    <div className="h-5 w-28 rounded-lg bg-[#0f3d2e]/12" />
-                    <div className="h-9 w-20 rounded-full bg-[#0f3d2e]/18" />
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : clubPros.length === 0 ? (
-            <div className="py-10 text-center">
-              <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
-                <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
-                  <Star className="w-8 h-8" />
+              );
+            }
+            if (filteredClubPros.length === 0) {
+              return (
+                <div className="py-10 text-center">
+                  <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
+                    <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                      <Star className="w-8 h-8" />
+                    </div>
+                  </div>
+                  <h3
+                    className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    No verified pros found
+                  </h3>
+                  <p className="text-[13px] text-[#0f3d2e]/60 mt-1.5 max-w-[250px] mx-auto">
+                    {q
+                      ? `No coaches matching "${proSearch.trim()}" at ${selectedClub.name}.`
+                      : `No verified club professionals match this filter at ${selectedClub.name} yet.`}
+                  </p>
+                  {q && (
+                    <button
+                      type="button"
+                      onClick={() => setProSearch("")}
+                      className="mt-4 px-4 py-2 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold cursor-pointer hover:bg-[#1f6b4f] transition-colors"
+                    >
+                      Clear Search
+                    </button>
+                  )}
                 </div>
-              </div>
-              <h3
-                className="font-serif text-[20px] font-bold text-[#0f3d2e]"
-                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-              >
-                No verified pros found
-              </h3>
-              <p className="text-[13px] text-[#0f3d2e]/60 mt-1.5 max-w-[250px] mx-auto">
-                No verified club professionals match this filter at {selectedClub.name} yet.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {clubPros.map((pro) => (
+              );
+            }
+            return (
+              <div className="space-y-3">
+                {filteredClubPros.map((pro) => (
                 <div
                   key={pro.id}
                   className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
@@ -1692,8 +1747,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   </div>
                 </div>
               ))}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     );
@@ -2185,15 +2241,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           ) : proTab === "availability" ? (
             <div className="space-y-3.5">
-              {/* Availability Sub-Tabs: Weekly Schedule | Days Off */}
-              <div className="flex p-1 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10">
+              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Pill Tag Style) */}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("weekly")}
-                  className={`flex-1 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer ${
                     availSubTab === "weekly"
-                      ? "bg-[#0f3d2e] text-white shadow-2xs"
-                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
                   }`}
                 >
                   Weekly Availability
@@ -2201,10 +2257,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("days-off")}
-                  className={`flex-1 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                     availSubTab === "days-off"
-                      ? "bg-[#0f3d2e] text-white shadow-2xs"
-                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
                   }`}
                 >
                   <span>Days Off</span>
