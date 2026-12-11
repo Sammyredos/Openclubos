@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -50,6 +50,103 @@ const SPECIALTY_FILTERS = [
   "Playing Lesson",
   "Juniors",
 ];
+
+function HorizontalScrollRow({
+  children,
+  className = "",
+  scrollStep = 160,
+  onScroll,
+  fadeFrom = "from-[#f5f1e6] via-[#f5f1e6]/85",
+  ariaLabel = "Scrollable options",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  scrollStep?: number;
+  onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
+  fadeFrom?: string;
+  ariaLabel?: string;
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(maxScroll - el.scrollLeft > 4);
+  }, []);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(updateScrollState);
+    const el = scrollRef.current;
+    if (!el) return () => cancelAnimationFrame(raf);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(updateScrollState);
+      ro.observe(el);
+    }
+    window.addEventListener("resize", updateScrollState);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener("resize", updateScrollState);
+    };
+  }, [updateScrollState]);
+
+  const scrollByAmount = (delta: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  return (
+    <div className="relative -mx-4">
+      <div
+        ref={scrollRef}
+        aria-label={ariaLabel}
+        onScroll={(e) => {
+          updateScrollState();
+          onScroll?.(e);
+        }}
+        className={`flex overflow-x-auto scrollbar-hide px-4 ${className}`}
+      >
+        {children}
+      </div>
+
+      {canScrollLeft && (
+        <div
+          className={`pointer-events-none absolute inset-y-0 left-0 w-12 bg-gradient-to-r ${fadeFrom} to-transparent flex items-center justify-start pl-2`}
+        >
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-scrollStep)}
+            aria-label="Scroll left"
+            className="pointer-events-auto w-7 h-7 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-sm text-[#0f3d2e] hover:bg-[#c9f26b] active:scale-95 grid place-items-center cursor-pointer transition-colors"
+          >
+            <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5] animate-scroll-breathe-left" />
+          </button>
+        </div>
+      )}
+
+      {canScrollRight && (
+        <div
+          className={`pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l ${fadeFrom} to-transparent flex items-center justify-end pr-2`}
+        >
+          <button
+            type="button"
+            onClick={() => scrollByAmount(scrollStep)}
+            aria-label="Scroll right"
+            className="pointer-events-auto w-7 h-7 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shadow-sm text-[#0f3d2e] hover:bg-[#c9f26b] active:scale-95 grid place-items-center cursor-pointer transition-colors"
+          >
+            <ChevronRight className="w-3.5 h-3.5 stroke-[2.5] animate-scroll-breathe-right" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const SERVICE_CATEGORIES = [
   "Full Swing",
@@ -1040,7 +1137,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     dateOptions[0]?.monthYearLabel}
                 </span>
               </div>
-              <div
+              <HorizontalScrollRow
+                ariaLabel="Choose coaching date"
+                scrollStep={216}
+                className="gap-2 pb-1"
                 onScroll={(e) => {
                   const el = e.currentTarget;
                   // Each card is 64px wide + 8px gap = 72px; detect the leading visible card
@@ -1053,7 +1153,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     setVisibleMonthLabel(nextMonth);
                   }
                 }}
-                className="flex gap-2 overflow-x-auto scrollbar-hide pb-1"
               >
                 {dateOptions.map((d) => {
                   const isUnavailable = unavailableDates.has(d.iso);
@@ -1110,7 +1209,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     </button>
                   );
                 })}
-              </div>
+              </HorizontalScrollRow>
             </div>
 
             {/* Available Time Slots */}
@@ -1449,8 +1548,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           </div>
 
-          {/* Specialty Filter Pills */}
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+          {/* Specialty Filter Pills (Smart Edge Fade + Breathable Chevron Cue + Peek) */}
+          <HorizontalScrollRow
+            ariaLabel="Filter pros by specialty"
+            scrollStep={150}
+            className="gap-1.5 pb-0.5"
+          >
             {SPECIALTY_FILTERS.map((spec) => {
               const active = specialtyFilter === spec;
               return (
@@ -1458,7 +1561,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   key={spec}
                   type="button"
                   onClick={() => setSpecialtyFilter(spec)}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer ${
                     active
                       ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                       : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
@@ -1468,7 +1571,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 </button>
               );
             })}
-          </div>
+          </HorizontalScrollRow>
 
           {/* Pro Cards */}
           {loadingPros ? (

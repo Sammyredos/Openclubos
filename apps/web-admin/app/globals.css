@@ -590,3 +590,41 @@ body {
 .mobile-preview-editorial .scrollbar-hide:hover::-webkit-scrollbar-thumb {
   background-color: rgba(15, 61, 46, 0.22);
 }
+
+/* Breathable directional arrow cues for horizontal scrollers */
+@keyframes scroll-breathe-right {
+  0%, 100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateX(2.5px) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes scroll-breathe-left {
+  0%, 100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateX(-2.5px) scale(1.1);
+    opacity: 1;
+  }
+}
+
+.animate-scroll-breathe-right {
+  animation: scroll-breathe-right 2.2s ease-in-out infinite;
+}
+
+.animate-scroll-breathe-left {
+  animation: scroll-breathe-left 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scroll-breathe-right,
+  .animate-scroll-breathe-left {
+    animation: none;
+  }
+}
