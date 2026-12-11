@@ -170,6 +170,27 @@ export class CoachingController {
     return this.coachingService.markBookingCompleted(req.user.id, bookingId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('pro/payouts')
+  getProPayouts(@Req() req: any) {
+    return this.coachingService.getProPayoutsAndTransactions(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/payouts')
+  requestProPayout(
+    @Req() req: any,
+    @Body()
+    body: {
+      amount: number;
+      bankName: string;
+      accountNumber: string;
+      accountName: string;
+    },
+  ) {
+    return this.coachingService.requestProPayout(req.user.id, body);
+  }
+
   // ── Admin (Club Admin & Super Admin) Endpoints ──
 
   @UseGuards(JwtAuthGuard)
@@ -202,6 +223,42 @@ export class CoachingController {
     },
   ) {
     return this.coachingService.verifyProStatus(memberId, body, req.user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/pros/:memberId/details')
+  getAdminProDetails(
+    @Req() req: any,
+    @Param('memberId') memberId: string,
+  ) {
+    return this.coachingService.getAdminProDetails(req.user, memberId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/payouts')
+  getAdminPayouts(
+    @Req() req: any,
+    @Query('clubId') clubId?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.coachingService.listAdminPayoutsAndTransactions(req.user, {
+      clubId,
+      status,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/payouts/:payoutId')
+  processAdminPayout(
+    @Req() req: any,
+    @Param('payoutId') payoutId: string,
+    @Body()
+    body: {
+      status: 'APPROVED' | 'PAID' | 'REJECTED';
+      adminNotes?: string;
+    },
+  ) {
+    return this.coachingService.processAdminPayout(req.user, payoutId, body);
   }
 
   @UseGuards(JwtAuthGuard)

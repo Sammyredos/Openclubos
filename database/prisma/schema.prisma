@@ -79,6 +79,7 @@ model User {
   proBlockedSlots        ProBlockedSlot[]
   proBookings            CoachingBooking[] @relation("ProBookings")
   playerBookings         CoachingBooking[] @relation("PlayerBookings")
+  proPayoutRequests      ProPayoutRequest[] @relation("ProPayouts")
 
   @@index([clubId])
   @@index([role])
@@ -166,6 +167,7 @@ model Club {
   coachingServices CoachingService[]
   proAvailability  ProAvailability[]
   coachingBookings CoachingBooking[]
+  proPayoutRequests ProPayoutRequest[]
 
   @@index([createdAt])
   @@index([deletedAt])
@@ -960,4 +962,37 @@ model CoachingBooking {
   @@index([playerId, scheduledStart])
   @@index([clubId, status])
   @@index([status, paymentStatus])
+}
+
+enum ProPayoutStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+model ProPayoutRequest {
+  id            String          @id @default(uuid(7))
+  reference     String          @unique
+  proId         String
+  clubId        String?
+  amount        Float
+  currency      String          @default("NGN")
+  bankName      String
+  accountNumber String
+  accountName   String
+  status        ProPayoutStatus @default(PENDING)
+  adminNotes    String?
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  pro  User  @relation("ProPayouts", fields: [proId], references: [id], onDelete: Cascade)
+  club Club? @relation(fields: [clubId], references: [id], onDelete: SetNull)
+
+  @@index([proId])
+  @@index([clubId])
+  @@index([status])
+  @@index([createdAt])
 }

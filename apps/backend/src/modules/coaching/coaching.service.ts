@@ -9,6 +9,7 @@ import {
   CoachingBookingStatus,
   CoachingPaymentStatus,
   PlayerClassification,
+  ProPayoutStatus,
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
@@ -185,7 +186,7 @@ export class CoachingService {
     if (this.clubsCache && this.clubsCache.expiresAt > Date.now()) {
       allClubs = this.clubsCache.data;
     } else {
-      const [clubs, verifiedPros] = await Promise.all([
+      const [clubs, courses, verifiedPros] = await Promise.all([
         this.prisma.club.findMany({
           where: {
             deletedAt: null,
@@ -201,6 +202,12 @@ export class CoachingService {
             type: true,
           },
           orderBy: { name: 'asc' },
+        }),
+        this.prisma.course.findMany({
+          select: {
+            name: true,
+            coverImage: true,
+          },
         }),
         this.prisma.user.findMany({
           where: {
@@ -223,6 +230,10 @@ export class CoachingService {
         }),
       ]);
 
+      const realCourseNames = new Set(
+        courses.map((c) => c.name.trim().toLowerCase()).filter(Boolean),
+      );
+
       const proStatsByClub = new Map<
         string,
         { verifiedProsCount: number; bookableProsCount: number }
@@ -240,10 +251,13 @@ export class CoachingService {
         proStatsByClub.set(u.clubId, cur);
       }
 
+      // Strictly include ONLY real Golf Clubs backed by a Course record (or clubs with an active Verified Pro)
       allClubs = clubs
         .filter((club) => {
           const stats = proStatsByClub.get(club.id);
-          return !this.isExcludedOrgOrDummyClub(club, stats?.verifiedProsCount || 0);
+          if ((stats?.verifiedProsCount || 0) > 0) return true;
+          const normName = club.name.trim().toLowerCase();
+          return realCourseNames.has(normName);
         })
         .map((club) => {
           const stats = proStatsByClub.get(club.id);
@@ -993,7 +1007,7 @@ export class CoachingService {
 
   async getProDashboard(proId: string) {
     const pro = await this.assertVerifiedPro(proId);
-    const [services, availability, bookings, config] = await Promise.all([
+    const [services, availability, bookings, payouts, config] = await Promise.all([
       this.prisma.coachingService.findMany({
         where: { proId },
         orderBy: { createdAt: 'desc' },
@@ -1021,6 +1035,10 @@ export class CoachingService {
         },
         orderBy: { scheduledStart: 'desc' },
       }),
+      this.prisma.proPayoutRequest.findMany({
+        where: { proId },
+        orderBy: { createdAt: 'desc' },
+      }),
       this.getPlatformConfig(),
     ]);
 
@@ -1031,7 +1049,17 @@ export class CoachingService {
       (b) => b.status === CoachingBookingStatus.CONFIRMED && b.paymentStatus === CoachingPaymentStatus.PAID,
     );
 
-    const availableEarnings = completedBookings.reduce((sum, b) => sum + b.proNetAmount, 0);
+    const totalCompletedNet = completedBookings.reduce((sum, b) => sum + b.proNetAmount, 0);
+    const reservedOrPaidPayouts = payouts
+      .filter((p) => p.status !== ProPayoutStatus.REJECTED)
+      .reduce((sum, p) => sum + p.amount, 0);
+    const totalPaidOut = payouts
+      .filter((p) => p.status === ProPayoutStatus.PAID)
+      .reduce((sum, p) => sum + p.amount, 0);
+    const pendingPayouts = payouts
+      .filter((p) => p.status === ProPayoutStatus.PENDING || p.status === ProPayoutStatus.APPROVED)
+      .reduce((sum, p) => sum + p.amount, 0);
+    const availableEarnings = Math.max(0, totalCompletedNet - reservedOrPaidPayouts);
     const pendingEarnings = upcomingConfirmed.reduce((sum, b) => sum + b.proNetAmount, 0);
 
     return {
@@ -1043,6 +1071,9 @@ export class CoachingService {
       earnings: {
         availableEarnings,
         pendingEarnings,
+        totalCompletedNet,
+        totalPaidOut,
+        pendingPayouts,
         completedLessonsCount: completedBookings.length,
         upcomingLessonsCount: upcomingConfirmed.length,
         platformFeePercent: config.platformFeePercent,
@@ -1052,6 +1083,7 @@ export class CoachingService {
       availability:
         availability.length > 0 ? availability : DEFAULT_WEEKLY_SCHEDULE,
       bookings,
+      payouts,
     };
   }
 
@@ -1368,5 +1400,313 @@ export class CoachingService {
       bookings,
       pros,
     };
+  }
+
+  // ── 5. PRO PAYOUTS, TRANSACTIONS & ADMIN PRO DETAIL VIEW ──
+
+  async getProPayoutsAndTransactions(proId: string) {
+    const pro = await this.assertVerifiedPro(proId);
+    const [paidBookings, payouts] = await Promise.all([
+      this.prisma.coachingBooking.findMany({
+        where: {
+          proId: pro.id,
+          paymentStatus: CoachingPaymentStatus.PAID,
+        },
+        include: {
+          service: { select: { id: true, title: true, category: true, durationMinutes: true } },
+          player: { select: { id: true, firstName: true, lastName: true, email: true } },
+          club: { select: { id: true, name: true } },
+        },
+        orderBy: { paidAt: 'desc' },
+      }),
+      this.prisma.proPayoutRequest.findMany({
+        where: { proId: pro.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const completedNet = paidBookings
+      .filter((b) => b.status === CoachingBookingStatus.COMPLETED)
+      .reduce((s, b) => s + b.proNetAmount, 0);
+    const pendingLessonsNet = paidBookings
+      .filter((b) => b.status === CoachingBookingStatus.CONFIRMED)
+      .reduce((s, b) => s + b.proNetAmount, 0);
+    const reservedOrPaid = payouts
+      .filter((p) => p.status !== ProPayoutStatus.REJECTED)
+      .reduce((s, p) => s + p.amount, 0);
+    const totalPaidOut = payouts
+      .filter((p) => p.status === ProPayoutStatus.PAID)
+      .reduce((s, p) => s + p.amount, 0);
+    const pendingPayouts = payouts
+      .filter((p) => p.status === ProPayoutStatus.PENDING || p.status === ProPayoutStatus.APPROVED)
+      .reduce((s, p) => s + p.amount, 0);
+
+    return {
+      summary: {
+        totalEarned: completedNet + pendingLessonsNet,
+        completedNet,
+        availableBalance: Math.max(0, completedNet - reservedOrPaid),
+        pendingLessonsNet,
+        pendingPayouts,
+        totalPaidOut,
+        currency: paidBookings[0]?.currency || 'NGN',
+      },
+      transactions: paidBookings,
+      payouts,
+    };
+  }
+
+  async requestProPayout(
+    proId: string,
+    dto: {
+      amount: number;
+      bankName: string;
+      accountNumber: string;
+      accountName: string;
+    },
+  ) {
+    const pro = await this.assertVerifiedPro(proId);
+    const amount = Number(dto.amount);
+    if (!Number.isFinite(amount) || amount < 1000) {
+      throw new BadRequestException('Minimum payout request is ₦1,000.');
+    }
+    const bankName = dto.bankName?.trim();
+    const accountNumber = dto.accountNumber?.trim();
+    const accountName = dto.accountName?.trim();
+    if (!bankName || !accountNumber || !accountName) {
+      throw new BadRequestException('Bank name, account number, and account name are required.');
+    }
+
+    const ledger = await this.getProPayoutsAndTransactions(pro.id);
+    if (amount > ledger.summary.availableBalance) {
+      throw new BadRequestException(
+        `Requested amount exceeds your available balance (₦${Math.round(ledger.summary.availableBalance).toLocaleString()}).`,
+      );
+    }
+
+    const ref = `PRO-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
+    const payout = await this.prisma.proPayoutRequest.create({
+      data: {
+        reference: ref,
+        proId: pro.id,
+        clubId: pro.clubId || null,
+        amount,
+        currency: ledger.summary.currency || 'NGN',
+        bankName,
+        accountNumber,
+        accountName,
+        status: ProPayoutStatus.PENDING,
+      },
+    });
+
+    try {
+      await this.notifications.createNotification({
+        userId: pro.id,
+        title: 'Payout Request Submitted',
+        body: `Your payout request of ₦${Math.round(amount).toLocaleString()} (${ref}) to ${bankName} is pending Super Admin review.`,
+        type: 'WITHDRAWAL_REQUESTED' as any,
+        data: { type: 'COACHING_PAYOUT', payoutId: payout.id, reference: ref },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return payout;
+  }
+
+  async getAdminProDetails(actor: CoachingActor, memberId: string) {
+    const isSuper = actor.role === UserRole.SUPER_ADMIN;
+    const pro = await this.prisma.user.findUnique({
+      where: { id: memberId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        profilePhoto: true,
+        classification: true,
+        isPro: true,
+        isVerifiedPro: true,
+        proTourId: true,
+        proBio: true,
+        proSpecialties: true,
+        proExperienceYears: true,
+        clubId: true,
+        club: { select: { id: true, name: true, city: true, state: true, logo: true } },
+      },
+    });
+    if (!pro) throw new NotFoundException('Professional not found.');
+    if (!isSuper && pro.clubId !== actor.clubId) {
+      throw new ForbiddenException('You can only inspect professionals in your own club.');
+    }
+
+    const [services, bookings, payouts] = await Promise.all([
+      this.prisma.coachingService.findMany({
+        where: { proId: pro.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.coachingBooking.findMany({
+        where: {
+          proId: pro.id,
+          status: { not: CoachingBookingStatus.PENDING_PAYMENT },
+        },
+        include: {
+          service: { select: { id: true, title: true, category: true, durationMinutes: true } },
+          player: { select: { id: true, firstName: true, lastName: true, email: true } },
+          club: { select: { id: true, name: true } },
+        },
+        orderBy: { scheduledStart: 'desc' },
+      }),
+      this.prisma.proPayoutRequest.findMany({
+        where: { proId: pro.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const paid = bookings.filter((b) => b.paymentStatus === CoachingPaymentStatus.PAID);
+    const completedNet = paid
+      .filter((b) => b.status === CoachingBookingStatus.COMPLETED)
+      .reduce((s, b) => s + b.proNetAmount, 0);
+    const grossVolume = paid.reduce((s, b) => s + b.grossAmount, 0);
+    const platformCommission = paid.reduce((s, b) => s + b.platformFeeAmount, 0);
+    const netEarned = paid.reduce((s, b) => s + b.proNetAmount, 0);
+    const totalPaidOut = payouts
+      .filter((p) => p.status === ProPayoutStatus.PAID)
+      .reduce((s, p) => s + p.amount, 0);
+    const reservedOrPaid = payouts
+      .filter((p) => p.status !== ProPayoutStatus.REJECTED)
+      .reduce((s, p) => s + p.amount, 0);
+
+    return {
+      pro,
+      services,
+      bookings,
+      payouts,
+      earnings: {
+        grossVolume,
+        platformCommission,
+        netEarned,
+        completedNet,
+        totalPaidOut,
+        availableBalance: Math.max(0, completedNet - reservedOrPaid),
+      },
+    };
+  }
+
+  async listAdminPayoutsAndTransactions(
+    actor: CoachingActor,
+    filters?: { clubId?: string; status?: string },
+  ) {
+    const isSuper = actor.role === UserRole.SUPER_ADMIN;
+    const effectiveClubId = isSuper ? filters?.clubId || undefined : actor.clubId || undefined;
+    if (!isSuper && !effectiveClubId) {
+      throw new ForbiddenException('No club associated with your admin account.');
+    }
+
+    const [payouts, transactions] = await Promise.all([
+      this.prisma.proPayoutRequest.findMany({
+        where: {
+          ...(effectiveClubId ? { clubId: effectiveClubId } : {}),
+          ...(filters?.status && filters.status !== 'ALL'
+            ? { status: filters.status as ProPayoutStatus }
+            : {}),
+        },
+        include: {
+          pro: {
+            select: { id: true, firstName: true, lastName: true, email: true, profilePhoto: true },
+          },
+          club: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 150,
+      }),
+      this.prisma.coachingBooking.findMany({
+        where: {
+          paymentStatus: CoachingPaymentStatus.PAID,
+          ...(effectiveClubId ? { clubId: effectiveClubId } : {}),
+        },
+        include: {
+          service: { select: { id: true, title: true, category: true, durationMinutes: true } },
+          pro: { select: { id: true, firstName: true, lastName: true, email: true } },
+          player: { select: { id: true, firstName: true, lastName: true, email: true } },
+          club: { select: { id: true, name: true } },
+        },
+        orderBy: { paidAt: 'desc' },
+        take: 150,
+      }),
+    ]);
+
+    return {
+      stats: {
+        totalTransactions: transactions.length,
+        totalGross: transactions.reduce((s, t) => s + t.grossAmount, 0),
+        totalCommission: transactions.reduce((s, t) => s + t.platformFeeAmount, 0),
+        totalProNet: transactions.reduce((s, t) => s + t.proNetAmount, 0),
+        pendingPayoutsCount: payouts.filter((p) => p.status === ProPayoutStatus.PENDING).length,
+        pendingPayoutsAmount: payouts
+          .filter((p) => p.status === ProPayoutStatus.PENDING || p.status === ProPayoutStatus.APPROVED)
+          .reduce((s, p) => s + p.amount, 0),
+        paidOutAmount: payouts
+          .filter((p) => p.status === ProPayoutStatus.PAID)
+          .reduce((s, p) => s + p.amount, 0),
+      },
+      payouts,
+      transactions,
+    };
+  }
+
+  async processAdminPayout(
+    actor: CoachingActor,
+    payoutId: string,
+    dto: { status: 'APPROVED' | 'PAID' | 'REJECTED'; adminNotes?: string },
+  ) {
+    if (actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException('Only Super Admins can process Pro payout requests.');
+    }
+    const existing = await this.prisma.proPayoutRequest.findUnique({
+      where: { id: payoutId },
+    });
+    if (!existing) throw new NotFoundException('Payout request not found.');
+    if (existing.status === ProPayoutStatus.PAID || existing.status === ProPayoutStatus.REJECTED) {
+      throw new BadRequestException('This payout request has already been finalized.');
+    }
+
+    const updated = await this.prisma.proPayoutRequest.update({
+      where: { id: payoutId },
+      data: {
+        status: dto.status as ProPayoutStatus,
+        adminNotes: dto.adminNotes?.trim() || existing.adminNotes,
+        processedById: actor.id,
+        processedAt: new Date(),
+      },
+    });
+
+    try {
+      const statusTitle =
+        dto.status === 'PAID'
+          ? 'Payout Disbursed'
+          : dto.status === 'APPROVED'
+            ? 'Payout Approved'
+            : 'Payout Request Declined';
+      const notifType =
+        dto.status === 'REJECTED' ? 'WITHDRAWAL_REJECTED' : 'WITHDRAWAL_APPROVED';
+      await this.notifications.createNotification({
+        userId: updated.proId,
+        title: statusTitle,
+        body:
+          dto.status === 'PAID'
+            ? `Your payout of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) has been sent to ${updated.bankName}.`
+            : dto.status === 'APPROVED'
+              ? `Your payout request of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) was approved and queued for disbursement.`
+              : `Your payout request (${updated.reference}) was declined.${dto.adminNotes ? ` Note: ${dto.adminNotes}` : ''}`,
+        type: notifType as any,
+        data: { type: 'COACHING_PAYOUT', payoutId: updated.id, reference: updated.reference },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return updated;
   }
 }

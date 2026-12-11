@@ -217,7 +217,45 @@ export const coachingApi = {
       token,
     ),
 
+  getProPayouts: (token?: string | null) =>
+    coachingFetch<any>(`/coaching/pro/payouts`, {}, token),
+
+  requestProPayout: (
+    payload: {
+      amount: number;
+      bankName: string;
+      accountNumber: string;
+      accountName: string;
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<any>(
+      `/coaching/pro/payouts`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
   // Admin
+  getAdminProDetails: (memberId: string) =>
+    coachingFetch<any>(`/coaching/admin/pros/${memberId}/details`),
+
+  getAdminPayouts: (filters?: { clubId?: string; status?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.clubId && filters.clubId !== "ALL") params.set("clubId", filters.clubId);
+    if (filters?.status && filters.status !== "ALL") params.set("status", filters.status);
+    const qs = params.toString();
+    return coachingFetch<any>(`/coaching/admin/payouts${qs ? `?${qs}` : ""}`);
+  },
+
+  processAdminPayout: (
+    payoutId: string,
+    payload: { status: "APPROVED" | "PAID" | "REJECTED"; adminNotes?: string },
+  ) =>
+    coachingFetch<any>(`/coaching/admin/payouts/${payoutId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
   getAdminOverview: (filters?: { clubId?: string; status?: string; search?: string }) => {
     const params = new URLSearchParams();
     if (filters?.clubId) params.set("clubId", filters.clubId);

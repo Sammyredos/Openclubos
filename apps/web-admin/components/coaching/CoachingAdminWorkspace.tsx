@@ -14,6 +14,7 @@ import { exportToCsv, exportToPdf } from "@/lib/export";
 import { toast } from "sonner";
 import {
   CheckCircle2,
+  Eye,
   FileSpreadsheet,
   FileText,
   RotateCcw,
@@ -22,6 +23,7 @@ import {
   ShieldCheck,
   ShieldOff,
   Upload,
+  X,
 } from "lucide-react";
 
 interface CoachingAdminWorkspaceProps {
@@ -59,24 +61,49 @@ const SPECIALTY_OPTIONS = [
   { value: "Juniors", label: "Juniors" },
 ];
 
+const PAYOUT_STATUS_OPTIONS = [
+  { value: "ALL", label: "All Payout Status" },
+  { value: "PENDING", label: "Pending" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "PAID", label: "Paid" },
+  { value: "REJECTED", label: "Rejected" },
+];
+
+type WorkspaceTab = "bookings" | "pros" | "transactions" | "payouts";
+
 export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<"bookings" | "pros">("bookings");
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("bookings");
   const [search, setSearch] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [verificationFilter, setVerificationFilter] = useState("ALL");
   const [specialtyFilter, setSpecialtyFilter] = useState("ALL");
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   const [exportAnchorEl, setExportAnchorEl] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  const [payoutData, setPayoutData] = useState<any>(null);
 
   // Verify/Revoke Pro modal
   const [verifyTarget, setVerifyTarget] = useState<any>(null);
   const [verifyLoading, setVerifyLoading] = useState(false);
+
+  // Pro Detail Drawer (Services + Bookings + Payouts for a specific Pro)
+  const [detailProId, setDetailProId] = useState<string | null>(null);
+  const [detailData, setDetailData] = useState<any>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailTab, setDetailTab] = useState<"services" | "bookings" | "payouts">("services");
+
+  // Process Payout ActionModal (Super Admin)
+  const [payoutAction, setPayoutAction] = useState<{
+    payout: any;
+    nextStatus: "APPROVED" | "PAID" | "REJECTED";
+  } | null>(null);
+  const [payoutActionLoading, setPayoutActionLoading] = useState(false);
 
   // Commission config modal (Super Admin)
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -88,12 +115,16 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await coachingApi.getAdminOverview();
-      setData(res);
-      if (res?.config) {
-        setFeePercent(String(res.config.platformFeePercent ?? 10));
-        setMinRescheduleHours(String(res.config.rescheduleCutoffHours ?? 24));
-        setMaxReschedules(String(res.config.maxReschedules ?? 2));
+      const [overviewRes, payoutsRes] = await Promise.all([
+        coachingApi.getAdminOverview(),
+        coachingApi.getAdminPayouts().catch(() => null),
+      ]);
+      setData(overviewRes);
+      setPayoutData(payoutsRes);
+      if (overviewRes?.config) {
+        setFeePercent(String(overviewRes.config.platformFeePercent ?? 10));
+        setMinRescheduleHours(String(overviewRes.config.rescheduleCutoffHours ?? 24));
+        setMaxReschedules(String(overviewRes.config.maxReschedules ?? 2));
       }
     } catch (e: any) {
       toast.error(e?.message || "Failed to load Pro Coaching data");
@@ -106,8 +137,28 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     void loadData();
   }, [loadData]);
 
+  const openProDetail = async (proId: string) => {
+    setDetailProId(proId);
+    setDetailTab("services");
+    setDetailData(null);
+    setDetailLoading(true);
+    try {
+      const res = await coachingApi.getAdminProDetails(proId);
+      setDetailData(res);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to load Pro details");
+      setDetailProId(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const bookings: any[] = Array.isArray(data?.bookings) ? data.bookings : [];
   const pros: any[] = Array.isArray(data?.pros) ? data.pros : [];
+  const transactions: any[] = Array.isArray(payoutData?.transactions)
+    ? payoutData.transactions
+    : [];
+  const payouts: any[] = Array.isArray(payoutData?.payouts) ? payoutData.payouts : [];
   const stats = data?.stats || {
     totalBookings: 0,
     confirmedUpcoming: 0,
@@ -116,7 +167,6 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     verifiedProsCount: 0,
   };
 
-  // Unique clubs for filter dropdown
   const clubOptions = useMemo(() => {
     const names = new Set<string>();
     bookings.forEach((b) => {
@@ -125,13 +175,16 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     pros.forEach((p) => {
       if (p.club?.name) names.add(p.club.name);
     });
+    payouts.forEach((p) => {
+      if (p.club?.name) names.add(p.club.name);
+    });
     return [
       { value: "ALL", label: "All Golf Clubs" },
       ...Array.from(names)
         .sort((a, b) => a.localeCompare(b))
         .map((name) => ({ value: name, label: name })),
     ];
-  }, [bookings, pros]);
+  }, [bookings, pros, payouts]);
 
   const activeClubsCount = useMemo(() => {
     const clubIds = new Set<string>();
@@ -194,24 +247,78 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     });
   }, [pros, clubFilter, verificationFilter, specialtyFilter, search]);
 
-  const activeList = activeTab === "bookings" ? filteredBookings : filteredPros;
+  const filteredTransactions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return transactions.filter((t) => {
+      if (clubFilter !== "ALL" && t.club?.name !== clubFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        t.bookingCode,
+        t.paymentReference,
+        t.service?.title,
+        t.club?.name,
+        t.pro?.firstName,
+        t.pro?.lastName,
+        t.player?.firstName,
+        t.player?.lastName,
+        t.player?.email,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [transactions, clubFilter, search]);
+
+  const filteredPayouts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return payouts.filter((p) => {
+      if (clubFilter !== "ALL" && p.club?.name !== clubFilter) return false;
+      if (payoutStatusFilter !== "ALL" && p.status !== payoutStatusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        p.reference,
+        p.bankName,
+        p.accountNumber,
+        p.accountName,
+        p.club?.name,
+        p.pro?.firstName,
+        p.pro?.lastName,
+        p.pro?.email,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [payouts, clubFilter, payoutStatusFilter, search]);
+
+  const activeList =
+    activeTab === "bookings"
+      ? filteredBookings
+      : activeTab === "pros"
+        ? filteredPros
+        : activeTab === "transactions"
+          ? filteredTransactions
+          : filteredPayouts;
   const totalPages = Math.max(1, Math.ceil(activeList.length / itemsPerPage));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedBookings = filteredBookings.slice(
-    (safePage - 1) * itemsPerPage,
-    safePage * itemsPerPage,
-  );
-  const paginatedPros = filteredPros.slice(
-    (safePage - 1) * itemsPerPage,
-    safePage * itemsPerPage,
-  );
+  const startIdx = (safePage - 1) * itemsPerPage;
+  const paginatedBookings = filteredBookings.slice(startIdx, startIdx + itemsPerPage);
+  const paginatedPros = filteredPros.slice(startIdx, startIdx + itemsPerPage);
+  const paginatedTransactions = filteredTransactions.slice(startIdx, startIdx + itemsPerPage);
+  const paginatedPayouts = filteredPayouts.slice(startIdx, startIdx + itemsPerPage);
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
     clubFilter !== "ALL" ||
     (activeTab === "bookings"
       ? statusFilter !== "ALL" || paymentFilter !== "ALL"
-      : verificationFilter !== "ALL" || specialtyFilter !== "ALL");
+      : activeTab === "pros"
+        ? verificationFilter !== "ALL" || specialtyFilter !== "ALL"
+        : activeTab === "payouts"
+          ? payoutStatusFilter !== "ALL"
+          : false);
 
   const resetFilters = () => {
     setSearch("");
@@ -220,6 +327,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
     setPaymentFilter("ALL");
     setVerificationFilter("ALL");
     setSpecialtyFilter("ALL");
+    setPayoutStatusFilter("ALL");
     setCurrentPage(1);
   };
 
@@ -240,6 +348,23 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
       toast.error(e?.message || "Failed to update Pro verification");
     } finally {
       setVerifyLoading(false);
+    }
+  };
+
+  const handleProcessPayout = async () => {
+    if (!payoutAction) return;
+    setPayoutActionLoading(true);
+    try {
+      await coachingApi.processAdminPayout(payoutAction.payout.id, {
+        status: payoutAction.nextStatus,
+      });
+      toast.success(`Payout ${payoutAction.payout.reference} marked as ${payoutAction.nextStatus}`);
+      setPayoutAction(null);
+      await loadData();
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update payout status");
+    } finally {
+      setPayoutActionLoading(false);
     }
   };
 
@@ -290,12 +415,10 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         { header: "Total Paid", key: "amount" },
         { header: "Status", key: "status" },
       ];
-      if (format === "csv") {
-        exportToCsv(rows, cols, "coaching-bookings.csv");
-      } else {
-        exportToPdf(rows, cols, "coaching-bookings.pdf", "Pro Coaching Bookings");
-      }
-    } else {
+      format === "csv"
+        ? exportToCsv(rows, cols, "coaching-bookings.csv")
+        : exportToPdf(rows, cols, "coaching-bookings.pdf", "Pro Coaching Bookings");
+    } else if (activeTab === "pros") {
       const rows = filteredPros.map((p) => ({
         name: `${p.firstName || ""} ${p.lastName || ""}`.trim() || p.email,
         email: p.email || "—",
@@ -314,11 +437,55 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         { header: "Bookings", key: "bookings" },
         { header: "Status", key: "status" },
       ];
-      if (format === "csv") {
-        exportToCsv(rows, cols, "club-professionals.csv");
-      } else {
-        exportToPdf(rows, cols, "club-professionals.pdf", "Club Professionals Directory");
-      }
+      format === "csv"
+        ? exportToCsv(rows, cols, "club-professionals.csv")
+        : exportToPdf(rows, cols, "club-professionals.pdf", "Club Professionals Directory");
+    } else if (activeTab === "transactions") {
+      const rows = filteredTransactions.map((t) => ({
+        ref: t.paymentReference || t.bookingCode || "—",
+        player: `${t.player?.firstName || ""} ${t.player?.lastName || ""}`.trim() || "Player",
+        pro: `Pro ${`${t.pro?.firstName || ""} ${t.pro?.lastName || ""}`.trim()}`,
+        service: t.service?.title || "Lesson",
+        club: t.club?.name || "—",
+        gross: formatCurrency(t.totalPaid || 0, t.currency || "NGN"),
+        fee: formatCurrency(t.platformFeeAmount || 0, t.currency || "NGN"),
+        proNet: formatCurrency(t.proNetAmount || 0, t.currency || "NGN"),
+        date: t.paidAt ? new Date(t.paidAt).toLocaleDateString("en-US") : "—",
+      }));
+      const cols = [
+        { header: "Reference", key: "ref" },
+        { header: "Player", key: "player" },
+        { header: "Club Pro", key: "pro" },
+        { header: "Service", key: "service" },
+        { header: "Golf Club", key: "club" },
+        { header: "Total Paid", key: "gross" },
+        { header: "Platform Fee", key: "fee" },
+        { header: "Pro Net", key: "proNet" },
+        { header: "Paid Date", key: "date" },
+      ];
+      format === "csv"
+        ? exportToCsv(rows, cols, "coaching-transactions.csv")
+        : exportToPdf(rows, cols, "coaching-transactions.pdf", "Pro Coaching Transactions");
+    } else {
+      const rows = filteredPayouts.map((p) => ({
+        reference: p.reference,
+        pro: `${p.pro?.firstName || ""} ${p.pro?.lastName || ""}`.trim() || p.pro?.email || "Pro",
+        bank: `${p.bankName} · ${p.accountNumber} (${p.accountName})`,
+        amount: formatCurrency(p.amount || 0, p.currency || "NGN"),
+        status: p.status,
+        date: new Date(p.createdAt).toLocaleDateString("en-US"),
+      }));
+      const cols = [
+        { header: "Reference", key: "reference" },
+        { header: "Club Pro", key: "pro" },
+        { header: "Bank Details", key: "bank" },
+        { header: "Amount", key: "amount" },
+        { header: "Status", key: "status" },
+        { header: "Requested", key: "date" },
+      ];
+      format === "csv"
+        ? exportToCsv(rows, cols, "pro-payouts.csv")
+        : exportToPdf(rows, cols, "pro-payouts.pdf", "Pro Coaching Payout Requests");
     }
   };
 
@@ -340,23 +507,20 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
       ) : (
         <div className="w-full bg-white rounded-2xl border border-[#E1EFE5] shadow-xs overflow-x-auto font-sans">
           <div className="grid grid-cols-2 xl:grid-cols-5 divide-x divide-[#E1EFE5]/70 min-w-[900px]">
-            {/* Stat 1: Total Bookings */}
             <div className="p-5 flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-medium text-[#64748B]">Total Bookings</span>
-              </div>
+              <span className="text-[13px] font-medium text-[#64748B]">Total Bookings</span>
               <div className="text-3xl font-semibold mt-3 text-[#009A60]">
                 {formatWithCommas(stats.totalBookings)}
               </div>
               <div className="text-[12px] font-normal text-[#94A3B8] mt-1">All time</div>
             </div>
 
-            {/* Stat 2: Upcoming Lessons */}
             <div className="p-5 flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-[13px] font-medium text-[#64748B]">Upcoming Lessons</span>
                 <span className="px-1.5 py-0.5 bg-[#E8F5ED] text-[#009A60] rounded-md text-[11px] font-semibold whitespace-nowrap">
-                  Across {formatWithCommas(activeClubsCount)} {activeClubsCount === 1 ? "club" : "clubs"}
+                  Across {formatWithCommas(activeClubsCount)}{" "}
+                  {activeClubsCount === 1 ? "club" : "clubs"}
                 </span>
               </div>
               <div className="text-3xl font-semibold mt-3 text-[#009A60]">
@@ -365,11 +529,8 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               <div className="text-[12px] font-normal text-[#94A3B8] mt-1">Confirmed</div>
             </div>
 
-            {/* Stat 3: Verified Club Pros */}
             <div className="p-5 flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-medium text-[#64748B]">Verified Club Pros</span>
-              </div>
+              <span className="text-[13px] font-medium text-[#64748B]">Verified Club Pros</span>
               <div className="text-3xl font-semibold mt-3 text-[#009A60]">
                 {formatNumber(stats.verifiedProsCount)}
               </div>
@@ -378,21 +539,24 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               </div>
             </div>
 
-            {/* Stat 4: Gross Lesson Volume */}
             <div className="p-5 flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-medium text-[#64748B]">Gross Lesson Volume</span>
-              </div>
+              <span className="text-[13px] font-medium text-[#64748B]">Gross Lesson Volume</span>
               <div className="text-3xl font-semibold mt-3 text-[#009A60]">
                 {formatCurrency(stats.grossVolume, "NGN")}
               </div>
-              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">Paid sessions</div>
+              <div className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                {formatWithCommas(transactions.length)} paid transactions
+              </div>
             </div>
 
-            {/* Stat 5: Platform Commission */}
             <div className="p-5 flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-[13px] font-medium text-[#64748B]">Platform Commission</span>
+                {(payoutData?.stats?.pendingPayoutsCount ?? 0) > 0 && (
+                  <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded-md text-[11px] font-semibold whitespace-nowrap">
+                    {payoutData.stats.pendingPayoutsCount} pending payout
+                  </span>
+                )}
               </div>
               <div className="text-3xl font-semibold mt-3 text-[#009A60]">
                 {formatCurrency(stats.platformCommission, "NGN")}
@@ -405,61 +569,49 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         </div>
       )}
 
-      {/* Main Table Card (Matching Tournaments Page Structure) */}
+      {/* Main Table Card */}
       <div className="bg-white rounded-3xl border border-[#E1EFE5] shadow-xs overflow-hidden font-sans">
         {/* Top Header Row with Segmented Tabs & Action Buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6">
           <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("bookings");
-                setCurrentPage(1);
-              }}
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
-                activeTab === "bookings"
-                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                  : "text-[#475569] font-medium hover:text-[#0F172A]",
-              )}
-            >
-              <span>Coaching Bookings</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none",
-                  activeTab === "bookings"
-                    ? "bg-[#E8F5ED] text-[#009A60]"
-                    : "bg-[#E1EFE5] text-[#64748B]",
-                )}
-              >
-                {bookings.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("pros");
-                setCurrentPage(1);
-              }}
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
-                activeTab === "pros"
-                  ? "bg-white text-[#009A60] font-semibold shadow-xs"
-                  : "text-[#475569] font-medium hover:text-[#0F172A]",
-              )}
-            >
-              <span>Club Professionals</span>
-              <span
-                className={cn(
-                  "px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none",
-                  activeTab === "pros"
-                    ? "bg-[#E8F5ED] text-[#009A60]"
-                    : "bg-[#E1EFE5] text-[#64748B]",
-                )}
-              >
-                {pros.length}
-              </span>
-            </button>
+            {(
+              [
+                { id: "bookings", label: "Coaching Bookings", count: bookings.length },
+                { id: "pros", label: "Club Professionals", count: pros.length },
+                { id: "transactions", label: "Transactions", count: transactions.length },
+                { id: "payouts", label: "Pro Payouts", count: payouts.length },
+              ] as Array<{ id: WorkspaceTab; label: string; count: number }>
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setCurrentPage(1);
+                  }}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[14px] transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5",
+                    active
+                      ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                      : "text-[#475569] font-medium hover:text-[#0F172A]",
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none",
+                      active
+                        ? "bg-[#E8F5ED] text-[#009A60]"
+                        : "bg-[#E1EFE5] text-[#64748B]",
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -509,10 +661,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           </div>
         </div>
 
-        {/* Horizontal Divider Line */}
         <div className="border-b border-[#E1EFE5]" />
 
-        {/* Filter & Search Controls Row (Exact Tournaments Page Styling) */}
+        {/* Filter & Search Controls Row */}
         <div className="p-4 sm:p-5 border-b border-[#E1EFE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8] stroke-[2.2]" />
@@ -520,7 +671,11 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               placeholder={
                 activeTab === "bookings"
                   ? "Search booking code, player, pro, service, or club..."
-                  : "Search professional name, email, club, or tour ID..."
+                  : activeTab === "pros"
+                    ? "Search professional name, email, club, or tour ID..."
+                    : activeTab === "transactions"
+                      ? "Search payment reference, booking code, player, or pro..."
+                      : "Search payout reference, pro name, or bank account..."
               }
               className="pl-10 h-10 rounded-xl text-[15px] font-normal border-[#E1EFE5] bg-white text-[#0F172A] focus:bg-white placeholder:text-[#94A3B8] focus:border-[#009A60] focus:ring-2 focus:ring-[#009A60]/20 transition-all shadow-xs"
               value={search}
@@ -544,7 +699,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               placeholder="All Golf Clubs"
             />
 
-            {activeTab === "bookings" ? (
+            {activeTab === "bookings" && (
               <>
                 <SearchableSelect
                   value={statusFilter}
@@ -569,7 +724,9 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                   placeholder="All Payments"
                 />
               </>
-            ) : (
+            )}
+
+            {activeTab === "pros" && (
               <>
                 <SearchableSelect
                   value={verificationFilter}
@@ -596,6 +753,20 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
               </>
             )}
 
+            {activeTab === "payouts" && (
+              <SearchableSelect
+                value={payoutStatusFilter}
+                onValueChange={(v) => {
+                  setPayoutStatusFilter(v);
+                  setCurrentPage(1);
+                }}
+                options={PAYOUT_STATUS_OPTIONS}
+                className="min-w-[175px]"
+                triggerClassName="h-10 rounded-xl bg-white border-[#E1EFE5] text-[#475569] font-normal text-[15px] shadow-xs hover:border-[#009A60]"
+                placeholder="All Payout Status"
+              />
+            )}
+
             {hasActiveFilters && (
               <button
                 type="button"
@@ -609,7 +780,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           </div>
         </div>
 
-        {/* Data Table */}
+        {/* Data Tables */}
         <div className="overflow-x-auto relative min-h-[380px]">
           {activeTab === "bookings" ? (
             <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
@@ -627,27 +798,12 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i} className="border-b border-[#E1EFE5]/50">
-                      <td className="pl-6 pr-4 py-4">
-                        <div className="space-y-1.5">
-                          <Skeleton className="h-4 w-36 rounded" />
-                          <Skeleton className="h-3 w-24 rounded" />
-                        </div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-28 rounded" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-28 rounded" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-32 rounded" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-20 rounded" />
-                      </td>
-                      <td className="px-4 py-4 pr-6 text-right">
-                        <Skeleton className="h-6 w-20 rounded-full ml-auto" />
-                      </td>
+                      <td className="pl-6 pr-4 py-4"><Skeleton className="h-4 w-36 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-28 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-28 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded" /></td>
+                      <td className="px-4 py-4 pr-6 text-right"><Skeleton className="h-6 w-20 rounded-full ml-auto" /></td>
                     </tr>
                   ))
                 ) : paginatedBookings.length === 0 ? (
@@ -725,7 +881,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                 )}
               </tbody>
             </table>
-          ) : (
+          ) : activeTab === "pros" ? (
             <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
               <thead>
                 <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
@@ -734,44 +890,25 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                   <th className="px-4 py-4 font-medium">Specialties</th>
                   <th className="px-4 py-4 font-medium">Activity</th>
                   <th className="px-4 py-4 font-medium">Verification</th>
-                  <th className="px-4 py-4 font-medium pr-6 text-right">Action</th>
+                  <th className="px-4 py-4 font-medium pr-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E1EFE5]/60">
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i} className="border-b border-[#E1EFE5]/50">
-                      <td className="pl-6 pr-4 py-4">
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="w-10 h-10 rounded-full shrink-0" />
-                          <div className="space-y-1.5">
-                            <Skeleton className="h-4 w-32 rounded" />
-                            <Skeleton className="h-3 w-24 rounded" />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-32 rounded" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-5 w-24 rounded-full" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-4 w-24 rounded" />
-                      </td>
-                      <td className="px-4 py-4">
-                        <Skeleton className="h-6 w-24 rounded-full" />
-                      </td>
-                      <td className="px-4 py-4 pr-6 text-right">
-                        <Skeleton className="h-9 w-24 rounded-xl ml-auto" />
-                      </td>
+                      <td className="pl-6 pr-4 py-4"><Skeleton className="h-4 w-36 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-5 w-24 rounded-full" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-24 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-6 w-24 rounded-full" /></td>
+                      <td className="px-4 py-4 pr-6 text-right"><Skeleton className="h-9 w-28 rounded-xl ml-auto" /></td>
                     </tr>
                   ))
                 ) : paginatedPros.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-16 text-center text-[14px] text-[#64748B]">
-                      No professional golfers match your current filters. Promote a Category 1
-                      Amateur or create a Professional in Players to get started.
+                      No professional golfers match your current filters.
                     </td>
                   </tr>
                 ) : (
@@ -828,7 +965,7 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                             {p._count?.coachingServices ?? 0} Services
                           </div>
                           <div className="text-[12px] text-[#94A3B8]">
-                            {p._count?.proBookings ?? 0} Bookings
+                            {p._count?.proBookings ?? 0} Completed
                           </div>
                         </td>
                         <td className="px-4 py-4">
@@ -844,28 +981,253 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
                           )}
                         </td>
                         <td className="px-4 py-4 pr-6 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setVerifyTarget(p)}
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void openProDetail(p.id)}
+                              className="h-9 px-3 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#334155] hover:text-[#009A60] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setVerifyTarget(p)}
+                              className={cn(
+                                "h-9 px-3.5 rounded-xl text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                                p.isVerifiedPro
+                                  ? "border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100"
+                                  : "bg-[#009A60] hover:bg-[#008754] text-white shadow-xs",
+                              )}
+                            >
+                              {p.isVerifiedPro ? (
+                                <>
+                                  <ShieldOff className="w-3.5 h-3.5" />
+                                  <span>Revoke</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  <span>Verify Pro</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          ) : activeTab === "transactions" ? (
+            <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+              <thead>
+                <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                  <th className="pl-6 pr-4 py-4 font-medium">Reference</th>
+                  <th className="px-4 py-4 font-medium">Player</th>
+                  <th className="px-4 py-4 font-medium">Club Pro &amp; Service</th>
+                  <th className="px-4 py-4 font-medium">Total Paid</th>
+                  <th className="px-4 py-4 font-medium">Platform Fee</th>
+                  <th className="px-4 py-4 font-medium">Pro Net</th>
+                  <th className="px-4 py-4 font-medium pr-6 text-right">Paid At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E1EFE5]/60">
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} className="border-b border-[#E1EFE5]/50">
+                      <td className="pl-6 pr-4 py-4"><Skeleton className="h-4 w-32 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-28 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-36 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-16 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded" /></td>
+                      <td className="px-4 py-4 pr-6 text-right"><Skeleton className="h-4 w-24 rounded ml-auto" /></td>
+                    </tr>
+                  ))
+                ) : paginatedTransactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-16 text-center text-[14px] text-[#64748B]">
+                      No paid coaching transactions yet.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedTransactions.map((t) => {
+                    const playerName =
+                      `${t.player?.firstName || ""} ${t.player?.lastName || ""}`.trim() || "Player";
+                    const proName =
+                      `${t.pro?.firstName || ""} ${t.pro?.lastName || ""}`.trim() || "Club Pro";
+                    return (
+                      <tr key={t.id} className="hover:bg-[#F8FBF9] transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="text-[14px] font-semibold text-[#0F172A]">
+                            {t.bookingCode}
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {t.paymentReference || "Paystack"}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="text-[14px] font-medium text-[#0F172A]">{playerName}</div>
+                          <div className="text-[12px] text-[#94A3B8]">{t.player?.email}</div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="text-[14px] font-medium text-[#0F172A]">
+                            Pro {proName}
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {t.service?.title} · {t.club?.name}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-[14px] font-semibold text-[#0F172A]">
+                          {formatCurrency(t.totalPaid || 0, t.currency || "NGN")}
+                        </td>
+                        <td className="px-4 py-4 text-[14px] text-[#64748B]">
+                          {formatCurrency(t.platformFeeAmount || 0, t.currency || "NGN")}
+                        </td>
+                        <td className="px-4 py-4 text-[14px] font-semibold text-[#009A60]">
+                          {formatCurrency(t.proNetAmount || 0, t.currency || "NGN")}
+                        </td>
+                        <td className="px-4 py-4 pr-6 text-right text-[13px] text-[#64748B]">
+                          {t.paidAt
+                            ? new Date(t.paidAt).toLocaleString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left border-collapse text-sm whitespace-nowrap">
+              <thead>
+                <tr className="text-[12px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] bg-[#FAFCFB] border-b border-[#E1EFE5]/70">
+                  <th className="pl-6 pr-4 py-4 font-medium">Reference</th>
+                  <th className="px-4 py-4 font-medium">Club Pro</th>
+                  <th className="px-4 py-4 font-medium">Bank Details</th>
+                  <th className="px-4 py-4 font-medium">Amount</th>
+                  <th className="px-4 py-4 font-medium">Status</th>
+                  <th className="px-4 py-4 font-medium pr-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E1EFE5]/60">
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} className="border-b border-[#E1EFE5]/50">
+                      <td className="pl-6 pr-4 py-4"><Skeleton className="h-4 w-28 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-32 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-44 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-4 w-20 rounded" /></td>
+                      <td className="px-4 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
+                      <td className="px-4 py-4 pr-6 text-right"><Skeleton className="h-8 w-28 rounded-xl ml-auto" /></td>
+                    </tr>
+                  ))
+                ) : paginatedPayouts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-16 text-center text-[14px] text-[#64748B]">
+                      No Pro payout requests yet.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedPayouts.map((p) => {
+                    const proName =
+                      `${p.pro?.firstName || ""} ${p.pro?.lastName || ""}`.trim() ||
+                      p.pro?.email ||
+                      "Club Pro";
+                    const pill =
+                      p.status === "PAID"
+                        ? "bg-[#E8F5ED] text-[#009A60]"
+                        : p.status === "APPROVED"
+                          ? "bg-sky-50 text-sky-700"
+                          : p.status === "PENDING"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-rose-50 text-rose-600";
+                    return (
+                      <tr key={p.id} className="hover:bg-[#F8FBF9] transition-colors">
+                        <td className="pl-6 pr-4 py-4">
+                          <div className="text-[14px] font-semibold text-[#0F172A]">
+                            {p.reference}
+                          </div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {new Date(p.createdAt).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="text-[14px] font-medium text-[#0F172A]">Pro {proName}</div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {p.club?.name || p.pro?.email}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="text-[14px] font-medium text-[#0F172A]">{p.bankName}</div>
+                          <div className="text-[12px] text-[#94A3B8]">
+                            {p.accountNumber} · {p.accountName}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-[15px] font-semibold text-[#0F172A]">
+                          {formatCurrency(p.amount || 0, p.currency || "NGN")}
+                        </td>
+                        <td className="px-4 py-4">
+                          <span
                             className={cn(
-                              "h-9 px-3.5 rounded-xl text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer",
-                              p.isVerifiedPro
-                                ? "border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100"
-                                : "bg-[#009A60] hover:bg-[#008754] text-white shadow-xs",
+                              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide",
+                              pill,
                             )}
                           >
-                            {p.isVerifiedPro ? (
-                              <>
-                                <ShieldOff className="w-3.5 h-3.5" />
-                                <span>Revoke</span>
-                              </>
-                            ) : (
-                              <>
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>Verify Pro</span>
-                              </>
-                            )}
-                          </button>
+                            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 pr-6 text-right">
+                          {isSuperAdmin && (p.status === "PENDING" || p.status === "APPROVED") ? (
+                            <div className="inline-flex items-center gap-2">
+                              {p.status === "PENDING" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPayoutAction({ payout: p, nextStatus: "APPROVED" })
+                                  }
+                                  className="h-8 px-3 rounded-lg border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setPayoutAction({ payout: p, nextStatus: "PAID" })}
+                                className="h-8 px-3 rounded-lg bg-[#009A60] hover:bg-[#008754] text-white text-[12px] font-semibold cursor-pointer"
+                              >
+                                Mark Paid
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPayoutAction({ payout: p, nextStatus: "REJECTED" })
+                                }
+                                className="h-8 px-3 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 text-[12px] font-semibold cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-[#94A3B8]">
+                              {p.processedAt
+                                ? `Processed ${new Date(p.processedAt).toLocaleDateString("en-US")}`
+                                : "—"}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -876,20 +1238,16 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           )}
         </div>
 
-        {/* Pagination Footer (Matching Tournaments Page) */}
+        {/* Pagination Footer */}
         {!loading && activeList.length > 0 && (
           <div className="px-6 py-4 bg-[#FAFCFB] border-t border-[#E1EFE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-[13px] text-[#64748B]">
-              Showing{" "}
+              Showing <span className="font-semibold text-[#0F172A]">{startIdx + 1}</span> to{" "}
               <span className="font-semibold text-[#0F172A]">
-                {(safePage - 1) * itemsPerPage + 1}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-[#0F172A]">
-                {Math.min(safePage * itemsPerPage, activeList.length)}
+                {Math.min(startIdx + itemsPerPage, activeList.length)}
               </span>{" "}
               of <span className="font-semibold text-[#0F172A]">{activeList.length}</span>{" "}
-              {activeTab === "bookings" ? "bookings" : "professionals"}
+              {activeTab}
             </div>
             <Pagination
               currentPage={safePage}
@@ -899,6 +1257,243 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           </div>
         )}
       </div>
+
+      {/* Pro Detail Modal (All Services, Bookings & Payouts for a Specific Pro) */}
+      {detailProId && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetailProId(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[88vh] rounded-3xl bg-white border border-[#E1EFE5] shadow-2xl overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#E1EFE5] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[18px] font-semibold text-[#0F172A] truncate">
+                  {detailData?.pro
+                    ? `Pro ${`${detailData.pro.firstName || ""} ${detailData.pro.lastName || ""}`.trim()}`
+                    : "Professional Profile"}
+                </h2>
+                <p className="text-[12px] text-[#94A3B8] truncate">
+                  {detailData?.pro?.club?.name || "Golf Club"} · Services, Bookings &amp; Earnings
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailProId(null)}
+                className="w-9 h-9 rounded-xl border border-[#E1EFE5] text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {detailLoading || !detailData ? (
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-4 gap-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-20 rounded-2xl" />
+                  ))}
+                </div>
+                <Skeleton className="h-44 rounded-2xl" />
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+                {/* 4-Metric Earnings Summary */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+                      Gross Volume
+                    </div>
+                    <div className="text-[18px] font-semibold text-[#0F172A] mt-1">
+                      {formatCurrency(detailData.earnings?.grossVolume || 0, "NGN")}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+                      Pro Net Earned
+                    </div>
+                    <div className="text-[18px] font-semibold text-[#009A60] mt-1">
+                      {formatCurrency(detailData.earnings?.netEarned || 0, "NGN")}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-3.5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+                      Total Paid Out
+                    </div>
+                    <div className="text-[18px] font-semibold text-[#0F172A] mt-1">
+                      {formatCurrency(detailData.earnings?.totalPaidOut || 0, "NGN")}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#E8F5ED]/60 p-3.5">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-[#009A60]">
+                      Available Balance
+                    </div>
+                    <div className="text-[18px] font-semibold text-[#009A60] mt-1">
+                      {formatCurrency(detailData.earnings?.availableBalance || 0, "NGN")}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inner Tabs */}
+                <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1">
+                  {(
+                    [
+                      {
+                        id: "services",
+                        label: `Services (${detailData.services?.length || 0})`,
+                      },
+                      {
+                        id: "bookings",
+                        label: `Bookings (${detailData.bookings?.length || 0})`,
+                      },
+                      {
+                        id: "payouts",
+                        label: `Payouts (${detailData.payouts?.length || 0})`,
+                      },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDetailTab(t.id)}
+                      className={cn(
+                        "px-3.5 py-1.5 rounded-lg text-[13px] transition-all cursor-pointer",
+                        detailTab === t.id
+                          ? "bg-white text-[#009A60] font-semibold shadow-xs"
+                          : "text-[#475569] font-medium hover:text-[#0F172A]",
+                      )}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {detailTab === "services" ? (
+                  detailData.services?.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#E1EFE5] p-8 text-center text-[14px] text-[#64748B]">
+                      This Pro has not published any coaching services yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {detailData.services.map((s: any) => (
+                        <div
+                          key={s.id}
+                          className="rounded-2xl border border-[#E1EFE5] p-4 flex items-center justify-between gap-4"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[15px] font-semibold text-[#0F172A]">
+                                {s.title}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#F4F7F5] text-[#475569] text-[11px] font-medium">
+                                {s.category}
+                              </span>
+                            </div>
+                            <p className="text-[12.5px] text-[#64748B] mt-0.5">
+                              {s.durationMinutes} min{s.description ? ` · ${s.description}` : ""}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[15px] font-semibold text-[#009A60]">
+                              {formatCurrency(s.price || 0, s.currency || "NGN")}
+                            </div>
+                            <span
+                              className={cn(
+                                "inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase",
+                                s.isActive
+                                  ? "bg-[#E8F5ED] text-[#009A60]"
+                                  : "bg-slate-100 text-[#64748B]",
+                              )}
+                            >
+                              {s.isActive ? "Active" : "Paused"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : detailTab === "bookings" ? (
+                  detailData.bookings?.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#E1EFE5] p-8 text-center text-[14px] text-[#64748B]">
+                      No bookings recorded for this Pro yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {detailData.bookings.map((b: any) => {
+                        const playerName =
+                          `${b.player?.firstName || ""} ${b.player?.lastName || ""}`.trim() ||
+                          "Player";
+                        return (
+                          <div
+                            key={b.id}
+                            className="rounded-2xl border border-[#E1EFE5] p-4 flex items-center justify-between gap-4"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[14.5px] font-semibold text-[#0F172A]">
+                                {b.service?.title} ·{" "}
+                                <span className="font-normal text-[#64748B]">{b.bookingCode}</span>
+                              </div>
+                              <div className="text-[12.5px] text-[#64748B] mt-0.5">
+                                {playerName} ·{" "}
+                                {new Date(b.scheduledStart).toLocaleString("en-US", {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-[14.5px] font-semibold text-[#0F172A]">
+                                {formatCurrency(b.proNetAmount || 0, b.currency || "NGN")}
+                              </div>
+                              <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold uppercase">
+                                {b.status}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : detailData.payouts?.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#E1EFE5] p-8 text-center text-[14px] text-[#64748B]">
+                    No payout requests submitted by this Pro yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {detailData.payouts.map((p: any) => (
+                      <div
+                        key={p.id}
+                        className="rounded-2xl border border-[#E1EFE5] p-4 flex items-center justify-between gap-4"
+                      >
+                        <div>
+                          <div className="text-[14.5px] font-semibold text-[#0F172A]">
+                            {p.reference} · {p.bankName}
+                          </div>
+                          <div className="text-[12.5px] text-[#64748B]">
+                            {p.accountNumber} ({p.accountName})
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[14.5px] font-semibold text-[#0F172A]">
+                            {formatCurrency(p.amount || 0, p.currency || "NGN")}
+                          </div>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold uppercase">
+                            {p.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Verify / Revoke Pro Confirmation Modal */}
       <ActionModal
@@ -927,6 +1522,47 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
         }
         onAction={handleToggleVerify}
         isActionLoading={verifyLoading}
+      />
+
+      {/* Process Pro Payout Confirmation Modal */}
+      <ActionModal
+        isOpen={Boolean(payoutAction)}
+        onClose={() => setPayoutAction(null)}
+        title={
+          payoutAction?.nextStatus === "PAID"
+            ? "Mark Pro Payout as Paid"
+            : payoutAction?.nextStatus === "APPROVED"
+              ? "Approve Pro Payout"
+              : "Reject Pro Payout"
+        }
+        subtitle={`Pro Payout · ${payoutAction?.payout?.reference || ""}`}
+        iconType={payoutAction?.nextStatus === "REJECTED" ? "danger" : "success"}
+        heading={
+          payoutAction?.nextStatus === "PAID"
+            ? `Confirm disbursement of ${formatCurrency(payoutAction?.payout?.amount || 0, "NGN")}?`
+            : payoutAction?.nextStatus === "APPROVED"
+              ? `Approve payout of ${formatCurrency(payoutAction?.payout?.amount || 0, "NGN")}?`
+              : `Reject payout request ${payoutAction?.payout?.reference}?`
+        }
+        description={
+          payoutAction?.nextStatus === "PAID"
+            ? `Destination: ${payoutAction?.payout?.bankName} · ${payoutAction?.payout?.accountNumber} (${payoutAction?.payout?.accountName}). The Pro will be notified immediately.`
+            : payoutAction?.nextStatus === "APPROVED"
+              ? "The request will be marked Approved and ready for bank transfer."
+              : "The requested amount will be returned to the Pro's available balance and they will be notified."
+        }
+        cancelLabel="Cancel"
+        actionLabel={
+          payoutActionLoading
+            ? "Processing..."
+            : payoutAction?.nextStatus === "PAID"
+              ? "Confirm Paid"
+              : payoutAction?.nextStatus === "APPROVED"
+                ? "Approve Payout"
+                : "Reject Payout"
+        }
+        onAction={handleProcessPayout}
+        isActionLoading={payoutActionLoading}
       />
 
       {/* Super Admin Commission & Policy Settings Modal */}

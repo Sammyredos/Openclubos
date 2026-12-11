@@ -160,7 +160,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   // My Coaching (Pro Studio)
   const [proDashboard, setProDashboard] = useState<any | null>(null);
   const [loadingProDash, setLoadingProDash] = useState(false);
-  const [proTab, setProTab] = useState<"bookings" | "services" | "availability">("services");
+  const [proTab, setProTab] = useState<"bookings" | "services" | "availability" | "payouts">("services");
+  const [proPayoutLedger, setProPayoutLedger] = useState<any | null>(null);
+  const [loadingPayouts, setLoadingPayouts] = useState(false);
+  const [showPayoutModal, setShowPayoutModal] = useState(false);
+  const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutBankName, setPayoutBankName] = useState("");
+  const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
+  const [payoutAccountName, setPayoutAccountName] = useState("");
+  const [submittingPayout, setSubmittingPayout] = useState(false);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [editingService, setEditingService] = useState<CoachingServiceItem | null>(null);
   const [svcTitle, setSvcTitle] = useState("");
@@ -398,6 +406,50 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       await loadProDashboard();
     } catch (e: any) {
       showToast?.(e?.message || "Failed to update service", "error", "ERROR");
+    }
+  };
+
+  const loadProPayouts = useCallback(async () => {
+    setLoadingPayouts(true);
+    try {
+      const res = await coachingApi.getProPayouts(token);
+      setProPayoutLedger(res);
+    } catch {
+      setProPayoutLedger(null);
+    } finally {
+      setLoadingPayouts(false);
+    }
+  }, [token]);
+
+  const handleRequestPayout = async () => {
+    const amt = Number(payoutAmount);
+    if (!Number.isFinite(amt) || amt < 1000) {
+      showToast?.("Minimum payout amount is ₦1,000", "error", "INVALID AMOUNT");
+      return;
+    }
+    if (!payoutBankName.trim() || !payoutAccountNumber.trim() || !payoutAccountName.trim()) {
+      showToast?.("Please fill in your complete bank details", "error", "MISSING DETAILS");
+      return;
+    }
+    setSubmittingPayout(true);
+    try {
+      await coachingApi.requestProPayout(
+        {
+          amount: amt,
+          bankName: payoutBankName.trim(),
+          accountNumber: payoutAccountNumber.trim(),
+          accountName: payoutAccountName.trim(),
+        },
+        token,
+      );
+      showToast?.("Payout request submitted for Super Admin review", "success", "REQUEST SENT");
+      setShowPayoutModal(false);
+      setPayoutAmount("");
+      await Promise.all([loadProDashboard(), loadProPayouts()]);
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to request payout", "error", "ERROR");
+    } finally {
+      setSubmittingPayout(false);
     }
   };
 
@@ -1529,9 +1581,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </span>
               <button
                 type="button"
-                onClick={() =>
-                  showToast?.("Payout requests are processed via Club Admin Payouts", "info", "PAYOUTS")
-                }
+                onClick={() => {
+                  setPayoutAmount(
+                    earnings.availableEarnings > 0 ? String(Math.floor(earnings.availableEarnings)) : "",
+                  );
+                  setShowPayoutModal(true);
+                }}
                 className="px-4 py-2 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <span>Withdraw</span>
@@ -1543,14 +1598,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </p>
           </div>
 
-          {/* 3-Way Segmented Control */}
+          {/* 4-Way Segmented Control */}
           <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
-            {(["bookings", "services", "availability"] as const).map((t) => (
+            {(["bookings", "services", "availability", "payouts"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => setProTab(t)}
-                className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold capitalize transition-all cursor-pointer ${
+                onClick={() => {
+                  setProTab(t);
+                  if (t === "payouts") void loadProPayouts();
+                }}
+                className={`flex-1 py-2 rounded-full text-[11.5px] font-semibold capitalize transition-all cursor-pointer ${
                   proTab === t ? "bg-[#0f3d2e] text-white shadow-xs" : "text-[#0f3d2e]/65"
                 }`}
               >
@@ -1704,7 +1762,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 })
               )}
             </div>
-          ) : (
+          ) : proTab === "availability" ? (
             <div className="space-y-2.5">
               {availDraft.map((row, idx) => (
                 <div
@@ -1771,8 +1829,231 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 {savingAvail ? "Saving..." : "Save Weekly Availability"}
               </button>
             </div>
+          ) : null}
+
+          {!loadingProDash && proTab === "payouts" && (
+            <div className="space-y-4">
+              {loadingPayouts ? (
+                <div className="space-y-3 animate-pulse">
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-2"
+                    >
+                      <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
+                      <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {/* Payout Summary Tiles */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
+                        TOTAL PAID OUT
+                      </span>
+                      <span
+                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {formatMoney(proPayoutLedger?.summary?.totalPaidOut || 0, earnings.currency)}
+                      </span>
+                    </div>
+                    <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block">
+                        PENDING PAYOUTS
+                      </span>
+                      <span
+                        className="font-serif text-[18px] font-bold text-[#0f3d2e] block mt-1"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {formatMoney(proPayoutLedger?.summary?.pendingPayouts || 0, earnings.currency)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Payout Requests */}
+                  <div className="space-y-2">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
+                      PAYOUT REQUESTS
+                    </span>
+                    {Array.isArray(proPayoutLedger?.payouts) && proPayoutLedger.payouts.length > 0 ? (
+                      proPayoutLedger.payouts.map((p: any) => (
+                        <div
+                          key={p.id}
+                          className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                              {p.bankName} · {p.accountNumber}
+                            </div>
+                            <div className="text-[11.5px] text-[#0f3d2e]/55">
+                              {p.reference} ·{" "}
+                              {new Date(p.createdAt).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-serif text-[15px] font-bold text-[#0f3d2e]">
+                              {formatMoney(p.amount, p.currency)}
+                            </div>
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase">
+                              {p.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
+                        No payout requests yet. Tap <strong>Withdraw</strong> above when you have available earnings.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Lesson Transactions Ledger */}
+                  <div className="space-y-2">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
+                      LESSON TRANSACTIONS
+                    </span>
+                    {Array.isArray(proPayoutLedger?.transactions) &&
+                    proPayoutLedger.transactions.length > 0 ? (
+                      proPayoutLedger.transactions.map((t: any) => {
+                        const playerName =
+                          `${t.player?.firstName || ""} ${t.player?.lastName || ""}`.trim() ||
+                          "Player";
+                        return (
+                          <div
+                            key={t.id}
+                            className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                                {t.service?.title}
+                              </div>
+                              <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
+                                {playerName} · {t.bookingCode}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-serif text-[15px] font-bold text-[#1f6b4f]">
+                                +{formatMoney(t.proNetAmount, t.currency)}
+                              </div>
+                              <div className="text-[10.5px] text-[#0f3d2e]/45">
+                                Net · {t.status}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12.5px] text-[#0f3d2e]/60">
+                        No paid lesson transactions yet.
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
+
+        {/* Request Payout Bottom Sheet */}
+        {showPayoutModal && (
+          <div
+            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            onClick={() => setShowPayoutModal(false)}
+          >
+            <div
+              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3
+                    className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    Request Payout
+                  </h3>
+                  <p className="text-[11.5px] text-[#1f6b4f]">
+                    Available: {formatMoney(earnings.availableEarnings, earnings.currency)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPayoutModal(false)}
+                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Payout Amount (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    value={payoutAmount}
+                    onChange={(e) => setPayoutAmount(e.target.value)}
+                    placeholder="e.g. 50000"
+                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Bank Name
+                  </label>
+                  <input
+                    type="text"
+                    value={payoutBankName}
+                    onChange={(e) => setPayoutBankName(e.target.value)}
+                    placeholder="e.g. GTBank, Access Bank"
+                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Account Number
+                    </label>
+                    <input
+                      type="text"
+                      value={payoutAccountNumber}
+                      onChange={(e) => setPayoutAccountNumber(e.target.value)}
+                      placeholder="0123456789"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Account Name
+                    </label>
+                    <input
+                      type="text"
+                      value={payoutAccountName}
+                      onChange={(e) => setPayoutAccountName(e.target.value)}
+                      placeholder="Full account name"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                    />
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={submittingPayout}
+                onClick={handleRequestPayout}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+              >
+                {submittingPayout ? "Submitting..." : "Submit Payout Request"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Add / Edit Service Sheet Modal */}
         {showServiceModal && (
