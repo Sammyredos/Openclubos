@@ -2241,12 +2241,12 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           ) : proTab === "availability" ? (
             <div className="space-y-3.5">
-              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Pill Tag Style) */}
-              <div className="flex items-center gap-2">
+              {/* Availability Sub-Tabs: Weekly Availability | Days Off (Full-Width Pill Tags) */}
+              <div className="grid grid-cols-2 gap-2 w-full">
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("weekly")}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer ${
+                  className={`w-full px-3.5 py-2 rounded-full text-[12px] font-semibold border transition-all cursor-pointer inline-flex items-center justify-center ${
                     availSubTab === "weekly"
                       ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                       : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
@@ -2257,7 +2257,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setAvailSubTab("days-off")}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                  className={`w-full px-3.5 py-2 rounded-full text-[12px] font-semibold border transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                     availSubTab === "days-off"
                       ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                       : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
