@@ -3039,7 +3039,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               >
                 Open My Coaching Studio
               </span>
-              <span className="text-[12px] text-white/70 block mt-1 truncate">
+              <span className="text-[12px] text-white/75 block mt-1 leading-snug">
                 Manage services, schedule, bookings &amp; payouts
               </span>
             </div>
