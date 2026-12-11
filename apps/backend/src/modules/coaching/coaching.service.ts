@@ -1393,6 +1393,11 @@ export class CoachingService {
     if (booking.status !== CoachingBookingStatus.CONFIRMED) {
       throw new BadRequestException('Only confirmed bookings can be marked completed.');
     }
+    if (Date.now() < booking.scheduledStart.getTime()) {
+      throw new BadRequestException(
+        'This lesson cannot be marked completed before its scheduled start time.',
+      );
+    }
 
     return this.prisma.coachingBooking.update({
       where: { id: bookingId },

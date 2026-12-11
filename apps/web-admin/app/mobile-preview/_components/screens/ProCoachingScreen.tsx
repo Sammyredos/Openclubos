@@ -3181,28 +3181,39 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       <p className="text-[12.5px] text-[#0f3d2e]/65">
                         {b.service?.title} · {dt}
                       </p>
-                      {b.status === "CONFIRMED" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmSheet({
-                              tone: "primary",
-                              title: "Mark Lesson Completed?",
-                              description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
-                              summary: `${playerName} · ${dt}`,
-                              confirmLabel: "Confirm Completed",
-                              onConfirm: async () => {
-                                await coachingApi.markBookingCompleted(b.id, token);
-                                showToast?.("Lesson marked completed", "success", "COMPLETED");
-                                await loadProDashboard();
-                              },
-                            });
-                          }}
-                          className="w-full h-9 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold cursor-pointer"
-                        >
-                          Mark Lesson Completed
-                        </button>
-                      )}
+                      {b.status === "CONFIRMED" && (() => {
+                        const hasStarted = Date.now() >= new Date(b.scheduledStart).getTime();
+                        if (!hasStarted) {
+                          return (
+                            <div className="w-full h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[#0f3d2e]/55 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 px-3">
+                              <Lock className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">Unlocks at session time ({dt})</span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmSheet({
+                                tone: "primary",
+                                title: "Mark Lesson Completed?",
+                                description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
+                                summary: `${playerName} · ${dt}`,
+                                confirmLabel: "Confirm Completed",
+                                onConfirm: async () => {
+                                  await coachingApi.markBookingCompleted(b.id, token);
+                                  showToast?.("Lesson marked completed", "success", "COMPLETED");
+                                  await Promise.all([loadProDashboard(), loadProPayouts()]);
+                                },
+                              });
+                            }}
+                            className="w-full h-9 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                          >
+                            Mark Lesson Completed
+                          </button>
+                        );
+                      })()}
                     </div>
                   );
                 })
