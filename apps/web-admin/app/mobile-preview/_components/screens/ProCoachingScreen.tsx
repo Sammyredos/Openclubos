@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -87,14 +88,58 @@ const MONTH_SHORT = [
   "DEC",
 ];
 
+const MONTH_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 function formatMoney(amount: number, currency = "NGN") {
   return `${getCurrencySymbol(currency)}${Math.round(amount).toLocaleString("en-US")}`;
 }
 
-function getNext10Dates() {
-  const list: Array<{ iso: string; weekday: string; dayNum: string; label: string }> = [];
+function formatDurationHuman(raw: number | string): string {
+  const mins = Math.round(Number(raw));
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+  if (mins < 60) {
+    const hrs = +(mins / 60).toFixed(2);
+    return `${mins} min${mins === 1 ? "" : "s"} (${hrs} hr)`;
+  }
+  const h = Math.floor(mins / 60);
+  const rem = mins % 60;
+  if (rem === 0) return `${h} ${h === 1 ? "hour" : "hours"}`;
+  return `${h} ${h === 1 ? "hr" : "hrs"} ${rem} min${rem === 1 ? "" : "s"}`;
+}
+
+function formatDayHoursWindow(startTime: string, endTime: string): string {
+  const [sh, sm] = String(startTime || "08:00").split(":").map(Number);
+  const [eh, em] = String(endTime || "17:00").split(":").map(Number);
+  const diff = (eh * 60 + em) - (sh * 60 + sm);
+  if (!Number.isFinite(diff) || diff <= 0) return "";
+  const hrs = +(diff / 60).toFixed(1);
+  return `${hrs} ${hrs === 1 ? "hr" : "hrs"}`;
+}
+
+function getNext30Dates() {
+  const list: Array<{
+    iso: string;
+    weekday: string;
+    dayNum: string;
+    monthShort: string;
+    monthYearLabel: string;
+    label: string;
+  }> = [];
   const base = new Date();
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 30; i++) {
     const d = new Date(base.getTime() + i * 86400000);
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -103,6 +148,8 @@ function getNext10Dates() {
       iso: `${yyyy}-${mm}-${dd}`,
       weekday: DAY_NAMES[d.getDay()].toUpperCase(),
       dayNum: dd,
+      monthShort: MONTH_SHORT[d.getMonth()],
+      monthYearLabel: `${MONTH_FULL[d.getMonth()]} ${yyyy}`,
       label: `${DAY_NAMES[d.getDay()]}, ${MONTH_SHORT[d.getMonth()]} ${dd}`,
     });
   }
@@ -139,8 +186,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [loadingProfile, setLoadingProfile] = useState(false);
 
   const [selectedService, setSelectedService] = useState<CoachingServiceItem | null>(null);
-  const dateOptions = useMemo(() => getNext10Dates(), []);
+  const dateOptions = useMemo(() => getNext30Dates(), []);
   const [selectedDateIso, setSelectedDateIso] = useState(dateOptions[0]?.iso || "");
+  const [unavailableDates, setUnavailableDates] = useState<Set<string>>(() => new Set());
   const [slots, setSlots] = useState<CoachingSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<CoachingSlot | null>(null);
@@ -182,6 +230,16 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     Array<{ dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }>
   >([]);
   const [savingAvail, setSavingAvail] = useState(false);
+
+  // Blocked Dates / Days Off (Pro Studio)
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [blockStartDate, setBlockStartDate] = useState(() => getNext30Dates()[0]?.iso || "");
+  const [blockEndDate, setBlockEndDate] = useState(() => getNext30Dates()[0]?.iso || "");
+  const [blockFullDay, setBlockFullDay] = useState(true);
+  const [blockStartTime, setBlockStartTime] = useState("09:00");
+  const [blockEndTime, setBlockEndTime] = useState("17:00");
+  const [blockReason, setBlockReason] = useState("");
+  const [savingBlock, setSavingBlock] = useState(false);
 
   const loadClubs = useCallback(async (q?: string, silent = false) => {
     if (!silent) setLoadingClubs(true);
@@ -256,8 +314,29 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     setSelectedService(service);
     setReschedulingBooking(rescheduleTarget || null);
     setSelectedSlot(null);
+    setUnavailableDates(new Set());
     setSelectedDateIso(dateOptions[0]?.iso || "");
     setView("select-time");
+
+    const proId = rescheduleTarget?.proId || proProfile?.id || service.proId;
+    if (proId) {
+      coachingApi
+        .getUnavailableDates(proId, 30)
+        .then((res) => {
+          const disabledSet = new Set(
+            Array.isArray(res?.unavailableDates) ? res.unavailableDates : [],
+          );
+          setUnavailableDates(disabledSet);
+          // Auto-select the first available day in the 30-day window
+          const firstOpen = dateOptions.find((d) => !disabledSet.has(d.iso));
+          if (firstOpen) {
+            setSelectedDateIso(firstOpen.iso);
+          }
+        })
+        .catch(() => {
+          setUnavailableDates(new Set());
+        });
+    }
   };
 
   useEffect(() => {
@@ -450,6 +529,53 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       showToast?.(e?.message || "Failed to request payout", "error", "ERROR");
     } finally {
       setSubmittingPayout(false);
+    }
+  };
+
+  const handleCreateBlockedSlot = async () => {
+    if (!blockStartDate) {
+      showToast?.("Please select a start date", "error", "MISSING DATE");
+      return;
+    }
+    setSavingBlock(true);
+    try {
+      const res = await coachingApi.createBlockedSlot(
+        {
+          startDate: blockStartDate,
+          endDate: blockEndDate || blockStartDate,
+          fullDay: blockFullDay,
+          startTime: blockFullDay ? undefined : blockStartTime,
+          endTime: blockFullDay ? undefined : blockEndTime,
+          reason: blockReason.trim() || undefined,
+        },
+        token,
+      );
+      setShowBlockModal(false);
+      setBlockReason("");
+      if (res?.confirmedOverlapCount > 0) {
+        showToast?.(
+          `Date blocked. Note: you have ${res.confirmedOverlapCount} existing confirmed lesson(s) in this window.`,
+          "info",
+          "DATE BLOCKED",
+        );
+      } else {
+        showToast?.("Unavailable date saved", "success", "BLOCKED");
+      }
+      await loadProDashboard();
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to block date", "error", "ERROR");
+    } finally {
+      setSavingBlock(false);
+    }
+  };
+
+  const handleDeleteBlockedSlot = async (slotId: string) => {
+    try {
+      await coachingApi.deleteBlockedSlot(slotId, token);
+      showToast?.("Date unblocked", "success", "REMOVED");
+      await loadProDashboard();
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to remove blocked date", "error", "ERROR");
     }
   };
 
@@ -787,40 +913,71 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </span>
             </div>
 
-            {/* Date Strip */}
+            {/* 30-Day Date Strip with Dynamic Month Header & Disabled Unavailable Days */}
             <div>
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
-                CHOOSE DATE
-              </span>
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                  CHOOSE DATE
+                </span>
+                <span
+                  className="font-serif text-[13.5px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {dateOptions.find((d) => d.iso === selectedDateIso)?.monthYearLabel ||
+                    dateOptions[0]?.monthYearLabel}
+                </span>
+              </div>
               <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
                 {dateOptions.map((d) => {
-                  const active = selectedDateIso === d.iso;
+                  const isUnavailable = unavailableDates.has(d.iso);
+                  const active = !isUnavailable && selectedDateIso === d.iso;
                   return (
                     <button
                       key={d.iso}
                       type="button"
+                      disabled={isUnavailable}
                       onClick={() => {
+                        if (isUnavailable) return;
                         setSelectedDateIso(d.iso);
                         setSelectedSlot(null);
                       }}
-                      className={`w-[62px] py-3 rounded-2xl border flex flex-col items-center justify-center shrink-0 transition-all cursor-pointer ${
-                        active
-                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-sm"
-                          : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e] hover:bg-white"
+                      className={`w-[64px] py-2.5 rounded-2xl border flex flex-col items-center justify-center shrink-0 transition-all ${
+                        isUnavailable
+                          ? "bg-[#ebe6da]/75 border-transparent text-[#0f3d2e]/30 cursor-not-allowed"
+                          : active
+                            ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-sm cursor-pointer"
+                            : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e] hover:bg-white cursor-pointer"
                       }`}
                     >
                       <span
-                        className={`text-[10px] font-bold tracking-wider ${
-                          active ? "text-[#c9f26b]" : "text-[#0f3d2e]/50"
+                        className={`text-[9.5px] font-bold tracking-wider ${
+                          isUnavailable
+                            ? "text-[#0f3d2e]/30"
+                            : active
+                              ? "text-[#c9f26b]"
+                              : "text-[#0f3d2e]/50"
                         }`}
                       >
                         {d.weekday}
                       </span>
                       <span
-                        className="font-serif text-[19px] font-bold mt-1 leading-none"
+                        className={`font-serif text-[18px] font-bold mt-0.5 leading-none ${
+                          isUnavailable ? "line-through" : ""
+                        }`}
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
                         {d.dayNum}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold tracking-wider mt-1 uppercase ${
+                          isUnavailable
+                            ? "text-[#0f3d2e]/35"
+                            : active
+                              ? "text-white/80"
+                              : "text-[#1f6b4f]/75"
+                        }`}
+                      >
+                        {isUnavailable ? "OFF" : d.monthShort}
                       </span>
                     </button>
                   );
@@ -1793,30 +1950,37 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       {DAY_NAMES[row.dayOfWeek]}
                     </span>
                   </button>
-                  <div className="flex items-center gap-1.5 text-[12px]">
-                    <input
-                      type="time"
-                      value={row.startTime}
-                      disabled={!row.isActive}
-                      onChange={(e) =>
-                        setAvailDraft((prev) =>
-                          prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
-                        )
-                      }
-                      className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                    />
-                    <span>–</span>
-                    <input
-                      type="time"
-                      value={row.endTime}
-                      disabled={!row.isActive}
-                      onChange={(e) =>
-                        setAvailDraft((prev) =>
-                          prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
-                        )
-                      }
-                      className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                    />
+                  <div className="flex flex-col items-end gap-0.5">
+                    <div className="flex items-center gap-1.5 text-[12px]">
+                      <input
+                        type="time"
+                        value={row.startTime}
+                        disabled={!row.isActive}
+                        onChange={(e) =>
+                          setAvailDraft((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
+                          )
+                        }
+                        className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                      />
+                      <span>–</span>
+                      <input
+                        type="time"
+                        value={row.endTime}
+                        disabled={!row.isActive}
+                        onChange={(e) =>
+                          setAvailDraft((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
+                          )
+                        }
+                        className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                      />
+                    </div>
+                    {row.isActive && formatDayHoursWindow(row.startTime, row.endTime) && (
+                      <span className="text-[10px] font-semibold text-[#1f6b4f]">
+                        {formatDayHoursWindow(row.startTime, row.endTime)} open
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1828,6 +1992,75 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               >
                 {savingAvail ? "Saving..." : "Save Weekly Availability"}
               </button>
+
+              {/* Days Off / Unavailable Dates Section */}
+              <div className="pt-4 mt-2 border-t border-[#0f3d2e]/10 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                      DAYS OFF / UNAVAILABLE DATES
+                    </span>
+                    <p className="text-[11.5px] text-[#0f3d2e]/55">
+                      Block specific dates when you&apos;re away or playing tournaments
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = dateOptions[0]?.iso || "";
+                      setBlockStartDate(def);
+                      setBlockEndDate(def);
+                      setBlockFullDay(true);
+                      setBlockReason("");
+                      setShowBlockModal(true);
+                    }}
+                    className="h-8 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Block Date</span>
+                  </button>
+                </div>
+
+                {Array.isArray(proDashboard?.blockedSlots) && proDashboard.blockedSlots.length > 0 ? (
+                  <div className="space-y-2">
+                    {proDashboard.blockedSlots.map((bs: any) => {
+                      const s = new Date(bs.startAt);
+                      const e = new Date(bs.endAt);
+                      const sameDay = s.toISOString().slice(0, 10) === e.toISOString().slice(0, 10);
+                      const rangeLabel = sameDay
+                        ? s.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                        : `${s.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${e.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+                      return (
+                        <div
+                          key={bs.id}
+                          className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-bold text-[#0f3d2e] truncate">
+                              {rangeLabel}
+                            </div>
+                            <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
+                              {bs.reason || "Marked unavailable"}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteBlockedSlot(bs.id)}
+                            className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
+                            aria-label="Remove blocked date"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12px] text-[#0f3d2e]/60">
+                    No blocked dates set. Your recurring weekly schedule applies to all upcoming days.
+                  </div>
+                )}
+              </div>
             </div>
           ) : null}
 
@@ -2164,6 +2397,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       placeholder="60"
                       className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
                     />
+                    {formatDurationHuman(svcDuration) && (
+                      <p className="text-[11px] font-semibold text-[#1f6b4f] mt-1">
+                        ≈ {formatDurationHuman(svcDuration)}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
@@ -2187,6 +2425,136 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
               >
                 {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Block Unavailable Date Bottom Sheet */}
+        {showBlockModal && (
+          <div
+            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            onClick={() => setShowBlockModal(false)}
+          >
+            <div
+              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Block Unavailable Date
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockModal(false)}
+                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={blockStartDate}
+                      onChange={(e) => {
+                        setBlockStartDate(e.target.value);
+                        if (!blockEndDate || e.target.value > blockEndDate) {
+                          setBlockEndDate(e.target.value);
+                        }
+                      }}
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      End Date
+                    </label>
+                    <input
+                      type="date"
+                      min={blockStartDate}
+                      value={blockEndDate}
+                      onChange={(e) => setBlockEndDate(e.target.value)}
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setBlockFullDay((prev) => !prev)}
+                  className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="text-[13px] font-semibold text-[#0f3d2e]">
+                    Unavailable Full Day
+                  </span>
+                  <div
+                    className={`w-9 h-5 rounded-full relative transition-colors ${
+                      blockFullDay ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
+                    }`}
+                  >
+                    <div
+                      className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                        blockFullDay ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {!blockFullDay && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                        From Time
+                      </label>
+                      <input
+                        type="time"
+                        value={blockStartTime}
+                        onChange={(e) => setBlockStartTime(e.target.value)}
+                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                        To Time
+                      </label>
+                      <input
+                        type="time"
+                        value={blockEndTime}
+                        onChange={(e) => setBlockEndTime(e.target.value)}
+                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Reason (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={blockReason}
+                    onChange={(e) => setBlockReason(e.target.value)}
+                    placeholder="e.g. Playing in Tour Event, Out of Town"
+                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingBlock}
+                onClick={handleCreateBlockedSlot}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+              >
+                {savingBlock ? "Saving..." : "Save Unavailable Date"}
               </button>
             </div>
           </div>

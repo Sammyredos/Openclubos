@@ -150,6 +150,11 @@ export const coachingApi = {
   getMyBookings: (token?: string | null) =>
     coachingFetch<CoachingBookingItem[]>(`/coaching/bookings/me`, {}, token),
 
+  getUnavailableDates: (proId: string, days = 30) =>
+    coachingFetch<{ unavailableDates: string[] }>(
+      `/coaching/pros/${proId}/unavailable-dates?days=${days}`,
+    ),
+
   rescheduleBooking: (
     bookingId: string,
     scheduledStart: string,
@@ -207,6 +212,30 @@ export const coachingApi = {
     coachingFetch<any>(
       `/coaching/pro/availability`,
       { method: "PUT", body: JSON.stringify({ slots }) },
+      token,
+    ),
+
+  createBlockedSlot: (
+    payload: {
+      startDate: string;
+      endDate?: string;
+      fullDay?: boolean;
+      startTime?: string;
+      endTime?: string;
+      reason?: string;
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<any>(
+      `/coaching/pro/blocked-slots`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  deleteBlockedSlot: (slotId: string, token?: string | null) =>
+    coachingFetch<any>(
+      `/coaching/pro/blocked-slots/${slotId}`,
+      { method: "DELETE" },
       token,
     ),
 

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -49,6 +50,14 @@ export class CoachingController {
     @Query('date') date: string,
   ) {
     return this.coachingService.getAvailableSlots(proId, serviceId, date);
+  }
+
+  @Get('pros/:proId/unavailable-dates')
+  getUnavailableDates(
+    @Param('proId') proId: string,
+    @Query('days') days?: string,
+  ) {
+    return this.coachingService.getUnavailableDates(proId, days ? Number(days) : 30);
   }
 
   // ── Authenticated Player Bookings ──
@@ -168,6 +177,29 @@ export class CoachingController {
     @Param('bookingId') bookingId: string,
   ) {
     return this.coachingService.markBookingCompleted(req.user.id, bookingId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/blocked-slots')
+  createBlockedSlot(
+    @Req() req: any,
+    @Body()
+    body: {
+      startDate: string;
+      endDate?: string;
+      fullDay?: boolean;
+      startTime?: string;
+      endTime?: string;
+      reason?: string;
+    },
+  ) {
+    return this.coachingService.createBlockedSlot(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('pro/blocked-slots/:slotId')
+  deleteBlockedSlot(@Req() req: any, @Param('slotId') slotId: string) {
+    return this.coachingService.deleteBlockedSlot(req.user.id, slotId);
   }
 
   @UseGuards(JwtAuthGuard)

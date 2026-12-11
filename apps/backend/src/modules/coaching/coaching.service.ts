@@ -1009,7 +1009,7 @@ export class CoachingService {
 
   async getProDashboard(proId: string) {
     const pro = await this.assertVerifiedPro(proId);
-    const [services, availability, bookings, payouts, config] = await Promise.all([
+    const [services, availability, bookings, payouts, blockedSlots, config] = await Promise.all([
       this.prisma.coachingService.findMany({
         where: { proId },
         orderBy: { createdAt: 'desc' },
@@ -1040,6 +1040,13 @@ export class CoachingService {
       this.prisma.proPayoutRequest.findMany({
         where: { proId },
         orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.proBlockedSlot.findMany({
+        where: {
+          proId,
+          endAt: { gte: new Date() },
+        },
+        orderBy: { startAt: 'asc' },
       }),
       this.getPlatformConfig(),
     ]);
@@ -1086,7 +1093,150 @@ export class CoachingService {
         availability.length > 0 ? availability : DEFAULT_WEEKLY_SCHEDULE,
       bookings,
       payouts,
+      blockedSlots,
     };
+  }
+
+  async getUnavailableDates(proId: string, days = 30) {
+    const safeDays = Math.max(7, Math.min(60, Number(days) || 30));
+    const base = new Date();
+    const startWindow = new Date(
+      Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + 1, 0, 0, 0),
+    );
+    const endWindow = new Date(
+      Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + safeDays + 1, 23, 59, 59),
+    );
+
+    const [availRows, blockedSlots] = await Promise.all([
+      this.prisma.proAvailability.findMany({ where: { proId } }),
+      this.prisma.proBlockedSlot.findMany({
+        where: {
+          proId,
+          startAt: { lte: endWindow },
+          endAt: { gte: startWindow },
+        },
+      }),
+    ]);
+
+    const scheduleMap = new Map<number, { startTime: string; endTime: string; isActive: boolean }>();
+    const sourceSchedule = availRows.length > 0 ? availRows : DEFAULT_WEEKLY_SCHEDULE;
+    for (const row of sourceSchedule) {
+      scheduleMap.set(row.dayOfWeek, {
+        startTime: row.startTime,
+        endTime: row.endTime,
+        isActive: row.isActive,
+      });
+    }
+
+    const unavailableDates: string[] = [];
+    for (let i = 1; i <= safeDays; i++) {
+      const d = new Date(base.getTime() + i * 86400000);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const iso = `${yyyy}-${mm}-${dd}`;
+      const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
+      const rule = scheduleMap.get(dow);
+
+      if (!rule || !rule.isActive) {
+        unavailableDates.push(iso);
+        continue;
+      }
+
+      const workStartMin = parseTimeToMinutes(rule.startTime);
+      const workEndMin = parseTimeToMinutes(rule.endTime);
+      const workStart = new Date(`${iso}T00:00:00Z`);
+      workStart.setUTCMinutes(workStartMin);
+      const workEnd = new Date(`${iso}T00:00:00Z`);
+      workEnd.setUTCMinutes(workEndMin);
+
+      const fullyBlocked = blockedSlots.some(
+        (b) => b.startAt <= workStart && b.endAt >= workEnd,
+      );
+      if (fullyBlocked) {
+        unavailableDates.push(iso);
+      }
+    }
+
+    return { unavailableDates };
+  }
+
+  async createBlockedSlot(
+    proId: string,
+    dto: {
+      startDate: string;
+      endDate?: string;
+      fullDay?: boolean;
+      startTime?: string;
+      endTime?: string;
+      reason?: string;
+    },
+  ) {
+    const pro = await this.assertVerifiedPro(proId);
+    const startDateStr = String(dto.startDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDateStr)) {
+      throw new BadRequestException('Valid startDate (YYYY-MM-DD) is required.');
+    }
+    const endDateStr =
+      dto.endDate && /^\d{4}-\d{2}-\d{2}$/.test(dto.endDate.trim())
+        ? dto.endDate.trim()
+        : startDateStr;
+
+    const fullDay = dto.fullDay !== false;
+    let startAt: Date;
+    let endAt: Date;
+
+    if (fullDay) {
+      startAt = new Date(`${startDateStr}T00:00:00.000Z`);
+      endAt = new Date(`${endDateStr}T23:59:59.999Z`);
+    } else {
+      const sMin = parseTimeToMinutes(dto.startTime || '08:00');
+      const eMin = parseTimeToMinutes(dto.endTime || '17:00');
+      if (eMin <= sMin) {
+        throw new BadRequestException('End time must be after start time.');
+      }
+      startAt = new Date(`${startDateStr}T00:00:00.000Z`);
+      startAt.setUTCMinutes(sMin);
+      endAt = new Date(`${endDateStr}T00:00:00.000Z`);
+      endAt.setUTCMinutes(eMin);
+    }
+
+    if (endAt <= startAt) {
+      throw new BadRequestException('End date/time must be after start date/time.');
+    }
+
+    const confirmedOverlap = await this.prisma.coachingBooking.count({
+      where: {
+        proId: pro.id,
+        status: CoachingBookingStatus.CONFIRMED,
+        scheduledStart: { lt: endAt },
+        scheduledEnd: { gt: startAt },
+      },
+    });
+
+    const created = await this.prisma.proBlockedSlot.create({
+      data: {
+        proId: pro.id,
+        startAt,
+        endAt,
+        reason: dto.reason?.trim() || null,
+      },
+    });
+
+    return {
+      ...created,
+      confirmedOverlapCount: confirmedOverlap,
+    };
+  }
+
+  async deleteBlockedSlot(proId: string, slotId: string) {
+    await this.assertVerifiedPro(proId);
+    const existing = await this.prisma.proBlockedSlot.findFirst({
+      where: { id: slotId, proId },
+    });
+    if (!existing) throw new NotFoundException('Blocked date not found.');
+    await this.prisma.proBlockedSlot.delete({ where: { id: slotId } });
+    return { deleted: true, id: slotId };
   }
 
   async createService(
