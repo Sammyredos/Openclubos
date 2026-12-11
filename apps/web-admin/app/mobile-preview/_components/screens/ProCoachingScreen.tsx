@@ -3172,7 +3172,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
   // ── SCREEN 1: BOOK A PRO — SELECT GOLF CLUB (DEFAULT) ──
   return (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full min-h-0 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pb-8">
       <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
         <button
           type="button"
@@ -3385,6 +3386,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </div>
           )}
         </div>
+      </div>
       </div>
       {typeof renderBottomNav === "function" && renderBottomNav("pro-coaching")}
     </div>
