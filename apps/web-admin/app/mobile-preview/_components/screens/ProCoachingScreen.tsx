@@ -72,8 +72,12 @@ function normalizeServiceCategory(raw?: string | null): string {
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-// Module-level stale-while-revalidate cache for instant re-entry into Book a Pro
+// Module-level stale-while-revalidate caches for instant re-entry across Book a Pro
 let cachedCoachingClubs: CoachingClubItem[] | null = null;
+const cachedClubProsByKey = new Map<string, CoachingProSummary[]>();
+const cachedProProfileById = new Map<string, any>();
+const cachedUnavailableDatesByProId = new Map<string, string[]>();
+let cachedProDashboard: any | null = null;
 const MONTH_SHORT = [
   "JAN",
   "FEB",
@@ -239,6 +243,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [availSubTab, setAvailSubTab] = useState<"weekly" | "days-off">("weekly");
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [blockMode, setBlockMode] = useState<"single" | "multiple">("single");
+  const [blockPickingField, setBlockPickingField] = useState<"start" | "end">("start");
   const [blockCalMonth, setBlockCalMonth] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -281,86 +286,144 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     return () => clearTimeout(t);
   }, [targetScreen, clubSearch, loadClubs]);
 
-  const openClubPros = async (club: CoachingClubItem) => {
+  const openClubPros = (club: CoachingClubItem) => {
+    const cacheKey = `${club.id}::All`;
+    const cached = cachedClubProsByKey.get(cacheKey);
     setSelectedClub(club);
     setSpecialtyFilter("All");
-    setView("club-pros");
-    setLoadingPros(true);
-    try {
-      const res = await coachingApi.listClubPros(club.id);
-      setClubPros(Array.isArray(res?.pros) ? res.pros : []);
-    } catch {
-      setClubPros([]);
-    } finally {
+    if (cached) {
+      setClubPros(cached);
       setLoadingPros(false);
+    } else {
+      setClubPros([]);
+      setLoadingPros(true);
     }
+    setView("club-pros");
   };
 
   useEffect(() => {
     if (view !== "club-pros" || !selectedClub) return;
-    setLoadingPros(true);
+    let cancelled = false;
+    const cacheKey = `${selectedClub.id}::${specialtyFilter}`;
+    const cached = cachedClubProsByKey.get(cacheKey);
+    if (cached) {
+      setClubPros(cached);
+      setLoadingPros(false);
+    } else {
+      setLoadingPros(true);
+    }
     coachingApi
       .listClubPros(selectedClub.id, specialtyFilter)
-      .then((res) => setClubPros(Array.isArray(res?.pros) ? res.pros : []))
-      .catch(() => setClubPros([]))
-      .finally(() => setLoadingPros(false));
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.pros) ? res.pros : [];
+        cachedClubProsByKey.set(cacheKey, list);
+        setClubPros(list);
+      })
+      .catch(() => {
+        if (!cancelled && !cached) setClubPros([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPros(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [view, selectedClub, specialtyFilter]);
 
   const openProProfile = async (proId: string) => {
+    const cached = cachedProProfileById.get(proId);
     setView("pro-profile");
-    setLoadingProfile(true);
+    if (cached) {
+      setProProfile(cached);
+      setLoadingProfile(false);
+    } else {
+      setLoadingProfile(true);
+    }
     try {
       const data = await coachingApi.getProProfile(proId);
+      cachedProProfileById.set(proId, data);
       setProProfile(data);
     } catch (e: any) {
-      showToast?.(e?.message || "Could not load Pro profile", "error", "ERROR");
-      setView("club-pros");
+      if (!cached) {
+        showToast?.(e?.message || "Could not load Pro profile", "error", "ERROR");
+        setView("club-pros");
+      }
     } finally {
       setLoadingProfile(false);
     }
   };
 
   const openSelectTime = (service: CoachingServiceItem, rescheduleTarget?: CoachingBookingItem) => {
+    const proId = rescheduleTarget?.proId || proProfile?.id || service.proId;
+    const cachedUnavailable = proId ? cachedUnavailableDatesByProId.get(proId) : undefined;
     setSelectedService(service);
     setReschedulingBooking(rescheduleTarget || null);
     setSelectedSlot(null);
-    setUnavailableDates(new Set());
-    setSelectedDateIso(dateOptions[0]?.iso || "");
-    setVisibleMonthLabel(dateOptions[0]?.monthYearLabel || "");
+    setSlots([]);
+    setLoadingSlots(true);
+
+    if (cachedUnavailable) {
+      const disabledSet = new Set(cachedUnavailable);
+      setUnavailableDates(disabledSet);
+      const firstOpen = dateOptions.find((d) => !disabledSet.has(d.iso)) || dateOptions[0];
+      setSelectedDateIso(firstOpen?.iso || "");
+      setVisibleMonthLabel(firstOpen?.monthYearLabel || "");
+    } else {
+      setUnavailableDates(new Set());
+      // Hold off slot fetch until unavailableDates resolves so we only fetch slots ONCE
+      setSelectedDateIso("");
+      setVisibleMonthLabel(dateOptions[0]?.monthYearLabel || "");
+    }
     setView("select-time");
 
-    const proId = rescheduleTarget?.proId || proProfile?.id || service.proId;
     if (proId) {
       coachingApi
         .getUnavailableDates(proId, 30)
         .then((res) => {
-          const disabledSet = new Set(
-            Array.isArray(res?.unavailableDates) ? res.unavailableDates : [],
-          );
+          const list = Array.isArray(res?.unavailableDates) ? res.unavailableDates : [];
+          cachedUnavailableDatesByProId.set(proId, list);
+          const disabledSet = new Set(list);
           setUnavailableDates(disabledSet);
-          // Auto-select the first available day in the 30-day window
-          const firstOpen = dateOptions.find((d) => !disabledSet.has(d.iso));
-          if (firstOpen) {
-            setSelectedDateIso(firstOpen.iso);
-            setVisibleMonthLabel(firstOpen.monthYearLabel);
+          if (!cachedUnavailable) {
+            const firstOpen = dateOptions.find((d) => !disabledSet.has(d.iso)) || dateOptions[0];
+            if (firstOpen) {
+              setSelectedDateIso(firstOpen.iso);
+              setVisibleMonthLabel(firstOpen.monthYearLabel);
+            }
           }
         })
         .catch(() => {
           setUnavailableDates(new Set());
+          if (!cachedUnavailable) {
+            setSelectedDateIso(dateOptions[0]?.iso || "");
+          }
         });
+    } else {
+      setSelectedDateIso(dateOptions[0]?.iso || "");
     }
   };
 
   useEffect(() => {
     if (view !== "select-time" || !selectedService || !selectedDateIso) return;
+    let cancelled = false;
     const proId = reschedulingBooking?.proId || proProfile?.id || selectedService.proId;
     if (!proId) return;
     setLoadingSlots(true);
     coachingApi
       .getAvailableSlots(proId, selectedService.id, selectedDateIso)
-      .then((res) => setSlots(Array.isArray(res?.slots) ? res.slots : []))
-      .catch(() => setSlots([]))
-      .finally(() => setLoadingSlots(false));
+      .then((res) => {
+        if (!cancelled) setSlots(Array.isArray(res?.slots) ? res.slots : []);
+      })
+      .catch(() => {
+        if (!cancelled) setSlots([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [view, selectedService, selectedDateIso, proProfile?.id, reschedulingBooking?.proId]);
 
   const loadMyLessons = useCallback(async () => {
@@ -384,23 +447,33 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     void loadMyLessons();
   };
 
-  const loadProDashboard = useCallback(async () => {
+  const loadProDashboard = useCallback(async (silent = false) => {
     if (!isVerifiedPro) return;
-    setLoadingProDash(true);
+    if (!silent) setLoadingProDash(true);
     try {
       const d = await coachingApi.getProDashboard(token);
+      cachedProDashboard = d;
       setProDashboard(d);
       setAvailDraft(Array.isArray(d?.availability) ? d.availability : []);
     } catch (e: any) {
-      showToast?.(e?.message || "Failed to load coaching studio", "error", "ERROR");
+      if (!silent) {
+        showToast?.(e?.message || "Failed to load coaching studio", "error", "ERROR");
+      }
     } finally {
-      setLoadingProDash(false);
+      if (!silent) setLoadingProDash(false);
     }
   }, [isVerifiedPro, token, showToast]);
 
   const openProStudio = () => {
     setView("my-coaching");
-    void loadProDashboard();
+    if (cachedProDashboard) {
+      setProDashboard(cachedProDashboard);
+      setAvailDraft(Array.isArray(cachedProDashboard?.availability) ? cachedProDashboard.availability : []);
+      setLoadingProDash(false);
+      void loadProDashboard(true);
+    } else {
+      void loadProDashboard(false);
+    }
   };
 
   const handleConfirmAndPay = async () => {
@@ -564,6 +637,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       );
       setShowBlockModal(false);
       setBlockReason("");
+      cachedUnavailableDatesByProId.clear();
       if (res?.confirmedOverlapCount > 0) {
         showToast?.(
           `Date blocked. Note: you have ${res.confirmedOverlapCount} existing confirmed lesson(s) in this window.`,
@@ -584,6 +658,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const handleDeleteBlockedSlot = async (slotId: string) => {
     try {
       await coachingApi.deleteBlockedSlot(slotId, token);
+      cachedUnavailableDatesByProId.clear();
       showToast?.("Date unblocked", "success", "REMOVED");
       await loadProDashboard();
     } catch (e: any) {
@@ -595,6 +670,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     setSavingAvail(true);
     try {
       await coachingApi.upsertAvailability(availDraft, token);
+      cachedUnavailableDatesByProId.clear();
       showToast?.("Weekly availability saved", "success", "UPDATED");
       await loadProDashboard();
     } catch (e: any) {
@@ -2548,17 +2624,38 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                 setBlockEndDate(iso);
                 return;
               }
-              // Multiple Days range picker
-              if (!blockStartDate || (blockStartDate && blockEndDate && blockStartDate !== blockEndDate)) {
+              // Clean 2-step Start Date -> End Date picker for Multiple Days
+              if (blockPickingField === "start") {
                 setBlockStartDate(iso);
-                setBlockEndDate(iso);
-              } else if (iso < blockStartDate) {
-                setBlockEndDate(blockStartDate);
+                if (blockEndDate && blockEndDate < iso) {
+                  setBlockEndDate("");
+                }
+                setBlockPickingField("end");
+                return;
+              }
+              // Picking End Date
+              if (blockStartDate && iso < blockStartDate) {
                 setBlockStartDate(iso);
+                setBlockEndDate("");
+                setBlockPickingField("end");
               } else {
                 setBlockEndDate(iso);
               }
             };
+
+            const selectedDaysCount = (() => {
+              if (!blockStartDate || !blockEndDate) return 0;
+              const s = new Date(`${blockStartDate}T00:00:00Z`).getTime();
+              const e = new Date(`${blockEndDate}T00:00:00Z`).getTime();
+              if (Number.isNaN(s) || Number.isNaN(e) || e < s) return 0;
+              return Math.round((e - s) / 86400000) + 1;
+            })();
+
+            const isSaveDisabled =
+              savingBlock ||
+              (blockMode === "single"
+                ? !blockStartDate
+                : !blockStartDate || !blockEndDate || blockEndDate < blockStartDate);
 
             return (
               <div
@@ -2578,16 +2675,16 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       >
                         Block Unavailable Date
                       </h3>
-                      <p className="text-[11.5px] text-[#0f3d2e]/60 mt-0.5">
+                      <p className="text-[11.5px] text-[#0f3d2e]/65 mt-0.5">
                         {blockMode === "single"
                           ? blockStartDate
                             ? `Selected: ${formatIsoLabel(blockStartDate)}`
                             : "Tap a day on the calendar"
-                          : blockStartDate && blockEndDate && blockStartDate !== blockEndDate
-                            ? `Range: ${formatIsoLabel(blockStartDate)} – ${formatIsoLabel(blockEndDate)}`
+                          : blockStartDate && blockEndDate
+                            ? `${formatIsoLabel(blockStartDate)} – ${formatIsoLabel(blockEndDate)} (${selectedDaysCount} ${selectedDaysCount === 1 ? "day" : "days"})`
                             : blockStartDate
-                              ? `Start: ${formatIsoLabel(blockStartDate)} · Tap end date`
-                              : "Tap start and end dates"}
+                              ? `Start: ${formatIsoLabel(blockStartDate)} · Tap an end date`
+                              : "Tap a start date, then an end date"}
                       </p>
                     </div>
                     <button
@@ -2605,7 +2702,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       type="button"
                       onClick={() => {
                         setBlockMode("single");
-                        if (blockStartDate) setBlockEndDate(blockStartDate);
+                        const def = blockStartDate || dateOptions[0]?.iso || "";
+                        setBlockStartDate(def);
+                        setBlockEndDate(def);
                       }}
                       className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
                         blockMode === "single"
@@ -2617,7 +2716,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBlockMode("multiple")}
+                      onClick={() => {
+                        setBlockMode("multiple");
+                        // Clear pre-filled single date so Pro starts fresh picking Start Date -> End Date
+                        setBlockStartDate("");
+                        setBlockEndDate("");
+                        setBlockPickingField("start");
+                      }}
                       className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
                         blockMode === "multiple"
                           ? "bg-[#0f3d2e] text-white shadow-xs"
@@ -2627,6 +2732,52 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       Multiple Days
                     </button>
                   </div>
+
+                  {/* Tappable Start Date & End Date Boxes (Multiple Days Mode) */}
+                  {blockMode === "multiple" && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setBlockPickingField("start")}
+                        className={`rounded-2xl p-3 text-left transition-all cursor-pointer border-2 ${
+                          blockPickingField === "start"
+                            ? "bg-white border-[#0f3d2e] shadow-2xs"
+                            : "bg-[#fffdf7] border-[#0f3d2e]/10"
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] block">
+                          Start Date
+                        </span>
+                        <span
+                          className={`text-[13px] font-semibold block mt-0.5 truncate ${
+                            blockStartDate ? "text-[#0f3d2e]" : "text-[#0f3d2e]/40"
+                          }`}
+                        >
+                          {blockStartDate ? formatIsoLabel(blockStartDate) : "Tap a start date"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlockPickingField("end")}
+                        className={`rounded-2xl p-3 text-left transition-all cursor-pointer border-2 ${
+                          blockPickingField === "end"
+                            ? "bg-white border-[#0f3d2e] shadow-2xs"
+                            : "bg-[#fffdf7] border-[#0f3d2e]/10"
+                        }`}
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] block">
+                          End Date
+                        </span>
+                        <span
+                          className={`text-[13px] font-semibold block mt-0.5 truncate ${
+                            blockEndDate ? "text-[#0f3d2e]" : "text-[#0f3d2e]/40"
+                          }`}
+                        >
+                          {blockEndDate ? formatIsoLabel(blockEndDate) : "Tap an end date"}
+                        </span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Conventional Calendar (Matches Register DOB Calendar) */}
                   <div className="rounded-2xl bg-white border border-[#0f3d2e]/12 p-3.5 shadow-2xs">
@@ -2805,11 +2956,15 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
 
                   <button
                     type="button"
-                    disabled={savingBlock}
+                    disabled={isSaveDisabled}
                     onClick={handleCreateBlockedSlot}
-                    className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+                    className="w-full h-12 rounded-full bg-[#0f3d2e] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold cursor-pointer transition-opacity"
                   >
-                    {savingBlock ? "Saving..." : "Save Unavailable Date"}
+                    {savingBlock
+                      ? "Saving..."
+                      : blockMode === "multiple" && selectedDaysCount > 0
+                        ? `Save ${selectedDaysCount} Unavailable ${selectedDaysCount === 1 ? "Day" : "Days"}`
+                        : "Save Unavailable Date"}
                   </button>
                 </div>
               </div>

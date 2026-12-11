@@ -208,7 +208,6 @@ export class CoachingService {
         this.prisma.course.findMany({
           select: {
             name: true,
-            coverImage: true,
           },
         }),
         this.prisma.user.findMany({

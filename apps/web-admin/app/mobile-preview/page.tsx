@@ -2475,6 +2475,11 @@ export default function MobilePreviewPage() {
     }
   }, [authenticatedPlayer, activeChatFriend, activeScreen]);
 
+  const handleIncomingChatMessageRef = useRef(handleIncomingChatMessage);
+  useEffect(() => {
+    handleIncomingChatMessageRef.current = handleIncomingChatMessage;
+  }, [handleIncomingChatMessage]);
+
   // --- Real-Time Socket Connection for Friend Activity & Notifications ---
   useEffect(() => {
     const token =
@@ -2898,11 +2903,11 @@ export default function MobilePreviewPage() {
 
     // 9. Live Direct Messages dropping in in real-time
     socket.on("chat:message_received", (payload: any) => {
-      if (payload) handleIncomingChatMessage(payload);
+      if (payload) handleIncomingChatMessageRef.current(payload);
     });
 
     socket.on("chat:message", (payload: any) => {
-      if (payload) handleIncomingChatMessage(payload);
+      if (payload) handleIncomingChatMessageRef.current(payload);
     });
 
     // 10. Live User Presence Events
@@ -2944,7 +2949,7 @@ export default function MobilePreviewPage() {
     // Multi-window / multi-tab live sync via BroadcastChannel
     const unsubscribeAdmin = subscribeAdminEvents((evt) => {
       if (evt.type === "chat:message_received" || evt.type === "CHAT_MESSAGE_RECEIVED") {
-        handleIncomingChatMessage(evt.payload);
+        handleIncomingChatMessageRef.current(evt.payload);
       } else if (evt.type === "friend:removed" || evt.type === "FRIEND:REMOVED") {
         handleLiveFriendRemoved(evt.payload);
       } else if (evt.type === "friend:connected" || evt.type === "FRIEND:CONNECTED") {
@@ -3049,7 +3054,7 @@ export default function MobilePreviewPage() {
       socket.emit("unsubscribe:user", { userId });
       socket.disconnect();
     };
-  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, authenticatedPlayer?.name, handleIncomingChatMessage]);
+  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, authenticatedPlayer?.name]);
 
   // --- REAL QR CODE SCANNER (CAMERA / WEBCAM AUTO-DETECTION & BARCODE DETECTION) ---
   const stopQrCamera = useCallback(() => {
@@ -5245,7 +5250,7 @@ export default function MobilePreviewPage() {
     }
     loadNotifications();
     return () => { isMounted = false; };
-  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey, activeScreen]);
+  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey, activeScreen === "notifications"]);
 
   // Synchronize active round with live database tournament
   useEffect(() => {
