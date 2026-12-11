@@ -139,6 +139,12 @@ function computeTournamentDays(tournament: any, scores: RawLeaderboardScore[]): 
   return Math.min(4, Math.max(1, maxScoreDay));
 }
 
+// Module-level stale-while-revalidate cache so revisiting a Leaderboard renders immediately
+const cachedLeaderboardByTournamentId = new Map<
+  string,
+  { registrations: any[]; scores: any[]; updatedAt: Date }
+>();
+
 export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const {
     activeTournament,
@@ -178,8 +184,15 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           if (data) {
-            setRawRegistrations(Array.isArray(data.registrations) ? data.registrations : []);
-            setRawScores(Array.isArray(data.scores) ? data.scores : []);
+            const regs = Array.isArray(data.registrations) ? data.registrations : [];
+            const scs = Array.isArray(data.scores) ? data.scores : [];
+            cachedLeaderboardByTournamentId.set(tournamentId, {
+              registrations: regs,
+              scores: scs,
+              updatedAt: new Date(),
+            });
+            setRawRegistrations(regs);
+            setRawScores(scs);
             setLastUpdatedAt(new Date());
           }
         }
@@ -196,10 +209,19 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     setSelectedTab("total");
     setExpandedPlayerId(null);
     setExpandedRoundByPlayer({});
-    setHasLoadedFromApi(false);
-    setRawRegistrations([]);
-    setRawScores([]);
-    void fetchFullLeaderboard(false);
+    const cached = cachedLeaderboardByTournamentId.get(tournamentId);
+    if (cached) {
+      setRawRegistrations(cached.registrations);
+      setRawScores(cached.scores);
+      setLastUpdatedAt(cached.updatedAt);
+      setHasLoadedFromApi(true);
+      void fetchFullLeaderboard(true);
+    } else {
+      setHasLoadedFromApi(false);
+      setRawRegistrations([]);
+      setRawScores([]);
+      void fetchFullLeaderboard(false);
+    }
   }, [targetScreen, tournamentId, fetchFullLeaderboard]);
 
   // Real-time Socket.IO room push (zero polling) — refreshes immediately on score/leaderboard/grouping events

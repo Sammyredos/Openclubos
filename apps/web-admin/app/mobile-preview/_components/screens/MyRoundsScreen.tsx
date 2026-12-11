@@ -61,6 +61,9 @@ function formatTeeTimeLabel(raw?: string | null): string | null {
   });
 }
 
+// Module-level stale-while-revalidate cache so My Rounds tee-time renders immediately on revisit
+const cachedMyRoundsGroupings = new Map<string, any>();
+
 export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
@@ -107,19 +110,23 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   // Hydrate real flight/tee-time assignment from PostgreSQL (re-runs on WebSocket groupings:updated push or tab return — zero polling)
   useEffect(() => {
     if (targetScreen !== "my-rounds" || !nextTournamentId) {
-      setFeaturedGroupings(null);
       return;
+    }
+    const cached = cachedMyRoundsGroupings.get(nextTournamentId);
+    if (cached) {
+      setFeaturedGroupings(cached);
     }
     let cancelled = false;
     const loadGroupings = () => {
       getGroupings(nextTournamentId, 1)
         .then((data) => {
           if (!cancelled && data && Array.isArray(data.groups)) {
+            cachedMyRoundsGroupings.set(nextTournamentId, data);
             setFeaturedGroupings(data);
           }
         })
         .catch(() => {
-          if (!cancelled) setFeaturedGroupings(null);
+          if (!cancelled && !cached) setFeaturedGroupings(null);
         });
     };
     loadGroupings();

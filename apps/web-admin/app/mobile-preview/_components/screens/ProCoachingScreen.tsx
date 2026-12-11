@@ -3012,15 +3012,23 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             onClick={openProStudio}
-            className="w-full rounded-2xl bg-[#0f3d2e] text-white px-4 py-3 flex items-center justify-between cursor-pointer shadow-sm"
+            className="w-full min-h-[92px] rounded-[24px] bg-[#0f3d2e] hover:bg-[#164e3b] text-white px-5 py-5 flex items-center justify-between gap-3 cursor-pointer shadow-md shadow-[#0f3d2e]/15 transition-all active:scale-[0.99]"
           >
-            <div className="text-left">
-              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] block">
+            <div className="text-left min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] block">
                 VERIFIED CLUB PRO
               </span>
-              <span className="text-[13.5px] font-semibold">Open My Coaching Studio</span>
+              <span
+                className="font-serif text-[17.5px] font-bold text-white block mt-1 leading-tight"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Open My Coaching Studio
+              </span>
+              <span className="text-[12px] text-white/70 block mt-1 truncate">
+                Manage services, schedule, bookings &amp; payouts
+              </span>
             </div>
-            <span className="px-3 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold">
+            <span className="px-3.5 py-2 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-bold shrink-0">
               Manage →
             </span>
           </button>
