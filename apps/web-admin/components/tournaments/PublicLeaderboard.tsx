@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { getPublicLeaderboardData } from "@/lib/api/scores";
+import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
 import { Trophy, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,8 +35,8 @@ export default function PublicLeaderboard({ tournamentId, tournamentStartDate }:
     return todayStr >= startStr;
   }, [tournamentStartDate]);
 
-  useEffect(() => {
-    async function loadLeaderboard() {
+  const loadLeaderboard = useCallback(
+    async (silent = false) => {
       try {
         const { registrations, scores } = await getPublicLeaderboardData(tournamentId);
 
@@ -121,11 +122,26 @@ export default function PublicLeaderboard({ tournamentId, tournamentStartDate }:
       } catch (err) {
         console.error("Failed to load leaderboard data:", err);
       } finally {
-        setIsLoading(false);
+        if (!silent) setIsLoading(false);
       }
+    },
+    [tournamentId, leaderboardSortBy],
+  );
+
+  useEffect(() => {
+    if (tournamentId) {
+      void loadLeaderboard(false);
     }
-    loadLeaderboard();
-  }, [tournamentId]);
+  }, [tournamentId, loadLeaderboard]);
+
+  // Real-time Socket.IO push (zero polling) — instantly refreshes public leaderboard when scores change
+  useTournamentLiveSocket({
+    tournamentId,
+    enabled: Boolean(tournamentId),
+    onUpdate: () => {
+      void loadLeaderboard(true);
+    },
+  });
 
   const filteredData = useMemo(() => {
     if (!debouncedSearch) return data;

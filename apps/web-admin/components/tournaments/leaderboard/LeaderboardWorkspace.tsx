@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense, useMemo, useRef } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
 import { PenalizeActionDropdown } from "@/components/penalize-action-dropdown";
 import NextLink from "next/link";
 import { useRouter, useParams, useSearchParams, usePathname } from "next/navigation";
@@ -951,6 +952,15 @@ function LeaderboardWorkspaceInner({ role }: { role: LeaderboardRole }) {
       console.error("Failed to reload tournament details:", e);
     }
   }
+
+  // Real-time Socket.IO push (zero polling) — instantly refreshes leaderboard when scores/groupings change
+  useTournamentLiveSocket({
+    tournamentId,
+    enabled: Boolean(tournamentId && selectedTournament),
+    onUpdate: () => {
+      void loadLeaderboardData();
+    },
+  });
 
   // Load tournament info & concurrent details on mount
   useEffect(() => {

@@ -18,6 +18,7 @@ import { formatHandicap, formatTitleCase } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
+import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
 
 interface RawLeaderboardScore {
   strokes: number;
@@ -200,6 +201,15 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     setRawScores([]);
     void fetchFullLeaderboard(false);
   }, [targetScreen, tournamentId, fetchFullLeaderboard]);
+
+  // Real-time Socket.IO room push (zero polling) — refreshes immediately on score/leaderboard/grouping events
+  useTournamentLiveSocket({
+    tournamentId,
+    enabled: targetScreen === "leaderboard" && Boolean(tournamentId),
+    onUpdate: () => {
+      void fetchFullLeaderboard(true);
+    },
+  });
 
   const totalDays = useMemo(
     () => computeTournamentDays(activeTournament, rawScores),
