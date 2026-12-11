@@ -23,9 +23,13 @@ model User {
   phone        String?
   status         MemberStatus         @default(ACTIVE)
   handicap       Float                @default(0.0)
-  classification PlayerClassification @default(AMATEUR)
-  isPro          Boolean              @default(false)
-  proTourId      String?
+  classification     PlayerClassification @default(AMATEUR)
+  isPro              Boolean              @default(false)
+  isVerifiedPro      Boolean              @default(false)
+  proTourId          String?
+  proBio             String?
+  proSpecialties     String[]             @default([])
+  proExperienceYears Int?
   dob            String?
   gender       Gender?
   country      String?
@@ -70,6 +74,11 @@ model User {
   receivedReports      UserReport[]        @relation("ReceivedReports")
   sentDirectMessages     DirectMessage[]   @relation("SentDirectMessages")
   receivedDirectMessages DirectMessage[]   @relation("ReceivedDirectMessages")
+  coachingServices       CoachingService[]
+  proAvailability        ProAvailability[]
+  proBlockedSlots        ProBlockedSlot[]
+  proBookings            CoachingBooking[] @relation("ProBookings")
+  playerBookings         CoachingBooking[] @relation("PlayerBookings")
 
   @@index([clubId])
   @@index([role])
@@ -152,8 +161,11 @@ model Club {
   subscriptions Subscription[]
   reports      Report[]
   wallet       ClubWallet?
-  withdrawals  WithdrawalRequest[]
-  bankAccounts ClubBankAccount[]
+  withdrawals      WithdrawalRequest[]
+  bankAccounts     ClubBankAccount[]
+  coachingServices CoachingService[]
+  proAvailability  ProAvailability[]
+  coachingBookings CoachingBooking[]
 
   @@index([createdAt])
   @@index([deletedAt])
@@ -830,4 +842,122 @@ model DirectMessage {
   @@index([createdAt])
   @@index([senderId, receiverId])
   @@index([senderId, receiverId, createdAt])
+}
+
+// ── Pro Coaching & Booking System ──
+
+enum CoachingBookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum CoachingPaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+model CoachingPlatformConfig {
+  id                    String   @id @default("default")
+  platformFeePercent    Float    @default(10.0)
+  rescheduleCutoffHours Int      @default(24)
+  maxReschedules        Int      @default(2)
+  updatedAt             DateTime @updatedAt
+}
+
+model CoachingService {
+  id              String            @id @default(uuid(7))
+  proId           String
+  clubId          String
+  title           String
+  description     String?
+  category        String            @default("SWING")
+  durationMinutes Int               @default(60)
+  price           Float
+  currency        String            @default("NGN")
+  isActive        Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  pro             User              @relation(fields: [proId], references: [id], onDelete: Cascade)
+  club            Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookings        CoachingBooking[]
+
+  @@index([proId])
+  @@index([clubId])
+  @@index([isActive])
+}
+
+model ProAvailability {
+  id        String   @id @default(uuid(7))
+  proId     String
+  clubId    String
+  dayOfWeek Int      // 0 = Sunday .. 6 = Saturday
+  startTime String   // "08:00"
+  endTime   String   // "17:00"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pro       User     @relation(fields: [proId], references: [id], onDelete: Cascade)
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@unique([proId, dayOfWeek])
+  @@index([proId])
+  @@index([clubId])
+}
+
+model ProBlockedSlot {
+  id        String   @id @default(uuid(7))
+  proId     String
+  startAt   DateTime
+  endAt     DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  pro       User     @relation(fields: [proId], references: [id], onDelete: Cascade)
+
+  @@index([proId, startAt])
+}
+
+model CoachingBooking {
+  id                     String                @id @default(uuid(7))
+  bookingCode            String                @unique
+  serviceId              String
+  proId                  String
+  playerId               String
+  clubId                 String
+  scheduledStart         DateTime
+  scheduledEnd           DateTime
+  durationMinutes        Int
+  grossAmount            Float
+  platformFeePercent     Float                 @default(10.0)
+  platformFeeAmount      Float                 @default(0.0)
+  totalPaidAmount        Float
+  proNetAmount           Float
+  currency               String                @default("NGN")
+  paymentStatus          CoachingPaymentStatus @default(PENDING)
+  paymentReference       String?               @unique
+  paidAt                 DateTime?
+  status                 CoachingBookingStatus @default(PENDING_PAYMENT)
+  rescheduleCount        Int                   @default(0)
+  originalScheduledStart DateTime?
+  cancelledBy            String?
+  cancelReason           String?
+  notes                  String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  service                CoachingService       @relation(fields: [serviceId], references: [id])
+  pro                    User                  @relation("ProBookings", fields: [proId], references: [id])
+  player                 User                  @relation("PlayerBookings", fields: [playerId], references: [id])
+  club                   Club                  @relation(fields: [clubId], references: [id])
+
+  @@index([proId, scheduledStart])
+  @@index([playerId, scheduledStart])
+  @@index([clubId, status])
+  @@index([status, paymentStatus])
 }

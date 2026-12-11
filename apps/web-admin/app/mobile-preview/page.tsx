@@ -158,6 +158,7 @@ import { ScoringScreen } from "./_components/ScoringScreen";
 import { AttestationScreen } from "./_components/screens/AttestationScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
 import { MyRoundsScreen } from "./_components/screens/MyRoundsScreen";
+import { ProCoachingScreen } from "./_components/screens/ProCoachingScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
 import { TournamentFilterScreen } from "./_components/screens/TournamentFilterScreen";
 import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
@@ -1477,12 +1478,14 @@ export default function MobilePreviewPage() {
           role: me.role || "PLAYER",
           dob: me.dob || undefined,
           club: clubName,
+          clubId: me.clubId || me.club?.id || undefined,
           city: me.city || "",
           state: me.state || "",
           avatar: initials,
           profilePhoto: me.profilePhoto || undefined,
           status: me.status || "ACTIVE",
           isPro: Boolean(me.isPro),
+          isVerifiedPro: Boolean(me.isVerifiedPro),
           classification: me.classification || undefined,
         });
       })
@@ -7701,11 +7704,13 @@ export default function MobilePreviewPage() {
         club: (user.club?.name && !user.club.name.toLowerCase().includes("openclub") && !user.club.name.toLowerCase().includes("open club"))
           ? user.club.name
           : (user.homeClub || regHomeClub.trim() || user.club?.name || "Ikoyi Golf Club"),
+        clubId: user.clubId || user.club?.id || undefined,
         city: user.city || "",
         state: user.state || "",
         avatar: user.profilePhoto || user.avatarUrl || user.avatar || initials,
         status: "Tour Card • Active",
         isPro: Boolean(user.isPro || user.classification === "PROFESSIONAL"),
+        isVerifiedPro: Boolean(user.isVerifiedPro),
         classification: user.classification,
       });
 
@@ -8354,6 +8359,7 @@ export default function MobilePreviewPage() {
       case "hub":
         return renderHubSkeleton();
       case "my-rounds":
+      case "pro-coaching":
         return renderMyRoundsSkeleton();
       case "tournaments":
         return renderTournamentsSkeleton();
@@ -9170,6 +9176,7 @@ export default function MobilePreviewPage() {
       currentHandicap,
       isTablet,
       allAvailableHostClubs,
+      getInMemoryMobileToken,
     };
 
     // Global Skeleton Mode: render target screen's consistent skeleton loader
@@ -9250,6 +9257,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "attestation" && <AttestationScreen ctx={screenCtx} />}
         {targetScreen === "hub" && <HubScreen ctx={screenCtx} />}
         {targetScreen === "my-rounds" && <MyRoundsScreen ctx={screenCtx} />}
+        {targetScreen === "pro-coaching" && <ProCoachingScreen ctx={screenCtx} />}
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}
@@ -12086,6 +12094,7 @@ export default function MobilePreviewPage() {
                 { id: "attestation", label: "Attestation", icon: UserCheck },
                 { id: "hub", label: "Home", icon: Home },
                 { id: "my-rounds", label: "My Rounds", icon: CalendarCheck },
+                { id: "pro-coaching", label: "Book a Pro", icon: GraduationCap },
                 { id: "tournaments", label: "Tournaments", icon: Trophy },
                 { id: "tournament-filter", label: "Tournament Filter", icon: SlidersHorizontal },
                 { id: "tournament-details", label: "Tournament Details", icon: Trophy },

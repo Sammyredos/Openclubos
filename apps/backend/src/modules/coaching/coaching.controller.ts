@@ -1,0 +1,226 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { CoachingService } from './coaching.service';
+
+@Controller('coaching')
+export class CoachingController {
+  constructor(private readonly coachingService: CoachingService) {}
+
+  // ── Public / Player Discovery ──
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('clubs')
+  listClubs(@Query('search') search?: string) {
+    return this.coachingService.listClubsWithPros(search);
+  }
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('clubs/:clubId/pros')
+  listClubPros(
+    @Param('clubId') clubId: string,
+    @Query('specialty') specialty?: string,
+  ) {
+    return this.coachingService.listClubPros(clubId, specialty);
+  }
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('pros/:proId')
+  getProProfile(@Param('proId') proId: string) {
+    return this.coachingService.getProProfile(proId);
+  }
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @Get('pros/:proId/slots')
+  getAvailableSlots(
+    @Param('proId') proId: string,
+    @Query('serviceId') serviceId: string,
+    @Query('date') date: string,
+  ) {
+    return this.coachingService.getAvailableSlots(proId, serviceId, date);
+  }
+
+  // ── Authenticated Player Bookings ──
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bookings')
+  createBooking(
+    @Req() req: any,
+    @Body()
+    body: {
+      serviceId: string;
+      scheduledStart: string;
+      notes?: string;
+    },
+  ) {
+    return this.coachingService.createBooking(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bookings/:id/verify-payment')
+  verifyPayment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { paymentReference?: string },
+  ) {
+    return this.coachingService.verifyBookingPayment(
+      id,
+      req.user.id,
+      body?.paymentReference,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('bookings/me')
+  getMyBookings(@Req() req: any) {
+    return this.coachingService.getMyPlayerBookings(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('bookings/:id/reschedule')
+  rescheduleBooking(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { scheduledStart: string },
+  ) {
+    return this.coachingService.rescheduleBooking(
+      id,
+      req.user.id,
+      body.scheduledStart,
+    );
+  }
+
+  // ── Verified Pro Studio Endpoints ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('pro/dashboard')
+  getProDashboard(@Req() req: any) {
+    return this.coachingService.getProDashboard(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pro/services')
+  createService(
+    @Req() req: any,
+    @Body()
+    body: {
+      title: string;
+      description?: string;
+      category?: string;
+      durationMinutes: number;
+      price: number;
+      currency?: string;
+    },
+  ) {
+    return this.coachingService.createService(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('pro/services/:serviceId')
+  updateService(
+    @Req() req: any,
+    @Param('serviceId') serviceId: string,
+    @Body()
+    body: {
+      title?: string;
+      description?: string;
+      category?: string;
+      durationMinutes?: number;
+      price?: number;
+      isActive?: boolean;
+    },
+  ) {
+    return this.coachingService.updateService(req.user.id, serviceId, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('pro/availability')
+  upsertAvailability(
+    @Req() req: any,
+    @Body()
+    body: {
+      slots: Array<{
+        dayOfWeek: number;
+        startTime: string;
+        endTime: string;
+        isActive: boolean;
+      }>;
+    },
+  ) {
+    return this.coachingService.upsertAvailability(req.user.id, body.slots);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('pro/bookings/:bookingId/complete')
+  markBookingCompleted(
+    @Req() req: any,
+    @Param('bookingId') bookingId: string,
+  ) {
+    return this.coachingService.markBookingCompleted(req.user.id, bookingId);
+  }
+
+  // ── Admin (Club Admin & Super Admin) Endpoints ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/overview')
+  getAdminOverview(
+    @Req() req: any,
+    @Query('clubId') clubId?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.coachingService.listAdminOverview(req.user, {
+      clubId,
+      status,
+      search,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/pros/:memberId/verify')
+  verifyProStatus(
+    @Req() req: any,
+    @Param('memberId') memberId: string,
+    @Body()
+    body: {
+      isVerifiedPro: boolean;
+      proBio?: string;
+      proSpecialties?: string[];
+      proExperienceYears?: number | null;
+      proTourId?: string | null;
+    },
+  ) {
+    return this.coachingService.verifyProStatus(memberId, body, req.user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('config')
+  getConfig() {
+    return this.coachingService.getPlatformConfig();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/config')
+  updateConfig(
+    @Req() req: any,
+    @Body()
+    body: {
+      platformFeePercent?: number;
+      rescheduleCutoffHours?: number;
+      maxReschedules?: number;
+    },
+  ) {
+    return this.coachingService.updatePlatformConfig(req.user, body);
+  }
+}

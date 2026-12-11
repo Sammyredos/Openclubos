@@ -1290,4 +1290,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
       summary: "Editorial My Rounds schedule screen with Upcoming & Completed tabs, featured Next Up hero card (tee time, starting hole, division, Live Scoring / Tee Sheet CTA), remaining scheduled rounds, and completed scorecard history.",
       snippet: `// MyRoundsScreen — Upcoming & Completed tournament rounds`,
     },
+    "pro-coaching": {
+      path: "apps/mobile-app/lib/screens/pro_coaching_screen.dart",
+      summary: "Editorial Pro Coaching & Booking flow: Select Golf Club, Club Professionals directory, Pro Profile & Services Offered, Live Slot Picker, Confirm & Pay via Paystack, Lesson Confirmed receipt, My Lessons, and Verified Pro Coaching Studio.",
+      snippet: `// ProCoachingScreen — Book verified club golf professionals`,
+    },
 };

@@ -1,0 +1,1232 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CoachingBookingStatus,
+  CoachingPaymentStatus,
+  PlayerClassification,
+  UserRole,
+} from '@prisma/client';
+import { PrismaService } from '../../common/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+
+export interface CoachingActor {
+  id: string;
+  role: UserRole | string;
+  clubId?: string | null;
+}
+
+const DEFAULT_WEEKLY_SCHEDULE = [
+  { dayOfWeek: 1, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 2, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 3, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 4, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 5, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 6, startTime: '08:00', endTime: '17:00', isActive: true },
+  { dayOfWeek: 0, startTime: '09:00', endTime: '15:00', isActive: false },
+];
+
+const HOLD_MINUTES = 15;
+
+function parseTimeToMinutes(hhmm: string): number {
+  const [h, m] = String(hhmm || '08:00')
+    .split(':')
+    .map((n) => Number(n));
+  return (Number.isFinite(h) ? h : 8) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function formatMinutes12h(totalMins: number): string {
+  const h24 = Math.floor(totalMins / 60) % 24;
+  const m = totalMins % 60;
+  const suffix = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+function generateBookingCode(): string {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `OC-PRO-${num}`;
+}
+
+@Injectable()
+export class CoachingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  async getPlatformConfig() {
+    const existing = await this.prisma.coachingPlatformConfig.findUnique({
+      where: { id: 'default' },
+    });
+    if (existing) return existing;
+    return this.prisma.coachingPlatformConfig.create({
+      data: {
+        id: 'default',
+        platformFeePercent: 10.0,
+        rescheduleCutoffHours: 24,
+        maxReschedules: 2,
+      },
+    });
+  }
+
+  async updatePlatformConfig(
+    actor: CoachingActor,
+    dto: {
+      platformFeePercent?: number;
+      rescheduleCutoffHours?: number;
+      maxReschedules?: number;
+    },
+  ) {
+    if (actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Only a Super Administrator can update coaching commission and policy settings.',
+      );
+    }
+    const fee =
+      dto.platformFeePercent !== undefined
+        ? Math.max(0, Math.min(50, Number(dto.platformFeePercent)))
+        : undefined;
+    const cutoff =
+      dto.rescheduleCutoffHours !== undefined
+        ? Math.max(0, Math.min(168, Math.round(Number(dto.rescheduleCutoffHours))))
+        : undefined;
+    const maxRes =
+      dto.maxReschedules !== undefined
+        ? Math.max(0, Math.min(10, Math.round(Number(dto.maxReschedules))))
+        : undefined;
+
+    await this.getPlatformConfig();
+    return this.prisma.coachingPlatformConfig.update({
+      where: { id: 'default' },
+      data: {
+        ...(fee !== undefined ? { platformFeePercent: fee } : {}),
+        ...(cutoff !== undefined ? { rescheduleCutoffHours: cutoff } : {}),
+        ...(maxRes !== undefined ? { maxReschedules: maxRes } : {}),
+      },
+    });
+  }
+
+  private async assertVerifiedPro(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        clubId: true,
+        classification: true,
+        isPro: true,
+        isVerifiedPro: true,
+        deletedAt: true,
+      },
+    });
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+    const isProClass =
+      user.classification === PlayerClassification.PROFESSIONAL || user.isPro;
+    if (!isProClass || !user.isVerifiedPro) {
+      throw new ForbiddenException(
+        'Only verified Club Professionals can create coaching services or accept paid lessons. Contact your Club Admin to verify your Professional status.',
+      );
+    }
+    if (!user.clubId) {
+      throw new BadRequestException(
+        'You must be affiliated with a Golf Club before listing coaching services.',
+      );
+    }
+    return user;
+  }
+
+  // ── 1. PLAYER DISCOVERY ENDPOINTS ──
+
+  async listClubsWithPros(search?: string) {
+    const q = search?.trim();
+    const clubs = await this.prisma.club.findMany({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' } },
+                { city: { contains: q, mode: 'insensitive' } },
+                { state: { contains: q, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+        state: true,
+        country: true,
+        logo: true,
+        users: {
+          where: {
+            deletedAt: null,
+            isVerifiedPro: true,
+            OR: [
+              { classification: PlayerClassification.PROFESSIONAL },
+              { isPro: true },
+            ],
+          },
+          select: {
+            id: true,
+            _count: {
+              select: {
+                coachingServices: { where: { isActive: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    const mapped = clubs.map((club) => ({
+      id: club.id,
+      name: club.name,
+      city: club.city,
+      state: club.state,
+      location: [club.city, club.state].filter(Boolean).join(', ') || club.country || 'Nigeria',
+      logo: club.logo,
+      verifiedProsCount: club.users.length,
+      bookableProsCount: club.users.filter((u) => u._count.coachingServices > 0).length,
+    }));
+
+    // Sort clubs with verified pros first, then alphabetically
+    mapped.sort((a, b) => {
+      if (b.verifiedProsCount !== a.verifiedProsCount) {
+        return b.verifiedProsCount - a.verifiedProsCount;
+      }
+      return a.name.localeCompare(b.name);
+    });
+
+    return mapped;
+  }
+
+  async listClubPros(clubId: string, specialty?: string) {
+    const club = await this.prisma.club.findUnique({
+      where: { id: clubId },
+      select: { id: true, name: true, city: true, state: true, logo: true },
+    });
+    if (!club) throw new NotFoundException('Golf club not found');
+
+    const pros = await this.prisma.user.findMany({
+      where: {
+        clubId,
+        deletedAt: null,
+        isVerifiedPro: true,
+        OR: [
+          { classification: PlayerClassification.PROFESSIONAL },
+          { isPro: true },
+        ],
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        profilePhoto: true,
+        proTourId: true,
+        proBio: true,
+        proSpecialties: true,
+        proExperienceYears: true,
+        coachingServices: {
+          where: { isActive: true },
+          orderBy: { price: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            durationMinutes: true,
+            price: true,
+            currency: true,
+          },
+        },
+        _count: {
+          select: {
+            proBookings: {
+              where: { status: CoachingBookingStatus.COMPLETED },
+            },
+          },
+        },
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
+
+    const specNorm = specialty?.trim().toLowerCase();
+    const filtered = pros.filter((p) => {
+      if (!specNorm || specNorm === 'all') return true;
+      return (p.proSpecialties || []).some(
+        (s) => s.toLowerCase() === specNorm || s.toLowerCase().includes(specNorm),
+      );
+    });
+
+    return {
+      club,
+      pros: filtered.map((p) => {
+        const minService = p.coachingServices[0] || null;
+        return {
+          id: p.id,
+          name: `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Club Pro',
+          firstName: p.firstName,
+          lastName: p.lastName,
+          profilePhoto: p.profilePhoto,
+          proTourId: p.proTourId,
+          proBio: p.proBio,
+          proSpecialties: p.proSpecialties || [],
+          proExperienceYears: p.proExperienceYears,
+          clubName: club.name,
+          clubLogo: club.logo,
+          servicesCount: p.coachingServices.length,
+          startingPrice: minService ? minService.price : null,
+          currency: minService?.currency || 'NGN',
+          completedLessonsCount: p._count.proBookings,
+        };
+      }),
+    };
+  }
+
+  async getProProfile(proId: string) {
+    const pro = await this.prisma.user.findUnique({
+      where: { id: proId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        profilePhoto: true,
+        proTourId: true,
+        proBio: true,
+        proSpecialties: true,
+        proExperienceYears: true,
+        classification: true,
+        isPro: true,
+        isVerifiedPro: true,
+        deletedAt: true,
+        club: {
+          select: { id: true, name: true, city: true, state: true, logo: true },
+        },
+        coachingServices: {
+          where: { isActive: true },
+          orderBy: { price: 'asc' },
+        },
+        proAvailability: {
+          orderBy: { dayOfWeek: 'asc' },
+        },
+        _count: {
+          select: {
+            proBookings: {
+              where: { status: CoachingBookingStatus.COMPLETED },
+            },
+          },
+        },
+      },
+    });
+
+    if (
+      !pro ||
+      pro.deletedAt ||
+      !pro.isVerifiedPro ||
+      (pro.classification !== PlayerClassification.PROFESSIONAL && !pro.isPro)
+    ) {
+      throw new NotFoundException('Verified Club Professional not found');
+    }
+
+    const config = await this.getPlatformConfig();
+
+    return {
+      id: pro.id,
+      name: `${pro.firstName || ''} ${pro.lastName || ''}`.trim() || 'Club Pro',
+      profilePhoto: pro.profilePhoto,
+      proTourId: pro.proTourId,
+      proBio:
+        pro.proBio ||
+        'Verified Club Professional helping golfers improve swing mechanics, short game, and on-course strategy.',
+      proSpecialties: pro.proSpecialties || [],
+      proExperienceYears: pro.proExperienceYears ?? 5,
+      completedLessonsCount: pro._count.proBookings,
+      club: pro.club,
+      services: pro.coachingServices,
+      availability:
+        pro.proAvailability.length > 0
+          ? pro.proAvailability
+          : DEFAULT_WEEKLY_SCHEDULE,
+      platformConfig: {
+        platformFeePercent: config.platformFeePercent,
+        rescheduleCutoffHours: config.rescheduleCutoffHours,
+        maxReschedules: config.maxReschedules,
+      },
+    };
+  }
+
+  async getAvailableSlots(proId: string, serviceId: string, dateStr: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      throw new BadRequestException('Invalid date format. Expected YYYY-MM-DD.');
+    }
+
+    const service = await this.prisma.coachingService.findFirst({
+      where: { id: serviceId, proId, isActive: true },
+    });
+    if (!service) {
+      throw new NotFoundException('Coaching service not found or inactive');
+    }
+
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const dayStart = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+    const dayEnd = new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
+    const dayOfWeek = dayStart.getUTCDay();
+
+    const customAvail = await this.prisma.proAvailability.findMany({
+      where: { proId },
+    });
+    const scheduleRow =
+      customAvail.length > 0
+        ? customAvail.find((a) => a.dayOfWeek === dayOfWeek)
+        : DEFAULT_WEEKLY_SCHEDULE.find((a) => a.dayOfWeek === dayOfWeek);
+
+    if (!scheduleRow || !scheduleRow.isActive) {
+      return { date: dateStr, durationMinutes: service.durationMinutes, slots: [] };
+    }
+
+    const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
+    const [existingBookings, blockedSlots] = await Promise.all([
+      this.prisma.coachingBooking.findMany({
+        where: {
+          proId,
+          scheduledStart: { lt: dayEnd },
+          scheduledEnd: { gt: dayStart },
+          OR: [
+            { status: CoachingBookingStatus.CONFIRMED },
+            {
+              status: CoachingBookingStatus.PENDING_PAYMENT,
+              createdAt: { gte: holdCutoff },
+            },
+          ],
+        },
+        select: { scheduledStart: true, scheduledEnd: true },
+      }),
+      this.prisma.proBlockedSlot.findMany({
+        where: {
+          proId,
+          startAt: { lt: dayEnd },
+          endAt: { gt: dayStart },
+        },
+        select: { startAt: true, endAt: true },
+      }),
+    ]);
+
+    const startMin = parseTimeToMinutes(scheduleRow.startTime);
+    const endMin = parseTimeToMinutes(scheduleRow.endTime);
+    const step = Math.max(30, Math.min(90, service.durationMinutes));
+    const now = new Date();
+    const slots: Array<{
+      startIso: string;
+      endIso: string;
+      label: string;
+      available: boolean;
+    }> = [];
+
+    for (let m = startMin; m + service.durationMinutes <= endMin; m += step) {
+      const slotStart = new Date(
+        Date.UTC(year, month - 1, day, Math.floor(m / 60), m % 60, 0),
+      );
+      const slotEnd = new Date(
+        slotStart.getTime() + service.durationMinutes * 60 * 1000,
+      );
+
+      const isPast = slotStart.getTime() <= now.getTime();
+      const overlapsBooking = existingBookings.some(
+        (b) => slotStart < b.scheduledEnd && slotEnd > b.scheduledStart,
+      );
+      const overlapsBlock = blockedSlots.some(
+        (b) => slotStart < b.endAt && slotEnd > b.startAt,
+      );
+
+      slots.push({
+        startIso: slotStart.toISOString(),
+        endIso: slotEnd.toISOString(),
+        label: formatMinutes12h(m),
+        available: !isPast && !overlapsBooking && !overlapsBlock,
+      });
+    }
+
+    return {
+      date: dateStr,
+      durationMinutes: service.durationMinutes,
+      slots,
+    };
+  }
+
+  // ── 2. PLAYER BOOKING & PAYMENT FLOW ──
+
+  async createBooking(
+    playerId: string,
+    dto: {
+      serviceId: string;
+      scheduledStart: string;
+      notes?: string;
+    },
+  ) {
+    const service = await this.prisma.coachingService.findUnique({
+      where: { id: dto.serviceId },
+      include: {
+        pro: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            classification: true,
+            isPro: true,
+            isVerifiedPro: true,
+          },
+        },
+        club: { select: { id: true, name: true, logo: true } },
+      },
+    });
+
+    if (!service || !service.isActive) {
+      throw new NotFoundException('Coaching service not found or unavailable.');
+    }
+    if (
+      !service.pro.isVerifiedPro ||
+      (service.pro.classification !== PlayerClassification.PROFESSIONAL &&
+        !service.pro.isPro)
+    ) {
+      throw new ForbiddenException(
+        'This coach is no longer a verified Club Professional.',
+      );
+    }
+    if (service.proId === playerId) {
+      throw new BadRequestException('You cannot book your own coaching session.');
+    }
+
+    const start = new Date(dto.scheduledStart);
+    if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) {
+      throw new BadRequestException('Please select a valid future date and time.');
+    }
+    const end = new Date(start.getTime() + service.durationMinutes * 60 * 1000);
+
+    // Check slot conflict (CONFIRMED or active 15-min PENDING_PAYMENT hold)
+    const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
+    const conflict = await this.prisma.coachingBooking.findFirst({
+      where: {
+        proId: service.proId,
+        scheduledStart: { lt: end },
+        scheduledEnd: { gt: start },
+        OR: [
+          { status: CoachingBookingStatus.CONFIRMED },
+          {
+            status: CoachingBookingStatus.PENDING_PAYMENT,
+            createdAt: { gte: holdCutoff },
+          },
+        ],
+      },
+    });
+    if (conflict) {
+      throw new ConflictException(
+        'This time slot was just reserved by another player. Please choose another available time.',
+      );
+    }
+
+    const blockedConflict = await this.prisma.proBlockedSlot.findFirst({
+      where: {
+        proId: service.proId,
+        startAt: { lt: end },
+        endAt: { gt: start },
+      },
+    });
+    if (blockedConflict) {
+      throw new ConflictException('The Pro is unavailable during this time slot.');
+    }
+
+    const config = await this.getPlatformConfig();
+    const grossAmount = Number(service.price);
+    const platformFeePercent = Number(config.platformFeePercent ?? 10);
+    const platformFeeAmount = Math.round((grossAmount * platformFeePercent) / 100);
+    const totalPaidAmount = grossAmount + platformFeeAmount;
+    const proNetAmount = grossAmount;
+
+    let bookingCode = generateBookingCode();
+    for (let i = 0; i < 5; i++) {
+      const exists = await this.prisma.coachingBooking.findUnique({
+        where: { bookingCode },
+        select: { id: true },
+      });
+      if (!exists) break;
+      bookingCode = generateBookingCode();
+    }
+
+    const paymentReference = `OC_COACH_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const booking = await this.prisma.coachingBooking.create({
+      data: {
+        bookingCode,
+        serviceId: service.id,
+        proId: service.proId,
+        playerId,
+        clubId: service.clubId,
+        scheduledStart: start,
+        scheduledEnd: end,
+        durationMinutes: service.durationMinutes,
+        grossAmount,
+        platformFeePercent,
+        platformFeeAmount,
+        totalPaidAmount,
+        proNetAmount,
+        currency: service.currency || 'NGN',
+        paymentStatus: CoachingPaymentStatus.PENDING,
+        paymentReference,
+        status: CoachingBookingStatus.PENDING_PAYMENT,
+        notes: dto.notes?.trim() || null,
+      },
+      include: {
+        service: true,
+        club: { select: { id: true, name: true, logo: true } },
+        pro: {
+          select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+        },
+      },
+    });
+
+    // Optional Paystack initialization if key is configured
+    let paystackAuthorizationUrl: string | null = null;
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (paystackSecret && totalPaidAmount > 0) {
+      try {
+        const player = await this.prisma.user.findUnique({
+          where: { id: playerId },
+          select: { email: true },
+        });
+        if (player?.email) {
+          const resp = await fetch('https://api.paystack.co/transaction/initialize', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${paystackSecret}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              email: player.email,
+              amount: Math.round(totalPaidAmount * 100),
+              currency: booking.currency || 'NGN',
+              reference: paymentReference,
+              metadata: {
+                bookingId: booking.id,
+                bookingCode: booking.bookingCode,
+                type: 'COACHING_BOOKING',
+              },
+            }),
+          });
+          if (resp.ok) {
+            const payload = await resp.json().catch(() => null);
+            paystackAuthorizationUrl = payload?.data?.authorization_url || null;
+          }
+        }
+      } catch {
+        // Fallback to client-side verification flow
+      }
+    }
+
+    return {
+      booking,
+      paymentReference,
+      paystackAuthorizationUrl,
+    };
+  }
+
+  async verifyBookingPayment(
+    bookingId: string,
+    playerId: string,
+    incomingReference?: string,
+  ) {
+    const booking = await this.prisma.coachingBooking.findUnique({
+      where: { id: bookingId },
+      include: {
+        service: true,
+        club: { select: { id: true, name: true, logo: true } },
+        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        player: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.playerId !== playerId) {
+      throw new ForbiddenException('You can only verify your own booking payment.');
+    }
+    if (
+      booking.status === CoachingBookingStatus.CONFIRMED &&
+      booking.paymentStatus === CoachingPaymentStatus.PAID
+    ) {
+      return booking;
+    }
+
+    const ref = incomingReference?.trim() || booking.paymentReference;
+    if (!ref) {
+      throw new BadRequestException('Payment reference is required.');
+    }
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    if (paystackSecret && !ref.startsWith('OC_SIM_')) {
+      const resp = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${paystackSecret}`,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      if (!resp.ok) {
+        throw new BadRequestException('Paystack could not verify this payment reference.');
+      }
+      const data = await resp.json().catch(() => null);
+      if (data?.data?.status !== 'success') {
+        throw new BadRequestException(
+          `Payment not completed (status: ${data?.data?.status || 'unknown'}).`,
+        );
+      }
+      const paidKobo = Number(data?.data?.amount ?? 0);
+      const expectedKobo = Math.round(booking.totalPaidAmount * 100);
+      if (paidKobo < expectedKobo) {
+        throw new BadRequestException('Verified payment amount is less than the booking total.');
+      }
+    } else if (isProduction && !paystackSecret) {
+      throw new BadRequestException(
+        'Payment gateway verification is required before confirming booking.',
+      );
+    }
+
+    const confirmed = await this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: {
+        paymentStatus: CoachingPaymentStatus.PAID,
+        paymentReference: ref,
+        paidAt: new Date(),
+        status: CoachingBookingStatus.CONFIRMED,
+      },
+      include: {
+        service: true,
+        club: { select: { id: true, name: true, logo: true } },
+        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        player: { select: { id: true, firstName: true, lastName: true, email: true } },
+      },
+    });
+
+    // Notify both Player and Pro (best-effort)
+    const playerName =
+      `${confirmed.player.firstName || ''} ${confirmed.player.lastName || ''}`.trim() || 'A golfer';
+    const proName =
+      `${confirmed.pro.firstName || ''} ${confirmed.pro.lastName || ''}`.trim() || 'your Pro';
+    try {
+      await Promise.all([
+        this.notifications.createNotification({
+          userId: confirmed.proId,
+          title: 'New Confirmed Lesson Booking',
+          body: `${playerName} booked ${confirmed.service.title} (${confirmed.bookingCode}).`,
+          type: 'PAYMENT_RECEIVED' as any,
+        }),
+        this.notifications.createNotification({
+          userId: confirmed.playerId,
+          title: 'Lesson Confirmed',
+          body: `Your session "${confirmed.service.title}" with Pro ${proName} is confirmed (${confirmed.bookingCode}).`,
+          type: 'PAYMENT_RECEIVED' as any,
+        }),
+      ]);
+    } catch {
+      // Non-blocking notification failure
+    }
+
+    return confirmed;
+  }
+
+  async getMyPlayerBookings(playerId: string) {
+    const config = await this.getPlatformConfig();
+    const bookings = await this.prisma.coachingBooking.findMany({
+      where: {
+        playerId,
+        status: { not: CoachingBookingStatus.PENDING_PAYMENT },
+      },
+      include: {
+        service: { select: { id: true, title: true, durationMinutes: true, category: true } },
+        club: { select: { id: true, name: true, logo: true } },
+        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+      },
+      orderBy: { scheduledStart: 'desc' },
+    });
+
+    const nowMs = Date.now();
+    const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
+
+    return bookings.map((b) => {
+      const msUntil = b.scheduledStart.getTime() - nowMs;
+      const canReschedule =
+        b.status === CoachingBookingStatus.CONFIRMED &&
+        msUntil >= cutoffMs &&
+        b.rescheduleCount < config.maxReschedules;
+      return {
+        ...b,
+        canReschedule,
+        rescheduleCutoffHours: config.rescheduleCutoffHours,
+      };
+    });
+  }
+
+  async rescheduleBooking(
+    bookingId: string,
+    playerId: string,
+    newScheduledStart: string,
+  ) {
+    const config = await this.getPlatformConfig();
+    const booking = await this.prisma.coachingBooking.findUnique({
+      where: { id: bookingId },
+      include: { service: true },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.playerId !== playerId) {
+      throw new ForbiddenException('You can only reschedule your own bookings.');
+    }
+    if (booking.status !== CoachingBookingStatus.CONFIRMED) {
+      throw new BadRequestException('Only confirmed bookings can be rescheduled.');
+    }
+
+    const cutoffMs = config.rescheduleCutoffHours * 60 * 60 * 1000;
+    if (booking.scheduledStart.getTime() - Date.now() < cutoffMs) {
+      throw new BadRequestException(
+        `Rescheduling is locked within ${config.rescheduleCutoffHours} hours of the scheduled session.`,
+      );
+    }
+    if (booking.rescheduleCount >= config.maxReschedules) {
+      throw new BadRequestException(
+        `Maximum of ${config.maxReschedules} reschedules reached for this booking.`,
+      );
+    }
+
+    const nextStart = new Date(newScheduledStart);
+    if (Number.isNaN(nextStart.getTime()) || nextStart.getTime() <= Date.now()) {
+      throw new BadRequestException('Please choose a valid future time slot.');
+    }
+    const nextEnd = new Date(
+      nextStart.getTime() + booking.durationMinutes * 60 * 1000,
+    );
+
+    const holdCutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
+    const conflict = await this.prisma.coachingBooking.findFirst({
+      where: {
+        id: { not: booking.id },
+        proId: booking.proId,
+        scheduledStart: { lt: nextEnd },
+        scheduledEnd: { gt: nextStart },
+        OR: [
+          { status: CoachingBookingStatus.CONFIRMED },
+          {
+            status: CoachingBookingStatus.PENDING_PAYMENT,
+            createdAt: { gte: holdCutoff },
+          },
+        ],
+      },
+    });
+    if (conflict) {
+      throw new ConflictException('That time slot is no longer available.');
+    }
+
+    return this.prisma.coachingBooking.update({
+      where: { id: booking.id },
+      data: {
+        originalScheduledStart: booking.originalScheduledStart || booking.scheduledStart,
+        scheduledStart: nextStart,
+        scheduledEnd: nextEnd,
+        rescheduleCount: booking.rescheduleCount + 1,
+      },
+      include: {
+        service: true,
+        club: { select: { id: true, name: true, logo: true } },
+        pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+      },
+    });
+  }
+
+  // ── 3. VERIFIED PRO STUDIO ENDPOINTS ──
+
+  async getProDashboard(proId: string) {
+    const pro = await this.assertVerifiedPro(proId);
+    const [services, availability, bookings, config] = await Promise.all([
+      this.prisma.coachingService.findMany({
+        where: { proId },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.proAvailability.findMany({
+        where: { proId },
+        orderBy: { dayOfWeek: 'asc' },
+      }),
+      this.prisma.coachingBooking.findMany({
+        where: {
+          proId,
+          status: { not: CoachingBookingStatus.PENDING_PAYMENT },
+        },
+        include: {
+          service: { select: { id: true, title: true, durationMinutes: true } },
+          player: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+              handicap: true,
+            },
+          },
+        },
+        orderBy: { scheduledStart: 'desc' },
+      }),
+      this.getPlatformConfig(),
+    ]);
+
+    const completedBookings = bookings.filter(
+      (b) => b.status === CoachingBookingStatus.COMPLETED && b.paymentStatus === CoachingPaymentStatus.PAID,
+    );
+    const upcomingConfirmed = bookings.filter(
+      (b) => b.status === CoachingBookingStatus.CONFIRMED && b.paymentStatus === CoachingPaymentStatus.PAID,
+    );
+
+    const availableEarnings = completedBookings.reduce((sum, b) => sum + b.proNetAmount, 0);
+    const pendingEarnings = upcomingConfirmed.reduce((sum, b) => sum + b.proNetAmount, 0);
+
+    return {
+      pro: {
+        id: pro.id,
+        clubId: pro.clubId,
+        isVerifiedPro: pro.isVerifiedPro,
+      },
+      earnings: {
+        availableEarnings,
+        pendingEarnings,
+        completedLessonsCount: completedBookings.length,
+        upcomingLessonsCount: upcomingConfirmed.length,
+        platformFeePercent: config.platformFeePercent,
+        currency: services[0]?.currency || 'NGN',
+      },
+      services,
+      availability:
+        availability.length > 0 ? availability : DEFAULT_WEEKLY_SCHEDULE,
+      bookings,
+    };
+  }
+
+  async createService(
+    proId: string,
+    dto: {
+      title: string;
+      description?: string;
+      category?: string;
+      durationMinutes: number;
+      price: number;
+      currency?: string;
+    },
+  ) {
+    const pro = await this.assertVerifiedPro(proId);
+    const title = dto.title?.trim();
+    if (!title) throw new BadRequestException('Service title is required.');
+    const duration = Number(dto.durationMinutes || 60);
+    if (!Number.isFinite(duration) || duration < 15 || duration > 360) {
+      throw new BadRequestException('Duration must be between 15 and 360 minutes.');
+    }
+    const price = Number(dto.price);
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new BadRequestException('Service price must be greater than 0.');
+    }
+
+    return this.prisma.coachingService.create({
+      data: {
+        proId: pro.id,
+        clubId: pro.clubId!,
+        title,
+        description: dto.description?.trim() || null,
+        category: dto.category?.trim().toUpperCase() || 'SWING',
+        durationMinutes: Math.round(duration),
+        price,
+        currency: (dto.currency || 'NGN').toUpperCase(),
+        isActive: true,
+      },
+    });
+  }
+
+  async updateService(
+    proId: string,
+    serviceId: string,
+    dto: {
+      title?: string;
+      description?: string;
+      category?: string;
+      durationMinutes?: number;
+      price?: number;
+      isActive?: boolean;
+    },
+  ) {
+    await this.assertVerifiedPro(proId);
+    const existing = await this.prisma.coachingService.findFirst({
+      where: { id: serviceId, proId },
+    });
+    if (!existing) throw new NotFoundException('Service not found.');
+
+    return this.prisma.coachingService.update({
+      where: { id: serviceId },
+      data: {
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
+        ...(dto.category !== undefined
+          ? { category: dto.category.trim().toUpperCase() }
+          : {}),
+        ...(dto.durationMinutes !== undefined
+          ? { durationMinutes: Math.max(15, Math.min(360, Math.round(Number(dto.durationMinutes)))) }
+          : {}),
+        ...(dto.price !== undefined
+          ? { price: Math.max(1, Number(dto.price)) }
+          : {}),
+        ...(dto.isActive !== undefined ? { isActive: Boolean(dto.isActive) } : {}),
+      },
+    });
+  }
+
+  async upsertAvailability(
+    proId: string,
+    slots: Array<{
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+      isActive: boolean;
+    }>,
+  ) {
+    const pro = await this.assertVerifiedPro(proId);
+    if (!Array.isArray(slots) || slots.length === 0) {
+      throw new BadRequestException('Availability slots are required.');
+    }
+
+    await this.prisma.$transaction(
+      slots.map((s) =>
+        this.prisma.proAvailability.upsert({
+          where: {
+            proId_dayOfWeek: { proId: pro.id, dayOfWeek: Number(s.dayOfWeek) },
+          },
+          update: {
+            startTime: s.startTime,
+            endTime: s.endTime,
+            isActive: Boolean(s.isActive),
+            clubId: pro.clubId!,
+          },
+          create: {
+            proId: pro.id,
+            clubId: pro.clubId!,
+            dayOfWeek: Number(s.dayOfWeek),
+            startTime: s.startTime,
+            endTime: s.endTime,
+            isActive: Boolean(s.isActive),
+          },
+        }),
+      ),
+    );
+
+    return this.prisma.proAvailability.findMany({
+      where: { proId: pro.id },
+      orderBy: { dayOfWeek: 'asc' },
+    });
+  }
+
+  async markBookingCompleted(proId: string, bookingId: string) {
+    await this.assertVerifiedPro(proId);
+    const booking = await this.prisma.coachingBooking.findFirst({
+      where: { id: bookingId, proId },
+    });
+    if (!booking) throw new NotFoundException('Booking not found.');
+    if (booking.status !== CoachingBookingStatus.CONFIRMED) {
+      throw new BadRequestException('Only confirmed bookings can be marked completed.');
+    }
+
+    return this.prisma.coachingBooking.update({
+      where: { id: bookingId },
+      data: { status: CoachingBookingStatus.COMPLETED },
+    });
+  }
+
+  // ── 4. ADMIN OVERSIGHT & VERIFY PRO ENDPOINTS ──
+
+  async verifyProStatus(
+    memberId: string,
+    dto: {
+      isVerifiedPro: boolean;
+      proBio?: string;
+      proSpecialties?: string[];
+      proExperienceYears?: number | null;
+      proTourId?: string | null;
+    },
+    actor: CoachingActor,
+  ) {
+    const isSuper = actor.role === UserRole.SUPER_ADMIN;
+    const isClubAdmin =
+      actor.role === UserRole.CLUB_ADMIN || actor.role === UserRole.MANAGER;
+    if (!isSuper && !isClubAdmin) {
+      throw new ForbiddenException('Only Club Admins or Super Admins can verify Club Pros.');
+    }
+
+    const member = await this.prisma.user.findUnique({
+      where: { id: memberId },
+      select: { id: true, clubId: true, classification: true, isPro: true, deletedAt: true },
+    });
+    if (!member || member.deletedAt) {
+      throw new NotFoundException('Member not found.');
+    }
+    if (!isSuper && member.clubId !== actor.clubId) {
+      throw new ForbiddenException('You can only verify professionals belonging to your own club.');
+    }
+
+    const nextVerified = Boolean(dto.isVerifiedPro);
+
+    return this.prisma.user.update({
+      where: { id: memberId },
+      data: {
+        isVerifiedPro: nextVerified,
+        ...(nextVerified
+          ? {
+              classification: PlayerClassification.PROFESSIONAL,
+              isPro: true,
+            }
+          : {}),
+        ...(dto.proBio !== undefined ? { proBio: dto.proBio?.trim() || null } : {}),
+        ...(dto.proSpecialties !== undefined
+          ? { proSpecialties: Array.isArray(dto.proSpecialties) ? dto.proSpecialties : [] }
+          : {}),
+        ...(dto.proExperienceYears !== undefined
+          ? {
+              proExperienceYears:
+                dto.proExperienceYears === null
+                  ? null
+                  : Math.max(0, Math.min(70, Math.round(Number(dto.proExperienceYears)))),
+            }
+          : {}),
+        ...(dto.proTourId !== undefined ? { proTourId: dto.proTourId?.trim() || null } : {}),
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        clubId: true,
+        classification: true,
+        isPro: true,
+        isVerifiedPro: true,
+        proTourId: true,
+        proBio: true,
+        proSpecialties: true,
+        proExperienceYears: true,
+      },
+    });
+  }
+
+  async listAdminOverview(
+    actor: CoachingActor,
+    filters?: { clubId?: string; status?: string; search?: string },
+  ) {
+    const isSuper = actor.role === UserRole.SUPER_ADMIN;
+    const effectiveClubId = isSuper ? filters?.clubId || undefined : actor.clubId || undefined;
+    if (!isSuper && !effectiveClubId) {
+      throw new ForbiddenException('No club associated with your admin account.');
+    }
+
+    const whereBookings: any = {
+      status: { not: CoachingBookingStatus.PENDING_PAYMENT },
+      ...(effectiveClubId ? { clubId: effectiveClubId } : {}),
+      ...(filters?.status && filters.status !== 'ALL'
+        ? { status: filters.status as CoachingBookingStatus }
+        : {}),
+    };
+    if (filters?.search?.trim()) {
+      const q = filters.search.trim();
+      whereBookings.OR = [
+        { bookingCode: { contains: q, mode: 'insensitive' } },
+        { player: { firstName: { contains: q, mode: 'insensitive' } } },
+        { player: { lastName: { contains: q, mode: 'insensitive' } } },
+        { pro: { firstName: { contains: q, mode: 'insensitive' } } },
+        { pro: { lastName: { contains: q, mode: 'insensitive' } } },
+        { service: { title: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [bookings, pros, config] = await Promise.all([
+      this.prisma.coachingBooking.findMany({
+        where: whereBookings,
+        include: {
+          service: { select: { id: true, title: true, durationMinutes: true } },
+          club: { select: { id: true, name: true, logo: true } },
+          pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+          player: { select: { id: true, firstName: true, lastName: true, email: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.user.findMany({
+        where: {
+          deletedAt: null,
+          ...(effectiveClubId ? { clubId: effectiveClubId } : {}),
+          OR: [
+            { classification: PlayerClassification.PROFESSIONAL },
+            { isPro: true },
+            { isVerifiedPro: true },
+          ],
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          profilePhoto: true,
+          proTourId: true,
+          isVerifiedPro: true,
+          proBio: true,
+          proSpecialties: true,
+          proExperienceYears: true,
+          club: { select: { id: true, name: true, logo: true } },
+          _count: {
+            select: {
+              coachingServices: { where: { isActive: true } },
+              proBookings: { where: { status: CoachingBookingStatus.COMPLETED } },
+            },
+          },
+        },
+        orderBy: [{ isVerifiedPro: 'desc' }, { firstName: 'asc' }],
+      }),
+      this.getPlatformConfig(),
+    ]);
+
+    const paidBookings = bookings.filter(
+      (b) => b.paymentStatus === CoachingPaymentStatus.PAID,
+    );
+    const confirmedUpcoming = bookings.filter(
+      (b) => b.status === CoachingBookingStatus.CONFIRMED,
+    ).length;
+    const grossVolume = paidBookings.reduce((s, b) => s + b.grossAmount, 0);
+    const platformCommission = paidBookings.reduce((s, b) => s + b.platformFeeAmount, 0);
+
+    return {
+      stats: {
+        totalBookings: bookings.length,
+        confirmedUpcoming,
+        grossVolume,
+        platformCommission,
+        verifiedProsCount: pros.filter((p) => p.isVerifiedPro).length,
+      },
+      config,
+      bookings,
+      pros,
+    };
+  }
+}

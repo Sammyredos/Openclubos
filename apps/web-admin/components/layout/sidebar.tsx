@@ -22,6 +22,7 @@ import {
   ChevronDownIcon as ChevronDown,
   DevicePhoneMobileIcon as Smartphone,
   ArrowRightOnRectangleIcon as LogOut,
+  AcademicCapIcon as AcademicCap,
 } from "@heroicons/react/24/solid";
 import { getClub } from "@/lib/api/clubs";
 import { Icons } from "@/components/ui/icons";
@@ -108,6 +109,7 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
       { name: "Tournaments", href: "/super-admin/tournaments", icon: Trophy },
       { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
       { name: "Golf Courses", href: "/super-admin/golf-courses", icon: Flag },
+      { name: "Pro Coaching", href: "/super-admin/coaching", icon: AcademicCap },
     ],
   },
   {
@@ -183,6 +185,7 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
     title: "CLUB",
     items: [
       { name: "Users", href: "/organizer-admin/users", icon: User },
+      { name: "Pro Coaching", href: "/organizer-admin/coaching", icon: AcademicCap },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
     ],
   },

@@ -1,0 +1,254 @@
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+
+async function coachingFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(
+      Array.isArray(err?.message)
+        ? err.message[0]
+        : err?.message || `Request failed (${res.status})`,
+    );
+  }
+  return res.json();
+}
+
+export interface CoachingClubItem {
+  id: string;
+  name: string;
+  city?: string | null;
+  state?: string | null;
+  location: string;
+  logo?: string | null;
+  verifiedProsCount: number;
+  bookableProsCount: number;
+}
+
+export interface CoachingProSummary {
+  id: string;
+  name: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  profilePhoto?: string | null;
+  proTourId?: string | null;
+  proBio?: string | null;
+  proSpecialties: string[];
+  proExperienceYears?: number | null;
+  clubName: string;
+  clubLogo?: string | null;
+  servicesCount: number;
+  startingPrice: number | null;
+  currency: string;
+  completedLessonsCount: number;
+}
+
+export interface CoachingServiceItem {
+  id: string;
+  proId: string;
+  clubId: string;
+  title: string;
+  description?: string | null;
+  category: string;
+  durationMinutes: number;
+  price: number;
+  currency: string;
+  isActive: boolean;
+}
+
+export interface CoachingSlot {
+  startIso: string;
+  endIso: string;
+  label: string;
+  available: boolean;
+}
+
+export interface CoachingBookingItem {
+  id: string;
+  bookingCode: string;
+  serviceId: string;
+  proId: string;
+  playerId: string;
+  clubId: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  grossAmount: number;
+  platformFeePercent: number;
+  platformFeeAmount: number;
+  totalPaidAmount: number;
+  proNetAmount: number;
+  currency: string;
+  paymentStatus: "PENDING" | "PAID" | "REFUNDED";
+  paymentReference?: string | null;
+  paidAt?: string | null;
+  status: "PENDING_PAYMENT" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+  rescheduleCount: number;
+  canReschedule?: boolean;
+  rescheduleCutoffHours?: number;
+  service: { id: string; title: string; durationMinutes: number; category?: string };
+  club: { id: string; name: string; logo?: string | null };
+  pro: { id: string; firstName?: string | null; lastName?: string | null; profilePhoto?: string | null };
+  player?: { id: string; firstName?: string | null; lastName?: string | null; email?: string; profilePhoto?: string | null; handicap?: number };
+}
+
+export const coachingApi = {
+  listClubs: (search?: string) =>
+    coachingFetch<CoachingClubItem[]>(
+      `/coaching/clubs${search ? `?search=${encodeURIComponent(search)}` : ""}`,
+    ),
+
+  listClubPros: (clubId: string, specialty?: string) =>
+    coachingFetch<{ club: { id: string; name: string; city?: string; state?: string; logo?: string | null }; pros: CoachingProSummary[] }>(
+      `/coaching/clubs/${clubId}/pros${specialty && specialty !== "All" ? `?specialty=${encodeURIComponent(specialty)}` : ""}`,
+    ),
+
+  getProProfile: (proId: string) =>
+    coachingFetch<any>(`/coaching/pros/${proId}`),
+
+  getAvailableSlots: (proId: string, serviceId: string, date: string) =>
+    coachingFetch<{ date: string; durationMinutes: number; slots: CoachingSlot[] }>(
+      `/coaching/pros/${proId}/slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`,
+    ),
+
+  createBooking: (
+    payload: { serviceId: string; scheduledStart: string; notes?: string },
+    token?: string | null,
+  ) =>
+    coachingFetch<{ booking: CoachingBookingItem; paymentReference: string; paystackAuthorizationUrl: string | null }>(
+      `/coaching/bookings`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  verifyBookingPayment: (
+    bookingId: string,
+    paymentReference?: string,
+    token?: string | null,
+  ) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/bookings/${bookingId}/verify-payment`,
+      { method: "POST", body: JSON.stringify({ paymentReference }) },
+      token,
+    ),
+
+  getMyBookings: (token?: string | null) =>
+    coachingFetch<CoachingBookingItem[]>(`/coaching/bookings/me`, {}, token),
+
+  rescheduleBooking: (
+    bookingId: string,
+    scheduledStart: string,
+    token?: string | null,
+  ) =>
+    coachingFetch<CoachingBookingItem>(
+      `/coaching/bookings/${bookingId}/reschedule`,
+      { method: "PATCH", body: JSON.stringify({ scheduledStart }) },
+      token,
+    ),
+
+  // Verified Pro Studio
+  getProDashboard: (token?: string | null) =>
+    coachingFetch<any>(`/coaching/pro/dashboard`, {}, token),
+
+  createService: (
+    payload: {
+      title: string;
+      description?: string;
+      category?: string;
+      durationMinutes: number;
+      price: number;
+      currency?: string;
+    },
+    token?: string | null,
+  ) =>
+    coachingFetch<CoachingServiceItem>(
+      `/coaching/pro/services`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  updateService: (
+    serviceId: string,
+    payload: Partial<{
+      title: string;
+      description: string;
+      category: string;
+      durationMinutes: number;
+      price: number;
+      isActive: boolean;
+    }>,
+    token?: string | null,
+  ) =>
+    coachingFetch<CoachingServiceItem>(
+      `/coaching/pro/services/${serviceId}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  upsertAvailability: (
+    slots: Array<{ dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }>,
+    token?: string | null,
+  ) =>
+    coachingFetch<any>(
+      `/coaching/pro/availability`,
+      { method: "PUT", body: JSON.stringify({ slots }) },
+      token,
+    ),
+
+  markBookingCompleted: (bookingId: string, token?: string | null) =>
+    coachingFetch<any>(
+      `/coaching/pro/bookings/${bookingId}/complete`,
+      { method: "PATCH" },
+      token,
+    ),
+
+  // Admin
+  getAdminOverview: (filters?: { clubId?: string; status?: string; search?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.clubId) params.set("clubId", filters.clubId);
+    if (filters?.status && filters.status !== "ALL") params.set("status", filters.status);
+    if (filters?.search) params.set("search", filters.search);
+    const qs = params.toString();
+    return coachingFetch<any>(`/coaching/admin/overview${qs ? `?${qs}` : ""}`);
+  },
+
+  verifyProStatus: (
+    memberId: string,
+    payload: {
+      isVerifiedPro: boolean;
+      proBio?: string;
+      proSpecialties?: string[];
+      proExperienceYears?: number | null;
+      proTourId?: string | null;
+    },
+  ) =>
+    coachingFetch<any>(`/coaching/admin/pros/${memberId}/verify`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  updatePlatformConfig: (payload: {
+    platformFeePercent?: number;
+    rescheduleCutoffHours?: number;
+    maxReschedules?: number;
+  }) =>
+    coachingFetch<any>(`/coaching/admin/config`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+};

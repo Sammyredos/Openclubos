@@ -590,6 +590,44 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
+            {/* --- 2.85 BOOK A PRO COACHING CARD --- */}
+            <div className="w-full px-4 pb-2.5">
+              <button
+                type="button"
+                onClick={() => switchScreen("pro-coaching")}
+                className="w-full text-left bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-4 flex items-center justify-between gap-3.5 hover:border-[#1f6b4f]/30 active:scale-[0.99] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 text-[#0f3d2e] group-hover:scale-105 transition-transform">
+                    <GraduationCap className="w-6 h-6 text-[#0f3d2e]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+                        PRO COACHING
+                      </span>
+                      {authenticatedPlayer?.isVerifiedPro && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                          Verified Pro
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-serif text-[18px] font-bold text-[#0f3d2e] tracking-tight leading-tight mt-0.5">
+                      Book a Club Pro
+                    </h3>
+                    <p className="text-[12px] text-[#0f3d2e]/65 mt-0.5 truncate">
+                      {authenticatedPlayer?.isVerifiedPro
+                        ? "Book lessons or manage your coaching studio"
+                        : "Select a golf club & train with verified pros"}
+                    </p>
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#0f3d2e] text-[#c9f26b] flex items-center justify-center shrink-0 group-hover:bg-[#1f6b4f] transition-colors">
+                  <ChevronRight className="w-4 h-4" />
+                </div>
+              </button>
+            </div>
+
             {/* --- 3. CLUB TOURNAMENTS SECTION (PRECEDENCE: CLUB -> CITY/LGA -> STATE -> COUNTRY) --- */}
             {(() => {
               const userClub = (authenticatedPlayer?.club || "").trim();

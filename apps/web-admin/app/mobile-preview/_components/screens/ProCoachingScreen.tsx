@@ -1,0 +1,1885 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Clock,
+  Info,
+  Lock,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
+import {
+  coachingApi,
+  type CoachingBookingItem,
+  type CoachingClubItem,
+  type CoachingProSummary,
+  type CoachingServiceItem,
+  type CoachingSlot,
+} from "@/lib/api/coaching";
+import { SmartImage } from "@/components/ui/smart-image";
+import { getCurrencySymbol } from "@/lib/utils";
+import { getTwoInitials } from "../../_lib/helpers";
+
+type CoachingStep =
+  | "clubs"
+  | "club-pros"
+  | "pro-profile"
+  | "select-time"
+  | "confirm-pay"
+  | "confirmed"
+  | "my-lessons"
+  | "my-coaching";
+
+const SPECIALTY_FILTERS = [
+  "All",
+  "Full Swing",
+  "Short Game",
+  "Putting",
+  "Playing Lesson",
+  "Juniors",
+];
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_SHORT = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+];
+
+function formatMoney(amount: number, currency = "NGN") {
+  return `${getCurrencySymbol(currency)}${Math.round(amount).toLocaleString("en-US")}`;
+}
+
+function getNext10Dates() {
+  const list: Array<{ iso: string; weekday: string; dayNum: string; label: string }> = [];
+  const base = new Date();
+  for (let i = 1; i <= 10; i++) {
+    const d = new Date(base.getTime() + i * 86400000);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    list.push({
+      iso: `${yyyy}-${mm}-${dd}`,
+      weekday: DAY_NAMES[d.getDay()].toUpperCase(),
+      dayNum: dd,
+      label: `${DAY_NAMES[d.getDay()]}, ${MONTH_SHORT[d.getMonth()]} ${dd}`,
+    });
+  }
+  return list;
+}
+
+export function ProCoachingScreen({ ctx }: { ctx: any }) {
+  const {
+    targetScreen,
+    switchScreen,
+    authenticatedPlayer,
+    showToast,
+    getInMemoryMobileToken,
+  } = ctx;
+
+  const token = typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+  const isVerifiedPro = Boolean(
+    authenticatedPlayer?.isVerifiedPro &&
+      (authenticatedPlayer?.isPro ||
+        String(authenticatedPlayer?.classification || "").toUpperCase() === "PROFESSIONAL"),
+  );
+
+  const [view, setView] = useState<CoachingStep>("clubs");
+  const [clubSearch, setClubSearch] = useState("");
+  const [clubs, setClubs] = useState<CoachingClubItem[]>([]);
+  const [loadingClubs, setLoadingClubs] = useState(false);
+
+  const [selectedClub, setSelectedClub] = useState<CoachingClubItem | null>(null);
+  const [clubPros, setClubPros] = useState<CoachingProSummary[]>([]);
+  const [specialtyFilter, setSpecialtyFilter] = useState("All");
+  const [loadingPros, setLoadingPros] = useState(false);
+
+  const [proProfile, setProProfile] = useState<any | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+
+  const [selectedService, setSelectedService] = useState<CoachingServiceItem | null>(null);
+  const dateOptions = useMemo(() => getNext10Dates(), []);
+  const [selectedDateIso, setSelectedDateIso] = useState(dateOptions[0]?.iso || "");
+  const [slots, setSlots] = useState<CoachingSlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<CoachingSlot | null>(null);
+
+  // Reschedule mode
+  const [reschedulingBooking, setReschedulingBooking] = useState<CoachingBookingItem | null>(null);
+
+  // Checkout & receipt
+  const [paying, setPaying] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<CoachingBookingItem | null>(null);
+
+  // My Lessons
+  const [myBookings, setMyBookings] = useState<CoachingBookingItem[]>([]);
+  const [loadingMyBookings, setLoadingMyBookings] = useState(false);
+  const [lessonsTab, setLessonsTab] = useState<"upcoming" | "completed">("upcoming");
+
+  // My Coaching (Pro Studio)
+  const [proDashboard, setProDashboard] = useState<any | null>(null);
+  const [loadingProDash, setLoadingProDash] = useState(false);
+  const [proTab, setProTab] = useState<"bookings" | "services" | "availability">("services");
+  const [showServiceModal, setShowServiceModal] = useState(false);
+  const [editingService, setEditingService] = useState<CoachingServiceItem | null>(null);
+  const [svcTitle, setSvcTitle] = useState("");
+  const [svcDesc, setSvcDesc] = useState("");
+  const [svcDuration, setSvcDuration] = useState("60");
+  const [svcPrice, setSvcPrice] = useState("45000");
+  const [savingService, setSavingService] = useState(false);
+  const [availDraft, setAvailDraft] = useState<
+    Array<{ dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }>
+  >([]);
+  const [savingAvail, setSavingAvail] = useState(false);
+
+  const loadClubs = useCallback(async (q?: string) => {
+    setLoadingClubs(true);
+    try {
+      const list = await coachingApi.listClubs(q);
+      setClubs(Array.isArray(list) ? list : []);
+    } catch {
+      setClubs([]);
+    } finally {
+      setLoadingClubs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (targetScreen !== "pro-coaching") return;
+    const t = setTimeout(() => {
+      void loadClubs(clubSearch.trim() || undefined);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [targetScreen, clubSearch, loadClubs]);
+
+  const openClubPros = async (club: CoachingClubItem) => {
+    setSelectedClub(club);
+    setSpecialtyFilter("All");
+    setView("club-pros");
+    setLoadingPros(true);
+    try {
+      const res = await coachingApi.listClubPros(club.id);
+      setClubPros(Array.isArray(res?.pros) ? res.pros : []);
+    } catch {
+      setClubPros([]);
+    } finally {
+      setLoadingPros(false);
+    }
+  };
+
+  useEffect(() => {
+    if (view !== "club-pros" || !selectedClub) return;
+    setLoadingPros(true);
+    coachingApi
+      .listClubPros(selectedClub.id, specialtyFilter)
+      .then((res) => setClubPros(Array.isArray(res?.pros) ? res.pros : []))
+      .catch(() => setClubPros([]))
+      .finally(() => setLoadingPros(false));
+  }, [view, selectedClub, specialtyFilter]);
+
+  const openProProfile = async (proId: string) => {
+    setView("pro-profile");
+    setLoadingProfile(true);
+    try {
+      const data = await coachingApi.getProProfile(proId);
+      setProProfile(data);
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not load Pro profile", "error", "ERROR");
+      setView("club-pros");
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const openSelectTime = (service: CoachingServiceItem, rescheduleTarget?: CoachingBookingItem) => {
+    setSelectedService(service);
+    setReschedulingBooking(rescheduleTarget || null);
+    setSelectedSlot(null);
+    setSelectedDateIso(dateOptions[0]?.iso || "");
+    setView("select-time");
+  };
+
+  useEffect(() => {
+    if (view !== "select-time" || !selectedService || !selectedDateIso) return;
+    const proId = reschedulingBooking?.proId || proProfile?.id || selectedService.proId;
+    if (!proId) return;
+    setLoadingSlots(true);
+    coachingApi
+      .getAvailableSlots(proId, selectedService.id, selectedDateIso)
+      .then((res) => setSlots(Array.isArray(res?.slots) ? res.slots : []))
+      .catch(() => setSlots([]))
+      .finally(() => setLoadingSlots(false));
+  }, [view, selectedService, selectedDateIso, proProfile?.id, reschedulingBooking?.proId]);
+
+  const loadMyLessons = useCallback(async () => {
+    if (!authenticatedPlayer?.id) {
+      setMyBookings([]);
+      return;
+    }
+    setLoadingMyBookings(true);
+    try {
+      const list = await coachingApi.getMyBookings(token);
+      setMyBookings(Array.isArray(list) ? list : []);
+    } catch {
+      setMyBookings([]);
+    } finally {
+      setLoadingMyBookings(false);
+    }
+  }, [authenticatedPlayer?.id, token]);
+
+  const openMyLessons = () => {
+    setView("my-lessons");
+    void loadMyLessons();
+  };
+
+  const loadProDashboard = useCallback(async () => {
+    if (!isVerifiedPro) return;
+    setLoadingProDash(true);
+    try {
+      const d = await coachingApi.getProDashboard(token);
+      setProDashboard(d);
+      setAvailDraft(Array.isArray(d?.availability) ? d.availability : []);
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to load coaching studio", "error", "ERROR");
+    } finally {
+      setLoadingProDash(false);
+    }
+  }, [isVerifiedPro, token, showToast]);
+
+  const openProStudio = () => {
+    setView("my-coaching");
+    void loadProDashboard();
+  };
+
+  const handleConfirmAndPay = async () => {
+    if (!authenticatedPlayer?.id) {
+      showToast?.("Please sign in to book a lesson", "error", "SIGN IN REQUIRED");
+      switchScreen("login");
+      return;
+    }
+    if (!selectedService || !selectedSlot) return;
+
+    if (reschedulingBooking) {
+      setPaying(true);
+      try {
+        await coachingApi.rescheduleBooking(reschedulingBooking.id, selectedSlot.startIso, token);
+        showToast?.("Lesson rescheduled successfully", "success", "RESCHEDULED");
+        setReschedulingBooking(null);
+        openMyLessons();
+      } catch (e: any) {
+        showToast?.(e?.message || "Could not reschedule lesson", "error", "ERROR");
+      } finally {
+        setPaying(false);
+      }
+      return;
+    }
+
+    setPaying(true);
+    try {
+      const created = await coachingApi.createBooking(
+        {
+          serviceId: selectedService.id,
+          scheduledStart: selectedSlot.startIso,
+        },
+        token,
+      );
+      const refToVerify = created.paymentReference || `OC_SIM_${Date.now()}`;
+      const confirmed = await coachingApi.verifyBookingPayment(
+        created.booking.id,
+        refToVerify,
+        token,
+      );
+      setConfirmedBooking(confirmed);
+      setView("confirmed");
+      showToast?.("Lesson payment verified & confirmed!", "success", "BOOKING CONFIRMED");
+    } catch (e: any) {
+      showToast?.(e?.message || "Payment verification failed", "error", "PAYMENT FAILED");
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleSaveService = async () => {
+    if (!svcTitle.trim() || !svcPrice) return;
+    setSavingService(true);
+    try {
+      if (editingService) {
+        await coachingApi.updateService(
+          editingService.id,
+          {
+            title: svcTitle.trim(),
+            description: svcDesc.trim(),
+            durationMinutes: Number(svcDuration || 60),
+            price: Number(svcPrice),
+          },
+          token,
+        );
+        showToast?.("Service updated", "success", "SAVED");
+      } else {
+        await coachingApi.createService(
+          {
+            title: svcTitle.trim(),
+            description: svcDesc.trim(),
+            durationMinutes: Number(svcDuration || 60),
+            price: Number(svcPrice),
+          },
+          token,
+        );
+        showToast?.("New coaching service published", "success", "CREATED");
+      }
+      setShowServiceModal(false);
+      setEditingService(null);
+      await loadProDashboard();
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to save service", "error", "ERROR");
+    } finally {
+      setSavingService(false);
+    }
+  };
+
+  const handleToggleServiceActive = async (svc: CoachingServiceItem) => {
+    try {
+      await coachingApi.updateService(svc.id, { isActive: !svc.isActive }, token);
+      await loadProDashboard();
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to update service", "error", "ERROR");
+    }
+  };
+
+  const handleSaveAvailability = async () => {
+    setSavingAvail(true);
+    try {
+      await coachingApi.upsertAvailability(availDraft, token);
+      showToast?.("Weekly availability saved", "success", "UPDATED");
+      await loadProDashboard();
+    } catch (e: any) {
+      showToast?.(e?.message || "Failed to save availability", "error", "ERROR");
+    } finally {
+      setSavingAvail(false);
+    }
+  };
+
+  if (targetScreen !== "pro-coaching") return null;
+
+  const homeClubName = String(authenticatedPlayer?.club || "").trim().toLowerCase();
+  const homeClub =
+    clubs.find(
+      (c) =>
+        (authenticatedPlayer?.clubId && c.id === authenticatedPlayer.clubId) ||
+        (homeClubName && c.name.toLowerCase().includes(homeClubName)),
+    ) || null;
+  const otherClubs = homeClub ? clubs.filter((c) => c.id !== homeClub.id) : clubs;
+
+  const feePct = Number(proProfile?.platformConfig?.platformFeePercent ?? 10);
+  const lessonFee = Number(selectedService?.price ?? 0);
+  const platformFee = Math.round((lessonFee * feePct) / 100);
+  const totalDue = lessonFee + platformFee;
+
+  // ── SCREEN 6: LESSON CONFIRMED RECEIPT ──
+  if (view === "confirmed" && confirmedBooking) {
+    const proName =
+      `${confirmedBooking.pro?.firstName || ""} ${confirmedBooking.pro?.lastName || ""}`.trim() ||
+      "Club Pro";
+    const dt = new Date(confirmedBooking.scheduledStart);
+    const dtLabel = dt.toLocaleString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide px-5 py-8 justify-between">
+        <div className="space-y-6">
+          <div className="text-center pt-4">
+            <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-5">
+              <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                <Check className="w-9 h-9 stroke-[2.8]" />
+              </div>
+            </div>
+            <h1
+              className="font-serif text-[26px] font-bold text-[#0f3d2e]"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Lesson Confirmed!
+            </h1>
+            <p className="text-[14px] text-[#0f3d2e]/65 mt-1.5">
+              Your session with Pro {proName} is booked.
+            </p>
+          </div>
+
+          <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                BOOKING CODE
+              </span>
+              <span
+                className="font-serif text-[16px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {confirmedBooking.bookingCode}
+              </span>
+            </div>
+            <div className="border-t border-dashed border-[#0f3d2e]/15" />
+            <div className="space-y-3 text-[13.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#0f3d2e]/55">Service</span>
+                <span className="font-semibold text-[#0f3d2e] text-right">
+                  {confirmedBooking.service?.title}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#0f3d2e]/55">Club</span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d2e]">
+                  <span className="w-5 h-5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 text-[8.5px] font-bold grid place-items-center overflow-hidden">
+                    <SmartImage
+                      src={confirmedBooking.club?.logo || undefined}
+                      alt={confirmedBooking.club?.name || "Club"}
+                      className="w-full h-full object-cover"
+                      fallback={<span>{getTwoInitials(confirmedBooking.club?.name)}</span>}
+                    />
+                  </span>
+                  {confirmedBooking.club?.name}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#0f3d2e]/55">Date &amp; Time</span>
+                <span className="font-semibold text-[#0f3d2e]">{dtLabel}</span>
+              </div>
+            </div>
+            <div className="border-t border-[#0f3d2e]/10 pt-3.5 flex items-center justify-between">
+              <span className="text-[13.5px] font-medium text-[#0f3d2e]/70">Paid Amount</span>
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {formatMoney(confirmedBooking.totalPaidAmount, confirmedBooking.currency)}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider">
+                  PAID
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-6">
+          <button
+            type="button"
+            onClick={openMyLessons}
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer transition-all"
+          >
+            View My Lessons
+          </button>
+          <button
+            type="button"
+            onClick={() => switchScreen("hub")}
+            className="w-full h-12 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/20 text-[#0f3d2e] font-semibold text-[14px] cursor-pointer transition-all"
+          >
+            Back to Home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 5: CONFIRM & PAY ──
+  if (view === "confirm-pay" && selectedService && selectedSlot) {
+    const proName = proProfile?.name || "Club Pro";
+    const clubName = proProfile?.club?.name || selectedClub?.name || "Golf Club";
+    const chosenDateObj = dateOptions.find((d) => d.iso === selectedDateIso);
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
+          <header className="flex items-center justify-between px-4 pt-5 pb-3">
+            <button
+              type="button"
+              onClick={() => setView("select-time")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <h1
+              className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Confirm &amp; Pay
+            </h1>
+            <div className="w-10" />
+          </header>
+
+          <div className="px-4 mt-2 space-y-4">
+            {/* Dark Forest Session Card */}
+            <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
+                COACHING SESSION
+              </span>
+              <h2
+                className="font-serif text-[21px] font-bold text-white mt-1 leading-snug"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {selectedService.title}
+              </h2>
+              <div className="flex items-center gap-3 mt-3.5">
+                <div className="w-10 h-10 rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-white/15 grid place-items-center text-[12px] font-bold shrink-0">
+                  <SmartImage
+                    src={proProfile?.profilePhoto || undefined}
+                    alt={proName}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{getTwoInitials(proName)}</span>}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[14px] font-semibold text-white truncate">{proName}</div>
+                  <div className="text-[12px] text-white/70 truncate">{clubName}</div>
+                </div>
+              </div>
+              <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-2 gap-3">
+                <div>
+                  <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
+                    DATE &amp; TIME
+                  </span>
+                  <span className="text-[13px] font-semibold text-white mt-0.5 block">
+                    {chosenDateObj?.label || selectedDateIso} · {selectedSlot.label}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/55 block">
+                    DURATION
+                  </span>
+                  <span className="text-[13px] font-semibold text-white mt-0.5 block">
+                    {selectedService.durationMinutes} Minutes
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Price Breakdown Card */}
+            <div className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                PRICE BREAKDOWN
+              </span>
+              <div className="flex justify-between text-[13.5px]">
+                <span className="text-[#0f3d2e]/65">Lesson Fee</span>
+                <span className="font-semibold text-[#0f3d2e]">
+                  {formatMoney(lessonFee, selectedService.currency)}
+                </span>
+              </div>
+              <div className="flex justify-between text-[13.5px]">
+                <span className="text-[#0f3d2e]/65">Platform Service Fee ({feePct}%)</span>
+                <span className="font-semibold text-[#0f3d2e]">
+                  {formatMoney(platformFee, selectedService.currency)}
+                </span>
+              </div>
+              <div className="border-t border-[#0f3d2e]/10 pt-3 flex items-center justify-between">
+                <span className="text-[14px] font-bold text-[#0f3d2e]">Total Due</span>
+                <span
+                  className="font-serif text-[22px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {formatMoney(totalDue, selectedService.currency)}
+                </span>
+              </div>
+            </div>
+
+            {/* Policy Notice Card */}
+            <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+                <Info className="w-4 h-4" />
+              </div>
+              <p className="text-[12.5px] text-[#0f3d2e]/70 leading-relaxed">
+                Bookings are non-refundable. Free rescheduling is available up to{" "}
+                {proProfile?.platformConfig?.rescheduleCutoffHours ?? 24} hours before your session.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 space-y-2.5 shrink-0">
+          <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#0f3d2e]/55">
+            <Lock className="w-3 h-3" />
+            <span>Secured by Paystack</span>
+          </div>
+          <button
+            type="button"
+            disabled={paying}
+            onClick={handleConfirmAndPay}
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+          >
+            <span>
+              {paying
+                ? "Verifying Payment..."
+                : `Pay ${formatMoney(totalDue, selectedService.currency)} & Confirm Booking`}
+            </span>
+            {!paying && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 4: SELECT DATE & TIME ──
+  if (view === "select-time" && selectedService) {
+    const proName = reschedulingBooking
+      ? `${reschedulingBooking.pro?.firstName || ""} ${reschedulingBooking.pro?.lastName || ""}`.trim()
+      : proProfile?.name || "Club Pro";
+    const clubName = reschedulingBooking?.club?.name || proProfile?.club?.name || selectedClub?.name || "";
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
+          <header className="flex items-center justify-between px-4 pt-5 pb-3">
+            <button
+              type="button"
+              onClick={() => setView(reschedulingBooking ? "my-lessons" : "pro-profile")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center min-w-0 px-2">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {reschedulingBooking ? "Reschedule Lesson" : "Select Time"}
+              </h1>
+              <p className="text-[11.5px] text-[#0f3d2e]/60 truncate">
+                {selectedService.title} · {selectedService.durationMinutes} min
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          <div className="px-4 mt-2 space-y-5">
+            {/* Compact Pro Strip */}
+            <div className="rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-[#0f3d2e] text-white text-[11px] font-bold grid place-items-center overflow-hidden shrink-0">
+                  <SmartImage
+                    src={proProfile?.profilePhoto || reschedulingBooking?.pro?.profilePhoto || undefined}
+                    alt={proName}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{getTwoInitials(proName)}</span>}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">{proName}</div>
+                  <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">{clubName}</div>
+                </div>
+              </div>
+              <span
+                className="font-serif text-[16px] font-bold text-[#1f6b4f] shrink-0"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {formatMoney(selectedService.price, selectedService.currency)}
+              </span>
+            </div>
+
+            {/* Date Strip */}
+            <div>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+                CHOOSE DATE
+              </span>
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+                {dateOptions.map((d) => {
+                  const active = selectedDateIso === d.iso;
+                  return (
+                    <button
+                      key={d.iso}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDateIso(d.iso);
+                        setSelectedSlot(null);
+                      }}
+                      className={`w-[62px] py-3 rounded-2xl border flex flex-col items-center justify-center shrink-0 transition-all cursor-pointer ${
+                        active
+                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-sm"
+                          : "bg-[#fffdf7] border-[#0f3d2e]/10 text-[#0f3d2e] hover:bg-white"
+                      }`}
+                    >
+                      <span
+                        className={`text-[10px] font-bold tracking-wider ${
+                          active ? "text-[#c9f26b]" : "text-[#0f3d2e]/50"
+                        }`}
+                      >
+                        {d.weekday}
+                      </span>
+                      <span
+                        className="font-serif text-[19px] font-bold mt-1 leading-none"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {d.dayNum}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Available Time Slots */}
+            <div>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+                AVAILABLE TIME SLOTS
+              </span>
+              {loadingSlots ? (
+                <div className="grid grid-cols-3 gap-2.5 animate-pulse">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-11 rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/10" />
+                  ))}
+                </div>
+              ) : slots.length === 0 ? (
+                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-5 text-center text-[13px] text-[#0f3d2e]/60">
+                  No coaching slots available on this date. Try another day.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2.5">
+                  {slots.map((slot) => {
+                    const isSelected = selectedSlot?.startIso === slot.startIso;
+                    return (
+                      <button
+                        key={slot.startIso}
+                        type="button"
+                        disabled={!slot.available}
+                        onClick={() => setSelectedSlot(slot)}
+                        className={`h-11 rounded-xl text-[12.5px] font-semibold border transition-all ${
+                          !slot.available
+                            ? "bg-[#ebe6da] border-transparent text-[#0f3d2e]/35 line-through cursor-not-allowed"
+                            : isSelected
+                              ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-xs cursor-pointer"
+                              : "bg-[#fffdf7] border-[#0f3d2e]/15 text-[#0f3d2e] hover:border-[#0f3d2e]/40 cursor-pointer"
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+          <button
+            type="button"
+            disabled={!selectedSlot || paying}
+            onClick={() => {
+              if (reschedulingBooking) {
+                void handleConfirmAndPay();
+              } else {
+                setView("confirm-pay");
+              }
+            }}
+            className="w-full h-12 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] disabled:opacity-45 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+          >
+            <span>
+              {reschedulingBooking
+                ? paying
+                  ? "Rescheduling..."
+                  : "Confirm New Time"
+                : "Continue to Payment"}
+            </span>
+            <ArrowRight className="w-4 h-4 stroke-[2.4]" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 3: PRO PROFILE & SERVICES OFFERED ──
+  if (view === "pro-profile") {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
+        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+          <button
+            type="button"
+            onClick={() => setView("club-pros")}
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1
+            className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            Pro Profile
+          </h1>
+          <div className="w-10" />
+        </header>
+
+        {loadingProfile || !proProfile ? (
+          <div className="px-4 mt-3 space-y-4 animate-pulse">
+            <div className="h-52 rounded-[26px] bg-[#0f3d2e]/85" />
+            <div className="h-28 rounded-[22px] bg-[#fffdf7]" />
+            <div className="h-28 rounded-[22px] bg-[#fffdf7]" />
+          </div>
+        ) : (
+          <div className="px-4 mt-2 space-y-5">
+            {/* Dark Forest Pro Hero Card */}
+            <div className="rounded-[26px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
+              <div className="flex items-center gap-3.5">
+                <div className="w-16 h-16 rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-white/15 grid place-items-center font-bold text-[18px] shrink-0">
+                  <SmartImage
+                    src={proProfile.profilePhoto || undefined}
+                    alt={proProfile.name}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{getTwoInitials(proProfile.name)}</span>}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wider">
+                    VERIFIED CLUB PRO
+                  </span>
+                  <h2
+                    className="font-serif text-[21px] font-bold text-white leading-tight mt-1 truncate"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {proProfile.name}
+                  </h2>
+                  {proProfile.club && (
+                    <div className="flex items-center gap-1.5 mt-1 text-[12px] text-white/75">
+                      <span className="w-4 h-4 rounded-full bg-white text-[#0f3d2e] text-[8px] font-bold grid place-items-center overflow-hidden shrink-0">
+                        <SmartImage
+                          src={proProfile.club.logo || undefined}
+                          alt={proProfile.club.name}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getTwoInitials(proProfile.club.name)}</span>}
+                        />
+                      </span>
+                      <span className="truncate">{proProfile.club.name}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-[13px] text-white/75 mt-3.5 leading-relaxed">{proProfile.proBio}</p>
+
+              <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-3 divide-x divide-white/15 text-center">
+                <div>
+                  <div
+                    className="font-serif text-[18px] font-bold text-white"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {proProfile.proExperienceYears || 5} yrs
+                  </div>
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                    EXPERIENCE
+                  </div>
+                </div>
+                <div>
+                  <div
+                    className="font-serif text-[18px] font-bold text-white"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {proProfile.completedLessonsCount ?? 0}
+                  </div>
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                    LESSONS
+                  </div>
+                </div>
+                <div>
+                  <div
+                    className="font-serif text-[18px] font-bold text-white inline-flex items-center gap-1"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    <span>Pro</span>
+                    <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#c9f26b]" />
+                  </div>
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                    VERIFIED
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Services Offered */}
+            <div className="space-y-3">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block px-1">
+                SERVICES OFFERED
+              </span>
+              {Array.isArray(proProfile.services) && proProfile.services.length > 0 ? (
+                proProfile.services.map((svc: CoachingServiceItem) => (
+                  <div
+                    key={svc.id}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3
+                        className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {svc.title}
+                      </h3>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f5f1e6] text-[#0f3d2e]/70 text-[11px] font-semibold shrink-0">
+                        <Clock className="w-3 h-3" />
+                        {svc.durationMinutes} min
+                      </span>
+                    </div>
+                    {svc.description && (
+                      <p className="text-[13px] text-[#0f3d2e]/65 leading-relaxed">
+                        {svc.description}
+                      </p>
+                    )}
+                    <div className="pt-1 flex items-center justify-between gap-2">
+                      <span
+                        className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {formatMoney(svc.price, svc.currency)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openSelectTime(svc)}
+                        className="px-4 py-2 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
+                      >
+                        <span>Select</span>
+                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/60">
+                  This Pro has not published any active coaching services yet.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── SCREEN 2: CLUB PROFESSIONALS DIRECTORY ──
+  if (view === "club-pros" && selectedClub) {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
+        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+          <button
+            type="button"
+            onClick={() => setView("clubs")}
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="text-center min-w-0 px-2">
+            <h1
+              className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Club Professionals
+            </h1>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] truncate mt-0.5">
+              {selectedClub.name}
+            </p>
+          </div>
+          <div className="w-10" />
+        </header>
+
+        <div className="px-4 mt-2 space-y-4">
+          {/* Selected Club Summary Strip */}
+          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0">
+              <SmartImage
+                src={selectedClub.logo || undefined}
+                alt={selectedClub.name}
+                className="w-full h-full object-cover"
+                fallback={<span>{getTwoInitials(selectedClub.name)}</span>}
+              />
+            </div>
+            <div className="min-w-0">
+              <div
+                className="font-serif text-[15.5px] font-bold text-[#0f3d2e] truncate"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {selectedClub.name}
+              </div>
+              <div className="text-[12px] font-medium text-[#1f6b4f]">
+                {clubPros.length} Verified {clubPros.length === 1 ? "Pro" : "Pros"} Available
+              </div>
+            </div>
+          </div>
+
+          {/* Specialty Filter Pills */}
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+            {SPECIALTY_FILTERS.map((spec) => {
+              const active = specialtyFilter === spec;
+              return (
+                <button
+                  key={spec}
+                  type="button"
+                  onClick={() => setSpecialtyFilter(spec)}
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0 border transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-[#fffdf7] border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:bg-white"
+                  }`}
+                >
+                  {spec}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Pro Cards */}
+          {loadingPros ? (
+            <div className="space-y-3 animate-pulse">
+              {[0, 1].map((i) => (
+                <div key={i} className="h-44 rounded-[24px] bg-[#fffdf7]" />
+              ))}
+            </div>
+          ) : clubPros.length === 0 ? (
+            <div className="py-10 text-center">
+              <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
+                <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                  <Star className="w-8 h-8" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                No verified pros found
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/60 mt-1.5 max-w-[250px] mx-auto">
+                No verified club professionals match this filter at {selectedClub.name} yet.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {clubPros.map((pro) => (
+                <div
+                  key={pro.id}
+                  className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="relative shrink-0">
+                      <div className="w-14 h-14 rounded-full bg-[#0f3d2e] text-white font-bold text-[15px] grid place-items-center overflow-hidden">
+                        <SmartImage
+                          src={pro.profilePhoto || undefined}
+                          alt={pro.name}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getTwoInitials(pro.name)}</span>}
+                        />
+                      </div>
+                      <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#c9f26b] border-2 border-[#fffdf7] grid place-items-center text-[#0f3d2e]">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3
+                          className="font-serif text-[17px] font-bold text-[#0f3d2e] truncate"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {pro.name}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wider">
+                          VERIFIED PRO
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5 truncate">
+                        {pro.proTourId ? `${pro.proTourId} · ` : ""}
+                        {pro.proExperienceYears ? `${pro.proExperienceYears} yrs · ` : ""}
+                        {pro.clubName}
+                      </p>
+                      {pro.proSpecialties.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {pro.proSpecialties.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-2.5 py-0.5 rounded-full bg-[#f5f1e6] text-[#0f3d2e]/75 text-[11px] font-medium"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#0f3d2e]/8 pt-3 flex items-center justify-between gap-2">
+                    <span
+                      className="font-serif text-[17px] font-bold text-[#1f6b4f]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {pro.startingPrice !== null
+                        ? `From ${formatMoney(pro.startingPrice, pro.currency)}`
+                        : "Services coming soon"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openProProfile(pro.id)}
+                      className="px-4 py-2 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all"
+                    >
+                      <span>View Services</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#c9f26b]" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 7: MY LESSONS (PLAYER UPCOMING & COMPLETED) ──
+  if (view === "my-lessons") {
+    const upcoming = myBookings.filter((b) => b.status === "CONFIRMED");
+    const completed = myBookings.filter((b) => b.status !== "CONFIRMED");
+    const list = lessonsTab === "upcoming" ? upcoming : completed;
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
+        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+          <button
+            type="button"
+            onClick={() => setView("clubs")}
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1
+            className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            My Lessons
+          </h1>
+          <button
+            type="button"
+            onClick={() => setView("clubs")}
+            className="h-9 px-3 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#c9f26b]" />
+            <span>Book</span>
+          </button>
+        </header>
+
+        <div className="px-4 mt-2 space-y-4">
+          <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
+            <button
+              type="button"
+              onClick={() => setLessonsTab("upcoming")}
+              className={`flex-1 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+                lessonsTab === "upcoming"
+                  ? "bg-[#0f3d2e] text-white shadow-xs"
+                  : "text-[#0f3d2e]/65"
+              }`}
+            >
+              Upcoming ({upcoming.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLessonsTab("completed")}
+              className={`flex-1 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
+                lessonsTab === "completed"
+                  ? "bg-[#0f3d2e] text-white shadow-xs"
+                  : "text-[#0f3d2e]/65"
+              }`}
+            >
+              Completed ({completed.length})
+            </button>
+          </div>
+
+          {loadingMyBookings ? (
+            <div className="space-y-3 animate-pulse">
+              {[0, 1].map((i) => (
+                <div key={i} className="h-36 rounded-[22px] bg-[#fffdf7]" />
+              ))}
+            </div>
+          ) : list.length === 0 ? (
+            <div className="py-10 text-center">
+              <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
+                <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                  <Clock className="w-8 h-8" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[20px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                No {lessonsTab} lessons yet
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/60 mt-1.5">
+                Book a session with a verified Club Pro to see it here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {list.map((b) => {
+                const dt = new Date(b.scheduledStart);
+                const month = MONTH_SHORT[dt.getMonth()];
+                const day = String(dt.getDate()).padStart(2, "0");
+                const time = dt.toLocaleTimeString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                });
+                const proName =
+                  `${b.pro?.firstName || ""} ${b.pro?.lastName || ""}`.trim() || "Club Pro";
+
+                return (
+                  <div
+                    key={b.id}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
+                  >
+                    <div className="flex gap-3">
+                      <div className="w-14 rounded-2xl bg-[#0f3d2e] text-white flex flex-col items-center justify-center py-2.5 shrink-0">
+                        <span className="text-[9.5px] font-bold tracking-wider text-[#c9f26b]">
+                          {month}
+                        </span>
+                        <span
+                          className="font-serif text-[22px] font-bold leading-none mt-1"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {day}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3
+                            className="font-serif text-[16px] font-bold text-[#0f3d2e] leading-snug truncate"
+                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          >
+                            {b.service?.title}
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase shrink-0">
+                            {b.status}
+                          </span>
+                        </div>
+                        <p className="text-[12.5px] text-[#0f3d2e]/65 truncate mt-1">
+                          {proName} · {b.club?.name}
+                        </p>
+                        <p className="text-[12px] text-[#1f6b4f] font-medium mt-1 inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" />
+                          {time} · {b.durationMinutes} min
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-[#0f3d2e]/8 pt-3 grid grid-cols-2 gap-2.5">
+                      {b.canReschedule ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openSelectTime(
+                              {
+                                id: b.service.id,
+                                proId: b.proId,
+                                clubId: b.clubId,
+                                title: b.service.title,
+                                category: b.service.category || "SWING",
+                                durationMinutes: b.durationMinutes,
+                                price: b.grossAmount,
+                                currency: b.currency,
+                                isActive: true,
+                              },
+                              b,
+                            )
+                          }
+                          className="h-9 rounded-full bg-[#f5f1e6] hover:bg-[#ebe5d5] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Reschedule</span>
+                        </button>
+                      ) : (
+                        <div className="h-9 rounded-full bg-[#f5f1e6]/70 text-[#0f3d2e]/45 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1">
+                          <Lock className="w-3 h-3" />
+                          <span>Locked (&lt;{b.rescheduleCutoffHours ?? 24}h)</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmedBooking(b);
+                          setView("confirmed");
+                        }}
+                        className="h-9 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12px] font-semibold cursor-pointer hover:bg-[#f5f1e6]"
+                      >
+                        View Receipt
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 8: MY COACHING (PRO STUDIO — VERIFIED PROS ONLY) ──
+  if (view === "my-coaching" && isVerifiedPro) {
+    const earnings = proDashboard?.earnings || {
+      availableEarnings: 0,
+      completedLessonsCount: 0,
+      platformFeePercent: 10,
+      currency: "NGN",
+    };
+    const services: CoachingServiceItem[] = Array.isArray(proDashboard?.services)
+      ? proDashboard.services
+      : [];
+    const proBookings: CoachingBookingItem[] = Array.isArray(proDashboard?.bookings)
+      ? proDashboard.bookings
+      : [];
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8 relative">
+        <header className="flex items-center justify-between px-4 pt-5 pb-3">
+          <button
+            type="button"
+            onClick={() => setView("clubs")}
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1
+            className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            My Coaching
+          </h1>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingService(null);
+              setSvcTitle("");
+              setSvcDesc("");
+              setSvcDuration("60");
+              setSvcPrice("45000");
+              setShowServiceModal(true);
+            }}
+            className="h-9 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Add Service</span>
+          </button>
+        </header>
+
+        <div className="px-4 mt-2 space-y-4">
+          {/* Dark Forest Earnings Card */}
+          <div className="rounded-[24px] bg-[#0f3d2e] text-[#f5f1e6] p-5 shadow-lg shadow-[#0f3d2e]/15">
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
+              AVAILABLE EARNINGS
+            </span>
+            <div className="flex items-center justify-between gap-3 mt-1.5">
+              <span
+                className="font-serif text-[28px] font-bold text-white leading-none"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {formatMoney(earnings.availableEarnings, earnings.currency)}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  showToast?.("Payout requests are processed via Club Admin Payouts", "info", "PAYOUTS")
+                }
+                className="px-4 py-2 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <span>Withdraw</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-[11.5px] text-white/65 mt-2.5">
+              {earnings.completedLessonsCount} completed lessons · {earnings.platformFeePercent}% platform service fee
+            </p>
+          </div>
+
+          {/* 3-Way Segmented Control */}
+          <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
+            {(["bookings", "services", "availability"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setProTab(t)}
+                className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold capitalize transition-all cursor-pointer ${
+                  proTab === t ? "bg-[#0f3d2e] text-white shadow-xs" : "text-[#0f3d2e]/65"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {loadingProDash ? (
+            <div className="space-y-3 animate-pulse">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-24 rounded-[20px] bg-[#fffdf7]" />
+              ))}
+            </div>
+          ) : proTab === "services" ? (
+            <div className="space-y-3">
+              {services.length === 0 ? (
+                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/65">
+                  Tap <strong>+ Add Service</strong> above to publish your first coaching package.
+                </div>
+              ) : (
+                services.map((svc) => (
+                  <div
+                    key={svc.id}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3
+                          className="font-serif text-[16.5px] font-bold text-[#0f3d2e]"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {svc.title}
+                        </h3>
+                        <p className="text-[12px] text-[#0f3d2e]/55">{svc.durationMinutes} min</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleServiceActive(svc)}
+                        className="inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span className="text-[11.5px] font-semibold text-[#0f3d2e]/65">
+                          {svc.isActive ? "Active" : "Paused"}
+                        </span>
+                        <div
+                          className={`w-10 h-6 rounded-full relative transition-colors ${
+                            svc.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
+                          }`}
+                        >
+                          <div
+                            className={`absolute top-1 w-4 h-4 rounded-full transition-all ${
+                              svc.isActive ? "left-5 bg-[#0f3d2e]" : "left-1 bg-white"
+                            }`}
+                          />
+                        </div>
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span
+                        className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {formatMoney(svc.price, svc.currency)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingService(svc);
+                          setSvcTitle(svc.title);
+                          setSvcDesc(svc.description || "");
+                          setSvcDuration(String(svc.durationMinutes));
+                          setSvcPrice(String(svc.price));
+                          setShowServiceModal(true);
+                        }}
+                        className="w-9 h-9 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e] cursor-pointer"
+                        aria-label="Edit service"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : proTab === "bookings" ? (
+            <div className="space-y-3">
+              {proBookings.length === 0 ? (
+                <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/65">
+                  No player bookings yet.
+                </div>
+              ) : (
+                proBookings.map((b) => {
+                  const playerName =
+                    `${b.player?.firstName || ""} ${b.player?.lastName || ""}`.trim() || "Player";
+                  const dt = new Date(b.scheduledStart).toLocaleString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <div
+                      key={b.id}
+                      className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-serif text-[15.5px] font-bold text-[#0f3d2e]">
+                          {playerName}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase">
+                          {b.status}
+                        </span>
+                      </div>
+                      <p className="text-[12.5px] text-[#0f3d2e]/65">
+                        {b.service?.title} · {dt}
+                      </p>
+                      {b.status === "CONFIRMED" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await coachingApi.markBookingCompleted(b.id, token);
+                            showToast?.("Lesson marked completed", "success", "COMPLETED");
+                            await loadProDashboard();
+                          }}
+                          className="w-full h-9 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                          Mark Lesson Completed
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {availDraft.map((row, idx) => (
+                <div
+                  key={row.dayOfWeek}
+                  className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAvailDraft((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, isActive: !r.isActive } : r)),
+                      )
+                    }
+                    className="flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <div
+                      className={`w-9 h-5 rounded-full relative transition-colors ${
+                        row.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
+                      }`}
+                    >
+                      <div
+                        className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                          row.isActive ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                        }`}
+                      />
+                    </div>
+                    <span className="text-[13px] font-bold text-[#0f3d2e] w-9 text-left">
+                      {DAY_NAMES[row.dayOfWeek]}
+                    </span>
+                  </button>
+                  <div className="flex items-center gap-1.5 text-[12px]">
+                    <input
+                      type="time"
+                      value={row.startTime}
+                      disabled={!row.isActive}
+                      onChange={(e) =>
+                        setAvailDraft((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
+                        )
+                      }
+                      className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                    />
+                    <span>–</span>
+                    <input
+                      type="time"
+                      value={row.endTime}
+                      disabled={!row.isActive}
+                      onChange={(e) =>
+                        setAvailDraft((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
+                        )
+                      }
+                      className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                    />
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={savingAvail}
+                onClick={handleSaveAvailability}
+                className="w-full h-11 rounded-full bg-[#0f3d2e] text-white text-[13.5px] font-semibold mt-2 cursor-pointer"
+              >
+                {savingAvail ? "Saving..." : "Save Weekly Availability"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Add / Edit Service Sheet Modal */}
+        {showServiceModal && (
+          <div
+            className="absolute inset-0 z-50 bg-black/50 flex flex-col justify-end"
+            onClick={() => setShowServiceModal(false)}
+          >
+            <div
+              className="bg-[#f5f1e6] rounded-t-[28px] p-5 space-y-4 border-t border-[#0f3d2e]/15"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3
+                  className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {editingService ? "Edit Service" : "New Coaching Service"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowServiceModal(false)}
+                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  value={svcTitle}
+                  onChange={(e) => setSvcTitle(e.target.value)}
+                  placeholder="Service Title (e.g. 1-on-1 Swing Assessment)"
+                  className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                />
+                <textarea
+                  rows={2}
+                  value={svcDesc}
+                  onChange={(e) => setSvcDesc(e.target.value)}
+                  placeholder="Short description of what players will learn..."
+                  className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e]"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="number"
+                    min={15}
+                    max={360}
+                    value={svcDuration}
+                    onChange={(e) => setSvcDuration(e.target.value)}
+                    placeholder="Duration (min)"
+                    className="h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                  />
+                  <input
+                    type="number"
+                    min={1000}
+                    value={svcPrice}
+                    onChange={(e) => setSvcPrice(e.target.value)}
+                    placeholder="Price (₦)"
+                    className="h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingService}
+                onClick={handleSaveService}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+              >
+                {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── SCREEN 1: BOOK A PRO — SELECT GOLF CLUB (DEFAULT) ──
+  return (
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-y-auto scrollbar-hide pb-8">
+      <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
+        <button
+          type="button"
+          onClick={() => switchScreen("hub")}
+          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer shrink-0"
+          aria-label="Back to Home"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <div className="text-center min-w-0">
+          <h1
+            className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            Book a Pro
+          </h1>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] mt-0.5">
+            SELECT GOLF CLUB
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openMyLessons}
+          className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold cursor-pointer shrink-0"
+        >
+          My Lessons
+        </button>
+      </header>
+
+      <div className="px-4 mt-2 space-y-5">
+        {/* Verified Pro Studio Shortcut (ONLY shown to Verified Club Pros) */}
+        {isVerifiedPro && (
+          <button
+            type="button"
+            onClick={openProStudio}
+            className="w-full rounded-2xl bg-[#0f3d2e] text-white px-4 py-3 flex items-center justify-between cursor-pointer shadow-sm"
+          >
+            <div className="text-left">
+              <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] block">
+                VERIFIED CLUB PRO
+              </span>
+              <span className="text-[13.5px] font-semibold">Open My Coaching Studio</span>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold">
+              Manage →
+            </span>
+          </button>
+        )}
+
+        {/* Search Input */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={clubSearch}
+            onChange={(e) => setClubSearch(e.target.value)}
+            placeholder="Search golf clubs or cities..."
+            className="w-full h-12 pl-11 pr-4 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+          />
+        </div>
+
+        {/* Home Club Highlighted Card */}
+        {homeClub && (
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+              YOUR HOME CLUB
+            </span>
+            <button
+              type="button"
+              onClick={() => openClubPros(homeClub)}
+              className="w-full rounded-[22px] bg-[#fffdf7] border-2 border-[#c9f26b] p-4 flex items-center justify-between gap-3 text-left shadow-2xs hover:bg-white transition-all cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0">
+                  <SmartImage
+                    src={homeClub.logo || undefined}
+                    alt={homeClub.name}
+                    className="w-full h-full object-cover"
+                    fallback={<span>{getTwoInitials(homeClub.name)}</span>}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <h2
+                    className="font-serif text-[16.5px] font-bold text-[#0f3d2e] truncate"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {homeClub.name}
+                  </h2>
+                  <p className="text-[12px] text-[#0f3d2e]/55 truncate mt-0.5">{homeClub.location}</p>
+                  <span
+                    className={`inline-block mt-2 px-3 py-0.5 rounded-full text-[11px] font-semibold ${
+                      homeClub.verifiedProsCount > 0
+                        ? "bg-[#c9f26b] text-[#0f3d2e]"
+                        : "bg-[#ebe6da] text-[#0f3d2e]/55"
+                    }`}
+                  >
+                    {homeClub.verifiedProsCount > 0
+                      ? `${homeClub.verifiedProsCount} Verified ${homeClub.verifiedProsCount === 1 ? "Pro" : "Pros"}`
+                      : "No Pros Available"}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#0f3d2e]/40 shrink-0" />
+            </button>
+          </div>
+        )}
+
+        {/* All Golf Clubs */}
+        <div>
+          <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+            ALL GOLF CLUBS
+          </span>
+          {loadingClubs ? (
+            <div className="space-y-3 animate-pulse">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-20 rounded-[20px] bg-[#fffdf7]" />
+              ))}
+            </div>
+          ) : otherClubs.length === 0 ? (
+            <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/60">
+              No golf clubs match your search.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {otherClubs.map((club) => {
+                const hasPros = club.verifiedProsCount > 0;
+                return (
+                  <button
+                    key={club.id}
+                    type="button"
+                    disabled={!hasPros}
+                    onClick={() => openClubPros(club)}
+                    className={`w-full rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all ${
+                      hasPros
+                        ? "hover:bg-white cursor-pointer"
+                        : "opacity-55 cursor-not-allowed"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0">
+                        <SmartImage
+                          src={club.logo || undefined}
+                          alt={club.name}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getTwoInitials(club.name)}</span>}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3
+                          className="font-serif text-[15.5px] font-bold text-[#0f3d2e] leading-snug line-clamp-2"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {club.name}
+                        </h3>
+                        <p className="text-[12px] text-[#0f3d2e]/55 truncate mt-0.5">
+                          {club.location}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                        hasPros
+                          ? "bg-[#c9f26b] text-[#0f3d2e]"
+                          : "bg-[#ebe6da] text-[#0f3d2e]/60"
+                      }`}
+                    >
+                      {hasPros
+                        ? `${club.verifiedProsCount} ${club.verifiedProsCount === 1 ? "Pro" : "Pros"}`
+                        : "No Pros Available"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

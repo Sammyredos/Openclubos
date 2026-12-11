@@ -136,7 +136,11 @@ const DEFAULT_FORM = {
   clubId: "",
   handicap: "20",
   classification: "AMATEUR" as "BEGINNER" | "AMATEUR" | "PROFESSIONAL",
+  isVerifiedPro: false,
   proTourId: "",
+  proBio: "",
+  proExperienceYears: "",
+  proSpecialties: [] as string[],
   profileImage: "",
   status: "ACTIVE" as "ACTIVE" | "SUSPENDED" | "EXPIRED",
 };
@@ -283,6 +287,15 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               ? "BEGINNER"
               : "AMATEUR",
           proTourId: editingUser.proTourId || "",
+          isVerifiedPro: Boolean((editingUser as any).isVerifiedPro),
+          proBio: (editingUser as any).proBio || "",
+          proExperienceYears:
+            (editingUser as any).proExperienceYears != null
+              ? String((editingUser as any).proExperienceYears)
+              : "",
+          proSpecialties: Array.isArray((editingUser as any).proSpecialties)
+            ? (editingUser as any).proSpecialties
+            : [],
           profileImage: editingUser.profilePhoto && !editingUser.profilePhoto.includes("ui-avatars.com") ? editingUser.profilePhoto : "",
           status: editingUser.status || "ACTIVE",
         });
@@ -645,7 +658,25 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
         handicap: formData.roles.includes("PLAYER") ? parseFloat(formData.handicap) : undefined,
         classification: formData.roles.includes("PLAYER") ? formData.classification : undefined,
         isPro: formData.roles.includes("PLAYER") ? formData.classification === "PROFESSIONAL" : undefined,
+        isVerifiedPro:
+          formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL"
+            ? Boolean(formData.isVerifiedPro)
+            : false,
         proTourId: formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL" ? (formData.proTourId.trim() || null) : null,
+        proBio:
+          formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL"
+            ? formData.proBio.trim() || null
+            : null,
+        proExperienceYears:
+          formData.roles.includes("PLAYER") &&
+          formData.classification === "PROFESSIONAL" &&
+          formData.proExperienceYears !== ""
+            ? Number(formData.proExperienceYears)
+            : null,
+        proSpecialties:
+          formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL"
+            ? formData.proSpecialties
+            : [],
         dob: formData.dob || undefined,
         gender: formData.gender || undefined,
         state: formData.state || undefined,
@@ -950,6 +981,106 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         onChange={(e) => setFormData({ ...formData, proTourId: e.target.value })}
                       />
                     </Field>
+                  )}
+                </div>
+              )}
+
+              {formData.roles.includes("PLAYER") && formData.classification === "PROFESSIONAL" && (
+                <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] p-4 sm:p-5 space-y-4">
+                  <div
+                    className="flex items-center justify-between gap-4 cursor-pointer"
+                    onClick={() =>
+                      setFormData((prev) => ({ ...prev, isVerifiedPro: !prev.isVerifiedPro }))
+                    }
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-semibold text-[#0F172A]">
+                          Verified Club Pro (Coaching Enabled)
+                        </span>
+                        {formData.isVerifiedPro && (
+                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60]">
+                            VERIFIED PRO
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                        Approve this professional golfer to list paid coaching services and accept bookings at their home club.
+                      </p>
+                    </div>
+                    <div
+                      className={cn(
+                        "relative w-11 h-6 rounded-full transition-colors shrink-0",
+                        formData.isVerifiedPro ? "bg-[#009A60]" : "bg-[#D1DDD6]",
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                          formData.isVerifiedPro ? "left-6" : "left-1",
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {formData.isVerifiedPro && (
+                    <div className="pt-3 border-t border-[#E1EFE5] space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <Field label="Coaching Experience (Years)">
+                          <Input
+                            type="number"
+                            min={0}
+                            max={60}
+                            placeholder="e.g. 10"
+                            value={formData.proExperienceYears}
+                            onChange={(e) =>
+                              setFormData({ ...formData, proExperienceYears: e.target.value })
+                            }
+                          />
+                        </Field>
+                        <Field label="Coaching Bio (Optional)">
+                          <Input
+                            placeholder="e.g. PGA-certified coach focusing on swing & short game"
+                            value={formData.proBio}
+                            onChange={(e) => setFormData({ ...formData, proBio: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                          Coaching Specialties
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {["Full Swing", "Short Game", "Putting", "Playing Lesson", "Juniors"].map(
+                            (spec) => {
+                              const active = formData.proSpecialties.includes(spec);
+                              return (
+                                <button
+                                  key={spec}
+                                  type="button"
+                                  onClick={() =>
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      proSpecialties: active
+                                        ? prev.proSpecialties.filter((s) => s !== spec)
+                                        : [...prev.proSpecialties, spec],
+                                    }))
+                                  }
+                                  className={cn(
+                                    "px-3.5 py-1.5 rounded-full text-[13px] font-medium border transition-all cursor-pointer",
+                                    active
+                                      ? "bg-[#009A60] border-[#009A60] text-white font-semibold"
+                                      : "bg-white border-[#E1EFE5] text-[#475569] hover:border-[#009A60]/50",
+                                  )}
+                                >
+                                  {spec}
+                                </button>
+                              );
+                            },
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
               )}

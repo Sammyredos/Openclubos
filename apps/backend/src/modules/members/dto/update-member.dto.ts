@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/swagger';
 import { UserRole, Gender, PlayerClassification } from '@prisma/client';
-import { IsEnum, IsOptional, IsString, IsNumber, Min, Max, IsBoolean } from 'class-validator';
+import { IsArray, IsEnum, IsOptional, IsString, IsNumber, Min, Max, IsBoolean } from 'class-validator';
 import { CreateMemberDto } from './create-member.dto';
 
 export class UpdateMemberDto extends PartialType(CreateMemberDto) {
@@ -31,8 +31,27 @@ export class UpdateMemberDto extends PartialType(CreateMemberDto) {
   isPro?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  isVerifiedPro?: boolean;
+
+  @IsOptional()
   @IsString()
   proTourId?: string;
+
+  @IsOptional()
+  @IsString()
+  proBio?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  proSpecialties?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(70)
+  proExperienceYears?: number;
 
   @IsOptional()
   @IsString()
