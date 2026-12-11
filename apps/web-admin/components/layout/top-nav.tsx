@@ -103,6 +103,9 @@ export function TopNav() {
       if (pathname === "/organizer-admin/tournaments") {
         return { segments: [root, { label: "TOURNAMENTS" }], pageTitle: "Tournaments" };
       }
+      if (pathname === "/organizer-admin/coaching" || pathname.startsWith("/organizer-admin/coaching/")) {
+        return { segments: [root, { label: "PRO COACHING" }], pageTitle: "Pro Coaching" };
+      }
       if (pathname === "/organizer-admin/tournaments/create") {
         return {
           segments: [root, { label: "TOURNAMENTS", href: "/organizer-admin/tournaments" }, { label: "CREATE" }],
@@ -194,6 +197,9 @@ export function TopNav() {
     }
     if (pathname === "/super-admin/tournaments") {
       return { segments: [adminRoot, { label: "TOURNAMENTS" }], pageTitle: "Tournaments" };
+    }
+    if (pathname === "/super-admin/coaching" || pathname.startsWith("/super-admin/coaching/")) {
+      return { segments: [adminRoot, { label: "PRO COACHING" }], pageTitle: "Pro Coaching" };
     }
     if (pathname === "/super-admin/tournaments/create") {
       return {

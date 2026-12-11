@@ -69,10 +69,10 @@ const PAYOUT_STATUS_OPTIONS = [
   { value: "REJECTED", label: "Rejected" },
 ];
 
-type WorkspaceTab = "bookings" | "pros" | "transactions" | "payouts";
+type WorkspaceTab = "pros" | "bookings" | "transactions" | "payouts";
 
 export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("bookings");
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("pros");
   const [search, setSearch] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -576,8 +576,8 @@ export function CoachingAdminWorkspace({ isSuperAdmin = false }: CoachingAdminWo
           <div className="inline-flex items-center bg-[#E8F1EC]/60 border border-[#E1EFE5] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
             {(
               [
-                { id: "bookings", label: "Coaching Bookings", count: bookings.length },
                 { id: "pros", label: "Club Professionals", count: pros.length },
+                { id: "bookings", label: "Coaching Bookings", count: bookings.length },
                 { id: "transactions", label: "Transactions", count: transactions.length },
                 { id: "payouts", label: "Pro Payouts", count: payouts.length },
               ] as Array<{ id: WorkspaceTab; label: string; count: number }>
