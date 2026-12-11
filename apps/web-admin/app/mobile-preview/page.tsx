@@ -7779,178 +7779,260 @@ export default function MobilePreviewPage() {
     return [phoneSlots[0], phoneSlots[1], phoneSlots[2]];
   };
 
-  // --- Consistent Skeleton Loaders for all Mobile Screens ---
+  // --- Consistent Editorial Skeleton Loaders for all Mobile Screens ---
   const renderHubSkeleton = () => (
     <div className="flex-1 min-h-full flex flex-col pb-6 bg-[#f5f1e6] relative overflow-x-hidden select-none animate-pulse">
       {/* 1. Top Scenic Hero Area Placeholder */}
-      <div className="relative w-full h-[310px] shrink-0 bg-[#0a261a] p-4 flex flex-col justify-between">
-        {/* Top Action Bar */}
+      <div className="relative w-full h-[300px] shrink-0 bg-[#0f3d2e] p-4 flex flex-col justify-between">
         <div className="flex items-center justify-end gap-2 pt-1">
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
         </div>
-        {/* Competitor Profile Identity */}
         <div className="flex flex-col items-start pb-2">
-          <div className="w-14 h-14 rounded-full bg-white/20 border-2 border-white/40 mb-3" />
+          <div className="w-14 h-14 rounded-full bg-white/20 border-2 border-white/35 mb-3" />
           <div className="h-2.5 w-28 rounded-md bg-white/20 mb-2" />
           <div className="h-6 w-44 rounded-lg bg-white/30 mb-2.5" />
-          <div className="h-6 w-32 rounded-full bg-white/15 border border-white/20" />
+          <div className="h-6 w-32 rounded-full bg-[#c9f26b]/25 border border-[#c9f26b]/30" />
         </div>
       </div>
 
       {/* 2. Dual Floating Action Cards */}
       <div className="-mt-5 px-4 relative z-10 w-full">
         <div className="flex items-center gap-2.5">
-          <div className="flex-1 h-[68px] bg-white rounded-2xl px-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#e2ede5] shrink-0" />
-            <div className="space-y-1.5 flex-1 min-w-0">
-              <div className="h-3.5 w-16 rounded-md bg-slate-200/80" />
-              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
-            </div>
-          </div>
-          <div className="flex-1 h-[68px] bg-white rounded-2xl px-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#e2ede5] shrink-0" />
-            <div className="space-y-1.5 flex-1 min-w-0">
-              <div className="h-3.5 w-16 rounded-md bg-slate-200/80" />
-              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Friends Playing Now Avatar Row */}
-      <div className="w-full px-4 pt-6">
-        <div className="h-4 w-36 rounded-md bg-slate-200/90 mb-3" />
-        <div className="flex items-center gap-3">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex flex-col items-center gap-1.5">
-              <div className="w-12 h-12 rounded-full bg-white border border-slate-200/80 shadow-2xs" />
-              <div className="h-2 w-10 rounded-md bg-slate-200/80" />
+          {[0, 1].map((i) => (
+            <div key={i} className="flex-1 h-[68px] bg-[#fffdf7] rounded-2xl px-3 border border-[#0f3d2e]/10 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#c9f26b]/45 shrink-0" />
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="h-3.5 w-16 rounded-md bg-[#0f3d2e]/15" />
+                <div className="h-2.5 w-24 rounded-md bg-[#0f3d2e]/8" />
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 5. Featured Tournaments Carousel Section */}
-      <div className="w-full px-4 pt-5">
-        <div className="h-4 w-44 rounded-md bg-slate-200/90 mb-3" />
-        <div className="w-full h-[76px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center gap-3.5">
-          <div className="w-[50px] h-[50px] rounded-xl bg-[#f5f1e6] shrink-0" />
-          <div className="space-y-2 flex-1">
-            <div className="h-3.5 w-3/4 rounded-md bg-slate-200/80" />
-            <div className="h-2.5 w-1/2 rounded-md bg-slate-100" />
-          </div>
+      {/* 3. Friends Playing Now Avatar Row */}
+      <div className="w-full px-4 pt-6">
+        <div className="h-3.5 w-36 rounded-md bg-[#0f3d2e]/12 mb-3" />
+        <div className="flex items-center gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex flex-col items-center gap-1.5">
+              <div className="w-12 h-12 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs" />
+              <div className="h-2 w-10 rounded-md bg-[#0f3d2e]/10" />
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* 5.5 Handicap Tracker Card Skeleton */}
-      <div className="w-full px-4 pt-4">
-        <div className="w-full h-[148px] rounded-[24px] bg-[#052417] border border-[#0D3826] p-4 flex flex-col justify-between">
+      {/* 4. Upcoming Rounds Card Skeleton (Regal Deep Navy) */}
+      <div className="w-full px-4 pt-5">
+        <div className="flex items-center justify-between mb-3">
+          <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/12" />
+          <div className="h-3 w-16 rounded-md bg-[#0f3d2e]/8" />
+        </div>
+        <div className="w-full rounded-[24px] bg-[#132247] p-4 space-y-3.5">
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-[13px] bg-[#093321]" />
-            <div className="h-6 w-28 rounded-full bg-[#093321]" />
+            <div className="h-2.5 w-20 rounded bg-[#E5C158]/40" />
+            <div className="h-2.5 w-24 rounded bg-white/15" />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-white/15 shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-4 w-3/4 rounded-md bg-white/25" />
+              <div className="h-2.5 w-1/2 rounded-md bg-white/15" />
+            </div>
+          </div>
+          <div className="h-10 w-full rounded-full bg-[#E5C158]/40" />
+        </div>
+      </div>
+
+      {/* 5. Handicap Tracker Card Skeleton */}
+      <div className="w-full px-4 pt-4">
+        <div className="w-full h-[140px] rounded-[24px] bg-[#0f3d2e] p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <div className="w-10 h-10 rounded-xl bg-[#c9f26b]/30" />
+            <div className="h-6 w-28 rounded-full bg-white/15" />
           </div>
           <div className="space-y-1.5">
-            <div className="h-4 w-36 rounded-md bg-emerald-800/50" />
-            <div className="h-2.5 w-4/5 rounded-md bg-emerald-900/50" />
+            <div className="h-4 w-36 rounded-md bg-white/25" />
+            <div className="h-2.5 w-4/5 rounded-md bg-white/12" />
           </div>
           <div className="flex items-center justify-between">
-            <div className="h-3 w-24 rounded-md bg-emerald-600/60" />
-            <div className="w-8 h-8 rounded-full bg-[#093321]" />
+            <div className="h-3 w-24 rounded-md bg-[#c9f26b]/45" />
+            <div className="w-8 h-8 rounded-full bg-white/15" />
           </div>
         </div>
       </div>
+    </div>
+  );
 
-      {/* 6. Recent Rounds Section */}
-      <div className="w-full px-4 pt-5 pb-6 space-y-2.5">
-        <div className="h-4 w-32 rounded-md bg-slate-200/90 mb-1" />
-        {[0, 1].map((i) => (
-          <div key={i} className="h-[64px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3 flex items-center justify-between">
-            <div className="space-y-1.5">
-              <div className="h-3.5 w-40 rounded-md bg-slate-200/80" />
-              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
-            </div>
-            <div className="w-9 h-9 rounded-xl bg-[#e2ede5]" />
+  const renderMyRoundsSkeleton = () => (
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 pt-5 pb-3 shrink-0">
+        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/15" />
+        <div className="space-y-1.5 text-center">
+          <div className="h-5 w-28 rounded-md bg-[#132247]/15 mx-auto" />
+          <div className="h-2.5 w-32 rounded bg-[#132247]/10 mx-auto" />
+        </div>
+        <div className="h-9 w-16 rounded-full bg-[#132247]/20" />
+      </div>
+
+      {/* Segmented Tabs */}
+      <div className="px-4 mt-2 shrink-0">
+        <div className="h-11 rounded-xl bg-[#f5f1e6] border border-[#132247]/15 p-1 flex gap-1">
+          <div className="flex-1 rounded-lg bg-[#132247]/80" />
+          <div className="flex-1 rounded-lg bg-transparent" />
+        </div>
+      </div>
+
+      {/* Hero Navy Card + Schedule List */}
+      <div className="px-4 mt-4 space-y-4 flex-1 overflow-y-auto pb-6">
+        <div className="rounded-[26px] bg-[#132247] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="h-3 w-20 rounded bg-[#E5C158]/40" />
+            <div className="h-3 w-28 rounded bg-white/15" />
           </div>
-        ))}
+          <div className="flex items-center gap-3.5">
+            <div className="w-14 h-14 rounded-full bg-white/20 shrink-0" />
+            <div className="space-y-2 flex-1">
+              <div className="h-5 w-4/5 rounded-md bg-white/25" />
+              <div className="h-3 w-1/2 rounded bg-white/15" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <div className="space-y-1.5 flex flex-col items-center">
+              <div className="h-5 w-20 rounded bg-white/25" />
+              <div className="h-2.5 w-24 rounded bg-white/15" />
+            </div>
+            <div className="space-y-1.5 flex flex-col items-center">
+              <div className="h-5 w-20 rounded bg-[#E5C158]/40" />
+              <div className="h-2.5 w-16 rounded bg-white/15" />
+            </div>
+          </div>
+          <div className="h-12 w-full rounded-full bg-[#E5C158]/45" />
+        </div>
+
+        <div className="space-y-2.5 pt-2">
+          <div className="h-2.5 w-32 rounded bg-[#132247]/15" />
+          {[0, 1].map((i) => (
+            <div key={i} className="rounded-[20px] bg-[#fffdf7] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 flex-1">
+                <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/10 shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-3/4 rounded bg-[#132247]/15" />
+                  <div className="h-3 w-1/2 rounded bg-[#132247]/8" />
+                </div>
+              </div>
+              <div className="w-4 h-4 rounded bg-[#132247]/10 shrink-0" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
 
   const renderTournamentsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Fixed Top Section: Header & Search Bar */}
-      <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
-        <div className="w-full px-6 pt-4 pb-3 space-y-3">
+      {/* Top Section: Header & Search Bar */}
+      <div className="w-full shrink-0 z-20 bg-[#f5f1e6] border-b border-[#0f3d2e]/8">
+        <div className="w-full px-5 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs" />
-            <div className="h-5 w-32 rounded-md bg-slate-200/90" />
-            <div className="h-10 w-10 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 shadow-2xs" />
+            <div className="h-10 w-10 rounded-full border border-[#0f3d2e]/15 bg-[#fffdf7]" />
+            <div className="h-5 w-32 rounded-md bg-[#0f3d2e]/15" />
+            <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
           </div>
-          <div className="h-12 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2.5">
-            <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
-            <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
+          <div className="h-12 w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2.5">
+            <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
+            <div className="h-3.5 w-40 rounded-md bg-[#0f3d2e]/10" />
           </div>
         </div>
       </div>
 
       {/* Category Filter Pills Row */}
       <div className="px-4 py-3 flex gap-2 overflow-x-hidden shrink-0">
-        <div className="h-8 w-16 rounded-full bg-white border border-[#0f3d2e]/12 shadow-xs" />
-        <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-transparent" />
-        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
-        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
+        <div className="h-8 w-16 rounded-full bg-[#0f3d2e]/80" />
+        <div className="h-8 w-22 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+        <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+        <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
       </div>
 
-      {/* Tournament Card List */}
-      <div className="px-4 pt-3 pb-6 space-y-4 flex-1 overflow-y-auto">
+      {/* Editorial Tournament Card List */}
+      <div className="px-4 pt-1 pb-6 space-y-4 flex-1 overflow-y-auto">
         {[0, 1].map((i) => (
-          <div key={i} className="rounded-3xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
-            {/* Top Scenic Banner with Badge & Action Buttons */}
-            <div className="h-44 sm:h-48 bg-slate-200/80 relative p-3.5 flex justify-between items-start">
-              <div className="h-6 w-20 rounded-lg bg-emerald-200/70" />
-              <div className="flex gap-2">
-                <div className="w-9 h-9 rounded-full bg-white/70" />
-                <div className="w-9 h-9 rounded-full bg-white/70" />
-              </div>
-              <div className="absolute bottom-3 left-3.5 right-3.5 space-y-2">
+          <div key={i} className="rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs overflow-hidden">
+            <div className="h-48 bg-[#0f3d2e]/18 relative p-4 flex justify-between items-start">
+              <div className="h-6 w-24 rounded-full bg-[#c9f26b]/60" />
+              <div className="w-11 h-11 rounded-full bg-white/80" />
+              <div className="absolute bottom-4 left-4 right-4 space-y-2">
                 <div className="h-5 w-3/4 rounded-md bg-white/80" />
-                <div className="h-3.5 w-1/3 rounded-md bg-white/60" />
+                <div className="h-3.5 w-2/5 rounded-md bg-white/55" />
               </div>
             </div>
-            {/* Middle Logo & Venue & Fee */}
-            <div className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/60 shrink-0" />
-                <div className="space-y-1.5">
-                  <div className="h-4 w-28 rounded-md bg-slate-200/90" />
-                  <div className="h-3 w-20 rounded-md bg-slate-100" />
+            <div className="p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-32 rounded-md bg-[#0f3d2e]/15" />
+                    <div className="h-3 w-24 rounded-md bg-[#0f3d2e]/8" />
+                  </div>
+                </div>
+                <div className="text-right space-y-1">
+                  <div className="h-5 w-16 rounded-md bg-[#1f6b4f]/20 ml-auto" />
+                  <div className="h-2.5 w-12 rounded-md bg-[#0f3d2e]/8 ml-auto" />
                 </div>
               </div>
-              <div className="text-right space-y-1">
-                <div className="h-4 w-16 rounded-md bg-emerald-200/80 ml-auto" />
-                <div className="h-2.5 w-12 rounded-md bg-slate-100 ml-auto" />
+              <div className="rounded-[20px] bg-[#0f3d2e] py-3.5 px-2 grid grid-cols-3 divide-x divide-white/10">
+                {[0, 1, 2].map((col) => (
+                  <div key={col} className="space-y-1.5 flex flex-col items-center">
+                    <div className="h-2 w-12 rounded bg-[#c9f26b]/35" />
+                    <div className="h-3.5 w-14 rounded bg-white/25" />
+                  </div>
+                ))}
               </div>
-            </div>
-            {/* Bottom 3-Pillar Spec Display */}
-            <div className="border-t border-slate-100 px-3.5 py-3 grid grid-cols-3 divide-x divide-slate-100 text-center">
-              <div className="space-y-1">
-                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
-                <div className="h-3.5 w-10 rounded bg-slate-200/80 mx-auto" />
-              </div>
-              <div className="space-y-1">
-                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
-                <div className="h-3.5 w-14 rounded bg-slate-200/80 mx-auto" />
-              </div>
-              <div className="space-y-1">
-                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
-                <div className="h-3.5 w-12 rounded bg-emerald-200/80 mx-auto" />
-              </div>
+              <div className="h-12 w-full rounded-full bg-[#c9f26b]/55" />
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+
+  const renderTournamentFilterSkeleton = () => (
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
+      <div className="w-full shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/10 px-6 pt-4 pb-3 flex items-center justify-between">
+        <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/15" />
+        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
+        <div className="h-7 w-14 rounded-full bg-white border border-[#0f3d2e]/12" />
+      </div>
+      <div className="flex-1 overflow-y-auto px-6 pt-5 space-y-6 pb-8">
+        {[0, 1].map((i) => (
+          <div key={i} className="space-y-2.5">
+            <div className="flex justify-between">
+              <div className="h-3 w-32 rounded bg-[#0f3d2e]/12" />
+              <div className="h-4 w-20 rounded-full bg-white border border-[#0f3d2e]/10" />
+            </div>
+            <div className="h-12 w-full rounded-xl bg-white border border-[#0f3d2e]/12" />
+          </div>
+        ))}
+        <div className="space-y-2.5">
+          <div className="h-3 w-24 rounded bg-[#0f3d2e]/12" />
+          <div className="flex flex-wrap gap-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className={`h-9 w-24 rounded-xl ${i === 0 ? "bg-[#0f3d2e]/80" : "bg-white border border-[#0f3d2e]/12"}`} />
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="h-16 rounded-2xl bg-white border border-[#0f3d2e]/12" />
+          <div className="h-16 rounded-2xl bg-white border border-[#0f3d2e]/12" />
+        </div>
+      </div>
+      <div className="p-4 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+        <div className="h-12 w-full rounded-full bg-[#0f3d2e]/35" />
       </div>
     </div>
   );
@@ -7958,44 +8040,41 @@ export default function MobilePreviewPage() {
   const renderTournamentDetailsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Top Cover Banner */}
-      <div className="relative w-full h-[330px] bg-slate-200/80 shrink-0">
-        <div className="px-6 pt-4 flex items-center justify-between">
-          <div className="h-10 w-10 rounded-full bg-white/60" />
-          <div className="flex gap-2.5">
-            <div className="h-10 w-10 rounded-full bg-white/60" />
-            <div className="h-10 w-10 rounded-full bg-white/60" />
+      <div className="relative w-full h-[300px] bg-[#0f3d2e]/22 shrink-0">
+        <div className="px-5 pt-4 flex items-center justify-between">
+          <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
+          <div className="flex gap-2">
+            <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
+            <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
           </div>
         </div>
-        <div className="absolute inset-x-0 bottom-12 px-6 space-y-2.5">
-          <div className="h-6 w-28 rounded-lg bg-emerald-200/80" />
+        <div className="absolute inset-x-0 bottom-12 px-5 space-y-2.5">
+          <div className="h-6 w-28 rounded-full bg-[#c9f26b]/70" />
           <div className="flex gap-2">
-            <div className="h-6 w-20 rounded-lg bg-white/60" />
-            <div className="h-6 w-24 rounded-lg bg-white/60" />
-            <div className="h-6 w-20 rounded-lg bg-emerald-200/80" />
+            <div className="h-6 w-20 rounded-full bg-white/60" />
+            <div className="h-6 w-24 rounded-full bg-white/60" />
           </div>
           <div className="h-4 w-32 rounded-md bg-white/60" />
         </div>
       </div>
 
       {/* Floating Card */}
-      <div className="relative z-20 mx-4 -mt-9 rounded-[26px] bg-white border border-slate-100 shadow-sm p-4 sm:p-5 space-y-4">
-        {/* Top: Tournament Title */}
-        <div className="h-6 w-4/5 rounded-md bg-slate-200/90" />
-        <div className="border-t border-slate-100" />
-        {/* Bottom 2-col row: Club & Entry Fee */}
+      <div className="relative z-20 mx-4 -mt-9 rounded-[26px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-sm p-5 space-y-4">
+        <div className="h-6 w-4/5 rounded-md bg-[#0f3d2e]/15" />
+        <div className="border-t border-[#0f3d2e]/8" />
         <div className="grid grid-cols-2 gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 shrink-0" />
-            <div className="space-y-1 flex-1">
-              <div className="h-2.5 w-8 rounded bg-slate-100" />
-              <div className="h-3.5 w-20 rounded bg-slate-200/80" />
+            <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8" />
+              <div className="h-3.5 w-20 rounded bg-[#0f3d2e]/15" />
             </div>
           </div>
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-100/60 shrink-0" />
-            <div className="space-y-1 flex-1">
-              <div className="h-2.5 w-12 rounded bg-slate-100" />
-              <div className="h-3.5 w-16 rounded bg-emerald-200/80" />
+            <div className="w-11 h-11 rounded-xl bg-[#c9f26b]/55 shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-2.5 w-12 rounded bg-[#0f3d2e]/8" />
+              <div className="h-3.5 w-16 rounded bg-[#1f6b4f]/25" />
             </div>
           </div>
         </div>
@@ -8003,56 +8082,50 @@ export default function MobilePreviewPage() {
 
       {/* About Section */}
       <div className="px-4 pt-6 pb-8 space-y-3 flex-1 overflow-y-auto">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-1.5 h-5 bg-[#0f3d2e] rounded-full shrink-0" />
-          <div className="h-4 w-36 rounded-md bg-slate-200/80" />
-        </div>
+        <div className="h-4 w-36 rounded-md bg-[#0f3d2e]/15" />
         <div className="space-y-2">
-          <div className="h-3 w-full rounded bg-slate-200/70" />
-          <div className="h-3 w-5/6 rounded bg-slate-200/70" />
-          <div className="h-3 w-4/6 rounded bg-slate-200/70" />
+          <div className="h-3 w-full rounded bg-[#0f3d2e]/10" />
+          <div className="h-3 w-5/6 rounded bg-[#0f3d2e]/10" />
+          <div className="h-3 w-4/6 rounded bg-[#0f3d2e]/10" />
         </div>
         <div className="flex gap-2 pt-2">
-          <div className="h-7 w-32 rounded-full bg-[#f5f1e6]" />
-          <div className="h-7 w-28 rounded-full bg-[#f5f1e6]" />
-          <div className="h-7 w-24 rounded-full bg-[#f5f1e6]" />
+          <div className="h-8 w-28 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+          <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+          <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
         </div>
       </div>
 
       {/* Pinned Bottom CTA Bar */}
-      <div className="p-4 bg-white border-t border-slate-100 shrink-0">
-        <div className="h-12 w-full rounded-xl bg-[#0f3d2e]/30" />
+      <div className="p-4 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+        <div className="h-12 w-full rounded-full bg-[#0f3d2e]/35" />
       </div>
     </div>
   );
 
   const renderNotificationsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Top Header */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
-        <div className="h-4 w-28 rounded-md bg-slate-200/90" />
-        <div className="h-6 w-16 rounded-md bg-slate-100" />
+      <div className="px-5 pt-4 pb-3 flex items-center justify-between bg-[#f5f1e6] border-b border-[#0f3d2e]/8 shrink-0">
+        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
+        <div className="h-6 w-16 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
       </div>
 
-      {/* Filter Tabs */}
       <div className="px-4 pt-3 pb-2 shrink-0">
-        <div className="h-10 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 flex gap-1">
-          <div className="flex-1 rounded-lg bg-white shadow-2xs" />
+        <div className="h-10 w-full rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-1 flex gap-1">
+          <div className="flex-1 rounded-lg bg-[#0f3d2e]/80" />
           <div className="flex-1 rounded-lg bg-transparent" />
           <div className="flex-1 rounded-lg bg-transparent" />
         </div>
       </div>
 
-      {/* Feed Cards */}
       <div className="px-4 py-2 space-y-3 flex-1 overflow-y-auto">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex gap-3 items-start">
-            <div className="w-10 h-10 rounded-full bg-[#E2EDE5] shrink-0" />
+          <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 flex gap-3 items-start">
+            <div className="w-10 h-10 rounded-xl bg-[#c9f26b]/55 shrink-0" />
             <div className="flex-1 space-y-2">
-              <div className="h-3.5 w-3/4 rounded-md bg-slate-200/90" />
-              <div className="h-3 w-5/6 rounded-md bg-slate-100" />
-              <div className="h-2.5 w-16 rounded-md bg-slate-100" />
+              <div className="h-3.5 w-3/4 rounded-md bg-[#0f3d2e]/15" />
+              <div className="h-3 w-5/6 rounded-md bg-[#0f3d2e]/8" />
+              <div className="h-2.5 w-16 rounded-md bg-[#0f3d2e]/8" />
             </div>
           </div>
         ))}
@@ -8062,41 +8135,37 @@ export default function MobilePreviewPage() {
 
   const renderAddFriendsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Top Header */}
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
-        <div className="h-4 w-28 rounded-md bg-slate-200/90" />
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+      <div className="px-5 pt-4 pb-3 flex items-center justify-between bg-[#f5f1e6] border-b border-[#0f3d2e]/8 shrink-0">
+        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
+        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
       </div>
 
       <div className="px-4 py-4 space-y-4 flex-1 overflow-y-auto">
-        {/* Contact Sync Banner */}
-        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-4 flex items-center justify-between">
+        <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-4 flex items-center justify-between">
           <div className="space-y-1.5 flex-1 pr-3">
-            <div className="h-4 w-36 rounded-md bg-slate-200/90" />
-            <div className="h-3 w-48 rounded-md bg-slate-100" />
+            <div className="h-4 w-36 rounded-md bg-[#0f3d2e]/15" />
+            <div className="h-3 w-48 rounded-md bg-[#0f3d2e]/8" />
           </div>
-          <div className="h-9 w-24 rounded-xl bg-[#0f3d2e]/30 shrink-0" />
+          <div className="h-9 w-24 rounded-full bg-[#0f3d2e]/30 shrink-0" />
         </div>
 
-        {/* Search Bar */}
-        <div className="h-11 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2">
-          <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
-          <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
+        <div className="h-11 w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
+          <div className="h-3.5 w-36 rounded-md bg-[#0f3d2e]/10" />
         </div>
 
-        {/* Suggested Golfer Cards */}
         <div className="space-y-3">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between">
+            <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-[#E2EDE5] shrink-0" />
+                <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/15 shrink-0" />
                 <div className="space-y-1.5">
-                  <div className="h-3.5 w-32 rounded-md bg-slate-200/90" />
-                  <div className="h-2.5 w-20 rounded-md bg-slate-100" />
+                  <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/15" />
+                  <div className="h-2.5 w-20 rounded-md bg-[#0f3d2e]/8" />
                 </div>
               </div>
-              <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15" />
+              <div className="h-8 w-20 rounded-full bg-[#c9f26b]/55" />
             </div>
           ))}
         </div>
@@ -8105,71 +8174,93 @@ export default function MobilePreviewPage() {
   );
 
   const renderLoginSkeleton = () => (
-    <div className="flex-1 flex flex-col justify-between p-6 bg-white overflow-y-auto select-none animate-pulse">
+    <div className="flex-1 flex flex-col justify-between p-6 bg-[#f5f1e6] overflow-y-auto select-none animate-pulse">
       <div className="w-full max-w-sm mx-auto space-y-4">
         {/* Hero Squircle Brand Badge (76x76 geometry) */}
-        <div className="flex justify-center pt-2 pb-1">
-          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center shadow-xs">
-            <div className="w-8 h-8 rounded-full bg-[#0f3d2e]/40" />
+        <div className="flex justify-center pt-4 pb-1">
+          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/12 flex items-center justify-center shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-[#0f3d2e]/35" />
           </div>
         </div>
 
         {/* Title & Subtitle */}
         <div className="text-center space-y-2 pb-1">
-          <div className="h-7 w-48 rounded-lg bg-slate-200/90 mx-auto" />
-          <div className="h-3.5 w-32 rounded-md bg-slate-100 mx-auto" />
+          <div className="h-7 w-48 rounded-lg bg-[#0f3d2e]/15 mx-auto" />
+          <div className="h-3.5 w-40 rounded-md bg-[#0f3d2e]/8 mx-auto" />
         </div>
 
         {/* Google OAuth Button */}
-        <div className="w-full h-12 rounded-2xl border border-slate-200/90 bg-white shadow-2xs" />
+        <div className="w-full h-12 rounded-2xl border border-[#0f3d2e]/12 bg-white shadow-2xs" />
 
         {/* Divider */}
-        <div className="h-2 w-28 rounded-md bg-slate-100 mx-auto my-2" />
+        <div className="h-2 w-28 rounded-md bg-[#0f3d2e]/10 mx-auto my-2" />
 
-        {/* Inputs */}
+        {/* Crisp White Inputs */}
         <div className="space-y-3.5">
-          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
-          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
+          <div className="w-full h-12 rounded-xl bg-white border border-[#0f3d2e]/12" />
+          <div className="w-full h-12 rounded-xl bg-white border border-[#0f3d2e]/12" />
         </div>
 
         {/* Action Row */}
         <div className="flex items-center justify-between pt-1">
-          <div className="h-3 w-24 rounded-md bg-slate-100" />
-          <div className="h-3 w-28 rounded-md bg-slate-100" />
+          <div className="h-3 w-24 rounded-md bg-[#0f3d2e]/10" />
+          <div className="h-3 w-28 rounded-md bg-[#0f3d2e]/10" />
         </div>
 
         {/* Submit Button */}
-        <div className="w-full h-12 rounded-xl bg-[#0f3d2e]/30 mt-2" />
+        <div className="w-full h-12 rounded-full bg-[#0f3d2e]/35 mt-2" />
       </div>
     </div>
   );
 
   const renderLeaderboardSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
-        <div className="h-4 w-32 rounded-md bg-slate-200/90" />
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+      {/* Top Bar */}
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between shrink-0">
+        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
+        <div className="h-7 w-16 rounded-full bg-[#0f3d2e]/80" />
       </div>
-      <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto">
-        <div className="rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-3.5 flex justify-between">
-          <div className="space-y-1">
-            <div className="h-3 w-28 rounded-md bg-slate-200/80" />
-            <div className="h-2.5 w-16 rounded-md bg-slate-100" />
+
+      <div className="px-4 py-2 space-y-3.5 flex-1 overflow-y-auto">
+        {/* Tournament Info Card */}
+        <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3">
+          <div className="h-3 w-36 rounded bg-[#1f6b4f]/25" />
+          <div className="h-6 w-4/5 rounded-md bg-[#0f3d2e]/15" />
+          <div className="h-3 w-48 rounded bg-[#0f3d2e]/8" />
+          <div className="rounded-2xl bg-[#f5f1e6] p-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/10 shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-2.5 w-16 rounded bg-[#0f3d2e]/10" />
+              <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/15" />
+            </div>
           </div>
-          <div className="h-6 w-16 rounded-full bg-[#f5f1e6]" />
         </div>
+
+        {/* Total / R1..R4 Tabs */}
+        <div className="h-11 rounded-2xl bg-[#0f3d2e]/[0.06] p-1 grid grid-cols-5 gap-1">
+          <div className="rounded-xl bg-[#0f3d2e]/80" />
+          <div className="rounded-xl bg-transparent" />
+          <div className="rounded-xl bg-transparent" />
+          <div className="rounded-xl bg-transparent" />
+          <div className="rounded-xl bg-transparent" />
+        </div>
+
+        {/* Standings Rows */}
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between">
+          <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/8 shadow-2xs p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-md bg-slate-200/80" />
-              <div className="w-9 h-9 rounded-full bg-[#E2EDE5]" />
-              <div className="space-y-1">
-                <div className="h-3.5 w-32 rounded-md bg-slate-200/90" />
-                <div className="h-2.5 w-20 rounded-md bg-slate-100" />
+              <div className="w-6 h-5 rounded-md bg-[#0f3d2e]/12" />
+              <div className="w-10 h-10 rounded-full bg-[#0f3d2e]/20 shrink-0" />
+              <div className="space-y-1.5">
+                <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/15" />
+                <div className="h-2.5 w-24 rounded-md bg-[#0f3d2e]/8" />
               </div>
             </div>
-            <div className="h-6 w-10 rounded-md bg-slate-200/80" />
+            <div className="space-y-1 text-right">
+              <div className="h-5 w-8 rounded-md bg-[#0f3d2e]/15 ml-auto" />
+              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8 ml-auto" />
+            </div>
           </div>
         ))}
       </div>
@@ -8178,27 +8269,29 @@ export default function MobilePreviewPage() {
 
   const renderScorecardSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
-        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
-        <div className="h-4 w-36 rounded-md bg-slate-200/90" />
-        <div className="w-8" />
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between shrink-0">
+        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
+        <div className="w-10" />
       </div>
-      <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto">
-        <div className="h-32 rounded-2xl bg-[#0A2619] p-4 flex flex-col justify-between">
-          <div className="h-4 w-40 rounded-md bg-emerald-700/60" />
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-800/80" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-3 w-32 rounded-md bg-emerald-700/60" />
-              <div className="h-2.5 w-24 rounded-md bg-emerald-700/40" />
-            </div>
+      <div className="px-4 py-2 space-y-3.5 flex-1 overflow-y-auto">
+        <div className="h-36 rounded-[24px] bg-[#0f3d2e] p-5 flex flex-col justify-between">
+          <div className="h-3.5 w-40 rounded-md bg-[#c9f26b]/35" />
+          <div className="h-6 w-48 rounded-md bg-white/25" />
+          <div className="grid grid-cols-4 gap-2 pt-1">
+            {[0, 1, 2, 3].map((col) => (
+              <div key={col} className="space-y-1 flex flex-col items-center">
+                <div className="h-2.5 w-10 rounded bg-white/15" />
+                <div className="h-5 w-10 rounded bg-white/25" />
+              </div>
+            ))}
           </div>
         </div>
-        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
+        <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 space-y-2.5">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-10 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-between px-3">
-              <div className="h-3 w-16 rounded-md bg-slate-200/80" />
-              <div className="h-4 w-8 rounded-md bg-slate-200/80" />
+            <div key={i} className="h-10 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-between px-3">
+              <div className="h-3 w-20 rounded-md bg-[#0f3d2e]/12" />
+              <div className="h-4 w-8 rounded-md bg-[#0f3d2e]/15" />
             </div>
           ))}
         </div>
@@ -8209,48 +8302,48 @@ export default function MobilePreviewPage() {
   const renderHandicapTrackerSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] overflow-hidden select-none animate-pulse">
       {/* Top Header Skeleton */}
-      <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between shrink-0">
-        <div className="w-10 h-10 rounded-full bg-slate-200/80" />
-        <div className="h-5 w-36 rounded-md bg-slate-200/80" />
+      <div className="px-4 pt-5 pb-3 flex items-center justify-between shrink-0">
+        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
         <div className="w-10 h-10 shrink-0" />
       </div>
       {/* Scrollable Body Bones */}
-      <div className="p-4 space-y-5 flex-1 overflow-hidden max-w-sm mx-auto w-full">
+      <div className="px-4 pt-2 space-y-4 flex-1 overflow-hidden w-full">
         {/* Hero Card Bone */}
-        <div className="w-full h-[184px] rounded-[28px] bg-[#052417] p-6 flex flex-col justify-between">
+        <div className="w-full h-[180px] rounded-[26px] bg-[#0f3d2e] p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <div className="space-y-1.5">
-              <div className="h-2.5 w-20 rounded bg-[#00C853]/30" />
-              <div className="h-2.5 w-12 rounded bg-[#00C853]/30" />
-            </div>
-            <div className="h-8 w-28 rounded-full bg-[#00C853]/20" />
+            <div className="h-3 w-28 rounded bg-white/20" />
+            <div className="h-7 w-24 rounded-full bg-[#c9f26b]/30" />
           </div>
           <div className="flex items-baseline gap-2.5">
-            <div className="h-12 w-28 rounded-lg bg-white/25" />
-            <div className="h-4 w-12 rounded bg-white/15" />
+            <div className="h-12 w-24 rounded-lg bg-white/25" />
+            <div className="h-4 w-16 rounded bg-[#c9f26b]/35" />
           </div>
           <div className="h-3 w-48 rounded bg-white/15" />
         </div>
         {/* 3 Stat Tiles Bones */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2.5">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
-              <div className="h-2.5 w-14 rounded bg-slate-200/80" />
-              <div className="h-6 w-12 rounded bg-slate-200/90" />
-              <div className="h-2.5 w-10 rounded bg-slate-100" />
+            <div key={i} className="bg-[#fffdf7] rounded-2xl p-3.5 border border-[#0f3d2e]/10 space-y-2">
+              <div className="h-2.5 w-14 rounded bg-[#0f3d2e]/10" />
+              <div className="h-6 w-12 rounded bg-[#0f3d2e]/15" />
+              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8" />
             </div>
           ))}
         </div>
-        {/* Index Trend Chart Bone */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1.5">
-              <div className="h-4 w-24 rounded bg-slate-200/90" />
-              <div className="h-3 w-20 rounded bg-slate-100" />
+        {/* Recent Rounds List Bones */}
+        <div className="space-y-2.5 pt-1">
+          <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/12" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rounded-[16px] bg-[#fffdf7] border border-[#0f3d2e]/8 px-3.5 py-3 flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
+              <div className="flex-1 space-y-1.5">
+                <div className="h-3.5 w-36 rounded bg-[#0f3d2e]/15" />
+                <div className="h-2.5 w-24 rounded bg-[#0f3d2e]/8" />
+              </div>
+              <div className="h-6 w-16 rounded-full bg-[#0f3d2e]/10 shrink-0" />
             </div>
-            <div className="h-7 w-28 rounded-xl bg-[#f5f1e6]" />
-          </div>
-          <div className="h-32 w-full rounded-xl bg-[#f5f1e6]" />
+          ))}
         </div>
       </div>
     </div>
@@ -8260,9 +8353,12 @@ export default function MobilePreviewPage() {
     switch (screen) {
       case "hub":
         return renderHubSkeleton();
+      case "my-rounds":
+        return renderMyRoundsSkeleton();
       case "tournaments":
-      case "tournament-filter":
         return renderTournamentsSkeleton();
+      case "tournament-filter":
+        return renderTournamentFilterSkeleton();
       case "tournament-details":
         return renderTournamentDetailsSkeleton();
       case "notifications":
