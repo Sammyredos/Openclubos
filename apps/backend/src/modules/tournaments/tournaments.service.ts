@@ -261,15 +261,35 @@ export class TournamentsService implements OnModuleInit {
         : null,
       // Format
       format: dto.format ?? 'STROKE_PLAY',
-      scoringType: dto.scoringType ?? 'GROSS',
+      scoringType:
+        Array.isArray(dto.divisions) &&
+        dto.divisions.length > 0 &&
+        dto.divisions.every((d) => /pro/i.test(String(d)))
+          ? 'GROSS'
+          : (dto.scoringType ?? 'GROSS'),
       holes: dto.holes ?? 18,
       // Eligibility
       allowRegisteredPlayers: dto.allowRegisteredPlayers ?? true,
       allowGuests: dto.allowGuests ?? false,
       allowExternalPlayers: dto.allowExternalPlayers ?? false,
-      hasHandicapRestriction: dto.hasHandicapRestriction ?? false,
-      minHandicap: dto.minHandicap ?? null,
-      maxHandicap: dto.maxHandicap ?? null,
+      hasHandicapRestriction:
+        Array.isArray(dto.divisions) &&
+        dto.divisions.length > 0 &&
+        dto.divisions.every((d) => /pro/i.test(String(d)))
+          ? false
+          : (dto.hasHandicapRestriction ?? false),
+      minHandicap:
+        Array.isArray(dto.divisions) &&
+        dto.divisions.length > 0 &&
+        dto.divisions.every((d) => /pro/i.test(String(d)))
+          ? null
+          : (dto.minHandicap ?? null),
+      maxHandicap:
+        Array.isArray(dto.divisions) &&
+        dto.divisions.length > 0 &&
+        dto.divisions.every((d) => /pro/i.test(String(d)))
+          ? null
+          : (dto.maxHandicap ?? null),
       playerTypes: dto.playerTypes ?? ['MEMBER'],
       genderRestriction: dto.genderRestriction ?? 'MIXED',
       // Cut Rules
@@ -1069,6 +1089,24 @@ export class TournamentsService implements OnModuleInit {
     }
 
     this.assertTournamentTenantAccess(existing.clubId, actor);
+
+    // Enforce Pro-Only rule on update: scratch Gross scoring, no handicap restrictions
+    const effectiveDivs =
+      dto.divisions !== undefined
+        ? dto.divisions
+        : Array.isArray((existing as any).divisions)
+          ? ((existing as any).divisions as string[])
+          : [];
+    if (
+      Array.isArray(effectiveDivs) &&
+      effectiveDivs.length > 0 &&
+      effectiveDivs.every((d) => /pro/i.test(String(d)))
+    ) {
+      data.scoringType = 'GROSS';
+      data.hasHandicapRestriction = false;
+      data.minHandicap = null;
+      data.maxHandicap = null;
+    }
 
     // ── Post-Registration & Post-Groupings Integrity Locks (Rules 1–7) ──
     const [activeRegistrationsCount, groupsCount] = await Promise.all([

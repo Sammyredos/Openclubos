@@ -284,17 +284,21 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               } catch { }
             }
 
-            // Navigate Pro/Player directly to Pro Coaching screen when tapping a lesson booking notification
+            // Navigate Pro/Player directly to Pro Coaching screen when tapping a lesson booking or Pro verification notification
             const parsedData =
               typeof notif.data === "string"
                 ? (() => { try { return JSON.parse(notif.data); } catch { return {}; } })()
                 : notif.data || {};
-            const isCoachingBooking =
+            const isCoachingOrProNotif =
               parsedData?.type === "COACHING_BOOKING" ||
+              parsedData?.type === "PRO_VERIFICATION" ||
+              parsedData?.type === "COACHING_PAYOUT" ||
               notif.title?.toLowerCase().includes("lesson booking") ||
               notif.title?.toLowerCase().includes("lesson confirmed") ||
-              notif.title?.toLowerCase().includes("lesson rescheduled");
-            if (isCoachingBooking) {
+              notif.title?.toLowerCase().includes("lesson rescheduled") ||
+              notif.title?.toLowerCase().includes("verified club pro") ||
+              notif.title?.toLowerCase().includes("pro verification");
+            if (isCoachingOrProNotif) {
               switchScreen("pro-coaching");
             }
           };
@@ -495,6 +499,10 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               notif.title?.toLowerCase().includes("lesson booking") ||
               notif.title?.toLowerCase().includes("lesson confirmed") ||
               notif.title?.toLowerCase().includes("lesson rescheduled");
+            const isProVerification =
+              parsedData?.type === "PRO_VERIFICATION" ||
+              notif.title?.toLowerCase().includes("verified club pro") ||
+              notif.title?.toLowerCase().includes("pro verification");
 
             return (
               <div
@@ -504,7 +512,9 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                   } rounded-2xl border p-3.5 flex items-start gap-3.5 transition-all hover:border-slate-300 relative cursor-pointer`}
               >
                 <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15/70 flex items-center justify-center text-[#0f3d2e] shrink-0 mt-0.5 shadow-2xs">
-                  {isCoachingBooking ? (
+                  {isProVerification ? (
+                    <ShieldCheck className="w-4 h-4 text-[#0f3d2e]" />
+                  ) : isCoachingBooking ? (
                     <GraduationCap className="w-4 h-4 text-[#0f3d2e]" />
                   ) : notif.type === "TOURNAMENT_UPDATE" || notif.type === "TOURNAMENT_ALERT" ? (
                     <Trophy className="w-4 h-4 text-[#1f6b4f]" />
@@ -524,11 +534,15 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                       <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
                         {notif.title}
                       </h4>
-                      {isCoachingBooking && (
+                      {isProVerification ? (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">
+                          {parsedData?.isVerifiedPro === false ? "PRO STATUS" : "VERIFIED PRO"}
+                        </span>
+                      ) : isCoachingBooking ? (
                         <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">
                           PRO BOOKING
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[11px] font-medium text-[#8CA0BA]">

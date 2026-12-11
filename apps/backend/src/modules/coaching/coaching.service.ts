@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { EmailService } from '../email/email.service';
 
 export interface CoachingActor {
   id: string;
@@ -60,6 +61,7 @@ export class CoachingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly emailService: EmailService,
   ) {}
 
   private invalidateClubsCache() {
@@ -1298,9 +1300,39 @@ export class CoachingService {
         proBio: true,
         proSpecialties: true,
         proExperienceYears: true,
+        club: { select: { name: true } },
       },
     });
     this.invalidateClubsCache();
+
+    // Send Mobile App Notification + Email to the Pro about their verification status
+    const clubName = updated.club?.name || 'your Golf Club';
+    const firstName = updated.firstName || 'Pro';
+    try {
+      await this.notifications.createNotification({
+        userId: updated.id,
+        title: nextVerified
+          ? 'Verified Club Pro Approved'
+          : 'Pro Verification Status Updated',
+        body: nextVerified
+          ? `Congratulations! You are now a Verified Club Pro at ${clubName}. Open My Coaching Studio to publish lessons and accept bookings.`
+          : `Your Verified Club Pro coaching status at ${clubName} has been paused by an administrator.`,
+        type: 'SYSTEM_ANNOUNCEMENT' as any,
+        data: {
+          type: 'PRO_VERIFICATION',
+          isVerifiedPro: nextVerified,
+          clubName,
+        },
+      });
+    } catch {
+      // Non-blocking notification failure
+    }
+    if (updated.email) {
+      void this.emailService
+        .sendProVerificationStatusEmail(updated.email, firstName, nextVerified, clubName)
+        .catch(() => null);
+    }
+
     return updated;
   }
 

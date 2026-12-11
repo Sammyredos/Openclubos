@@ -112,10 +112,28 @@ export function Step3FormatDivisions({
 }: Step3FormatDivisionsProps) {
   const registrationsCount = editLocks?.registrationsCount ?? 0;
   const hasRegistrations = Boolean(tournamentId && registrationsCount > 0);
+  const proOnly = isProOnlyTournament(formData.divisions);
   const publishedDivSet = new Set(
     (editLocks?.publishedDivisions || []).map((d) => String(d).trim().toLowerCase()),
   );
   const tournamentLabel = formData.name.trim() || "Tournament Setup";
+
+  // Pro-Only tournaments are strictly Gross (scratch) with no handicap restrictions
+  useEffect(() => {
+    if (!proOnly) return;
+    if (formData.scoringType !== "GROSS") {
+      set("scoringType", "GROSS");
+    }
+    if (formData.hasHandicapRestriction) {
+      set("hasHandicapRestriction", false);
+    }
+    if (formData.minHandicap !== "") {
+      set("minHandicap", "");
+    }
+    if (formData.maxHandicap !== "") {
+      set("maxHandicap", "");
+    }
+  }, [proOnly, formData.scoringType, formData.hasHandicapRestriction, formData.minHandicap, formData.maxHandicap, set]);
 
   const showLockError = (title: string, heading: string, description: React.ReactNode, rightTag: string) => {
     setRuleModal?.({
@@ -334,11 +352,38 @@ export function Step3FormatDivisions({
                   { value: "NET", label: "Net", desc: "After handicap" },
                 ].map(({ value, label, desc }) => {
                   const active = formData.scoringType === value;
+                  const disabledByProOnly = proOnly && value !== "GROSS";
                   return (
                     <button
                       key={value}
                       type="button"
                       onClick={() => {
+                        if (disabledByProOnly) {
+                          setRuleModal?.({
+                            title: "Pro-Only Scoring Rule",
+                            subtitle: `Format & Divisions · ${tournamentLabel}`,
+                            iconType: "warning",
+                            heading: "Pro-Only tournaments are Gross only",
+                            description: (
+                              <>
+                                Professional divisions compete off scratch with{" "}
+                                <strong className="font-semibold text-[#0F172A]">Gross scoring only</strong>.
+                                To enable Net or Both (handicap-adjusted scoring), include an Amateur or Category division.
+                              </>
+                            ),
+                            contextNote: {
+                              left: (
+                                <>
+                                  Active Division: <strong className="font-semibold text-[#0F172A]">Professional Only</strong>
+                                </>
+                              ),
+                              right: "GROSS ONLY",
+                            },
+                            cancelLabel: "Got It",
+                            hideAction: true,
+                          });
+                          return;
+                        }
                         if (hasRegistrations && value !== formData.scoringType) {
                           showLockError(
                             "Scoring Type Locked",
@@ -359,11 +404,15 @@ export function Step3FormatDivisions({
                         active
                           ? "bg-[#009A60] text-white font-semibold shadow-xs"
                           : "bg-transparent text-[#475569] hover:text-[#0F172A] font-medium",
+                        disabledByProOnly && "opacity-50 cursor-not-allowed",
                         !!tournamentId && !hasRegistrations && "opacity-60 cursor-not-allowed",
                         hasRegistrations && !active && "opacity-65",
                       )}
                     >
-                      {label}
+                      <span className="inline-flex items-center gap-1">
+                        {disabledByProOnly && <Lock className="w-3 h-3 text-[#94A3B8]" />}
+                        <span>{label}</span>
+                      </span>
                       <span
                         className={cn(
                           "text-[12px] font-normal",
@@ -376,6 +425,12 @@ export function Step3FormatDivisions({
                   );
                 })}
               </div>
+              {proOnly && (
+                <p className="text-[12px] text-[#009A60] font-medium flex items-center gap-1.5 pt-0.5">
+                  <Lock className="w-3 h-3 shrink-0" />
+                  <span>Locked to Gross for Pro-Only tournaments (professionals play off scratch).</span>
+                </p>
+              )}
             </div>
 
             <Field label="Holes Per Round (Daily)" required>

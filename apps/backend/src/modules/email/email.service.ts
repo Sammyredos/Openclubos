@@ -1508,4 +1508,71 @@ export class EmailService {
       `Withdrawal rejected email sent to ${to} for ${clubName}`,
     );
   }
+
+  async sendProVerificationStatusEmail(
+    to: string,
+    firstName: string,
+    isVerified: boolean,
+    clubName = 'your Golf Club',
+  ): Promise<EmailResult> {
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const recipient = firstName?.trim() || 'Pro';
+
+    const title = isVerified
+      ? 'You Are Now a Verified Club Pro'
+      : 'Club Pro Verification Status Updated';
+
+    const badgeHtml = isVerified
+      ? `<div style="display: inline-block; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9999px; padding: 6px 16px; margin-bottom: 16px;">
+           <span style="color: #059669; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">✓ Verified Club Professional</span>
+         </div>`
+      : `<div style="display: inline-block; background-color: #fef3c7; border: 1px solid #fde68a; border-radius: 9999px; padding: 6px 16px; margin-bottom: 16px;">
+           <span style="color: #b45309; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">Verification Paused</span>
+         </div>`;
+
+    const bodyText = isVerified
+      ? `Congratulations, <strong>Pro ${recipient}</strong>! Your professional coaching profile at <strong>${clubName}</strong> has been verified on OpenClubOS.`
+      : `Hello <strong>${recipient}</strong>, your Verified Club Pro coaching status at <strong>${clubName}</strong> has been revoked/paused by an administrator.`;
+
+    const detailsText = isVerified
+      ? `You now have full access to <strong>My Coaching Studio</strong> in the OpenClubOS mobile app. You can publish coaching services, set your weekly availability, accept paid bookings from players across all divisions, and request payouts.`
+      : `Your coaching services are currently hidden from new player bookings. Any existing confirmed lessons remain intact. Please contact your club administrator if you have questions.`;
+
+    const html = this.wrap(
+      title,
+      `
+      <div style="text-align: center; padding: 8px 0 12px 0;">
+        ${badgeHtml}
+      </div>
+      ${this.p(bodyText)}
+      ${this.p(detailsText)}
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; margin: 24px 0; border-collapse: separate; overflow: hidden;">
+        <tr>
+          <td style="padding: 14px 20px; border-bottom: 1px solid #f1f5f9; color: #64748b; font-size: 13px; font-weight: 500; width: 40%;">Home Golf Club</td>
+          <td style="padding: 14px 20px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-size: 14px; font-weight: 600; text-align: right;">${clubName}</td>
+        </tr>
+        <tr>
+          <td style="padding: 14px 20px; color: #64748b; font-size: 13px; font-weight: 500;">Coaching Status</td>
+          <td style="padding: 14px 20px; text-align: right;">
+            <span style="background-color: ${isVerified ? '#dcfce7' : '#fef3c7'}; color: ${isVerified ? '#15803d' : '#b45309'}; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 9999px;">
+              ${isVerified ? '● Verified & Active' : '● Verification Revoked'}
+            </span>
+          </td>
+        </tr>
+      </table>
+      ${isVerified ? this.button('Open My Coaching Studio', `${frontendUrl}/mobile-preview`, '#009A60') : ''}
+      ${this.p(`Best regards,<br/><strong>The OpenClubOS Team</strong>`)}
+      `,
+      isVerified ? '#065f46, #047857' : '#b45309, #92400e',
+    );
+
+    return this.send(
+      to,
+      isVerified
+        ? `Verified Club Pro Approved — ${clubName}`
+        : `Pro Coaching Verification Updated — ${clubName}`,
+      html,
+      `Pro verification (${isVerified ? 'verified' : 'revoked'}) email sent to ${to}`,
+    );
+  }
 }

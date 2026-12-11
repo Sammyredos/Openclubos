@@ -11,6 +11,8 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma.service';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 import { JobsService } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { EmailService } from '../email/email.service';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
 
@@ -27,6 +29,8 @@ export class MembersService {
   constructor(
     private prisma: PrismaService,
     private jobsService: JobsService,
+    private notificationsService: NotificationsService,
+    private emailService: EmailService,
   ) { }
 
   private sanitizeMember<T extends Record<string, any> | null | undefined>(
@@ -1024,7 +1028,43 @@ export class MembersService {
       const updated = await this.prisma.user.update({
         where: { id },
         data,
+        include: { club: { select: { name: true } } },
       });
+
+      // Notify Pro via Mobile App Notification + Email whenever their verification status changes
+      if (
+        updateMemberDto.isVerifiedPro !== undefined &&
+        Boolean(updateMemberDto.isVerifiedPro) !== Boolean((existing as any).isVerifiedPro)
+      ) {
+        const nextVerified = Boolean(updateMemberDto.isVerifiedPro);
+        const clubName = updated.club?.name || 'your Golf Club';
+        const firstName = updated.firstName || 'Pro';
+        try {
+          await this.notificationsService.createNotification({
+            userId: updated.id,
+            title: nextVerified
+              ? 'Verified Club Pro Approved'
+              : 'Pro Verification Status Updated',
+            body: nextVerified
+              ? `Congratulations! You are now a Verified Club Pro at ${clubName}. Open My Coaching Studio to publish lessons and accept bookings.`
+              : `Your Verified Club Pro coaching status at ${clubName} has been paused by an administrator.`,
+            type: 'SYSTEM_ANNOUNCEMENT' as any,
+            data: {
+              type: 'PRO_VERIFICATION',
+              isVerifiedPro: nextVerified,
+              clubName,
+            },
+          });
+        } catch {
+          // Non-blocking
+        }
+        if (updated.email) {
+          void this.emailService
+            .sendProVerificationStatusEmail(updated.email, firstName, nextVerified, clubName)
+            .catch(() => null);
+        }
+      }
+
       return this.sanitizeMember(updated);
     } catch (error) {
       throw new NotFoundException('Member not found');

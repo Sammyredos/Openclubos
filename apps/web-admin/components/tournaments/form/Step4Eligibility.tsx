@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Input, SearchableSelect } from "@/components/ui/input";
-import { cn, normalizeTournamentDivisions } from "@/lib/utils";
+import { cn, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import { InformationCircleIcon } from "@heroicons/react/24/solid";
 import { Lock, Users } from "lucide-react";
 import { Field } from "./FormPrimitives";
@@ -29,7 +29,20 @@ export function Step4Eligibility({
 }: Step4EligibilityProps) {
   const registrationsCount = editLocks?.registrationsCount ?? 0;
   const hasRegistrations = registrationsCount > 0;
+  const proOnly = isProOnlyTournament(formData.divisions);
   const tournamentLabel = formData.name.trim() || "Tournament Setup";
+
+  useEffect(() => {
+    if (!proOnly) return;
+    if (formData.hasHandicapRestriction || formData.minHandicap !== "" || formData.maxHandicap !== "") {
+      setFormData((prev) => ({
+        ...prev,
+        hasHandicapRestriction: false,
+        minHandicap: "",
+        maxHandicap: "",
+      }));
+    }
+  }, [proOnly, formData.hasHandicapRestriction, formData.minHandicap, formData.maxHandicap, setFormData]);
 
   const showEligibilityLockModal = (
     title: string,
@@ -213,8 +226,35 @@ export function Step4Eligibility({
         {/* Handicap Restrictions Section */}
         <div className="space-y-5">
           <div
-            className="flex items-center justify-between cursor-pointer"
+            className={cn(
+              "flex items-center justify-between cursor-pointer",
+              proOnly && "opacity-65",
+            )}
             onClick={() => {
+              if (proOnly) {
+                setRuleModal({
+                  title: "Handicap Restrictions Disabled",
+                  subtitle: `Eligibility & Capacity · ${tournamentLabel}`,
+                  iconType: "warning",
+                  heading: "Not available for Pro-Only tournaments",
+                  description: (
+                    <>
+                      <strong className="font-semibold text-[#0F172A]">Professional Only</strong> tournaments are played off scratch (Gross) with no handicap limits. To enable handicap restrictions, include an Amateur or Category division in Step 3.
+                    </>
+                  ),
+                  contextNote: {
+                    left: (
+                      <>
+                        Active Division: <strong className="font-semibold text-[#0F172A]">Professional Only</strong>
+                      </>
+                    ),
+                    right: "NO HANDICAP LIMIT",
+                  },
+                  cancelLabel: "Got It",
+                  hideAction: true,
+                });
+                return;
+              }
               const next = !formData.hasHandicapRestriction;
               if (hasRegistrations && !editLocks?.originalHasHandicapRestriction && next) {
                 showEligibilityLockModal(
@@ -235,27 +275,37 @@ export function Step4Eligibility({
             }}
           >
             <div>
-              <h4 className="text-[16px] font-semibold text-[#0F172A]">Handicap Restrictions</h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-[16px] font-semibold text-[#0F172A]">Handicap Restrictions</h4>
+                {proOnly && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[#64748B] text-[11px] font-semibold uppercase tracking-wide">
+                    <Lock className="w-3 h-3" />
+                    Disabled for Pro Only
+                  </span>
+                )}
+              </div>
               <p className="text-[14px] font-normal text-[#64748B]">
-                Restrict entry based on player skill level.
+                {proOnly
+                  ? "Disabled for Pro-Only tournaments — professionals compete off scratch with no handicap restrictions."
+                  : "Restrict entry based on player skill level."}
               </p>
             </div>
             <div
               className={cn(
                 "relative w-11 h-6 rounded-full transition-colors flex-shrink-0",
-                formData.hasHandicapRestriction ? "bg-[#009A60]" : "bg-[#D1DDD6]",
+                !proOnly && formData.hasHandicapRestriction ? "bg-[#009A60]" : "bg-[#D1DDD6]",
               )}
             >
               <div
                 className={cn(
                   "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
-                  formData.hasHandicapRestriction ? "left-6" : "left-1",
+                  !proOnly && formData.hasHandicapRestriction ? "left-6" : "left-1",
                 )}
               />
             </div>
           </div>
 
-          {formData.hasHandicapRestriction && (
+          {!proOnly && formData.hasHandicapRestriction && (
             <div className="pt-4 border-t border-[#E1EFE5] animate-in slide-in-from-top-2 fade-in duration-200">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <Field label="Minimum Handicap" required>
