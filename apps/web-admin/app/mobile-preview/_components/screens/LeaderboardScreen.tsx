@@ -537,6 +537,10 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
   if (targetScreen !== "leaderboard") return null;
 
+  const isTournamentCompleted =
+    String(activeTournament?.status || "").toUpperCase() === "COMPLETED" ||
+    String(activeTournament?.rawStatus || "").toUpperCase() === "COMPLETED";
+
   const tabs: Array<{ key: "total" | number; label: string }> = [
     { key: "total", label: "Total" },
     ...Array.from({ length: totalDays }, (_, i) => ({ key: i + 1, label: `R${i + 1}` })),
@@ -630,8 +634,10 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           className="inline-flex items-center gap-1.5 bg-[#0f3d2e] text-[#f5f1e6] text-[10px] font-bold tracking-[0.16em] uppercase px-2.5 py-1.5 rounded-full cursor-pointer active:scale-95 transition-transform"
           title="Refresh live leaderboard"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] animate-pulse" />
-          <span>{activeTournament?.status === "COMPLETED" ? "FINAL" : "LIVE"}</span>
+          {!isTournamentCompleted && (
+            <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] animate-pulse" />
+          )}
+          <span>{isTournamentCompleted ? "FINAL" : "LIVE"}</span>
         </button>
       </header>
 
@@ -765,7 +771,9 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
               <div className="min-w-0">
                 <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
                   {selectedTab === "total"
-                    ? "CURRENT LEADER"
+                    ? isTournamentCompleted
+                      ? "WINNER"
+                      : "CURRENT LEADER"
                     : `ROUND ${selectedTab} LEADER`}
                 </span>
                 <div
