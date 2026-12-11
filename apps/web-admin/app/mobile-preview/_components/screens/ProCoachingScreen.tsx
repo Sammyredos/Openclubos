@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Info,
@@ -235,7 +236,13 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [savingAvail, setSavingAvail] = useState(false);
 
   // Blocked Dates / Days Off (Pro Studio)
+  const [availSubTab, setAvailSubTab] = useState<"weekly" | "days-off">("weekly");
   const [showBlockModal, setShowBlockModal] = useState(false);
+  const [blockMode, setBlockMode] = useState<"single" | "multiple">("single");
+  const [blockCalMonth, setBlockCalMonth] = useState<Date>(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [blockStartDate, setBlockStartDate] = useState(() => getNext30Dates()[0]?.iso || "");
   const [blockEndDate, setBlockEndDate] = useState(() => getNext30Dates()[0]?.iso || "");
   const [blockFullDay, setBlockFullDay] = useState(true);
@@ -547,7 +554,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       const res = await coachingApi.createBlockedSlot(
         {
           startDate: blockStartDate,
-          endDate: blockEndDate || blockStartDate,
+          endDate: blockMode === "multiple" ? blockEndDate || blockStartDate : blockStartDate,
           fullDay: blockFullDay,
           startTime: blockFullDay ? undefined : blockStartTime,
           endTime: blockFullDay ? undefined : blockEndTime,
@@ -1942,145 +1949,203 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               )}
             </div>
           ) : proTab === "availability" ? (
-            <div className="space-y-2.5">
-              {availDraft.map((row, idx) => (
-                <div
-                  key={row.dayOfWeek}
-                  className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAvailDraft((prev) =>
-                        prev.map((r, i) => (i === idx ? { ...r, isActive: !r.isActive } : r)),
-                      )
-                    }
-                    className="flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <div
-                      className={`w-9 h-5 rounded-full relative transition-colors ${
-                        row.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
-                      }`}
-                    >
-                      <div
-                        className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
-                          row.isActive ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
-                        }`}
-                      />
-                    </div>
-                    <span className="text-[13px] font-bold text-[#0f3d2e] w-9 text-left">
-                      {DAY_NAMES[row.dayOfWeek]}
-                    </span>
-                  </button>
-                  <div className="flex flex-col items-end gap-0.5">
-                    <div className="flex items-center gap-1.5 text-[12px]">
-                      <input
-                        type="time"
-                        value={row.startTime}
-                        disabled={!row.isActive}
-                        onChange={(e) =>
-                          setAvailDraft((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
-                          )
-                        }
-                        className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                      />
-                      <span>–</span>
-                      <input
-                        type="time"
-                        value={row.endTime}
-                        disabled={!row.isActive}
-                        onChange={(e) =>
-                          setAvailDraft((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
-                          )
-                        }
-                        className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                      />
-                    </div>
-                    {row.isActive && formatDayHoursWindow(row.startTime, row.endTime) && (
-                      <span className="text-[10px] font-semibold text-[#1f6b4f]">
-                        {formatDayHoursWindow(row.startTime, row.endTime)} open
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-              <button
-                type="button"
-                disabled={savingAvail}
-                onClick={handleSaveAvailability}
-                className="w-full h-11 rounded-full bg-[#0f3d2e] text-white text-[13.5px] font-semibold mt-2 cursor-pointer"
-              >
-                {savingAvail ? "Saving..." : "Save Weekly Availability"}
-              </button>
-
-              {/* Days Off / Unavailable Dates Section */}
-              <div className="pt-4 mt-2 border-t border-[#0f3d2e]/10 space-y-3">
-                <div>
-                  <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
-                    DAYS OFF / UNAVAILABLE DATES
-                  </span>
-                  <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5">
-                    Block specific dates when you&apos;re away or playing tournaments.
-                  </p>
-                </div>
+            <div className="space-y-3.5">
+              {/* Availability Sub-Tabs: Weekly Schedule | Days Off */}
+              <div className="flex p-1 rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10">
                 <button
                   type="button"
-                  onClick={() => {
-                    const def = dateOptions[0]?.iso || "";
-                    setBlockStartDate(def);
-                    setBlockEndDate(def);
-                    setBlockFullDay(true);
-                    setBlockReason("");
-                    setShowBlockModal(true);
-                  }}
-                  className="w-full h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                  onClick={() => setAvailSubTab("weekly")}
+                  className={`flex-1 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer ${
+                    availSubTab === "weekly"
+                      ? "bg-[#0f3d2e] text-white shadow-2xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                  }`}
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span>Block Date</span>
+                  Weekly Availability
                 </button>
-
-                {Array.isArray(proDashboard?.blockedSlots) && proDashboard.blockedSlots.length > 0 ? (
-                  <div className="space-y-2">
-                    {proDashboard.blockedSlots.map((bs: any) => {
-                      const s = new Date(bs.startAt);
-                      const e = new Date(bs.endAt);
-                      const sameDay = s.toISOString().slice(0, 10) === e.toISOString().slice(0, 10);
-                      const rangeLabel = sameDay
-                        ? s.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                        : `${s.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${e.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
-                      return (
-                        <div
-                          key={bs.id}
-                          className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[13px] font-bold text-[#0f3d2e] truncate">
-                              {rangeLabel}
-                            </div>
-                            <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
-                              {bs.reason || "Marked unavailable"}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteBlockedSlot(bs.id)}
-                            className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
-                            aria-label="Remove blocked date"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-4 text-center text-[12px] text-[#0f3d2e]/60">
-                    No blocked dates set. Your recurring weekly schedule applies to all upcoming days.
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setAvailSubTab("days-off")}
+                  className={`flex-1 py-2 rounded-xl text-[12px] font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                    availSubTab === "days-off"
+                      ? "bg-[#0f3d2e] text-white shadow-2xs"
+                      : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                  }`}
+                >
+                  <span>Days Off</span>
+                  {Array.isArray(proDashboard?.blockedSlots) &&
+                    proDashboard.blockedSlots.length > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          availSubTab === "days-off"
+                            ? "bg-[#c9f26b] text-[#0f3d2e]"
+                            : "bg-[#ebe6da] text-[#0f3d2e]"
+                        }`}
+                      >
+                        {proDashboard.blockedSlots.length}
+                      </span>
+                    )}
+                </button>
               </div>
+
+              {availSubTab === "weekly" ? (
+                <div className="space-y-2.5">
+                  {availDraft.map((row, idx) => (
+                    <div
+                      key={row.dayOfWeek}
+                      className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAvailDraft((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, isActive: !r.isActive } : r)),
+                          )
+                        }
+                        className="flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <div
+                          className={`w-9 h-5 rounded-full relative transition-colors ${
+                            row.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
+                          }`}
+                        >
+                          <div
+                            className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                              row.isActive ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                            }`}
+                          />
+                        </div>
+                        <span className="text-[13px] font-bold text-[#0f3d2e] w-9 text-left">
+                          {DAY_NAMES[row.dayOfWeek]}
+                        </span>
+                      </button>
+                      <div className="flex flex-col items-end gap-0.5">
+                        <div className="flex items-center gap-1.5 text-[12px]">
+                          <input
+                            type="time"
+                            value={row.startTime}
+                            disabled={!row.isActive}
+                            onChange={(e) =>
+                              setAvailDraft((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
+                              )
+                            }
+                            className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                          />
+                          <span>–</span>
+                          <input
+                            type="time"
+                            value={row.endTime}
+                            disabled={!row.isActive}
+                            onChange={(e) =>
+                              setAvailDraft((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
+                              )
+                            }
+                            className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
+                          />
+                        </div>
+                        {row.isActive && formatDayHoursWindow(row.startTime, row.endTime) && (
+                          <span className="text-[10px] font-semibold text-[#1f6b4f]">
+                            {formatDayHoursWindow(row.startTime, row.endTime)} open
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={savingAvail}
+                    onClick={handleSaveAvailability}
+                    className="w-full h-11 rounded-full bg-[#0f3d2e] text-white text-[13.5px] font-semibold mt-2 cursor-pointer"
+                  >
+                    {savingAvail ? "Saving..." : "Save Weekly Availability"}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block">
+                      DAYS OFF / UNAVAILABLE DATES
+                    </span>
+                    <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5">
+                      Block specific dates when you&apos;re away or playing tournaments.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = dateOptions[0]?.iso || "";
+                      const now = new Date();
+                      setBlockMode("single");
+                      setBlockCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                      setBlockStartDate(def);
+                      setBlockEndDate(def);
+                      setBlockFullDay(true);
+                      setBlockReason("");
+                      setShowBlockModal(true);
+                    }}
+                    className="w-full h-11 rounded-full bg-[#c9f26b] hover:bg-[#bdf052] text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Block Date</span>
+                  </button>
+
+                  {Array.isArray(proDashboard?.blockedSlots) &&
+                  proDashboard.blockedSlots.length > 0 ? (
+                    <div className="space-y-2">
+                      {proDashboard.blockedSlots.map((bs: any) => {
+                        const s = new Date(bs.startAt);
+                        const e = new Date(bs.endAt);
+                        const sameDay =
+                          s.toISOString().slice(0, 10) === e.toISOString().slice(0, 10);
+                        const rangeLabel = sameDay
+                          ? s.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })
+                          : `${s.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                            })} – ${e.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}`;
+                        return (
+                          <div
+                            key={bs.id}
+                            className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-bold text-[#0f3d2e] truncate">
+                                {rangeLabel}
+                              </div>
+                              <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
+                                {bs.reason || "Marked unavailable"}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteBlockedSlot(bs.id)}
+                              className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
+                              aria-label="Remove blocked date"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-5 text-center text-[12.5px] text-[#0f3d2e]/60">
+                      No blocked dates set. Your recurring weekly schedule applies to all upcoming
+                      days.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : null}
 
@@ -2453,136 +2518,303 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* Block Unavailable Date Bottom Sheet */}
-        {showBlockModal && (
-          <div
-            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
-            onClick={() => setShowBlockModal(false)}
-          >
-            <div
-              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
-              <div className="flex items-center justify-between">
-                <h3
-                  className="font-serif text-[18px] font-bold text-[#0f3d2e]"
-                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                >
-                  Block Unavailable Date
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowBlockModal(false)}
-                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      value={blockStartDate}
-                      onChange={(e) => {
-                        setBlockStartDate(e.target.value);
-                        if (!blockEndDate || e.target.value > blockEndDate) {
-                          setBlockEndDate(e.target.value);
-                        }
-                      }}
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      min={blockStartDate}
-                      value={blockEndDate}
-                      onChange={(e) => setBlockEndDate(e.target.value)}
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
-                    />
-                  </div>
-                </div>
+        {/* Block Unavailable Date Bottom Sheet (A Day / Multiple Days + Conventional Calendar) */}
+        {showBlockModal &&
+          (() => {
+            const today = new Date();
+            const todayZero = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            const calYear = blockCalMonth.getFullYear();
+            const calMonth = blockCalMonth.getMonth();
+            const firstDow = new Date(calYear, calMonth, 1).getDay();
+            const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            const calCells: Array<number | null> = [
+              ...Array.from({ length: firstDow }, () => null),
+              ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+            ];
+            const isPastMonth =
+              calYear < today.getFullYear() ||
+              (calYear === today.getFullYear() && calMonth <= today.getMonth());
 
-                <button
-                  type="button"
-                  onClick={() => setBlockFullDay((prev) => !prev)}
-                  className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between cursor-pointer"
-                >
-                  <span className="text-[13px] font-semibold text-[#0f3d2e]">
-                    Unavailable Full Day
-                  </span>
-                  <div
-                    className={`w-9 h-5 rounded-full relative transition-colors ${
-                      blockFullDay ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
-                    }`}
-                  >
-                    <div
-                      className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
-                        blockFullDay ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
-                      }`}
-                    />
-                  </div>
-                </button>
+            const formatIsoLabel = (iso: string) => {
+              if (!iso) return "";
+              const [yr, mo, dy] = iso.split("-").map(Number);
+              if (!yr || !mo || !dy) return iso;
+              return `${MONTH_SHORT[mo - 1]} ${dy}, ${yr}`;
+            };
 
-                {!blockFullDay && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                        From Time
-                      </label>
-                      <input
-                        type="time"
-                        value={blockStartTime}
-                        onChange={(e) => setBlockStartTime(e.target.value)}
-                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                        To Time
-                      </label>
-                      <input
-                        type="time"
-                        value={blockEndTime}
-                        onChange={(e) => setBlockEndTime(e.target.value)}
-                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
-                      />
-                    </div>
-                  </div>
-                )}
+            const handlePickCalDay = (iso: string) => {
+              if (blockMode === "single") {
+                setBlockStartDate(iso);
+                setBlockEndDate(iso);
+                return;
+              }
+              // Multiple Days range picker
+              if (!blockStartDate || (blockStartDate && blockEndDate && blockStartDate !== blockEndDate)) {
+                setBlockStartDate(iso);
+                setBlockEndDate(iso);
+              } else if (iso < blockStartDate) {
+                setBlockEndDate(blockStartDate);
+                setBlockStartDate(iso);
+              } else {
+                setBlockEndDate(iso);
+              }
+            };
 
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Reason (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="e.g. Playing in Tour Event, Out of Town"
-                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={savingBlock}
-                onClick={handleCreateBlockedSlot}
-                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+            return (
+              <div
+                className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
+                onClick={() => setShowBlockModal(false)}
               >
-                {savingBlock ? "Saving..." : "Save Unavailable Date"}
-              </button>
-            </div>
-          </div>
-        )}
+                <div
+                  className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88%] overflow-y-auto scrollbar-hide animate-in slide-in-from-bottom duration-200"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3
+                        className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        Block Unavailable Date
+                      </h3>
+                      <p className="text-[11.5px] text-[#0f3d2e]/60 mt-0.5">
+                        {blockMode === "single"
+                          ? blockStartDate
+                            ? `Selected: ${formatIsoLabel(blockStartDate)}`
+                            : "Tap a day on the calendar"
+                          : blockStartDate && blockEndDate && blockStartDate !== blockEndDate
+                            ? `Range: ${formatIsoLabel(blockStartDate)} – ${formatIsoLabel(blockEndDate)}`
+                            : blockStartDate
+                              ? `Start: ${formatIsoLabel(blockStartDate)} · Tap end date`
+                              : "Tap start and end dates"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBlockModal(false)}
+                      className="w-8 h-8 rounded-full bg-white border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* A Day (First) / Multiple Days Tab Switcher */}
+                  <div className="flex p-1 rounded-full bg-[#ebe6da] border border-[#0f3d2e]/10">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBlockMode("single");
+                        if (blockStartDate) setBlockEndDate(blockStartDate);
+                      }}
+                      className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
+                        blockMode === "single"
+                          ? "bg-[#0f3d2e] text-white shadow-xs"
+                          : "text-[#0f3d2e]/65"
+                      }`}
+                    >
+                      A Day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBlockMode("multiple")}
+                      className={`flex-1 py-2 rounded-full text-[12.5px] font-semibold transition-all cursor-pointer ${
+                        blockMode === "multiple"
+                          ? "bg-[#0f3d2e] text-white shadow-xs"
+                          : "text-[#0f3d2e]/65"
+                      }`}
+                    >
+                      Multiple Days
+                    </button>
+                  </div>
+
+                  {/* Conventional Calendar (Matches Register DOB Calendar) */}
+                  <div className="rounded-2xl bg-white border border-[#0f3d2e]/12 p-3.5 shadow-2xs">
+                    {/* Month & Year Controls */}
+                    <div className="flex items-center justify-between gap-2 p-1.5 bg-[#f5f1e6] border border-[#0f3d2e]/10 rounded-xl mb-3">
+                      <button
+                        type="button"
+                        disabled={isPastMonth}
+                        onClick={() => setBlockCalMonth(new Date(calYear, calMonth - 1, 1))}
+                        className={`h-9 w-9 rounded-lg bg-white border border-[#0f3d2e]/12 flex items-center justify-center shrink-0 transition-all ${
+                          isPastMonth
+                            ? "opacity-30 cursor-not-allowed text-slate-300"
+                            : "text-[#0f3d2e] hover:border-[#1f6b4f] cursor-pointer"
+                        }`}
+                        aria-label="Previous Month"
+                      >
+                        <ChevronLeft className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+
+                      <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                        <div className="relative flex-1 min-w-0">
+                          <select
+                            value={calMonth}
+                            onChange={(e) =>
+                              setBlockCalMonth(new Date(calYear, parseInt(e.target.value, 10), 1))
+                            }
+                            className="w-full h-9 bg-white border border-[#0f3d2e]/12 rounded-lg text-[13px] font-medium text-[#0f3d2e] px-2.5 pr-6 focus:outline-none focus:border-[#1f6b4f] cursor-pointer appearance-none truncate"
+                          >
+                            {MONTH_FULL.map((mName, idx) => (
+                              <option key={mName} value={idx}>
+                                {mName}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-[#0f3d2e]/45 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+
+                        <div className="relative w-20 shrink-0">
+                          <select
+                            value={calYear}
+                            onChange={(e) =>
+                              setBlockCalMonth(new Date(parseInt(e.target.value, 10), calMonth, 1))
+                            }
+                            className="w-full h-9 bg-white border border-[#0f3d2e]/12 rounded-lg text-[13px] font-medium text-[#0f3d2e] px-2 pr-6 focus:outline-none focus:border-[#1f6b4f] cursor-pointer appearance-none"
+                          >
+                            {[today.getFullYear(), today.getFullYear() + 1, today.getFullYear() + 2].map(
+                              (yr) => (
+                                <option key={yr} value={yr}>
+                                  {yr}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-[#0f3d2e]/45 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setBlockCalMonth(new Date(calYear, calMonth + 1, 1))}
+                        className="h-9 w-9 rounded-lg bg-white border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] hover:border-[#1f6b4f] shrink-0 cursor-pointer transition-all"
+                        aria-label="Next Month"
+                      >
+                        <ChevronRight className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                    </div>
+
+                    {/* Weekday Header */}
+                    <div className="grid grid-cols-7 gap-1 mb-1 text-center">
+                      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((wd) => (
+                        <div key={wd} className="text-[11px] font-medium text-[#8CA0BA] py-1">
+                          {wd}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Calendar Days Grid */}
+                    <div className="grid grid-cols-7 gap-1">
+                      {calCells.map((day, idx) => {
+                        if (day === null) return <div key={`empty-${idx}`} className="h-9" />;
+                        const cellDate = new Date(calYear, calMonth, day);
+                        const isPast = cellDate <= todayZero;
+                        const iso = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                        const isStart = blockStartDate === iso;
+                        const isEnd = blockMode === "multiple" && blockEndDate === iso;
+                        const isInRange =
+                          blockMode === "multiple" &&
+                          Boolean(blockStartDate && blockEndDate) &&
+                          iso > blockStartDate &&
+                          iso < blockEndDate;
+
+                        return (
+                          <button
+                            key={iso}
+                            type="button"
+                            disabled={isPast}
+                            onClick={() => handlePickCalDay(iso)}
+                            className={`h-9 rounded-xl text-[13px] font-medium flex items-center justify-center transition-all ${
+                              isPast
+                                ? "text-slate-300 opacity-40 cursor-not-allowed"
+                                : isStart || isEnd
+                                  ? "bg-[#0f3d2e] text-white font-semibold shadow-2xs cursor-pointer"
+                                  : isInRange
+                                    ? "bg-[#c9f26b]/55 text-[#0f3d2e] font-semibold cursor-pointer"
+                                    : "text-[#0f3d2e] hover:bg-[#f5f1e6] cursor-pointer"
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Full Day Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setBlockFullDay((prev) => !prev)}
+                    className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="text-[13px] font-semibold text-[#0f3d2e]">
+                      Unavailable Full Day
+                    </span>
+                    <div
+                      className={`w-9 h-5 rounded-full relative transition-colors ${
+                        blockFullDay ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
+                      }`}
+                    >
+                      <div
+                        className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                          blockFullDay ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {!blockFullDay && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                          From Time
+                        </label>
+                        <input
+                          type="time"
+                          value={blockStartTime}
+                          onChange={(e) => setBlockStartTime(e.target.value)}
+                          className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                          To Time
+                        </label>
+                        <input
+                          type="time"
+                          value={blockEndTime}
+                          onChange={(e) => setBlockEndTime(e.target.value)}
+                          className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3 text-[13px] text-[#0f3d2e]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Reason (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={blockReason}
+                      onChange={(e) => setBlockReason(e.target.value)}
+                      placeholder="e.g. Playing in Tour Event, Out of Town"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingBlock}
+                    onClick={handleCreateBlockedSlot}
+                    className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
+                  >
+                    {savingBlock ? "Saving..." : "Save Unavailable Date"}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
       </div>
     );
   }
