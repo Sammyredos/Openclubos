@@ -219,6 +219,7 @@ export class WithdrawalsController {
     UserRole.CLUB_ADMIN,
     UserRole.MANAGER,
     UserRole.STAFF,
+    UserRole.PLAYER,
   )
   resolveAccount(@Request() req: any, @Body() dto: ResolveAccountDto) {
     const effectiveClubId = this.resolveScopedClubId(req, undefined, false);

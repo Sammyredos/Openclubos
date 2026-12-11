@@ -442,10 +442,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [loadingPayouts, setLoadingPayouts] = useState(false);
   const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutBankCode, setPayoutBankCode] = useState("");
   const [payoutBankName, setPayoutBankName] = useState("");
   const [payoutAccountNumber, setPayoutAccountNumber] = useState("");
   const [payoutAccountName, setPayoutAccountName] = useState("");
+  const [payoutIdempotencyKey, setPayoutIdempotencyKey] = useState("");
+  const [nigerianBanks, setNigerianBanks] = useState<Array<{ name: string; code: string }>>([]);
+  const [loadingBanks, setLoadingBanks] = useState(false);
+  const [resolvingAccount, setResolvingAccount] = useState(false);
+  const [accountVerified, setAccountVerified] = useState(false);
+  const [accountResolveError, setAccountResolveError] = useState<string | null>(null);
   const [submittingPayout, setSubmittingPayout] = useState(false);
+  const payoutSubmitLockRef = useRef(false);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [editingService, setEditingService] = useState<CoachingServiceItem | null>(null);
   const [svcTitle, setSvcTitle] = useState("");
@@ -918,34 +926,119 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     }
   }, [token]);
 
+  // Load verified Nigerian banks list when opening the Withdraw sheet
+  useEffect(() => {
+    if (!showPayoutModal || nigerianBanks.length > 0) return;
+    let cancelled = false;
+    setLoadingBanks(true);
+    coachingApi
+      .getNigerianBanks(token)
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) {
+          setNigerianBanks(list);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingBanks(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPayoutModal, nigerianBanks.length, token]);
+
+  // Live NUBAN 10-digit account resolution (same Paystack resolver used by Organizers)
+  useEffect(() => {
+    if (!showPayoutModal) return;
+    const cleanNum = payoutAccountNumber.replace(/\D/g, "");
+    if (!payoutBankCode || cleanNum.length !== 10) {
+      setAccountVerified(false);
+      setAccountResolveError(null);
+      return;
+    }
+    let cancelled = false;
+    setResolvingAccount(true);
+    setAccountResolveError(null);
+    coachingApi
+      .resolveBankAccount({ bankCode: payoutBankCode, accountNumber: cleanNum }, token)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.accountName) {
+          setPayoutAccountName(res.accountName);
+          setAccountVerified(true);
+          setAccountResolveError(null);
+        } else {
+          setAccountVerified(false);
+          setAccountResolveError("Could not verify account name automatically.");
+        }
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setAccountVerified(false);
+        setAccountResolveError(
+          err?.message || "Could not verify account number. Double-check bank & 10-digit NUBAN.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingAccount(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPayoutModal, payoutBankCode, payoutAccountNumber, token]);
+
   const handleRequestPayout = async () => {
+    if (payoutSubmitLockRef.current) return;
     const amt = Number(payoutAmount);
+    const liveAvailable =
+      proPayoutLedger?.summary?.availableBalance ??
+      proDashboard?.earnings?.availableEarnings ??
+      0;
     if (!Number.isFinite(amt) || amt < 1000) {
       showToast?.("Minimum payout amount is ₦1,000", "error", "INVALID AMOUNT");
       return;
     }
-    if (!payoutBankName.trim() || !payoutAccountNumber.trim() || !payoutAccountName.trim()) {
-      showToast?.("Please fill in your complete bank details", "error", "MISSING DETAILS");
+    if (amt > liveAvailable) {
+      showToast?.(
+        `Amount exceeds your available balance (₦${Math.floor(liveAvailable).toLocaleString()})`,
+        "error",
+        "INSUFFICIENT BALANCE",
+      );
       return;
     }
+    const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
+    if (!payoutBankName.trim() || !/^\d{10}$/.test(cleanAcct) || !payoutAccountName.trim()) {
+      showToast?.(
+        "Please select a bank, enter a 10-digit account number, and verify account name",
+        "error",
+        "MISSING DETAILS",
+      );
+      return;
+    }
+    payoutSubmitLockRef.current = true;
     setSubmittingPayout(true);
     try {
       await coachingApi.requestProPayout(
         {
           amount: amt,
           bankName: payoutBankName.trim(),
-          accountNumber: payoutAccountNumber.trim(),
+          accountNumber: cleanAcct,
           accountName: payoutAccountName.trim(),
+          idempotencyKey:
+            payoutIdempotencyKey ||
+            `pro-pay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         },
         token,
       );
       showToast?.("Payout request submitted for Super Admin review", "success", "REQUEST SENT");
       setShowPayoutModal(false);
       setPayoutAmount("");
+      setPayoutIdempotencyKey("");
       await Promise.all([loadProDashboard(), loadProPayouts()]);
     } catch (e: any) {
       showToast?.(e?.message || "Failed to request payout", "error", "ERROR");
     } finally {
+      payoutSubmitLockRef.current = false;
       setSubmittingPayout(false);
     }
   };
@@ -2895,13 +2988,31 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </span>
               <button
                 type="button"
+                disabled={submittingPayout}
                 onClick={() => {
-                  setPayoutAmount(
-                    earnings.availableEarnings > 0 ? String(Math.floor(earnings.availableEarnings)) : "",
+                  const avail =
+                    proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0;
+                  if (avail < 1000) {
+                    showToast?.(
+                      "Minimum withdrawable balance is ₦1,000 from completed lessons.",
+                      "error",
+                      "NOT ELIGIBLE YET",
+                    );
+                    return;
+                  }
+                  setPayoutAmount(String(Math.floor(avail)));
+                  setPayoutIdempotencyKey(
+                    `pro-pay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                   );
                   setShowPayoutModal(true);
+                  if (!proPayoutLedger) void loadProPayouts();
                 }}
-                className="px-4 py-2 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                className={`px-4 py-2 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 transition-all ${
+                  (proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0) >=
+                  1000
+                    ? "bg-[#c9f26b] text-[#0f3d2e] cursor-pointer hover:brightness-95"
+                    : "bg-white/15 text-white/60 cursor-not-allowed"
+                }`}
               >
                 <span>Withdraw</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -3448,119 +3559,233 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         </div>
         </div>
 
-        {/* Request Payout Bottom Sheet */}
-        {showPayoutModal && (
-          <div
-            className="absolute inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex flex-col justify-end"
-            onClick={() => setShowPayoutModal(false)}
-          >
+        {/* Request Payout Bottom Sheet (Hardened: NUBAN Resolution, Idempotency & Settlement Hold) */}
+        {showPayoutModal && (() => {
+          const liveAvail =
+            proPayoutLedger?.summary?.availableBalance ?? earnings.availableEarnings ?? 0;
+          const livePendingLessons = proPayoutLedger?.summary?.pendingLessonsNet ?? 0;
+          const livePendingPayouts = proPayoutLedger?.summary?.pendingPayouts ?? 0;
+          const cleanAcct = payoutAccountNumber.replace(/\D/g, "");
+          const parsedAmt = Number(payoutAmount);
+          const isValidAmount =
+            Number.isFinite(parsedAmt) && parsedAmt >= 1000 && parsedAmt <= liveAvail;
+          const canSubmit =
+            !submittingPayout &&
+            !resolvingAccount &&
+            isValidAmount &&
+            Boolean(payoutBankName.trim()) &&
+            /^\d{10}$/.test(cleanAcct) &&
+            Boolean(payoutAccountName.trim());
+
+          return (
             <div
-              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[85%] overflow-y-auto animate-in slide-in-from-bottom duration-200"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-end justify-center p-0 sm:p-4"
+              onClick={() => !submittingPayout && setShowPayoutModal(false)}
             >
-              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3
-                    className="font-serif text-[18px] font-bold text-[#0f3d2e]"
-                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              <div
+                className="w-full max-w-[430px] bg-[#f5f1e6] rounded-t-[28px] sm:rounded-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3
+                      className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      Request Payout
+                    </h3>
+                    <p className="text-[11.5px] text-[#1f6b4f]">
+                      Verified Nigerian bank · Protected by idempotency lock
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submittingPayout}
+                    onClick={() => setShowPayoutModal(false)}
+                    className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
                   >
-                    Request Payout
-                  </h3>
-                  <p className="text-[11.5px] text-[#1f6b4f]">
-                    Available: {formatMoney(earnings.availableEarnings, earnings.currency)}
-                  </p>
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowPayoutModal(false)}
-                  className="w-8 h-8 rounded-full bg-white grid place-items-center text-[#0f3d2e] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Payout Amount (₦)
-                  </label>
-                  <input
-                    type="number"
-                    min={1000}
-                    value={payoutAmount}
-                    onChange={(e) => setPayoutAmount(e.target.value)}
-                    placeholder="e.g. 50000"
-                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                  />
+
+                {/* Settlement Breakdown Strip */}
+                <div className="rounded-2xl bg-[#0f3d2e] text-white p-3.5 grid grid-cols-3 divide-x divide-white/15 text-center">
+                  <div className="min-w-0 px-1">
+                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#c9f26b] block truncate">
+                      AVAILABLE
+                    </span>
+                    <span className="font-serif text-[14.5px] font-bold block mt-0.5 truncate tabular-nums">
+                      {formatMoney(liveAvail, earnings.currency)}
+                    </span>
+                  </div>
+                  <div className="min-w-0 px-1">
+                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-white/60 block truncate">
+                      PENDING LESSONS
+                    </span>
+                    <span className="font-serif text-[14.5px] font-bold block mt-0.5 truncate tabular-nums">
+                      {formatMoney(livePendingLessons, earnings.currency)}
+                    </span>
+                  </div>
+                  <div className="min-w-0 px-1">
+                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-white/60 block truncate">
+                      LOCKED PAYOUTS
+                    </span>
+                    <span className="font-serif text-[14.5px] font-bold block mt-0.5 truncate tabular-nums">
+                      {formatMoney(livePendingPayouts, earnings.currency)}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                    Bank Name
-                  </label>
-                  <input
-                    type="text"
-                    value={payoutBankName}
-                    onChange={(e) => setPayoutBankName(e.target.value)}
-                    placeholder="e.g. GTBank, Access Bank"
-                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70">
+                        Payout Amount (₦)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setPayoutAmount(String(Math.floor(liveAvail)))}
+                        className="text-[11px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
+                      >
+                        Max: {formatMoney(liveAvail, earnings.currency)}
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min={1000}
+                      max={Math.floor(liveAvail)}
+                      value={payoutAmount}
+                      onChange={(e) => setPayoutAmount(e.target.value)}
+                      placeholder="Min ₦1,000"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+                    />
+                    {payoutAmount && parsedAmt > liveAvail && (
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        Exceeds available balance. Upcoming lessons unlock once marked completed.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Verified Nigerian Bank Selector */}
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Account Number
+                      Bank Name
+                    </label>
+                    {nigerianBanks.length > 0 ? (
+                      <div className="relative">
+                        <select
+                          value={payoutBankCode}
+                          onChange={(e) => {
+                            const code = e.target.value;
+                            const found = nigerianBanks.find((b) => b.code === code);
+                            setPayoutBankCode(code);
+                            setPayoutBankName(found?.name || "");
+                            setAccountVerified(false);
+                          }}
+                          className="w-full h-11 appearance-none rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 pr-9 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e] cursor-pointer"
+                        >
+                          <option value="">Select your bank...</option>
+                          {nigerianBanks.map((bank) => (
+                            <option key={`${bank.code}-${bank.name}`} value={bank.code}>
+                              {bank.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#0f3d2e]/45 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={payoutBankName}
+                        onChange={(e) => setPayoutBankName(e.target.value)}
+                        placeholder={loadingBanks ? "Loading banks..." : "e.g. GTBank, Access Bank"}
+                        className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                      />
+                    )}
+                  </div>
+
+                  {/* 10-Digit NUBAN Account Number */}
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Account Number (10-Digit NUBAN)
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={payoutAccountNumber}
-                      onChange={(e) => setPayoutAccountNumber(e.target.value)}
+                      onChange={(e) => {
+                        setPayoutAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 10));
+                        setAccountVerified(false);
+                      }}
                       placeholder="0123456789"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] tracking-wider tabular-nums focus:outline-none focus:border-[#0f3d2e]"
                     />
                   </div>
+
+                  {/* Auto-Resolved Account Holder Name */}
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
-                      Account Name
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70">
+                        Account Name
+                      </label>
+                      {resolvingAccount && (
+                        <span className="text-[11px] font-semibold text-[#1f6b4f]">
+                          Verifying NUBAN...
+                        </span>
+                      )}
+                      {accountVerified && !resolvingAccount && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1f6b4f]">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          Verified
+                        </span>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={payoutAccountName}
+                      readOnly={accountVerified}
                       onChange={(e) => setPayoutAccountName(e.target.value)}
-                      placeholder="Full account name"
-                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
+                      placeholder="Auto-fills once bank & 10-digit account are entered"
+                      className={`w-full h-11 rounded-xl border px-3.5 text-[13.5px] text-[#0f3d2e] ${
+                        accountVerified
+                          ? "bg-[#e8f5ed] border-[#1f6b4f]/30 font-semibold"
+                          : "bg-white border-[#0f3d2e]/12"
+                      }`}
                     />
+                    {accountResolveError && !accountVerified && (
+                      <p className="text-[11px] text-amber-700 mt-1">{accountResolveError}</p>
+                    )}
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={!canSubmit}
+                  onClick={() => {
+                    if (!canSubmit) return;
+                    setConfirmSheet({
+                      tone: "primary",
+                      title: "Submit Payout Request?",
+                      description: `Request a payout of ${formatMoney(parsedAmt, earnings.currency)} to ${payoutBankName.trim()} (${cleanAcct} · ${payoutAccountName.trim()})? This amount will be locked until Super Admin processes it.`,
+                      summary: `${formatMoney(parsedAmt, earnings.currency)} → ${payoutBankName.trim()}`,
+                      confirmLabel: "Confirm & Submit",
+                      onConfirm: handleRequestPayout,
+                    });
+                  }}
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[14px] font-semibold cursor-pointer transition-all"
+                >
+                  {submittingPayout
+                    ? "Submitting..."
+                    : resolvingAccount
+                      ? "Verifying Account..."
+                      : "Submit Payout Request"}
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={submittingPayout}
-                onClick={() => {
-                  const amt = Number(payoutAmount);
-                  if (!Number.isFinite(amt) || amt < 1000) {
-                    showToast?.("Minimum payout amount is ₦1,000", "error", "INVALID AMOUNT");
-                    return;
-                  }
-                  if (!payoutBankName.trim() || !payoutAccountNumber.trim() || !payoutAccountName.trim()) {
-                    showToast?.("Please fill in your complete bank details", "error", "MISSING DETAILS");
-                    return;
-                  }
-                  setConfirmSheet({
-                    tone: "primary",
-                    title: "Submit Payout Request?",
-                    description: `Request a payout of ${formatMoney(amt, earnings.currency)} to ${payoutBankName.trim()} (${payoutAccountNumber.trim()} · ${payoutAccountName.trim()})?`,
-                    summary: `${formatMoney(amt, earnings.currency)} → ${payoutBankName.trim()}`,
-                    confirmLabel: "Confirm & Submit",
-                    onConfirm: handleRequestPayout,
-                  });
-                }}
-                className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
-              >
-                {submittingPayout ? "Submitting..." : "Submit Payout Request"}
-              </button>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Add / Edit Service Sheet Modal */}
         {showServiceModal && (

@@ -218,6 +218,7 @@ export class CoachingController {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      idempotencyKey?: string;
     },
   ) {
     return this.coachingService.requestProPayout(req.user.id, body);

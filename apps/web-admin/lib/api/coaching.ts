@@ -255,11 +255,29 @@ export const coachingApi = {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      idempotencyKey?: string;
     },
     token?: string | null,
   ) =>
     coachingFetch<any>(
       `/coaching/pro/payouts`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  getNigerianBanks: (token?: string | null) =>
+    coachingFetch<Array<{ name: string; code: string; slug?: string }>>(
+      `/withdrawals/banks`,
+      {},
+      token,
+    ),
+
+  resolveBankAccount: (
+    payload: { bankCode: string; accountNumber: string },
+    token?: string | null,
+  ) =>
+    coachingFetch<{ accountName: string; accountNumber: string }>(
+      `/withdrawals/resolve-account`,
       { method: "POST", body: JSON.stringify(payload) },
       token,
     ),

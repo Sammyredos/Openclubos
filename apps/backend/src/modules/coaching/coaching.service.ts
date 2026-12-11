@@ -57,12 +57,33 @@ function generateBookingCode(): string {
 @Injectable()
 export class CoachingService {
   private clubsCache: { data: any[]; expiresAt: number } | null = null;
+  private readonly proWalletLocks = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly emailService: EmailService,
   ) {}
+
+  private async withProWalletLock<T>(proId: string, fn: () => Promise<T>): Promise<T> {
+    const key = `pro-wallet:${proId}`;
+    const prev = this.proWalletLocks.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>((res) => {
+      release = res;
+    });
+    const chained = prev.then(() => next);
+    this.proWalletLocks.set(key, chained);
+    try {
+      await prev;
+      return await fn();
+    } finally {
+      release();
+      if (this.proWalletLocks.get(key) === chained) {
+        this.proWalletLocks.delete(key);
+      }
+    }
+  }
 
   private invalidateClubsCache() {
     this.clubsCache = null;
@@ -1644,6 +1665,7 @@ export class CoachingService {
       bankName: string;
       accountNumber: string;
       accountName: string;
+      idempotencyKey?: string;
     },
   ) {
     const pro = await this.assertVerifiedPro(proId);
@@ -1652,47 +1674,89 @@ export class CoachingService {
       throw new BadRequestException('Minimum payout request is ₦1,000.');
     }
     const bankName = dto.bankName?.trim();
-    const accountNumber = dto.accountNumber?.trim();
+    const accountNumber = dto.accountNumber?.replace(/\s+/g, '').trim();
     const accountName = dto.accountName?.trim();
     if (!bankName || !accountNumber || !accountName) {
       throw new BadRequestException('Bank name, account number, and account name are required.');
     }
-
-    const ledger = await this.getProPayoutsAndTransactions(pro.id);
-    if (amount > ledger.summary.availableBalance) {
-      throw new BadRequestException(
-        `Requested amount exceeds your available balance (₦${Math.round(ledger.summary.availableBalance).toLocaleString()}).`,
-      );
+    if (!/^\d{10}$/.test(accountNumber)) {
+      throw new BadRequestException('Account number must be a valid 10-digit NUBAN number.');
     }
+    const trimmedKey = dto.idempotencyKey?.trim() || undefined;
 
-    const ref = `PRO-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
-    const payout = await this.prisma.proPayoutRequest.create({
-      data: {
-        reference: ref,
-        proId: pro.id,
-        clubId: pro.clubId || null,
-        amount,
-        currency: ledger.summary.currency || 'NGN',
-        bankName,
-        accountNumber,
-        accountName,
-        status: ProPayoutStatus.PENDING,
-      },
-    });
+    return this.withProWalletLock(pro.id, async () => {
+      // 1. Fast-path idempotency check (prevents duplicate submissions on retries/double-taps)
+      if (trimmedKey) {
+        const existingByKey = await this.prisma.proPayoutRequest.findUnique({
+          where: { idempotencyKey: trimmedKey },
+        });
+        if (existingByKey) {
+          if (existingByKey.proId !== pro.id) {
+            throw new ConflictException('Duplicate payout reference detected.');
+          }
+          return existingByKey;
+        }
+      }
 
-    try {
-      await this.notifications.createNotification({
-        userId: pro.id,
-        title: 'Payout Request Submitted',
-        body: `Your payout request of ₦${Math.round(amount).toLocaleString()} (${ref}) to ${bankName} is pending Super Admin review.`,
-        type: 'WITHDRAWAL_REQUESTED' as any,
-        data: { type: 'COACHING_PAYOUT', payoutId: payout.id, reference: ref },
+      // 2. 60-second identical pending request deduplication
+      const pendingList = await this.prisma.proPayoutRequest.findMany({
+        where: { proId: pro.id, status: ProPayoutStatus.PENDING },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
       });
-    } catch {
-      // Non-blocking
-    }
+      const nowMs = Date.now();
+      const recentDup = pendingList.find((req) => {
+        const createdMs = req.createdAt ? new Date(req.createdAt).getTime() : 0;
+        const within60s = nowMs - createdMs >= 0 && nowMs - createdMs < 60_000;
+        return (
+          within60s &&
+          Number(req.amount) === amount &&
+          req.accountNumber === accountNumber &&
+          req.bankName.toLowerCase() === bankName.toLowerCase()
+        );
+      });
+      if (recentDup) {
+        return recentDup;
+      }
 
-    return payout;
+      // 3. Reconcile available balance (strictly COMPLETED lessons minus reserved/paid payouts) inside mutex lock
+      const ledger = await this.getProPayoutsAndTransactions(pro.id);
+      if (amount > ledger.summary.availableBalance) {
+        throw new BadRequestException(
+          `Requested amount exceeds your available balance (₦${Math.round(ledger.summary.availableBalance).toLocaleString()}). Upcoming uncompleted lessons remain in pending settlement.`,
+        );
+      }
+
+      const ref = `PRO-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
+      const payout = await this.prisma.proPayoutRequest.create({
+        data: {
+          reference: ref,
+          idempotencyKey: trimmedKey,
+          proId: pro.id,
+          clubId: pro.clubId || null,
+          amount,
+          currency: ledger.summary.currency || 'NGN',
+          bankName,
+          accountNumber,
+          accountName,
+          status: ProPayoutStatus.PENDING,
+        },
+      });
+
+      try {
+        await this.notifications.createNotification({
+          userId: pro.id,
+          title: 'Payout Request Submitted',
+          body: `Your payout request of ₦${Math.round(amount).toLocaleString()} (${ref}) to ${bankName} is pending Super Admin review.`,
+          type: 'WITHDRAWAL_REQUESTED' as any,
+          data: { type: 'COACHING_PAYOUT', payoutId: payout.id, reference: ref },
+        });
+      } catch {
+        // Non-blocking
+      }
+
+      return payout;
+    });
   }
 
   async getAdminProDetails(actor: CoachingActor, memberId: string) {
@@ -1845,49 +1909,60 @@ export class CoachingService {
     if (actor.role !== UserRole.SUPER_ADMIN) {
       throw new ForbiddenException('Only Super Admins can process Pro payout requests.');
     }
-    const existing = await this.prisma.proPayoutRequest.findUnique({
+    const lookup = await this.prisma.proPayoutRequest.findUnique({
       where: { id: payoutId },
+      select: { id: true, proId: true },
     });
-    if (!existing) throw new NotFoundException('Payout request not found.');
-    if (existing.status === ProPayoutStatus.PAID || existing.status === ProPayoutStatus.REJECTED) {
-      throw new BadRequestException('This payout request has already been finalized.');
-    }
+    if (!lookup) throw new NotFoundException('Payout request not found.');
 
-    const updated = await this.prisma.proPayoutRequest.update({
-      where: { id: payoutId },
-      data: {
-        status: dto.status as ProPayoutStatus,
-        adminNotes: dto.adminNotes?.trim() || existing.adminNotes,
-        processedById: actor.id,
-        processedAt: new Date(),
-      },
-    });
-
-    try {
-      const statusTitle =
-        dto.status === 'PAID'
-          ? 'Payout Disbursed'
-          : dto.status === 'APPROVED'
-            ? 'Payout Approved'
-            : 'Payout Request Declined';
-      const notifType =
-        dto.status === 'REJECTED' ? 'WITHDRAWAL_REJECTED' : 'WITHDRAWAL_APPROVED';
-      await this.notifications.createNotification({
-        userId: updated.proId,
-        title: statusTitle,
-        body:
-          dto.status === 'PAID'
-            ? `Your payout of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) has been sent to ${updated.bankName}.`
-            : dto.status === 'APPROVED'
-              ? `Your payout request of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) was approved and queued for disbursement.`
-              : `Your payout request (${updated.reference}) was declined.${dto.adminNotes ? ` Note: ${dto.adminNotes}` : ''}`,
-        type: notifType as any,
-        data: { type: 'COACHING_PAYOUT', payoutId: updated.id, reference: updated.reference },
+    return this.withProWalletLock(lookup.proId, async () => {
+      const existing = await this.prisma.proPayoutRequest.findUnique({
+        where: { id: payoutId },
       });
-    } catch {
-      // Non-blocking
-    }
+      if (!existing) throw new NotFoundException('Payout request not found.');
+      if (existing.status === ProPayoutStatus.PAID || existing.status === ProPayoutStatus.REJECTED) {
+        throw new BadRequestException('This payout request has already been finalized.');
+      }
+      if (existing.status === ProPayoutStatus.APPROVED && dto.status === 'APPROVED') {
+        throw new BadRequestException('This payout request is already approved.');
+      }
 
-    return updated;
+      const updated = await this.prisma.proPayoutRequest.update({
+        where: { id: payoutId },
+        data: {
+          status: dto.status as ProPayoutStatus,
+          adminNotes: dto.adminNotes?.trim() || existing.adminNotes,
+          processedById: actor.id,
+          processedAt: new Date(),
+        },
+      });
+
+      try {
+        const statusTitle =
+          dto.status === 'PAID'
+            ? 'Payout Disbursed'
+            : dto.status === 'APPROVED'
+              ? 'Payout Approved'
+              : 'Payout Request Declined';
+        const notifType =
+          dto.status === 'REJECTED' ? 'WITHDRAWAL_REJECTED' : 'WITHDRAWAL_APPROVED';
+        await this.notifications.createNotification({
+          userId: updated.proId,
+          title: statusTitle,
+          body:
+            dto.status === 'PAID'
+              ? `Your payout of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) has been sent to ${updated.bankName}.`
+              : dto.status === 'APPROVED'
+                ? `Your payout request of ₦${Math.round(updated.amount).toLocaleString()} (${updated.reference}) was approved and queued for disbursement.`
+                : `Your payout request (${updated.reference}) was declined.${dto.adminNotes ? ` Note: ${dto.adminNotes}` : ''}`,
+          type: notifType as any,
+          data: { type: 'COACHING_PAYOUT', payoutId: updated.id, reference: updated.reference },
+        });
+      } catch {
+        // Non-blocking
+      }
+
+      return updated;
+    });
   }
 }

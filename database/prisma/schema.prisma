@@ -972,9 +972,10 @@ enum ProPayoutStatus {
 }
 
 model ProPayoutRequest {
-  id            String          @id @default(uuid(7))
-  reference     String          @unique
-  proId         String
+  id             String          @id @default(uuid(7))
+  reference      String          @unique
+  idempotencyKey String?         @unique
+  proId          String
   clubId        String?
   amount        Float
   currency      String          @default("NGN")
