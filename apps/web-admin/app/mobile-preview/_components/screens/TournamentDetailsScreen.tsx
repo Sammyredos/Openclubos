@@ -292,8 +292,9 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
           const isProOnlyEvent = isProOnlyTournament(
             (activeTournament as any).rawDivisions || (activeTournament as any).divisions,
           );
+          const isStrictProEvent = Boolean((activeTournament as any).strictProOnly);
           const rawHandicapText = isProOnlyEvent
-            ? ((activeTournament as any).strictProOnly ? "Pros Only (Scratch)" : "Pro & Cat 1 (≤ 5.0)")
+            ? (isStrictProEvent ? "Pros Only" : "Pro & Cat 1")
             : (activeTournament as any).handicapEligibility || (
                 activeTournament.hcpLimit && activeTournament.hcpLimit !== "No Limit" && activeTournament.hcpLimit !== "0"
                   ? String(activeTournament.hcpLimit)
@@ -302,6 +303,9 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
           const tournHandicap = isProOnlyEvent
             ? rawHandicapText
             : rawHandicapText.replace(/\s*HCP\b/gi, "").trim() || "All";
+          const tournHandicapLabel = isProOnlyEvent
+            ? (isStrictProEvent ? "Scratch" : "HCP ≤ 5.0")
+            : "Handicap";
           const feeDisplay = formatFeeShort(activeTournament.fee, activeTournament.feeAmount);
           const maxSpots = Number((activeTournament as any).maxPlayers || 120);
           const filledSpots = Number((activeTournament as any).fieldCount ?? (activeTournament as any).playersCount ?? registeredPlayers?.length ?? 0);
@@ -446,43 +450,52 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                       <span className="text-xs text-white/60">{tournFormat}</span>
                     </div>
 
-                    <div className="grid grid-cols-3 divide-x divide-white/15 mt-4 text-center">
-                      <div className="px-2 flex flex-col items-center">
+                    <div className="grid grid-cols-3 divide-x divide-white/15 mt-4 text-center items-center">
+                      <div className="min-w-0 overflow-hidden px-1.5 flex flex-col items-center justify-center">
                         <div
-                          className="font-serif text-[28px] font-bold leading-none text-white tabular-nums"
+                          className="font-serif text-[26px] font-bold leading-none text-white tabular-nums truncate max-w-full"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
                           {totalHoles}
                         </div>
-                        <div className="text-[11px] text-white/60 mt-1.5">Holes</div>
+                        <div className="text-[11px] text-white/60 mt-1.5 truncate max-w-full">Holes</div>
                       </div>
 
-                      <div className="px-2 flex flex-col items-center">
+                      <div className="min-w-0 overflow-hidden px-1.5 flex flex-col items-center justify-center">
                         <div
-                          className="font-serif text-[26px] font-bold leading-none text-white whitespace-nowrap"
+                          className={`font-serif font-bold leading-tight text-white max-w-full truncate ${
+                            tournHandicap.length > 6 ? "text-[16px]" : "text-[26px] leading-none"
+                          }`}
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                          title={tournHandicap}
                         >
                           {tournHandicap}
                         </div>
-                        <div className="text-[11px] text-white/60 mt-1.5">Handicap</div>
+                        <div className="text-[11px] text-white/60 mt-1.5 truncate max-w-full">
+                          {tournHandicapLabel}
+                        </div>
                       </div>
 
-                      <div className="px-2 flex flex-col items-center">
+                      <div className="min-w-0 overflow-hidden px-1.5 flex flex-col items-center justify-center">
                         <div
-                          className="font-serif text-[28px] font-bold leading-none text-white tabular-nums"
+                          className="font-serif text-[26px] font-bold leading-none text-white tabular-nums truncate max-w-full"
                           style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                         >
                           {maxSpots}
                         </div>
-                        <div className="text-[11px] text-white/60 mt-1.5">Max Players</div>
+                        <div className="text-[11px] text-white/60 mt-1.5 truncate max-w-full">Max Players</div>
                       </div>
                     </div>
 
                     {/* Registration Progress Bar */}
                     <div className="mt-5">
                       <div className="flex justify-between text-xs mb-2">
-                        <span className="text-white/70">{filledSpots} players registered</span>
-                        <span className="font-semibold text-[#c9f26b]">{spotsLeft} spots left</span>
+                        <span className="text-white/70">
+                          {filledSpots} {filledSpots === 1 ? "Player" : "Players"} Registered
+                        </span>
+                        <span className="font-semibold text-[#c9f26b]">
+                          {spotsLeft} {spotsLeft === 1 ? "Spot" : "Spots"} Left
+                        </span>
                       </div>
                       <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                         <div

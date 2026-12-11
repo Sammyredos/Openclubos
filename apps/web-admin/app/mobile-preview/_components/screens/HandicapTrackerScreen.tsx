@@ -312,29 +312,29 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
             {/* Middle Row: 3 Translucent Inner Stat Tiles */}
             <div className="relative z-10 grid grid-cols-3 gap-2.5 mt-4">
-              <div className="rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block">
+              <div className="min-w-0 overflow-hidden rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
+                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block truncate">
                   BEST
                 </span>
-                <span className="text-[16px] font-bold text-white leading-tight mt-1 block tabular-nums">
+                <span className="text-[16px] font-bold text-white leading-tight mt-1 block tabular-nums truncate">
                   {bestMetric}
                 </span>
               </div>
 
-              <div className="rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block">
+              <div className="min-w-0 overflow-hidden rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
+                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block truncate">
                   ROUNDS
                 </span>
-                <span className="text-[16px] font-bold text-white leading-tight mt-1 block tabular-nums">
+                <span className="text-[16px] font-bold text-white leading-tight mt-1 block tabular-nums truncate">
                   {realRoundsCount}
                 </span>
               </div>
 
-              <div className="rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block">
+              <div className="min-w-0 overflow-hidden rounded-[14px] bg-white/[0.08] border border-white/[0.06] px-3 py-2.5">
+                <span className="text-[9.5px] font-semibold tracking-[0.12em] text-white/60 uppercase block truncate">
                   COUNTING
                 </span>
-                <span className="text-[15px] font-bold text-white leading-tight mt-1 block whitespace-nowrap tabular-nums">
+                <span className="text-[15px] font-bold text-white leading-tight mt-1 block truncate tabular-nums">
                   {countingMeta.shortLabel}
                 </span>
               </div>

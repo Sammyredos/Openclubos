@@ -819,9 +819,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                             <span className="text-[8.5px] font-semibold text-slate-300/80 uppercase tracking-wider leading-none mb-1">
                                               HCP LIMIT
                                             </span>
-                                            <span className="text-[11px] font-bold text-white tracking-tight leading-tight flex items-baseline gap-1 whitespace-nowrap truncate" title={`${hcpInfo.value} ${hcpInfo.unit}`}>
-                                              <span className="shrink-0">{hcpInfo.value}</span>
-                                              <span className="text-[9px] font-medium text-slate-300 tracking-normal whitespace-nowrap shrink-0">{hcpInfo.unit}</span>
+                                            <span className="block text-[11px] font-bold text-white tracking-tight leading-tight truncate" title={`${hcpInfo.value}${hcpInfo.unit ? ` ${hcpInfo.unit}` : ""}`}>
+                                              {hcpInfo.value}
+                                              {hcpInfo.unit ? (
+                                                <span className="text-[9px] font-medium text-slate-300 tracking-normal ml-1">{hcpInfo.unit}</span>
+                                              ) : null}
                                             </span>
                                           </div>
                                         </div>
@@ -1262,7 +1264,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
 
                                   {/* 3. Dark Forest Spec Strip: DURATION | FORMAT | HANDICAP */}
                                   <div className="mt-4 rounded-[20px] bg-[#0f3d2e] py-3.5 px-2 grid grid-cols-3 divide-x divide-white/10 select-none text-center">
-                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                    <div className="min-w-0 overflow-hidden flex flex-col items-center justify-center px-1.5">
                                       <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         DURATION
                                       </span>
@@ -1271,7 +1273,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       </span>
                                     </div>
 
-                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                    <div className="min-w-0 overflow-hidden flex flex-col items-center justify-center px-1.5">
                                       <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         FORMAT
                                       </span>
@@ -1280,11 +1282,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       </span>
                                     </div>
 
-                                    <div className="flex flex-col items-center justify-center px-1.5">
+                                    <div className="min-w-0 overflow-hidden flex flex-col items-center justify-center px-1.5">
                                       <span className="text-[10px] font-bold text-[#c9f26b] uppercase tracking-[0.1em] block mb-1">
                                         HANDICAP
                                       </span>
-                                      <span className="text-[13.5px] font-semibold text-white truncate w-full">
+                                      <span className="text-[13.5px] font-semibold text-white truncate w-full" title={handicapDisplay}>
                                         {handicapDisplay}
                                       </span>
                                     </div>

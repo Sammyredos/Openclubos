@@ -193,7 +193,7 @@ export default function MobilePreviewPage() {
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker",
+    "splash", "landing", "scoring", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
@@ -526,6 +526,8 @@ export default function MobilePreviewPage() {
         setActiveScreen(urlScreen);
         if (urlScreen === "tournaments") {
           setActiveBottomNavTab("tournaments");
+        } else if (urlScreen === "pro-coaching") {
+          setActiveBottomNavTab("booking");
         } else if (urlScreen === "hub") {
           setActiveBottomNavTab("home");
         }
@@ -554,6 +556,8 @@ export default function MobilePreviewPage() {
           setActiveScreen(s);
           if (s === "tournaments") {
             setActiveBottomNavTab("tournaments");
+          } else if (s === "pro-coaching") {
+            setActiveBottomNavTab("booking");
           } else if (s === "hub") {
             setActiveBottomNavTab("home");
           }
@@ -585,6 +589,9 @@ export default function MobilePreviewPage() {
     setActiveScreen(screen);
     if (screen === "tournaments") {
       setActiveBottomNavTab("tournaments");
+    }
+    if (screen === "pro-coaching") {
+      setActiveBottomNavTab("booking");
     }
     if (screen === "hub") {
       setActiveBottomNavTab("home");
@@ -654,8 +661,9 @@ export default function MobilePreviewPage() {
   const [selectedFeaturedTournamentForInfo, setSelectedFeaturedTournamentForInfo] = useState<any>(null);
 
   // --- Mobile Bottom Navigation State (5-item persistent bar matching reference UI) ---
-  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "play-golf" | "challenges" | "deals">(() => {
+  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "play-golf" | "booking" | "deals">(() => {
     if (urlScreen === "tournaments") return "tournaments";
+    if (urlScreen === "pro-coaching") return "booking";
     return "home";
   });
   const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed">("All");
@@ -8502,11 +8510,11 @@ export default function MobilePreviewPage() {
   // --- Persistent Mobile Bottom Navigation Bar (Full Width, Zero Radius, Animated Icons) ---
   const renderBottomNav = (currentScreen?: ScreenId) => {
     if (currentScreen === "tournament-details") return null;
-    let activeTab: "home" | "tournaments" | "play-golf" | "challenges" | "deals" = activeBottomNavTab;
+    let activeTab: "home" | "tournaments" | "play-golf" | "booking" | "deals" = activeBottomNavTab;
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
     else if (currentScreen === "scoring") activeTab = "play-golf";
-    else if (currentScreen === "leaderboard") activeTab = "challenges";
+    else if (currentScreen === "pro-coaching") activeTab = "booking";
 
     return (
       <nav
@@ -8620,27 +8628,26 @@ export default function MobilePreviewPage() {
             </span>
           </button>
 
-          {/* 4. Stats */}
+          {/* 4. Booking */}
           <button
             type="button"
             onClick={() => {
-              setActiveBottomNavTab("challenges");
-              showToast("Active Club Challenges & Leaderboards", "success", "STATS");
-              switchScreen("leaderboard");
+              setActiveBottomNavTab("booking");
+              switchScreen("pro-coaching");
             }}
             className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
-            <div className={activeTab === "challenges" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
-              <Trophy
-                className={`w-5 h-5 transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
+            <div className={activeTab === "booking" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <CalendarCheck
+                className={`w-5 h-5 transition-colors ${activeTab === "booking" ? "text-[#1f6b4f] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "booking" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Stats
+              Booking
             </span>
           </button>
 

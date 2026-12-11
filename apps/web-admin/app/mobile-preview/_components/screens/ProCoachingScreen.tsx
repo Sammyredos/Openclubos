@@ -169,6 +169,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
     authenticatedPlayer,
     showToast,
     getInMemoryMobileToken,
+    renderBottomNav,
   } = ctx;
 
   const token = typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
@@ -1297,37 +1298,37 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <p className="text-[13px] text-white/75 mt-3.5 leading-relaxed">{proProfile.proBio}</p>
 
               <div className="border-t border-white/15 mt-4 pt-3.5 grid grid-cols-3 divide-x divide-white/15 text-center">
-                <div>
+                <div className="min-w-0 px-1">
                   <div
-                    className="font-serif text-[18px] font-bold text-white"
+                    className="font-serif text-[18px] font-bold text-white truncate"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
                     {proProfile.proExperienceYears || 5} yrs
                   </div>
-                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5 truncate">
                     EXPERIENCE
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0 px-1">
                   <div
-                    className="font-serif text-[18px] font-bold text-white"
+                    className="font-serif text-[18px] font-bold text-white truncate"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
                     {proProfile.completedLessonsCount ?? 0}
                   </div>
-                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5 truncate">
                     LESSONS
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0 px-1">
                   <div
-                    className="font-serif text-[18px] font-bold text-white inline-flex items-center gap-1"
+                    className="font-serif text-[18px] font-bold text-white inline-flex items-center justify-center gap-1 max-w-full"
                     style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                   >
-                    <span>Pro</span>
-                    <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#c9f26b]" />
+                    <span className="truncate">Pro</span>
+                    <Star className="w-3.5 h-3.5 fill-[#c9f26b] text-[#c9f26b] shrink-0" />
                   </div>
-                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/55 mt-0.5 truncate">
                     VERIFIED
                   </div>
                 </div>
@@ -3385,6 +3386,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           )}
         </div>
       </div>
+      {typeof renderBottomNav === "function" && renderBottomNav("pro-coaching")}
     </div>
   );
 }
