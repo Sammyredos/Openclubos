@@ -257,6 +257,28 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [blockReason, setBlockReason] = useState("");
   const [savingBlock, setSavingBlock] = useState(false);
 
+  // Reusable Editorial Confirmation Bottom Sheet for all create/edit/delete/toggle actions
+  const [confirmSheet, setConfirmSheet] = useState<{
+    tone: "primary" | "danger";
+    title: string;
+    description: string;
+    summary?: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmingSheet, setConfirmingSheet] = useState(false);
+
+  const runConfirmedAction = async () => {
+    if (!confirmSheet) return;
+    setConfirmingSheet(true);
+    try {
+      await confirmSheet.onConfirm();
+      setConfirmSheet(null);
+    } finally {
+      setConfirmingSheet(false);
+    }
+  };
+
   const loadClubs = useCallback(async (q?: string, silent = false) => {
     if (!silent) setLoadingClubs(true);
     try {
@@ -1938,7 +1960,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleToggleServiceActive(svc)}
+                        onClick={() => {
+                          const willActivate = !svc.isActive;
+                          setConfirmSheet({
+                            tone: willActivate ? "primary" : "danger",
+                            title: willActivate ? "Activate Coaching Service?" : "Pause Coaching Service?",
+                            description: willActivate
+                              ? `"${svc.title}" will be visible to players for new bookings immediately.`
+                              : `"${svc.title}" will be hidden from new player bookings. Existing confirmed lessons remain intact.`,
+                            summary: `${svc.title} · ${formatMoney(svc.price, svc.currency)}`,
+                            confirmLabel: willActivate ? "Activate Service" : "Pause Service",
+                            onConfirm: () => handleToggleServiceActive(svc),
+                          });
+                        }}
                         className="inline-flex items-center gap-2 cursor-pointer"
                       >
                         <span className="text-[11.5px] font-semibold text-[#0f3d2e]/65">
@@ -2021,10 +2055,19 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                       {b.status === "CONFIRMED" && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await coachingApi.markBookingCompleted(b.id, token);
-                            showToast?.("Lesson marked completed", "success", "COMPLETED");
-                            await loadProDashboard();
+                          onClick={() => {
+                            setConfirmSheet({
+                              tone: "primary",
+                              title: "Mark Lesson Completed?",
+                              description: `Confirm that your session "${b.service?.title}" with ${playerName} has been completed. Your net earnings will move to Available Balance for payout.`,
+                              summary: `${playerName} · ${dt}`,
+                              confirmLabel: "Confirm Completed",
+                              onConfirm: async () => {
+                                await coachingApi.markBookingCompleted(b.id, token);
+                                showToast?.("Lesson marked completed", "success", "COMPLETED");
+                                await loadProDashboard();
+                              },
+                            });
                           }}
                           className="w-full h-9 rounded-full bg-[#0f3d2e] text-white text-[12px] font-semibold cursor-pointer"
                         >
@@ -2144,7 +2187,18 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     disabled={savingAvail}
-                    onClick={handleSaveAvailability}
+                    onClick={() => {
+                      const activeDays = availDraft.filter((r) => r.isActive).length;
+                      setConfirmSheet({
+                        tone: "primary",
+                        title: "Save Weekly Availability?",
+                        description:
+                          "Players will see bookable slots based on this recurring weekly schedule (excluding any blocked Days Off).",
+                        summary: `${activeDays} active ${activeDays === 1 ? "day" : "days"} · ${7 - activeDays} ${7 - activeDays === 1 ? "day" : "days"} off`,
+                        confirmLabel: "Save Schedule",
+                        onConfirm: handleSaveAvailability,
+                      });
+                    }}
                     className="w-full h-11 rounded-full bg-[#0f3d2e] text-white text-[13.5px] font-semibold mt-2 cursor-pointer"
                   >
                     {savingAvail ? "Saving..." : "Save Weekly Availability"}
@@ -2216,7 +2270,16 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                             </div>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteBlockedSlot(bs.id)}
+                              onClick={() => {
+                                setConfirmSheet({
+                                  tone: "danger",
+                                  title: "Remove Blocked Date?",
+                                  description: `Players will be able to book coaching slots on ${rangeLabel} again according to your weekly schedule.`,
+                                  summary: `${rangeLabel}${bs.reason ? ` · ${bs.reason}` : ""}`,
+                                  confirmLabel: "Remove Block",
+                                  onConfirm: () => handleDeleteBlockedSlot(bs.id),
+                                });
+                              }}
                               className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
                               aria-label="Remove blocked date"
                             >
@@ -2454,7 +2517,25 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 disabled={submittingPayout}
-                onClick={handleRequestPayout}
+                onClick={() => {
+                  const amt = Number(payoutAmount);
+                  if (!Number.isFinite(amt) || amt < 1000) {
+                    showToast?.("Minimum payout amount is ₦1,000", "error", "INVALID AMOUNT");
+                    return;
+                  }
+                  if (!payoutBankName.trim() || !payoutAccountNumber.trim() || !payoutAccountName.trim()) {
+                    showToast?.("Please fill in your complete bank details", "error", "MISSING DETAILS");
+                    return;
+                  }
+                  setConfirmSheet({
+                    tone: "primary",
+                    title: "Submit Payout Request?",
+                    description: `Request a payout of ${formatMoney(amt, earnings.currency)} to ${payoutBankName.trim()} (${payoutAccountNumber.trim()} · ${payoutAccountName.trim()})?`,
+                    summary: `${formatMoney(amt, earnings.currency)} → ${payoutBankName.trim()}`,
+                    confirmLabel: "Confirm & Submit",
+                    onConfirm: handleRequestPayout,
+                  });
+                }}
                 className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
               >
                 {submittingPayout ? "Submitting..." : "Submit Payout Request"}
@@ -2597,7 +2678,22 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 disabled={savingService}
-                onClick={handleSaveService}
+                onClick={() => {
+                  if (!svcTitle.trim() || !svcPrice || Number(svcPrice) <= 0) {
+                    showToast?.("Please enter a valid title and price", "error", "MISSING FIELDS");
+                    return;
+                  }
+                  setConfirmSheet({
+                    tone: "primary",
+                    title: editingService ? "Save Service Changes?" : "Publish New Service?",
+                    description: editingService
+                      ? `Update "${svcTitle.trim()}" (${svcCategory}) to ${formatMoney(Number(svcPrice), "NGN")} for ${formatDurationHuman(svcDuration) || `${svcDuration} min`}?`
+                      : `Publish "${svcTitle.trim()}" (${svcCategory}) so players at your club can book it for ${formatMoney(Number(svcPrice), "NGN")}?`,
+                    summary: `${svcTitle.trim()} · ${formatDurationHuman(svcDuration) || `${svcDuration} min`} · ${formatMoney(Number(svcPrice), "NGN")}`,
+                    confirmLabel: editingService ? "Confirm & Save" : "Confirm & Publish",
+                    onConfirm: handleSaveService,
+                  });
+                }}
                 className="w-full h-12 rounded-full bg-[#0f3d2e] text-white text-[14px] font-semibold cursor-pointer"
               >
                 {savingService ? "Saving..." : editingService ? "Save Changes" : "Publish Service"}
@@ -2969,7 +3065,20 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     disabled={isSaveDisabled}
-                    onClick={handleCreateBlockedSlot}
+                    onClick={() => {
+                      const summaryText =
+                        blockMode === "multiple" && blockStartDate && blockEndDate
+                          ? `${formatIsoLabel(blockStartDate)} – ${formatIsoLabel(blockEndDate)} (${selectedDaysCount} ${selectedDaysCount === 1 ? "day" : "days"})`
+                          : formatIsoLabel(blockStartDate);
+                      setConfirmSheet({
+                        tone: "primary",
+                        title: "Confirm Unavailable Date?",
+                        description: `Players will not be able to book lessons during ${summaryText}${blockFullDay ? " (Full Day)" : ` (${blockStartTime} – ${blockEndTime})`}.`,
+                        summary: `${summaryText}${blockReason.trim() ? ` · ${blockReason.trim()}` : ""}`,
+                        confirmLabel: "Confirm & Block",
+                        onConfirm: handleCreateBlockedSlot,
+                      });
+                    }}
                     className="w-full h-12 rounded-full bg-[#0f3d2e] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold cursor-pointer transition-opacity"
                   >
                     {savingBlock
@@ -2982,6 +3091,80 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
               </div>
             );
           })()}
+
+        {/* Unified Editorial Confirmation Bottom Sheet (z-[60]) */}
+        {confirmSheet && (
+          <div
+            className="absolute inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex flex-col justify-end"
+            onClick={() => !confirmingSheet && setConfirmSheet(null)}
+          >
+            <div
+              className="bg-[#f5f1e6] rounded-t-[28px] px-5 pt-3 pb-6 space-y-4 border-t border-[#0f3d2e]/15 animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1 rounded-full bg-[#0f3d2e]/20 mx-auto" />
+              <div className="text-center pt-1">
+                <div
+                  className={`w-[72px] h-[72px] rounded-[24px] grid place-items-center mx-auto mb-3.5 ${
+                    confirmSheet.tone === "danger" ? "bg-rose-100" : "bg-[#c9f26b]/35"
+                  }`}
+                >
+                  <div
+                    className={`w-[54px] h-[54px] rounded-[18px] border grid place-items-center ${
+                      confirmSheet.tone === "danger"
+                        ? "bg-rose-500 border-rose-600/20 text-white"
+                        : "bg-[#c9f26b] border-[#0f3d2e]/10 text-[#0f3d2e]"
+                    }`}
+                  >
+                    {confirmSheet.tone === "danger" ? (
+                      <Trash2 className="w-6 h-6" />
+                    ) : (
+                      <Check className="w-6 h-6 stroke-[2.6]" />
+                    )}
+                  </div>
+                </div>
+                <h3
+                  className="font-serif text-[20px] font-bold text-[#0f3d2e] leading-snug"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {confirmSheet.title}
+                </h3>
+                <p className="text-[13px] text-[#0f3d2e]/65 leading-relaxed mt-1.5 max-w-[300px] mx-auto">
+                  {confirmSheet.description}
+                </p>
+              </div>
+
+              {confirmSheet.summary && (
+                <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-4 py-3 text-center text-[12.5px] font-semibold text-[#0f3d2e]">
+                  {confirmSheet.summary}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={confirmingSheet}
+                  onClick={() => setConfirmSheet(null)}
+                  className="h-12 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13.5px] font-semibold cursor-pointer hover:bg-[#fffdf7] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmingSheet}
+                  onClick={() => void runConfirmedAction()}
+                  className={`h-12 rounded-full text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50 ${
+                    confirmSheet.tone === "danger"
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-[#0f3d2e] hover:bg-[#1f6b4f]"
+                  }`}
+                >
+                  {confirmingSheet ? "Please wait..." : confirmSheet.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
