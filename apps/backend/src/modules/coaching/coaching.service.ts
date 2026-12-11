@@ -265,9 +265,16 @@ export class CoachingService {
     const specNorm = specialty?.trim().toLowerCase();
     const filtered = pros.filter((p) => {
       if (!specNorm || specNorm === 'all') return true;
-      return (p.proSpecialties || []).some(
+      const matchesProSpec = (p.proSpecialties || []).some(
         (s) => s.toLowerCase() === specNorm || s.toLowerCase().includes(specNorm),
       );
+      const matchesSvcCat = (p.coachingServices || []).some((svc) => {
+        const cat = String(svc.category || '').trim().toLowerCase();
+        if (!cat) return false;
+        if (specNorm === 'full swing' && cat === 'swing') return true;
+        return cat === specNorm || cat.includes(specNorm);
+      });
+      return matchesProSpec || matchesSvcCat;
     });
 
     return {
@@ -727,19 +734,42 @@ export class CoachingService {
       `${confirmed.player.firstName || ''} ${confirmed.player.lastName || ''}`.trim() || 'A golfer';
     const proName =
       `${confirmed.pro.firstName || ''} ${confirmed.pro.lastName || ''}`.trim() || 'your Pro';
+    const whenLabel = new Date(confirmed.scheduledStart).toLocaleString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
     try {
       await Promise.all([
         this.notifications.createNotification({
           userId: confirmed.proId,
-          title: 'New Confirmed Lesson Booking',
-          body: `${playerName} booked ${confirmed.service.title} (${confirmed.bookingCode}).`,
+          title: 'New Lesson Booking',
+          body: `${playerName} booked "${confirmed.service.title}" for ${whenLabel} (${confirmed.bookingCode}).`,
           type: 'PAYMENT_RECEIVED' as any,
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: confirmed.id,
+            bookingCode: confirmed.bookingCode,
+            serviceTitle: confirmed.service.title,
+            playerName,
+            scheduledStart: confirmed.scheduledStart,
+          },
         }),
         this.notifications.createNotification({
           userId: confirmed.playerId,
           title: 'Lesson Confirmed',
-          body: `Your session "${confirmed.service.title}" with Pro ${proName} is confirmed (${confirmed.bookingCode}).`,
+          body: `Your session "${confirmed.service.title}" with Pro ${proName} on ${whenLabel} is confirmed (${confirmed.bookingCode}).`,
           type: 'PAYMENT_RECEIVED' as any,
+          data: {
+            type: 'COACHING_BOOKING',
+            bookingId: confirmed.id,
+            bookingCode: confirmed.bookingCode,
+            serviceTitle: confirmed.service.title,
+            proName,
+            scheduledStart: confirmed.scheduledStart,
+          },
         }),
       ]);
     } catch {
@@ -839,7 +869,7 @@ export class CoachingService {
       throw new ConflictException('That time slot is no longer available.');
     }
 
-    return this.prisma.coachingBooking.update({
+    const updated = await this.prisma.coachingBooking.update({
       where: { id: booking.id },
       data: {
         originalScheduledStart: booking.originalScheduledStart || booking.scheduledStart,
@@ -851,8 +881,39 @@ export class CoachingService {
         service: true,
         club: { select: { id: true, name: true, logo: true } },
         pro: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
+        player: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+
+    try {
+      const playerName =
+        `${updated.player?.firstName || ''} ${updated.player?.lastName || ''}`.trim() || 'A player';
+      const newWhenLabel = nextStart.toLocaleString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      await this.notifications.createNotification({
+        userId: updated.proId,
+        title: 'Lesson Rescheduled',
+        body: `${playerName} rescheduled "${updated.service.title}" (${updated.bookingCode}) to ${newWhenLabel}.`,
+        type: 'TOURNAMENT_UPDATE' as any,
+        data: {
+          type: 'COACHING_BOOKING',
+          bookingId: updated.id,
+          bookingCode: updated.bookingCode,
+          serviceTitle: updated.service.title,
+          playerName,
+          scheduledStart: updated.scheduledStart,
+        },
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return updated;
   }
 
   // ── 3. VERIFIED PRO STUDIO ENDPOINTS ──
@@ -950,7 +1011,7 @@ export class CoachingService {
         clubId: pro.clubId!,
         title,
         description: dto.description?.trim() || null,
-        category: dto.category?.trim().toUpperCase() || 'SWING',
+        category: dto.category?.trim() || 'Full Swing',
         durationMinutes: Math.round(duration),
         price,
         currency: (dto.currency || 'NGN').toUpperCase(),
@@ -985,7 +1046,7 @@ export class CoachingService {
           ? { description: dto.description?.trim() || null }
           : {}),
         ...(dto.category !== undefined
-          ? { category: dto.category.trim().toUpperCase() }
+          ? { category: dto.category.trim() || 'Full Swing' }
           : {}),
         ...(dto.durationMinutes !== undefined
           ? { durationMinutes: Math.max(15, Math.min(360, Math.round(Number(dto.durationMinutes)))) }

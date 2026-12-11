@@ -177,7 +177,8 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
     sanitizeFlightNotif,
     handleAcceptFriendRequest,
     handleDeclineFriendRequest,
-    renderBottomNav
+    renderBottomNav,
+    getInMemoryMobileToken,
   } = ctx;
 
   return (
@@ -212,7 +213,9 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
             }
             try {
               const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-              const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+              const token =
+                (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+                (typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null);
               if (token) {
                 await fetch(`${backendBase}/notifications/mark-all-read`, {
                   method: "POST",
@@ -269,7 +272,9 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
               }
               try {
                 const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-                const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
+                const token =
+                  (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+                  (typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null);
                 if (token && notif.id && !String(notif.id).startsWith("notif_")) {
                   fetch(`${backendBase}/notifications/${notif.id}/read`, {
                     method: "PATCH",
@@ -277,6 +282,20 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                   }).catch(() => null);
                 }
               } catch { }
+            }
+
+            // Navigate Pro/Player directly to Pro Coaching screen when tapping a lesson booking notification
+            const parsedData =
+              typeof notif.data === "string"
+                ? (() => { try { return JSON.parse(notif.data); } catch { return {}; } })()
+                : notif.data || {};
+            const isCoachingBooking =
+              parsedData?.type === "COACHING_BOOKING" ||
+              notif.title?.toLowerCase().includes("lesson booking") ||
+              notif.title?.toLowerCase().includes("lesson confirmed") ||
+              notif.title?.toLowerCase().includes("lesson rescheduled");
+            if (isCoachingBooking) {
+              switchScreen("pro-coaching");
             }
           };
 
@@ -467,7 +486,15 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
             }
 
             const isUnread = !isAllRead && notif.isRead !== true && notif.unread !== false;
-            const flightDetails = parseFlightGroupingNotif(notif);
+            const parsedData =
+              typeof notif.data === "string"
+                ? (() => { try { return JSON.parse(notif.data); } catch { return {}; } })()
+                : notif.data || {};
+            const isCoachingBooking =
+              parsedData?.type === "COACHING_BOOKING" ||
+              notif.title?.toLowerCase().includes("lesson booking") ||
+              notif.title?.toLowerCase().includes("lesson confirmed") ||
+              notif.title?.toLowerCase().includes("lesson rescheduled");
 
             return (
               <div
@@ -477,13 +504,15 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                   } rounded-2xl border p-3.5 flex items-start gap-3.5 transition-all hover:border-slate-300 relative cursor-pointer`}
               >
                 <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/15/70 flex items-center justify-center text-[#0f3d2e] shrink-0 mt-0.5 shadow-2xs">
-                  {notif.type === "TOURNAMENT_UPDATE" || notif.type === "TOURNAMENT_ALERT" ? (
+                  {isCoachingBooking ? (
+                    <GraduationCap className="w-4 h-4 text-[#0f3d2e]" />
+                  ) : notif.type === "TOURNAMENT_UPDATE" || notif.type === "TOURNAMENT_ALERT" ? (
                     <Trophy className="w-4 h-4 text-[#1f6b4f]" />
                   ) : notif.type === "PAYMENT_RECEIVED" || notif.type?.includes("WITHDRAWAL") ? (
                     <ShieldCheck className="w-4 h-4 text-[#1f6b4f]" />
-                  ) : notif.data?.type === "BOOKING" || notif.title?.toLowerCase().includes("booking") ? (
+                  ) : parsedData?.type === "BOOKING" || notif.title?.toLowerCase().includes("booking") ? (
                     <CalendarCheck className="w-4 h-4 text-[#1f6b4f]" />
-                  ) : flightDetails.isFlightGrouping || notif.data?.type === "FRIEND_ACCEPTED" || notif.type === "FLIGHT_GROUPING" ? (
+                  ) : parsedData?.type === "FRIEND_ACCEPTED" ? (
                     <Users className="w-4 h-4 text-[#1f6b4f]" />
                   ) : (
                     <Bell className="w-4 h-4 text-[#1f6b4f]" />
@@ -491,23 +520,16 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                 </div>
                 <div className={`min-w-0 flex-1 transition-opacity duration-200 ${isUnread ? "opacity-100" : "opacity-60"}`}>
                   <div className="flex items-start justify-between gap-2">
-                    {flightDetails.isFlightGrouping ? (
-                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                        <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
-                          Flight Grouping
-                        </h4>
-                        <span className="px-1.5 py-0.5 rounded-md bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-bold border border-[#0f3d2e]/15 uppercase tracking-wide">
-                          {(() => {
-                            const totalBalls = flightDetails.partners.length > 0 ? flightDetails.partners.length + 1 : 4;
-                            return totalBalls === 1 ? "1 BALL" : `${totalBalls} BALLS`;
-                          })()}
-                        </span>
-                      </div>
-                    ) : (
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <h4 className="text-[14px] font-bold text-[#0f3d2e] leading-tight">
                         {notif.title}
                       </h4>
-                    )}
+                      {isCoachingBooking && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#c9f26b] text-[#0f3d2e] text-[9.5px] font-bold uppercase tracking-wide">
+                          PRO BOOKING
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[11px] font-medium text-[#8CA0BA]">
                         {formatNotifTime(notif.createdAt)}
@@ -518,64 +540,9 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {flightDetails.isFlightGrouping ? (
-                    <div className="mt-1">
-                      {flightDetails.tournamentName && (
-                        <p className="text-[12px] font-medium text-[#64748B]">
-                          {flightDetails.tournamentName}
-                        </p>
-                      )}
-                      {flightDetails.partners.length > 0 ? (
-                        <div className="mt-2.5 pt-2 border-t border-slate-100/90">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#8CA0BA] block mb-2">
-                            {flightDetails.flightName ? `${flightDetails.flightName} • GROUPED WITH:` : "GROUPED WITH:"}
-                          </span>
-                          <div className="space-y-1.5">
-                            {(() => {
-                              const myDisplayName =
-                                (authenticatedPlayer as any)?.name ||
-                                `${(authenticatedPlayer as any)?.firstName || ""} ${(authenticatedPlayer as any)?.lastName || ""}`.trim() ||
-                                "You";
-                              return (
-                                <div className="flex items-center gap-2.5 py-0.5">
-                                  <span className="w-5 h-5 rounded-full bg-[#0f3d2e] text-white flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
-                                    {getTwoInitials(myDisplayName)}
-                                  </span>
-                                  <span className="text-[12.5px] font-semibold text-[#0f3d2e] truncate">
-                                    {myDisplayName}
-                                  </span>
-                                  <span className="px-1.5 py-0.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#1f6b4f] text-[9.5px] font-semibold shrink-0">
-                                    You
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                            {flightDetails.partners.map((partnerName: string, pIdx: number) => (
-                              <div
-                                key={pIdx}
-                                className="flex items-center gap-2.5 py-0.5"
-                              >
-                                <span className="w-5 h-5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#1f6b4f] flex items-center justify-center text-[9.5px] font-bold shrink-0 shadow-2xs">
-                                  {getTwoInitials(partnerName)}
-                                </span>
-                                <span className="text-[12.5px] font-semibold text-[#0f3d2e]">
-                                  {partnerName}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-[12.5px] text-[#475569] leading-snug mt-1 whitespace-pre-line">
-                          {notif.body || notif.desc || notif.message}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-[12.5px] text-[#475569] leading-snug mt-1 whitespace-pre-line">
-                      {notif.body || notif.desc || notif.message}
-                    </p>
-                  )}
+                  <p className="text-[12.5px] text-[#475569] leading-snug mt-1 whitespace-pre-line">
+                    {notif.body || notif.desc || notif.message}
+                  </p>
                 </div>
               </div>
             );
@@ -627,9 +594,26 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
             return (sId && incomingSenderIds.has(sId)) || (rId && incomingReqIds.has(rId));
           };
 
-          // Semantic deduplication ensuring identical cards (e.g. FRIEND_ACCEPTED or duplicate title+body) never render twice
+          // Semantic deduplication ensuring identical cards never render twice,
+          // and excluding FLIGHT_GROUPING notifications from the notifications screen.
+          const isFlightGroupingNotif = (n: any) => {
+            const parsed =
+              typeof n?.data === "string"
+                ? (() => { try { return JSON.parse(n.data); } catch { return {}; } })()
+                : n?.data || {};
+            const nType = String(parsed?.type || n?.type || "").toUpperCase();
+            const titleLower = String(n?.title || "").toLowerCase();
+            const bodyLower = String(n?.body || n?.desc || n?.message || "").toLowerCase();
+            return (
+              nType === "FLIGHT_GROUPING" ||
+              titleLower.includes("flight grouping") ||
+              bodyLower.includes("you are grouped with")
+            );
+          };
+
           const seenFeedKeys = new Set<string>();
           const deduplicatedFeedNotifs = sortedNotifs.filter((n: any) => {
+            if (isFlightGroupingNotif(n)) return false;
             if (isDuplicateOfIncoming(n)) return false;
             const parsedData = typeof n.data === "string" ? (() => { try { return JSON.parse(n.data); } catch { return {}; } })() : (n.data || {});
             const nType = (parsedData.type || n.type || "").toUpperCase();

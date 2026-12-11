@@ -2272,17 +2272,23 @@ export default function MobilePreviewPage() {
           setDbAcceptedFriends([]);
         }
 
-        // Strip FRIEND_REQUEST notifications from localStorage before hydrating state.
-        // These must come exclusively from GET /friends/requests (DB sync), not from
-        // stale localStorage cache — otherwise declined requests re-appear on login.
-        const isFriendReqNotif = (n: any) => {
+        // Strip FRIEND_REQUEST and FLIGHT_GROUPING notifications from localStorage before hydrating state.
+        const isExcludedLocalNotif = (n: any) => {
           const t = (n?.data?.type || n?.type || "").toUpperCase();
-          return t === "FRIEND_REQUEST" || t === "FRIEND_REQUEST_SENT";
+          const titleLower = String(n?.title || "").toLowerCase();
+          const bodyLower = String(n?.body || n?.desc || n?.message || "").toLowerCase();
+          return (
+            t === "FRIEND_REQUEST" ||
+            t === "FRIEND_REQUEST_SENT" ||
+            t === "FLIGHT_GROUPING" ||
+            titleLower.includes("flight grouping") ||
+            bodyLower.includes("you are grouped with")
+          );
         };
 
         const parsedLocalNotifs = savedLocalNotifs ? JSON.parse(savedLocalNotifs) : [];
         const filteredLocalNotifs = Array.isArray(parsedLocalNotifs)
-          ? parsedLocalNotifs.filter((n: any) => !isFriendReqNotif(n))
+          ? parsedLocalNotifs.filter((n: any) => !isExcludedLocalNotif(n))
           : [];
         // Persist the stripped version back so it doesn't come back on next load
         try {
@@ -5142,15 +5148,22 @@ export default function MobilePreviewPage() {
           const items = Array.isArray(data) ? data : data?.items || [];
 
           if (isMounted) {
-            // Strip FRIEND_REQUEST types from the DB result — they are managed
-            // exclusively by GET /friends/requests, not the general notifications feed.
-            const isFriendReqType = (n: any) => {
+            // Strip FRIEND_REQUEST and FLIGHT_GROUPING types from the general notifications feed.
+            const isExcludedNotifType = (n: any) => {
               const t = (n?.data?.type || n?.type || "").toUpperCase();
-              return t === "FRIEND_REQUEST" || t === "FRIEND_REQUEST_SENT";
+              const titleLower = String(n?.title || "").toLowerCase();
+              const bodyLower = String(n?.body || n?.desc || n?.message || "").toLowerCase();
+              return (
+                t === "FRIEND_REQUEST" ||
+                t === "FRIEND_REQUEST_SENT" ||
+                t === "FLIGHT_GROUPING" ||
+                titleLower.includes("flight grouping") ||
+                bodyLower.includes("you are grouped with")
+              );
             };
 
             let combined = Array.isArray(items)
-              ? items.map(sanitizeFlightNotif).filter((n: any) => !isFriendReqType(n))
+              ? items.map(sanitizeFlightNotif).filter((n: any) => !isExcludedNotifType(n))
               : [];
             try {
               const localSaved = localStorage.getItem(notifKey);
@@ -5160,8 +5173,8 @@ export default function MobilePreviewPage() {
                   const parseNotifData = (d: any) => typeof d === "string" ? (() => { try { return JSON.parse(d); } catch { return {}; } })() : (d || {});
                   const existingIds = new Set(combined.map((n: any) => n.id));
                   for (const ln of parsed) {
-                    // Skip friend request notifications from localStorage too
-                    if (isFriendReqType(ln)) continue;
+                    // Skip friend request and flight grouping notifications from localStorage too
+                    if (isExcludedNotifType(ln)) continue;
                     const sanitized = sanitizeFlightNotif(ln);
                     const sData = parseNotifData(sanitized.data);
                     const sTitle = (sanitized.title || "").trim().toLowerCase();
@@ -5232,7 +5245,7 @@ export default function MobilePreviewPage() {
     }
     loadNotifications();
     return () => { isMounted = false; };
-  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey]);
+  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey, activeScreen]);
 
   // Synchronize active round with live database tournament
   useEffect(() => {

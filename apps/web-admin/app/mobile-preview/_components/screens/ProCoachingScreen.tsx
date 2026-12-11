@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock,
   Info,
@@ -46,6 +47,26 @@ const SPECIALTY_FILTERS = [
   "Playing Lesson",
   "Juniors",
 ];
+
+const SERVICE_CATEGORIES = [
+  "Full Swing",
+  "Short Game",
+  "Putting",
+  "Playing Lesson",
+  "Juniors",
+];
+
+function normalizeServiceCategory(raw?: string | null): string {
+  const v = String(raw || "").trim();
+  if (!v) return "Full Swing";
+  const lower = v.toLowerCase();
+  if (lower === "swing" || lower === "full swing") return "Full Swing";
+  if (lower === "short game" || lower === "short_game") return "Short Game";
+  if (lower === "putting") return "Putting";
+  if (lower === "playing lesson" || lower === "playing_lesson") return "Playing Lesson";
+  if (lower === "juniors" || lower === "junior") return "Juniors";
+  return v;
+}
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_SHORT = [
@@ -140,6 +161,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [editingService, setEditingService] = useState<CoachingServiceItem | null>(null);
   const [svcTitle, setSvcTitle] = useState("");
+  const [svcCategory, setSvcCategory] = useState("Full Swing");
+  const [svcCategoryOpen, setSvcCategoryOpen] = useState(false);
   const [svcDesc, setSvcDesc] = useState("");
   const [svcDuration, setSvcDuration] = useState("60");
   const [svcPrice, setSvcPrice] = useState("45000");
@@ -325,6 +348,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           editingService.id,
           {
             title: svcTitle.trim(),
+            category: svcCategory,
             description: svcDesc.trim(),
             durationMinutes: Number(svcDuration || 60),
             price: Number(svcPrice),
@@ -336,6 +360,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         await coachingApi.createService(
           {
             title: svcTitle.trim(),
+            category: svcCategory,
             description: svcDesc.trim(),
             durationMinutes: Number(svcDuration || 60),
             price: Number(svcPrice),
@@ -927,12 +952,17 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-2xs space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <h3
-                        className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {svc.title}
-                      </h3>
+                      <div className="min-w-0">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-semibold mb-1">
+                          {normalizeServiceCategory(svc.category)}
+                        </span>
+                        <h3
+                          className="font-serif text-[17px] font-bold text-[#0f3d2e] leading-snug"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {svc.title}
+                        </h3>
+                      </div>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f5f1e6] text-[#0f3d2e]/70 text-[11px] font-semibold shrink-0">
                         <Clock className="w-3 h-3" />
                         {svc.durationMinutes} min
@@ -1372,6 +1402,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             onClick={() => {
               setEditingService(null);
               setSvcTitle("");
+              setSvcCategory("Full Swing");
+              setSvcCategoryOpen(false);
               setSvcDesc("");
               setSvcDuration("60");
               setSvcPrice("45000");
@@ -1455,7 +1487,9 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         >
                           {svc.title}
                         </h3>
-                        <p className="text-[12px] text-[#0f3d2e]/55">{svc.durationMinutes} min</p>
+                        <p className="text-[12px] text-[#0f3d2e]/55">
+                          {normalizeServiceCategory(svc.category)} · {svc.durationMinutes} min
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -1490,6 +1524,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         onClick={() => {
                           setEditingService(svc);
                           setSvcTitle(svc.title);
+                          setSvcCategory(normalizeServiceCategory(svc.category));
+                          setSvcCategoryOpen(false);
                           setSvcDesc(svc.description || "");
                           setSvcDuration(String(svc.durationMinutes));
                           setSvcPrice(String(svc.price));
@@ -1650,39 +1686,104 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="space-y-3">
-                <input
-                  type="text"
-                  value={svcTitle}
-                  onChange={(e) => setSvcTitle(e.target.value)}
-                  placeholder="Service Title (e.g. 1-on-1 Swing Assessment)"
-                  className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                />
-                <textarea
-                  rows={2}
-                  value={svcDesc}
-                  onChange={(e) => setSvcDesc(e.target.value)}
-                  placeholder="Short description of what players will learn..."
-                  className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e]"
-                />
+              <div className="space-y-3.5">
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Service Title
+                  </label>
+                  <input
+                    type="text"
+                    value={svcTitle}
+                    onChange={(e) => setSvcTitle(e.target.value)}
+                    placeholder="e.g. 1-on-1 Swing Assessment"
+                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                  />
+                </div>
+
+                <div className="relative">
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Coaching Category
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSvcCategoryOpen((prev) => !prev)}
+                    className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] flex items-center justify-between cursor-pointer hover:border-[#1f6b4f] transition-colors"
+                  >
+                    <span className="font-medium text-[#0f3d2e]">{svcCategory}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#0f3d2e]/55 transition-transform ${
+                        svcCategoryOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {svcCategoryOpen && (
+                    <div className="mt-1.5 rounded-2xl bg-white border border-[#0f3d2e]/12 shadow-lg overflow-hidden z-20">
+                      {SERVICE_CATEGORIES.map((cat) => {
+                        const selected = svcCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              setSvcCategory(cat);
+                              setSvcCategoryOpen(false);
+                            }}
+                            className={`w-full px-3.5 py-2.5 text-left text-[13.5px] flex items-center justify-between transition-colors cursor-pointer ${
+                              selected
+                                ? "bg-[#f5f1e6] text-[#0f3d2e] font-semibold"
+                                : "text-[#0f3d2e]/80 hover:bg-[#f5f1e6]/60"
+                            }`}
+                          >
+                            <span>{cat}</span>
+                            {selected && <Check className="w-4 h-4 text-[#1f6b4f]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                    Service Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={svcDesc}
+                    onChange={(e) => setSvcDesc(e.target.value)}
+                    placeholder="Short description of what players will learn..."
+                    className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 text-[13px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
-                    min={15}
-                    max={360}
-                    value={svcDuration}
-                    onChange={(e) => setSvcDuration(e.target.value)}
-                    placeholder="Duration (min)"
-                    className="h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                  />
-                  <input
-                    type="number"
-                    min={1000}
-                    value={svcPrice}
-                    onChange={(e) => setSvcPrice(e.target.value)}
-                    placeholder="Price (₦)"
-                    className="h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e]"
-                  />
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Duration (Minutes)
+                    </label>
+                    <input
+                      type="number"
+                      min={15}
+                      max={360}
+                      value={svcDuration}
+                      onChange={(e) => setSvcDuration(e.target.value)}
+                      placeholder="60"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#0f3d2e]/70 mb-1.5">
+                      Price (₦)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      value={svcPrice}
+                      onChange={(e) => setSvcPrice(e.target.value)}
+                      placeholder="45000"
+                      className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+                    />
+                  </div>
                 </div>
               </div>
               <button
