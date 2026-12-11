@@ -153,6 +153,7 @@ import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
+import { SmartImage } from "@/components/ui/smart-image";
 
 
 
@@ -180,8 +181,46 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
     setFilterFeeMax,
     filterHandicapRange,
     setFilterHandicapRange,
-    allAvailableHostClubs
+    allAvailableHostClubs,
+    liveTournaments = [],
+    coursesList = [],
   } = ctx;
+
+  const clubLogoMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const normalize = (s?: string | null) =>
+      String(s || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+golf\s+(course|club)$/i, "")
+        .replace(/\s+(course|club)$/i, "")
+        .trim();
+    const register = (name?: string | null, logo?: string | null) => {
+      if (!name || !logo) return;
+      const exact = String(name).trim().toLowerCase();
+      if (exact && !map.has(exact)) map.set(exact, logo);
+      const norm = normalize(name);
+      if (norm && !map.has(norm)) map.set(norm, logo);
+    };
+    for (const c of Array.isArray(coursesList) ? coursesList : []) {
+      const logo = c?.clubLogo || c?.logo || c?.club?.logo || c?.coverImage || null;
+      register(c?.name, logo);
+      register(c?.clubName, logo);
+    }
+    for (const t of Array.isArray(liveTournaments) ? liveTournaments : []) {
+      const logo = t?.clubLogo || t?.organizerLogo || null;
+      register(t?.organizerClub, logo);
+      register(t?.courseName, logo);
+      register(t?.clubName, logo);
+    }
+    return { map, normalize };
+  }, [coursesList, liveTournaments]);
+
+  const resolveClubLogo = (clubName?: string | null): string | undefined => {
+    if (!clubName || clubName === "All") return undefined;
+    const exact = String(clubName).trim().toLowerCase();
+    return clubLogoMap.map.get(exact) || clubLogoMap.map.get(clubLogoMap.normalize(clubName)) || undefined;
+  };
 
   return (
     <>
@@ -212,20 +251,25 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
           ];
 
           return (
-            <div className="h-full bg-white text-[#0f3d2e] flex flex-col overflow-hidden relative font-sans select-none">
-              {/* FIXED TOP NAVIGATION BAR (Matching Login / Registration Header) */}
-              <div className="w-full shrink-0 z-20 bg-white border-b border-slate-100">
+            <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative font-sans select-none">
+              {/* FIXED TOP NAVIGATION BAR (Consistent Warm Cream #f5f1e6) */}
+              <div className="w-full shrink-0 z-20 bg-[#f5f1e6] border-b border-[#0f3d2e]/10">
                 <div className="w-full px-6 pt-4 pb-3 flex items-center justify-between">
                   <button
                     type="button"
                     onClick={() => switchScreen("tournaments")}
-                    className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
+                    className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] hover:bg-[#fffdf7] active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
                     title="Back to Tournaments"
                     aria-label="Back"
                   >
                     <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                   </button>
-                  <h2 className="text-base font-bold text-[#0f3d2e]">Tournament Filter</h2>
+                  <h2
+                    className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    Tournament Filter
+                  </h2>
                   <button
                     type="button"
                     onClick={() => {
@@ -240,42 +284,42 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                       setHostClubSearchQuery("");
                       setIsHostClubDropdownOpen(false);
                     }}
-                    className="text-[10.5px] font-bold text-[#1f6b4f] bg-[#f5f1e6] border border-[#0f3d2e]/15 hover:bg-[#d8f3e3] px-2.5 py-1 rounded-full uppercase tracking-wider cursor-pointer transition-colors"
+                    className="text-[10.5px] font-bold text-[#0f3d2e] bg-white border border-[#0f3d2e]/15 hover:bg-[#0f3d2e] hover:text-white px-3 py-1.5 rounded-full uppercase tracking-wider cursor-pointer transition-colors"
                   >
                     Reset
                   </button>
                 </div>
               </div>
 
-              {/* SCROLLABLE FORM BODY (Pure White Background matching Login/Signup Steps) */}
+              {/* SCROLLABLE FORM BODY (Warm Cream #f5f1e6 Canvas + Crisp White Controls) */}
               <div className="flex-1 overflow-y-auto px-6 pt-4 space-y-7 scrollbar-hide no-scrollbar" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
                 <div className="w-full space-y-7 pb-28">
 
                   {/* 1. LOCATION & PROXIMITY */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase">
-                        LOCATION & PROXIMITY
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase">
+                        LOCATION &amp; PROXIMITY
                       </span>
-                      <span className="text-[10px] font-bold text-[#1f6b4f] bg-[#f5f1e6] border border-[#0f3d2e]/15 px-2.5 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold text-[#1f6b4f] bg-white border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full">
                         Within {filterProximityKm}km
                       </span>
                     </div>
 
-                    <div className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#009A60]/20 rounded-xl px-3.5 flex items-center gap-2.5 transition-all shadow-2xs">
-                      <MapPin className="h-4 w-4 text-[#8CA0BA] shrink-0" />
+                    <div className="w-full h-12 bg-white border border-[#0f3d2e]/12 focus-within:border-[#1f6b4f] focus-within:ring-2 focus-within:ring-[#1f6b4f]/15 rounded-xl px-3.5 flex items-center gap-2.5 transition-all shadow-2xs">
+                      <MapPin className="h-4 w-4 text-[#0f3d2e]/45 shrink-0" />
                       <input
                         type="text"
                         value={filterLocation}
                         onChange={(e) => setFilterLocation(e.target.value)}
                         placeholder="City, State or Region"
-                        className="bg-transparent text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden w-full"
+                        className="bg-transparent text-[13.5px] leading-normal font-medium text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 placeholder:font-normal focus:outline-hidden w-full"
                       />
                       {filterLocation && (
                         <button
                           type="button"
                           onClick={() => setFilterLocation("")}
-                          className="text-[#8CA0BA] hover:text-[#0f3d2e] p-0.5 cursor-pointer shrink-0"
+                          className="text-[#0f3d2e]/45 hover:text-[#0f3d2e] p-0.5 cursor-pointer shrink-0"
                           aria-label="Clear location"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -291,9 +335,9 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                         step={5}
                         value={filterProximityKm}
                         onChange={(e) => setFilterProximityKm(Number(e.target.value))}
-                        className="w-full h-1.5 bg-[#e1efe5] rounded-lg appearance-none cursor-pointer accent-[#009A60]"
+                        className="w-full h-1.5 bg-[#0f3d2e]/15 rounded-lg appearance-none cursor-pointer accent-[#0f3d2e]"
                       />
-                      <div className="flex justify-between text-[10px] font-semibold text-[#8CA0BA] mt-1.5">
+                      <div className="flex justify-between text-[10px] font-semibold text-[#0f3d2e]/50 mt-1.5">
                         <span>0km</span>
                         <span>50km</span>
                         <span>100km+</span>
@@ -301,13 +345,13 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* 2. HOST GOLF CLUB (SEARCHABLE SELECT WITH ALL CLUBS) */}
+                  {/* 2. HOST GOLF CLUB (SEARCHABLE SELECT WITH CIRCULAR CLUB LOGOS) */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase">
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase">
                         HOST GOLF CLUB
                       </span>
-                      <span className="text-[10px] font-bold text-[#5B6B7F] bg-[#f5f1e6] border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full truncate max-w-[150px]">
+                      <span className="text-[10px] font-bold text-[#0f3d2e]/75 bg-white border border-[#0f3d2e]/12 px-2.5 py-0.5 rounded-full truncate max-w-[150px]">
                         {tournamentClubFilter === "All" ? "All Clubs" : tournamentClubFilter}
                       </span>
                     </div>
@@ -315,28 +359,49 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => setIsHostClubDropdownOpen(!isHostClubDropdownOpen)}
-                      className="w-full h-12 bg-[#f5f1e6] border border-[#0f3d2e]/12 hover:border-[#1f6b4f]/40 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 rounded-xl px-3.5 flex items-center justify-between text-left shadow-2xs transition-all cursor-pointer"
+                      className="w-full h-12 bg-white border border-[#0f3d2e]/12 hover:border-[#1f6b4f]/40 focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#1f6b4f]/15 rounded-xl px-3 flex items-center justify-between gap-2.5 text-left shadow-2xs transition-all cursor-pointer"
                     >
-                      <span className="text-[13.5px] leading-normal font-medium text-[#0f3d2e] truncate">
-                        {tournamentClubFilter === "All" ? "Select Host Golf Club (All)" : tournamentClubFilter}
-                      </span>
-                      <ChevronDown className={`h-4 w-4 text-[#8CA0BA] transition-transform ${isHostClubDropdownOpen ? "rotate-180 text-[#1f6b4f]" : ""}`} />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {tournamentClubFilter === "All" ? (
+                          <div className="w-7 h-7 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 text-[#0f3d2e]">
+                            <Flag className="w-3.5 h-3.5" />
+                          </div>
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden flex items-center justify-center shrink-0">
+                            <SmartImage
+                              src={resolveClubLogo(tournamentClubFilter)}
+                              alt={tournamentClubFilter}
+                              shimmerTheme="editorial"
+                              className="w-full h-full object-cover"
+                              fallback={
+                                <span className="text-[10px] font-bold text-[#0f3d2e] uppercase">
+                                  {getTwoInitials(tournamentClubFilter)}
+                                </span>
+                              }
+                            />
+                          </div>
+                        )}
+                        <span className="text-[13.5px] leading-normal font-medium text-[#0f3d2e] truncate">
+                          {tournamentClubFilter === "All" ? "Select Host Golf Club (All)" : tournamentClubFilter}
+                        </span>
+                      </div>
+                      <ChevronDown className={`h-4 w-4 text-[#0f3d2e]/45 shrink-0 transition-transform ${isHostClubDropdownOpen ? "rotate-180 text-[#1f6b4f]" : ""}`} />
                     </button>
 
                     {isHostClubDropdownOpen && (
-                      <div className="mt-2 bg-white border border-[#0f3d2e]/12 rounded-xl p-2.5 shadow-lg space-y-2 animate-in fade-in duration-150">
+                      <div className="mt-2 bg-white border border-[#0f3d2e]/12 rounded-2xl p-2.5 shadow-lg space-y-2 animate-in fade-in duration-150">
                         <div className="relative">
-                          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8CA0BA]" />
+                          <Search className="absolute left-3 top-3 h-3.5 w-3.5 text-[#0f3d2e]/45" />
                           <input
                             type="text"
                             value={hostClubSearchQuery}
                             onChange={(e) => setHostClubSearchQuery(e.target.value)}
                             placeholder="Search all golf clubs..."
-                            className="w-full h-10 pl-8 pr-3.5 text-[13px] font-medium bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-xl text-[#0f3d2e] placeholder:text-[#8CA0BA] placeholder:font-medium focus:outline-hidden focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#009A60]/20 transition-all"
+                            className="w-full h-10 pl-8 pr-3.5 text-[13px] font-normal bg-[#f5f1e6]/70 border border-[#0f3d2e]/12 rounded-xl text-[#0f3d2e] placeholder:text-[#0f3d2e]/45 focus:outline-hidden focus:bg-white focus:border-[#1f6b4f] focus:ring-2 focus:ring-[#1f6b4f]/15 transition-all"
                           />
                         </div>
 
-                        <div className="max-h-44 overflow-y-auto space-y-0.5 pr-1 no-scrollbar">
+                        <div className="max-h-52 overflow-y-auto space-y-1 pr-1 no-scrollbar">
                           <button
                             type="button"
                             onClick={() => {
@@ -344,35 +409,59 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                               setIsHostClubDropdownOpen(false);
                               setHostClubSearchQuery("");
                             }}
-                            className={`w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-all ${tournamentClubFilter === "All"
-                              ? "bg-[#f5f1e6] border border-[#1f6b4f] text-[#1f6b4f] font-semibold"
-                              : "bg-white hover:bg-[#f5f1e6] text-[#0f3d2e] border border-transparent hover:border-[#0f3d2e]/12 font-medium"
+                            className={`w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center justify-between gap-2.5 cursor-pointer transition-all ${tournamentClubFilter === "All"
+                              ? "bg-[#f5f1e6] border border-[#0f3d2e]/20 text-[#0f3d2e] font-semibold"
+                              : "bg-white hover:bg-[#f5f1e6]/60 text-[#0f3d2e] border border-transparent font-medium"
                               }`}
                           >
-                            <span>All Host Clubs ({allAvailableHostClubs.length})</span>
-                            {tournamentClubFilter === "All" && <Check className="h-3.5 w-3.5 text-[#1f6b4f]" />}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-7 h-7 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 text-[#0f3d2e]">
+                                <Flag className="w-3.5 h-3.5" />
+                              </div>
+                              <span className="truncate">All Host Clubs ({allAvailableHostClubs.length})</span>
+                            </div>
+                            {tournamentClubFilter === "All" && <Check className="h-3.5 w-3.5 text-[#1f6b4f] shrink-0" />}
                           </button>
 
-                          {filteredClubs.map((club: any) => (
-                            <button
-                              key={club}
-                              type="button"
-                              onClick={() => {
-                                setTournamentClubFilter(club);
-                                setIsHostClubDropdownOpen(false);
-                                setHostClubSearchQuery("");
-                              }}
-                              className={`w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between cursor-pointer transition-all ${tournamentClubFilter === club
-                                ? "bg-[#f5f1e6] border border-[#1f6b4f] text-[#1f6b4f] font-semibold"
-                                : "bg-white hover:bg-[#f5f1e6] text-[#0f3d2e] border border-transparent hover:border-[#0f3d2e]/12 font-medium"
-                                }`}
-                            >
-                              <span className="truncate">{club}</span>
-                              {tournamentClubFilter === club && <Check className="h-3.5 w-3.5 text-[#1f6b4f] shrink-0" />}
-                            </button>
-                          ))}
+                          {filteredClubs.map((club: any) => {
+                            const clubLogo = resolveClubLogo(club);
+                            const isSelected = tournamentClubFilter === club;
+                            return (
+                              <button
+                                key={club}
+                                type="button"
+                                onClick={() => {
+                                  setTournamentClubFilter(club);
+                                  setIsHostClubDropdownOpen(false);
+                                  setHostClubSearchQuery("");
+                                }}
+                                className={`w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center justify-between gap-2.5 cursor-pointer transition-all ${isSelected
+                                  ? "bg-[#f5f1e6] border border-[#0f3d2e]/20 text-[#0f3d2e] font-semibold"
+                                  : "bg-white hover:bg-[#f5f1e6]/60 text-[#0f3d2e] border border-transparent font-medium"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="w-7 h-7 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden flex items-center justify-center shrink-0">
+                                    <SmartImage
+                                      src={clubLogo}
+                                      alt={club}
+                                      shimmerTheme="editorial"
+                                      className="w-full h-full object-cover"
+                                      fallback={
+                                        <span className="text-[10px] font-bold text-[#0f3d2e] uppercase">
+                                          {getTwoInitials(club)}
+                                        </span>
+                                      }
+                                    />
+                                  </div>
+                                  <span className="truncate">{club}</span>
+                                </div>
+                                {isSelected && <Check className="h-3.5 w-3.5 text-[#1f6b4f] shrink-0" />}
+                              </button>
+                            );
+                          })}
                           {filteredClubs.length === 0 && (
-                            <p className="text-center text-xs text-[#8CA0BA] py-3 font-medium">No golf clubs match search</p>
+                            <p className="text-center text-xs text-[#0f3d2e]/50 py-3 font-medium">No golf clubs match search</p>
                           )}
                         </div>
                       </div>
@@ -381,10 +470,10 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
 
                   {/* 3. WHEN */}
                   <div>
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase mb-3 block">
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase mb-3 block">
                       WHEN
                     </span>
-                    <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-xl p-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    <div className="bg-white border border-[#0f3d2e]/12 rounded-xl p-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
                       {whenOptions.map((opt) => {
                         const isActive = filterWhen === opt;
                         return (
@@ -393,8 +482,8 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                             type="button"
                             onClick={() => setFilterWhen(opt)}
                             className={`px-3.5 py-1.5 rounded-lg text-xs shrink-0 cursor-pointer transition-all ${isActive
-                              ? "bg-white text-[#1f6b4f] border border-[#0f3d2e]/12 shadow-xs font-semibold"
-                              : "text-[#62758D] hover:text-[#0f3d2e] border border-transparent font-medium"
+                              ? "bg-[#0f3d2e] text-white shadow-xs font-semibold"
+                              : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] border border-transparent font-medium"
                               }`}
                           >
                             {opt}
@@ -406,7 +495,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
 
                   {/* 4. GAME FORMAT */}
                   <div>
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase mb-3 block">
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase mb-3 block">
                       GAME FORMAT
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -420,9 +509,9 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                             key={format}
                             type="button"
                             onClick={() => setTournamentFormatFilter(isActive ? "All" : format)}
-                            className={`px-4 py-2 rounded-xl text-xs cursor-pointer transition-all ${isActive
-                              ? "bg-[#0f3d2e] text-white border border-[#1f6b4f] shadow-xs font-bold"
-                              : "bg-[#f5f1e6] border border-[#0f3d2e]/12 text-[#5B6B7F] hover:text-[#1f6b4f] hover:bg-[#f5f1e6]/40 font-medium"
+                            className={`px-4 py-2 rounded-xl text-xs cursor-pointer transition-all border ${isActive
+                              ? "bg-[#0f3d2e] text-white border-[#0f3d2e] shadow-xs font-semibold"
+                              : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:text-[#0f3d2e] hover:border-[#0f3d2e]/25 font-medium"
                               }`}
                           >
                             {format}
@@ -435,7 +524,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                   {/* 5. ENTRY FEE */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase">
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase">
                         ENTRY FEE
                       </span>
                       <span className="text-xs font-bold text-[#1f6b4f]">
@@ -445,7 +534,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
 
                     <div className="relative w-full h-8 flex items-center select-none my-1">
                       {/* Base Track */}
-                      <div className="w-full h-1.5 bg-[#e1efe5] rounded-full relative">
+                      <div className="w-full h-1.5 bg-[#0f3d2e]/15 rounded-full relative">
                         {/* Active Green Track */}
                         <div
                           className="absolute top-0 bottom-0 bg-[#0f3d2e] rounded-full"
@@ -456,15 +545,15 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                         />
                       </div>
 
-                      {/* Left Thumb Handle (White circle with green border) */}
+                      {/* Left Thumb Handle (White circle with deep forest border) */}
                       <div
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-[3px] border-[#1f6b4f] shadow-xs pointer-events-none z-10"
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-[3px] border-[#0f3d2e] shadow-xs pointer-events-none z-10"
                         style={{ left: `${(filterFeeMin / 250000) * 100}%` }}
                       />
 
-                      {/* Right Thumb Handle (White circle with green border) */}
+                      {/* Right Thumb Handle (White circle with deep forest border) */}
                       <div
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-[3px] border-[#1f6b4f] shadow-xs pointer-events-none z-10"
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-[3px] border-[#0f3d2e] shadow-xs pointer-events-none z-10"
                         style={{ left: `${(filterFeeMax / 250000) * 100}%` }}
                       />
 
@@ -500,16 +589,16 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     <div className="grid grid-cols-2 gap-3.5 mt-3">
-                      <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl py-3 px-3 text-center shadow-2xs">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[#8A99AD] mb-1">
+                      <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl py-3 px-3 text-center shadow-2xs">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]/45 mb-1">
                           MIN
                         </span>
                         <span className="block text-base font-bold text-[#0f3d2e]">
                           {filterFeeMin === 0 ? "₦0" : `₦${filterFeeMin.toLocaleString()}`}
                         </span>
                       </div>
-                      <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl py-3 px-3 text-center shadow-2xs">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[#8A99AD] mb-1">
+                      <div className="bg-white border border-[#0f3d2e]/12 rounded-2xl py-3 px-3 text-center shadow-2xs">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]/45 mb-1">
                           MAX
                         </span>
                         <span className="block text-base font-bold text-[#0f3d2e]">
@@ -521,10 +610,10 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
 
                   {/* 6. YOUR HANDICAP RANGE */}
                   <div>
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase mb-3 block">
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e]/60 uppercase mb-3 block">
                       YOUR HANDICAP RANGE
                     </span>
-                    <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-3 gap-1">
+                    <div className="bg-white border border-[#0f3d2e]/12 rounded-xl p-1 grid grid-cols-3 gap-1">
                       {handicapRanges.map((range) => {
                         const isActive = filterHandicapRange === range;
                         return (
@@ -533,8 +622,8 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                             type="button"
                             onClick={() => setFilterHandicapRange(range)}
                             className={`py-2 rounded-lg text-center text-xs cursor-pointer transition-all ${isActive
-                              ? "bg-white text-[#1f6b4f] border border-[#0f3d2e]/12 shadow-xs font-semibold"
-                              : "text-[#62758D] hover:text-[#0f3d2e] border border-transparent font-medium"
+                              ? "bg-[#0f3d2e] text-white shadow-xs font-semibold"
+                              : "text-[#0f3d2e]/65 hover:text-[#0f3d2e] border border-transparent font-medium"
                               }`}
                           >
                             {range}
@@ -547,14 +636,16 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
 
-              {/* PINNED BOTTOM ACTION BAR (Matching Login / Registration Steps) */}
-              <div className="w-full shrink-0 z-20 bg-white border-t border-slate-100 p-4 shadow-xs">
+              {/* PINNED BOTTOM ACTION BAR (Consistent Warm Cream #f5f1e6) */}
+              <div className="w-full shrink-0 z-20 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 p-4">
                 <div className="w-full">
                   <button
                     type="button"
                     onClick={() => switchScreen("tournaments")}
-                    className="w-full h-12 rounded-xl text-sm font-medium bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
-                  >Apply Filters</button>
+                    className="w-full h-12 rounded-full text-sm font-semibold bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-[#0f3d2e]/15 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                  >
+                    Apply Filters
+                  </button>
                 </div>
               </div>
             </div>
