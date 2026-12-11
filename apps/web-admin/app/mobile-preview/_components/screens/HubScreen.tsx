@@ -895,8 +895,18 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     {rawList.slice(0, 3).map((tourn, idx) => {
                       const dateBadge = parseTournamentDateBadge(tourn, idx);
                       const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Ikoyi Golf Club";
-                      const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap);
-                      const handicapEligibility = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
+                      const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap, {
+                        divisions: tourn.rawDivisions || tourn.divisions,
+                        strictProOnly: Boolean((tourn as any).strictProOnly),
+                      });
+                      const handicapEligibility =
+                        hcpInfo.value === "Open"
+                          ? "All HCP"
+                          : hcpInfo.value === "Pros Only"
+                            ? "Pros Only"
+                            : hcpInfo.value === "Pro & Cat 1"
+                              ? "Pro & Cat 1"
+                              : `${hcpInfo.value} ${hcpInfo.unit}`;
                       const rawFeeNum = Number(tourn.rawFee || 0) || (Number(String(tourn.entryFee || "0").replace(/[^0-9.]/g, "")) || 0);
                       const isFreeEntry = rawFeeNum <= 0;
                       const compactFeeLabel = isFreeEntry

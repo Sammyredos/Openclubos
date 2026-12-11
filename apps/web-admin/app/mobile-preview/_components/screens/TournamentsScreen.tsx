@@ -651,7 +651,15 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                           >
                             <div className="flex items-stretch gap-3 w-max min-w-max pe-4">
                               {featuredTournaments.map((tournament: any, idx: any) => {
-                                const hcpInfo = parseHandicapDisplay(tournament.hcpLimit);
+                                const hcpInfo = parseHandicapDisplay(
+                                  tournament.hcpLimit,
+                                  tournament.minHandicap,
+                                  tournament.maxHandicap,
+                                  {
+                                    divisions: tournament.rawDivisions || tournament.divisions,
+                                    strictProOnly: Boolean(tournament.strictProOnly),
+                                  },
+                                );
 
                                 return (
                                   <div
@@ -994,8 +1002,23 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                             const formatDisplay = tournament.formatType === "Strokeplay" || tournament.formatType === "Stroke Play"
                               ? "Strokeplay"
                               : (tournament.formatType || (tournament.format?.split("•")[0]?.trim()) || "Strokeplay");
-                            const hcpInfo = parseHandicapDisplay(tournament.hcpLimit, tournament.minHandicap, tournament.maxHandicap);
-                            const handicapDisplay = hcpInfo.value === "Open" ? "All HCP" : `${hcpInfo.value} ${hcpInfo.unit}`;
+                            const hcpInfo = parseHandicapDisplay(
+                              tournament.hcpLimit,
+                              tournament.minHandicap,
+                              tournament.maxHandicap,
+                              {
+                                divisions: tournament.rawDivisions || tournament.divisions,
+                                strictProOnly: Boolean((tournament as any).strictProOnly),
+                              },
+                            );
+                            const handicapDisplay =
+                              hcpInfo.value === "Open"
+                                ? "All HCP"
+                                : hcpInfo.value === "Pros Only"
+                                  ? "Pros Only"
+                                  : hcpInfo.value === "Pro & Cat 1"
+                                    ? "Pro & Cat 1"
+                                    : `${hcpInfo.value} ${hcpInfo.unit}`;
 
                             const viewerReg = (tournament as any).viewerRegistration;
                             const isUserReg = Boolean(viewerReg) || Boolean(tournament.id && registeredTournamentIds.includes(tournament.id));

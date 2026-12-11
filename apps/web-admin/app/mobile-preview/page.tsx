@@ -344,7 +344,25 @@ export default function MobilePreviewPage() {
   const [activeHeroTournamentIndex, setActiveHeroTournamentIndex] = useState(0);
   const [tournamentsDisplayLimit, setTournamentsDisplayLimit] = useState(5);
 
-  const parseHandicapDisplay = (hcpLimit?: string | number | null, minHcp?: number | null, maxHcp?: number | null) => {
+  const parseHandicapDisplay = (
+    hcpLimit?: string | number | null,
+    minHcp?: number | null,
+    maxHcp?: number | null,
+    proMeta?: { divisions?: string[] | string | null; strictProOnly?: boolean },
+  ) => {
+    if (proMeta?.divisions && isProOnlyTournament(proMeta.divisions)) {
+      if (proMeta.strictProOnly) {
+        return {
+          value: "Pros Only",
+          unit: "SCRATCH",
+        };
+      }
+      return {
+        value: "Pro & Cat 1",
+        unit: "≤ 5.0",
+      };
+    }
+
     const minNum = minHcp != null && !isNaN(Number(minHcp)) ? Number(minHcp) : null;
     const maxNum = maxHcp != null && !isNaN(Number(maxHcp)) ? Number(maxHcp) : null;
 
@@ -882,11 +900,22 @@ export default function MobilePreviewPage() {
       isOpen,
       statusBadgeText,
       duration: tournament.duration || "3 Days",
-      handicapEligibility: tournament.handicapEligibility || (
-        tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
+      handicapEligibility: (() => {
+        const divs = Array.isArray(tournament.rawDivisions)
+          ? tournament.rawDivisions
+          : Array.isArray(tournament.divisions)
+            ? tournament.divisions
+            : tournament.divisions;
+        if (isProOnlyTournament(divs)) {
+          return tournament.strictProOnly
+            ? "Pros Only (Scratch)"
+            : "Pro & Cat 1 (≤ 5.0)";
+        }
+        if (tournament.handicapEligibility) return tournament.handicapEligibility;
+        return tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
           ? (String(tournament.hcpLimit).toUpperCase().includes("HCP") ? String(tournament.hcpLimit) : `${tournament.hcpLimit} HCP`)
-          : "All HCP"
-      ),
+          : "All HCP";
+      })(),
       division: tournament.division || (tournament.statusBadgeText?.includes("CHAMPIONSHIP") ? "CHAMPIONSHIP" : "CHAMPIONSHIP"),
       rawDivisions: Array.isArray(tournament.rawDivisions)
         ? tournament.rawDivisions

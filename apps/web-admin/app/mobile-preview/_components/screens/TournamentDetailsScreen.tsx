@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
   Smartphone,
   CheckCircle2,
@@ -289,12 +289,19 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
           };
 
           const tournFormat = getCleanFormat(activeTournament.formatType || activeTournament.format);
-          const rawHandicapText = (activeTournament as any).handicapEligibility || (
-            activeTournament.hcpLimit && activeTournament.hcpLimit !== "No Limit" && activeTournament.hcpLimit !== "0"
-              ? String(activeTournament.hcpLimit)
-              : "All"
+          const isProOnlyEvent = isProOnlyTournament(
+            (activeTournament as any).rawDivisions || (activeTournament as any).divisions,
           );
-          const tournHandicap = rawHandicapText.replace(/\s*HCP\b/gi, "").trim() || "All";
+          const rawHandicapText = isProOnlyEvent
+            ? ((activeTournament as any).strictProOnly ? "Pros Only (Scratch)" : "Pro & Cat 1 (≤ 5.0)")
+            : (activeTournament as any).handicapEligibility || (
+                activeTournament.hcpLimit && activeTournament.hcpLimit !== "No Limit" && activeTournament.hcpLimit !== "0"
+                  ? String(activeTournament.hcpLimit)
+                  : "All"
+              );
+          const tournHandicap = isProOnlyEvent
+            ? rawHandicapText
+            : rawHandicapText.replace(/\s*HCP\b/gi, "").trim() || "All";
           const feeDisplay = formatFeeShort(activeTournament.fee, activeTournament.feeAmount);
           const maxSpots = Number((activeTournament as any).maxPlayers || 120);
           const filledSpots = Number((activeTournament as any).fieldCount ?? (activeTournament as any).playersCount ?? registeredPlayers?.length ?? 0);
