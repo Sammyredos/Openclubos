@@ -1780,8 +1780,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 >
                   {lookupResult.name}
                 </h3>
-                <p className="text-[12.5px] text-[#0f3d2e]/65">
-                  Hosted by <strong className="text-[#0f3d2e]">{lookupResult.hostName}</strong>
+                <p className="text-[12.5px] text-[#0f3d2e]/65 flex items-center flex-wrap gap-1.5">
+                  <span>
+                    Hosted by <strong className="text-[#0f3d2e]">{lookupResult.hostName}</strong>
+                  </span>
+                  {(Boolean(lookupResult.hostId && authenticatedPlayer?.id && lookupResult.hostId === authenticatedPlayer.id) ||
+                    activeMinis.some((m) => m.id === lookupResult.id && m.isHost)) && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 text-[10px] font-bold uppercase tracking-wider text-[#0f3d2e]">
+                      You
+                    </span>
+                  )}
                 </p>
                 <p className="text-[12px] font-medium text-[#1f6b4f]">
                   {lookupResult.course.name} · {holesModeLabel(lookupResult.holesMode)} ·{" "}
@@ -1799,24 +1807,37 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         </div>
 
         <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
-          <button
-            type="button"
-            disabled={joiningMini || !lookupResult || lookupResult.isFull}
-            onClick={() => void handleJoinMiniTournament(false)}
-            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/75 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
-          >
-            {lookupResult?.isFull ? (
-              <>
-                <Lock className="w-4 h-4" />
-                <span>Tournament Full ({lookupResult.maxPlayers}/{lookupResult.maxPlayers})</span>
-              </>
-            ) : (
-              <>
-                <span>{joiningMini ? "Joining..." : "Join Mini Tournament"}</span>
-                {!joiningMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
-              </>
-            )}
-          </button>
+          {(() => {
+            const isMyCreatedTour = Boolean(
+              lookupResult &&
+                ((lookupResult.hostId &&
+                  authenticatedPlayer?.id &&
+                  lookupResult.hostId === authenticatedPlayer.id) ||
+                  activeMinis.some((m) => m.id === lookupResult.id && m.isHost)),
+            );
+            return (
+              <button
+                type="button"
+                disabled={joiningMini || !lookupResult || lookupResult.isFull || isMyCreatedTour}
+                onClick={() => void handleJoinMiniTournament(false)}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/80 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                {isMyCreatedTour ? (
+                  <span>You Created This Tour</span>
+                ) : lookupResult?.isFull ? (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Tournament Full ({lookupResult.maxPlayers}/{lookupResult.maxPlayers})</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{joiningMini ? "Joining..." : "Join Mini Tournament"}</span>
+                    {!joiningMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+                  </>
+                )}
+              </button>
+            );
+          })()}
         </div>
 
         {/* Forfeit Current Ongoing Game & Join Bottom Sheet */}

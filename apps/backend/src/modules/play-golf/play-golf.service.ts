@@ -642,6 +642,7 @@ export class PlayGolfService {
       participantsCount,
       spotsLeft,
       isFull: spotsLeft === 0,
+      hostId: mt.hostId,
       hostName: `${mt.host.firstName || ''} ${mt.host.lastName || ''}`.trim() || 'Host',
       hostPhoto: mt.host.profilePhoto || null,
       course: courseInfo,

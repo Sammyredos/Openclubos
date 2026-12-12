@@ -102,6 +102,7 @@ export interface MiniTournamentLookup {
   participantsCount: number;
   spotsLeft: number;
   isFull: boolean;
+  hostId?: string;
   hostName: string;
   hostPhoto?: string | null;
   course: PlayGolfCourseItem & { holes: PlayGolfHoleSpec[] };
