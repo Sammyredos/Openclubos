@@ -23,6 +23,7 @@ import {
   DevicePhoneMobileIcon as Smartphone,
   ArrowRightOnRectangleIcon as LogOut,
   AcademicCapIcon as AcademicCap,
+  MegaphoneIcon as Megaphone,
 } from "@heroicons/react/24/solid";
 import { getClub } from "@/lib/api/clubs";
 import { Icons } from "@/components/ui/icons";
@@ -110,6 +111,7 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
       { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
       { name: "Golf Courses", href: "/super-admin/golf-courses", icon: Flag },
       { name: "Pro Coaching", href: "/super-admin/coaching", icon: AcademicCap },
+      { name: "Spotlight Ads", href: "/super-admin/spotlight-ads", icon: Megaphone },
     ],
   },
   {

@@ -361,6 +361,7 @@ model Tournament {
   courseId      String
   registrations Registration[]
   groups        Group[]
+  spotlightAds  SpotlightAd[]
 
   @@unique([clubId, name])
   @@index([clubId])
@@ -1123,4 +1124,40 @@ model MiniTournamentParticipant {
 
   @@unique([miniTournamentId, userId])
   @@index([userId, withdrawnAt, joinedAt])
+}
+
+enum SpotlightAdStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+model SpotlightAd {
+  id            String            @id @default(uuid(7))
+  eyebrow       String            @default("FEATURED TOUR")
+  badgeText     String            @default("AD")
+  headline      String
+  subtitle      String
+  ctaLabel      String            @default("REGISTER NOW")
+  imageUrl      String?
+  tournamentId  String?
+  targetUrl     String?
+  targetCountry String?
+  status        SpotlightAdStatus @default(ACTIVE)
+  priority      Int               @default(1)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  impressions   Int               @default(0)
+  clicks        Int               @default(0)
+  createdById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  tournament Tournament? @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+
+  @@index([status, startsAt, endsAt, priority])
+  @@index([tournamentId])
+  @@index([targetCountry, status])
+  @@index([createdAt])
 }

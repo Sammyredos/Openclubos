@@ -50,6 +50,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 import { CoachingModule } from './modules/coaching/coaching.module';
 import { PlayGolfModule } from './modules/play-golf/play-golf.module';
+import { SpotlightAdsModule } from './modules/spotlight-ads/spotlight-ads.module';
 
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 
@@ -131,6 +132,7 @@ if (process.env.SENTRY_DSN) {
     StripeModule,
     CoachingModule,
     PlayGolfModule,
+    SpotlightAdsModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

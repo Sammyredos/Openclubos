@@ -161,6 +161,13 @@ import {
   getCachedPlayGolfSessions,
   subscribePlayGolfSessions,
 } from "@/lib/api/play-golf";
+import {
+  getCachedActiveSpotlightAds,
+  listActiveSpotlightAds,
+  recordSpotlightClick,
+  recordSpotlightImpression,
+  type SpotlightAdItem,
+} from "@/lib/api/spotlight-ads";
 
 
 
@@ -203,6 +210,68 @@ export function HubScreen({ ctx }: { ctx: any }) {
     const cached = getCachedPlayGolfSessions();
     return cached ? { rounds: cached.rounds, minis: cached.minis } : { rounds: [], minis: [] };
   });
+
+  const userCountryCode = React.useMemo(() => {
+    const raw = String((authenticatedPlayer as any)?.country || "").trim().toLowerCase();
+    if (!raw) return "";
+    if (raw === "ng" || raw.includes("nigeria")) return "NG";
+    if (raw === "za" || raw.includes("south africa")) return "ZA";
+    if (raw === "ke" || raw.includes("kenya")) return "KE";
+    if (raw === "gh" || raw.includes("ghana")) return "GH";
+    if (raw === "eg" || raw.includes("egypt")) return "EG";
+    if (raw === "ma" || raw.includes("morocco")) return "MA";
+    if (raw === "gb" || raw === "uk" || raw.includes("united kingdom")) return "GB";
+    if (raw === "us" || raw === "usa" || raw.includes("united states")) return "US";
+    return raw.slice(0, 2).toUpperCase();
+  }, [authenticatedPlayer]);
+
+  const [spotlightAds, setSpotlightAds] = useState<SpotlightAdItem[]>(
+    () => getCachedActiveSpotlightAds(userCountryCode) || [],
+  );
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const trackedImpressionsRef = React.useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    void listActiveSpotlightAds(userCountryCode).then((ads) => {
+      if (!cancelled) {
+        setSpotlightAds(ads);
+        setSpotlightIdx(0);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userCountryCode]);
+
+  const activeSpotlightAd = spotlightAds[spotlightIdx] || spotlightAds[0] || null;
+
+  useEffect(() => {
+    if (!activeSpotlightAd?.id || targetScreen !== "hub") return;
+    if (trackedImpressionsRef.current.has(activeSpotlightAd.id)) return;
+    trackedImpressionsRef.current.add(activeSpotlightAd.id);
+    recordSpotlightImpression(activeSpotlightAd.id);
+  }, [activeSpotlightAd?.id, targetScreen]);
+
+  const handleOpenSpotlightAd = (ad: SpotlightAdItem) => {
+    recordSpotlightClick(ad.id);
+    if (ad.tournamentId) {
+      const matched = (Array.isArray(liveTournaments) ? liveTournaments : []).find(
+        (t: any) => t?.id === ad.tournamentId,
+      );
+      if (matched && typeof openTournamentDetails === "function") {
+        openTournamentDetails(matched);
+        return;
+      }
+      switchScreen("tournaments");
+      return;
+    }
+    if (ad.targetUrl) {
+      window.open(ad.targetUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    switchScreen("tournaments");
+  };
 
   // Prefetch Play Golf sessions on Home mount and stay live-synced via optimistic store
   useEffect(() => {
@@ -311,7 +380,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
   const myRoundsSection = (
     <div
-      className="w-full px-4 pt-1 pb-3.5"
+      className="w-full px-4 pt-3.5 pb-5"
       id="rounds"
     >
       {/* Section Header */}
@@ -729,54 +798,120 @@ export function HubScreen({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* --- 2.75 OPENCLUBOS LIVE LEADERBOARD CARD --- */}
+            {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD --- */}
             <div className="w-full px-4 pb-2.5">
-              <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
-                {/* Left Column */}
-                <div className="flex flex-col min-w-0 flex-1">
-                  {/* Brand Tag + LIVE Pill */}
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase">
-                      OPENCLUBOS
-                    </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white">
-                      LIVE
-                    </span>
+              {activeSpotlightAd ? (
+                <div className="space-y-2">
+                  <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
+                    {/* Left Column — Exact 4-text-slot layout */}
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase truncate">
+                          {activeSpotlightAd.eyebrow}
+                        </span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white shrink-0">
+                          {activeSpotlightAd.badgeText}
+                        </span>
+                      </div>
+
+                      <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight break-words">
+                        {activeSpotlightAd.headline}
+                      </h3>
+
+                      <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5 truncate">
+                        {activeSpotlightAd.subtitle}
+                      </p>
+
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpotlightAd(activeSpotlightAd)}
+                          className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
+                        >
+                          {activeSpotlightAd.ctaLabel}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Right Column: Tournament / Sponsor Logo or Mint Preview Tile */}
+                    <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden">
+                      {activeSpotlightAd.imageUrl ? (
+                        <img
+                          src={activeSpotlightAd.imageUrl}
+                          alt={activeSpotlightAd.headline}
+                          className="w-full h-full object-contain rounded-xl"
+                        />
+                      ) : (
+                        <div className="w-full flex flex-col justify-start gap-2.5">
+                          <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
+                          <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
+                          <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Title */}
-                  <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight">
-                    Score. Track. Win.
-                  </h3>
+                  {spotlightAds.length > 1 && (
+                    <div className="flex items-center justify-center gap-1.5">
+                      {spotlightAds.map((ad, idx) => (
+                        <button
+                          key={ad.id}
+                          type="button"
+                          onClick={() => setSpotlightIdx(idx)}
+                          aria-label={`View spotlight ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === spotlightIdx ? "w-5 bg-[#0f3d2e]" : "w-1.5 bg-[#0f3d2e]/25"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
+                  {/* Left Column */}
+                  <div className="flex flex-col min-w-0 flex-1">
+                    {/* Brand Tag + LIVE Pill */}
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase">
+                        OPENCLUBOS
+                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white">
+                        LIVE
+                      </span>
+                    </div>
 
-                  {/* Subtitle */}
-                  <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5">
-                    Live leaderboard
-                  </p>
+                    {/* Title */}
+                    <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight">
+                      Score. Track. Win.
+                    </h3>
 
-                  {/* Action Button */}
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => switchScreen("leaderboard")}
-                      className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
-                    >
-                      LEADERBOARD
-                    </button>
+                    {/* Subtitle */}
+                    <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5">
+                      Live leaderboard
+                    </p>
+
+                    {/* Action Button */}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => switchScreen("leaderboard")}
+                        className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
+                      >
+                        LEADERBOARD
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Soft Mint Leaderboard Preview Card */}
+                  <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3.5 flex flex-col justify-start gap-2.5 shrink-0">
+                    <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
+                    <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
+                    <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
                   </div>
                 </div>
-
-                {/* Right Column: Soft Mint Leaderboard Preview Card */}
-                <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3.5 flex flex-col justify-start gap-2.5 shrink-0">
-                  <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
-                  <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
-                  <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
-                </div>
-              </div>
+              )}
             </div>
-
-            {/* --- 2.8 MY ROUNDS SECTION (ALWAYS ABOVE PRO COACHING) --- */}
-            {myRoundsSection}
 
             {/* --- 2.85 BOOK A PRO COACHING CARD --- */}
             <div className="w-full px-4 pb-2.5">
@@ -1197,7 +1332,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
             })()}
 
             {/* --- 3.25 HANDICAP TRACKER CARD (DEEP FOREST CARD WITH FAINT WHITE BORDER & ARROW CIRCLE) --- */}
-            <div className="w-full px-4 pt-3 pb-5" id="handicap-tracker">
+            <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
               <div
                 onClick={() => switchScreen("handicap-tracker")}
                 className="w-full rounded-[24px] bg-[#0f3d2e] hover:bg-[#124736] border border-white/15 px-5 py-4 shadow-[0_8px_24px_rgba(15,61,46,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
@@ -1294,6 +1429,9 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
             </div>
+
+            {/* --- 3.5 MY ROUNDS SECTION (BOTTOM OF HOME PAGE) --- */}
+            {myRoundsSection}
 
             {/* Consistent Persistent Bottom Navigation Bar */}
             {renderBottomNav("hub")}
