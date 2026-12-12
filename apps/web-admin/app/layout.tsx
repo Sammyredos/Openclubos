@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/fraunces";
 import "./globals.css";
 import Providers from "./providers";
+import { WebVitalsReporter } from "@/components/monitoring/WebVitalsReporter";
 
 export const metadata: Metadata = {
   title: {
@@ -26,6 +28,7 @@ export default function RootLayout({
         {
           "--font-dm-sans": "'DM Sans Variable', 'DM Sans', 'Inter Variable', 'Inter', sans-serif",
           "--font-inter": "'DM Sans Variable', 'DM Sans', 'Inter Variable', 'Inter', sans-serif",
+          "--font-fraunces": "'Fraunces Variable', 'Fraunces', Georgia, Cambria, serif",
           WebkitFontSmoothing: "antialiased",
           MozOsxFontSmoothing: "grayscale",
           textRendering: "optimizeLegibility",
@@ -42,6 +45,7 @@ export default function RootLayout({
         }}
         suppressHydrationWarning
       >
+        <WebVitalsReporter />
         <Providers>{children}</Providers>
         <Toaster
           theme="light"

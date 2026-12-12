@@ -164,5 +164,21 @@ Whenever adding a new Prisma model, foreign key, or query filter in `database/pr
 - **Avoid Redundant Duplicate Indexes**: Never add `@@index([col])` when `col` is already `@unique` or is the leading column of an existing `@@unique([col, ...])` or `@@index([col, ...])` — duplicates waste disk space and slow down `INSERT`/`UPDATE` writes.
 - **Sync Immediately**: After any index change, run `pnpm --dir database exec prisma db push` and `pnpm --dir database exec prisma generate`.
 
+## 10. Frontend Performance, Caching, Self-Hosted Fonts, Lazy Images & Dependency Hygiene Standards
+Whenever creating or modifying any web-admin or mobile-preview screen, ALWAYS enforce these standards:
+- **Zero-Wait Shared SWR Caching & In-Flight Deduplication**:
+  - Never initialize high-traffic screens (`HubScreen`, `MyRoundsScreen`, `PlayGolfScreen`, `SpotlightAds`) with empty `[]` when a shared SWR cache (`getCachedPlayGolfSessions`, `getCachedActiveSpotlightAds`) already exists. Hydrate synchronously on first render, subscribe to optimistic updates, and refresh via deduplicated in-flight promises (`inflightPromise`) so React Strict Mode or concurrent mounts never fire duplicate API calls.
+- **Lazy-Load Below-the-Fold Images**:
+  - Every `<img>` and `<SmartImage>` below the fold MUST use `loading="lazy"` and `decoding="async"` (only above-the-fold hero images should use `priority` / `loading="eager"`).
+- **100% Self-Hosted Fonts (Zero External Font Requests)**:
+  - All typography (`@fontsource-variable/dm-sans`, `@fontsource-variable/inter`, `@fontsource-variable/fraunces`) MUST be self-hosted via `@fontsource-variable/*` imported in `apps/web-admin/app/layout.tsx`. Never add external Google Fonts `<link>` tags.
+- **No Unused Packages**:
+  - Before adding any npm dependency, confirm it is actively used; remove unused packages immediately so `node_modules`, build times, and OWASP audit surface stay minimal.
+- **Cut Unnecessary Re-Renders**:
+  - Memoize derived lists/callbacks and avoid recreating heavy context values or firing `useEffect` network calls on unrelated screen transitions.
+- **Real User Speed Monitoring (Web Vitals)**:
+  - Keep `<WebVitalsReporter />` mounted in `app/layout.tsx` to measure LCP, INP, CLS, FCP, and TTFB in production.
+
+
 
 

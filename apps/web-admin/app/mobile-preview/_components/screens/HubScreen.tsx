@@ -794,7 +794,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           title={`${friend.name} (${friend.score}) - Tap to view scorecard`}
                         >
                           {(friend as any).avatar ? (
-                            <img src={(friend as any).avatar} alt={friend.name} className="w-full h-full rounded-full object-cover" />
+                            <img src={(friend as any).avatar} alt={friend.name} loading="lazy" decoding="async" className="w-full h-full rounded-full object-cover" />
                           ) : (
                             <span className="text-white font-bold text-[14px]">
                               {friend.initials || (friend.name ? friend.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() : "")}
@@ -922,6 +922,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                 <img
                                   src={ad.imageUrl}
                                   alt={ad.headline}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="w-full h-full object-contain"
                                 />
                               </div>
@@ -1329,6 +1331,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                     <img
                                       src={tourn.clubLogo}
                                       alt={venueText}
+                                      loading="lazy"
+                                      decoding="async"
                                       className="w-full h-full object-contain rounded-full bg-white"
                                     />
                                   </div>

@@ -492,8 +492,16 @@ export const playGolfApi = {
       token,
     ),
 
-  listFriendsPlayingNow: (token?: string | null) =>
-    playGolfFetch<FriendPlayingNowItem[]>("/play-golf/friends-playing", {}, token),
+  listFriendsPlayingNow: (() => {
+    let inflight: Promise<FriendPlayingNowItem[]> | null = null;
+    return (token?: string | null) => {
+      if (inflight) return inflight;
+      inflight = playGolfFetch<FriendPlayingNowItem[]>("/play-golf/friends-playing", {}, token).finally(() => {
+        inflight = null;
+      });
+      return inflight;
+    };
+  })(),
 };
 
 // ── Play Golf Offline Hole Score Queue (localStorage-backed auto-sync) ──

@@ -214,6 +214,7 @@ function authHeaders(): HeadersInit {
 }
 
 let cachedActiveAds: { items: SpotlightAdItem[]; country: string; at: number } | null = null;
+const inflightActiveAds = new Map<string, Promise<SpotlightAdItem[]>>();
 
 export function getCachedActiveSpotlightAds(country = ""): SpotlightAdItem[] | null {
   const key = String(country || "").trim().toUpperCase();
@@ -228,16 +229,28 @@ export async function listActiveSpotlightAds(country?: string, force = false): P
   if (!force && cachedActiveAds && cachedActiveAds.country === key && Date.now() - cachedActiveAds.at < 60_000) {
     return cachedActiveAds.items;
   }
+  if (!force) {
+    const existing = inflightActiveAds.get(key);
+    if (existing) return existing;
+  }
   const qs = key ? `?country=${encodeURIComponent(key)}` : "";
-  const res = await fetch(`${API_BASE}/spotlight-ads/active${qs}`, {
+  const req = fetch(`${API_BASE}/spotlight-ads/active${qs}`, {
     method: "GET",
     cache: "no-store",
-  });
-  if (!res.ok) return cachedActiveAds?.items || [];
-  const data = (await res.json().catch(() => [])) as SpotlightAdItem[];
-  const items = Array.isArray(data) ? data : [];
-  cachedActiveAds = { items, country: key, at: Date.now() };
-  return items;
+  })
+    .then(async (res) => {
+      if (!res.ok) return cachedActiveAds?.items || [];
+      const data = (await res.json().catch(() => [])) as SpotlightAdItem[];
+      const items = Array.isArray(data) ? data : [];
+      cachedActiveAds = { items, country: key, at: Date.now() };
+      return items;
+    })
+    .catch(() => cachedActiveAds?.items || [])
+    .finally(() => {
+      inflightActiveAds.delete(key);
+    });
+  inflightActiveAds.set(key, req);
+  return req;
 }
 
 export function recordSpotlightImpression(id: string): void {

@@ -98,14 +98,108 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
   const [upcomingDisplayLimit, setUpcomingDisplayLimit] = useState(2);
   const [completedDisplayLimit, setCompletedDisplayLimit] = useState(5);
+  const buildPlayGolfSlices = (roundsRes: any[], minisRes: any[]) => {
+    const allRounds = Array.isArray(roundsRes) ? roundsRes : [];
+    const allMinis = Array.isArray(minisRes) ? minisRes : [];
+    const openRounds = allRounds.filter(
+      (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+    );
+    const openMinis = allMinis.filter((m: any) => {
+      const st = String(m?.status || "").toUpperCase();
+      return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
+    });
+    const latestLabel = openMinis[0]
+      ? `${openMinis[0].name} (${openMinis[0].joinCode})`
+      : openRounds[0]
+        ? `${openRounds[0].course?.name || "Normal Round"} · ${openRounds[0].holesCompleted || 0} holes`
+        : "";
+    const completedCasuals = allRounds
+      .filter((r: any) => String(r?.status || "").toUpperCase() === "COMPLETED")
+      .map((r: any) => {
+        const dt = r.completedAt || r.startedAt || r.createdAt;
+        const parts = getDateParts(dt);
+        const holesLabel =
+          r.holesMode === "FRONT_9"
+            ? "Front 9"
+            : r.holesMode === "BACK_9"
+              ? "Back 9"
+              : "18 Holes";
+        return {
+          key: `casual-${r.id}`,
+          id: r.id,
+          kind: "casual" as const,
+          month: parts.month,
+          day: parts.day,
+          sortTime: dt ? new Date(dt).getTime() : 0,
+          title: r.course?.name || "Normal Round",
+          subtitle: `${holesLabel} · Non-Handicap`,
+          badge: "NORMAL ROUND",
+          gross: r.totalStrokes || "—",
+          scoreLabel: "GROSS",
+        };
+      });
+    const completedMinis = allMinis
+      .filter((m: any) => String(m?.status || "").toUpperCase() === "COMPLETED")
+      .map((m: any) => {
+        const dt = m.completedAt || m.scheduledAt || m.createdAt;
+        const parts = getDateParts(dt);
+        const fmtLabel = m.format === "STABLEFORD" ? "Stableford" : "Stroke Play";
+        return {
+          key: `mini-${m.id}`,
+          id: m.id,
+          kind: "mini" as const,
+          month: parts.month,
+          day: parts.day,
+          sortTime: dt ? new Date(dt).getTime() : 0,
+          title: m.name || "Mini Tournament",
+          subtitle: `${m.course?.name || "Golf Course"} · ${fmtLabel}`,
+          badge: "MINI TOURNAMENT",
+          gross: m.myTotalStrokes > 0 ? m.myTotalStrokes : "—",
+          scoreLabel: "GROSS",
+        };
+      });
+    const completedMerged = [...completedMinis, ...completedCasuals].sort(
+      (a, b) => b.sortTime - a.sortTime,
+    );
+    return {
+      activePlayGolfCount: {
+        rounds: openRounds.length,
+        minis: openMinis.length,
+        latestLabel,
+      },
+      upcomingMiniTournaments: openMinis,
+      inProgressNormalRounds: openRounds,
+      completedPlayGolfItems: completedMerged,
+    };
+  };
+
+  const initialPgSlices = useMemo(() => {
+    const cached = getCachedPlayGolfSessions();
+    return cached
+      ? buildPlayGolfSlices(cached.rounds, cached.minis)
+      : {
+          activePlayGolfCount: { rounds: 0, minis: 0, latestLabel: "" },
+          upcomingMiniTournaments: [] as any[],
+          inProgressNormalRounds: [] as any[],
+          completedPlayGolfItems: [] as any[],
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [activePlayGolfCount, setActivePlayGolfCount] = useState<{
     rounds: number;
     minis: number;
     latestLabel: string;
-  }>({ rounds: 0, minis: 0, latestLabel: "" });
-  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>([]);
-  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>([]);
-  const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>([]);
+  }>(() => initialPgSlices.activePlayGolfCount);
+  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>(
+    () => initialPgSlices.upcomingMiniTournaments,
+  );
+  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>(
+    () => initialPgSlices.inProgressNormalRounds,
+  );
+  const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>(
+    () => initialPgSlices.completedPlayGolfItems,
+  );
   const [selectedPlayGolfDetail, setSelectedPlayGolfDetail] = useState<{
     kind: "casual" | "mini";
     loading: boolean;
@@ -157,9 +251,29 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  // Surface any active & completed Play Golf Normal Rounds or Mini Tournaments in My Rounds
+  // Instant 0ms sync from shared Play Golf SWR store + background deduplicated refresh
   useEffect(() => {
-    if (targetScreen !== "my-rounds") return;
+    const applySnapshot = (rounds: any[], minis: any[]) => {
+      const slices = buildPlayGolfSlices(rounds, minis);
+      setActivePlayGolfCount(slices.activePlayGolfCount);
+      setUpcomingMiniTournaments(slices.upcomingMiniTournaments);
+      setInProgressNormalRounds(slices.inProgressNormalRounds);
+      setCompletedPlayGolfItems(slices.completedPlayGolfItems);
+    };
+
+    const cached = getCachedPlayGolfSessions();
+    if (cached) {
+      applySnapshot(cached.rounds, cached.minis);
+    }
+
+    const unsubscribe = subscribePlayGolfSessions((snap) => {
+      applySnapshot(snap.rounds, snap.minis);
+    });
+
+    if (targetScreen !== "my-rounds") {
+      return () => unsubscribe();
+    }
+
     const token =
       typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
     if (!token) {
@@ -167,101 +281,19 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       setUpcomingMiniTournaments([]);
       setInProgressNormalRounds([]);
       setCompletedPlayGolfItems([]);
-      return;
+      return () => unsubscribe();
     }
+
     let cancelled = false;
-    const applySessions = (rounds: any[], minis: any[]) => {
-      if (cancelled) return;
-      const allRounds = Array.isArray(rounds) ? rounds : [];
-      const allMinis = Array.isArray(minis) ? minis : [];
-
-      const openRounds = allRounds.filter(
-        (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
-      );
-      const openMinis = allMinis.filter((m: any) => {
-        const st = String(m?.status || "").toUpperCase();
-        return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
-      });
-      const latestLabel = openMinis[0]
-        ? `${openMinis[0].name} (${openMinis[0].joinCode})`
-        : openRounds[0]
-          ? `${openRounds[0].course?.name || "Normal Round"} · ${openRounds[0].holesCompleted || 0} holes`
-          : "";
-      setActivePlayGolfCount({
-        rounds: openRounds.length,
-        minis: openMinis.length,
-        latestLabel,
-      });
-      setUpcomingMiniTournaments(openMinis);
-      setInProgressNormalRounds(openRounds);
-
-      const completedCasuals = allRounds
-        .filter((r: any) => String(r?.status || "").toUpperCase() === "COMPLETED")
-        .map((r: any) => {
-          const dt = r.completedAt || r.startedAt || r.createdAt;
-          const parts = getDateParts(dt);
-          const holesLabel =
-            r.holesMode === "FRONT_9"
-              ? "Front 9"
-              : r.holesMode === "BACK_9"
-                ? "Back 9"
-                : "18 Holes";
-          return {
-            key: `casual-${r.id}`,
-            id: r.id,
-            kind: "casual" as const,
-            month: parts.month,
-            day: parts.day,
-            sortTime: dt ? new Date(dt).getTime() : 0,
-            title: r.course?.name || "Normal Round",
-            subtitle: `${holesLabel} · Non-Handicap`,
-            badge: "NORMAL ROUND",
-            gross: r.totalStrokes || "—",
-            scoreLabel: "GROSS",
-          };
-        });
-
-      const completedMinis = allMinis
-        .filter((m: any) => String(m?.status || "").toUpperCase() === "COMPLETED")
-        .map((m: any) => {
-          const dt = m.completedAt || m.scheduledAt || m.createdAt;
-          const parts = getDateParts(dt);
-          const fmtLabel = m.format === "STABLEFORD" ? "Stableford" : "Stroke Play";
-          return {
-            key: `mini-${m.id}`,
-            id: m.id,
-            kind: "mini" as const,
-            month: parts.month,
-            day: parts.day,
-            sortTime: dt ? new Date(dt).getTime() : 0,
-            title: m.name || "Mini Tournament",
-            subtitle: `${m.course?.name || "Golf Course"} · ${fmtLabel}`,
-            badge: "MINI TOURNAMENT",
-            gross: m.myTotalStrokes > 0 ? m.myTotalStrokes : "—",
-            scoreLabel: "GROSS",
-          };
-        });
-
-      const merged = [...completedMinis, ...completedCasuals].sort(
-        (a, b) => b.sortTime - a.sortTime,
-      );
-      setCompletedPlayGolfItems(merged);
-    };
-
-    const cached = getCachedPlayGolfSessions();
-    if (cached) {
-      applySessions(cached.rounds, cached.minis);
-    }
-    const unsubscribe = subscribePlayGolfSessions((snap) => {
-      applySessions(snap.rounds, snap.minis);
+    void fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
+      if (!cancelled) applySnapshot(rounds, minis);
     });
-    fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
-      applySessions(rounds, minis);
-    });
+
     return () => {
       cancelled = true;
       unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetScreen, getInMemoryMobileToken]);
 
   const copyMiniJoinCode = async (code: string) => {
@@ -1085,15 +1117,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
                     const schedValid = schedDate && !isNaN(schedDate.getTime());
                     const schedText = schedValid
-                      ? `${schedDate.toLocaleDateString("en-US", {
+                      ? schedDate.toLocaleDateString("en-US", {
                           weekday: "short",
                           month: "short",
                           day: "numeric",
-                        })} · ${schedDate.toLocaleTimeString("en-US", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}`
+                          year: "numeric",
+                        })
                       : isLive
                         ? "In Progress Now"
                         : "Open Lobby · Ready to Tee Off";
