@@ -1078,9 +1078,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       }
                                       if (isUserReg) {
                                         return (
-                                          <span className="px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#c9f26b] text-[#0f3d2e] inline-flex items-center gap-1.5">
-                                            <Check className="w-3 h-3 stroke-[3]" />
-                                            REGISTERED
+                                          <span className="px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-wide bg-[#009A60] text-white border border-white/25 shadow-sm inline-flex items-center gap-1.5 max-w-[235px]">
+                                            <Check className="w-3.5 h-3.5 stroke-[3] shrink-0" />
+                                            <span className="truncate">Registered for this Tournament</span>
                                           </span>
                                         );
                                       }
@@ -1301,10 +1301,10 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       <button
                                         type="button"
                                         onClick={() => openTournamentDetails(tournament)}
-                                        className="w-full h-12 rounded-full bg-[#0f3d2e]/10 hover:bg-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                                        className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
                                       >
-                                        <Check className="w-4 h-4 text-[#1f6b4f] stroke-[2.5]" />
-                                        <span>{isUserWaitlisted ? "On Waitlist" : "Registered — View details"}</span>
+                                        <span>{isUserWaitlisted ? "On Waitlist" : "View Details"}</span>
+                                        <ArrowRight className="w-4 h-4 text-[#c9f26b] stroke-[2.4]" />
                                       </button>
                                     ) : isClosed ? (
                                       <button
