@@ -1130,13 +1130,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     </div>
                   </div>
 
-                  {/* Concise Tournament Description / Date Summary */}
-                  <p className="relative text-[12.5px] text-white/75 leading-relaxed mt-3 line-clamp-2">
-                    {featuredRound.tournament?.description?.trim()
-                      ? featuredRound.tournament.description.trim()
-                      : `Official ${featuredRound.format.toLowerCase()} tournament hosted at ${featuredRound.clubName} (${featuredRound.month} ${featuredRound.day}). Check your tee sheet and flight details before tee-off.`}
-                  </p>
-
                   {/* 2-Column Metrics Strip (Tee Time | Division — with subtle top horizontal divider) */}
                   <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-4 pt-4 border-t border-white/15 text-center">
                     <div className="px-2 flex flex-col items-center">
