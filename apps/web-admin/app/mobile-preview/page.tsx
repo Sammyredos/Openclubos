@@ -2077,7 +2077,7 @@ export default function MobilePreviewPage() {
     };
 
     fetchOnlinePresence();
-    const interval = setInterval(fetchOnlinePresence, 30000);
+    const interval = setInterval(fetchOnlinePresence, 60000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -2130,7 +2130,7 @@ export default function MobilePreviewPage() {
     };
 
     fetchUnreadMessages();
-    const interval = setInterval(fetchUnreadMessages, 15000);
+    const interval = setInterval(fetchUnreadMessages, 60000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -2211,13 +2211,28 @@ export default function MobilePreviewPage() {
     return notif;
   }, [isAccountUser, isCorruptedFlightNotifDate]);
 
-  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament
+  const lastFriendsPlayingFetchRef = useRef<{ userId: string; at: number }>({
+    userId: "",
+    at: 0,
+  });
+
+  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament (only on Home with 25s cooldown)
   useEffect(() => {
     const token = getInMemoryMobileToken();
     if (!authenticatedPlayer?.id || !token) {
       setPlayGolfFriendsPlaying([]);
+      lastFriendsPlayingFetchRef.current = { userId: "", at: 0 };
       return;
     }
+    if (activeScreen !== "hub") return;
+    const now = Date.now();
+    if (
+      lastFriendsPlayingFetchRef.current.userId === authenticatedPlayer.id &&
+      now - lastFriendsPlayingFetchRef.current.at < 25_000
+    ) {
+      return;
+    }
+    lastFriendsPlayingFetchRef.current = { userId: authenticatedPlayer.id, at: now };
     let cancelled = false;
     playGolfApi
       .listFriendsPlayingNow(token)

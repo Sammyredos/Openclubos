@@ -124,15 +124,24 @@ export class PlayGolfService {
    * after 2 hours of inactivity (no new hole score saved), and sends a 1-hour reminder
    * during scheduled sweeps so active 18-hole golfers are never interrupted.
    */
-  async cleanupStaleOngoingSessions(userId?: string) {
+  async cleanupStaleOngoingSessions(userIdOrIds?: string | string[]) {
     const now = new Date();
     const timeoutCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_TIMEOUT_MS);
     const reminderCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_REMINDER_MS);
 
-    // 1. Auto-close stale IN_PROGRESS Casual Rounds (>2h inactive)
+    const userFilter = Array.isArray(userIdOrIds)
+      ? userIdOrIds.length > 0
+        ? { userId: { in: userIdOrIds } }
+        : null
+      : userIdOrIds
+        ? { userId: userIdOrIds }
+        : {};
+    if (userFilter === null) return;
+
+    // 1. Auto-close stale IN_PROGRESS Casual Rounds (>2h inactive) — single batched query
     const staleCasuals = await this.prisma.casualRound.findMany({
       where: {
-        ...(userId ? { userId } : {}),
+        ...userFilter,
         status: PlayGolfRoundStatus.IN_PROGRESS,
         updatedAt: { lte: timeoutCutoff },
       },
@@ -155,10 +164,10 @@ export class PlayGolfService {
         .catch(() => {});
     }
 
-    // 2. Auto-withdraw stale IN_PROGRESS Mini Tournament participants (>2h inactive)
+    // 2. Auto-withdraw stale IN_PROGRESS Mini Tournament participants (>2h inactive) — single batched query
     const staleParticipants = await this.prisma.miniTournamentParticipant.findMany({
       where: {
-        ...(userId ? { userId } : {}),
+        ...userFilter,
         withdrawnAt: null,
         updatedAt: { lte: timeoutCutoff },
         miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
@@ -210,7 +219,7 @@ export class PlayGolfService {
     }
 
     // 3. Send a single 1-hour polite reminder (background cron sweep only)
-    if (!userId) {
+    if (!userIdOrIds) {
       const [warnCasuals, warnParticipants] = await Promise.all([
         this.prisma.casualRound.findMany({
           where: {
@@ -1350,10 +1359,8 @@ export class PlayGolfService {
     );
     if (friendIds.length === 0) return [];
 
-    // Ensure stale (>2h inactive) friend rounds are cleaned before displaying them live
-    await Promise.all(
-      friendIds.map((fid) => this.cleanupStaleOngoingSessions(fid).catch(() => {})),
-    );
+    // Batched stale (>2h inactive) cleanup for all friends in 2 queries total (zero N+1)
+    await this.cleanupStaleOngoingSessions(friendIds).catch(() => {});
 
     const [activeMinis, activeCasuals] = await Promise.all([
       this.prisma.miniTournamentParticipant.findMany({

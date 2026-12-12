@@ -150,6 +150,7 @@ import {
   getUserNameSlug,
   formatCompactFee,
   formatTournamentDuration,
+  normalizeCountryCode,
 } from "../../_lib/helpers";
 import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
@@ -212,19 +213,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
     return cached ? { rounds: cached.rounds, minis: cached.minis } : { rounds: [], minis: [] };
   });
 
-  const userCountryCode = React.useMemo(() => {
-    const raw = String((authenticatedPlayer as any)?.country || "").trim().toLowerCase();
-    if (!raw) return "";
-    if (raw === "ng" || raw.includes("nigeria")) return "NG";
-    if (raw === "za" || raw.includes("south africa")) return "ZA";
-    if (raw === "ke" || raw.includes("kenya")) return "KE";
-    if (raw === "gh" || raw.includes("ghana")) return "GH";
-    if (raw === "eg" || raw.includes("egypt")) return "EG";
-    if (raw === "ma" || raw.includes("morocco")) return "MA";
-    if (raw === "gb" || raw === "uk" || raw.includes("united kingdom")) return "GB";
-    if (raw === "us" || raw === "usa" || raw.includes("united states")) return "US";
-    return raw.slice(0, 2).toUpperCase();
-  }, [authenticatedPlayer]);
+  const userCountryCode = React.useMemo(
+    () => normalizeCountryCode((authenticatedPlayer as any)?.country),
+    [authenticatedPlayer],
+  );
 
   const [spotlightAds, setSpotlightAds] = useState<SpotlightAdItem[]>(
     () => getCachedActiveSpotlightAds(userCountryCode) || [],
@@ -1037,27 +1029,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
               const userState = (authenticatedPlayer?.state || "").trim();
               const rawUserCountry = String((authenticatedPlayer as any)?.country || "").trim();
 
-              const normalizeCountry = (raw?: string | null): string => {
-                const v = String(raw || "").trim().toLowerCase();
-                if (!v) return "";
-                if (v === "ng" || v.includes("nigeria")) return "NG";
-                if (v === "za" || v.includes("south africa")) return "ZA";
-                if (v === "ke" || v.includes("kenya")) return "KE";
-                if (v === "gh" || v.includes("ghana")) return "GH";
-                if (v === "eg" || v.includes("egypt")) return "EG";
-                if (v === "ma" || v.includes("morocco")) return "MA";
-                if (v === "mu" || v.includes("mauritius")) return "MU";
-                if (v === "zw" || v.includes("zimbabwe")) return "ZW";
-                if (v === "zm" || v.includes("zambia")) return "ZM";
-                if (v === "ug" || v.includes("uganda")) return "UG";
-                if (v === "rw" || v.includes("rwanda")) return "RW";
-                if (v === "tz" || v.includes("tanzania")) return "TZ";
-                if (v === "na" || v.includes("namibia")) return "NA";
-                if (v === "bw" || v.includes("botswana")) return "BW";
-                if (v === "us" || v === "usa" || v.includes("united states")) return "US";
-                if (v === "gb" || v === "uk" || v.includes("united kingdom")) return "GB";
-                return v.toUpperCase();
-              };
+              const normalizeCountry = normalizeCountryCode;
 
               const userCountry = (() => {
                 const direct = normalizeCountry(rawUserCountry);
