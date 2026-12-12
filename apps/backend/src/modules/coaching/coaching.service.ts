@@ -15,6 +15,7 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
+import { buildCourseLogoUrl, getCoursesDataVersion } from '../courses/courses.service';
 
 export interface CoachingActor {
   id: string;
@@ -56,7 +57,7 @@ function generateBookingCode(): string {
 
 @Injectable()
 export class CoachingService {
-  private clubsCache: { data: any[]; expiresAt: number } | null = null;
+  private clubsCache: { data: any[]; expiresAt: number; version: number } | null = null;
   private readonly proWalletLocks = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -204,9 +205,14 @@ export class CoachingService {
 
   async listClubsWithPros(search?: string) {
     const q = search?.trim().toLowerCase();
+    const version = getCoursesDataVersion();
     let allClubs: any[];
 
-    if (this.clubsCache && this.clubsCache.expiresAt > Date.now()) {
+    if (
+      this.clubsCache &&
+      this.clubsCache.expiresAt > Date.now() &&
+      this.clubsCache.version === version
+    ) {
       allClubs = this.clubsCache.data;
     } else {
       const [clubs, courses, verifiedPros] = await Promise.all([
@@ -228,8 +234,11 @@ export class CoachingService {
         }),
         this.prisma.course.findMany({
           select: {
+            id: true,
+            clubId: true,
             name: true,
             coverImage: true,
+            updatedAt: true,
           },
         }),
         this.prisma.user.findMany({
@@ -256,6 +265,7 @@ export class CoachingService {
       const realCourseNames = new Set(
         courses.map((c) => c.name.trim().toLowerCase()).filter(Boolean),
       );
+      const courseLogoByClubId = new Map<string, string>();
       const courseLogoByExact = new Map<string, string>();
       const courseLogoByNorm = new Map<string, string>();
       const normKey = (s: string) =>
@@ -265,13 +275,20 @@ export class CoachingService {
           .replace(/[^a-z0-9]+/g, ' ')
           .trim();
       for (const c of courses) {
-        if (!c.coverImage) continue;
+        const logoUrl = buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt);
+        if (!logoUrl) continue;
+        if (c.clubId) courseLogoByClubId.set(c.clubId, logoUrl);
         const exact = c.name.trim().toLowerCase();
-        if (exact) courseLogoByExact.set(exact, c.coverImage);
+        if (exact) courseLogoByExact.set(exact, logoUrl);
         const nk = normKey(c.name);
-        if (nk && !courseLogoByNorm.has(nk)) courseLogoByNorm.set(nk, c.coverImage);
+        if (nk && !courseLogoByNorm.has(nk)) courseLogoByNorm.set(nk, logoUrl);
       }
-      const resolveClubCourseLogo = (clubName: string, fallbackLogo?: string | null) => {
+      const resolveClubCourseLogo = (
+        clubId: string,
+        clubName: string,
+        fallbackLogo?: string | null,
+      ) => {
+        if (courseLogoByClubId.has(clubId)) return courseLogoByClubId.get(clubId)!;
         const exact = clubName.trim().toLowerCase();
         if (courseLogoByExact.has(exact)) return courseLogoByExact.get(exact)!;
         const nk = normKey(clubName);
@@ -320,7 +337,7 @@ export class CoachingService {
               [club.city, club.state].filter(Boolean).join(', ') ||
               club.country ||
               'Nigeria',
-            logo: resolveClubCourseLogo(club.name, club.logo),
+            logo: resolveClubCourseLogo(club.id, club.name, club.logo),
             verifiedProsCount: stats?.verifiedProsCount || 0,
             bookableProsCount: stats?.bookableProsCount || 0,
           };
@@ -337,6 +354,7 @@ export class CoachingService {
       this.clubsCache = {
         data: allClubs,
         expiresAt: Date.now() + 60_000,
+        version,
       };
     }
 

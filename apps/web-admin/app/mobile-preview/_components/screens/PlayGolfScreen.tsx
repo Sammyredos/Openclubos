@@ -18,10 +18,12 @@ import {
   RefreshCw,
   Search,
   Share2,
+  Trash2,
   Trophy,
   Users,
   X,
 } from "lucide-react";
+import QRCode from "qrcode";
 import { SmartImage } from "@/components/ui/smart-image";
 import {
   playGolfApi,
@@ -84,6 +86,33 @@ function getScoreBadge(strokes: number, par: number): { label: string; cls: stri
 
 let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
 
+async function copyTextReliably(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below for non-HTTPS / permission-blocked origins
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const {
     authenticatedPlayer,
@@ -138,6 +167,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [savingHole, setSavingHole] = useState(false);
   const [finishingRound, setFinishingRound] = useState(false);
 
+  // Saved in-progress sessions recovery (Normal Rounds & Mini Tournaments from PostgreSQL)
+  const [inProgressRounds, setInProgressRounds] = useState<any[]>([]);
+  const [activeMinis, setActiveMinis] = useState<any[]>([]);
+  const [resumingSessionId, setResumingSessionId] = useState<string | null>(null);
+  const [abandonTargetRound, setAbandonTargetRound] = useState<any | null>(null);
+  const [abandoningRound, setAbandoningRound] = useState(false);
+
+  // Share Invite bottom sheet state (Mini Tournament Lobby)
+  const [showShareInviteSheet, setShowShareInviteSheet] = useState(false);
+  const [shareInviteQrUrl, setShareInviteQrUrl] = useState<string>("");
+
   // Official live registered tournament shortcut (if player has one today)
   const activeOfficialTournament = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -175,6 +215,128 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     });
     return () => unsubscribe();
   }, [loadCourses]);
+
+  // Recover any IN_PROGRESS Normal Rounds & active (LOBBY / IN_PROGRESS) Mini Tournaments from DB
+  const loadActiveSessions = useCallback(async () => {
+    if (!token) {
+      setInProgressRounds([]);
+      setActiveMinis([]);
+      return;
+    }
+    try {
+      const [roundsRes, minisRes] = await Promise.all([
+        playGolfApi.listMyCasualRounds(token).catch(() => []),
+        playGolfApi.listMyMiniTournaments(token).catch(() => []),
+      ]);
+      const openRounds = (Array.isArray(roundsRes) ? roundsRes : []).filter(
+        (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+      );
+      const openMinis = (Array.isArray(minisRes) ? minisRes : []).filter((m: any) => {
+        const st = String(m?.status || "").toUpperCase();
+        return st === "LOBBY" || st === "IN_PROGRESS";
+      });
+      setInProgressRounds(openRounds);
+      setActiveMinis(openMinis);
+    } catch {
+      // keep existing
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (view === "mode-picker") {
+      void loadActiveSessions();
+    }
+  }, [view, loadActiveSessions]);
+
+  // Generate QR code whenever Share Invite sheet opens for an active Mini Tournament
+  useEffect(() => {
+    if (!showShareInviteSheet || !activeMini) {
+      setShareInviteQrUrl("");
+      return;
+    }
+    let cancelled = false;
+    const shareUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/mobile-preview?screen=play-golf&joinCode=${encodeURIComponent(activeMini.joinCode)}`
+        : activeMini.joinCode;
+    QRCode.toDataURL(shareUrl, {
+      width: 220,
+      margin: 1,
+      color: { dark: "#0f3d2e", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (!cancelled) setShareInviteQrUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setShareInviteQrUrl("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showShareInviteSheet, activeMini]);
+
+  const handleResumeCasualRound = async (roundId: string) => {
+    if (!requireSignedIn()) return;
+    setResumingSessionId(roundId);
+    try {
+      const round = await playGolfApi.getCasualRound(roundId, token);
+      const savedMap = (round.holeScores as Record<string, HoleScoreEntry>) || {};
+      const holes = round.course?.holes || [];
+      const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+      setActiveCasualRound(round);
+      setScorecardMode("casual");
+      setHoleScoresMap(savedMap);
+      setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+      setView("scorecard");
+      showToast?.(`Resumed round at ${round.course?.name || "course"}`, "success", "RESUMED");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not resume round", "error", "ERROR");
+    } finally {
+      setResumingSessionId(null);
+    }
+  };
+
+  const handleResumeMiniTournament = async (miniId: string) => {
+    if (!requireSignedIn()) return;
+    setResumingSessionId(miniId);
+    try {
+      const mini = await playGolfApi.getMiniTournament(miniId, token);
+      setActiveMini(mini);
+      if (mini.status === "IN_PROGRESS") {
+        const savedMap = mini.myEntry?.holeScores || {};
+        const holes = mini.course?.holes || [];
+        const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+        setScorecardMode("mini");
+        setHoleScoresMap(savedMap);
+        setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+        setView("scorecard");
+      } else {
+        setView("lobby");
+      }
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not open Mini Tournament", "error", "ERROR");
+    } finally {
+      setResumingSessionId(null);
+    }
+  };
+
+  const handleConfirmAbandonCasualRound = async () => {
+    if (!abandonTargetRound) return;
+    setAbandoningRound(true);
+    try {
+      await playGolfApi.abandonCasualRound(abandonTargetRound.id, token);
+      setInProgressRounds((prev) => prev.filter((r) => r.id !== abandonTargetRound.id));
+      if (activeCasualRound?.id === abandonTargetRound.id) {
+        setActiveCasualRound(null);
+      }
+      setAbandonTargetRound(null);
+      showToast?.("Round ended and removed from active games.", "info", "ROUND ENDED");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not end round", "error", "ERROR");
+    } finally {
+      setAbandoningRound(false);
+    }
+  };
 
   // Match player's home club to a course
   const homeCourse = useMemo(() => {
@@ -1176,9 +1338,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="grid grid-cols-2 gap-2.5 mt-4">
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(activeMini.joinCode);
-                  showToast?.(`Join code ${activeMini.joinCode} copied!`, "success", "COPIED");
+                onClick={async () => {
+                  const ok = await copyTextReliably(activeMini.joinCode);
+                  showToast?.(
+                    ok
+                      ? `Join code ${activeMini.joinCode} copied!`
+                      : `Code: ${activeMini.joinCode}`,
+                    ok ? "success" : "info",
+                    ok ? "COPIED" : "JOIN CODE",
+                  );
                 }}
                 className="h-10 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
@@ -1187,11 +1355,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const msg = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use code: ${activeMini.joinCode}`;
-                  navigator.clipboard?.writeText(msg);
-                  showToast?.("Invite message copied to share!", "success", "INVITE READY");
-                }}
+                onClick={() => setShowShareInviteSheet(true)}
                 className="h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
@@ -1307,6 +1471,121 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             </div>
           )}
         </div>
+
+        {/* Share Invite Bottom Sheet */}
+        {showShareInviteSheet && (
+          <div className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-xs flex items-end justify-center p-3">
+            <div className="w-full max-w-[390px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl overflow-hidden">
+              <div className="px-5 pt-4 pb-3 border-b border-[#0f3d2e]/10 flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                    SHARE MINI TOURNAMENT
+                  </div>
+                  <h3
+                    className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-tight mt-0.5"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {activeMini.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowShareInviteSheet(false)}
+                  aria-label="Close share sheet"
+                  className="w-9 h-9 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {/* QR Code & Join Code Card */}
+                <div className="rounded-[22px] bg-[#f5f1e6] border border-[#0f3d2e]/10 p-4 flex flex-col items-center text-center">
+                  {shareInviteQrUrl ? (
+                    <div className="w-[152px] h-[152px] rounded-2xl bg-white p-2 border border-[#0f3d2e]/10 shadow-2xs flex items-center justify-center">
+                      <img
+                        src={shareInviteQrUrl}
+                        alt={`QR Code for ${activeMini.joinCode}`}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-[152px] h-[152px] rounded-2xl bg-white border border-[#0f3d2e]/10 animate-pulse" />
+                  )}
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#1f6b4f] mt-3">
+                    JOIN CODE
+                  </span>
+                  <div
+                    className="font-serif text-[28px] font-bold tracking-[0.14em] text-[#0f3d2e] leading-none mt-1"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {activeMini.joinCode}
+                  </div>
+                  <p className="text-[11.5px] text-[#0f3d2e]/65 mt-1">
+                    {activeMini.course.name} · {holesModeLabel(activeMini.holesMode)}
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                      const waUrl = `https://wa.me/?text=${encodeURIComponent(inviteText)}`;
+                      window.open(waUrl, "_blank", "noopener,noreferrer");
+                    }}
+                    className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Share2 className="w-4 h-4 text-[#c9f26b]" />
+                    <span>Share via WhatsApp</span>
+                  </button>
+
+                  {typeof navigator !== "undefined" && typeof (navigator as any).share === "function" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                        try {
+                          await (navigator as any).share({
+                            title: activeMini.name,
+                            text: inviteText,
+                          });
+                        } catch {
+                          // User cancelled native share sheet
+                        }
+                      }}
+                      className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      <span>Share with Other Apps</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                      const ok = await copyTextReliably(inviteText);
+                      showToast?.(
+                        ok
+                          ? "Invite message & join code copied!"
+                          : `Share code: ${activeMini.joinCode}`,
+                        ok ? "success" : "info",
+                        ok ? "COPIED" : "JOIN CODE",
+                      );
+                      if (ok) setShowShareInviteSheet(false);
+                    }}
+                    className="w-full h-11 rounded-full bg-white hover:bg-[#f5f1e6] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Copy className="w-4 h-4 text-[#1f6b4f]" />
+                    <span>Copy Invite Message</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1897,6 +2176,127 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           </button>
         )}
 
+        {/* Saved Active Sessions Recovery (In-Progress Normal Rounds & Active Mini Tournaments) */}
+        {(inProgressRounds.length > 0 || activeMinis.length > 0) && (
+          <div className="mt-3.5 space-y-2 shrink-0">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                CONTINUE PLAYING
+              </span>
+              <span className="text-[10.5px] font-medium text-[#1f6b4f]/80">
+                {inProgressRounds.length + activeMinis.length} active
+              </span>
+            </div>
+
+            {inProgressRounds.slice(0, 2).map((round) => {
+              const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
+              const scored = Number(round.holesCompleted || 0);
+              const isBusy = resumingSessionId === round.id;
+              return (
+                <div
+                  key={round.id}
+                  className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3 flex items-center justify-between gap-2.5 shadow-2xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                      <SmartImage
+                        src={round.course?.clubLogo || round.course?.coverImage || undefined}
+                        alt={round.course?.name || "Golf Course"}
+                        className="w-full h-full object-contain"
+                        fallback={
+                          <span className="text-[11px] font-bold text-[#0f3d2e]">
+                            {getTwoInitials(round.course?.name || "GC")}
+                          </span>
+                        }
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider shrink-0">
+                          NORMAL ROUND
+                        </span>
+                        <span className="text-[10.5px] font-semibold text-[#1f6b4f] truncate">
+                          {scored}/{totalHoles} holes
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-bold text-[#0f3d2e] truncate mt-0.5">
+                        {round.course?.name || "Golf Course"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAbandonTargetRound(round)}
+                      title="End Round"
+                      aria-label="End Round"
+                      className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#64748B] hover:text-rose-600 border border-[#0f3d2e]/10 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleResumeCasualRound(round.id)}
+                      className="h-8 px-3 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold cursor-pointer transition-colors disabled:opacity-60"
+                    >
+                      {isBusy ? "Opening..." : "Resume"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {activeMinis.slice(0, 2).map((mini) => {
+              const isBusy = resumingSessionId === mini.id;
+              const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
+              return (
+                <div
+                  key={mini.id}
+                  className="rounded-[20px] bg-[#0f3d2e] text-white p-3 flex items-center justify-between gap-2.5 shadow-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                        {isLive ? "MINI LIVE" : "LOBBY OPEN"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await copyTextReliably(mini.joinCode);
+                          showToast?.(
+                            ok ? `Code ${mini.joinCode} copied!` : `Code: ${mini.joinCode}`,
+                            ok ? "success" : "info",
+                            "JOIN CODE",
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold tracking-wider text-white cursor-pointer"
+                      >
+                        <span>{mini.joinCode}</span>
+                        <Copy className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                    <p className="text-[13px] font-bold text-white truncate mt-1">
+                      {mini.name}
+                    </p>
+                    <p className="text-[10.5px] text-white/70 truncate">
+                      {mini.course?.name || "Golf Course"} · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers} players
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleResumeMiniTournament(mini.id)}
+                    className="h-8 px-3 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[11.5px] font-bold shrink-0 cursor-pointer transition-all disabled:opacity-60"
+                  >
+                    {isBusy ? "..." : isLive ? "Resume" : "Lobby"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Full-Bleed Swipeable Mode Carousel */}
         <div
           ref={carouselRef}
@@ -2059,6 +2459,53 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       </div>
 
       {typeof renderBottomNav === "function" && renderBottomNav("play-golf")}
+
+      {/* End / Abandon Normal Round Confirmation Bottom Sheet */}
+      {abandonTargetRound && (
+        <div className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-xs flex items-end justify-center p-3">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl p-5 space-y-4">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                End In-Progress Round?
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                Your active round at{" "}
+                <strong className="text-[#0f3d2e]">
+                  {abandonTargetRound.course?.name || "this course"}
+                </strong>{" "}
+                ({abandonTargetRound.holesCompleted || 0} holes scored) will be closed and removed
+                from Continue Playing.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={abandoningRound}
+                onClick={() => setAbandonTargetRound(null)}
+                className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+              >
+                Keep Playing
+              </button>
+              <button
+                type="button"
+                disabled={abandoningRound}
+                onClick={() => void handleConfirmAbandonCasualRound()}
+                className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {abandoningRound ? "Ending..." : "End Round"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

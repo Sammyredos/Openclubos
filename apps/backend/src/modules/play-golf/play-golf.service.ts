@@ -14,7 +14,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { getCoursesDataVersion } from '../courses/courses.service';
+import { buildCourseLogoUrl, getCoursesDataVersion } from '../courses/courses.service';
 
 export interface HoleScoreEntry {
   strokes: number;
@@ -130,6 +130,7 @@ export class PlayGolfService {
             type: true,
             coverImage: true,
             isFeatured: true,
+            updatedAt: true,
           },
           orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
         }),
@@ -162,6 +163,7 @@ export class PlayGolfService {
             }
           }
           const location = [c.city, c.state].filter(Boolean).join(', ') || c.country || '';
+          const logoUrl = buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt);
           return {
             id: c.id,
             name: c.name,
@@ -175,8 +177,8 @@ export class PlayGolfService {
             courseRating: c.courseRating ?? null,
             slopeRating: c.slopeRating ?? null,
             type: c.type || null,
-            coverImage: c.coverImage || null,
-            clubLogo: c.coverImage || matchedClub?.logo || null,
+            coverImage: logoUrl,
+            clubLogo: logoUrl || matchedClub?.logo || null,
             clubId: matchedClub?.id || null,
             isFeatured: c.isFeatured,
           };
@@ -261,12 +263,37 @@ export class PlayGolfService {
     const rounds = await this.prisma.casualRound.findMany({
       where: { userId },
       include: {
-        course: { select: { id: true, name: true, city: true, state: true, par: true, coverImage: true } },
+        course: {
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            state: true,
+            par: true,
+            holesCount: true,
+            coverImage: true,
+            updatedAt: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: 25,
     });
-    return rounds;
+    return rounds.map((r) => {
+      const logoUrl = r.course
+        ? buildCourseLogoUrl(r.course.id, r.course.coverImage, r.course.updatedAt)
+        : null;
+      return {
+        ...r,
+        course: r.course
+          ? {
+              ...r.course,
+              coverImage: logoUrl,
+              clubLogo: logoUrl,
+            }
+          : r.course,
+      };
+    });
   }
 
   async updateCasualRoundScore(
@@ -338,6 +365,21 @@ export class PlayGolfService {
     });
     const courseInfo = await this.getCourseWithLogoAndHoles(updated.courseId, updated.holesMode);
     return { ...updated, course: courseInfo };
+  }
+
+  async abandonCasualRound(userId: string, roundId: string) {
+    const round = await this.prisma.casualRound.findFirst({
+      where: { id: roundId, userId },
+    });
+    if (!round) throw new NotFoundException('Casual round not found.');
+    const updated = await this.prisma.casualRound.update({
+      where: { id: round.id },
+      data: {
+        status: PlayGolfRoundStatus.CANCELLED,
+        completedAt: new Date(),
+      },
+    });
+    return { id: updated.id, status: updated.status };
   }
 
   // ── MINI TOURNAMENT (2–10 PLAYERS, FREE JOIN CODE) ──

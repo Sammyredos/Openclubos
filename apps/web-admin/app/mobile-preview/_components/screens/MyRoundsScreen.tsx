@@ -12,6 +12,7 @@ import {
 } from "@heroicons/react/24/solid";
 import { formatTitleCase } from "@/lib/utils";
 import { getGroupings } from "@/lib/api/tournaments";
+import { playGolfApi } from "@/lib/api/play-golf";
 import { SmartImage } from "@/components/ui/smart-image";
 
 function getTwoInitials(name?: string | null): string {
@@ -79,6 +80,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     setTournamentDetailTab,
     registrationRefreshTick = 0,
     showToast,
+    getInMemoryMobileToken,
   } = ctx;
 
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
@@ -86,6 +88,49 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const [selectedCompletedRound, setSelectedCompletedRound] = useState<any | null>(null);
   const [upcomingDisplayLimit, setUpcomingDisplayLimit] = useState(2);
   const [completedDisplayLimit, setCompletedDisplayLimit] = useState(5);
+  const [activePlayGolfCount, setActivePlayGolfCount] = useState<{
+    rounds: number;
+    minis: number;
+    latestLabel: string;
+  }>({ rounds: 0, minis: 0, latestLabel: "" });
+
+  // Surface any active Play Golf Normal Round or Mini Tournament in My Rounds
+  useEffect(() => {
+    if (targetScreen !== "my-rounds") return;
+    const token =
+      typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+    if (!token) {
+      setActivePlayGolfCount({ rounds: 0, minis: 0, latestLabel: "" });
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      playGolfApi.listMyCasualRounds(token).catch(() => []),
+      playGolfApi.listMyMiniTournaments(token).catch(() => []),
+    ]).then(([rounds, minis]) => {
+      if (cancelled) return;
+      const openRounds = (Array.isArray(rounds) ? rounds : []).filter(
+        (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+      );
+      const openMinis = (Array.isArray(minis) ? minis : []).filter((m: any) => {
+        const st = String(m?.status || "").toUpperCase();
+        return st === "LOBBY" || st === "IN_PROGRESS";
+      });
+      const latestLabel = openMinis[0]
+        ? `${openMinis[0].name} (${openMinis[0].joinCode})`
+        : openRounds[0]
+          ? `${openRounds[0].course?.name || "Normal Round"} · ${openRounds[0].holesCompleted || 0} holes`
+          : "";
+      setActivePlayGolfCount({
+        rounds: openRounds.length,
+        minis: openMinis.length,
+        latestLabel,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetScreen, getInMemoryMobileToken]);
 
   const upcomingTournamentIds = useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -764,6 +809,32 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
             </button>
           </div>
         </section>
+
+        {/* 2.5 ACTIVE PLAY GOLF SESSION BANNER (Normal Round / Mini Tournament Recovery) */}
+        {(activePlayGolfCount.rounds > 0 || activePlayGolfCount.minis > 0) && (
+          <section className="px-4 mt-3.5">
+            <button
+              type="button"
+              onClick={() => switchScreen("play-golf")}
+              className="w-full rounded-[20px] bg-[#0f3d2e] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-sm cursor-pointer hover:bg-[#1f6b4f] transition-colors text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#c9f26b] animate-pulse shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
+                    ACTIVE PLAY GOLF ({activePlayGolfCount.rounds + activePlayGolfCount.minis})
+                  </span>
+                </div>
+                <p className="text-[13px] font-semibold text-white truncate mt-0.5">
+                  {activePlayGolfCount.latestLabel || "Resume your in-progress round or Mini Tournament"}
+                </p>
+              </div>
+              <span className="px-3 py-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold shrink-0">
+                Resume →
+              </span>
+            </button>
+          </section>
+        )}
 
         {/* 3. UPCOMING TAB */}
         {tab === "upcoming" ? (

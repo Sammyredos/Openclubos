@@ -8,8 +8,10 @@ import {
   Post,
   Query,
   Request,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { SkipClubGuard } from '../../common/guards/club.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -36,7 +38,7 @@ export class CoursesController {
   findAllPublic(@Query('skip') skip?: string, @Query('take') take?: string) {
     return this.coursesService.findAll({
       skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : 100,
+      take: take ? parseInt(take, 10) : 500,
     });
   }
 
@@ -49,7 +51,7 @@ export class CoursesController {
   ) {
     return this.coursesService.findAll({
       skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : 100,
+      take: take ? parseInt(take, 10) : 500,
     });
   }
 
@@ -76,6 +78,31 @@ export class CoursesController {
       type,
       includeStats: includeStats !== 'false',
     });
+  }
+
+  @Get(':id/logo')
+  @SkipClubGuard()
+  async getLogo(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const logo = await this.coursesService.getCourseLogo(id);
+    if (!logo) {
+      return res.status(404).end();
+    }
+    if (logo.redirectUrl) {
+      return res.redirect(302, logo.redirectUrl);
+    }
+    if (logo.etag && req.headers?.['if-none-match'] === logo.etag) {
+      return res.status(304).end();
+    }
+    if (logo.etag) {
+      res.setHeader('ETag', logo.etag);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+    res.setHeader('Content-Type', logo.contentType || 'image/webp');
+    return res.send(logo.buffer);
   }
 
   @Get(':id')

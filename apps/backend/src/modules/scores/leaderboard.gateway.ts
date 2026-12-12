@@ -75,4 +75,13 @@ export class LeaderboardGateway {
         .emit(`groupings:${tournamentId}`, payload);
     }
   }
+
+  broadcastCoursesUpdate(payload: { action: 'create' | 'update' | 'delete'; courseId?: string }) {
+    if (this.server) {
+      this.server.emit('courses:updated', {
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
 }

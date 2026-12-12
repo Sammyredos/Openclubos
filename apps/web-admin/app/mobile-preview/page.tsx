@@ -2575,6 +2575,11 @@ export default function MobilePreviewPage() {
       setRegistrationRefreshTick((t) => t + 1);
     });
 
+    // Live Golf Courses / Logos Push from Super Admin (cross-device via Socket.io)
+    socket.on("courses:updated", (payload: any) => {
+      broadcastAdminEvent("courses:updated", payload || { source: "socket" });
+    });
+
     // 1. Live Friend Request Received
     socket.on("friend:request_received", (payload: any) => {
       if (!payload) return;

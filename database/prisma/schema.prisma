@@ -172,6 +172,7 @@ model Club {
   proAvailability  ProAvailability[]
   coachingBookings CoachingBooking[]
   proPayoutRequests ProPayoutRequest[]
+  courses          Course[]
 
   @@index([createdAt])
   @@index([deletedAt])
@@ -218,11 +219,15 @@ model Course {
   updatedAt DateTime @updatedAt
 
   // Relations
+  club            Club?            @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  clubId          String?
   holes           Hole[]
   teeBoxes        TeeBox[]
   tournaments     Tournament[]
   casualRounds    CasualRound[]
   miniTournaments MiniTournament[]
+
+  @@index([clubId])
 }
 
 model TeeBox {

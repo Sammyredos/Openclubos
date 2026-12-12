@@ -3,11 +3,15 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Inject,
+  Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { CourseStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
+import { LeaderboardGateway } from '../scores/leaderboard.gateway';
 
 let coursesDataVersion = 0;
 
@@ -17,6 +21,24 @@ export function getCoursesDataVersion(): number {
 
 export function bumpCoursesDataVersion(): void {
   coursesDataVersion += 1;
+}
+
+/**
+ * Convert an inline base64 `Course.coverImage` into a lightweight cacheable
+ * binary endpoint URL (`/api/courses/:id/logo?v=<ms>`) so list APIs stay fast
+ * and compact even with hundreds of golf courses.
+ */
+export function buildCourseLogoUrl(
+  courseId: string,
+  coverImage?: string | null,
+  updatedAt?: Date | string | null,
+): string | null {
+  if (!coverImage) return null;
+  if (coverImage.startsWith('data:image/')) {
+    const ver = updatedAt ? new Date(updatedAt).getTime() : 0;
+    return `/api/courses/${courseId}/logo${ver ? `?v=${ver}` : ''}`;
+  }
+  return coverImage;
 }
 
 function normalizeCourseClubKey(name?: string | null): string {
@@ -29,7 +51,12 @@ function normalizeCourseClubKey(name?: string | null): string {
 
 @Injectable()
 export class CoursesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional()
+    @Inject(forwardRef(() => LeaderboardGateway))
+    private readonly leaderboardGateway?: LeaderboardGateway,
+  ) {}
 
   private assertSuperAdmin(actor?: { role?: UserRole | string }) {
     if (actor && actor.role !== UserRole.SUPER_ADMIN) {
@@ -75,20 +102,54 @@ export class CoursesService {
 
     return courses
       .filter((c) => !/^openclub golf club \d+$/i.test(c.name.trim()))
-      .map((c) => ({
-        ...c,
-        holes: c.holesCount,
-        logo: c.coverImage || null,
-        clubLogo: c.coverImage || null,
-      }));
+      .map((c) => {
+        const logoUrl = buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt);
+        return {
+          ...c,
+          coverImage: logoUrl,
+          holes: c.holesCount,
+          logo: logoUrl,
+          clubLogo: logoUrl,
+        };
+      });
   }
 
   /**
-   * Keep any matching Club record in sync with Super Admin Golf Course updates
-   * (logo / coverImage, address, city, state, country, website) so Book a Pro,
-   * Tournaments, and Player Profiles always reflect the latest course info.
+   * Serve a Golf Course's logo as binary image bytes with ETag caching.
+   */
+  async getCourseLogo(id: string): Promise<{
+    buffer?: Buffer;
+    contentType?: string;
+    etag?: string;
+    redirectUrl?: string;
+  } | null> {
+    const course = await this.prisma.course.findUnique({
+      where: { id },
+      select: { id: true, coverImage: true, updatedAt: true },
+    });
+    if (!course?.coverImage) return null;
+
+    if (!course.coverImage.startsWith('data:image/')) {
+      return { redirectUrl: course.coverImage };
+    }
+
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(course.coverImage);
+    if (!match) return null;
+
+    const contentType = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    const etag = `"course-logo-${course.id}-${course.updatedAt.getTime()}"`;
+    return { buffer, contentType, etag };
+  }
+
+  /**
+   * Keep any linked/matching Club record in sync with Super Admin Golf Course updates
+   * (logo / coverImage, address, city, state, country, website) and auto-bind Course.clubId
+   * so future course renames never break the Club ↔ Course relationship.
    */
   private async syncCourseToMatchingClubs(course: {
+    id: string;
+    clubId?: string | null;
     name: string;
     coverImage?: string | null;
     address?: string | null;
@@ -98,20 +159,32 @@ export class CoursesService {
     website?: string | null;
   }) {
     try {
-      const clubs = await this.prisma.club.findMany({
-        where: { deletedAt: null },
-        select: { id: true, name: true },
-      });
-      const exactLower = course.name.trim().toLowerCase();
-      const normalized = normalizeCourseClubKey(course.name);
-      const matchedIds = clubs
-        .filter((club) => {
-          const cLower = club.name.trim().toLowerCase();
-          if (cLower === exactLower) return true;
-          const cNorm = normalizeCourseClubKey(club.name);
-          return Boolean(normalized && cNorm && cNorm === normalized);
-        })
-        .map((club) => club.id);
+      let matchedIds: string[] = [];
+      if (course.clubId) {
+        matchedIds = [course.clubId];
+      } else {
+        const clubs = await this.prisma.club.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+        });
+        const exactLower = course.name.trim().toLowerCase();
+        const normalized = normalizeCourseClubKey(course.name);
+        matchedIds = clubs
+          .filter((club) => {
+            const cLower = club.name.trim().toLowerCase();
+            if (cLower === exactLower) return true;
+            const cNorm = normalizeCourseClubKey(club.name);
+            return Boolean(normalized && cNorm && cNorm === normalized);
+          })
+          .map((club) => club.id);
+
+        if (matchedIds.length > 0) {
+          await this.prisma.course.update({
+            where: { id: course.id },
+            data: { clubId: matchedIds[0] },
+          });
+        }
+      }
 
       if (matchedIds.length === 0) return;
 
@@ -397,6 +470,10 @@ export class CoursesService {
 
     await this.syncCourseToMatchingClubs(course);
     bumpCoursesDataVersion();
+    this.leaderboardGateway?.broadcastCoursesUpdate({
+      action: 'create',
+      courseId: course.id,
+    });
 
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
@@ -574,6 +651,10 @@ export class CoursesService {
 
     await this.syncCourseToMatchingClubs(course);
     bumpCoursesDataVersion();
+    this.leaderboardGateway?.broadcastCoursesUpdate({
+      action: 'update',
+      courseId: course.id,
+    });
 
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
@@ -612,6 +693,10 @@ export class CoursesService {
     });
 
     bumpCoursesDataVersion();
+    this.leaderboardGateway?.broadcastCoursesUpdate({
+      action: 'delete',
+      courseId: id,
+    });
 
     return { id, deleted: true };
   }

@@ -138,6 +138,9 @@ export const playGolfApi = {
   listMyCasualRounds: (token?: string | null) =>
     playGolfFetch<any[]>(`/play-golf/rounds/my`, {}, token),
 
+  getCasualRound: (roundId: string, token?: string | null) =>
+    playGolfFetch<CasualRoundDetail>(`/play-golf/rounds/${roundId}`, {}, token),
+
   startCasualRound: (
     payload: { courseId: string; holesMode: PlayGolfHolesMode },
     token?: string | null,
@@ -168,6 +171,13 @@ export const playGolfApi = {
   completeCasualRound: (roundId: string, token?: string | null) =>
     playGolfFetch<CasualRoundDetail>(
       `/play-golf/rounds/${roundId}/complete`,
+      { method: "PATCH" },
+      token,
+    ),
+
+  abandonCasualRound: (roundId: string, token?: string | null) =>
+    playGolfFetch<{ id: string; status: string }>(
+      `/play-golf/rounds/${roundId}/abandon`,
       { method: "PATCH" },
       token,
     ),

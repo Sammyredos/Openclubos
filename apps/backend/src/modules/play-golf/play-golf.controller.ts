@@ -69,6 +69,12 @@ export class PlayGolfController {
     return this.playGolfService.completeCasualRound(req.user.id, id);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Patch('rounds/:id/abandon')
+  abandonCasualRound(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.abandonCasualRound(req.user.id, id);
+  }
+
   // ── Mini Tournaments (Max 10 Players, Join Code) ──
 
   @UseGuards(JwtAuthGuard)
