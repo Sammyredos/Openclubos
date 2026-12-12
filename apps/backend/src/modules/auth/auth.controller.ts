@@ -41,10 +41,13 @@ export class AuthController {
       .toLowerCase();
     const isHttps = Boolean(req?.secure) || forwardedProto === 'https';
     const isSecureCookie = process.env.NODE_ENV === 'production' && isHttps;
+    const explicitCrossSite =
+      String(process.env.COOKIE_SAME_SITE || '').toLowerCase() === 'none' &&
+      isSecureCookie;
     return {
       httpOnly: true,
       secure: isSecureCookie,
-      sameSite: (isSecureCookie ? 'none' : 'lax') as 'none' | 'lax',
+      sameSite: (explicitCrossSite ? 'none' : 'lax') as 'none' | 'lax',
       path: '/',
     };
   }

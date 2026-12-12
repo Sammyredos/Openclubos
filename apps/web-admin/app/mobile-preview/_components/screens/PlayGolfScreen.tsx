@@ -41,6 +41,8 @@ import {
   removeCachedMiniTournament,
   upsertCachedCasualRound,
   removeCachedCasualRound,
+  queuePlayGolfOfflineScore,
+  flushPlayGolfOfflineScores,
   type CasualRoundDetail,
   type HoleScoreEntry,
   type MiniTournamentDetail,
@@ -988,8 +990,44 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     return { strokes: currentHole.par || 4, putts: 2, fairway: null, gir: null };
   };
 
+  // Auto-sync any queued offline Play Golf hole scores the moment network returns
+  useEffect(() => {
+    const syncOffline = async () => {
+      const synced = await flushPlayGolfOfflineScores(token);
+      if (synced > 0) {
+        showToast?.(
+          `Synced ${synced} offline hole ${synced === 1 ? "score" : "scores"}!`,
+          "success",
+          "SCORES SYNCED",
+        );
+      }
+    };
+    if (typeof window !== "undefined") {
+      if (navigator.onLine) {
+        void syncOffline();
+      }
+      window.addEventListener("online", syncOffline);
+      return () => window.removeEventListener("online", syncOffline);
+    }
+  }, [token, showToast]);
+
   const persistHoleEntry = async (holeNumber: number, nextEntry: HoleScoreEntry) => {
     setHoleScoresMap((prev) => ({ ...prev, [String(holeNumber)]: nextEntry }));
+    const sessionId =
+      scorecardMode === "mini" ? activeMini?.id : activeCasualRound?.id;
+    if (!sessionId) return;
+
+    // If currently offline, queue locally immediately and skip failing network call
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      queuePlayGolfOfflineScore({
+        mode: scorecardMode,
+        sessionId,
+        holeNumber,
+        entry: nextEntry,
+      });
+      return;
+    }
+
     setSavingHole(true);
     try {
       if (scorecardMode === "mini" && activeMini) {
@@ -1012,7 +1050,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setActiveCasualRound(updated);
       }
     } catch {
-      // keep optimistic local state
+      // Queue offline on network error so score is never lost and auto-syncs on reconnect
+      queuePlayGolfOfflineScore({
+        mode: scorecardMode,
+        sessionId,
+        holeNumber,
+        entry: nextEntry,
+      });
     } finally {
       setSavingHole(false);
     }

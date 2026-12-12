@@ -112,7 +112,11 @@ import {
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
-import { playGolfApi, type FriendPlayingNowItem } from "@/lib/api/play-golf";
+import {
+  playGolfApi,
+  getCachedPlayGolfSessions,
+  type FriendPlayingNowItem,
+} from "@/lib/api/play-golf";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
 import { Country, State, City } from "country-state-city";
@@ -9554,13 +9558,74 @@ export default function MobilePreviewPage() {
           targetScreen === "error-state" ||
           targetScreen === "session-expired" ||
           targetScreen === "maintenance" ||
-          targetScreen === "update-required") && (
-          <SystemStateScreen
-            variant={targetScreen}
-            switchScreen={switchScreen}
-            showToast={showToast}
-          />
-        )}
+          targetScreen === "update-required") && (() => {
+          if (targetScreen !== "offline") {
+            return (
+              <SystemStateScreen
+                variant={targetScreen}
+                switchScreen={switchScreen}
+                showToast={showToast}
+                onRetry={() => goBack("hub")}
+              />
+            );
+          }
+
+          // Smart context-aware offline recovery:
+          // Never drop the player onto Hole 1 of an unrelated official tournament!
+          const prevScreen = screenHistoryRef.current[screenHistoryRef.current.length - 1];
+          const cachedPg = getCachedPlayGolfSessions();
+          const ongoingPgMini = cachedPg?.minis.find(
+            (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
+          );
+          const ongoingPgCasual = cachedPg?.rounds.find(
+            (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+          );
+          const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+          const hasLiveOfficial = (Array.isArray(liveTournaments) ? liveTournaments : []).some(
+            (t: any) =>
+              t?.id &&
+              regSet.has(t.id) &&
+              (t.status === "LIVE" ||
+                String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
+                String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
+          );
+
+          const hasOngoingPlayGolf = prevScreen === "play-golf" || Boolean(ongoingPgMini || ongoingPgCasual);
+          const canContinueScoring = hasOngoingPlayGolf || prevScreen === "scoring" || hasLiveOfficial;
+
+          const handleContinueOfflineScoring = () => {
+            if (prevScreen === "play-golf") {
+              goBack("play-golf");
+              return;
+            }
+            if (ongoingPgMini?.id) {
+              setPendingPlayGolfTarget({ kind: "mini", id: ongoingPgMini.id, preferLobby: false });
+              switchScreen("play-golf");
+              return;
+            }
+            if (ongoingPgCasual?.id) {
+              setPendingPlayGolfTarget({ kind: "casual", id: ongoingPgCasual.id });
+              switchScreen("play-golf");
+              return;
+            }
+            if (prevScreen === "scoring" || hasLiveOfficial) {
+              switchScreen("scoring");
+              return;
+            }
+            goBack("hub");
+          };
+
+          return (
+            <SystemStateScreen
+              variant="offline"
+              switchScreen={switchScreen}
+              showToast={showToast}
+              onRetry={() => goBack("hub")}
+              secondaryLabelOverride={canContinueScoring ? "Continue offline scoring" : "Go back"}
+              onSecondary={canContinueScoring ? handleContinueOfflineScoring : () => goBack("hub")}
+            />
+          );
+        })()}
         {isNetworkOffline && targetScreen !== "offline" && (
           <button
             type="button"

@@ -495,3 +495,94 @@ export const playGolfApi = {
   listFriendsPlayingNow: (token?: string | null) =>
     playGolfFetch<FriendPlayingNowItem[]>("/play-golf/friends-playing", {}, token),
 };
+
+// ── Play Golf Offline Hole Score Queue (localStorage-backed auto-sync) ──
+const OFFLINE_QUEUE_KEY = "openclub_play_golf_offline_scores_v1";
+
+export interface QueuedPlayGolfScore {
+  mode: "casual" | "mini";
+  sessionId: string;
+  holeNumber: number;
+  entry: HoleScoreEntry;
+  queuedAt: number;
+}
+
+function readOfflineQueue(): QueuedPlayGolfScore[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(OFFLINE_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOfflineQueue(items: QueuedPlayGolfScore[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (items.length === 0) {
+      window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
+    } else {
+      window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function queuePlayGolfOfflineScore(item: Omit<QueuedPlayGolfScore, "queuedAt">): number {
+  const existing = readOfflineQueue();
+  const filtered = existing.filter(
+    (q) =>
+      !(
+        q.mode === item.mode &&
+        q.sessionId === item.sessionId &&
+        q.holeNumber === item.holeNumber
+      ),
+  );
+  filtered.push({ ...item, queuedAt: Date.now() });
+  writeOfflineQueue(filtered);
+  return filtered.length;
+}
+
+export function getPendingPlayGolfOfflineCount(): number {
+  return readOfflineQueue().length;
+}
+
+export async function flushPlayGolfOfflineScores(token?: string | null): Promise<number> {
+  const queue = readOfflineQueue();
+  if (queue.length === 0) return 0;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return 0;
+
+  const remaining: QueuedPlayGolfScore[] = [];
+  let synced = 0;
+
+  for (const item of queue) {
+    try {
+      if (item.mode === "mini") {
+        const updated = await playGolfApi.updateMiniTournamentScore(
+          item.sessionId,
+          { holeNumber: item.holeNumber, ...item.entry },
+          token,
+        );
+        setCachedMiniDetail(updated);
+        upsertCachedMiniTournament(updated);
+      } else {
+        const updated = await playGolfApi.updateCasualRoundScore(
+          item.sessionId,
+          { holeNumber: item.holeNumber, ...item.entry },
+          token,
+        );
+        setCachedCasualDetail(updated);
+        upsertCachedCasualRound(updated);
+      }
+      synced += 1;
+    } catch {
+      remaining.push(item);
+    }
+  }
+
+  writeOfflineQueue(remaining);
+  return synced;
+}

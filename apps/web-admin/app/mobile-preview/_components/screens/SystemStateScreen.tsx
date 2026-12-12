@@ -33,6 +33,9 @@ export interface SystemStateScreenProps {
   switchScreen: (screen: ScreenId) => void;
   showToast: (msg: string, type?: "success" | "error" | "info" | "warning", title?: string) => void;
   onRetry?: () => void;
+  onSecondary?: () => void;
+  secondaryLabelOverride?: string | null;
+  hideSecondary?: boolean;
 }
 
 const STATE_CONFIG: Record<
@@ -128,10 +131,15 @@ export function SystemStateScreen({
   switchScreen,
   showToast,
   onRetry,
+  onSecondary,
+  secondaryLabelOverride,
+  hideSecondary,
 }: SystemStateScreenProps) {
   const cfg = STATE_CONFIG[variant];
   const HeroIcon = cfg.HeroIcon;
   const BadgeIcon = cfg.BadgeIcon;
+  const effectiveSecondaryLabel =
+    secondaryLabelOverride !== undefined ? secondaryLabelOverride : cfg.secondaryLabel;
 
   const handlePrimary = () => {
     if (variant === "offline") {
@@ -209,13 +217,16 @@ export function SystemStateScreen({
             ) : null}
           </button>
 
-          {cfg.secondaryLabel && cfg.secondaryScreen && (
+          {!hideSecondary && effectiveSecondaryLabel && (onSecondary || cfg.secondaryScreen) && (
             <button
               type="button"
-              onClick={() => switchScreen(cfg.secondaryScreen!)}
+              onClick={() => {
+                if (onSecondary) onSecondary();
+                else if (cfg.secondaryScreen) switchScreen(cfg.secondaryScreen);
+              }}
               className="w-full h-12 rounded-full bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/15 text-[14px] font-semibold text-[#0f3d2e] flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              <span>{cfg.secondaryLabel}</span>
+              <span>{effectiveSecondaryLabel}</span>
             </button>
           )}
         </div>
