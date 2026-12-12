@@ -13,6 +13,7 @@ export interface UpsertSpotlightAdDto {
   headline?: string;
   subtitle?: string;
   ctaLabel?: string;
+  theme?: string;
   imageUrl?: string | null;
   tournamentId?: string | null;
   targetUrl?: string | null;
@@ -30,6 +31,19 @@ const MAX_LENGTHS = {
   subtitle: 26,
   ctaLabel: 14,
 };
+
+const ALLOWED_THEMES = new Set([
+  'WARM_PAPER',
+  'CLUBHOUSE_FOREST',
+  'REGAL_NAVY',
+  'HERITAGE_GOLD',
+  'INVITATIONAL_BURGUNDY',
+]);
+
+function normalizeTheme(raw?: string | null): string {
+  const key = String(raw || '').trim().toUpperCase();
+  return ALLOWED_THEMES.has(key) ? key : 'WARM_PAPER';
+}
 
 function clip(val: string | undefined | null, max: number, fallback = ''): string {
   const cleaned = String(val ?? '').trim();
@@ -69,6 +83,7 @@ export class SpotlightAdsService {
       headline: ad.headline,
       subtitle: ad.subtitle,
       ctaLabel: ad.ctaLabel,
+      theme: normalizeTheme(ad.theme),
       imageUrl: ad.imageUrl || fallbackLogo || null,
       customImageUrl: ad.imageUrl || null,
       tournamentId: ad.tournamentId || null,
@@ -233,6 +248,7 @@ export class SpotlightAdsService {
         headline,
         subtitle,
         ctaLabel: clip(dto.ctaLabel, MAX_LENGTHS.ctaLabel, 'REGISTER NOW'),
+        theme: normalizeTheme(dto.theme),
         imageUrl: optimizedImage,
         tournamentId,
         targetUrl: dto.targetUrl ? String(dto.targetUrl).trim() : null,
@@ -267,6 +283,7 @@ export class SpotlightAdsService {
       data.subtitle = s;
     }
     if (dto.ctaLabel !== undefined) data.ctaLabel = clip(dto.ctaLabel, MAX_LENGTHS.ctaLabel, 'REGISTER NOW');
+    if (dto.theme !== undefined) data.theme = normalizeTheme(dto.theme);
     if (dto.imageUrl !== undefined) {
       data.imageUrl = dto.imageUrl
         ? ((await optimizeImageDataUri(dto.imageUrl, 'logo')) ?? null)

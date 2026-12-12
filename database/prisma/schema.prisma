@@ -1140,6 +1140,7 @@ model SpotlightAd {
   headline      String
   subtitle      String
   ctaLabel      String            @default("REGISTER NOW")
+  theme         String            @default("WARM_PAPER")
   imageUrl      String?
   tournamentId  String?
   targetUrl     String?

@@ -163,6 +163,7 @@ import {
 } from "@/lib/api/play-golf";
 import {
   getCachedActiveSpotlightAds,
+  getSpotlightTheme,
   listActiveSpotlightAds,
   recordSpotlightClick,
   recordSpotlightImpression,
@@ -800,25 +801,37 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
             {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD --- */}
             <div className="w-full px-4 pb-2.5">
-              {activeSpotlightAd ? (
+              {activeSpotlightAd ? (() => {
+                const adTheme = getSpotlightTheme(activeSpotlightAd.theme);
+                return (
                 <div className="space-y-2">
-                  <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
+                  <div
+                    className={`w-full rounded-[24px] border shadow-[0_6px_20px_rgba(15,61,46,0.08)] p-5 flex items-center justify-between gap-4 select-none transition-colors ${adTheme.cardBg} ${adTheme.cardBorder}`}
+                  >
                     {/* Left Column — Exact 4-text-slot layout */}
                     <div className="flex flex-col min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase truncate">
+                        <span
+                          className={`text-[11px] font-bold tracking-[0.14em] uppercase truncate ${adTheme.eyebrowText}`}
+                        >
                           {activeSpotlightAd.eyebrow}
                         </span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white shrink-0">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider shrink-0 ${adTheme.pillBg} ${adTheme.pillText}`}
+                        >
                           {activeSpotlightAd.badgeText}
                         </span>
                       </div>
 
-                      <h3 className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight break-words">
+                      <h3
+                        className={`font-serif text-[21px] font-bold tracking-tight leading-tight break-words ${adTheme.headlineText}`}
+                      >
                         {activeSpotlightAd.headline}
                       </h3>
 
-                      <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5 truncate">
+                      <p
+                        className={`text-[13.5px] font-semibold tracking-tight mt-1 mb-3.5 truncate ${adTheme.subtitleText}`}
+                      >
                         {activeSpotlightAd.subtitle}
                       </p>
 
@@ -826,7 +839,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         <button
                           type="button"
                           onClick={() => handleOpenSpotlightAd(activeSpotlightAd)}
-                          className="h-10 px-5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-95 text-white font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center"
+                          className={`h-10 px-5 rounded-xl active:scale-95 font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center ${adTheme.buttonBg} ${adTheme.buttonHover} ${adTheme.buttonText}`}
                         >
                           {activeSpotlightAd.ctaLabel}
                         </button>
@@ -834,13 +847,19 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     </div>
 
                     {/* Right Column: Tournament / Sponsor Logo or Mint Preview Tile */}
-                    <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden">
+                    <div
+                      className={`w-[100px] h-[104px] rounded-[18px] border p-2.5 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden ${adTheme.tileBg} ${adTheme.tileBorder}`}
+                    >
                       {activeSpotlightAd.imageUrl ? (
-                        <img
-                          src={activeSpotlightAd.imageUrl}
-                          alt={activeSpotlightAd.headline}
-                          className="w-full h-full object-contain rounded-xl"
-                        />
+                        <div
+                          className={`w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden ${adTheme.logoFrameBg}`}
+                        >
+                          <img
+                            src={activeSpotlightAd.imageUrl}
+                            alt={activeSpotlightAd.headline}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
                       ) : (
                         <div className="w-full flex flex-col justify-start gap-2.5">
                           <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
@@ -867,7 +886,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     </div>
                   )}
                 </div>
-              ) : (
+                );
+              })() : (
                 <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
                   {/* Left Column */}
                   <div className="flex flex-col min-w-0 flex-1">

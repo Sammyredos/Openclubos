@@ -4,6 +4,150 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export type SpotlightAdStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "ENDED";
 
+export type SpotlightAdTheme =
+  | "WARM_PAPER"
+  | "CLUBHOUSE_FOREST"
+  | "REGAL_NAVY"
+  | "HERITAGE_GOLD"
+  | "INVITATIONAL_BURGUNDY";
+
+export interface SpotlightAdThemeSpec {
+  id: SpotlightAdTheme;
+  label: string;
+  tierHint: string;
+  swatchBg: string;
+  swatchAccent: string;
+  cardBg: string;
+  cardBorder: string;
+  eyebrowText: string;
+  pillBg: string;
+  pillText: string;
+  headlineText: string;
+  subtitleText: string;
+  buttonBg: string;
+  buttonHover: string;
+  buttonText: string;
+  tileBg: string;
+  tileBorder: string;
+  logoFrameBg: string;
+}
+
+export const SPOTLIGHT_AD_THEMES: Record<SpotlightAdTheme, SpotlightAdThemeSpec> = {
+  WARM_PAPER: {
+    id: "WARM_PAPER",
+    label: "Warm Paper",
+    tierHint: "Standard",
+    swatchBg: "#fffdf7",
+    swatchAccent: "#0f3d2e",
+    cardBg: "bg-[#fffdf7]",
+    cardBorder: "border-[#0f3d2e]/10",
+    eyebrowText: "text-[#0f3d2e]",
+    pillBg: "bg-[#0f3d2e]",
+    pillText: "text-white",
+    headlineText: "text-[#0f3d2e]",
+    subtitleText: "text-[#F97316]",
+    buttonBg: "bg-[#0f3d2e]",
+    buttonHover: "hover:bg-[#1f6b4f]",
+    buttonText: "text-white",
+    tileBg: "bg-[#E8F5ED]",
+    tileBorder: "border-[#C6F0DB]",
+    logoFrameBg: "bg-white",
+  },
+  CLUBHOUSE_FOREST: {
+    id: "CLUBHOUSE_FOREST",
+    label: "Clubhouse Forest",
+    tierHint: "Pro Tour",
+    swatchBg: "#0f3d2e",
+    swatchAccent: "#c9f26b",
+    cardBg: "bg-[#0f3d2e]",
+    cardBorder: "border-[#1f6b4f]/50",
+    eyebrowText: "text-white/80",
+    pillBg: "bg-[#c9f26b]",
+    pillText: "text-[#0f3d2e]",
+    headlineText: "text-[#fffdf7]",
+    subtitleText: "text-[#c9f26b]",
+    buttonBg: "bg-[#c9f26b]",
+    buttonHover: "hover:brightness-95",
+    buttonText: "text-[#0f3d2e]",
+    tileBg: "bg-white/10",
+    tileBorder: "border-white/15",
+    logoFrameBg: "bg-white",
+  },
+  REGAL_NAVY: {
+    id: "REGAL_NAVY",
+    label: "Regal Championship",
+    tierHint: "Major",
+    swatchBg: "#132247",
+    swatchAccent: "#E5C158",
+    cardBg: "bg-[#132247]",
+    cardBorder: "border-[#23396D]",
+    eyebrowText: "text-white/80",
+    pillBg: "bg-[#E5C158]",
+    pillText: "text-[#132247]",
+    headlineText: "text-[#F9F6F0]",
+    subtitleText: "text-[#E5C158]",
+    buttonBg: "bg-[#E5C158]",
+    buttonHover: "hover:bg-[#ECCE74]",
+    buttonText: "text-[#132247]",
+    tileBg: "bg-white/10",
+    tileBorder: "border-white/15",
+    logoFrameBg: "bg-white",
+  },
+  HERITAGE_GOLD: {
+    id: "HERITAGE_GOLD",
+    label: "Heritage Gold",
+    tierHint: "Sponsor",
+    swatchBg: "#FBF6E8",
+    swatchAccent: "#B45309",
+    cardBg: "bg-[#FBF6E8]",
+    cardBorder: "border-[#E5C158]/45",
+    eyebrowText: "text-[#132247]",
+    pillBg: "bg-[#132247]",
+    pillText: "text-[#E5C158]",
+    headlineText: "text-[#132247]",
+    subtitleText: "text-[#B45309]",
+    buttonBg: "bg-[#132247]",
+    buttonHover: "hover:bg-[#1E3365]",
+    buttonText: "text-[#E5C158]",
+    tileBg: "bg-[#F3E7C4]/80",
+    tileBorder: "border-[#E5C158]/50",
+    logoFrameBg: "bg-white",
+  },
+  INVITATIONAL_BURGUNDY: {
+    id: "INVITATIONAL_BURGUNDY",
+    label: "Invitational Wine",
+    tierHint: "VIP",
+    swatchBg: "#3B1320",
+    swatchAccent: "#E5C158",
+    cardBg: "bg-[#3B1320]",
+    cardBorder: "border-[#5D2235]",
+    eyebrowText: "text-white/80",
+    pillBg: "bg-[#E5C158]",
+    pillText: "text-[#3B1320]",
+    headlineText: "text-[#FFFDF7]",
+    subtitleText: "text-[#E5C158]",
+    buttonBg: "bg-[#E5C158]",
+    buttonHover: "hover:bg-[#ECCE74]",
+    buttonText: "text-[#3B1320]",
+    tileBg: "bg-white/10",
+    tileBorder: "border-white/15",
+    logoFrameBg: "bg-white",
+  },
+};
+
+export const SPOTLIGHT_AD_THEME_LIST: SpotlightAdThemeSpec[] = [
+  SPOTLIGHT_AD_THEMES.WARM_PAPER,
+  SPOTLIGHT_AD_THEMES.CLUBHOUSE_FOREST,
+  SPOTLIGHT_AD_THEMES.REGAL_NAVY,
+  SPOTLIGHT_AD_THEMES.HERITAGE_GOLD,
+  SPOTLIGHT_AD_THEMES.INVITATIONAL_BURGUNDY,
+];
+
+export function getSpotlightTheme(raw?: string | null): SpotlightAdThemeSpec {
+  const key = String(raw || "WARM_PAPER").toUpperCase() as SpotlightAdTheme;
+  return SPOTLIGHT_AD_THEMES[key] || SPOTLIGHT_AD_THEMES.WARM_PAPER;
+}
+
 export interface SpotlightAdItem {
   id: string;
   eyebrow: string;
@@ -11,6 +155,7 @@ export interface SpotlightAdItem {
   headline: string;
   subtitle: string;
   ctaLabel: string;
+  theme?: SpotlightAdTheme;
   imageUrl?: string | null;
   customImageUrl?: string | null;
   tournamentId?: string | null;
@@ -49,6 +194,7 @@ export interface UpsertSpotlightAdPayload {
   headline: string;
   subtitle: string;
   ctaLabel?: string;
+  theme?: SpotlightAdTheme;
   imageUrl?: string | null;
   tournamentId?: string | null;
   targetUrl?: string | null;

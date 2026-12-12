@@ -17,7 +17,10 @@ import {
   createSpotlightAd,
   listAdminSpotlightAds,
   updateSpotlightAd,
+  SPOTLIGHT_AD_THEME_LIST,
+  getSpotlightTheme,
   type SpotlightAdStatus,
+  type SpotlightAdTheme,
 } from "@/lib/api/spotlight-ads";
 import { getTournaments, type Tournament } from "@/lib/api/tournaments";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -84,6 +87,7 @@ export function SpotlightAdWizard({
   const [headline, setHeadline] = useState<string>("");
   const [subtitle, setSubtitle] = useState<string>("");
   const [ctaLabel, setCtaLabel] = useState<string>("REGISTER NOW");
+  const [theme, setTheme] = useState<SpotlightAdTheme>("WARM_PAPER");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [targetCountry, setTargetCountry] = useState<string>("");
   const [status, setStatus] = useState<SpotlightAdStatus>("ACTIVE");
@@ -122,6 +126,7 @@ export function SpotlightAdWizard({
         setHeadline(found.headline || "");
         setSubtitle(found.subtitle || "");
         setCtaLabel(found.ctaLabel || "REGISTER NOW");
+        setTheme(found.theme || "WARM_PAPER");
         setImageUrl(found.customImageUrl || null);
         setTargetCountry(found.targetCountry || "");
         setStatus(found.status);
@@ -251,6 +256,7 @@ export function SpotlightAdWizard({
         headline: headline.trim().slice(0, LIMITS.headline),
         subtitle: subtitle.trim().slice(0, LIMITS.subtitle),
         ctaLabel: ctaLabel.trim().slice(0, LIMITS.ctaLabel) || "REGISTER NOW",
+        theme,
         imageUrl,
         tournamentId: adType === "tournament" ? tournamentId : null,
         targetUrl: adType === "sponsor" ? targetUrl.trim() || null : null,
@@ -486,9 +492,54 @@ export function SpotlightAdWizard({
                   )}
 
                   {/* STEP 2: CARD COPY, LOGO & LIVE PREVIEW */}
-                  {step === 2 && (
+                  {step === 2 && (() => {
+                    const activeTheme = getSpotlightTheme(theme);
+                    return (
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                       <div className="xl:col-span-7 space-y-4">
+                        {/* Curated Card Theme Presets */}
+                        <div>
+                          <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                            CARD COLOR THEME
+                          </label>
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            {SPOTLIGHT_AD_THEME_LIST.map((preset) => {
+                              const selected = theme === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => setTheme(preset.id)}
+                                  className={cn(
+                                    "rounded-xl border p-2.5 text-left transition-all cursor-pointer flex flex-col gap-1.5",
+                                    selected
+                                      ? "border-[#009A60] bg-[#E8F5ED] ring-2 ring-[#009A60]/20"
+                                      : "border-[#E1EFE5] bg-white hover:bg-[#FAFCFB]",
+                                  )}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span
+                                      className="w-6 h-6 rounded-lg border border-black/10 flex items-center justify-center shrink-0"
+                                      style={{ backgroundColor: preset.swatchBg }}
+                                    >
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full"
+                                        style={{ backgroundColor: preset.swatchAccent }}
+                                      />
+                                    </span>
+                                    <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                                      {preset.tierHint}
+                                    </span>
+                                  </div>
+                                  <span className="text-[11.5px] font-semibold text-[#0F172A] leading-tight truncate">
+                                    {preset.label}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-2 gap-3.5">
                           <div>
                             <div className="flex items-center justify-between mb-1.5">
@@ -636,38 +687,82 @@ export function SpotlightAdWizard({
                             </span>
                           </div>
                           <div className="rounded-[24px] bg-[#f5f1e6] p-3 border border-[#0f3d2e]/10">
-                            <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
+                            <div
+                              className={cn(
+                                "w-full rounded-[24px] border shadow-[0_6px_20px_rgba(15,61,46,0.08)] p-5 flex items-center justify-between gap-4 select-none transition-colors",
+                                activeTheme.cardBg,
+                                activeTheme.cardBorder,
+                              )}
+                            >
                               <div className="flex flex-col min-w-0 flex-1">
                                 <div className="flex items-center gap-2 mb-1.5">
-                                  <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase truncate">
+                                  <span
+                                    className={cn(
+                                      "text-[11px] font-bold tracking-[0.14em] uppercase truncate",
+                                      activeTheme.eyebrowText,
+                                    )}
+                                  >
                                     {eyebrow.trim() || "FEATURED TOUR"}
                                   </span>
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white shrink-0">
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider shrink-0",
+                                      activeTheme.pillBg,
+                                      activeTheme.pillText,
+                                    )}
+                                  >
                                     {badgeText.trim() || "AD"}
                                   </span>
                                 </div>
                                 <h3
-                                  className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight break-words"
+                                  className={cn(
+                                    "font-serif text-[21px] font-bold tracking-tight leading-tight break-words",
+                                    activeTheme.headlineText,
+                                  )}
                                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                                 >
                                   {headline.trim() || "Lagos Open 2027"}
                                 </h3>
-                                <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5 truncate">
+                                <p
+                                  className={cn(
+                                    "text-[13.5px] font-semibold tracking-tight mt-1 mb-3.5 truncate",
+                                    activeTheme.subtitleText,
+                                  )}
+                                >
                                   {subtitle.trim() || "₦50M Purse · Dec 20"}
                                 </p>
                                 <div>
-                                  <span className="h-10 px-5 rounded-xl bg-[#0f3d2e] text-white font-bold text-[11px] tracking-[0.1em] uppercase inline-flex items-center justify-center">
+                                  <span
+                                    className={cn(
+                                      "h-10 px-5 rounded-xl font-bold text-[11px] tracking-[0.1em] uppercase inline-flex items-center justify-center",
+                                      activeTheme.buttonBg,
+                                      activeTheme.buttonText,
+                                    )}
+                                  >
                                     {ctaLabel.trim() || "REGISTER NOW"}
                                   </span>
                                 </div>
                               </div>
-                              <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden">
+                              <div
+                                className={cn(
+                                  "w-[100px] h-[104px] rounded-[18px] border p-2.5 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden",
+                                  activeTheme.tileBg,
+                                  activeTheme.tileBorder,
+                                )}
+                              >
                                 {previewLogoUrl ? (
-                                  <img
-                                    src={previewLogoUrl}
-                                    alt="Preview Logo"
-                                    className="w-full h-full object-contain rounded-xl"
-                                  />
+                                  <div
+                                    className={cn(
+                                      "w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden",
+                                      activeTheme.logoFrameBg,
+                                    )}
+                                  >
+                                    <img
+                                      src={previewLogoUrl}
+                                      alt="Preview Logo"
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
                                 ) : (
                                   <div className="w-full flex flex-col justify-start gap-2.5">
                                     <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
@@ -681,7 +776,8 @@ export function SpotlightAdWizard({
                         </div>
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* STEP 3: SCHEDULE, TARGETING & PUBLISH */}
                   {step === 3 && (
