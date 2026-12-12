@@ -89,30 +89,6 @@ function getScoreBadge(strokes: number, par: number): { label: string; cls: stri
 
 let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
 
-const MINI_TEE_TIME_SLOTS: { value: string; label: string }[] = [
-  { value: "06:30", label: "6:30 AM" },
-  { value: "07:00", label: "7:00 AM" },
-  { value: "07:30", label: "7:30 AM" },
-  { value: "08:00", label: "8:00 AM" },
-  { value: "08:30", label: "8:30 AM" },
-  { value: "09:00", label: "9:00 AM" },
-  { value: "09:30", label: "9:30 AM" },
-  { value: "10:00", label: "10:00 AM" },
-  { value: "10:30", label: "10:30 AM" },
-  { value: "11:00", label: "11:00 AM" },
-  { value: "11:30", label: "11:30 AM" },
-  { value: "12:00", label: "12:00 PM" },
-  { value: "12:30", label: "12:30 PM" },
-  { value: "13:00", label: "1:00 PM" },
-  { value: "13:30", label: "1:30 PM" },
-  { value: "14:00", label: "2:00 PM" },
-  { value: "14:30", label: "2:30 PM" },
-  { value: "15:00", label: "3:00 PM" },
-  { value: "15:30", label: "3:30 PM" },
-  { value: "16:00", label: "4:00 PM" },
-  { value: "16:30", label: "4:30 PM" },
-];
-
 function formatJoinCodeInput(raw: string): string {
   const cleaned = String(raw || "")
     .toUpperCase()
@@ -128,17 +104,12 @@ function formatScheduledLabel(iso?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  const datePart = d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    year: "numeric",
   });
-  const timePart = d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-  return `${datePart} · ${timePart}`;
 }
 
 async function copyTextReliably(text: string): Promise<boolean> {
@@ -570,13 +541,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
     let scheduledAtIso: string | null = null;
     if (miniScheduleMode === "later") {
-      if (!miniScheduleDate || !miniScheduleTime) {
-        showToast?.("Choose both date and tee time", "error", "SCHEDULE INCOMPLETE");
+      if (!miniScheduleDate) {
+        showToast?.("Choose a tournament date on the calendar", "error", "DATE REQUIRED");
         return;
       }
-      const parsed = new Date(`${miniScheduleDate}T${miniScheduleTime}:00`);
+      const parsed = new Date(`${miniScheduleDate}T08:00:00`);
       if (isNaN(parsed.getTime())) {
-        showToast?.("Choose a valid date and time", "error", "INVALID DATE");
+        showToast?.("Choose a valid date", "error", "INVALID DATE");
         return;
       }
       scheduledAtIso = parsed.toISOString();
@@ -1807,8 +1778,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     const minPlayersAllowed =
       isEditing && activeMini ? Math.max(2, activeMini.participantsCount) : 2;
     const isScheduleValid =
-      miniScheduleMode === "now" ||
-      Boolean(miniScheduleDate.trim() && miniScheduleTime.trim());
+      miniScheduleMode === "now" || Boolean(miniScheduleDate.trim());
     const isMiniFormValid =
       miniName.trim().length >= 2 &&
       Boolean(miniCourse?.id) &&
@@ -2091,11 +2061,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
                 for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
-                const isSelectedToday = miniScheduleDate === todayKey;
-                const nowMinutes = today.getHours() * 60 + today.getMinutes();
-
                 return (
-                  <div className="mt-3 space-y-3">
+                  <div className="mt-3 space-y-2">
                     {/* Conventional Monthly Calendar */}
                     <div className="rounded-2xl bg-white border border-[#0f3d2e]/12 p-3.5">
                       <div className="flex items-center justify-between mb-3">
@@ -2147,16 +2114,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                               key={cellKey}
                               type="button"
                               disabled={isPast}
-                              onClick={() => {
-                                setMiniScheduleDate(cellKey);
-                                // Clear selected time if switching to Today and time has already passed
-                                if (cellKey === todayKey && miniScheduleTime) {
-                                  const [hh, mm] = miniScheduleTime.split(":").map(Number);
-                                  if (hh * 60 + mm <= nowMinutes + 15) {
-                                    setMiniScheduleTime("");
-                                  }
-                                }
-                              }}
+                              onClick={() => setMiniScheduleDate(cellKey)}
                               className={`h-8 rounded-full text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
                                 isSelected
                                   ? "bg-[#0f3d2e] text-white shadow-xs ring-2 ring-[#c9f26b]"
@@ -2171,47 +2129,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         })}
                       </div>
                     </div>
-
-                    {/* Conventional Tee-Time Slot Pills (12-Hour AM/PM) */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
-                          SELECT TEE TIME
-                        </span>
-                        {miniScheduleDate && miniScheduleTime && (
-                          <span className="text-[11px] font-semibold text-[#0f3d2e]">
-                            {formatScheduledLabel(`${miniScheduleDate}T${miniScheduleTime}:00`)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {MINI_TEE_TIME_SLOTS.map((slot) => {
-                          const [hh, mm] = slot.value.split(":").map(Number);
-                          const slotPast = isSelectedToday && hh * 60 + mm <= nowMinutes + 15;
-                          const active = miniScheduleTime === slot.value;
-                          return (
-                            <button
-                              key={slot.value}
-                              type="button"
-                              disabled={!miniScheduleDate || slotPast}
-                              onClick={() => setMiniScheduleTime(slot.value)}
-                              className={`h-9 rounded-xl text-[12px] font-semibold border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                                active
-                                  ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-2xs"
-                                  : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e] hover:border-[#0f3d2e]/35"
-                              }`}
-                            >
-                              {slot.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {!miniScheduleDate && (
-                        <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
-                          Pick a date on the calendar above to unlock tee times.
-                        </p>
-                      )}
-                    </div>
+                    {miniScheduleDate ? (
+                      <p className="text-[11.5px] font-semibold text-[#1f6b4f] px-1">
+                        Scheduled for {formatScheduledLabel(`${miniScheduleDate}T08:00:00`)}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[#0f3d2e]/55 px-1">
+                        Select a date on the calendar above.
+                      </p>
+                    )}
                   </div>
                 );
               })()}

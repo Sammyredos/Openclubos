@@ -1010,15 +1010,12 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
                     const schedValid = schedDate && !isNaN(schedDate.getTime());
                     const schedText = schedValid
-                      ? `${schedDate.toLocaleDateString("en-US", {
+                      ? schedDate.toLocaleDateString("en-US", {
                           weekday: "short",
                           month: "short",
                           day: "numeric",
-                        })} · ${schedDate.toLocaleTimeString("en-US", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                        })}`
+                          year: "numeric",
+                        })
                       : isLive
                         ? "In Progress Now"
                         : "Open Lobby · Ready to Tee Off";
