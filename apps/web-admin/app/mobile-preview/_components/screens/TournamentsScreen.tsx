@@ -1078,9 +1078,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       }
                                       if (isUserReg) {
                                         return (
-                                          <span className="px-3 py-1.5 rounded-full text-[11px] font-medium tracking-wide bg-[#009A60] text-white border border-white/25 shadow-sm inline-flex items-center gap-1.5">
+                                          <span className="px-3 py-1.5 rounded-full text-[11px] font-medium uppercase tracking-wider bg-[#009A60] text-white border border-white/25 shadow-sm inline-flex items-center gap-1.5">
                                             <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-                                            <span>You&apos;re Registered</span>
+                                            <span>YOU&apos;RE REGISTERED</span>
                                           </span>
                                         );
                                       }

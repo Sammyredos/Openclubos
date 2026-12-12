@@ -666,19 +666,82 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                   )}
 
                   {/* TAB 3: PLAYERS CONTENT */}
-                  {tournamentDetailTab === "PLAYERS" && (
+                  {tournamentDetailTab === "PLAYERS" && (() => {
+                    const viewerReg = (activeTournament as any).viewerRegistration;
+                    const myReg = activeTournament.id ? myRegistrationsMap?.[activeTournament.id] : undefined;
+                    const isViewerRegistered =
+                      Boolean(viewerReg) ||
+                      Boolean(activeTournament.id && registeredTournamentIds?.includes(activeTournament.id)) ||
+                      Boolean(myReg);
+                    const myUserId = authenticatedPlayer?.id ? String(authenticatedPlayer.id) : null;
+                    const myEmail = authenticatedPlayer?.email ? String(authenticatedPlayer.email).toLowerCase() : null;
+                    const isSelfPlayer = (p: any) => {
+                      if (!authenticatedPlayer) return false;
+                      if (myUserId && (String(p.id || "") === myUserId || String(p.userId || "") === myUserId)) return true;
+                      if (myEmail && p.email && String(p.email).toLowerCase() === myEmail) return true;
+                      return false;
+                    };
+
+                    const basePlayers: any[] = Array.isArray(registeredPlayers) ? [...registeredPlayers] : [];
+                    let displayedRegisteredPlayers: any[] = basePlayers;
+
+                    if (authenticatedPlayer && isViewerRegistered) {
+                      const selfIdx = basePlayers.findIndex(isSelfPlayer);
+                      const selfStatus = String(viewerReg?.status || myReg?.status || "APPROVED").toUpperCase();
+                      if (selfIdx >= 0) {
+                        const [selfEntry] = basePlayers.splice(selfIdx, 1);
+                        displayedRegisteredPlayers = [
+                          { ...selfEntry, _isCurrentUser: true, _regStatus: selfStatus },
+                          ...basePlayers,
+                        ];
+                      } else {
+                        const selfName =
+                          authenticatedPlayer.name ||
+                          `${authenticatedPlayer.firstName || ""} ${authenticatedPlayer.lastName || ""}`.trim() ||
+                          "You";
+                        displayedRegisteredPlayers = [
+                          {
+                            id: authenticatedPlayer.id || "current-user",
+                            name: selfName,
+                            initials: getTwoInitials(selfName),
+                            email: authenticatedPlayer.email || "",
+                            avatar: authenticatedPlayer.avatar || authenticatedPlayer.profilePhoto,
+                            profilePhoto: authenticatedPlayer.profilePhoto || authenticatedPlayer.avatar,
+                            club: authenticatedPlayer.club || authenticatedPlayer.homeClub || "",
+                            country: authenticatedPlayer.country || undefined,
+                            handicap: authenticatedPlayer.handicap ?? 0,
+                            isPro: Boolean(
+                              authenticatedPlayer.isPro ||
+                                String(authenticatedPlayer.classification || "").toUpperCase() === "PROFESSIONAL"
+                            ),
+                            classification: authenticatedPlayer.classification,
+                            _isCurrentUser: true,
+                            _regStatus: selfStatus,
+                          },
+                          ...basePlayers,
+                        ];
+                      }
+                    }
+
+                    return (
                     <div>
                       <div className="mb-3.5">
                         <h3 className="text-[11px] font-bold tracking-[0.14em] text-[#64748B] uppercase">
-                          REGISTERED PLAYERS ({registeredPlayers ? registeredPlayers.length : 0})
+                          REGISTERED PLAYERS ({displayedRegisteredPlayers.length})
                         </h3>
                       </div>
                       <div className="space-y-2">
-                        {registeredPlayers && registeredPlayers.length > 0 ? (
-                          registeredPlayers.map((player: any, idx: any) => (
+                        {displayedRegisteredPlayers.length > 0 ? (
+                          displayedRegisteredPlayers.map((player: any, idx: any) => {
+                            const isSelf = Boolean(player._isCurrentUser) || isSelfPlayer(player);
+                            return (
                             <div
                               key={player.id || idx}
-                              className="w-full bg-white rounded-2xl border border-[#0f3d2e]/10 shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all hover:border-[#1f6b4f]/35"
+                              className={`w-full rounded-2xl border shadow-2xs p-3.5 flex items-center justify-between gap-3 transition-all ${
+                                isSelf
+                                  ? "bg-[#f5faf6] border-[#1f6b4f]/35"
+                                  : "bg-white border-[#0f3d2e]/10 hover:border-[#1f6b4f]/35"
+                              }`}
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <div className="relative shrink-0">
@@ -702,8 +765,13 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <h4 className="text-[14.5px] font-bold text-[#0f3d2e] leading-tight flex items-center gap-2 min-w-0">
-                                    <CountryFlag iso={resolvePlayerCountryIso(player)} className="w-[18px] h-[13px]" />
+                                    <CountryFlag iso={resolvePlayerCountryIso(player)} className="w-[18px] h-[13px] shrink-0" />
                                     <span className="truncate">{formatPlayerName(player.name, player)}</span>
+                                    {isSelf && (
+                                      <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider shrink-0">
+                                        YOU
+                                      </span>
+                                    )}
                                   </h4>
                                   <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
                                     {player.club && (
@@ -717,7 +785,8 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                                 </div>
                               </div>
                             </div>
-                          ))
+                          );
+                          })
                         ) : (
                           <div className="py-10 px-4 text-center">
                             <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center mx-auto mb-4 text-[#0f3d2e] shadow-xs">
@@ -729,7 +798,8 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                         )}
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* TAB 4: SPONSORS CONTENT */}
                   {tournamentDetailTab === "SPONSORS" && (
