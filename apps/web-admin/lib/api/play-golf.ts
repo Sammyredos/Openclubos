@@ -132,18 +132,135 @@ async function playGolfFetch<T>(
   return data as T;
 }
 
-// Shared stale-while-revalidate caches across PlayGolfScreen & MyRoundsScreen
-// so switching between screens renders immediately (0ms) with zero duplicate fetches.
-interface CachedPlayGolfSessions {
+// Shared stale-while-revalidate store across HubScreen, PlayGolfScreen & MyRoundsScreen
+// so switching screens or creating/cancelling events updates in 0ms with zero flash.
+export interface CachedPlayGolfSessions {
   rounds: any[];
   minis: any[];
   fetchedAt: number;
 }
 let cachedSessions: CachedPlayGolfSessions | null = null;
 let inflightSessionsPromise: Promise<{ rounds: any[]; minis: any[] }> | null = null;
+const sessionListeners = new Set<(snapshot: CachedPlayGolfSessions) => void>();
+const cachedMiniDetails = new Map<string, MiniTournamentDetail>();
+const cachedCasualDetails = new Map<string, CasualRoundDetail>();
+
+function notifySessionListeners() {
+  if (!cachedSessions) return;
+  const snapshot: CachedPlayGolfSessions = {
+    rounds: [...cachedSessions.rounds],
+    minis: [...cachedSessions.minis],
+    fetchedAt: cachedSessions.fetchedAt,
+  };
+  sessionListeners.forEach((fn) => {
+    try {
+      fn(snapshot);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+export function subscribePlayGolfSessions(
+  listener: (snapshot: CachedPlayGolfSessions) => void,
+): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
 
 export function getCachedPlayGolfSessions(): CachedPlayGolfSessions | null {
   return cachedSessions;
+}
+
+export function getCachedMiniDetail(id: string): MiniTournamentDetail | null {
+  return cachedMiniDetails.get(id) || null;
+}
+
+export function setCachedMiniDetail(mini: MiniTournamentDetail): void {
+  if (mini?.id) {
+    cachedMiniDetails.set(mini.id, mini);
+  }
+}
+
+export function getCachedCasualDetail(id: string): CasualRoundDetail | null {
+  return cachedCasualDetails.get(id) || null;
+}
+
+export function setCachedCasualDetail(round: CasualRoundDetail): void {
+  if (round?.id) {
+    cachedCasualDetails.set(round.id, round);
+  }
+}
+
+export function upsertCachedMiniTournament(mini: any): void {
+  if (!mini?.id) return;
+  if (mini.standings && mini.course?.holes) {
+    cachedMiniDetails.set(mini.id, mini as MiniTournamentDetail);
+  }
+  const summary = {
+    id: mini.id,
+    joinCode: mini.joinCode,
+    name: mini.name,
+    holesMode: mini.holesMode,
+    format: mini.format,
+    maxPlayers: mini.maxPlayers,
+    status: mini.status,
+    scheduledAt: mini.scheduledAt ?? null,
+    isHost: Boolean(mini.isHost),
+    myTotalStrokes: mini.myEntry?.gross ?? mini.myTotalStrokes ?? 0,
+    myHolesCompleted: mini.myEntry?.thru ?? mini.myHolesCompleted ?? 0,
+    participantsCount: mini.participantsCount ?? mini.standings?.length ?? 1,
+    course: mini.course,
+    completedAt: mini.completedAt ?? null,
+    createdAt: mini.createdAt || new Date().toISOString(),
+  };
+  const prev = cachedSessions || { rounds: [], minis: [], fetchedAt: Date.now() };
+  const idx = prev.minis.findIndex((m) => m.id === summary.id);
+  const nextMinis =
+    idx >= 0
+      ? prev.minis.map((m, i) => (i === idx ? { ...m, ...summary } : m))
+      : [summary, ...prev.minis];
+  cachedSessions = { rounds: prev.rounds, minis: nextMinis, fetchedAt: Date.now() };
+  notifySessionListeners();
+}
+
+export function removeCachedMiniTournament(id: string): void {
+  cachedMiniDetails.delete(id);
+  if (!cachedSessions) return;
+  cachedSessions = {
+    ...cachedSessions,
+    minis: cachedSessions.minis.filter((m) => m.id !== id),
+    fetchedAt: Date.now(),
+  };
+  notifySessionListeners();
+}
+
+export function upsertCachedCasualRound(round: any): void {
+  if (!round?.id) return;
+  if (round.course?.holes) {
+    cachedCasualDetails.set(round.id, round as CasualRoundDetail);
+  }
+  const prev = cachedSessions || { rounds: [], minis: [], fetchedAt: Date.now() };
+  const idx = prev.rounds.findIndex((r) => r.id === round.id);
+  const nextRounds =
+    idx >= 0
+      ? prev.rounds.map((r, i) => (i === idx ? { ...r, ...round } : r))
+      : [round, ...prev.rounds];
+  cachedSessions = { rounds: nextRounds, minis: prev.minis, fetchedAt: Date.now() };
+  notifySessionListeners();
+}
+
+export function removeCachedCasualRound(id: string): void {
+  cachedCasualDetails.delete(id);
+  if (!cachedSessions) return;
+  cachedSessions = {
+    ...cachedSessions,
+    rounds: cachedSessions.rounds.filter((r) => r.id !== id),
+    fetchedAt: Date.now(),
+  };
+  notifySessionListeners();
 }
 
 export function invalidatePlayGolfSessionsCache(): void {
@@ -173,6 +290,7 @@ export async function fetchMyPlayGolfSessionsShared(
       const rounds = Array.isArray(roundsRes) ? roundsRes : [];
       const minis = Array.isArray(minisRes) ? minisRes : [];
       cachedSessions = { rounds, minis, fetchedAt: Date.now() };
+      notifySessionListeners();
       return { rounds, minis };
     })
     .finally(() => {

@@ -32,7 +32,15 @@ import {
   playGolfApi,
   getCachedPlayGolfSessions,
   fetchMyPlayGolfSessionsShared,
-  invalidatePlayGolfSessionsCache,
+  subscribePlayGolfSessions,
+  getCachedMiniDetail,
+  setCachedMiniDetail,
+  getCachedCasualDetail,
+  setCachedCasualDetail,
+  upsertCachedMiniTournament,
+  removeCachedMiniTournament,
+  upsertCachedCasualRound,
+  removeCachedCasualRound,
   type CasualRoundDetail,
   type HoleScoreEntry,
   type MiniTournamentDetail,
@@ -46,6 +54,7 @@ import { subscribeAdminEvents } from "@/lib/utils";
 
 type PlayGolfView =
   | "mode-picker"
+  | "loading-session"
   | "select-course"
   | "round-setup"
   | "create-mini"
@@ -104,16 +113,45 @@ function formatJoinCodeInput(raw: string): string {
   return `OC-${body}`;
 }
 
+const MINI_TEE_TIME_SLOTS: { value: string; label: string }[] = [
+  { value: "06:30", label: "6:30 AM" },
+  { value: "07:00", label: "7:00 AM" },
+  { value: "07:30", label: "7:30 AM" },
+  { value: "08:00", label: "8:00 AM" },
+  { value: "08:30", label: "8:30 AM" },
+  { value: "09:00", label: "9:00 AM" },
+  { value: "09:30", label: "9:30 AM" },
+  { value: "10:00", label: "10:00 AM" },
+  { value: "10:30", label: "10:30 AM" },
+  { value: "11:00", label: "11:00 AM" },
+  { value: "11:30", label: "11:30 AM" },
+  { value: "12:00", label: "12:00 PM" },
+  { value: "12:30", label: "12:30 PM" },
+  { value: "13:00", label: "1:00 PM" },
+  { value: "13:30", label: "1:30 PM" },
+  { value: "14:00", label: "2:00 PM" },
+  { value: "14:30", label: "2:30 PM" },
+  { value: "15:00", label: "3:00 PM" },
+  { value: "15:30", label: "3:30 PM" },
+  { value: "16:00", label: "4:00 PM" },
+  { value: "16:30", label: "4:30 PM" },
+];
+
 function formatScheduledLabel(iso?: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-US", {
+  const datePart = d.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
-    year: "numeric",
   });
+  const timePart = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${datePart} · ${timePart}`;
 }
 
 const copyTextReliably = copyTextToClipboard;
@@ -134,8 +172,31 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   const token = typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
 
+  // Synchronous zero-flash initialization when deep-linking from My Rounds
+  const initialMiniDetail =
+    pendingPlayGolfTarget?.kind === "mini" && pendingPlayGolfTarget?.id
+      ? getCachedMiniDetail(pendingPlayGolfTarget.id)
+      : null;
+  const initialCasualDetail =
+    pendingPlayGolfTarget?.kind === "casual" && pendingPlayGolfTarget?.id
+      ? getCachedCasualDetail(pendingPlayGolfTarget.id)
+      : null;
+
   // Navigation state
-  const [view, setView] = useState<PlayGolfView>("mode-picker");
+  const [view, setView] = useState<PlayGolfView>(() => {
+    if (pendingPlayGolfTarget?.kind === "mini" && pendingPlayGolfTarget?.id) {
+      if (initialMiniDetail) {
+        return initialMiniDetail.status === "IN_PROGRESS" && !pendingPlayGolfTarget.preferLobby
+          ? "scorecard"
+          : "lobby";
+      }
+      return "loading-session";
+    }
+    if (pendingPlayGolfTarget?.kind === "casual" && pendingPlayGolfTarget?.id) {
+      return initialCasualDetail ? "scorecard" : "loading-session";
+    }
+    return "mode-picker";
+  });
   const [activeCardIdx, setActiveCardIdx] = useState<0 | 1>(0);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
@@ -149,7 +210,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [selectedCourse, setSelectedCourse] = useState<PlayGolfCourseItem | null>(null);
   const [holesMode, setHolesMode] = useState<PlayGolfHolesMode | null>(null);
   const [startingRound, setStartingRound] = useState(false);
-  const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(null);
+  const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(
+    () => initialCasualDetail,
+  );
 
   // Mini Tournament create, edit, join & active state
   const [miniName, setMiniName] = useState("");
@@ -159,17 +222,22 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [miniMaxPlayers, setMiniMaxPlayers] = useState<number>(8);
   const [miniScheduleMode, setMiniScheduleMode] = useState<"now" | "later">("now");
   const [miniScheduleDate, setMiniScheduleDate] = useState("");
-  const [miniScheduleTime, setMiniScheduleTime] = useState("");
+  const [miniScheduleTime, setMiniScheduleTime] = useState("08:00");
   const [miniCalMonth, setMiniCalMonth] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [editingMiniId, setEditingMiniId] = useState<string | null>(null);
   const [creatingMini, setCreatingMini] = useState(false);
-  const [activeMini, setActiveMini] = useState<MiniTournamentDetail | null>(null);
+  const [activeMini, setActiveMini] = useState<MiniTournamentDetail | null>(
+    () => initialMiniDetail,
+  );
   const [refreshingLobby, setRefreshingLobby] = useState(false);
   const [cancelTargetMini, setCancelTargetMini] = useState<any | null>(null);
   const [cancellingMini, setCancellingMini] = useState(false);
+  const [showStartMiniConfirm, setShowStartMiniConfirm] = useState(false);
+  const [showRemoveRegConfirm, setShowRemoveRegConfirm] = useState(false);
+  const [removingReg, setRemovingReg] = useState(false);
   const [blockedByActiveMini, setBlockedByActiveMini] = useState<any | null>(null);
   const [blockedByActiveRound, setBlockedByActiveRound] = useState<any | null>(null);
   const [showHostLimitSheet, setShowHostLimitSheet] = useState(false);
@@ -188,9 +256,33 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [joiningMini, setJoiningMini] = useState(false);
 
   // Scorecard state (shared cleanly between Normal Game & Mini Tournament)
-  const [scorecardMode, setScorecardMode] = useState<"casual" | "mini">("casual");
-  const [activeHoleIdx, setActiveHoleIdx] = useState(0);
-  const [holeScoresMap, setHoleScoresMap] = useState<Record<string, HoleScoreEntry>>({});
+  const [scorecardMode, setScorecardMode] = useState<"casual" | "mini">(() =>
+    pendingPlayGolfTarget?.kind === "mini" ? "mini" : "casual",
+  );
+  const [activeHoleIdx, setActiveHoleIdx] = useState(() => {
+    if (initialMiniDetail && initialMiniDetail.status === "IN_PROGRESS" && !pendingPlayGolfTarget?.preferLobby) {
+      const savedMap = initialMiniDetail.myEntry?.holeScores || {};
+      const holes = initialMiniDetail.course?.holes || [];
+      const idx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+      return idx >= 0 ? idx : Math.max(0, holes.length - 1);
+    }
+    if (initialCasualDetail) {
+      const savedMap = (initialCasualDetail.holeScores as Record<string, HoleScoreEntry>) || {};
+      const holes = initialCasualDetail.course?.holes || [];
+      const idx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+      return idx >= 0 ? idx : Math.max(0, holes.length - 1);
+    }
+    return 0;
+  });
+  const [holeScoresMap, setHoleScoresMap] = useState<Record<string, HoleScoreEntry>>(() => {
+    if (initialMiniDetail && initialMiniDetail.status === "IN_PROGRESS" && !pendingPlayGolfTarget?.preferLobby) {
+      return initialMiniDetail.myEntry?.holeScores || {};
+    }
+    if (initialCasualDetail) {
+      return (initialCasualDetail.holeScores as Record<string, HoleScoreEntry>) || {};
+    }
+    return {};
+  });
   const [savingHole, setSavingHole] = useState(false);
   const [finishingRound, setFinishingRound] = useState(false);
 
@@ -210,7 +302,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
     });
   });
-  const [enteredFromExternalScreen, setEnteredFromExternalScreen] = useState(false);
+  const [enteredFromExternalScreen, setEnteredFromExternalScreen] = useState(
+    () => Boolean(pendingPlayGolfTarget),
+  );
   const [resumingSessionId, setResumingSessionId] = useState<string | null>(null);
   const [abandonTargetRound, setAbandonTargetRound] = useState<any | null>(null);
   const [abandoningRound, setAbandoningRound] = useState(false);
@@ -339,12 +433,29 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       : "your current game";
 
   useEffect(() => {
+    const unsubscribe = subscribePlayGolfSessions((snapshot) => {
+      setInProgressRounds(
+        snapshot.rounds.filter(
+          (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+        ),
+      );
+      setActiveMinis(
+        snapshot.minis.filter((m: any) => {
+          const st = String(m?.status || "").toUpperCase();
+          return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
+        }),
+      );
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
     if (view === "mode-picker") {
       void loadActiveSessions();
     }
   }, [view, loadActiveSessions]);
 
-  // Direct deep-link from My Rounds → jump straight to Tour Lobby or Live Scorecard
+  // Direct deep-link from My Rounds → jump straight to Tour Lobby or Live Scorecard without flashing mode-picker
   useEffect(() => {
     if (!pendingPlayGolfTarget) return;
     const target = pendingPlayGolfTarget;
@@ -353,9 +464,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
     setEnteredFromExternalScreen(true);
     if (target.kind === "mini" && target.id) {
-      void handleResumeMiniTournament(target.id, target.preferLobby);
+      void handleResumeMiniTournament(target.id, target.preferLobby, true);
     } else if (target.kind === "casual" && target.id) {
-      void handleResumeCasualRound(target.id);
+      void handleResumeCasualRound(target.id, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlayGolfTarget]);
@@ -387,11 +498,26 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     };
   }, [showShareInviteSheet, activeMini]);
 
-  const handleResumeCasualRound = async (roundId: string) => {
+  const handleResumeCasualRound = async (roundId: string, silent = false) => {
     if (!requireSignedIn()) return;
+    const cached = getCachedCasualDetail(roundId);
+    if (cached) {
+      const savedMap = (cached.holeScores as Record<string, HoleScoreEntry>) || {};
+      const holes = cached.course?.holes || [];
+      const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+      setActiveCasualRound(cached);
+      setScorecardMode("casual");
+      setHoleScoresMap(savedMap);
+      setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+      setView("scorecard");
+    } else {
+      setView("loading-session");
+    }
     setResumingSessionId(roundId);
     try {
       const round = await playGolfApi.getCasualRound(roundId, token);
+      setCachedCasualDetail(round);
+      upsertCachedCasualRound(round);
       const savedMap = (round.holeScores as Record<string, HoleScoreEntry>) || {};
       const holes = round.course?.holes || [];
       const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
@@ -400,19 +526,47 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       setHoleScoresMap(savedMap);
       setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
       setView("scorecard");
-      showToast?.(`Resumed round at ${round.course?.name || "course"}`, "success", "RESUMED");
+      if (!silent && !cached) {
+        showToast?.(`Resumed round at ${round.course?.name || "course"}`, "success", "RESUMED");
+      }
     } catch (e: any) {
-      showToast?.(e?.message || "Could not resume round", "error", "ERROR");
+      if (!cached) {
+        setView("mode-picker");
+        showToast?.(e?.message || "Could not resume round", "error", "ERROR");
+      }
     } finally {
       setResumingSessionId(null);
     }
   };
 
-  const handleResumeMiniTournament = async (miniId: string, preferLobby = false) => {
+  const handleResumeMiniTournament = async (
+    miniId: string,
+    preferLobby = false,
+    silent = false,
+  ) => {
     if (!requireSignedIn()) return;
+    const cached = getCachedMiniDetail(miniId);
+    if (cached) {
+      setActiveMini(cached);
+      if (cached.status === "IN_PROGRESS" && !preferLobby) {
+        const savedMap = cached.myEntry?.holeScores || {};
+        const holes = cached.course?.holes || [];
+        const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
+        setScorecardMode("mini");
+        setHoleScoresMap(savedMap);
+        setActiveHoleIdx(firstUnscoredIdx >= 0 ? firstUnscoredIdx : Math.max(0, holes.length - 1));
+        setView("scorecard");
+      } else {
+        setView("lobby");
+      }
+    } else if (silent) {
+      setView("loading-session");
+    }
     setResumingSessionId(miniId);
     try {
       const mini = await playGolfApi.getMiniTournament(miniId, token);
+      setCachedMiniDetail(mini);
+      upsertCachedMiniTournament(mini);
       setActiveMini(mini);
       if (mini.status === "IN_PROGRESS" && !preferLobby) {
         const savedMap = mini.myEntry?.holeScores || {};
@@ -426,7 +580,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setView("lobby");
       }
     } catch (e: any) {
-      showToast?.(e?.message || "Could not open Mini Tournament", "error", "ERROR");
+      if (!cached) {
+        setView("mode-picker");
+        showToast?.(e?.message || "Could not open Mini Tournament", "error", "ERROR");
+      }
     } finally {
       setResumingSessionId(null);
     }
@@ -437,8 +594,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     setCancellingMini(true);
     try {
       const res = await playGolfApi.cancelOrLeaveMiniTournament(cancelTargetMini.id, token);
-      invalidatePlayGolfSessionsCache();
-      setActiveMinis((prev) => prev.filter((m) => m.id !== cancelTargetMini.id));
+      removeCachedMiniTournament(cancelTargetMini.id);
       if (activeMini?.id === cancelTargetMini.id) {
         setActiveMini(null);
         setView("mode-picker");
@@ -449,12 +605,34 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       } else if (res.action === "withdrawn") {
         showToast?.("You have withdrawn (WD) from the Mini Tournament.", "info", "WITHDRAWN");
       } else {
-        showToast?.("You left the Mini Tournament.", "info", "LEFT");
+        showToast?.("Your registration has been removed.", "info", "REMOVED");
       }
     } catch (e: any) {
       showToast?.(e?.message || "Could not cancel Mini Tournament", "error", "ERROR");
     } finally {
       setCancellingMini(false);
+    }
+  };
+
+  const handleConfirmRemoveRegistration = async () => {
+    if (!activeMini) return;
+    setRemovingReg(true);
+    try {
+      await playGolfApi.cancelOrLeaveMiniTournament(activeMini.id, token);
+      removeCachedMiniTournament(activeMini.id);
+      setShowRemoveRegConfirm(false);
+      setActiveMini(null);
+      showToast?.("Your registration has been removed.", "info", "REMOVED");
+      if (enteredFromExternalScreen && typeof goBack === "function") {
+        setEnteredFromExternalScreen(false);
+        goBack("my-rounds");
+      } else {
+        setView("mode-picker");
+      }
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not remove registration", "error", "ERROR");
+    } finally {
+      setRemovingReg(false);
     }
   };
 
@@ -494,8 +672,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     setAbandoningRound(true);
     try {
       await playGolfApi.abandonCasualRound(abandonTargetRound.id, token);
-      invalidatePlayGolfSessionsCache();
-      setInProgressRounds((prev) => prev.filter((r) => r.id !== abandonTargetRound.id));
+      removeCachedCasualRound(abandonTargetRound.id);
       if (activeCasualRound?.id === abandonTargetRound.id) {
         setActiveCasualRound(null);
       }
@@ -592,7 +769,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         { courseId: selectedCourse.id, holesMode },
         token,
       );
-      invalidatePlayGolfSessionsCache();
+      setCachedCasualDetail(round);
+      upsertCachedCasualRound(round);
       setActiveCasualRound(round);
       setScorecardMode("casual");
       setActiveHoleIdx(0);
@@ -622,9 +800,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         showToast?.("Choose a tournament date on the calendar", "error", "DATE REQUIRED");
         return;
       }
-      const parsed = new Date(`${miniScheduleDate}T08:00:00`);
+      if (!miniScheduleTime) {
+        showToast?.("Choose a tee-off time", "error", "TIME REQUIRED");
+        return;
+      }
+      const parsed = new Date(`${miniScheduleDate}T${miniScheduleTime}:00`);
       if (isNaN(parsed.getTime())) {
-        showToast?.("Choose a valid date", "error", "INVALID DATE");
+        showToast?.("Choose a valid date and time", "error", "INVALID SCHEDULE");
         return;
       }
       scheduledAtIso = parsed.toISOString();
@@ -645,8 +827,9 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           },
           token,
         );
+        setCachedMiniDetail(updated);
+        upsertCachedMiniTournament(updated);
         setActiveMini(updated);
-        invalidatePlayGolfSessionsCache();
         setEditingMiniId(null);
         setView("lobby");
         showToast?.(`Updated "${updated.name}"`, "success", "SAVED");
@@ -662,11 +845,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           },
           token,
         );
+        setCachedMiniDetail(created);
+        upsertCachedMiniTournament(created);
         setActiveMini(created);
-        invalidatePlayGolfSessionsCache();
         setMiniName("");
         setMiniScheduleMode("now");
         setMiniScheduleDate("");
+        setMiniScheduleTime("08:00");
         setView("lobby");
         showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
       }
@@ -704,7 +889,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       const joined = await playGolfApi.joinMiniTournament(joinCodeInput.trim(), token, {
         forfeitCurrent,
       });
-      invalidatePlayGolfSessionsCache();
+      setCachedMiniDetail(joined);
+      upsertCachedMiniTournament(joined);
+      if (forfeitCurrent) {
+        void loadActiveSessions(true);
+      }
       setForfeitPrompt(null);
       setActiveMini(joined);
       setJoinCodeInput("");
@@ -730,6 +919,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     setRefreshingLobby(true);
     try {
       const fresh = await playGolfApi.getMiniTournament(activeMini.id, token);
+      setCachedMiniDetail(fresh);
+      upsertCachedMiniTournament(fresh);
       setActiveMini(fresh);
       if (fresh.status === "IN_PROGRESS" && view === "lobby" && !fresh.isHost) {
         setScorecardMode("mini");
@@ -751,6 +942,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       hasAnyOngoingGame &&
       ongoingScoredMini?.id !== activeMini.id
     ) {
+      setShowStartMiniConfirm(false);
       setForfeitPrompt({
         action: "start",
         targetName: activeMini.name,
@@ -763,7 +955,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       const started = activeMini.isHost
         ? await playGolfApi.startMiniTournament(activeMini.id, token, { forfeitCurrent })
         : await playGolfApi.getMiniTournament(activeMini.id, token);
-      invalidatePlayGolfSessionsCache();
+      setCachedMiniDetail(started);
+      upsertCachedMiniTournament(started);
+      if (forfeitCurrent) {
+        void loadActiveSessions(true);
+      }
+      setShowStartMiniConfirm(false);
       setForfeitPrompt(null);
       setActiveMini(started);
       setScorecardMode("mini");
@@ -801,6 +998,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           { holeNumber, ...nextEntry },
           token,
         );
+        setCachedMiniDetail(updated);
+        upsertCachedMiniTournament(updated);
         setActiveMini(updated);
       } else if (scorecardMode === "casual" && activeCasualRound) {
         const updated = await playGolfApi.updateCasualRoundScore(
@@ -808,6 +1007,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           { holeNumber, ...nextEntry },
           token,
         );
+        setCachedCasualDetail(updated);
+        upsertCachedCasualRound(updated);
         setActiveCasualRound(updated);
       }
     } catch {
@@ -827,11 +1028,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         const finalMini = activeMini.isHost
           ? await playGolfApi.completeMiniTournament(activeMini.id, token)
           : await playGolfApi.getMiniTournament(activeMini.id, token);
+        setCachedMiniDetail(finalMini);
+        upsertCachedMiniTournament(finalMini);
         setActiveMini(finalMini);
         setView("leaderboard");
         showToast?.("Mini Tournament scores saved!", "success", "ROUND COMPLETE");
       } else if (scorecardMode === "casual" && activeCasualRound) {
         const done = await playGolfApi.completeCasualRound(activeCasualRound.id, token);
+        setCachedCasualDetail(done);
+        upsertCachedCasualRound(done);
         setActiveCasualRound(done);
         setView("leaderboard");
         showToast?.("Casual round saved to your history!", "success", "ROUND COMPLETE");
@@ -857,6 +1062,72 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
     return list;
   }, [courses, courseSearch, homeCourse]);
+
+  // ── ZERO-FLASH LOADING SKELETON WHEN DEEP-LINKING FROM MY ROUNDS ──
+  if (view === "loading-session") {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                if (enteredFromExternalScreen && typeof goBack === "function") {
+                  setEnteredFromExternalScreen(false);
+                  goBack("my-rounds");
+                } else {
+                  setView("mode-picker");
+                }
+              }}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Tour Lobby
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                OPENING SESSION...
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          <div className="rounded-[28px] bg-[#0f3d2e] p-5 space-y-4 animate-pulse">
+            <div className="h-3 w-28 mx-auto rounded bg-white/20" />
+            <div className="h-9 w-44 mx-auto rounded-lg bg-white/25" />
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <div className="h-10 rounded-full bg-[#c9f26b]/50" />
+              <div className="h-10 rounded-full bg-white/15" />
+            </div>
+            <div className="h-3 w-52 mx-auto rounded bg-white/15" />
+          </div>
+
+          <div className="space-y-2.5 animate-pulse">
+            <div className="h-3 w-36 rounded bg-[#0f3d2e]/15" />
+            <div className="h-2 w-full rounded-full bg-[#0f3d2e]/10" />
+            {[0, 1].map((i) => (
+              <div
+                key={i}
+                className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center gap-3"
+              >
+                <div className="w-10 h-10 rounded-full bg-[#0f3d2e]/15 shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/15" />
+                  <div className="h-3 w-20 rounded bg-[#0f3d2e]/10" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // ── SCREEN 8: MINI LEADERBOARD / ROUND COMPLETE SUMMARY ──
   if (view === "leaderboard") {
@@ -1792,7 +2063,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               disabled={startingRound}
-              onClick={() => void handleStartMiniRound(false)}
+              onClick={() => {
+                if (activeMini.status === "IN_PROGRESS") {
+                  void handleStartMiniRound(false);
+                } else {
+                  setShowStartMiniConfirm(true);
+                }
+              }}
               className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>
@@ -1811,14 +2088,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </span>
               <button
                 type="button"
-                onClick={async () => {
-                  await playGolfApi.leaveMiniTournament(activeMini.id, token).catch(() => {});
-                  setActiveMini(null);
-                  setView("mode-picker");
-                }}
-                className="px-4 py-2 rounded-full bg-white border border-[#0f3d2e]/15 text-[12px] font-semibold text-rose-600 cursor-pointer"
+                onClick={() => setShowRemoveRegConfirm(true)}
+                className="px-4 py-2 rounded-full bg-white hover:bg-rose-50 border border-[#0f3d2e]/15 text-[12px] font-semibold text-rose-600 cursor-pointer transition-colors"
               >
-                Leave Lobby
+                Remove my Registration
               </button>
             </div>
           )}
@@ -1942,6 +2215,100 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
+        {/* Start Mini Tournament Confirmation Bottom Sheet (Host) */}
+        {showStartMiniConfirm && (
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+            <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+              <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                    <Trophy className="w-5 h-5" />
+                  </div>
+                </div>
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Start Mini Tournament?
+                </h3>
+                <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                  Launch <strong className="text-[#0f3d2e]">{activeMini.name}</strong> at{" "}
+                  <strong className="text-[#0f3d2e]">{activeMini.course.name}</strong> with{" "}
+                  <strong className="text-[#0f3d2e]">
+                    {activeMini.participantsCount}{" "}
+                    {activeMini.participantsCount === 1 ? "player" : "players"}
+                  </strong>{" "}
+                  joined? Tournament settings will lock once live scoring begins.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={startingRound}
+                  onClick={() => setShowStartMiniConfirm(false)}
+                  className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+                >
+                  Not Yet
+                </button>
+                <button
+                  type="button"
+                  disabled={startingRound}
+                  onClick={() => void handleStartMiniRound(false)}
+                  className="h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {startingRound ? "Starting..." : "Start Tournament"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Remove my Registration Confirmation Bottom Sheet (Player) */}
+        {showRemoveRegConfirm && (
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+            <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+              <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                    <X className="w-5 h-5 stroke-[2.5]" />
+                  </div>
+                </div>
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Remove Your Registration?
+                </h3>
+                <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                  You will be removed from{" "}
+                  <strong className="text-[#0f3d2e]">{activeMini.name}</strong>. Your spot will
+                  reopen for other players and the host will be notified.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={removingReg}
+                  onClick={() => setShowRemoveRegConfirm(false)}
+                  className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+                >
+                  Keep Spot
+                </button>
+                <button
+                  type="button"
+                  disabled={removingReg}
+                  onClick={() => void handleConfirmRemoveRegistration()}
+                  className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {removingReg ? "Removing..." : "Remove Registration"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Forfeit Current Ongoing Game & Start Tour Bottom Sheet */}
         {forfeitPrompt && forfeitPrompt.action === "start" && (
           <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
@@ -1997,7 +2364,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     const minPlayersAllowed =
       isEditing && activeMini ? Math.max(2, activeMini.participantsCount) : 2;
     const isScheduleValid =
-      miniScheduleMode === "now" || Boolean(miniScheduleDate.trim());
+      miniScheduleMode === "now" ||
+      (Boolean(miniScheduleDate.trim()) && Boolean(miniScheduleTime.trim()));
     const isMiniFormValid =
       miniName.trim().length >= 2 &&
       Boolean(miniCourse?.id) &&
@@ -2333,7 +2701,23 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                               key={cellKey}
                               type="button"
                               disabled={isPast}
-                              onClick={() => setMiniScheduleDate(cellKey)}
+                              onClick={() => {
+                                setMiniScheduleDate(cellKey);
+                                if (cellKey === todayKey && miniScheduleTime) {
+                                  const [hh, mm] = miniScheduleTime.split(":").map(Number);
+                                  const slotMins = (hh || 0) * 60 + (mm || 0);
+                                  const nowMins = today.getHours() * 60 + today.getMinutes();
+                                  if (slotMins <= nowMins) {
+                                    const firstFuture = MINI_TEE_TIME_SLOTS.find((s) => {
+                                      const [sh, sm] = s.value.split(":").map(Number);
+                                      return sh * 60 + sm > nowMins;
+                                    });
+                                    setMiniScheduleTime(firstFuture?.value || "");
+                                  }
+                                } else if (!miniScheduleTime) {
+                                  setMiniScheduleTime("08:00");
+                                }
+                              }}
                               className={`h-8 rounded-full text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
                                 isSelected
                                   ? "bg-[#0f3d2e] text-white shadow-xs ring-2 ring-[#c9f26b]"
@@ -2348,13 +2732,54 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         })}
                       </div>
                     </div>
-                    {miniScheduleDate ? (
+
+                    {/* 12-Hour AM/PM Tee-Off Time Picker */}
+                    <div className="rounded-2xl bg-white border border-[#0f3d2e]/12 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+                          TEE-OFF TIME
+                        </span>
+                        {miniScheduleTime && (
+                          <span className="text-[11px] font-semibold text-[#0f3d2e]">
+                            {MINI_TEE_TIME_SLOTS.find((s) => s.value === miniScheduleTime)?.label ||
+                              miniScheduleTime}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {MINI_TEE_TIME_SLOTS.map((slot) => {
+                          const [sh, sm] = slot.value.split(":").map(Number);
+                          const isPastToday =
+                            miniScheduleDate === todayKey &&
+                            sh * 60 + sm <= today.getHours() * 60 + today.getMinutes();
+                          const activeSlot = miniScheduleTime === slot.value;
+                          return (
+                            <button
+                              key={slot.value}
+                              type="button"
+                              disabled={isPastToday}
+                              onClick={() => setMiniScheduleTime(slot.value)}
+                              className={`h-8 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                                activeSlot
+                                  ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
+                                  : "bg-[#f5f1e6]/60 border-[#0f3d2e]/10 text-[#0f3d2e] hover:border-[#0f3d2e]/30"
+                              }`}
+                            >
+                              {slot.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {miniScheduleDate && miniScheduleTime ? (
                       <p className="text-[11.5px] font-semibold text-[#1f6b4f] px-1">
-                        Scheduled for {formatScheduledLabel(`${miniScheduleDate}T08:00:00`)}
+                        Scheduled for{" "}
+                        {formatScheduledLabel(`${miniScheduleDate}T${miniScheduleTime}:00`)}
                       </p>
                     ) : (
                       <p className="text-[11px] text-[#0f3d2e]/55 px-1">
-                        Select a date on the calendar above.
+                        Select both a tournament date and tee-off time above.
                       </p>
                     )}
                   </div>
@@ -2865,54 +3290,72 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               const isBusy = resumingSessionId === mini.id;
               const totalHoles = mini.holesMode === "FULL_18" ? 18 : 9;
               const scored = Number(mini.myHolesCompleted || 0);
+              const playerCount = mini._count?.participants || mini.participantsCount || 1;
               return (
                 <div
                   key={mini.id}
-                  className="rounded-[20px] bg-[#0f3d2e] text-white p-3 flex items-center justify-between gap-2.5 shadow-sm"
+                  className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-center justify-between gap-2.5 shadow-2xs"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
-                        ONGOING
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const ok = await copyTextReliably(mini.joinCode);
-                          showToast?.(
-                            ok ? `Code ${mini.joinCode} copied!` : `Code: ${mini.joinCode}`,
-                            ok ? "success" : "info",
-                            "JOIN CODE",
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold tracking-wider text-white cursor-pointer"
-                      >
-                        <span>{mini.joinCode}</span>
-                        <Copy className="w-2.5 h-2.5" />
-                      </button>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                      <SmartImage
+                        src={mini.course?.clubLogo || mini.course?.coverImage || undefined}
+                        alt={mini.course?.name || "Golf Course"}
+                        className="w-full h-full object-contain"
+                        fallback={
+                          <span className="text-[11px] font-bold text-[#0f3d2e]">
+                            {getTwoInitials(mini.course?.name || "GC")}
+                          </span>
+                        }
+                      />
                     </div>
-                    <p className="text-[13px] font-bold text-white truncate mt-1">
-                      {mini.name}
-                    </p>
-                    <p className="text-[10.5px] text-white/70 truncate">
-                      {mini.course?.name || "Golf Course"} · {scored}/{totalHoles} holes · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                          ONGOING
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await copyTextReliably(mini.joinCode);
+                            showToast?.(
+                              ok ? `Code ${mini.joinCode} copied!` : `Code: ${mini.joinCode}`,
+                              ok ? "success" : "info",
+                              "JOIN CODE",
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f5f1e6] hover:bg-[#e9e3d2] border border-[#0f3d2e]/10 text-[10px] font-bold tracking-wider text-[#0f3d2e] cursor-pointer"
+                        >
+                          <span>{mini.joinCode}</span>
+                          <Copy className="w-2.5 h-2.5 text-[#1f6b4f]" />
+                        </button>
+                      </div>
+                      <p
+                        className="font-serif text-[15px] font-bold text-[#0f3d2e] truncate mt-1 leading-snug"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {mini.name}
+                      </p>
+                      <p className="text-[11px] text-[#0f3d2e]/60 truncate">
+                        In Progress Now · {scored}/{totalHoles} holes · {playerCount}/{mini.maxPlayers}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleResumeMiniTournament(mini.id)}
-                      className="h-8 px-3 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[11.5px] font-bold cursor-pointer transition-all disabled:opacity-60"
+                      className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-bold cursor-pointer transition-all disabled:opacity-60"
                     >
                       {isBusy ? "..." : "Resume"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCancelTargetMini(mini)}
-                      title={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
-                      aria-label={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
-                      className="w-8 h-8 rounded-full bg-white/12 hover:bg-rose-500/80 text-white/80 hover:text-white border border-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                      title={mini.isHost ? "Cancel Mini Tournament" : "Remove my Registration"}
+                      aria-label={mini.isHost ? "Cancel Mini Tournament" : "Remove my Registration"}
+                      className="w-9 h-9 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#0f3d2e]/70 hover:text-rose-600 border border-[#0f3d2e]/12 flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -2923,26 +3366,25 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* Lightweight "View my Tours →" Link Bar for Hosted / Upcoming / Waiting Mini Tours */}
+        {/* Slim Single-Line "View my Tours →" Strip for Upcoming / Waiting Mini Tours */}
         {upcomingOrUnstartedMinis.length > 0 && (
           <button
             type="button"
             onClick={() => switchScreen("my-rounds")}
-            className="mt-3 w-full px-3.5 py-2.5 rounded-2xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors shrink-0"
+            className="mt-2.5 w-full px-3.5 py-2 rounded-xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors shrink-0"
           >
-            <div className="min-w-0">
-              <p className="text-[12px] font-semibold text-[#0f3d2e] truncate">
+            <div className="flex items-center gap-2 min-w-0">
+              <Trophy className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+              <span className="text-[12px] text-[#0f3d2e] truncate">
+                <strong className="font-bold">{upcomingOrUnstartedMinis.length}</strong>{" "}
                 {upcomingOrUnstartedMinis.length === 1
-                  ? `1 upcoming mini tour saved in Rounds`
-                  : `${upcomingOrUnstartedMinis.length} upcoming mini tours saved in Rounds`}
-              </p>
-              <p className="text-[10.5px] text-[#0f3d2e]/60 truncate">
-                Open your Tour Lobby, copy join code, or start playing
-              </p>
+                  ? "upcoming mini tour"
+                  : "upcoming mini tours"}
+              </span>
             </div>
-            <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#1f6b4f] shrink-0">
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0">
               <span>View my Tours</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3 h-3" />
             </span>
           </button>
         )}

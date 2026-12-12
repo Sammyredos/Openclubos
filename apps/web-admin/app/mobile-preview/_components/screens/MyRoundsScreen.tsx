@@ -18,9 +18,10 @@ import {
   playGolfApi,
   getCachedPlayGolfSessions,
   fetchMyPlayGolfSessionsShared,
-  invalidatePlayGolfSessionsCache,
+  subscribePlayGolfSessions,
+  removeCachedMiniTournament,
+  removeCachedCasualRound,
 } from "@/lib/api/play-golf";
-import { copyTextToClipboard } from "../../_lib/helpers";
 import { SmartImage } from "@/components/ui/smart-image";
 
 function getTwoInitials(name?: string | null): string {
@@ -77,7 +78,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
-    goBack,
     liveTournaments = [],
     registeredTournamentIds = [],
     myRegistrationsMap = {},
@@ -103,21 +103,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     minis: number;
     latestLabel: string;
   }>({ rounds: 0, minis: 0, latestLabel: "" });
-  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>(() => {
-    const cached = getCachedPlayGolfSessions();
-    if (!cached) return [];
-    return cached.minis.filter((m: any) => {
-      const st = String(m?.status || "").toUpperCase();
-      return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
-    });
-  });
-  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>(() => {
-    const cached = getCachedPlayGolfSessions();
-    if (!cached) return [];
-    return cached.rounds.filter(
-      (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
-    );
-  });
+  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>([]);
+  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>([]);
   const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>([]);
   const [selectedPlayGolfDetail, setSelectedPlayGolfDetail] = useState<{
     kind: "casual" | "mini";
@@ -141,7 +128,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           cancelPlayGolfTarget.item.id,
           token,
         );
-        invalidatePlayGolfSessionsCache();
+        removeCachedMiniTournament(cancelPlayGolfTarget.item.id);
         setUpcomingMiniTournaments((prev) =>
           prev.filter((m) => m.id !== cancelPlayGolfTarget.item.id),
         );
@@ -156,7 +143,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         );
       } else {
         await playGolfApi.abandonCasualRound(cancelPlayGolfTarget.item.id, token);
-        invalidatePlayGolfSessionsCache();
+        removeCachedCasualRound(cancelPlayGolfTarget.item.id);
         setInProgressNormalRounds((prev) =>
           prev.filter((r) => r.id !== cancelPlayGolfTarget.item.id),
         );
@@ -183,7 +170,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       return;
     }
     let cancelled = false;
-    fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
+    const applySessions = (rounds: any[], minis: any[]) => {
       if (cancelled) return;
       const allRounds = Array.isArray(rounds) ? rounds : [];
       const allMinis = Array.isArray(minis) ? minis : [];
@@ -259,14 +246,50 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         (a, b) => b.sortTime - a.sortTime,
       );
       setCompletedPlayGolfItems(merged);
+    };
+
+    const cached = getCachedPlayGolfSessions();
+    if (cached) {
+      applySessions(cached.rounds, cached.minis);
+    }
+    const unsubscribe = subscribePlayGolfSessions((snap) => {
+      applySessions(snap.rounds, snap.minis);
+    });
+    fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
+      applySessions(rounds, minis);
     });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [targetScreen, getInMemoryMobileToken]);
 
   const copyMiniJoinCode = async (code: string) => {
-    const copied = await copyTextToClipboard(code);
+    let copied = false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {
+      // Fallback below
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
     showToast?.(
       copied ? `Join code ${code} copied!` : `Join code: ${code}`,
       copied ? "success" : "info",
@@ -901,7 +924,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
+            onClick={() => switchScreen("hub")}
             className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white hover:border-[#132247]/30 active:scale-95 transition-all cursor-pointer shrink-0"
             aria-label="Go back"
           >
@@ -1062,12 +1085,15 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
                     const schedValid = schedDate && !isNaN(schedDate.getTime());
                     const schedText = schedValid
-                      ? schedDate.toLocaleDateString("en-US", {
+                      ? `${schedDate.toLocaleDateString("en-US", {
                           weekday: "short",
                           month: "short",
                           day: "numeric",
-                          year: "numeric",
-                        })
+                        })} · ${schedDate.toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          hour12: true,
+                        })}`
                       : isLive
                         ? "In Progress Now"
                         : "Open Lobby · Ready to Tee Off";

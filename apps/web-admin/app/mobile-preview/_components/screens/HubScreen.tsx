@@ -156,6 +156,11 @@ import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "../LuxuryClubCrest";
 import { SplashScreen } from "../SplashScreen";
 import { ScoringScreen } from "../ScoringScreen";
+import {
+  fetchMyPlayGolfSessionsShared,
+  getCachedPlayGolfSessions,
+  subscribePlayGolfSessions,
+} from "@/lib/api/play-golf";
 
 
 
@@ -190,8 +195,44 @@ export function HubScreen({ ctx }: { ctx: any }) {
     currentIsPro,
     currentFirstName,
     currentLocation,
-    currentHandicap
+    currentHandicap,
+    getInMemoryMobileToken,
   } = ctx;
+
+  const [playGolfSessions, setPlayGolfSessions] = useState<{ rounds: any[]; minis: any[] }>(() => {
+    const cached = getCachedPlayGolfSessions();
+    return cached ? { rounds: cached.rounds, minis: cached.minis } : { rounds: [], minis: [] };
+  });
+
+  // Prefetch Play Golf sessions on Home mount and stay live-synced via optimistic store
+  useEffect(() => {
+    const unsubscribe = subscribePlayGolfSessions((snap) => {
+      setPlayGolfSessions({ rounds: snap.rounds, minis: snap.minis });
+    });
+    const token =
+      typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+    if (token) {
+      void fetchMyPlayGolfSessionsShared(token);
+    }
+    return () => unsubscribe();
+  }, [getInMemoryMobileToken, authenticatedPlayer?.id]);
+
+  const upcomingPlayGolfMinis = React.useMemo(
+    () =>
+      (playGolfSessions.minis || []).filter((m: any) => {
+        const st = String(m?.status || "").toUpperCase();
+        return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
+      }),
+    [playGolfSessions.minis],
+  );
+
+  const inProgressPlayGolfRounds = React.useMemo(
+    () =>
+      (playGolfSessions.rounds || []).filter(
+        (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+      ),
+    [playGolfSessions.rounds],
+  );
 
   const upcomingRegisteredRounds = React.useMemo(() => {
     const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
@@ -202,7 +243,41 @@ export function HubScreen({ ctx }: { ctx: any }) {
     });
   }, [liveTournaments, registeredTournamentIds]);
 
-  const nextUpcomingRound = upcomingRegisteredRounds[0] || null;
+  const totalUpcomingRoundsCount =
+    upcomingRegisteredRounds.length +
+    upcomingPlayGolfMinis.length +
+    inProgressPlayGolfRounds.length;
+
+  const nextUpcomingEventLabel = React.useMemo(() => {
+    const candidates: Array<{ name: string; time: number }> = [];
+    for (const t of upcomingRegisteredRounds) {
+      const ts = t.startDate ? new Date(t.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+      candidates.push({
+        name: formatTitleCase(t.name),
+        time: isNaN(ts) ? Number.MAX_SAFE_INTEGER : ts,
+      });
+    }
+    for (const m of upcomingPlayGolfMinis) {
+      const isLive = String(m.status || "").toUpperCase() === "IN_PROGRESS";
+      const ts = isLive
+        ? 0
+        : m.scheduledAt
+          ? new Date(m.scheduledAt).getTime()
+          : Date.now();
+      candidates.push({
+        name: m.name,
+        time: isNaN(ts) ? Date.now() : ts,
+      });
+    }
+    for (const r of inProgressPlayGolfRounds) {
+      candidates.push({
+        name: r.course?.name || "Normal Round",
+        time: 0,
+      });
+    }
+    candidates.sort((a, b) => a.time - b.time);
+    return candidates[0]?.name || null;
+  }, [upcomingRegisteredRounds, upcomingPlayGolfMinis, inProgressPlayGolfRounds]);
 
   return (
     <>
@@ -1112,7 +1187,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
               {/* Section Header */}
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
-                  Rounds ({upcomingRegisteredRounds.length})
+                  Rounds ({totalUpcomingRoundsCount})
                 </h3>
                 <button
                   type="button"
@@ -1144,7 +1219,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         className="font-serif text-[24px] font-bold text-[#fffdf7] select-none leading-none tabular-nums"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        {upcomingRegisteredRounds.length}
+                        {totalUpcomingRoundsCount}
                       </span>
                     </div>
 
@@ -1157,8 +1232,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         Upcoming Rounds
                       </h4>
                       <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
-                        {nextUpcomingRound
-                          ? `Next: ${formatTitleCase(nextUpcomingRound.name)}`
+                        {nextUpcomingEventLabel
+                          ? `Next: ${nextUpcomingEventLabel}`
                           : "No upcoming rounds scheduled yet"}
                       </p>
                     </div>
