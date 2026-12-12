@@ -267,6 +267,9 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
             maxPlayers: t.maxPlayers || 120,
             divisions: t.divisions || "Grand Final Series",
             rawDivisions: Array.isArray((t as any).rawDivisions) ? (t as any).rawDivisions : [],
+            strictProOnly: Boolean((t as any).strictProOnly),
+            viewerEligibility: (t as any).viewerEligibility ?? null,
+            viewerRegistration: (t as any).viewerRegistration ?? null,
             description: t.description,
             hcpLimit: t.hcpLimit && t.hcpLimit !== "No Limit"
               ? t.hcpLimit

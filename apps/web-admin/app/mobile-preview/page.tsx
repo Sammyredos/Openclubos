@@ -751,6 +751,7 @@ export default function MobilePreviewPage() {
       setTournamentReturnScreen(activeScreen);
     }
     const tIdx = liveTournaments.findIndex((t) => t.id === tournament.id);
+    const canonicalTournament = tIdx >= 0 ? liveTournaments[tIdx] : null;
     if (tIdx >= 0) {
       setSelectedTournamentIndex(tIdx);
     }
@@ -915,7 +916,7 @@ export default function MobilePreviewPage() {
             ? tournament.divisions
             : tournament.divisions;
         if (isProOnlyTournament(divs)) {
-          return tournament.strictProOnly
+          return Boolean(tournament.strictProOnly ?? canonicalTournament?.strictProOnly)
             ? "Pros Only (Scratch)"
             : "Pro & Cat 1 (≤ 5.0)";
         }
@@ -930,9 +931,9 @@ export default function MobilePreviewPage() {
         : Array.isArray(tournament.divisions)
           ? tournament.divisions
           : [],
-      strictProOnly: Boolean(tournament.strictProOnly),
-      viewerEligibility: (tournament as any).viewerEligibility ?? null,
-      viewerRegistration: (tournament as any).viewerRegistration ?? null,
+      strictProOnly: Boolean(tournament.strictProOnly ?? canonicalTournament?.strictProOnly),
+      viewerEligibility: (tournament as any).viewerEligibility ?? (canonicalTournament as any)?.viewerEligibility ?? null,
+      viewerRegistration: (tournament as any).viewerRegistration ?? (canonicalTournament as any)?.viewerRegistration ?? null,
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",

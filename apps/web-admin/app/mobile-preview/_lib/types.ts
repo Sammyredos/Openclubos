@@ -27,6 +27,9 @@ export interface RealTournament {
   bannerUrl?: string | null;
   divisions?: string;
   rawDivisions?: string[];
+  strictProOnly?: boolean;
+  viewerEligibility?: { eligible: boolean; buttonLabel: string; reason?: string } | null;
+  viewerRegistration?: any;
   gender?: string;
   genderRestriction?: string;
   visibility?: string;
