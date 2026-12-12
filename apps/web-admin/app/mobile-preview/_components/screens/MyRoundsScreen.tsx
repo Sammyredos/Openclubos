@@ -94,6 +94,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     latestLabel: string;
   }>({ rounds: 0, minis: 0, latestLabel: "" });
   const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>([]);
+  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>([]);
   const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>([]);
   const [selectedPlayGolfDetail, setSelectedPlayGolfDetail] = useState<{
     kind: "casual" | "mini";
@@ -109,6 +110,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     if (!token) {
       setActivePlayGolfCount({ rounds: 0, minis: 0, latestLabel: "" });
       setUpcomingMiniTournaments([]);
+      setInProgressNormalRounds([]);
       setCompletedPlayGolfItems([]);
       return;
     }
@@ -139,6 +141,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         latestLabel,
       });
       setUpcomingMiniTournaments(openMinis);
+      setInProgressNormalRounds(openRounds);
 
       const completedCasuals = allRounds
         .filter((r: any) => String(r?.status || "").toUpperCase() === "COMPLETED")
@@ -873,7 +876,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
-              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length})
+              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length + inProgressNormalRounds.length})
             </button>
             <button
               type="button"
@@ -891,51 +894,78 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           </div>
         </section>
 
-        {/* 2.5 ACTIVE PLAY GOLF SESSION BANNER (Normal Round / Mini Tournament Recovery) */}
-        {(activePlayGolfCount.rounds > 0 || activePlayGolfCount.minis > 0) && (
-          <section className="px-4 mt-3.5">
-            <button
-              type="button"
-              onClick={() => switchScreen("play-golf")}
-              className="w-full rounded-[20px] bg-[#0f3d2e] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-sm cursor-pointer hover:bg-[#1f6b4f] transition-colors text-left"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#c9f26b] animate-pulse shrink-0" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
-                    ACTIVE PLAY GOLF ({activePlayGolfCount.rounds + activePlayGolfCount.minis})
-                  </span>
-                </div>
-                <p className="text-[13px] font-semibold text-white truncate mt-0.5">
-                  {activePlayGolfCount.latestLabel || "Resume your in-progress round or Mini Tournament"}
-                </p>
-              </div>
-              <span className="px-3 py-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold shrink-0">
-                Resume →
-              </span>
-            </button>
-          </section>
-        )}
-
         {/* 3. UPCOMING TAB */}
         {tab === "upcoming" ? (
-          featuredRound || upcomingMiniTournaments.length > 0 ? (
+          featuredRound || upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0 ? (
             <>
-              {/* Scheduled & Active Mini Tournaments inside Upcoming Rounds */}
-              {upcomingMiniTournaments.length > 0 && (
+              {/* Active Normal Rounds & Scheduled/Active Mini Tournaments (Consistent Regal Navy #132247 + Champagne Gold #E5C158) */}
+              {(upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0) && (
                 <section className="px-4 mt-4 space-y-2.5">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                      MINI TOURNAMENTS ({upcomingMiniTournaments.length})
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
+                      PLAY GOLF · ACTIVE ({upcomingMiniTournaments.length + inProgressNormalRounds.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => switchScreen("play-golf")}
-                      className="text-[11.5px] font-semibold text-[#1f6b4f] cursor-pointer"
+                      className="text-[11.5px] font-semibold text-[#132247] hover:text-[#132247]/75 cursor-pointer"
                     >
                       Manage →
                     </button>
                   </div>
+
+                  {inProgressNormalRounds.map((round) => {
+                    const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
+                    const scored = Number(round.holesCompleted || 0);
+                    return (
+                      <div
+                        key={`normal-${round.id}`}
+                        className="rounded-[22px] bg-[#fffdf7] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-full bg-white border border-[#132247]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                            <SmartImage
+                              src={round.course?.clubLogo || round.course?.coverImage || undefined}
+                              alt={round.course?.name || "Golf Course"}
+                              className="w-full h-full object-contain"
+                              fallback={
+                                <span className="text-[11px] font-bold text-[#132247]">
+                                  {getTwoInitials(round.course?.name || "NR")}
+                                </span>
+                              }
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-full bg-[#E5C158]/25 text-[#132247] text-[9px] font-bold uppercase tracking-wider">
+                                NORMAL ROUND
+                              </span>
+                              <span className="text-[10px] font-semibold text-[#132247]/65">
+                                {scored}/{totalHoles} holes
+                              </span>
+                            </div>
+                            <p
+                              className="font-serif text-[15px] font-bold text-[#132247] truncate mt-0.5"
+                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                            >
+                              {round.course?.name || "Golf Course"}
+                            </p>
+                            <p className="text-[11.5px] text-[#132247]/60 truncate">
+                              In Progress · Casual Practice Round
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => switchScreen("play-golf")}
+                          className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
+                        >
+                          Resume
+                        </button>
+                      </div>
+                    );
+                  })}
+
                   {upcomingMiniTournaments.map((mini) => {
                     const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
                     const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
@@ -956,16 +986,16 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                     return (
                       <div
                         key={mini.id}
-                        className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
+                        className="rounded-[22px] bg-[#fffdf7] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                          <div className="w-11 h-11 rounded-full bg-white border border-[#132247]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
                             <SmartImage
                               src={mini.course?.clubLogo || mini.course?.coverImage || undefined}
                               alt={mini.course?.name || "Golf Course"}
                               className="w-full h-full object-contain"
                               fallback={
-                                <span className="text-[11px] font-bold text-[#0f3d2e]">
+                                <span className="text-[11px] font-bold text-[#132247]">
                                   {getTwoInitials(mini.course?.name || "MT")}
                                 </span>
                               }
@@ -973,20 +1003,20 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                              <span className="px-2 py-0.5 rounded-full bg-[#E5C158]/25 text-[#132247] text-[9px] font-bold uppercase tracking-wider">
                                 MINI TOURNAMENT
                               </span>
-                              <span className="text-[10px] font-bold tracking-wider text-[#1f6b4f]">
+                              <span className="text-[10px] font-bold tracking-wider text-[#132247]/70">
                                 {mini.joinCode}
                               </span>
                             </div>
                             <p
-                              className="font-serif text-[15px] font-bold text-[#0f3d2e] truncate mt-0.5"
+                              className="font-serif text-[15px] font-bold text-[#132247] truncate mt-0.5"
                               style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                             >
                               {mini.name}
                             </p>
-                            <p className="text-[11.5px] text-[#0f3d2e]/65 truncate">
+                            <p className="text-[11.5px] text-[#132247]/60 truncate">
                               {schedText} · {mini.participantsCount || 1}/{mini.maxPlayers} players
                             </p>
                           </div>
@@ -994,7 +1024,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                         <button
                           type="button"
                           onClick={() => switchScreen("play-golf")}
-                          className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
+                          className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
                         >
                           {isLive ? "Resume" : "Lobby"}
                         </button>
@@ -1006,7 +1036,10 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
               {/* Featured Next Round Hero Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
               {featuredRound && (
-              <section className="px-4 mt-4">
+              <section className="px-4 mt-5">
+                <span className="text-[10.5px] font-bold tracking-[0.16em] text-[#132247]/60 uppercase block mb-2.5 px-1">
+                  NEXT OFFICIAL TOURNAMENT
+                </span>
                 <div className="rounded-[28px] bg-[#132247] text-[#F9F6F0] p-5 relative overflow-hidden shadow-lg shadow-[#132247]/20 border border-[#1E3365]">
                   {/* Top Row: Event Overview micro-label + format */}
                   <div className="relative flex items-center justify-between gap-2">
@@ -1047,6 +1080,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </p>
                     </div>
                   </div>
+
+                  {/* Concise Tournament Description / Date Summary */}
+                  <p className="relative text-[12.5px] text-white/75 leading-relaxed mt-3 line-clamp-2">
+                    {featuredRound.tournament?.description?.trim()
+                      ? featuredRound.tournament.description.trim()
+                      : `Official ${featuredRound.format.toLowerCase()} tournament hosted at ${featuredRound.clubName} (${featuredRound.month} ${featuredRound.day}). Check your tee sheet and flight details before tee-off.`}
+                  </p>
 
                   {/* 2-Column Metrics Strip (Tee Time | Division — with subtle top horizontal divider) */}
                   <div className="relative grid grid-cols-2 divide-x divide-white/15 mt-4 pt-4 border-t border-white/15 text-center">
@@ -1239,7 +1279,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
                 {completedPlayGolfItems.length > 0 && (
                   <div className="space-y-2.5">
-                    <span className="text-[10px] font-bold tracking-[0.16em] text-[#1f6b4f] uppercase block px-1">
+                    <span className="text-[10px] font-bold tracking-[0.16em] text-[#132247]/55 uppercase block px-1">
                       PLAY GOLF · NORMAL &amp; MINI TOURNAMENTS ({completedPlayGolfItems.length})
                     </span>
                     {completedPlayGolfItems.map((item) => (
@@ -1247,15 +1287,15 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                         key={item.key}
                         type="button"
                         onClick={() => void openCompletedPlayGolfDetail(item)}
-                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#0f3d2e]/12 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                        className="w-full bg-[#fffdf7] hover:bg-white rounded-[20px] border border-[#132247]/12 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9.5px] font-bold text-[#1f6b4f] tracking-wider leading-none">
+                          <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/12 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[9.5px] font-bold text-[#132247]/65 tracking-wider leading-none">
                               {item.month}
                             </span>
                             <span
-                              className="font-serif text-[18px] font-bold text-[#0f3d2e] leading-none mt-1"
+                              className="font-serif text-[18px] font-bold text-[#132247] leading-none mt-1"
                               style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                             >
                               {item.day}
@@ -1265,28 +1305,28 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                             <span
                               className={`inline-block px-2 py-0.5 rounded-full text-[8.5px] font-bold uppercase tracking-wider mb-0.5 ${
                                 item.kind === "mini"
-                                  ? "bg-[#0f3d2e] text-[#c9f26b]"
-                                  : "bg-[#c9f26b] text-[#0f3d2e]"
+                                  ? "bg-[#132247] text-[#E5C158]"
+                                  : "bg-[#E5C158]/25 text-[#132247]"
                               }`}
                             >
                               {item.badge}
                             </span>
-                            <h3 className="text-[14px] font-bold text-[#0f3d2e] truncate leading-snug">
+                            <h3 className="text-[14px] font-bold text-[#132247] truncate leading-snug">
                               {item.title}
                             </h3>
-                            <p className="text-[11.5px] text-[#0f3d2e]/60 truncate mt-0.5">
+                            <p className="text-[11.5px] text-[#132247]/60 truncate mt-0.5">
                               {item.subtitle}
                             </p>
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <span
-                            className="font-serif text-[22px] font-bold text-[#0f3d2e] leading-none block tabular-nums"
+                            className="font-serif text-[22px] font-bold text-[#132247] leading-none block tabular-nums"
                             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                           >
                             {item.gross}
                           </span>
-                          <span className="text-[9px] font-bold tracking-wider text-[#0f3d2e]/45 uppercase">
+                          <span className="text-[9px] font-bold tracking-wider text-[#132247]/45 uppercase">
                             {item.scoreLabel}
                           </span>
                         </div>
@@ -1317,17 +1357,20 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         )}
       </div>
 
-      {/* Completed Play Golf Scorecard / Mini Tournament Standings Modal */}
+      {/* Completed Play Golf Scorecard / Mini Tournament Standings Bottom Sheet (Regal Navy #132247 + Champagne Gold #E5C158) */}
       {selectedPlayGolfDetail && (
-        <div className="fixed inset-0 z-50 bg-[#0f3d2e]/60 backdrop-blur-xs flex items-end justify-center p-3">
-          <div className="w-full max-w-[390px] max-h-[82vh] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#0f3d2e]/10 flex items-center justify-between gap-2 shrink-0">
+        <div className="absolute inset-0 z-50 bg-[#132247]/55 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="w-full max-h-[82%] rounded-t-[28px] bg-[#fffdf7] border-t border-[#132247]/12 shadow-2xl flex flex-col overflow-hidden">
+            <div className="pt-3 pb-1 flex justify-center shrink-0">
+              <div className="w-10 h-1.5 rounded-full bg-[#132247]/15" />
+            </div>
+            <div className="px-5 pt-2 pb-3.5 border-b border-[#132247]/10 flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
                   {selectedPlayGolfDetail.kind === "mini" ? "MINI TOURNAMENT RESULTS" : "NORMAL ROUND SCORECARD"}
                 </span>
                 <h3
-                  className="font-serif text-[18px] font-bold text-[#0f3d2e] truncate mt-0.5"
+                  className="font-serif text-[18px] font-bold text-[#132247] truncate mt-0.5"
                   style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                 >
                   {selectedPlayGolfDetail.loading
@@ -1340,23 +1383,23 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setSelectedPlayGolfDetail(null)}
-                className="px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 text-[12px] font-semibold text-[#0f3d2e] cursor-pointer shrink-0"
+                className="px-3 py-1.5 rounded-full bg-[#f5f1e6] border border-[#132247]/12 text-[12px] font-semibold text-[#132247] cursor-pointer shrink-0"
               >
                 Close
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 pb-6 space-y-4">
               {selectedPlayGolfDetail.loading ? (
                 <div className="space-y-2.5 animate-pulse">
-                  <div className="h-16 rounded-2xl bg-[#0f3d2e]/10" />
-                  <div className="h-32 rounded-2xl bg-[#0f3d2e]/10" />
+                  <div className="h-16 rounded-2xl bg-[#132247]/10" />
+                  <div className="h-32 rounded-2xl bg-[#132247]/10" />
                 </div>
               ) : selectedPlayGolfDetail.kind === "mini" && selectedPlayGolfDetail.data ? (
                 <>
-                  <div className="rounded-2xl bg-[#0f3d2e] text-white p-4 flex items-center justify-between">
+                  <div className="rounded-2xl bg-[#132247] text-[#F9F6F0] p-4 flex items-center justify-between">
                     <div>
-                      <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#c9f26b]">
+                      <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5C158]">
                         WINNER
                       </span>
                       <p className="font-serif text-[17px] font-bold mt-0.5" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
@@ -1367,7 +1410,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="font-serif text-[24px] font-bold text-[#c9f26b]" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
+                      <span className="font-serif text-[24px] font-bold text-[#E5C158]" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
                         {selectedPlayGolfDetail.data.format === "STABLEFORD"
                           ? `${selectedPlayGolfDetail.data.standings?.[0]?.stablefordPoints ?? 0} pts`
                           : selectedPlayGolfDetail.data.standings?.[0]?.gross || "—"}
@@ -1376,23 +1419,23 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
                       FINAL STANDINGS
                     </span>
                     {(selectedPlayGolfDetail.data.standings || []).map((row: any) => (
                       <div
                         key={row.participantId}
-                        className="rounded-xl bg-white border border-[#0f3d2e]/10 px-3 py-2.5 flex items-center justify-between gap-2"
+                        className="rounded-xl bg-white border border-[#132247]/10 px-3 py-2.5 flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 text-center font-serif font-bold text-[13px] text-[#0f3d2e]">
+                          <span className="w-6 text-center font-serif font-bold text-[13px] text-[#132247]">
                             {row.isWithdrawn ? "WD" : `#${row.rank}`}
                           </span>
-                          <span className="text-[13px] font-semibold text-[#0f3d2e] truncate">
+                          <span className="text-[13px] font-semibold text-[#132247] truncate">
                             {row.name}
                           </span>
                         </div>
-                        <span className="text-[12.5px] font-bold text-[#0f3d2e] tabular-nums shrink-0">
+                        <span className="text-[12.5px] font-bold text-[#132247] tabular-nums shrink-0">
                           {row.isWithdrawn
                             ? "WD"
                             : selectedPlayGolfDetail.data.format === "STABLEFORD"
@@ -1405,9 +1448,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                 </>
               ) : selectedPlayGolfDetail.data ? (
                 <>
-                  <div className="rounded-2xl bg-[#0f3d2e] text-white p-4 grid grid-cols-3 text-center divide-x divide-white/15">
+                  <div className="rounded-2xl bg-[#132247] text-[#F9F6F0] p-4 grid grid-cols-3 text-center divide-x divide-white/15">
                     <div>
-                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#c9f26b] block">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#E5C158] block">
                         GROSS
                       </span>
                       <span className="font-serif text-[22px] font-bold" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
@@ -1415,7 +1458,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#c9f26b] block">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#E5C158] block">
                         HOLES
                       </span>
                       <span className="font-serif text-[22px] font-bold" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
@@ -1423,7 +1466,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#c9f26b] block">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#E5C158] block">
                         PUTTS
                       </span>
                       <span className="font-serif text-[22px] font-bold" style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}>
@@ -1438,13 +1481,13 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                       return (
                         <div
                           key={h.holeNumber}
-                          className="rounded-xl bg-white border border-[#0f3d2e]/10 p-2.5 text-center"
+                          className="rounded-xl bg-white border border-[#132247]/10 p-2.5 text-center"
                         >
-                          <div className="text-[10px] font-bold text-[#1f6b4f]">
+                          <div className="text-[10px] font-bold text-[#132247]/65">
                             H{h.holeNumber} · P{h.par}
                           </div>
                           <div
-                            className="font-serif text-[18px] font-bold text-[#0f3d2e] mt-0.5"
+                            className="font-serif text-[18px] font-bold text-[#132247] mt-0.5"
                             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                           >
                             {entry?.strokes ?? "—"}
