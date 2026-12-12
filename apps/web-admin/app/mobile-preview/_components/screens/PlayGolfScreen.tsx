@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -1385,11 +1386,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:border-[#0f3d2e]/35"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[12px] text-[#0f3d2e] shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[12px] text-[#0f3d2e] shrink-0 p-1">
                     <SmartImage
-                      src={miniCourse?.clubLogo || undefined}
+                      src={miniCourse?.clubLogo || miniCourse?.coverImage || undefined}
                       alt={miniCourse?.name || "Club"}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                       fallback={<span>{getTwoInitials(miniCourse?.name || "GC")}</span>}
                     />
                   </div>
@@ -1441,21 +1442,26 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
-                    { id: "STROKE_PLAY", label: "Stroke Play" },
-                    { id: "STABLEFORD", label: "Stableford" },
+                    { id: "STROKE_PLAY", label: "Stroke Play", Icon: Flag },
+                    { id: "STABLEFORD", label: "Stableford", Icon: Award },
                   ] as const
-                ).map((opt) => (
+                ).map(({ id, label, Icon }) => (
                   <button
-                    key={opt.id}
+                    key={id}
                     type="button"
-                    onClick={() => setMiniFormat(opt.id)}
-                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
-                      miniFormat === opt.id
+                    onClick={() => setMiniFormat(id)}
+                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
+                      miniFormat === id
                         ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
                         : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
                     }`}
                   >
-                    {opt.label}
+                    <Icon
+                      className={`w-3.5 h-3.5 ${
+                        miniFormat === id ? "text-[#c9f26b]" : "text-[#1f6b4f]"
+                      }`}
+                    />
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -1463,7 +1469,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
             <div>
               <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
-                PLAYER LIMIT (MAX 10)
+                PLAYER LIMIT (MAX 50)
               </label>
               <div className="rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between">
                 <button
@@ -1482,15 +1488,15 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </span>
                 <button
                   type="button"
-                  disabled={miniMaxPlayers >= 10}
-                  onClick={() => setMiniMaxPlayers((n) => Math.min(10, n + 1))}
+                  disabled={miniMaxPlayers >= 50}
+                  onClick={() => setMiniMaxPlayers((n) => Math.min(50, n + 1))}
                   className="w-9 h-9 rounded-full bg-[#0f3d2e] disabled:opacity-35 grid place-items-center text-[#c9f26b] cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
               <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
-                Minimum 2, maximum 10 players per Mini Tournament.
+                Minimum 2, maximum 50 players per Mini Tournament.
               </p>
             </div>
           </div>
@@ -1548,11 +1554,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/90 via-[#0f3d2e]/25 to-transparent" />
             <div className="absolute bottom-3.5 left-4 right-4 flex items-center gap-3 text-white">
-              <div className="w-11 h-11 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0">
+              <div className="w-11 h-11 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0 p-1">
                 <SmartImage
-                  src={selectedCourse.clubLogo || undefined}
+                  src={selectedCourse.clubLogo || selectedCourse.coverImage || undefined}
                   alt={selectedCourse.name}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                   fallback={<span>{getTwoInitials(selectedCourse.name)}</span>}
                 />
               </div>
@@ -1742,11 +1748,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="w-full rounded-[24px] bg-[#0f3d2e] hover:bg-[#164e3b] text-white p-4 flex items-center justify-between gap-3 text-left shadow-md shadow-[#0f3d2e]/15 cursor-pointer transition-all"
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <div className="w-13 h-13 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[14px] shrink-0 p-0.5">
+                  <div className="w-13 h-13 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[14px] shrink-0 p-1">
                     <SmartImage
-                      src={homeCourse.clubLogo || undefined}
+                      src={homeCourse.clubLogo || homeCourse.coverImage || undefined}
                       alt={homeCourse.name}
-                      className="w-full h-full object-cover rounded-full"
+                      className="w-full h-full object-contain"
                       fallback={<span>{getTwoInitials(homeCourse.name)}</span>}
                     />
                   </div>
@@ -1803,11 +1809,11 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     className="w-full rounded-[22px] bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0 p-0.5">
+                      <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0 p-1">
                         <SmartImage
-                          src={course.clubLogo || undefined}
+                          src={course.clubLogo || course.coverImage || undefined}
                           alt={course.name}
-                          className="w-full h-full object-cover rounded-full"
+                          className="w-full h-full object-contain"
                           fallback={<span>{getTwoInitials(course.name)}</span>}
                         />
                       </div>
@@ -1948,7 +1954,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#009A60] text-white text-[10.5px] font-bold uppercase tracking-wider border border-white/20">
                 <Users className="w-3 h-3" />
-                UP TO 10 PLAYERS
+                UP TO 50 PLAYERS
               </span>
             </div>
 
@@ -1962,7 +1968,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
                   Create a private tournament with a live leaderboard and shareable join code for
-                  up to 10 friends — or join with a code.
+                  up to 50 friends — or join with a code.
                 </p>
               </div>
 

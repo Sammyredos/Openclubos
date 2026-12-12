@@ -161,7 +161,7 @@ export class PlayGolfService {
             par: c.par || 72,
             holesCount: c.holesCount || 18,
             coverImage: c.coverImage || null,
-            clubLogo: matchedClub?.logo || null,
+            clubLogo: c.coverImage || matchedClub?.logo || null,
             clubId: matchedClub?.id || null,
             isFeatured: c.isFeatured,
           };
@@ -200,7 +200,7 @@ export class PlayGolfService {
       par: course.par || 72,
       holesCount: course.holesCount || 18,
       coverImage: course.coverImage || null,
-      clubLogo: meta?.clubLogo || null,
+      clubLogo: course.coverImage || meta?.clubLogo || null,
       holes: buildHoleList(course.holes, mode),
     };
   }
@@ -342,8 +342,8 @@ export class PlayGolfService {
       throw new BadRequestException('Please enter a name for your Mini Tournament.');
     }
     const maxPlayers = Math.round(Number(dto.maxPlayers ?? 8));
-    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 10) {
-      throw new BadRequestException('Mini Tournaments must have between 2 and 10 players.');
+    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 50) {
+      throw new BadRequestException('Mini Tournaments must have between 2 and 50 players.');
     }
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
@@ -451,7 +451,7 @@ export class PlayGolfService {
 
     const alreadyJoined = mt.participants.some((p) => p.userId === userId);
     if (!alreadyJoined) {
-      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 10) {
+      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 50) {
         throw new ConflictException(
           `This Mini Tournament is full (${mt.participants.length}/${mt.maxPlayers} players).`,
         );
