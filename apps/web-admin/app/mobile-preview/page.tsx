@@ -1445,6 +1445,9 @@ export default function MobilePreviewPage() {
   // Helper to update authenticated player in memory (no PII persisted to localStorage)
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
     const isSwitchingAccount = (player?.id || null) !== (authenticatedPlayer?.id || null);
+    if (isSwitchingAccount || !player) {
+      setRegClassification(null);
+    }
     if (isSwitchingAccount) {
       setHandicapProfile(null);
       setRecentRounds([]);
@@ -7069,8 +7072,7 @@ export default function MobilePreviewPage() {
       const strictProOnly = Boolean((t as any).strictProOnly);
       const playerIsPro = Boolean(
         player.isPro ||
-        String(player.classification || "").toUpperCase() === "PROFESSIONAL" ||
-        regClassification === "PROFESSIONAL"
+        String(player.classification || "").toUpperCase() === "PROFESSIONAL"
       );
       if (amateurOnly && playerIsPro) {
         checks.push({
@@ -8682,7 +8684,9 @@ export default function MobilePreviewPage() {
   // Reusable Screen Content Renderer for any phone slot
   const renderScreenContent = (targetScreen: ScreenId, phoneIdx: number) => {
     const rawDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
-    const currentIsPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.classification === "PROFESSIONAL" || regClassification === "PROFESSIONAL");
+    const currentIsPro = authenticatedPlayer
+      ? Boolean(authenticatedPlayer.isPro || authenticatedPlayer.classification === "PROFESSIONAL")
+      : regClassification === "PROFESSIONAL";
     const currentDisplayName = formatPlayerName(rawDisplayName, { isPro: currentIsPro });
     const currentFirstName = (() => {
       if (authenticatedPlayer?.firstName?.trim()) return authenticatedPlayer.firstName.trim();

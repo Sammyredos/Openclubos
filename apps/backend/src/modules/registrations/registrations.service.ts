@@ -1250,10 +1250,46 @@ export class RegistrationsService {
       throw new BadRequestException('This tournament is restricted to Female players.');
     }
 
+    // Look up existing user by email/phone BEFORE evaluating Pro/Amateur eligibility
+    // so an existing Amateur can never bypass strictProOnly by submitting classification='PROFESSIONAL'
+    const normalizedEmail = dto.email?.trim().toLowerCase() || null;
+    const normalizedPhone = dto.phone?.trim() || null;
+    const existingPublicUser =
+      normalizedEmail || normalizedPhone
+        ? await this.prisma.user.findFirst({
+            where: {
+              OR: [
+                ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+                ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              isPro: true,
+              classification: true,
+              handicap: true,
+            },
+          })
+        : null;
+
     // Division & Pro Tour eligibility check (Option A: Pros & Cat. 1 Amateurs HCP <= 5.0 or Strict Pro-Only)
-    const isPro =
+    const claimedPro =
       String(dto.classification || '').toUpperCase() === 'PROFESSIONAL' ||
       String(dto.playerType || '').trim().toLowerCase() === 'professional';
+    const isPro = existingPublicUser
+      ? Boolean(
+          existingPublicUser.isPro ||
+            existingPublicUser.classification === 'PROFESSIONAL',
+        )
+      : claimedPro;
+    const effectivePublicHandicap =
+      existingPublicUser &&
+      existingPublicUser.handicap !== null &&
+      existingPublicUser.handicap !== undefined
+        ? Number(existingPublicUser.handicap)
+        : dto.handicap !== undefined && dto.handicap !== null
+          ? Number(dto.handicap)
+          : null;
     const pubTournamentDivisions = Array.isArray(tournament.divisions)
       ? tournament.divisions
           .map((d: string) => String(d).trim())
@@ -1275,29 +1311,31 @@ export class RegistrationsService {
         'Professionals are not permitted to register for Amateur-only tournaments.',
       );
     }
-    if (isPubProOnly && !isPro) {
+    if (isPubProOnly) {
       if (isPubStrictProOnly) {
-        throw new BadRequestException(
-          'This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.',
-        );
-      }
-      const CATEGORY_1_MAX_HANDICAP = 5.0;
-      const effectiveProTourMaxHcp =
-        tournament.hasHandicapRestriction &&
-        tournament.maxHandicap !== null &&
-        tournament.maxHandicap !== undefined
-          ? Math.min(CATEGORY_1_MAX_HANDICAP, Number(tournament.maxHandicap))
-          : CATEGORY_1_MAX_HANDICAP;
-      if (dto.handicap === undefined || dto.handicap === null) {
-        throw new BadRequestException(
-          `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
-        );
-      }
-      const pubHcp = Number(dto.handicap);
-      if (Number.isNaN(pubHcp) || pubHcp > effectiveProTourMaxHcp) {
-        throw new BadRequestException(
-          `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${Number.isNaN(pubHcp) ? 'invalid' : pubHcp.toFixed(1)}.`,
-        );
+        if (!existingPublicUser || !isPro) {
+          throw new BadRequestException(
+            'This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.',
+          );
+        }
+      } else if (!isPro) {
+        const CATEGORY_1_MAX_HANDICAP = 5.0;
+        const effectiveProTourMaxHcp =
+          tournament.hasHandicapRestriction &&
+          tournament.maxHandicap !== null &&
+          tournament.maxHandicap !== undefined
+            ? Math.min(CATEGORY_1_MAX_HANDICAP, Number(tournament.maxHandicap))
+            : CATEGORY_1_MAX_HANDICAP;
+        if (effectivePublicHandicap === null || Number.isNaN(effectivePublicHandicap)) {
+          throw new BadRequestException(
+            `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
+          );
+        }
+        if (effectivePublicHandicap > effectiveProTourMaxHcp) {
+          throw new BadRequestException(
+            `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP ≤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${effectivePublicHandicap.toFixed(1)}.`,
+          );
+        }
       }
     }
 

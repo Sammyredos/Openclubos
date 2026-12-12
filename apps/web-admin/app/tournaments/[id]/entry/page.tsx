@@ -40,6 +40,7 @@ import {
   formatCurrency,
   getGolfCategory,
   GOLF_DIVISIONS,
+  isProOnlyTournament,
   normalizeTournamentDivisions,
 } from "@/lib/utils";
 import { toast } from "sonner";
@@ -79,6 +80,7 @@ interface PublicTournament {
   maxHandicap?: number | null;
   genderRestriction?: string | null;
   divisions?: string[] | null;
+  strictProOnly?: boolean;
   sponsors?: Array<{
     name?: string;
     tier?: string;
@@ -870,6 +872,24 @@ export default function ExternalTournamentEntryPage() {
                     </div>
                     {errors.division && (
                       <p className="text-[12px] text-rose-500 mt-1">{errors.division}</p>
+                    )}
+                    {isProOnlyTournament(tournament.divisions) && (
+                      <div className="mt-3 rounded-xl border border-[#009A60]/20 bg-[#F5FAF6] px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] text-[#0F172A]">
+                        <ShieldCheck className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
+                        <span>
+                          {tournament.strictProOnly ? (
+                            <>
+                              <strong className="font-semibold">Strict Pro-Only Event:</strong>{" "}
+                              Only Verified Professional accounts registered on OpenClubOS are eligible. Amateur and Category 1 entries are not permitted.
+                            </>
+                          ) : (
+                            <>
+                              <strong className="font-semibold">Pro Tour Eligibility:</strong>{" "}
+                              Open to Verified Professionals and Category 1 Amateurs (HCP ≤ 5.0).
+                            </>
+                          )}
+                        </span>
+                      </div>
                     )}
                   </div>
 
