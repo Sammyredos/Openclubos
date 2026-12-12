@@ -159,6 +159,7 @@ import { AttestationScreen } from "./_components/screens/AttestationScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
 import { MyRoundsScreen } from "./_components/screens/MyRoundsScreen";
 import { ProCoachingScreen } from "./_components/screens/ProCoachingScreen";
+import { PlayGolfScreen } from "./_components/screens/PlayGolfScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
 import { TournamentFilterScreen } from "./_components/screens/TournamentFilterScreen";
 import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
@@ -193,7 +194,7 @@ export default function MobilePreviewPage() {
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
+    "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
@@ -528,6 +529,8 @@ export default function MobilePreviewPage() {
           setActiveBottomNavTab("tournaments");
         } else if (urlScreen === "pro-coaching") {
           setActiveBottomNavTab("booking");
+        } else if (urlScreen === "play-golf") {
+          setActiveBottomNavTab("play-golf");
         } else if (urlScreen === "hub") {
           setActiveBottomNavTab("home");
         }
@@ -558,6 +561,8 @@ export default function MobilePreviewPage() {
             setActiveBottomNavTab("tournaments");
           } else if (s === "pro-coaching") {
             setActiveBottomNavTab("booking");
+          } else if (s === "play-golf") {
+            setActiveBottomNavTab("play-golf");
           } else if (s === "hub") {
             setActiveBottomNavTab("home");
           }
@@ -592,6 +597,9 @@ export default function MobilePreviewPage() {
     }
     if (screen === "pro-coaching") {
       setActiveBottomNavTab("booking");
+    }
+    if (screen === "play-golf") {
+      setActiveBottomNavTab("play-golf");
     }
     if (screen === "hub") {
       setActiveBottomNavTab("home");
@@ -8477,6 +8485,7 @@ export default function MobilePreviewPage() {
       case "my-rounds":
         return renderMyRoundsSkeleton();
       case "pro-coaching":
+      case "play-golf":
         return renderProCoachingSkeleton();
       case "tournaments":
         return renderTournamentsSkeleton();
@@ -8516,7 +8525,7 @@ export default function MobilePreviewPage() {
     let activeTab: "home" | "tournaments" | "play-golf" | "booking" | "deals" = activeBottomNavTab;
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
-    else if (currentScreen === "scoring") activeTab = "play-golf";
+    else if (currentScreen === "scoring" || currentScreen === "play-golf") activeTab = "play-golf";
     else if (currentScreen === "pro-coaching") activeTab = "booking";
 
     return (
@@ -8577,8 +8586,7 @@ export default function MobilePreviewPage() {
             type="button"
             onClick={() => {
               setActiveBottomNavTab("play-golf");
-              showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
-              setTimeout(() => switchScreen("scoring"), 200);
+              switchScreen("play-golf");
             }}
             className="w-full h-full flex flex-col items-center justify-end transition-all active:scale-95 cursor-pointer group relative"
             aria-label="Start scoring or play golf"
@@ -9376,6 +9384,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "hub" && <HubScreen ctx={screenCtx} />}
         {targetScreen === "my-rounds" && <MyRoundsScreen ctx={screenCtx} />}
         {targetScreen === "pro-coaching" && <ProCoachingScreen ctx={screenCtx} />}
+        {targetScreen === "play-golf" && <PlayGolfScreen ctx={screenCtx} />}
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}

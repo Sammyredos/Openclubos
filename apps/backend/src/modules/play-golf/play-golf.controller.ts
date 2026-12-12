@@ -1,0 +1,148 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { MiniTournamentFormat, PlayGolfHolesMode } from '@prisma/client';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PlayGolfService } from './play-golf.service';
+
+@Controller('play-golf')
+export class PlayGolfController {
+  constructor(private readonly playGolfService: PlayGolfService) {}
+
+  @Get('courses')
+  listCourses(@Query('search') search?: string) {
+    return this.playGolfService.listCourses(search);
+  }
+
+  // ── Casual Rounds (Normal Game) ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('rounds/my')
+  listMyCasualRounds(@Req() req: any) {
+    return this.playGolfService.listMyCasualRounds(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('rounds')
+  startCasualRound(
+    @Req() req: any,
+    @Body() body: { courseId: string; holesMode?: PlayGolfHolesMode },
+  ) {
+    return this.playGolfService.startCasualRound(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('rounds/:id')
+  getCasualRound(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.getCasualRound(req.user.id, id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('rounds/:id/score')
+  updateCasualRoundScore(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      holeNumber: number;
+      strokes: number;
+      putts?: number;
+      fairway?: 'LEFT' | 'HIT' | 'RIGHT' | null;
+      gir?: boolean | null;
+    },
+  ) {
+    return this.playGolfService.updateCasualRoundScore(req.user.id, id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('rounds/:id/complete')
+  completeCasualRound(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.completeCasualRound(req.user.id, id);
+  }
+
+  // ── Mini Tournaments (Max 10 Players, Join Code) ──
+
+  @UseGuards(JwtAuthGuard)
+  @Get('mini-tournaments/my')
+  listMyMiniTournaments(@Req() req: any) {
+    return this.playGolfService.listMyMiniTournaments(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('mini-tournaments/lookup/:code')
+  lookupMiniTournament(@Param('code') code: string) {
+    return this.playGolfService.lookupMiniTournamentByCode(code);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('mini-tournaments')
+  createMiniTournament(
+    @Req() req: any,
+    @Body()
+    body: {
+      name: string;
+      courseId: string;
+      holesMode?: PlayGolfHolesMode;
+      format?: MiniTournamentFormat;
+      maxPlayers?: number;
+    },
+  ) {
+    return this.playGolfService.createMiniTournament(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('mini-tournaments/join')
+  joinMiniTournament(@Req() req: any, @Body() body: { joinCode: string }) {
+    return this.playGolfService.joinMiniTournament(req.user.id, body.joinCode);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('mini-tournaments/:id')
+  getMiniTournament(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.getMiniTournament(req.user.id, id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id/start')
+  startMiniTournament(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.startMiniTournament(req.user.id, id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id/score')
+  updateMiniTournamentScore(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      holeNumber: number;
+      strokes: number;
+      putts?: number;
+      fairway?: 'LEFT' | 'HIT' | 'RIGHT' | null;
+      gir?: boolean | null;
+    },
+  ) {
+    return this.playGolfService.updateMiniTournamentScore(req.user.id, id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id/complete')
+  completeMiniTournament(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.completeMiniTournament(req.user.id, id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('mini-tournaments/:id/leave')
+  leaveMiniTournament(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.leaveMiniTournament(req.user.id, id);
+  }
+}

@@ -1,0 +1,243 @@
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+
+export type PlayGolfHolesMode = "FULL_18" | "FRONT_9" | "BACK_9";
+export type MiniTournamentFormat = "STROKE_PLAY" | "STABLEFORD";
+
+export interface PlayGolfCourseItem {
+  id: string;
+  name: string;
+  location: string;
+  city?: string | null;
+  state?: string | null;
+  par: number;
+  holesCount: number;
+  coverImage?: string | null;
+  clubLogo?: string | null;
+  clubId?: string | null;
+  isFeatured?: boolean;
+}
+
+export interface PlayGolfHoleSpec {
+  holeNumber: number;
+  par: number;
+  yardage: number;
+  handicapIndex: number;
+}
+
+export interface HoleScoreEntry {
+  strokes: number;
+  putts?: number;
+  fairway?: "LEFT" | "HIT" | "RIGHT" | null;
+  gir?: boolean | null;
+}
+
+export interface CasualRoundDetail {
+  id: string;
+  userId: string;
+  courseId: string;
+  holesMode: PlayGolfHolesMode;
+  status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  totalStrokes: number;
+  totalPutts: number;
+  holesCompleted: number;
+  holeScores?: Record<string, HoleScoreEntry> | null;
+  startedAt: string;
+  completedAt?: string | null;
+  course: PlayGolfCourseItem & { holes: PlayGolfHoleSpec[] };
+}
+
+export interface MiniTournamentStanding {
+  participantId: string;
+  userId: string;
+  name: string;
+  profilePhoto?: string | null;
+  handicap: number;
+  isPro: boolean;
+  isHost: boolean;
+  isCurrentUser: boolean;
+  gross: number;
+  toPar: number;
+  stablefordPoints: number;
+  thru: number;
+  rank: number;
+  holeScores: Record<string, HoleScoreEntry>;
+  joinedAt: string;
+}
+
+export interface MiniTournamentDetail {
+  id: string;
+  joinCode: string;
+  name: string;
+  hostId: string;
+  isHost: boolean;
+  holesMode: PlayGolfHolesMode;
+  format: MiniTournamentFormat;
+  maxPlayers: number;
+  status: "WAITING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  startedAt?: string | null;
+  completedAt?: string | null;
+  course: PlayGolfCourseItem & { holes: PlayGolfHoleSpec[] };
+  participantsCount: number;
+  spotsLeft: number;
+  standings: MiniTournamentStanding[];
+  myEntry: MiniTournamentStanding | null;
+}
+
+export interface MiniTournamentLookup {
+  id: string;
+  joinCode: string;
+  name: string;
+  holesMode: PlayGolfHolesMode;
+  format: MiniTournamentFormat;
+  maxPlayers: number;
+  status: string;
+  participantsCount: number;
+  spotsLeft: number;
+  isFull: boolean;
+  hostName: string;
+  hostPhoto?: string | null;
+  course: PlayGolfCourseItem & { holes: PlayGolfHoleSpec[] };
+}
+
+async function playGolfFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.message || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export const playGolfApi = {
+  listCourses: (search?: string) => {
+    const qs = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+    return playGolfFetch<PlayGolfCourseItem[]>(`/play-golf/courses${qs}`);
+  },
+
+  listMyCasualRounds: (token?: string | null) =>
+    playGolfFetch<any[]>(`/play-golf/rounds/my`, {}, token),
+
+  startCasualRound: (
+    payload: { courseId: string; holesMode: PlayGolfHolesMode },
+    token?: string | null,
+  ) =>
+    playGolfFetch<CasualRoundDetail>(
+      `/play-golf/rounds`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  updateCasualRoundScore: (
+    roundId: string,
+    payload: {
+      holeNumber: number;
+      strokes: number;
+      putts?: number;
+      fairway?: "LEFT" | "HIT" | "RIGHT" | null;
+      gir?: boolean | null;
+    },
+    token?: string | null,
+  ) =>
+    playGolfFetch<CasualRoundDetail>(
+      `/play-golf/rounds/${roundId}/score`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  completeCasualRound: (roundId: string, token?: string | null) =>
+    playGolfFetch<CasualRoundDetail>(
+      `/play-golf/rounds/${roundId}/complete`,
+      { method: "PATCH" },
+      token,
+    ),
+
+  listMyMiniTournaments: (token?: string | null) =>
+    playGolfFetch<any[]>(`/play-golf/mini-tournaments/my`, {}, token),
+
+  createMiniTournament: (
+    payload: {
+      name: string;
+      courseId: string;
+      holesMode: PlayGolfHolesMode;
+      format: MiniTournamentFormat;
+      maxPlayers: number;
+    },
+    token?: string | null,
+  ) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  lookupMiniTournament: (code: string, token?: string | null) =>
+    playGolfFetch<MiniTournamentLookup>(
+      `/play-golf/mini-tournaments/lookup/${encodeURIComponent(code.trim())}`,
+      {},
+      token,
+    ),
+
+  joinMiniTournament: (joinCode: string, token?: string | null) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/join`,
+      { method: "POST", body: JSON.stringify({ joinCode }) },
+      token,
+    ),
+
+  getMiniTournament: (id: string, token?: string | null) =>
+    playGolfFetch<MiniTournamentDetail>(`/play-golf/mini-tournaments/${id}`, {}, token),
+
+  startMiniTournament: (id: string, token?: string | null) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/${id}/start`,
+      { method: "PATCH" },
+      token,
+    ),
+
+  updateMiniTournamentScore: (
+    id: string,
+    payload: {
+      holeNumber: number;
+      strokes: number;
+      putts?: number;
+      fairway?: "LEFT" | "HIT" | "RIGHT" | null;
+      gir?: boolean | null;
+    },
+    token?: string | null,
+  ) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/${id}/score`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  completeMiniTournament: (id: string, token?: string | null) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/${id}/complete`,
+      { method: "PATCH" },
+      token,
+    ),
+
+  leaveMiniTournament: (id: string, token?: string | null) =>
+    playGolfFetch<{ left: boolean }>(
+      `/play-golf/mini-tournaments/${id}/leave`,
+      { method: "DELETE" },
+      token,
+    ),
+};

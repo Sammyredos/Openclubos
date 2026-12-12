@@ -87,6 +87,10 @@ model User {
   @@index([email])
   @@index([email, deletedAt])
   @@index([createdAt])
+  casualRounds              CasualRound[]
+  hostedMiniTournaments     MiniTournament[]            @relation("HostedMiniTournaments")
+  miniTournamentEntries     MiniTournamentParticipant[]
+
   @@index([deletedAt])
   @@index([updatedAt])
 }
@@ -214,9 +218,11 @@ model Course {
   updatedAt DateTime @updatedAt
 
   // Relations
-  holes       Hole[]
-  teeBoxes    TeeBox[]
-  tournaments Tournament[]
+  holes           Hole[]
+  teeBoxes        TeeBox[]
+  tournaments     Tournament[]
+  casualRounds    CasualRound[]
+  miniTournaments MiniTournament[]
 }
 
 model TeeBox {
@@ -996,4 +1002,102 @@ model ProPayoutRequest {
   @@index([clubId])
   @@index([status])
   @@index([createdAt])
+}
+
+// ============================================================
+// PLAY GOLF — CASUAL ROUNDS & MINI TOURNAMENTS (MAX 10 PLAYERS)
+// ============================================================
+
+enum PlayGolfHolesMode {
+  FULL_18
+  FRONT_9
+  BACK_9
+}
+
+enum PlayGolfRoundStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MiniTournamentStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MiniTournamentFormat {
+  STROKE_PLAY
+  STABLEFORD
+}
+
+model CasualRound {
+  id             String              @id @default(uuid(7))
+  userId         String
+  courseId       String
+  holesMode      PlayGolfHolesMode   @default(FULL_18)
+  status         PlayGolfRoundStatus @default(IN_PROGRESS)
+  totalStrokes   Int                 @default(0)
+  totalPutts     Int                 @default(0)
+  holesCompleted Int                 @default(0)
+  holeScores     Json?
+  startedAt      DateTime            @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model MiniTournament {
+  id          String               @id @default(uuid(7))
+  joinCode    String               @unique
+  name        String
+  hostId      String
+  courseId    String
+  holesMode   PlayGolfHolesMode    @default(FULL_18)
+  format      MiniTournamentFormat @default(STROKE_PLAY)
+  maxPlayers  Int                  @default(8)
+  status      MiniTournamentStatus @default(WAITING)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  host         User                        @relation("HostedMiniTournaments", fields: [hostId], references: [id], onDelete: Cascade)
+  course       Course                      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  participants MiniTournamentParticipant[]
+
+  @@index([hostId])
+  @@index([courseId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model MiniTournamentParticipant {
+  id               String   @id @default(uuid(7))
+  miniTournamentId String
+  userId           String
+  isHost           Boolean  @default(false)
+  handicapSnapshot Float?
+  totalStrokes     Int      @default(0)
+  totalPutts       Int      @default(0)
+  holesCompleted   Int      @default(0)
+  holeScores       Json?
+  joinedAt         DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  miniTournament MiniTournament @relation(fields: [miniTournamentId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([miniTournamentId, userId])
+  @@index([miniTournamentId])
+  @@index([userId])
 }

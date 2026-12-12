@@ -49,6 +49,7 @@ import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { StripeModule } from './modules/stripe/stripe.module';
 import { CoachingModule } from './modules/coaching/coaching.module';
+import { PlayGolfModule } from './modules/play-golf/play-golf.module';
 
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 
@@ -129,6 +130,7 @@ if (process.env.SENTRY_DSN) {
     ReportsModule,
     StripeModule,
     CoachingModule,
+    PlayGolfModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

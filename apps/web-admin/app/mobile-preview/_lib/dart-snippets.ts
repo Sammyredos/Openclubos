@@ -1295,4 +1295,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen> {
       summary: "Editorial Pro Coaching & Booking flow: Select Golf Club, Club Professionals directory, Pro Profile & Services Offered, Live Slot Picker, Confirm & Pay via Paystack, Lesson Confirmed receipt, My Lessons, and Verified Pro Coaching Studio.",
       snippet: `// ProCoachingScreen — Book verified club golf professionals`,
     },
+    "play-golf": {
+      path: "apps/mobile-app/lib/screens/play_golf_screen.dart",
+      summary: "Swipeable Play Golf mode picker (Normal Game & Mini Tournament up to 10 players with shareable join code), Course Selection with Golf Club logos, Full 18 / Front 9 / Back 9 Round Setup, Live Lobby, Hole-by-Hole Scorecard, and Mini Leaderboard.",
+      snippet: `// PlayGolfScreen — Normal Game & Mini Tournament (Max 10 Players)`,
+    },
 };

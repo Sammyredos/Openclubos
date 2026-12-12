@@ -1,0 +1,2038 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Flag,
+  Info,
+  KeyRound,
+  Lock,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  Share2,
+  Trophy,
+  Users,
+  X,
+} from "lucide-react";
+import { SmartImage } from "@/components/ui/smart-image";
+import {
+  playGolfApi,
+  type CasualRoundDetail,
+  type HoleScoreEntry,
+  type MiniTournamentDetail,
+  type MiniTournamentFormat,
+  type MiniTournamentLookup,
+  type PlayGolfCourseItem,
+  type PlayGolfHolesMode,
+} from "@/lib/api/play-golf";
+import { getTwoInitials } from "../../_lib/helpers";
+
+type PlayGolfView =
+  | "mode-picker"
+  | "select-course"
+  | "round-setup"
+  | "create-mini"
+  | "lobby"
+  | "join-code"
+  | "scorecard"
+  | "leaderboard";
+
+const NORMAL_GAME_PHOTO = "/images/tournaments/ikoyi_sunrise_fairway.jpg";
+const MINI_TOURNAMENT_PHOTO = "/images/tournaments/lagos_championship_golf.jpg";
+const FALLBACK_COURSE_PHOTOS = [
+  "/images/tournaments/course_banner_01.jpg",
+  "/images/tournaments/course_banner_02.jpg",
+  "/images/tournaments/course_banner_03.jpg",
+  "/images/tournaments/course_banner_04.jpg",
+  "/images/tournaments/course_banner_05.jpg",
+];
+
+function getCourseBannerPhoto(course?: PlayGolfCourseItem | null, idx = 0): string {
+  if (course?.coverImage && !course.coverImage.startsWith("data:image")) {
+    return course.coverImage;
+  }
+  return FALLBACK_COURSE_PHOTOS[idx % FALLBACK_COURSE_PHOTOS.length];
+}
+
+function holesModeLabel(mode: PlayGolfHolesMode): string {
+  if (mode === "FRONT_9") return "Front 9 Holes";
+  if (mode === "BACK_9") return "Back 9 Holes";
+  return "Full 18 Holes";
+}
+
+function formatToPar(diff: number): string {
+  if (diff === 0) return "E";
+  return diff > 0 ? `+${diff}` : `${diff}`;
+}
+
+function getScoreBadge(strokes: number, par: number): { label: string; cls: string } {
+  const diff = strokes - par;
+  if (strokes === 1) return { label: "HOLE IN ONE", cls: "bg-[#c9f26b] text-[#0f3d2e]" };
+  if (diff <= -2) return { label: "EAGLE", cls: "bg-[#c9f26b] text-[#0f3d2e]" };
+  if (diff === -1) return { label: "BIRDIE", cls: "bg-[#009A60] text-white" };
+  if (diff === 0) return { label: "PAR", cls: "bg-[#0f3d2e] text-white" };
+  if (diff === 1) return { label: "BOGEY", cls: "bg-amber-100 text-amber-900" };
+  return { label: diff === 2 ? "DOUBLE BOGEY" : `+${diff}`, cls: "bg-rose-100 text-rose-700" };
+}
+
+let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
+
+export function PlayGolfScreen({ ctx }: { ctx: any }) {
+  const {
+    authenticatedPlayer,
+    switchScreen,
+    showToast,
+    getInMemoryMobileToken,
+    renderBottomNav,
+    liveTournaments = [],
+    registeredTournamentIds = [],
+  } = ctx;
+
+  const token = typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+
+  // Navigation state
+  const [view, setView] = useState<PlayGolfView>("mode-picker");
+  const [activeCardIdx, setActiveCardIdx] = useState<0 | 1>(0);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  // Courses state
+  const [courses, setCourses] = useState<PlayGolfCourseItem[]>(() => cachedPlayGolfCourses || []);
+  const [loadingCourses, setLoadingCourses] = useState<boolean>(() => !cachedPlayGolfCourses);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [coursePickerFor, setCoursePickerFor] = useState<"normal" | "mini">("normal");
+
+  // Normal Game setup & active round
+  const [selectedCourse, setSelectedCourse] = useState<PlayGolfCourseItem | null>(null);
+  const [holesMode, setHolesMode] = useState<PlayGolfHolesMode>("FULL_18");
+  const [startingRound, setStartingRound] = useState(false);
+  const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(null);
+
+  // Mini Tournament create, join & active state
+  const [miniName, setMiniName] = useState("Saturday Morning Skins");
+  const [miniCourse, setMiniCourse] = useState<PlayGolfCourseItem | null>(null);
+  const [miniHolesMode, setMiniHolesMode] = useState<PlayGolfHolesMode>("FULL_18");
+  const [miniFormat, setMiniFormat] = useState<MiniTournamentFormat>("STROKE_PLAY");
+  const [miniMaxPlayers, setMiniMaxPlayers] = useState<number>(8);
+  const [creatingMini, setCreatingMini] = useState(false);
+  const [activeMini, setActiveMini] = useState<MiniTournamentDetail | null>(null);
+  const [refreshingLobby, setRefreshingLobby] = useState(false);
+
+  // Join by code state
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [lookupResult, setLookupResult] = useState<MiniTournamentLookup | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [joiningMini, setJoiningMini] = useState(false);
+
+  // Scorecard state (shared cleanly between Normal Game & Mini Tournament)
+  const [scorecardMode, setScorecardMode] = useState<"casual" | "mini">("casual");
+  const [activeHoleIdx, setActiveHoleIdx] = useState(0);
+  const [holeScoresMap, setHoleScoresMap] = useState<Record<string, HoleScoreEntry>>({});
+  const [savingHole, setSavingHole] = useState(false);
+  const [finishingRound, setFinishingRound] = useState(false);
+
+  // Official live registered tournament shortcut (if player has one today)
+  const activeOfficialTournament = useMemo(() => {
+    const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
+    return (
+      liveTournaments.find(
+        (t: any) =>
+          regSet.has(t.id) &&
+          (t.status === "LIVE" ||
+            String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
+            String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
+      ) || null
+    );
+  }, [liveTournaments, registeredTournamentIds]);
+
+  const loadCourses = useCallback(async () => {
+    if (!cachedPlayGolfCourses) setLoadingCourses(true);
+    try {
+      const list = await playGolfApi.listCourses();
+      cachedPlayGolfCourses = Array.isArray(list) ? list : [];
+      setCourses(cachedPlayGolfCourses);
+    } catch {
+      // keep existing
+    } finally {
+      setLoadingCourses(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCourses();
+  }, [loadCourses]);
+
+  // Match player's home club to a course
+  const homeCourse = useMemo(() => {
+    const userClub = String(
+      authenticatedPlayer?.club || authenticatedPlayer?.homeClub || "",
+    )
+      .trim()
+      .toLowerCase();
+    if (!courses.length) return null;
+    if (userClub) {
+      const found = courses.find(
+        (c) =>
+          c.name.toLowerCase().includes(userClub) ||
+          userClub.includes(c.name.toLowerCase().replace(/\bgolf\s*(club|course)\b/g, "").trim()),
+      );
+      if (found) return found;
+    }
+    return courses[0] || null;
+  }, [courses, authenticatedPlayer?.club, authenticatedPlayer?.homeClub]);
+
+  useEffect(() => {
+    if (!miniCourse && homeCourse) {
+      setMiniCourse(homeCourse);
+    }
+  }, [homeCourse, miniCourse]);
+
+  // Debounced lookup when typing Join Code
+  useEffect(() => {
+    if (view !== "join-code") return;
+    const cleaned = joinCodeInput.replace(/[^A-Za-z0-9]/g, "");
+    if (cleaned.length < 4) {
+      setLookupResult(null);
+      setLookupError(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setLookingUp(true);
+      setLookupError(null);
+      try {
+        const res = await playGolfApi.lookupMiniTournament(joinCodeInput, token);
+        if (!cancelled) {
+          setLookupResult(res);
+          setLookupError(null);
+        }
+      } catch (e: any) {
+        if (!cancelled) {
+          setLookupResult(null);
+          setLookupError(e?.message || "No Mini Tournament found with that code.");
+        }
+      } finally {
+        if (!cancelled) setLookingUp(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [view, joinCodeInput, token]);
+
+  const scrollToModeCard = (idx: 0 | 1) => {
+    setActiveCardIdx(idx);
+    const el = carouselRef.current;
+    if (!el) return;
+    const cardWidth = el.clientWidth * 0.86;
+    el.scrollTo({ left: idx === 0 ? 0 : cardWidth, behavior: "smooth" });
+  };
+
+  const requireSignedIn = (): boolean => {
+    if (!authenticatedPlayer?.id) {
+      showToast?.("Please sign in to play and save rounds", "error", "SIGN IN REQUIRED");
+      switchScreen("login");
+      return false;
+    }
+    return true;
+  };
+
+  const handleStartNormalRound = async () => {
+    if (!requireSignedIn() || !selectedCourse) return;
+    setStartingRound(true);
+    try {
+      const round = await playGolfApi.startCasualRound(
+        { courseId: selectedCourse.id, holesMode },
+        token,
+      );
+      setActiveCasualRound(round);
+      setScorecardMode("casual");
+      setActiveHoleIdx(0);
+      setHoleScoresMap((round.holeScores as Record<string, HoleScoreEntry>) || {});
+      setView("scorecard");
+      showToast?.(`Round started at ${selectedCourse.name}`, "success", "TEE OFF");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not start round", "error", "ERROR");
+    } finally {
+      setStartingRound(false);
+    }
+  };
+
+  const handleCreateMiniTournament = async () => {
+    if (!requireSignedIn()) return;
+    if (!miniName.trim()) {
+      showToast?.("Enter a tournament name", "error", "MISSING NAME");
+      return;
+    }
+    if (!miniCourse) {
+      showToast?.("Select a golf course", "error", "MISSING COURSE");
+      return;
+    }
+    setCreatingMini(true);
+    try {
+      const created = await playGolfApi.createMiniTournament(
+        {
+          name: miniName.trim(),
+          courseId: miniCourse.id,
+          holesMode: miniHolesMode,
+          format: miniFormat,
+          maxPlayers: miniMaxPlayers,
+        },
+        token,
+      );
+      setActiveMini(created);
+      setView("lobby");
+      showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not create Mini Tournament", "error", "ERROR");
+    } finally {
+      setCreatingMini(false);
+    }
+  };
+
+  const handleJoinMiniTournament = async () => {
+    if (!requireSignedIn()) return;
+    if (!joinCodeInput.trim()) {
+      showToast?.("Enter a join code first", "error", "MISSING CODE");
+      return;
+    }
+    setJoiningMini(true);
+    try {
+      const joined = await playGolfApi.joinMiniTournament(joinCodeInput.trim(), token);
+      setActiveMini(joined);
+      setJoinCodeInput("");
+      setLookupResult(null);
+      if (joined.status === "IN_PROGRESS") {
+        setScorecardMode("mini");
+        setActiveHoleIdx(0);
+        setHoleScoresMap(joined.myEntry?.holeScores || {});
+        setView("scorecard");
+      } else {
+        setView("lobby");
+      }
+      showToast?.(`Joined "${joined.name}"!`, "success", "JOINED");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not join Mini Tournament", "error", "JOIN FAILED");
+    } finally {
+      setJoiningMini(false);
+    }
+  };
+
+  const refreshActiveMini = async () => {
+    if (!activeMini) return;
+    setRefreshingLobby(true);
+    try {
+      const fresh = await playGolfApi.getMiniTournament(activeMini.id, token);
+      setActiveMini(fresh);
+      if (fresh.status === "IN_PROGRESS" && view === "lobby" && !fresh.isHost) {
+        setScorecardMode("mini");
+        setActiveHoleIdx(0);
+        setHoleScoresMap(fresh.myEntry?.holeScores || {});
+        setView("scorecard");
+      }
+    } catch {
+      // ignore
+    } finally {
+      setRefreshingLobby(false);
+    }
+  };
+
+  const handleStartMiniRound = async () => {
+    if (!activeMini) return;
+    setStartingRound(true);
+    try {
+      const started = activeMini.isHost
+        ? await playGolfApi.startMiniTournament(activeMini.id, token)
+        : await playGolfApi.getMiniTournament(activeMini.id, token);
+      setActiveMini(started);
+      setScorecardMode("mini");
+      setActiveHoleIdx(0);
+      setHoleScoresMap(started.myEntry?.holeScores || {});
+      setView("scorecard");
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not start tournament", "error", "ERROR");
+    } finally {
+      setStartingRound(false);
+    }
+  };
+
+  const activeHoles = useMemo(() => {
+    if (scorecardMode === "mini") return activeMini?.course?.holes || [];
+    return activeCasualRound?.course?.holes || [];
+  }, [scorecardMode, activeMini, activeCasualRound]);
+
+  const currentHole = activeHoles[activeHoleIdx] || activeHoles[0];
+
+  const getCurrentHoleEntry = (): HoleScoreEntry => {
+    if (!currentHole) return { strokes: 4, putts: 2, fairway: null, gir: null };
+    const existing = holeScoresMap[String(currentHole.holeNumber)];
+    if (existing) return existing;
+    return { strokes: currentHole.par || 4, putts: 2, fairway: null, gir: null };
+  };
+
+  const persistHoleEntry = async (holeNumber: number, nextEntry: HoleScoreEntry) => {
+    setHoleScoresMap((prev) => ({ ...prev, [String(holeNumber)]: nextEntry }));
+    setSavingHole(true);
+    try {
+      if (scorecardMode === "mini" && activeMini) {
+        const updated = await playGolfApi.updateMiniTournamentScore(
+          activeMini.id,
+          { holeNumber, ...nextEntry },
+          token,
+        );
+        setActiveMini(updated);
+      } else if (scorecardMode === "casual" && activeCasualRound) {
+        const updated = await playGolfApi.updateCasualRoundScore(
+          activeCasualRound.id,
+          { holeNumber, ...nextEntry },
+          token,
+        );
+        setActiveCasualRound(updated);
+      }
+    } catch {
+      // keep optimistic local state
+    } finally {
+      setSavingHole(false);
+    }
+  };
+
+  const handleFinishRound = async () => {
+    if (!currentHole) return;
+    setFinishingRound(true);
+    try {
+      const entry = getCurrentHoleEntry();
+      await persistHoleEntry(currentHole.holeNumber, entry);
+      if (scorecardMode === "mini" && activeMini) {
+        const finalMini = activeMini.isHost
+          ? await playGolfApi.completeMiniTournament(activeMini.id, token)
+          : await playGolfApi.getMiniTournament(activeMini.id, token);
+        setActiveMini(finalMini);
+        setView("leaderboard");
+        showToast?.("Mini Tournament scores saved!", "success", "ROUND COMPLETE");
+      } else if (scorecardMode === "casual" && activeCasualRound) {
+        const done = await playGolfApi.completeCasualRound(activeCasualRound.id, token);
+        setActiveCasualRound(done);
+        setView("leaderboard");
+        showToast?.("Casual round saved to your history!", "success", "ROUND COMPLETE");
+      }
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not finish round", "error", "ERROR");
+    } finally {
+      setFinishingRound(false);
+    }
+  };
+
+  // Filtered courses for Screen 2
+  const filteredCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
+    const list = q
+      ? courses.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) || c.location.toLowerCase().includes(q),
+        )
+      : courses;
+    if (!q && homeCourse) {
+      return list.filter((c) => c.id !== homeCourse.id);
+    }
+    return list;
+  }, [courses, courseSearch, homeCourse]);
+
+  // ── SCREEN 8: MINI LEADERBOARD / ROUND COMPLETE SUMMARY ──
+  if (view === "leaderboard") {
+    if (scorecardMode === "casual" && activeCasualRound) {
+      const holes = activeCasualRound.course?.holes || [];
+      const totalPar = holes.reduce((s, h) => s + h.par, 0);
+      const entries = Object.values(holeScoresMap);
+      const gross = entries.reduce((s, e) => s + (e.strokes || 0), 0);
+      const putts = entries.reduce((s, e) => s + (e.putts || 0), 0);
+      const toPar = entries.length > 0 ? gross - totalPar : 0;
+
+      return (
+        <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+          <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+            <header className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setView("mode-picker")}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                aria-label="Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="text-center">
+                <h1
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Round Summary
+                </h1>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                  {activeCasualRound.course.name} · {holesModeLabel(activeCasualRound.holesMode)}
+                </p>
+              </div>
+              <div className="w-10" />
+            </header>
+
+            <div className="rounded-[28px] bg-[#0f3d2e] text-white p-6 text-center shadow-lg shadow-[#0f3d2e]/20">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wider">
+                <Check className="w-3 h-3 stroke-[3]" />
+                CASUAL ROUND COMPLETE
+              </span>
+              <div
+                className="font-serif text-[48px] font-bold text-white leading-none mt-4 tabular-nums"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {gross || "--"}
+              </div>
+              <p className="text-[13px] text-[#c9f26b] font-semibold mt-1.5">
+                {formatToPar(toPar)} to Par · {entries.length} Holes Recorded · {putts} Putts
+              </p>
+              <p className="text-[11.5px] text-white/60 mt-3">
+                Saved to your casual round history (does not affect official WHS Handicap).
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const summary = `OpenClubOS Casual Round at ${activeCasualRound.course.name} (${holesModeLabel(activeCasualRound.holesMode)}): Gross ${gross} (${formatToPar(toPar)}), ${putts} Putts.`;
+                  navigator.clipboard?.writeText(summary);
+                  showToast?.("Round summary copied to clipboard!", "success", "SHARED");
+                }}
+                className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Share Scorecard &amp; Results</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchScreen("hub")}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer"
+              >
+                Back to Home
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (activeMini) {
+      const leader = activeMini.standings[0];
+      const isFinished = activeMini.status === "COMPLETED";
+      return (
+        <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+          <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+            <header className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setView(isFinished ? "mode-picker" : "scorecard")}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                aria-label="Back"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="text-center min-w-0 px-2">
+                <h1
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Mini Leaderboard
+                </h1>
+                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#1f6b4f] truncate">
+                  {activeMini.course.name} · {holesModeLabel(activeMini.holesMode)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshActiveMini()}
+                className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                aria-label="Refresh leaderboard"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshingLobby ? "animate-spin" : ""}`} />
+              </button>
+            </header>
+
+            {leader && (
+              <div className="rounded-[28px] bg-[#0f3d2e] text-white p-5 flex items-center justify-between gap-3 shadow-lg shadow-[#0f3d2e]/20">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-14 h-14 rounded-full ring-2 ring-[#c9f26b] bg-white/15 overflow-hidden grid place-items-center font-bold text-[15px] shrink-0">
+                    <SmartImage
+                      src={leader.profilePhoto || undefined}
+                      alt={leader.name}
+                      className="w-full h-full object-cover"
+                      fallback={<span>{getTwoInitials(leader.name)}</span>}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#c9f26b] block">
+                      {isFinished ? "MINI TOURNAMENT WINNER" : "CURRENT LEADER"}
+                    </span>
+                    <h2
+                      className="font-serif text-[20px] font-bold text-white truncate mt-0.5"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {leader.name}
+                    </h2>
+                    <span className="text-[12px] text-white/65">
+                      {leader.thru > 0 ? `${leader.gross} Gross · Thru ${leader.thru}` : "Ready to tee off"}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div
+                    className="font-serif text-[28px] font-bold text-[#c9f26b] leading-none tabular-nums"
+                    style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                  >
+                    {activeMini.format === "STABLEFORD"
+                      ? `${leader.stablefordPoints} pts`
+                      : leader.thru > 0
+                        ? formatToPar(leader.toPar)
+                        : "E"}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {activeMini.standings.map((row) => (
+                <div
+                  key={row.participantId}
+                  className={`rounded-[22px] p-3.5 flex items-center justify-between gap-3 border transition-all ${
+                    row.isCurrentUser
+                      ? "bg-[#f5faf6] border-2 border-[#0f3d2e]"
+                      : "bg-[#fffdf7] border-[#0f3d2e]/10"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-6 text-center font-serif text-[16px] font-bold text-[#0f3d2e]/70 shrink-0 tabular-nums"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {row.rank}
+                    </span>
+                    <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
+                      <SmartImage
+                        src={row.profilePhoto || undefined}
+                        alt={row.name}
+                        className="w-full h-full object-cover"
+                        fallback={<span>{getTwoInitials(row.name)}</span>}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[14px] font-bold text-[#0f3d2e] truncate">
+                          {row.name}
+                        </span>
+                        {row.isCurrentUser && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase shrink-0">
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11.5px] text-[#0f3d2e]/55">
+                        {row.thru > 0 ? `Thru ${row.thru} · Gross ${row.gross}` : "Not started"}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[12.5px] font-bold tabular-nums shrink-0 ${
+                      row.thru === 0
+                        ? "bg-[#ebe6da] text-[#0f3d2e]/60"
+                        : row.toPar < 0
+                          ? "bg-[#009A60] text-white"
+                          : row.toPar === 0
+                            ? "bg-[#0f3d2e] text-white"
+                            : "bg-[#ebe6da] text-[#0f3d2e]"
+                    }`}
+                  >
+                    {activeMini.format === "STABLEFORD"
+                      ? `${row.stablefordPoints} pts`
+                      : row.thru > 0
+                        ? formatToPar(row.toPar)
+                        : "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const lines = activeMini.standings.map(
+                    (s) =>
+                      `${s.rank}. ${s.name} — ${
+                        activeMini.format === "STABLEFORD"
+                          ? `${s.stablefordPoints} pts`
+                          : `${s.gross} (${formatToPar(s.toPar)})`
+                      }`,
+                  );
+                  const txt = `${activeMini.name} (${activeMini.course.name})\n${lines.join("\n")}`;
+                  navigator.clipboard?.writeText(txt);
+                  showToast?.("Mini Leaderboard copied to share!", "success", "SHARED");
+                }}
+                className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Share Scorecard &amp; Results</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchScreen("hub")}
+                className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] cursor-pointer"
+              >
+                Back to Home
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+  }
+
+  // ── SCREEN 7: LIVE HOLE-BY-HOLE SCORECARD ──
+  if (view === "scorecard" && currentHole) {
+    const entry = getCurrentHoleEntry();
+    const badge = getScoreBadge(entry.strokes, currentHole.par);
+    const totalStrokesSoFar = Object.values(holeScoresMap).reduce(
+      (s, e) => s + (e.strokes || 0),
+      0,
+    );
+    const parSoFar = activeHoles.reduce(
+      (s, h) => (holeScoresMap[String(h.holeNumber)] ? s + h.par : s),
+      0,
+    );
+    const runningToPar =
+      Object.keys(holeScoresMap).length > 0 ? totalStrokesSoFar - parSoFar : 0;
+    const isLastHole = activeHoleIdx >= activeHoles.length - 1;
+    const title =
+      scorecardMode === "mini"
+        ? activeMini?.name || "Mini Tournament"
+        : activeCasualRound?.course?.name || "Casual Round";
+    const subTitle =
+      scorecardMode === "mini"
+        ? activeMini?.course?.name || ""
+        : holesModeLabel(activeCasualRound?.holesMode || "FULL_18");
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        {/* Top Dark Forest Header + Horizontal Hole Strip */}
+        <div className="bg-[#0f3d2e] text-white px-4 pt-4 pb-3.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setView(scorecardMode === "mini" ? "lobby" : "mode-picker")}
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center text-white cursor-pointer shrink-0"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center min-w-0 flex-1">
+              <div className="text-[14.5px] font-bold truncate">{title}</div>
+              <div className="text-[10.5px] text-white/65 truncate">{subTitle}</div>
+            </div>
+            {scorecardMode === "mini" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void refreshActiveMini();
+                  setView("leaderboard");
+                }}
+                className="h-9 px-3 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>Board</span>
+              </button>
+            ) : (
+              <div className="w-9 shrink-0" />
+            )}
+          </div>
+
+          {/* Horizontal Hole Selector Strip */}
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide mt-3.5 pb-0.5">
+            {activeHoles.map((h, i) => {
+              const saved = holeScoresMap[String(h.holeNumber)];
+              const isActive = i === activeHoleIdx;
+              return (
+                <button
+                  key={h.holeNumber}
+                  type="button"
+                  onClick={() => setActiveHoleIdx(i)}
+                  className={`min-w-[40px] py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer shrink-0 ${
+                    isActive
+                      ? "bg-[#c9f26b] text-[#0f3d2e] font-bold"
+                      : saved
+                        ? "bg-white/15 text-white"
+                        : "bg-white/5 text-white/55 hover:bg-white/10"
+                  }`}
+                >
+                  <span className="text-[11px] font-bold leading-none">{h.holeNumber}</span>
+                  <span className="text-[9.5px] mt-1 leading-none opacity-80">
+                    {saved ? saved.strokes : `P${h.par}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Scrollable Active Hole Body */}
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 py-4 space-y-4">
+          {/* Active Hole Card */}
+          <div className="rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-5 shadow-xs space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  className="font-serif text-[28px] font-bold text-[#0f3d2e] leading-none"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Hole {currentHole.holeNumber}
+                </h2>
+                <p className="text-[12.5px] font-medium text-[#1f6b4f] mt-1">
+                  Par {currentHole.par} · {currentHole.yardage} yds
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="px-3 py-1 rounded-full bg-[#f5f1e6] text-[#0f3d2e] text-[12px] font-bold tabular-nums inline-block">
+                  Total: {totalStrokesSoFar || 0} · {formatToPar(runningToPar)}
+                </span>
+                {savingHole && (
+                  <span className="block text-[10px] text-[#1f6b4f] mt-1">Saving...</span>
+                )}
+              </div>
+            </div>
+
+            {/* Giant Stroke Stepper */}
+            <div className="flex items-center justify-center gap-6 py-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = Math.max(1, entry.strokes - 1);
+                  void persistHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
+                }}
+                className="w-14 h-14 rounded-full bg-[#f5f1e6] hover:bg-[#ebe6da] border border-[#0f3d2e]/15 grid place-items-center text-[#0f3d2e] active:scale-95 cursor-pointer transition-all"
+                aria-label="Decrease strokes"
+              >
+                <Minus className="w-5 h-5 stroke-[2.5]" />
+              </button>
+              <div className="text-center min-w-[96px]">
+                <div
+                  className="font-serif text-[56px] font-bold text-[#0f3d2e] leading-none tabular-nums"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {entry.strokes}
+                </div>
+                <span
+                  className={`inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badge.cls}`}
+                >
+                  {badge.label}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = Math.min(20, entry.strokes + 1);
+                  void persistHoleEntry(currentHole.holeNumber, { ...entry, strokes: next });
+                }}
+                className="w-14 h-14 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] grid place-items-center text-[#c9f26b] active:scale-95 cursor-pointer transition-all shadow-md shadow-[#0f3d2e]/20"
+                aria-label="Increase strokes"
+              >
+                <Plus className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            </div>
+
+            {/* Putts, Fairway & GIR */}
+            <div className="border-t border-[#0f3d2e]/10 pt-4 space-y-3.5">
+              {/* Putts */}
+              <div className="flex items-center justify-between">
+                <span className="text-[12.5px] font-semibold text-[#0f3d2e]">Putts</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void persistHoleEntry(currentHole.holeNumber, {
+                        ...entry,
+                        putts: Math.max(0, (entry.putts ?? 2) - 1),
+                      })
+                    }
+                    className="w-8 h-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-5 text-center text-[14px] font-bold tabular-nums">
+                    {entry.putts ?? 2}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void persistHoleEntry(currentHole.holeNumber, {
+                        ...entry,
+                        putts: Math.min(10, (entry.putts ?? 2) + 1),
+                      })
+                    }
+                    className="w-8 h-8 rounded-full bg-[#0f3d2e] text-[#c9f26b] grid place-items-center cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Fairway */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12.5px] font-semibold text-[#0f3d2e]">Fairway</span>
+                <div className="flex gap-1.5">
+                  {(["LEFT", "HIT", "RIGHT"] as const).map((fw) => {
+                    const active = entry.fairway === fw;
+                    return (
+                      <button
+                        key={fw}
+                        type="button"
+                        onClick={() =>
+                          void persistHoleEntry(currentHole.holeNumber, {
+                            ...entry,
+                            fairway: active ? null : fw,
+                          })
+                        }
+                        className={`px-3 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${
+                          active
+                            ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                            : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
+                        }`}
+                      >
+                        {fw === "LEFT" ? "Left" : fw === "HIT" ? "Hit" : "Right"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* GIR */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12.5px] font-semibold text-[#0f3d2e]">
+                  Green in Regulation
+                </span>
+                <div className="flex gap-1.5">
+                  {[
+                    { label: "Yes", val: true },
+                    { label: "No", val: false },
+                  ].map((opt) => {
+                    const active = entry.gir === opt.val;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() =>
+                          void persistHoleEntry(currentHole.holeNumber, {
+                            ...entry,
+                            gir: active ? null : opt.val,
+                          })
+                        }
+                        className={`px-3.5 py-1 rounded-full text-[11.5px] font-semibold border cursor-pointer transition-all ${
+                          active
+                            ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                            : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/70"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Hole Navigation Footer */}
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 grid grid-cols-2 gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={activeHoleIdx === 0}
+            onClick={() => setActiveHoleIdx((i) => Math.max(0, i - 1))}
+            className="h-12 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] font-semibold text-[13.5px] disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Previous Hole</span>
+          </button>
+          {isLastHole ? (
+            <button
+              type="button"
+              disabled={finishingRound}
+              onClick={() => void handleFinishRound()}
+              className="h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[13.5px] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>{finishingRound ? "Finishing..." : "Finish Round"}</span>
+              <Check className="w-4 h-4 text-[#c9f26b]" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={async () => {
+                await persistHoleEntry(currentHole.holeNumber, entry);
+                setActiveHoleIdx((i) => Math.min(activeHoles.length - 1, i + 1));
+              }}
+              className="h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[13.5px] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>Next Hole</span>
+              <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 6: JOIN MINI TOURNAMENT WITH CODE ──
+  if (view === "join-code") {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView("mode-picker")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Join Tournament
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                ENTER JOIN CODE
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          <div className="text-center pt-2">
+            <div className="w-[100px] h-[100px] rounded-[32px] bg-[#c9f26b]/35 grid place-items-center mx-auto mb-4">
+              <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e]">
+                <KeyRound className="w-8 h-8" />
+              </div>
+            </div>
+            <h2
+              className="font-serif text-[24px] font-bold text-[#0f3d2e]"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Enter your join code
+            </h2>
+            <p className="text-[13px] text-[#0f3d2e]/65 mt-1.5 max-w-[280px] mx-auto leading-relaxed">
+              Ask the host for their 6-character OpenClubOS code to join their Mini Tournament.
+            </p>
+          </div>
+
+          <input
+            type="text"
+            value={joinCodeInput}
+            onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase().slice(0, 7))}
+            placeholder="OC-0000"
+            className="w-full h-14 rounded-2xl bg-white border border-[#0f3d2e]/15 text-center font-serif text-[26px] font-bold tracking-[0.18em] text-[#0f3d2e] placeholder:text-[#0f3d2e]/25 focus:outline-none focus:border-[#0f3d2e]"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          />
+
+          {lookingUp && (
+            <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 animate-pulse space-y-2.5">
+              <div className="h-24 rounded-2xl bg-[#0f3d2e]/10" />
+              <div className="h-4 w-44 rounded bg-[#0f3d2e]/15" />
+              <div className="h-3 w-32 rounded bg-[#0f3d2e]/10" />
+            </div>
+          )}
+
+          {lookupError && !lookingUp && (
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-[12.5px] text-rose-700 text-center">
+              {lookupError}
+            </div>
+          )}
+
+          {lookupResult && !lookingUp && (
+            <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/12 overflow-hidden shadow-xs">
+              <div className="relative h-28 bg-[#0f3d2e]">
+                <img
+                  src={getCourseBannerPhoto(lookupResult.course, 1)}
+                  alt={lookupResult.course.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/85 via-[#0f3d2e]/20 to-transparent" />
+                <span
+                  className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                    lookupResult.isFull
+                      ? "bg-rose-600 text-white"
+                      : "bg-[#c9f26b] text-[#0f3d2e]"
+                  }`}
+                >
+                  {lookupResult.isFull
+                    ? `FULL (${lookupResult.participantsCount}/${lookupResult.maxPlayers})`
+                    : `${lookupResult.participantsCount} / ${lookupResult.maxPlayers} PLAYERS · ${lookupResult.spotsLeft} SPOTS LEFT`}
+                </span>
+              </div>
+              <div className="p-4 space-y-2">
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {lookupResult.name}
+                </h3>
+                <p className="text-[12.5px] text-[#0f3d2e]/65">
+                  Hosted by <strong className="text-[#0f3d2e]">{lookupResult.hostName}</strong>
+                </p>
+                <p className="text-[12px] font-medium text-[#1f6b4f]">
+                  {lookupResult.course.name} · {holesModeLabel(lookupResult.holesMode)} ·{" "}
+                  {lookupResult.format === "STABLEFORD" ? "Stableford" : "Stroke Play"}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+          <button
+            type="button"
+            disabled={joiningMini || !lookupResult || lookupResult.isFull}
+            onClick={() => void handleJoinMiniTournament()}
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-50 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {lookupResult?.isFull ? (
+              <>
+                <Lock className="w-4 h-4" />
+                <span>Tournament Full ({lookupResult.maxPlayers}/{lookupResult.maxPlayers})</span>
+              </>
+            ) : (
+              <>
+                <span>{joiningMini ? "Joining..." : "Join Mini Tournament"}</span>
+                {!joiningMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 5: MINI TOURNAMENT LIVE LOBBY & JOIN CODE ──
+  if (view === "lobby" && activeMini) {
+    const pct = Math.min(100, Math.round((activeMini.participantsCount / activeMini.maxPlayers) * 100));
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView("mode-picker")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Tournament Lobby
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                {activeMini.name}
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider">
+              {activeMini.status === "IN_PROGRESS" ? "LIVE" : "WAITING"}
+            </span>
+          </header>
+
+          {/* Dark Forest Shareable Join Code Hero Card */}
+          <div className="rounded-[28px] bg-[#0f3d2e] text-white p-5 text-center shadow-lg shadow-[#0f3d2e]/20">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#c9f26b]">
+              SHAREABLE JOIN CODE
+            </span>
+            <div
+              className="font-serif text-[38px] font-bold tracking-[0.14em] text-white leading-tight mt-2"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              {activeMini.joinCode}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeMini.joinCode);
+                  showToast?.(`Join code ${activeMini.joinCode} copied!`, "success", "COPIED");
+                }}
+                className="h-10 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const msg = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use code: ${activeMini.joinCode}`;
+                  navigator.clipboard?.writeText(msg);
+                  showToast?.("Invite message copied to share!", "success", "INVITE READY");
+                }}
+                className="h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share Invite</span>
+              </button>
+            </div>
+            <p className="text-[11.5px] text-white/70 mt-4 pt-3.5 border-t border-white/15">
+              {activeMini.course.name} · {holesModeLabel(activeMini.holesMode)} ·{" "}
+              {activeMini.format === "STABLEFORD" ? "Stableford" : "Stroke Play"}
+            </p>
+          </div>
+
+          {/* Players Joined Roster */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                PLAYERS JOINED · {activeMini.participantsCount} / {activeMini.maxPlayers}
+              </span>
+              <button
+                type="button"
+                onClick={() => void refreshActiveMini()}
+                className="text-[11.5px] font-semibold text-[#1f6b4f] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${refreshingLobby ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+            <div className="h-2 rounded-full bg-[#0f3d2e]/10 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#009A60] transition-all duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+
+            <div className="space-y-2">
+              {activeMini.standings.map((p) => (
+                <div
+                  key={p.participantId}
+                  className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
+                      <SmartImage
+                        src={p.profilePhoto || undefined}
+                        alt={p.name}
+                        className="w-full h-full object-cover"
+                        fallback={<span>{getTwoInitials(p.name)}</span>}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-bold text-[#0f3d2e] truncate">{p.name}</div>
+                      <div className="text-[11.5px] text-[#0f3d2e]/55">
+                        HCP {Number(p.handicap || 0).toFixed(1)}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                      p.isHost
+                        ? "bg-[#c9f26b] text-[#0f3d2e]"
+                        : "bg-[#e8f5ed] text-[#1f6b4f]"
+                    }`}
+                  >
+                    {p.isHost ? "HOST" : "READY"}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {activeMini.spotsLeft > 0 && (
+              <div className="rounded-2xl border border-dashed border-[#0f3d2e]/20 bg-[#fffdf7]/60 p-3.5 text-center text-[12px] text-[#0f3d2e]/65">
+                Share code <strong className="text-[#0f3d2e]">{activeMini.joinCode}</strong> to
+                invite up to {activeMini.spotsLeft} more{" "}
+                {activeMini.spotsLeft === 1 ? "player" : "players"}.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+          {activeMini.isHost || activeMini.status === "IN_PROGRESS" ? (
+            <button
+              type="button"
+              disabled={startingRound}
+              onClick={() => void handleStartMiniRound()}
+              className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>
+                {startingRound
+                  ? "Launching..."
+                  : activeMini.status === "IN_PROGRESS"
+                    ? "Open Live Scorecard"
+                    : "Start Mini Tournament"}
+              </span>
+              <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
+            </button>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[12.5px] font-medium text-[#0f3d2e]/70">
+                Waiting for host to tee off...
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await playGolfApi.leaveMiniTournament(activeMini.id, token).catch(() => {});
+                  setActiveMini(null);
+                  setView("mode-picker");
+                }}
+                className="px-4 py-2 rounded-full bg-white border border-[#0f3d2e]/15 text-[12px] font-semibold text-rose-600 cursor-pointer"
+              >
+                Leave Lobby
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 4: CREATE MINI TOURNAMENT ──
+  if (view === "create-mini") {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-4">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView("mode-picker")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Mini Tournament
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                CREATE PRIVATE EVENT
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          {/* Live Photo Preview Banner */}
+          <div className="relative h-32 rounded-[24px] overflow-hidden bg-[#0f3d2e]">
+            <img
+              src={getCourseBannerPhoto(miniCourse, 0)}
+              alt={miniCourse?.name || "Golf Course"}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/90 via-[#0f3d2e]/30 to-transparent" />
+            <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider">
+              FREE · MAX {miniMaxPlayers}
+            </span>
+            <div className="absolute bottom-3 left-4 right-4 text-white">
+              <h2
+                className="font-serif text-[18px] font-bold leading-tight truncate"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {miniName.trim() || "Untitled Mini Tournament"}
+              </h2>
+              <p className="text-[11.5px] text-white/75 truncate mt-0.5">
+                {miniCourse?.name || "Select a golf course"} · {holesModeLabel(miniHolesMode)}
+              </p>
+            </div>
+          </div>
+
+          {/* Form Card */}
+          <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-4">
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                TOURNAMENT NAME
+              </label>
+              <input
+                type="text"
+                value={miniName}
+                onChange={(e) => setMiniName(e.target.value)}
+                placeholder="e.g. Saturday Morning Skins"
+                className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                GOLF COURSE
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setCoursePickerFor("mini");
+                  setCourseSearch("");
+                  setView("select-course");
+                }}
+                className="w-full rounded-xl bg-white border border-[#0f3d2e]/12 p-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:border-[#0f3d2e]/35"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[12px] text-[#0f3d2e] shrink-0">
+                    <SmartImage
+                      src={miniCourse?.clubLogo || undefined}
+                      alt={miniCourse?.name || "Club"}
+                      className="w-full h-full object-cover"
+                      fallback={<span>{getTwoInitials(miniCourse?.name || "GC")}</span>}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-bold text-[#0f3d2e] truncate">
+                      {miniCourse?.name || "Choose golf course"}
+                    </div>
+                    <div className="text-[11.5px] text-[#0f3d2e]/55 truncate">
+                      {miniCourse?.location || "Tap to browse courses"}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#0f3d2e]/40 shrink-0" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                ROUND LENGTH
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "FULL_18", label: "Full 18" },
+                    { id: "FRONT_9", label: "Front 9" },
+                    { id: "BACK_9", label: "Back 9" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMiniHolesMode(opt.id)}
+                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
+                      miniHolesMode === opt.id
+                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                SCORING FORMAT
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: "STROKE_PLAY", label: "Stroke Play" },
+                    { id: "STABLEFORD", label: "Stableford" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMiniFormat(opt.id)}
+                    className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all ${
+                      miniFormat === opt.id
+                        ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                        : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                PLAYER LIMIT (MAX 10)
+              </label>
+              <div className="rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between">
+                <button
+                  type="button"
+                  disabled={miniMaxPlayers <= 2}
+                  onClick={() => setMiniMaxPlayers((n) => Math.max(2, n - 1))}
+                  className="w-9 h-9 rounded-full bg-[#f5f1e6] disabled:opacity-35 grid place-items-center text-[#0f3d2e] cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span
+                  className="font-serif text-[18px] font-bold text-[#0f3d2e]"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {miniMaxPlayers} Players
+                </span>
+                <button
+                  type="button"
+                  disabled={miniMaxPlayers >= 10}
+                  onClick={() => setMiniMaxPlayers((n) => Math.min(10, n + 1))}
+                  className="w-9 h-9 rounded-full bg-[#0f3d2e] disabled:opacity-35 grid place-items-center text-[#c9f26b] cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
+                Minimum 2, maximum 10 players per Mini Tournament.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+          <button
+            type="button"
+            disabled={creatingMini}
+            onClick={() => void handleCreateMiniTournament()}
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>{creatingMini ? "Creating..." : "Create & Get Join Code"}</span>
+            {!creatingMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 3: NORMAL GAME — ROUND SETUP (CHOOSE HOLES) ──
+  if (view === "round-setup" && selectedCourse) {
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView("select-course")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Round Setup
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                STEP 2 OF 2 · CHOOSE HOLES
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          {/* Selected Course Banner with Real Photo + Club Logo */}
+          <div className="relative h-36 rounded-[24px] overflow-hidden bg-[#0f3d2e]">
+            <img
+              src={getCourseBannerPhoto(selectedCourse, 0)}
+              alt={selectedCourse.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e]/90 via-[#0f3d2e]/25 to-transparent" />
+            <div className="absolute bottom-3.5 left-4 right-4 flex items-center gap-3 text-white">
+              <div className="w-11 h-11 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0">
+                <SmartImage
+                  src={selectedCourse.clubLogo || undefined}
+                  alt={selectedCourse.name}
+                  className="w-full h-full object-cover"
+                  fallback={<span>{getTwoInitials(selectedCourse.name)}</span>}
+                />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  className="font-serif text-[18px] font-bold leading-tight truncate"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  {selectedCourse.name}
+                </h2>
+                <p className="text-[12px] text-white/75 truncate">
+                  {selectedCourse.location} · Par {selectedCourse.par}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Choose Round Length */}
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+              CHOOSE ROUND LENGTH
+            </span>
+            <div className="space-y-2.5">
+              {(
+                [
+                  {
+                    id: "FULL_18" as const,
+                    title: "Full 18 Holes",
+                    subtitle: "Holes 1 – 18 · Complete championship round",
+                    duration: "~4 hrs",
+                  },
+                  {
+                    id: "FRONT_9" as const,
+                    title: "Front 9 Holes",
+                    subtitle: "Holes 1 – 9 · Outward nine",
+                    duration: "~2 hrs",
+                  },
+                  {
+                    id: "BACK_9" as const,
+                    title: "Back 9 Holes",
+                    subtitle: "Holes 10 – 18 · Inward nine",
+                    duration: "~2 hrs",
+                  },
+                ]
+              ).map((opt) => {
+                const active = holesMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setHolesMode(opt.id)}
+                    className={`w-full rounded-[22px] bg-[#fffdf7] border-2 p-4 flex items-center gap-3.5 text-left transition-all cursor-pointer ${
+                      active
+                        ? "border-[#0f3d2e] shadow-sm"
+                        : "border-[#0f3d2e]/10 hover:border-[#0f3d2e]/30"
+                    }`}
+                  >
+                    <div className="w-11 h-11 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+                      <Flag className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="font-serif text-[16px] font-bold text-[#0f3d2e]"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {opt.title}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-bold">
+                          {opt.duration}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-[#0f3d2e]/60 mt-0.5">{opt.subtitle}</p>
+                    </div>
+                    <div
+                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                        active
+                          ? "bg-[#0f3d2e] border-2 border-[#0f3d2e]"
+                          : "border-2 border-[#0f3d2e]/25"
+                      }`}
+                    >
+                      {active && <Check className="w-3 h-3 text-[#c9f26b] stroke-[3]" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Casual WHS Notice */}
+          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-start gap-3">
+            <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+              <Info className="w-4 h-4" />
+            </div>
+            <p className="text-[12px] text-[#0f3d2e]/70 leading-relaxed">
+              Casual practice round — saved to your Round History without affecting your official
+              WHS Handicap Index.
+            </p>
+          </div>
+        </div>
+
+        <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
+          <button
+            type="button"
+            disabled={startingRound}
+            onClick={() => void handleStartNormalRound()}
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#0f3d2e]/15"
+          >
+            <span>{startingRound ? "Starting Round..." : "Tee Off · Start Round"}</span>
+            {!startingRound && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 2: SELECT GOLF COURSE (WITH REAL GOLF CLUB LOGOS) ──
+  if (view === "select-course") {
+    const handlePickCourse = (course: PlayGolfCourseItem) => {
+      if (coursePickerFor === "mini") {
+        setMiniCourse(course);
+        setView("create-mini");
+      } else {
+        setSelectedCourse(course);
+        setView("round-setup");
+      }
+    };
+
+    return (
+      <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-5">
+          <header className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView(coursePickerFor === "mini" ? "create-mini" : "mode-picker")}
+              className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="text-center">
+              <h1
+                className="font-serif text-[19px] font-bold text-[#0f3d2e]"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {coursePickerFor === "mini" ? "Choose Course" : "Start a Round"}
+              </h1>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                {coursePickerFor === "mini"
+                  ? "MINI TOURNAMENT VENUE"
+                  : "STEP 1 OF 2 · SELECT COURSE"}
+              </p>
+            </div>
+            <div className="w-10" />
+          </header>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={courseSearch}
+              onChange={(e) => setCourseSearch(e.target.value)}
+              placeholder="Search golf courses or cities..."
+              className="w-full h-12 pl-11 pr-10 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+            />
+            {courseSearch && (
+              <button
+                type="button"
+                onClick={() => setCourseSearch("")}
+                className="w-6 h-6 rounded-full bg-[#f5f1e6] grid place-items-center text-[#0f3d2e]/70 absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Home Course Highlighted Card (Using Golf Club Logo) */}
+          {homeCourse && !courseSearch.trim() && (
+            <div>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+                YOUR HOME COURSE
+              </span>
+              <button
+                type="button"
+                onClick={() => handlePickCourse(homeCourse)}
+                className="w-full rounded-[24px] bg-[#0f3d2e] hover:bg-[#164e3b] text-white p-4 flex items-center justify-between gap-3 text-left shadow-md shadow-[#0f3d2e]/15 cursor-pointer transition-all"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div className="w-13 h-13 rounded-full bg-white border-2 border-[#c9f26b] overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[14px] shrink-0 p-0.5">
+                    <SmartImage
+                      src={homeCourse.clubLogo || undefined}
+                      alt={homeCourse.name}
+                      className="w-full h-full object-cover rounded-full"
+                      fallback={<span>{getTwoInitials(homeCourse.name)}</span>}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      className="font-serif text-[16.5px] font-bold text-white leading-snug truncate"
+                      style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                    >
+                      {homeCourse.name}
+                    </h3>
+                    <p className="text-[12px] text-white/70 truncate mt-0.5">
+                      {homeCourse.location} · Par {homeCourse.par} · {homeCourse.holesCount} Holes
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11.5px] font-bold shrink-0">
+                  Select →
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* All Golf Courses List (Using Golf Club Logo on Every Card) */}
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] block mb-2.5">
+              ALL GOLF COURSES
+            </span>
+            {loadingCourses ? (
+              <div className="space-y-2.5 animate-pulse">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center gap-3"
+                  >
+                    <div className="w-12 h-12 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-40 rounded bg-[#0f3d2e]/15" />
+                      <div className="h-3 w-28 rounded bg-[#0f3d2e]/10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredCourses.length === 0 ? (
+              <div className="rounded-2xl bg-[#fffdf7] border border-dashed border-[#0f3d2e]/15 p-6 text-center text-[13px] text-[#0f3d2e]/60">
+                No golf courses match your search.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredCourses.map((course) => (
+                  <button
+                    key={course.id}
+                    type="button"
+                    onClick={() => handlePickCourse(course)}
+                    className="w-full rounded-[22px] bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3 text-left shadow-2xs transition-all cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div className="w-12 h-12 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0 p-0.5">
+                        <SmartImage
+                          src={course.clubLogo || undefined}
+                          alt={course.name}
+                          className="w-full h-full object-cover rounded-full"
+                          fallback={<span>{getTwoInitials(course.name)}</span>}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3
+                          className="font-serif text-[15.5px] font-bold text-[#0f3d2e] leading-snug truncate"
+                          style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                        >
+                          {course.name}
+                        </h3>
+                        <p className="text-[12px] text-[#0f3d2e]/55 truncate mt-0.5">
+                          {course.location}
+                        </p>
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[10px] font-semibold">
+                          Par {course.par} · {course.holesCount} Holes
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#0f3d2e]/40 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 1: PLAY GOLF — SWIPEABLE MODE PICKER (DEFAULT) ──
+  return (
+    <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full min-h-0 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide flex flex-col px-4 pt-5 pb-4">
+        {/* Centered Header */}
+        <header className="text-center shrink-0">
+          <h1
+            className="font-serif text-[26px] font-bold text-[#0f3d2e] leading-tight"
+            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+          >
+            Play Golf
+          </h1>
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#1f6b4f] mt-0.5">
+            CHOOSE YOUR GAME MODE
+          </p>
+        </header>
+
+        {/* Optional Live Official Tournament Resume Pill */}
+        {activeOfficialTournament && (
+          <button
+            type="button"
+            onClick={() => switchScreen("scoring")}
+            className="mt-3.5 w-full rounded-full bg-[#0f3d2e] text-white px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm cursor-pointer shrink-0"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#c9f26b] animate-pulse shrink-0" />
+              <span className="text-[12px] font-medium truncate">
+                Official Event Today · {activeOfficialTournament.name}
+              </span>
+            </div>
+            <span className="text-[12px] font-bold text-[#c9f26b] shrink-0">Resume →</span>
+          </button>
+        )}
+
+        {/* Full-Bleed Swipeable Mode Carousel */}
+        <div
+          ref={carouselRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const nextIdx = el.scrollLeft > el.clientWidth * 0.35 ? 1 : 0;
+            if (nextIdx !== activeCardIdx) setActiveCardIdx(nextIdx);
+          }}
+          className="mt-4 -mx-4 px-4 flex gap-3.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide flex-1 min-h-[430px]"
+        >
+          {/* CARD 1: NORMAL GAME */}
+          <div className="snap-center shrink-0 w-[86%] rounded-[28px] overflow-hidden relative bg-[#0f3d2e] shadow-xl shadow-[#0f3d2e]/20 flex flex-col justify-between p-5">
+            <img
+              src={NORMAL_GAME_PHOTO}
+              alt="Sunlit championship fairway"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e] via-[#0f3d2e]/50 to-[#0f3d2e]/15" />
+
+            <div className="relative z-10">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wider">
+                CASUAL ROUND
+              </span>
+            </div>
+
+            <div className="relative z-10 space-y-3.5">
+              <div>
+                <h2
+                  className="font-serif text-[28px] font-bold text-white leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Normal Game
+                </h2>
+                <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
+                  Play a solo or friendly practice round at any golf course. Choose Full 18, Front
+                  9, or Back 9 and track every hole.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {["18 / 9 Holes", "Any Course", "Free"].map((pill) => (
+                  <span
+                    key={pill}
+                    className="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 backdrop-blur-xs text-[11px] font-semibold text-white"
+                  >
+                    {pill}
+                  </span>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCoursePickerFor("normal");
+                  setCourseSearch("");
+                  setView("select-course");
+                }}
+                className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 active:scale-[0.99] text-[#0f3d2e] font-bold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md"
+              >
+                <span>Start a Round</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </div>
+          </div>
+
+          {/* CARD 2: MINI TOURNAMENT */}
+          <div className="snap-center shrink-0 w-[86%] rounded-[28px] overflow-hidden relative bg-[#0f3d2e] shadow-xl shadow-[#0f3d2e]/20 flex flex-col justify-between p-5">
+            <img
+              src={MINI_TOURNAMENT_PHOTO}
+              alt="Friends walking onto the green"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f3d2e] via-[#0f3d2e]/55 to-[#0f3d2e]/15" />
+
+            <div className="relative z-10">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#009A60] text-white text-[10.5px] font-bold uppercase tracking-wider border border-white/20">
+                <Users className="w-3 h-3" />
+                UP TO 10 PLAYERS
+              </span>
+            </div>
+
+            <div className="relative z-10 space-y-3">
+              <div>
+                <h2
+                  className="font-serif text-[28px] font-bold text-white leading-tight"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Mini Tournament
+                </h2>
+                <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
+                  Create a private tournament with a live leaderboard and shareable join code for
+                  up to 10 friends — or join with a code.
+                </p>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setView("create-mini")}
+                  className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 active:scale-[0.99] text-[#0f3d2e] font-bold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md"
+                >
+                  <span>Start a Mini Tournament</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJoinCodeInput("");
+                    setLookupResult(null);
+                    setLookupError(null);
+                    setView("join-code");
+                  }}
+                  className="w-full h-11 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 backdrop-blur-xs text-white font-semibold text-[13.5px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <KeyRound className="w-4 h-4 text-[#c9f26b]" />
+                  <span>Join with Code</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Pagination Dots + Breathable Swipe Cue */}
+        <div className="mt-3.5 flex flex-col items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5">
+            {[0, 1].map((idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => scrollToModeCard(idx as 0 | 1)}
+                aria-label={idx === 0 ? "Normal Game" : "Mini Tournament"}
+                className={`h-2 rounded-full transition-all cursor-pointer ${
+                  activeCardIdx === idx
+                    ? "w-7 bg-[#0f3d2e]"
+                    : "w-2 bg-[#0f3d2e]/25 hover:bg-[#0f3d2e]/45"
+                }`}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#0f3d2e]/55">
+            <button
+              type="button"
+              onClick={() => scrollToModeCard(0)}
+              className="p-0.5 text-[#0f3d2e]/70 hover:text-[#0f3d2e] cursor-pointer"
+              aria-label="Previous mode"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 animate-scroll-breathe-left" />
+            </button>
+            <span>Swipe to switch mode</span>
+            <button
+              type="button"
+              onClick={() => scrollToModeCard(1)}
+              className="p-0.5 text-[#0f3d2e]/70 hover:text-[#0f3d2e] cursor-pointer"
+              aria-label="Next mode"
+            >
+              <ChevronRight className="w-3.5 h-3.5 animate-scroll-breathe-right" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {typeof renderBottomNav === "function" && renderBottomNav("play-golf")}
+    </div>
+  );
+}
