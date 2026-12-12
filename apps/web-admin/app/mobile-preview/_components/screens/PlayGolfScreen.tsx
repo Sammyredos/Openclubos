@@ -30,6 +30,9 @@ import QRCode from "qrcode";
 import { SmartImage } from "@/components/ui/smart-image";
 import {
   playGolfApi,
+  getCachedPlayGolfSessions,
+  fetchMyPlayGolfSessionsShared,
+  invalidatePlayGolfSessionsCache,
   type CasualRoundDetail,
   type HoleScoreEntry,
   type MiniTournamentDetail,
@@ -38,7 +41,7 @@ import {
   type PlayGolfCourseItem,
   type PlayGolfHolesMode,
 } from "@/lib/api/play-golf";
-import { getTwoInitials } from "../../_lib/helpers";
+import { getTwoInitials, copyTextToClipboard } from "../../_lib/helpers";
 import { subscribeAdminEvents } from "@/lib/utils";
 
 type PlayGolfView =
@@ -88,6 +91,7 @@ function getScoreBadge(strokes: number, par: number): { label: string; cls: stri
 }
 
 let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
+let cachedPlayGolfCoursesAt = 0;
 
 function formatJoinCodeInput(raw: string): string {
   const cleaned = String(raw || "")
@@ -112,37 +116,13 @@ function formatScheduledLabel(iso?: string | null): string | null {
   });
 }
 
-async function copyTextReliably(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback below for non-HTTPS / permission-blocked origins
-  }
-  try {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    textarea.style.left = "-9999px";
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
-}
+const copyTextReliably = copyTextToClipboard;
 
 export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const {
     authenticatedPlayer,
     switchScreen,
+    goBack,
     showToast,
     getInMemoryMobileToken,
     renderBottomNav,
@@ -214,9 +194,23 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [savingHole, setSavingHole] = useState(false);
   const [finishingRound, setFinishingRound] = useState(false);
 
-  // Saved in-progress sessions recovery (Normal Rounds & Mini Tournaments from PostgreSQL)
-  const [inProgressRounds, setInProgressRounds] = useState<any[]>([]);
-  const [activeMinis, setActiveMinis] = useState<any[]>([]);
+  // Saved in-progress sessions recovery (hydrated immediately from shared SWR cache)
+  const [inProgressRounds, setInProgressRounds] = useState<any[]>(() => {
+    const cached = getCachedPlayGolfSessions();
+    if (!cached) return [];
+    return cached.rounds.filter(
+      (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+    );
+  });
+  const [activeMinis, setActiveMinis] = useState<any[]>(() => {
+    const cached = getCachedPlayGolfSessions();
+    if (!cached) return [];
+    return cached.minis.filter((m: any) => {
+      const st = String(m?.status || "").toUpperCase();
+      return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
+    });
+  });
+  const [enteredFromExternalScreen, setEnteredFromExternalScreen] = useState(false);
   const [resumingSessionId, setResumingSessionId] = useState<string | null>(null);
   const [abandonTargetRound, setAbandonTargetRound] = useState<any | null>(null);
   const [abandoningRound, setAbandoningRound] = useState(false);
@@ -239,11 +233,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     );
   }, [liveTournaments, registeredTournamentIds]);
 
-  const loadCourses = useCallback(async () => {
+  const loadCourses = useCallback(async (force = false) => {
+    if (!force && cachedPlayGolfCourses && Date.now() - cachedPlayGolfCoursesAt < 120_000) {
+      setCourses(cachedPlayGolfCourses);
+      setLoadingCourses(false);
+      return;
+    }
     if (!cachedPlayGolfCourses) setLoadingCourses(true);
     try {
       const list = await playGolfApi.listCourses();
       cachedPlayGolfCourses = Array.isArray(list) ? list : [];
+      cachedPlayGolfCoursesAt = Date.now();
       setCourses(cachedPlayGolfCourses);
     } catch {
       // keep existing
@@ -253,28 +253,28 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   }, []);
 
   useEffect(() => {
-    void loadCourses();
+    void loadCourses(false);
     const unsubscribe = subscribeAdminEvents((ev) => {
       if (ev?.type === "courses:updated") {
         cachedPlayGolfCourses = null;
-        void loadCourses();
+        cachedPlayGolfCoursesAt = 0;
+        void loadCourses(true);
       }
     });
     return () => unsubscribe();
   }, [loadCourses]);
 
-  // Recover any IN_PROGRESS Normal Rounds & active (LOBBY / IN_PROGRESS) Mini Tournaments from DB
-  const loadActiveSessions = useCallback(async () => {
+  // Recover any IN_PROGRESS Normal Rounds & active (WAITING / IN_PROGRESS) Mini Tournaments from shared SWR cache
+  const loadActiveSessions = useCallback(async (force = false) => {
     if (!token) {
       setInProgressRounds([]);
       setActiveMinis([]);
       return;
     }
     try {
-      const [roundsRes, minisRes] = await Promise.all([
-        playGolfApi.listMyCasualRounds(token).catch(() => []),
-        playGolfApi.listMyMiniTournaments(token).catch(() => []),
-      ]);
+      const { rounds: roundsRes, minis: minisRes } = await fetchMyPlayGolfSessionsShared(token, {
+        force,
+      });
       const openRounds = (Array.isArray(roundsRes) ? roundsRes : []).filter(
         (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
       );
@@ -351,6 +351,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     if (typeof setPendingPlayGolfTarget === "function") {
       setPendingPlayGolfTarget(null);
     }
+    setEnteredFromExternalScreen(true);
     if (target.kind === "mini" && target.id) {
       void handleResumeMiniTournament(target.id, target.preferLobby);
     } else if (target.kind === "casual" && target.id) {
@@ -436,6 +437,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     setCancellingMini(true);
     try {
       const res = await playGolfApi.cancelOrLeaveMiniTournament(cancelTargetMini.id, token);
+      invalidatePlayGolfSessionsCache();
       setActiveMinis((prev) => prev.filter((m) => m.id !== cancelTargetMini.id));
       if (activeMini?.id === cancelTargetMini.id) {
         setActiveMini(null);
@@ -492,6 +494,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     setAbandoningRound(true);
     try {
       await playGolfApi.abandonCasualRound(abandonTargetRound.id, token);
+      invalidatePlayGolfSessionsCache();
       setInProgressRounds((prev) => prev.filter((r) => r.id !== abandonTargetRound.id));
       if (activeCasualRound?.id === abandonTargetRound.id) {
         setActiveCasualRound(null);
@@ -589,6 +592,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         { courseId: selectedCourse.id, holesMode },
         token,
       );
+      invalidatePlayGolfSessionsCache();
       setActiveCasualRound(round);
       setScorecardMode("casual");
       setActiveHoleIdx(0);
@@ -642,6 +646,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           token,
         );
         setActiveMini(updated);
+        invalidatePlayGolfSessionsCache();
         setEditingMiniId(null);
         setView("lobby");
         showToast?.(`Updated "${updated.name}"`, "success", "SAVED");
@@ -658,6 +663,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           token,
         );
         setActiveMini(created);
+        invalidatePlayGolfSessionsCache();
         setMiniName("");
         setMiniScheduleMode("now");
         setMiniScheduleDate("");
@@ -698,6 +704,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       const joined = await playGolfApi.joinMiniTournament(joinCodeInput.trim(), token, {
         forfeitCurrent,
       });
+      invalidatePlayGolfSessionsCache();
       setForfeitPrompt(null);
       setActiveMini(joined);
       setJoinCodeInput("");
@@ -756,6 +763,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       const started = activeMini.isHost
         ? await playGolfApi.startMiniTournament(activeMini.id, token, { forfeitCurrent })
         : await playGolfApi.getMiniTournament(activeMini.id, token);
+      invalidatePlayGolfSessionsCache();
       setForfeitPrompt(null);
       setActiveMini(started);
       setScorecardMode("mini");
@@ -1405,7 +1413,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           <header className="flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView("mode-picker")}
+              onClick={() => {
+                if (enteredFromExternalScreen && typeof goBack === "function") {
+                  setEnteredFromExternalScreen(false);
+                  goBack("my-rounds");
+                } else {
+                  setView("mode-picker");
+                }
+              }}
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
               aria-label="Back"
             >
@@ -1591,7 +1606,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           <header className="flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView("mode-picker")}
+              onClick={() => {
+                if (enteredFromExternalScreen && typeof goBack === "function") {
+                  setEnteredFromExternalScreen(false);
+                  goBack("my-rounds");
+                } else {
+                  setView("mode-picker");
+                }
+              }}
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
               aria-label="Back"
             >

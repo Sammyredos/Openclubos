@@ -161,6 +161,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
     targetScreen,
     showToast,
     switchScreen,
+    goBack,
     setSentFriendRequests,
     incomingFriendRequests,
     setIncomingFriendRequests,
@@ -691,7 +692,7 @@ export function NotificationsScreen({ ctx }: { ctx: any }) {
                   {/* Standard back button: circular white pill, border, soft drop shadow */}
                   <button
                     type="button"
-                    onClick={() => switchScreen("hub")}
+                    onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
                     className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                     title="Back to Hub"
                     aria-label="Back"

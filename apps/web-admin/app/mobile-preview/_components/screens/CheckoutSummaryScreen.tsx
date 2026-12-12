@@ -125,6 +125,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
     pendingCheckoutReceipt,
     setPendingCheckoutReceipt,
     switchScreen,
+    goBack,
     showToast,
   } = ctx;
 
@@ -1412,7 +1413,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
             <header className="flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => switchScreen("tournament-details")}
+                onClick={() => (typeof goBack === "function" ? goBack("tournament-details") : switchScreen("tournament-details"))}
                 className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 grid place-items-center text-[#0f3d2e] transition-all cursor-pointer shrink-0"
                 aria-label="Close checkout"
               >
@@ -1673,7 +1674,7 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
               <div className="mt-6 space-y-3">
                 <button
                   type="button"
-                  onClick={() => switchScreen("tournament-details")}
+                  onClick={() => (typeof goBack === "function" ? goBack("tournament-details") : switchScreen("tournament-details"))}
                   className="w-full h-14 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white font-semibold text-[15px] shadow-xl shadow-[#0f3d2e]/20 flex items-center justify-center gap-2.5 cursor-pointer transition-all"
                 >
                   <span>

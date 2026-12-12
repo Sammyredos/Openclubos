@@ -161,6 +161,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
     targetScreen,
     showToast,
     switchScreen,
+    goBack,
     setShowContactsConnected,
     setShowContactsModal,
     setContactsTabFilter,
@@ -177,7 +178,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
               <div className="w-full max-w-sm mx-auto px-6 pt-4 pb-3 flex items-center justify-between shrink-0">
                 <button
                   type="button"
-                  onClick={() => switchScreen("add-friends")}
+                  onClick={() => (typeof goBack === "function" ? goBack("add-friends") : switchScreen("add-friends"))}
                   className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                   title="Back to Add Friends"
                   aria-label="Back"
@@ -330,7 +331,7 @@ export function SyncContactsScreen({ ctx }: { ctx: any }) {
 
                   <button
                     type="button"
-                    onClick={() => switchScreen("add-friends")}
+                    onClick={() => (typeof goBack === "function" ? goBack("add-friends") : switchScreen("add-friends"))}
                     className="w-full py-2.5 text-center text-xs font-bold capitalize text-[#8CA0BA] hover:text-[#5E718D] transition-colors cursor-pointer"
                   >
                     Maybe Later

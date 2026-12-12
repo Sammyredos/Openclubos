@@ -151,6 +151,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
     targetScreen,
     showToast,
     switchScreen,
+    goBack,
     leaderboardReturnScreen,
     registeredPlayers = [],
     courseHoles = [],
@@ -633,7 +634,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       <header className="flex items-center justify-between px-4 pt-4 pb-3 shrink-0">
         <button
           type="button"
-          onClick={() => switchScreen(leaderboardReturnScreen || "hub")}
+          onClick={() => (typeof goBack === "function" ? goBack(leaderboardReturnScreen || "hub") : switchScreen(leaderboardReturnScreen || "hub"))}
           className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs grid place-items-center text-[#0f3d2e] hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 transition-all cursor-pointer"
           aria-label="Go back"
         >

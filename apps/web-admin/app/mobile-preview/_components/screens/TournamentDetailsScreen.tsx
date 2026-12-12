@@ -176,6 +176,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
     copied,
     parseHandicapDisplay,
     switchScreen,
+    goBack,
     selectedTournamentInfo,
     tournamentDetailTab,
     setTournamentDetailTab,
@@ -347,7 +348,7 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
               <div className="sticky top-0 z-20 bg-[#f5f1e6]/90 backdrop-blur-md px-5 py-3 flex items-center justify-between shrink-0">
                 <button
                   type="button"
-                  onClick={() => switchScreen(tournamentReturnScreen || "hub")}
+                  onClick={() => (typeof goBack === "function" ? goBack(tournamentReturnScreen || "hub") : switchScreen(tournamentReturnScreen || "hub"))}
                   className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   aria-label="Go back"
                 >

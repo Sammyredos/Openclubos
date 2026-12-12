@@ -161,6 +161,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    goBack,
     tournamentFormatFilter,
     setTournamentFormatFilter,
     tournamentClubFilter,
@@ -257,7 +258,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                 <div className="w-full px-6 pt-4 pb-3 flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => switchScreen("tournaments")}
+                    onClick={() => (typeof goBack === "function" ? goBack("tournaments") : switchScreen("tournaments"))}
                     className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] hover:bg-[#fffdf7] active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
                     title="Back to Tournaments"
                     aria-label="Back"
@@ -641,7 +642,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                 <div className="w-full">
                   <button
                     type="button"
-                    onClick={() => switchScreen("tournaments")}
+                    onClick={() => (typeof goBack === "function" ? goBack("tournaments") : switchScreen("tournaments"))}
                     className="w-full h-12 rounded-full text-sm font-semibold bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white shadow-md shadow-[#0f3d2e]/15 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
                     Apply Filters

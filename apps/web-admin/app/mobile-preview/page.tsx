@@ -221,6 +221,7 @@ export default function MobilePreviewPage() {
     return "hub";
   });
   const lastSyncedScreenRef = useRef<ScreenId | null>(activeScreen);
+  const screenHistoryRef = useRef<ScreenId[]>([]);
   const [leaderboardReturnScreen, setLeaderboardReturnScreen] = useState<ScreenId>("hub");
   const [handicapReturnScreen, setHandicapReturnScreen] = useState<ScreenId>("hub");
   const [pendingPlayGolfTarget, setPendingPlayGolfTarget] = useState<{
@@ -583,17 +584,33 @@ export default function MobilePreviewPage() {
     scrollToTopAll();
   }, [activeScreen]);
 
-  const switchScreen = (screen: ScreenId) => {
+  const switchScreen = (screen: ScreenId, options?: { skipHistory?: boolean }) => {
     if (screen === "landing") {
       const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
       const isAuth = (authenticatedPlayer && (authenticatedPlayer.id || authenticatedPlayer.email)) || hasToken;
       screen = isAuth ? "hub" : "login";
     }
-    if (screen === "leaderboard" && activeScreen && activeScreen !== "leaderboard") {
-      setLeaderboardReturnScreen(activeScreen);
+    const prevScreen = activeScreen;
+    if (
+      !options?.skipHistory &&
+      prevScreen &&
+      prevScreen !== screen &&
+      prevScreen !== "splash" &&
+      prevScreen !== "landing"
+    ) {
+      const stack = screenHistoryRef.current;
+      if (stack[stack.length - 1] !== prevScreen) {
+        stack.push(prevScreen);
+        if (stack.length > 30) {
+          stack.shift();
+        }
+      }
     }
-    if (screen === "handicap-tracker" && activeScreen && activeScreen !== "handicap-tracker") {
-      setHandicapReturnScreen(activeScreen);
+    if (screen === "leaderboard" && prevScreen && prevScreen !== "leaderboard") {
+      setLeaderboardReturnScreen(prevScreen);
+    }
+    if (screen === "handicap-tracker" && prevScreen && prevScreen !== "handicap-tracker") {
+      setHandicapReturnScreen(prevScreen);
     }
     lastSyncedScreenRef.current = screen;
     setActiveScreen(screen);
@@ -635,6 +652,18 @@ export default function MobilePreviewPage() {
       } catch { }
     }
     scrollToTopAll();
+  };
+
+  const goBack = (fallback: ScreenId = "hub") => {
+    const stack = screenHistoryRef.current;
+    while (stack.length > 0) {
+      const prev = stack.pop();
+      if (prev && prev !== activeScreen && prev !== "splash" && prev !== "landing") {
+        switchScreen(prev, { skipHistory: true });
+        return;
+      }
+    }
+    switchScreen(fallback, { skipHistory: true });
   };
 
   // --- Scoring Screen State ---
@@ -8772,6 +8801,7 @@ export default function MobilePreviewPage() {
       urlScreen,
       activeScreen,
       setActiveScreen,
+      goBack,
       lastSyncedScreenRef,
       landingSlide,
       setLandingSlide,

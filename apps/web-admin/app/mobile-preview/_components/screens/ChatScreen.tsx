@@ -161,6 +161,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
     targetScreen,
     showToast,
     switchScreen,
+    goBack,
     dbAcceptedFriends,
     golfCompetitors,
     activeChatFriend,
@@ -200,7 +201,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                   <div className="w-full px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => switchScreen("my-friends")}
+                      onClick={() => (typeof goBack === "function" ? goBack("my-friends") : switchScreen("my-friends"))}
                       className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                       title="Back to Friends"
                       aria-label="Back"
@@ -221,7 +222,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => switchScreen("my-friends")}
+                    onClick={() => (typeof goBack === "function" ? goBack("my-friends") : switchScreen("my-friends"))}
                     className="px-5 py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98 capitalize"
                   >
                     View My Friends
@@ -250,7 +251,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => switchScreen("my-friends")}
+                      onClick={() => (typeof goBack === "function" ? goBack("my-friends") : switchScreen("my-friends"))}
                       className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                       title="Back to Friends"
                       aria-label="Back"

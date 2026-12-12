@@ -161,6 +161,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
     activeTournament,
     targetScreen,
     switchScreen,
+    goBack,
     sentFriendRequests,
     acceptedFriendIds,
     dbAcceptedFriends,
@@ -535,7 +536,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                   <div className="flex items-center justify-between">
                     <button
                       type="button"
-                      onClick={() => switchScreen("hub")}
+                      onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
                       className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs flex items-center justify-center text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer shrink-0"
                       title="Back to Home"
                       aria-label="Back"

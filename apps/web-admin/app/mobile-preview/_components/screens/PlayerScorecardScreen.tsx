@@ -160,6 +160,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    goBack,
     setShowActivePlayersModal,
     selectedPlayerForScorecard,
     scorecardViewSection,
@@ -255,7 +256,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                 <div className="w-full flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => switchScreen("hub")}
+                    onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
                     className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
                     title="Back to Tournament Hub"
                   >
@@ -627,7 +628,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
                   {/* Action Button: Return to Hub */}
                   <button
                     type="button"
-                    onClick={() => switchScreen("hub")}
+                    onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
                     className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-900/20 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />

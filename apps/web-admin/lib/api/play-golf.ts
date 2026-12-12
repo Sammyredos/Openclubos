@@ -132,6 +132,55 @@ async function playGolfFetch<T>(
   return data as T;
 }
 
+// Shared stale-while-revalidate caches across PlayGolfScreen & MyRoundsScreen
+// so switching between screens renders immediately (0ms) with zero duplicate fetches.
+interface CachedPlayGolfSessions {
+  rounds: any[];
+  minis: any[];
+  fetchedAt: number;
+}
+let cachedSessions: CachedPlayGolfSessions | null = null;
+let inflightSessionsPromise: Promise<{ rounds: any[]; minis: any[] }> | null = null;
+
+export function getCachedPlayGolfSessions(): CachedPlayGolfSessions | null {
+  return cachedSessions;
+}
+
+export function invalidatePlayGolfSessionsCache(): void {
+  cachedSessions = null;
+}
+
+export async function fetchMyPlayGolfSessionsShared(
+  token?: string | null,
+  options?: { force?: boolean },
+): Promise<{ rounds: any[]; minis: any[] }> {
+  if (!token) {
+    cachedSessions = null;
+    return { rounds: [], minis: [] };
+  }
+  const now = Date.now();
+  if (!options?.force && cachedSessions && now - cachedSessions.fetchedAt < 5000) {
+    return { rounds: cachedSessions.rounds, minis: cachedSessions.minis };
+  }
+  if (!options?.force && inflightSessionsPromise) {
+    return inflightSessionsPromise;
+  }
+  inflightSessionsPromise = Promise.all([
+    playGolfApi.listMyCasualRounds(token).catch(() => []),
+    playGolfApi.listMyMiniTournaments(token).catch(() => []),
+  ])
+    .then(([roundsRes, minisRes]) => {
+      const rounds = Array.isArray(roundsRes) ? roundsRes : [];
+      const minis = Array.isArray(minisRes) ? minisRes : [];
+      cachedSessions = { rounds, minis, fetchedAt: Date.now() };
+      return { rounds, minis };
+    })
+    .finally(() => {
+      inflightSessionsPromise = null;
+    });
+  return inflightSessionsPromise;
+}
+
 export const playGolfApi = {
   listCourses: (search?: string) => {
     const qs = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";

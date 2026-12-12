@@ -350,6 +350,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    goBack,
     authenticatedPlayer,
     showToast,
     getInMemoryMobileToken,
@@ -1244,7 +1245,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
           </button>
           <button
             type="button"
-            onClick={() => switchScreen("hub")}
+            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
             className="w-full h-12 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/20 text-[#0f3d2e] font-semibold text-[14px] cursor-pointer transition-all"
           >
             Back to Home
@@ -4444,7 +4445,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
         <button
           type="button"
-          onClick={() => switchScreen("hub")}
+          onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
           className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer shrink-0"
           aria-label="Back to Home"
         >

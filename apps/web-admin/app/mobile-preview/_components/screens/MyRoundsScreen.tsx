@@ -14,7 +14,13 @@ import {
 } from "@heroicons/react/24/solid";
 import { formatTitleCase } from "@/lib/utils";
 import { getGroupings } from "@/lib/api/tournaments";
-import { playGolfApi } from "@/lib/api/play-golf";
+import {
+  playGolfApi,
+  getCachedPlayGolfSessions,
+  fetchMyPlayGolfSessionsShared,
+  invalidatePlayGolfSessionsCache,
+} from "@/lib/api/play-golf";
+import { copyTextToClipboard } from "../../_lib/helpers";
 import { SmartImage } from "@/components/ui/smart-image";
 
 function getTwoInitials(name?: string | null): string {
@@ -71,6 +77,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    goBack,
     liveTournaments = [],
     registeredTournamentIds = [],
     myRegistrationsMap = {},
@@ -96,8 +103,21 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     minis: number;
     latestLabel: string;
   }>({ rounds: 0, minis: 0, latestLabel: "" });
-  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>([]);
-  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>([]);
+  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>(() => {
+    const cached = getCachedPlayGolfSessions();
+    if (!cached) return [];
+    return cached.minis.filter((m: any) => {
+      const st = String(m?.status || "").toUpperCase();
+      return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
+    });
+  });
+  const [inProgressNormalRounds, setInProgressNormalRounds] = useState<any[]>(() => {
+    const cached = getCachedPlayGolfSessions();
+    if (!cached) return [];
+    return cached.rounds.filter(
+      (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
+    );
+  });
   const [completedPlayGolfItems, setCompletedPlayGolfItems] = useState<any[]>([]);
   const [selectedPlayGolfDetail, setSelectedPlayGolfDetail] = useState<{
     kind: "casual" | "mini";
@@ -121,6 +141,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
           cancelPlayGolfTarget.item.id,
           token,
         );
+        invalidatePlayGolfSessionsCache();
         setUpcomingMiniTournaments((prev) =>
           prev.filter((m) => m.id !== cancelPlayGolfTarget.item.id),
         );
@@ -135,6 +156,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         );
       } else {
         await playGolfApi.abandonCasualRound(cancelPlayGolfTarget.item.id, token);
+        invalidatePlayGolfSessionsCache();
         setInProgressNormalRounds((prev) =>
           prev.filter((r) => r.id !== cancelPlayGolfTarget.item.id),
         );
@@ -161,10 +183,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       return;
     }
     let cancelled = false;
-    Promise.all([
-      playGolfApi.listMyCasualRounds(token).catch(() => []),
-      playGolfApi.listMyMiniTournaments(token).catch(() => []),
-    ]).then(([rounds, minis]) => {
+    fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
       if (cancelled) return;
       const allRounds = Array.isArray(rounds) ? rounds : [];
       const allMinis = Array.isArray(minis) ? minis : [];
@@ -247,31 +266,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   }, [targetScreen, getInMemoryMobileToken]);
 
   const copyMiniJoinCode = async (code: string) => {
-    let copied = false;
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code);
-        copied = true;
-      }
-    } catch {
-      // Fallback below
-    }
-    if (!copied) {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = code;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        copied = document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch {
-        copied = false;
-      }
-    }
+    const copied = await copyTextToClipboard(code);
     showToast?.(
       copied ? `Join code ${code} copied!` : `Join code: ${code}`,
       copied ? "success" : "info",
@@ -906,7 +901,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => switchScreen("hub")}
+            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
             className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white hover:border-[#132247]/30 active:scale-95 transition-all cursor-pointer shrink-0"
             aria-label="Go back"
           >
