@@ -89,6 +89,30 @@ function getScoreBadge(strokes: number, par: number): { label: string; cls: stri
 
 let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
 
+const MINI_TEE_TIME_SLOTS: { value: string; label: string }[] = [
+  { value: "06:30", label: "6:30 AM" },
+  { value: "07:00", label: "7:00 AM" },
+  { value: "07:30", label: "7:30 AM" },
+  { value: "08:00", label: "8:00 AM" },
+  { value: "08:30", label: "8:30 AM" },
+  { value: "09:00", label: "9:00 AM" },
+  { value: "09:30", label: "9:30 AM" },
+  { value: "10:00", label: "10:00 AM" },
+  { value: "10:30", label: "10:30 AM" },
+  { value: "11:00", label: "11:00 AM" },
+  { value: "11:30", label: "11:30 AM" },
+  { value: "12:00", label: "12:00 PM" },
+  { value: "12:30", label: "12:30 PM" },
+  { value: "13:00", label: "1:00 PM" },
+  { value: "13:30", label: "1:30 PM" },
+  { value: "14:00", label: "2:00 PM" },
+  { value: "14:30", label: "2:30 PM" },
+  { value: "15:00", label: "3:00 PM" },
+  { value: "15:30", label: "3:30 PM" },
+  { value: "16:00", label: "4:00 PM" },
+  { value: "16:30", label: "4:30 PM" },
+];
+
 function formatJoinCodeInput(raw: string): string {
   const cleaned = String(raw || "")
     .toUpperCase()
@@ -182,13 +206,19 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [miniMaxPlayers, setMiniMaxPlayers] = useState<number>(8);
   const [miniScheduleMode, setMiniScheduleMode] = useState<"now" | "later">("now");
   const [miniScheduleDate, setMiniScheduleDate] = useState("");
-  const [miniScheduleTime, setMiniScheduleTime] = useState("08:00");
+  const [miniScheduleTime, setMiniScheduleTime] = useState("");
+  const [miniCalMonth, setMiniCalMonth] = useState<Date>(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [editingMiniId, setEditingMiniId] = useState<string | null>(null);
   const [creatingMini, setCreatingMini] = useState(false);
   const [activeMini, setActiveMini] = useState<MiniTournamentDetail | null>(null);
   const [refreshingLobby, setRefreshingLobby] = useState(false);
   const [cancelTargetMini, setCancelTargetMini] = useState<any | null>(null);
   const [cancellingMini, setCancellingMini] = useState(false);
+  const [blockedByActiveMini, setBlockedByActiveMini] = useState<any | null>(null);
+  const [blockedByActiveRound, setBlockedByActiveRound] = useState<any | null>(null);
 
   // Join by code state
   const [joinCodeInput, setJoinCodeInput] = useState("");
@@ -2015,33 +2045,151 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <span>Schedule Later</span>
                 </button>
               </div>
-              {miniScheduleMode === "later" && (
-                <div className="grid grid-cols-2 gap-2.5 mt-2.5">
-                  <div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1f6b4f] mb-1">
-                      DATE
-                    </span>
-                    <input
-                      type="date"
-                      value={miniScheduleDate}
-                      min={new Date().toISOString().split("T")[0]}
-                      onChange={(e) => setMiniScheduleDate(e.target.value)}
-                      className="w-full h-10 rounded-xl bg-white border border-[#0f3d2e]/15 px-3 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
-                    />
+              {miniScheduleMode === "later" && (() => {
+                const today = new Date();
+                const todayY = today.getFullYear();
+                const todayM = today.getMonth();
+                const todayD = today.getDate();
+                const todayKey = `${todayY}-${String(todayM + 1).padStart(2, "0")}-${String(todayD).padStart(2, "0")}`;
+
+                const year = miniCalMonth.getFullYear();
+                const month = miniCalMonth.getMonth();
+                const firstDayOfWeek = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const isCurrentMonth = year === todayY && month === todayM;
+                const monthLabel = miniCalMonth.toLocaleDateString("en-US", {
+                  month: "long",
+                  year: "numeric",
+                });
+
+                const cells: (number | null)[] = [];
+                for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
+                for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+                const isSelectedToday = miniScheduleDate === todayKey;
+                const nowMinutes = today.getHours() * 60 + today.getMinutes();
+
+                return (
+                  <div className="mt-3 space-y-3">
+                    {/* Conventional Monthly Calendar */}
+                    <div className="rounded-2xl bg-white border border-[#0f3d2e]/12 p-3.5">
+                      <div className="flex items-center justify-between mb-3">
+                        <button
+                          type="button"
+                          disabled={isCurrentMonth}
+                          onClick={() => setMiniCalMonth(new Date(year, month - 1, 1))}
+                          aria-label="Previous month"
+                          className="w-8 h-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-[13.5px] font-semibold text-[#0f3d2e]">
+                          {monthLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setMiniCalMonth(new Date(year, month + 1, 1))}
+                          aria-label="Next month"
+                          className="w-8 h-8 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] cursor-pointer"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
+                        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((wk) => (
+                          <span
+                            key={wk}
+                            className="text-[10px] font-bold uppercase tracking-wider text-[#1f6b4f]/70 py-1"
+                          >
+                            {wk}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1">
+                        {cells.map((day, idx) => {
+                          if (!day) return <div key={`empty-${idx}`} className="h-8" />;
+                          const cellKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                          const isPast =
+                            year < todayY ||
+                            (year === todayY && month < todayM) ||
+                            (year === todayY && month === todayM && day < todayD);
+                          const isSelected = miniScheduleDate === cellKey;
+                          const isToday = cellKey === todayKey;
+                          return (
+                            <button
+                              key={cellKey}
+                              type="button"
+                              disabled={isPast}
+                              onClick={() => {
+                                setMiniScheduleDate(cellKey);
+                                // Clear selected time if switching to Today and time has already passed
+                                if (cellKey === todayKey && miniScheduleTime) {
+                                  const [hh, mm] = miniScheduleTime.split(":").map(Number);
+                                  if (hh * 60 + mm <= nowMinutes + 15) {
+                                    setMiniScheduleTime("");
+                                  }
+                                }
+                              }}
+                              className={`h-8 rounded-full text-[12px] font-semibold transition-all cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
+                                isSelected
+                                  ? "bg-[#0f3d2e] text-white shadow-xs ring-2 ring-[#c9f26b]"
+                                  : isToday
+                                    ? "bg-[#c9f26b]/45 text-[#0f3d2e] font-bold"
+                                    : "text-[#0f3d2e] hover:bg-[#f5f1e6]"
+                              }`}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Conventional Tee-Time Slot Pills (12-Hour AM/PM) */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+                          SELECT TEE TIME
+                        </span>
+                        {miniScheduleDate && miniScheduleTime && (
+                          <span className="text-[11px] font-semibold text-[#0f3d2e]">
+                            {formatScheduledLabel(`${miniScheduleDate}T${miniScheduleTime}:00`)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {MINI_TEE_TIME_SLOTS.map((slot) => {
+                          const [hh, mm] = slot.value.split(":").map(Number);
+                          const slotPast = isSelectedToday && hh * 60 + mm <= nowMinutes + 15;
+                          const active = miniScheduleTime === slot.value;
+                          return (
+                            <button
+                              key={slot.value}
+                              type="button"
+                              disabled={!miniScheduleDate || slotPast}
+                              onClick={() => setMiniScheduleTime(slot.value)}
+                              className={`h-9 rounded-xl text-[12px] font-semibold border transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                                active
+                                  ? "bg-[#0f3d2e] border-[#0f3d2e] text-white shadow-2xs"
+                                  : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e] hover:border-[#0f3d2e]/35"
+                              }`}
+                            >
+                              {slot.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!miniScheduleDate && (
+                        <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
+                          Pick a date on the calendar above to unlock tee times.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1f6b4f] mb-1">
-                      TEE TIME
-                    </span>
-                    <input
-                      type="time"
-                      value={miniScheduleTime}
-                      onChange={(e) => setMiniScheduleTime(e.target.value)}
-                      className="w-full h-10 rounded-xl bg-white border border-[#0f3d2e]/15 px-3 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
-                    />
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Friendly Event Non-Handicap Notice */}
@@ -2477,7 +2625,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </span>
             </div>
 
-            {inProgressRounds.slice(0, 2).map((round) => {
+            {inProgressRounds.slice(0, 1).map((round) => {
               const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
               const scored = Number(round.holesCompleted || 0);
               const isBusy = resumingSessionId === round.id;
@@ -2536,7 +2684,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               );
             })}
 
-            {activeMinis.slice(0, 3).map((mini) => {
+            {activeMinis.slice(0, 1).map((mini) => {
               const isBusy = resumingSessionId === mini.id;
               const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
               const schedLabel = formatScheduledLabel(mini.scheduledAt);
@@ -2652,6 +2800,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => {
+                  if (inProgressRounds.length > 0) {
+                    setBlockedByActiveRound(inProgressRounds[0]);
+                    return;
+                  }
                   setCoursePickerFor("normal");
                   setCourseSearch("");
                   setView("select-course");
@@ -2676,7 +2828,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#009A60] text-white text-[10.5px] font-bold uppercase tracking-wider border border-white/20">
                 <Users className="w-3 h-3" />
-                UP TO 50 PLAYERS
+                UP TO 65 PLAYERS
               </span>
             </div>
 
@@ -2690,14 +2842,25 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
                   Create a private tournament with a live leaderboard and shareable join code for
-                  up to 50 friends — or join with a code.
+                  up to 65 friends — or join with a code.
                 </p>
               </div>
 
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setView("create-mini")}
+                  onClick={() => {
+                    if (activeMinis.length > 0) {
+                      setBlockedByActiveMini(activeMinis[0]);
+                      return;
+                    }
+                    setEditingMiniId(null);
+                    setMiniName("");
+                    setMiniScheduleMode("now");
+                    setMiniScheduleDate("");
+                    setMiniScheduleTime("");
+                    setView("create-mini");
+                  }}
                   className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 active:scale-[0.99] text-[#0f3d2e] font-bold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md"
                 >
                   <span>Start a Mini Tournament</span>
@@ -2706,6 +2869,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => {
+                    if (activeMinis.length > 0) {
+                      setBlockedByActiveMini(activeMinis[0]);
+                      return;
+                    }
                     setJoinCodeInput("");
                     setLookupResult(null);
                     setLookupError(null);
@@ -2875,6 +3042,131 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     ? "Cancel Event"
                     : "Leave Event"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Active Mini Tournament Guard Bottom Sheet (Host or Player) */}
+      {blockedByActiveMini && (
+        <div className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-xs flex items-end justify-center p-3">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl p-5 space-y-4">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                  <Trophy className="w-5 h-5" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Active Mini Tournament in Progress
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                You are already{" "}
+                {blockedByActiveMini.isHost ? "hosting" : "playing in"}{" "}
+                <strong className="text-[#0f3d2e]">{blockedByActiveMini.name}</strong> (
+                <strong className="text-[#0f3d2e]">{blockedByActiveMini.joinCode}</strong>).
+                Only one active Mini Tournament is allowed at a time — finish, leave, or cancel
+                it before starting or joining another.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = blockedByActiveMini.id;
+                  setBlockedByActiveMini(null);
+                  void handleResumeMiniTournament(targetId);
+                }}
+                className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer"
+              >
+                {String(blockedByActiveMini.status || "").toUpperCase() === "IN_PROGRESS"
+                  ? "Resume Active Tournament"
+                  : "Open Active Lobby"}
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBlockedByActiveMini(null)}
+                  className="h-10 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = blockedByActiveMini;
+                    setBlockedByActiveMini(null);
+                    setCancelTargetMini(target);
+                  }}
+                  className="h-10 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12.5px] font-semibold cursor-pointer"
+                >
+                  {blockedByActiveMini.isHost ? "Cancel Current" : "Leave Current"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Active Normal Round Guard Bottom Sheet */}
+      {blockedByActiveRound && (
+        <div className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-xs flex items-end justify-center p-3">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl p-5 space-y-4">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                  <Flag className="w-5 h-5" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Normal Round Already Active
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                You already have an active round at{" "}
+                <strong className="text-[#0f3d2e]">
+                  {blockedByActiveRound.course?.name || "this course"}
+                </strong>
+                . Resume or end it before starting a new round.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = blockedByActiveRound.id;
+                  setBlockedByActiveRound(null);
+                  void handleResumeCasualRound(targetId);
+                }}
+                className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer"
+              >
+                Resume Current Round
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBlockedByActiveRound(null)}
+                  className="h-10 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = blockedByActiveRound;
+                    setBlockedByActiveRound(null);
+                    setAbandonTargetRound(target);
+                  }}
+                  className="h-10 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[12.5px] font-semibold cursor-pointer"
+                >
+                  End Current
+                </button>
+              </div>
             </div>
           </div>
         </div>

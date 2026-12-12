@@ -231,6 +231,16 @@ export class PlayGolfService {
     userId: string,
     dto: { courseId: string; holesMode?: PlayGolfHolesMode },
   ) {
+    const existingActiveRound = await this.prisma.casualRound.findFirst({
+      where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS },
+      include: { course: { select: { name: true } } },
+    });
+    if (existingActiveRound) {
+      throw new ConflictException(
+        `You already have an active Normal Round at ${existingActiveRound.course?.name || 'a golf course'}. Resume or end it before starting a new one.`,
+      );
+    }
+
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
         ? dto.holesMode
@@ -411,6 +421,28 @@ export class PlayGolfService {
     if (!name || name.length < 2) {
       throw new BadRequestException('Please enter a name for your Mini Tournament.');
     }
+
+    // Enforce single active Mini Tournament per player/host (cannot create while already in an active one)
+    const existingActiveMini = await this.prisma.miniTournamentParticipant.findFirst({
+      where: {
+        userId: hostId,
+        withdrawnAt: null,
+        miniTournament: {
+          status: { in: [MiniTournamentStatus.WAITING, MiniTournamentStatus.IN_PROGRESS] },
+        },
+      },
+      include: {
+        miniTournament: { select: { id: true, name: true, joinCode: true, hostId: true } },
+      },
+    });
+    if (existingActiveMini) {
+      const activeMt = existingActiveMini.miniTournament;
+      const roleNote = activeMt.hostId === hostId ? 'hosting' : 'participating in';
+      throw new ConflictException(
+        `You are already ${roleNote} an active Mini Tournament ("${activeMt.name}", code ${activeMt.joinCode}). Finish, leave, or cancel it before creating a new one.`,
+      );
+    }
+
     const maxPlayers = Math.round(Number(dto.maxPlayers ?? 8));
     if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 65) {
       throw new BadRequestException('Mini Tournaments must have between 2 and 65 players.');
@@ -611,7 +643,10 @@ export class PlayGolfService {
     const mt = await this.prisma.miniTournament.findUnique({
       where: { joinCode },
       include: {
-        participants: { select: { id: true, userId: true } },
+        participants: {
+          where: { withdrawnAt: null },
+          select: { id: true, userId: true },
+        },
       },
     });
     if (!mt) {
@@ -623,7 +658,27 @@ export class PlayGolfService {
 
     const alreadyJoined = mt.participants.some((p) => p.userId === userId);
     if (!alreadyJoined) {
-      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 50) {
+      // Enforce single active Mini Tournament per player/host
+      const otherActiveMini = await this.prisma.miniTournamentParticipant.findFirst({
+        where: {
+          userId,
+          withdrawnAt: null,
+          miniTournamentId: { not: mt.id },
+          miniTournament: {
+            status: { in: [MiniTournamentStatus.WAITING, MiniTournamentStatus.IN_PROGRESS] },
+          },
+        },
+        include: {
+          miniTournament: { select: { name: true, joinCode: true } },
+        },
+      });
+      if (otherActiveMini) {
+        throw new ConflictException(
+          `You are already in an active Mini Tournament ("${otherActiveMini.miniTournament.name}", code ${otherActiveMini.miniTournament.joinCode}). Finish, leave, or cancel it before joining another.`,
+        );
+      }
+
+      if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 65) {
         throw new ConflictException(
           `This Mini Tournament is full (${mt.participants.length}/${mt.maxPlayers} players).`,
         );
