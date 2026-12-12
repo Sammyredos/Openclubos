@@ -95,11 +95,16 @@ export interface FriendPlayingNowItem {
   name: string;
   initials: string;
   avatar?: string;
+  hcp?: number;
+  isPro?: boolean;
   score: string;
+  toPar?: string;
   courseName: string;
+  tournamentLabel?: string;
   mode: "mini" | "casual";
   holesCompleted: number;
   totalStrokes: number;
+  holes?: Array<{ hole: number; par: number; yards: number; strokes: number | null }>;
   miniTournamentId?: string;
   joinCode?: string;
   casualRoundId?: string;

@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import {
   CourseStatus,
   FriendshipStatus,
@@ -100,11 +101,163 @@ function calcStablefordPoints(strokes: number, par: number): number {
 @Injectable()
 export class PlayGolfService {
   private coursesCache: { data: any[]; expiresAt: number; version: number } | null = null;
+  private readonly remindedSessionIds = new Set<string>();
+  private static readonly INACTIVITY_REMINDER_MS = 60 * 60 * 1000; // 1 hour
+  private static readonly INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
   ) {}
+
+  @Cron('*/15 * * * *')
+  async handleInactivitySweep() {
+    try {
+      await this.cleanupStaleOngoingSessions();
+    } catch {
+      // Non-blocking background sweep
+    }
+  }
+
+  /**
+   * Auto-closes/withdraws IN_PROGRESS Normal Rounds & Mini Tournament entries
+   * after 2 hours of inactivity (no new hole score saved), and sends a 1-hour reminder
+   * during scheduled sweeps so active 18-hole golfers are never interrupted.
+   */
+  async cleanupStaleOngoingSessions(userId?: string) {
+    const now = new Date();
+    const timeoutCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_TIMEOUT_MS);
+    const reminderCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_REMINDER_MS);
+
+    // 1. Auto-close stale IN_PROGRESS Casual Rounds (>2h inactive)
+    const staleCasuals = await this.prisma.casualRound.findMany({
+      where: {
+        ...(userId ? { userId } : {}),
+        status: PlayGolfRoundStatus.IN_PROGRESS,
+        updatedAt: { lte: timeoutCutoff },
+      },
+      include: { course: { select: { name: true } } },
+    });
+
+    for (const r of staleCasuals) {
+      await this.prisma.casualRound.update({
+        where: { id: r.id },
+        data: { status: PlayGolfRoundStatus.CANCELLED, completedAt: now },
+      });
+      this.remindedSessionIds.delete(`casual:${r.id}`);
+      this.notifications
+        .createNotification({
+          userId: r.userId,
+          title: 'Ongoing Round Auto-Closed',
+          body: `Your ongoing round at ${r.course?.name || 'the golf course'} was automatically closed after 2 hours of inactivity.`,
+          type: 'INFO',
+        })
+        .catch(() => {});
+    }
+
+    // 2. Auto-withdraw stale IN_PROGRESS Mini Tournament participants (>2h inactive)
+    const staleParticipants = await this.prisma.miniTournamentParticipant.findMany({
+      where: {
+        ...(userId ? { userId } : {}),
+        withdrawnAt: null,
+        updatedAt: { lte: timeoutCutoff },
+        miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+      },
+      include: {
+        miniTournament: { select: { id: true, name: true, joinCode: true } },
+      },
+    });
+
+    const affectedMiniIds = new Set<string>();
+    for (const p of staleParticipants) {
+      affectedMiniIds.add(p.miniTournamentId);
+      if (p.holesCompleted === 0 && !p.isHost) {
+        await this.prisma.miniTournamentParticipant.delete({ where: { id: p.id } });
+      } else {
+        await this.prisma.miniTournamentParticipant.update({
+          where: { id: p.id },
+          data: { withdrawnAt: now },
+        });
+      }
+      this.remindedSessionIds.delete(`mini:${p.id}`);
+      this.notifications
+        .createNotification({
+          userId: p.userId,
+          title: 'Mini Tournament Auto-Withdrawn',
+          body: `Your ongoing round in "${p.miniTournament.name}" (${p.miniTournament.joinCode}) was automatically withdrawn after 2 hours of inactivity.`,
+          type: 'INFO',
+        })
+        .catch(() => {});
+    }
+
+    // Close any Mini Tournament where 0 active (non-withdrawn) players remain
+    for (const miniId of affectedMiniIds) {
+      const remainingActive = await this.prisma.miniTournamentParticipant.count({
+        where: { miniTournamentId: miniId, withdrawnAt: null },
+      });
+      if (remainingActive === 0) {
+        const anyScored = await this.prisma.miniTournamentParticipant.count({
+          where: { miniTournamentId: miniId, holesCompleted: { gt: 0 } },
+        });
+        await this.prisma.miniTournament.update({
+          where: { id: miniId },
+          data: {
+            status: anyScored > 0 ? MiniTournamentStatus.COMPLETED : MiniTournamentStatus.CANCELLED,
+            completedAt: now,
+          },
+        });
+      }
+    }
+
+    // 3. Send a single 1-hour polite reminder (background cron sweep only)
+    if (!userId) {
+      const [warnCasuals, warnParticipants] = await Promise.all([
+        this.prisma.casualRound.findMany({
+          where: {
+            status: PlayGolfRoundStatus.IN_PROGRESS,
+            updatedAt: { lte: reminderCutoff, gt: timeoutCutoff },
+          },
+          include: { course: { select: { name: true } } },
+        }),
+        this.prisma.miniTournamentParticipant.findMany({
+          where: {
+            withdrawnAt: null,
+            updatedAt: { lte: reminderCutoff, gt: timeoutCutoff },
+            miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+          },
+          include: { miniTournament: { select: { name: true } } },
+        }),
+      ]);
+
+      for (const r of warnCasuals) {
+        const key = `casual:${r.id}`;
+        if (this.remindedSessionIds.has(key)) continue;
+        this.remindedSessionIds.add(key);
+        this.notifications
+          .createNotification({
+            userId: r.userId,
+            title: 'Still on the Course?',
+            body: `Enter your next hole score at ${r.course?.name || 'the course'} or your round will auto-close in 1 hour.`,
+            type: 'INFO',
+          })
+          .catch(() => {});
+      }
+
+      for (const p of warnParticipants) {
+        const key = `mini:${p.id}`;
+        if (this.remindedSessionIds.has(key)) continue;
+        this.remindedSessionIds.add(key);
+        this.notifications
+          .createNotification({
+            userId: p.userId,
+            title: 'Still Playing?',
+            body: `Enter your next hole score in "${p.miniTournament.name}" or your round will auto-withdraw in 1 hour.`,
+            type: 'INFO',
+          })
+          .catch(() => {});
+      }
+    }
+  }
 
   async listCourses(search?: string) {
     const now = Date.now();
@@ -906,6 +1059,7 @@ export class PlayGolfService {
   }
 
   async listMyMiniTournaments(userId: string) {
+    await this.cleanupStaleOngoingSessions(userId).catch(() => {});
     const entries = await this.prisma.miniTournamentParticipant.findMany({
       where: {
         userId,
@@ -1196,6 +1350,11 @@ export class PlayGolfService {
     );
     if (friendIds.length === 0) return [];
 
+    // Ensure stale (>2h inactive) friend rounds are cleaned before displaying them live
+    await Promise.all(
+      friendIds.map((fid) => this.cleanupStaleOngoingSessions(fid).catch(() => {})),
+    );
+
     const [activeMinis, activeCasuals] = await Promise.all([
       this.prisma.miniTournamentParticipant.findMany({
         where: {
@@ -1205,13 +1364,22 @@ export class PlayGolfService {
         },
         include: {
           user: {
-            select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+              handicap: true,
+              isPro: true,
+              classification: true,
+            },
           },
           miniTournament: {
             select: {
               id: true,
               name: true,
               joinCode: true,
+              courseId: true,
               holesMode: true,
               course: { select: { name: true, par: true } },
             },
@@ -1226,13 +1394,78 @@ export class PlayGolfService {
         },
         include: {
           user: {
-            select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+              handicap: true,
+              isPro: true,
+              classification: true,
+            },
           },
           course: { select: { name: true, par: true } },
         },
         orderBy: { updatedAt: 'desc' },
       }),
     ]);
+
+    // Preload course hole specs for each unique (courseId, holesMode)
+    const courseSpecCache = new Map<string, Awaited<ReturnType<PlayGolfService['getCourseWithLogoAndHoles']>>>();
+    const specKeys: Array<{ key: string; courseId: string; holesMode: PlayGolfHolesMode }> = [];
+    const registerSpec = (courseId: string, holesMode: PlayGolfHolesMode) => {
+      const key = `${courseId}:${holesMode}`;
+      if (!specKeys.some((s) => s.key === key)) {
+        specKeys.push({ key, courseId, holesMode });
+      }
+    };
+    for (const e of activeMinis) registerSpec(e.miniTournament.courseId, e.miniTournament.holesMode);
+    for (const r of activeCasuals) registerSpec(r.courseId, r.holesMode);
+
+    await Promise.all(
+      specKeys.map(async (s) => {
+        try {
+          const info = await this.getCourseWithLogoAndHoles(s.courseId, s.holesMode);
+          courseSpecCache.set(s.key, info);
+        } catch {
+          // ignore
+        }
+      }),
+    );
+
+    const buildScorecardHoles = (
+      courseId: string,
+      holesMode: PlayGolfHolesMode,
+      rawScores: unknown,
+    ) => {
+      const scoresObj: Record<string, HoleScoreEntry> =
+        rawScores && typeof rawScores === 'object' && !Array.isArray(rawScores)
+          ? (rawScores as Record<string, any>)
+          : {};
+      const courseSpec = courseSpecCache.get(`${courseId}:${holesMode}`);
+      const holeSpecs = courseSpec?.holes || [];
+      let gross = 0;
+      let parOfPlayed = 0;
+      let playedCount = 0;
+      const holes = holeSpecs.map((h) => {
+        const entry = scoresObj[String(h.holeNumber)];
+        const strokes = entry && typeof entry.strokes === 'number' ? entry.strokes : null;
+        if (strokes !== null) {
+          gross += strokes;
+          parOfPlayed += h.par;
+          playedCount += 1;
+        }
+        return {
+          hole: h.holeNumber,
+          par: h.par,
+          yards: h.yardage || 0,
+          strokes,
+        };
+      });
+      const diff = playedCount > 0 ? gross - parOfPlayed : 0;
+      const toPar = playedCount === 0 ? 'E' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : `${diff}`;
+      return { holes, gross, playedCount, toPar };
+    };
 
     const byUser = new Map<string, any>();
 
@@ -1249,22 +1482,32 @@ export class PlayGolfService {
       if (byUser.has(entry.userId)) continue;
       const fullName =
         `${entry.user.firstName || ''} ${entry.user.lastName || ''}`.trim() || 'Player';
-      const holes = Number(entry.holesCompleted || 0);
-      const strokes = Number(entry.totalStrokes || 0);
+      const sc = buildScorecardHoles(
+        entry.miniTournament.courseId,
+        entry.miniTournament.holesMode,
+        entry.holeScores,
+      );
+      const holesCount = sc.playedCount || Number(entry.holesCompleted || 0);
+      const gross = sc.gross || Number(entry.totalStrokes || 0);
       const scoreLabel =
-        holes > 0
-          ? `Thru ${holes}${strokes > 0 ? ` · ${strokes}` : ''}`
+        holesCount > 0
+          ? `Thru ${holesCount}${gross > 0 ? ` · ${sc.toPar} (${gross})` : ''}`
           : entry.miniTournament.course?.name || entry.miniTournament.name;
       byUser.set(entry.userId, {
         id: entry.userId,
         name: fullName,
         initials: buildInitials(fullName),
         avatar: entry.user.profilePhoto || undefined,
+        hcp: Number(entry.user.handicap ?? entry.handicapSnapshot ?? 0),
+        isPro: Boolean(entry.user.isPro || entry.user.classification === 'PROFESSIONAL'),
         score: scoreLabel,
+        toPar: sc.toPar,
         courseName: entry.miniTournament.course?.name || entry.miniTournament.name,
+        tournamentLabel: `Mini Tournament · ${entry.miniTournament.name}`,
         mode: 'mini' as const,
-        holesCompleted: holes,
-        totalStrokes: strokes,
+        holesCompleted: holesCount,
+        totalStrokes: gross,
+        holes: sc.holes,
         miniTournamentId: entry.miniTournament.id,
         joinCode: entry.miniTournament.joinCode,
       });
@@ -1274,22 +1517,28 @@ export class PlayGolfService {
       if (byUser.has(round.userId)) continue;
       const fullName =
         `${round.user.firstName || ''} ${round.user.lastName || ''}`.trim() || 'Player';
-      const holes = Number(round.holesCompleted || 0);
-      const strokes = Number(round.totalStrokes || 0);
+      const sc = buildScorecardHoles(round.courseId, round.holesMode, round.holeScores);
+      const holesCount = sc.playedCount || Number(round.holesCompleted || 0);
+      const gross = sc.gross || Number(round.totalStrokes || 0);
       const scoreLabel =
-        holes > 0
-          ? `Thru ${holes}${strokes > 0 ? ` · ${strokes}` : ''}`
+        holesCount > 0
+          ? `Thru ${holesCount}${gross > 0 ? ` · ${sc.toPar} (${gross})` : ''}`
           : round.course?.name || 'On Course';
       byUser.set(round.userId, {
         id: round.userId,
         name: fullName,
         initials: buildInitials(fullName),
         avatar: round.user.profilePhoto || undefined,
+        hcp: Number(round.user.handicap ?? 0),
+        isPro: Boolean(round.user.isPro || round.user.classification === 'PROFESSIONAL'),
         score: scoreLabel,
+        toPar: sc.toPar,
         courseName: round.course?.name || 'Golf Course',
+        tournamentLabel: `Normal Round · ${round.course?.name || 'Golf Course'}`,
         mode: 'casual' as const,
-        holesCompleted: holes,
-        totalStrokes: strokes,
+        holesCompleted: holesCount,
+        totalStrokes: gross,
+        holes: sc.holes,
         casualRoundId: round.id,
       });
     }

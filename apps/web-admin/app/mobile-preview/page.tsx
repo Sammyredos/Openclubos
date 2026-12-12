@@ -1074,6 +1074,7 @@ export default function MobilePreviewPage() {
     score: string;
     bg: string;
     avatar?: string;
+    playGolfScorecard?: FriendPlayingNowItem;
   }[]>([]);
   const [simulatedActiveFriendIds, setSimulatedActiveFriendIds] = useState<string[]>([]);
   const [playGolfFriendsPlaying, setPlayGolfFriendsPlaying] = useState<FriendPlayingNowItem[]>([]);
@@ -2245,6 +2246,7 @@ export default function MobilePreviewPage() {
         score: string;
         bg: string;
         avatar?: string;
+        playGolfScorecard?: FriendPlayingNowItem;
       }
     >();
 
@@ -2300,6 +2302,7 @@ export default function MobilePreviewPage() {
         score: pf.score,
         bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
         avatar: pf.avatar,
+        playGolfScorecard: pf,
       });
     }
 

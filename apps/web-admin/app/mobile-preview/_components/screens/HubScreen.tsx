@@ -763,11 +763,39 @@ export function HubScreen({ ctx }: { ctx: any }) {
                               playingNowCarouselRef.current.dataset.moved = "false";
                               return;
                             }
-                            const competitor = activeCompetitorsData.find((c: any) => c.name.toLowerCase() === friend.name.toLowerCase()) || activeCompetitorsData[0];
+                            const pg = friend.playGolfScorecard;
+                            if (pg) {
+                              setSelectedPlayerForScorecard({
+                                id: pg.id,
+                                name: pg.name,
+                                initials: pg.initials,
+                                avatar: pg.avatar,
+                                hcp: pg.hcp ?? 0,
+                                isPro: Boolean(pg.isPro),
+                                club: pg.courseName || "Golf Course",
+                                tournament: pg.tournamentLabel || pg.courseName || "Live Round",
+                                flight: pg.mode === "mini" ? `Code ${pg.joinCode || ""}`.trim() : "Normal Round",
+                                position: "LIVE",
+                                toPar: pg.toPar || "E",
+                                thru: pg.holesCompleted || 0,
+                                gross: pg.totalStrokes > 0 ? pg.totalStrokes : "--",
+                                holes: Array.isArray(pg.holes) ? pg.holes : [],
+                              });
+                              setScorecardViewSection("all");
+                              switchScreen("player-scorecard");
+                              return;
+                            }
+                            const competitor = activeCompetitorsData.find(
+                              (c: any) =>
+                                c.id === friend.id ||
+                                c.name?.toLowerCase() === friend.name?.toLowerCase(),
+                            );
                             if (competitor) {
                               setSelectedPlayerForScorecard(competitor);
                               setScorecardViewSection("all");
                               switchScreen("player-scorecard");
+                            } else {
+                              showToast?.(`${friend.name}'s live scorecard is syncing...`, "info", "LIVE ROUND");
                             }
                           }}
                           className={`w-[54px] h-[54px] rounded-full border-2 border-white shadow-[0_4px_12px_rgba(0,154,96,0.18)] ${friend.bg || "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white"} flex items-center justify-center shrink-0 font-bold text-[14px] relative hover:scale-105 transition-all cursor-pointer active:scale-95`}
