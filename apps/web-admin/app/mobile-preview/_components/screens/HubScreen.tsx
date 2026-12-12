@@ -230,6 +230,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
     () => getCachedActiveSpotlightAds(userCountryCode) || [],
   );
   const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const spotlightCarouselRef = React.useRef<HTMLDivElement | null>(null);
+  const spotlightPausedRef = React.useRef(false);
   const trackedImpressionsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -244,6 +246,23 @@ export function HubScreen({ ctx }: { ctx: any }) {
       cancelled = true;
     };
   }, [userCountryCode]);
+
+  // Auto-scroll smoothly between multiple active Spotlight Ads every 5s (pauses on touch/drag or hidden tab)
+  useEffect(() => {
+    if (spotlightAds.length <= 1 || targetScreen !== "hub") return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (spotlightPausedRef.current) return;
+      const el = spotlightCarouselRef.current;
+      if (!el || el.clientWidth <= 0) return;
+      setSpotlightIdx((prev) => {
+        const next = (prev + 1) % spotlightAds.length;
+        el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+        return next;
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [spotlightAds.length, targetScreen]);
 
   const activeSpotlightAd = spotlightAds[spotlightIdx] || spotlightAds[0] || null;
 
@@ -799,95 +818,107 @@ export function HubScreen({ ctx }: { ctx: any }) {
               )}
             </div>
 
-            {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD --- */}
+            {/* --- 2.75 OPENCLUBOS LIVE / SPONSORED SPOTLIGHT CARD (AUTO-SCROLL + SWIPEABLE, NO DOTS) --- */}
             <div className="w-full px-4 pb-2.5">
-              {activeSpotlightAd ? (() => {
-                const adTheme = getSpotlightTheme(activeSpotlightAd.theme);
-                return (
-                <div className="space-y-2">
-                  <div
-                    className={`w-full rounded-[24px] border shadow-[0_6px_20px_rgba(15,61,46,0.08)] p-5 flex items-center justify-between gap-4 select-none transition-colors ${adTheme.cardBg} ${adTheme.cardBorder}`}
-                  >
-                    {/* Left Column — Exact 4-text-slot layout */}
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span
-                          className={`text-[11px] font-bold tracking-[0.14em] uppercase truncate ${adTheme.eyebrowText}`}
-                        >
-                          {activeSpotlightAd.eyebrow}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider shrink-0 ${adTheme.pillBg} ${adTheme.pillText}`}
-                        >
-                          {activeSpotlightAd.badgeText}
-                        </span>
-                      </div>
-
-                      <h3
-                        className={`font-serif text-[21px] font-bold tracking-tight leading-tight break-words ${adTheme.headlineText}`}
-                      >
-                        {activeSpotlightAd.headline}
-                      </h3>
-
-                      <p
-                        className={`text-[13.5px] font-semibold tracking-tight mt-1 mb-3.5 truncate ${adTheme.subtitleText}`}
-                      >
-                        {activeSpotlightAd.subtitle}
-                      </p>
-
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSpotlightAd(activeSpotlightAd)}
-                          className={`h-10 px-5 rounded-xl active:scale-95 font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center ${adTheme.buttonBg} ${adTheme.buttonHover} ${adTheme.buttonText}`}
-                        >
-                          {activeSpotlightAd.ctaLabel}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Right Column: Tournament / Sponsor Logo or Mint Preview Tile */}
-                    <div
-                      className={`w-[100px] h-[104px] rounded-[18px] border p-2.5 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden ${adTheme.tileBg} ${adTheme.tileBorder}`}
-                    >
-                      {activeSpotlightAd.imageUrl ? (
+              {spotlightAds.length > 0 ? (
+                <div
+                  ref={spotlightCarouselRef}
+                  onTouchStart={() => {
+                    spotlightPausedRef.current = true;
+                  }}
+                  onTouchEnd={() => {
+                    spotlightPausedRef.current = false;
+                  }}
+                  onMouseEnter={() => {
+                    spotlightPausedRef.current = true;
+                  }}
+                  onMouseLeave={() => {
+                    spotlightPausedRef.current = false;
+                  }}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    if (el.clientWidth <= 0) return;
+                    const idx = Math.round(el.scrollLeft / el.clientWidth);
+                    if (idx !== spotlightIdx && idx >= 0 && idx < spotlightAds.length) {
+                      setSpotlightIdx(idx);
+                    }
+                  }}
+                  className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide no-scrollbar rounded-[24px] scroll-smooth"
+                  style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                >
+                  {spotlightAds.map((ad) => {
+                    const adTheme = getSpotlightTheme(ad.theme);
+                    return (
+                      <div key={ad.id} className="w-full shrink-0 snap-center">
                         <div
-                          className={`w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden ${adTheme.logoFrameBg}`}
+                          className={`w-full rounded-[24px] border shadow-[0_6px_20px_rgba(15,61,46,0.08)] p-5 flex items-center justify-between gap-4 select-none transition-colors ${adTheme.cardBg} ${adTheme.cardBorder}`}
                         >
-                          <img
-                            src={activeSpotlightAd.imageUrl}
-                            alt={activeSpotlightAd.headline}
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-full flex flex-col justify-start gap-2.5">
-                          <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
-                          <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
-                          <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                          {/* Left Column — Exact 4-text-slot layout */}
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <div className="flex items-center gap-2 mb-1.5">
+                              <span
+                                className={`text-[11px] font-bold tracking-[0.14em] uppercase truncate ${adTheme.eyebrowText}`}
+                              >
+                                {ad.eyebrow}
+                              </span>
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider shrink-0 ${adTheme.pillBg} ${adTheme.pillText}`}
+                              >
+                                {ad.badgeText}
+                              </span>
+                            </div>
 
-                  {spotlightAds.length > 1 && (
-                    <div className="flex items-center justify-center gap-1.5">
-                      {spotlightAds.map((ad, idx) => (
-                        <button
-                          key={ad.id}
-                          type="button"
-                          onClick={() => setSpotlightIdx(idx)}
-                          aria-label={`View spotlight ${idx + 1}`}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            idx === spotlightIdx ? "w-5 bg-[#0f3d2e]" : "w-1.5 bg-[#0f3d2e]/25"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  )}
+                            <h3
+                              className={`font-serif text-[21px] font-bold tracking-tight leading-tight break-words ${adTheme.headlineText}`}
+                            >
+                              {ad.headline}
+                            </h3>
+
+                            <p
+                              className={`text-[13.5px] font-semibold tracking-tight mt-1 mb-3.5 truncate ${adTheme.subtitleText}`}
+                            >
+                              {ad.subtitle}
+                            </p>
+
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenSpotlightAd(ad)}
+                                className={`h-10 px-5 rounded-xl active:scale-95 font-bold text-[11px] tracking-[0.1em] uppercase transition-all cursor-pointer inline-flex items-center justify-center ${adTheme.buttonBg} ${adTheme.buttonHover} ${adTheme.buttonText}`}
+                              >
+                                {ad.ctaLabel}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Right Column: Tournament / Sponsor Logo or Mint Preview Tile */}
+                          <div
+                            className={`w-[100px] h-[104px] rounded-[18px] border p-2.5 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden ${adTheme.tileBg} ${adTheme.tileBorder}`}
+                          >
+                            {ad.imageUrl ? (
+                              <div
+                                className={`w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden ${adTheme.logoFrameBg}`}
+                              >
+                                <img
+                                  src={ad.imageUrl}
+                                  alt={ad.headline}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-full flex flex-col justify-start gap-2.5">
+                                <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
+                                <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
+                                <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                );
-              })() : (
+              ) : (
                 <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
                   {/* Left Column */}
                   <div className="flex flex-col min-w-0 flex-1">
