@@ -105,18 +105,19 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: "COMPETITIONS",
+    title: "OPERATIONS",
     items: [
-      { name: "Tournaments", href: "/super-admin/tournaments", icon: Trophy },
-      { name: "Leaderboard", href: "/super-admin/leaderboard", icon: BarChart3 },
-      { name: "Golf Courses", href: "/super-admin/golf-courses", icon: Flag },
+      {
+        name: "Tournaments",
+        href: "/super-admin/tournaments",
+        icon: Trophy,
+        subItems: [
+          { name: "All Tournaments", href: "/super-admin/tournaments" },
+          { name: "Leaderboard", href: "/super-admin/leaderboard" },
+          { name: "Golf Courses", href: "/super-admin/golf-courses" },
+        ],
+      },
       { name: "Pro Coaching", href: "/super-admin/coaching", icon: AcademicCap },
-      { name: "Spotlight Ads", href: "/super-admin/spotlight-ads", icon: Megaphone },
-    ],
-  },
-  {
-    title: "PEOPLE & SAFETY",
-    items: [
       {
         name: "Users",
         href: "/super-admin/users",
@@ -124,13 +125,14 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
         subItems: [
           { name: "Players", href: "/super-admin/users/players" },
           { name: "Organizers", href: "/super-admin/users/organizers" },
+          { name: "Player Reports", href: "/super-admin/users/players/reports" },
         ],
       },
-      { name: "Player Reports", href: "/super-admin/users/players/reports", icon: ShieldExclamation },
+      { name: "Spotlight Ads", href: "/super-admin/spotlight-ads", icon: Megaphone },
     ],
   },
   {
-    title: "REVENUE & BILLING",
+    title: "FINANCE & INSIGHTS",
     items: [
       {
         name: "Payments",
@@ -151,21 +153,23 @@ const SUPER_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Players", href: "/super-admin/subscriptions/players" },
         ],
       },
-    ],
-  },
-  {
-    title: "INSIGHTS & ALERTS",
-    items: [
       { name: "Analytics", href: "/super-admin/analytics", icon: PieChart },
-      { name: "Notifications", href: "/super-admin/notifications", icon: Bell },
     ],
   },
   {
-    title: "PLATFORM",
+    title: "SYSTEM",
     items: [
-      { name: "System", href: "/super-admin/system", icon: SystemIcon },
+      { name: "Notifications", href: "/super-admin/notifications", icon: Bell },
       { name: "Mobile App", href: "/mobile-preview", icon: Smartphone },
-      { name: "Settings", href: "/super-admin/settings", icon: Settings },
+      {
+        name: "Settings",
+        href: "/super-admin/settings",
+        icon: Settings,
+        subItems: [
+          { name: "General Settings", href: "/super-admin/settings" },
+          { name: "System Health", href: "/super-admin/system" },
+        ],
+      },
     ],
   },
 ];
@@ -177,22 +181,24 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: "COMPETITIONS",
+    title: "OPERATIONS",
     items: [
-      { name: "Tournaments", href: "/organizer-admin/tournaments", icon: Trophy },
-      { name: "Leaderboard", href: "/organizer-admin/leaderboard", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "CLUB",
-    items: [
+      {
+        name: "Tournaments",
+        href: "/organizer-admin/tournaments",
+        icon: Trophy,
+        subItems: [
+          { name: "All Tournaments", href: "/organizer-admin/tournaments" },
+          { name: "Leaderboard", href: "/organizer-admin/leaderboard" },
+        ],
+      },
       { name: "Users", href: "/organizer-admin/users", icon: User },
       { name: "Pro Coaching", href: "/organizer-admin/coaching", icon: AcademicCap },
       { name: "Reports", href: "/organizer-admin/reports", icon: FileText },
     ],
   },
   {
-    title: "FINANCE",
+    title: "FINANCE & INSIGHTS",
     items: [
       {
         name: "Payments",
@@ -203,18 +209,13 @@ const CLUB_ADMIN_SECTIONS: SidebarSection[] = [
           { name: "Payouts", href: "/organizer-admin/payments/withdrawals" },
         ],
       },
-    ],
-  },
-  {
-    title: "INSIGHTS & ALERTS",
-    items: [
       { name: "Analytics", href: "/organizer-admin/analytics", icon: BarChart3 },
-      { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
     ],
   },
   {
     title: "PLATFORM",
     items: [
+      { name: "Notifications", href: "/organizer-admin/notifications", icon: Bell },
       { name: "Settings", href: "/organizer-admin/settings", icon: Settings },
     ],
   },
@@ -403,7 +404,16 @@ function SidebarInner() {
               )}
               <div className="space-y-1">
                 {section.items.map((item) => {
+                  const isSubMatch = Boolean(
+                    item.subItems?.some(
+                      (sub) =>
+                        pathname === sub.href ||
+                        (sub.href !== "/super-admin/users" &&
+                          pathname.startsWith(`${sub.href}/`)),
+                    ),
+                  );
                   const isActive =
+                    isSubMatch ||
                     pathname === item.href ||
                     (item.href !== "/super-admin/dashboard" &&
                       item.href !== "/organizer-admin/dashboard" &&

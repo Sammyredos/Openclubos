@@ -201,6 +201,26 @@ export function TopNav() {
     if (pathname === "/super-admin/coaching" || pathname.startsWith("/super-admin/coaching/")) {
       return { segments: [adminRoot, { label: "PRO COACHING" }], pageTitle: "Pro Coaching" };
     }
+    if (pathname === "/super-admin/spotlight-ads/create") {
+      return {
+        segments: [
+          adminRoot,
+          { label: "SPOTLIGHT ADS", href: "/super-admin/spotlight-ads" },
+          { label: "CREATE" },
+        ],
+        pageTitle: "Create Spotlight Ad",
+      };
+    }
+    if (pathname.startsWith("/super-admin/spotlight-ads/") && pathname.endsWith("/edit")) {
+      return {
+        segments: [
+          adminRoot,
+          { label: "SPOTLIGHT ADS", href: "/super-admin/spotlight-ads" },
+          { label: "EDIT" },
+        ],
+        pageTitle: "Edit Spotlight Ad",
+      };
+    }
     if (pathname === "/super-admin/spotlight-ads" || pathname.startsWith("/super-admin/spotlight-ads/")) {
       return { segments: [adminRoot, { label: "SPOTLIGHT ADS" }], pageTitle: "Spotlight Ads" };
     }

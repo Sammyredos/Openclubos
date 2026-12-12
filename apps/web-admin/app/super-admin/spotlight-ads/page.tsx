@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Plus,
   Search,
@@ -10,47 +11,21 @@ import {
   Play,
   ExternalLink,
   Trophy,
-  Upload,
-  X,
-  Calendar,
   Globe,
-  Sparkles,
   Check,
   AlertCircle,
 } from "lucide-react";
 import { MegaphoneIcon } from "@heroicons/react/24/solid";
 import {
   listAdminSpotlightAds,
-  createSpotlightAd,
   updateSpotlightAd,
   deleteSpotlightAd,
   type SpotlightAdItem,
   type SpotlightAdStatus,
   type SpotlightAdSummary,
 } from "@/lib/api/spotlight-ads";
-import { getTournaments, type Tournament } from "@/lib/api/tournaments";
 import { ActionModal } from "@/components/ui/action-modal";
 import { formatNumber } from "@/lib/utils";
-
-const LIMITS = {
-  eyebrow: 16,
-  badgeText: 8,
-  headline: 24,
-  subtitle: 26,
-  ctaLabel: 14,
-} as const;
-
-const COUNTRY_OPTIONS = [
-  { value: "", label: "All Countries" },
-  { value: "NG", label: "Nigeria (NG)" },
-  { value: "ZA", label: "South Africa (ZA)" },
-  { value: "KE", label: "Kenya (KE)" },
-  { value: "GH", label: "Ghana (GH)" },
-  { value: "EG", label: "Egypt (EG)" },
-  { value: "MA", label: "Morocco (MA)" },
-  { value: "GB", label: "United Kingdom (GB)" },
-  { value: "US", label: "United States (US)" },
-];
 
 const STATUS_TABS: Array<{ id: string; label: string }> = [
   { id: "ALL", label: "All Campaigns" },
@@ -75,16 +50,6 @@ function statusPillClasses(status: SpotlightAdStatus): string {
   }
 }
 
-function toDateInputValue(iso?: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 function formatShortDate(iso?: string | null): string {
   if (!iso) return "Anytime";
   const d = new Date(iso);
@@ -105,28 +70,7 @@ export default function SuperAdminSpotlightAdsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
-
-  // Modal state
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingAd, setEditingAd] = useState<SpotlightAdItem | null>(null);
-  const [adType, setAdType] = useState<"tournament" | "sponsor">("tournament");
-  const [tournamentId, setTournamentId] = useState<string>("");
-  const [eyebrow, setEyebrow] = useState("FEATURED TOUR");
-  const [badgeText, setBadgeText] = useState("AD");
-  const [headline, setHeadline] = useState("");
-  const [subtitle, setSubtitle] = useState("");
-  const [ctaLabel, setCtaLabel] = useState("REGISTER NOW");
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [targetUrl, setTargetUrl] = useState("");
-  const [targetCountry, setTargetCountry] = useState("");
-  const [status, setStatus] = useState<SpotlightAdStatus>("ACTIVE");
-  const [priority, setPriority] = useState<number>(10);
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
   // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = useState<SpotlightAdItem | null>(null);
@@ -134,7 +78,6 @@ export default function SuperAdminSpotlightAdsPage() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const reqSeqRef = useRef(0);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToastMessage = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -179,156 +122,6 @@ export default function SuperAdminSpotlightAdsPage() {
     return () => controller.abort();
   }, [fetchAds]);
 
-  useEffect(() => {
-    getTournaments()
-      .then((list) => {
-        const activeList = (Array.isArray(list) ? list : []).filter(
-          (t) => t.status !== "CANCELLED" && t.status !== "COMPLETED",
-        );
-        setTournaments(activeList);
-      })
-      .catch(() => {});
-  }, []);
-
-  const selectedTournamentObj = useMemo(
-    () => tournaments.find((t) => t.id === tournamentId) || null,
-    [tournaments, tournamentId],
-  );
-
-  const previewLogoUrl = useMemo(() => {
-    if (imageUrl) return imageUrl;
-    if (adType === "tournament" && selectedTournamentObj) {
-      return selectedTournamentObj.club?.logo || selectedTournamentObj.course?.coverImage || null;
-    }
-    return null;
-  }, [imageUrl, adType, selectedTournamentObj]);
-
-  const openCreateModal = () => {
-    setEditingAd(null);
-    setAdType("tournament");
-    setTournamentId("");
-    setEyebrow("FEATURED TOUR");
-    setBadgeText("AD");
-    setHeadline("");
-    setSubtitle("");
-    setCtaLabel("REGISTER NOW");
-    setImageUrl(null);
-    setTargetUrl("");
-    setTargetCountry("");
-    setStatus("ACTIVE");
-    setPriority(10);
-    setStartsAt("");
-    setEndsAt("");
-    setFormError(null);
-    setModalOpen(true);
-  };
-
-  const openEditModal = (ad: SpotlightAdItem) => {
-    setEditingAd(ad);
-    setAdType(ad.tournamentId ? "tournament" : "sponsor");
-    setTournamentId(ad.tournamentId || "");
-    setEyebrow(ad.eyebrow || "FEATURED TOUR");
-    setBadgeText(ad.badgeText || "AD");
-    setHeadline(ad.headline || "");
-    setSubtitle(ad.subtitle || "");
-    setCtaLabel(ad.ctaLabel || "REGISTER NOW");
-    setImageUrl(ad.customImageUrl || null);
-    setTargetUrl(ad.targetUrl || "");
-    setTargetCountry(ad.targetCountry || "");
-    setStatus(ad.status);
-    setPriority(ad.priority || 10);
-    setStartsAt(toDateInputValue(ad.startsAt));
-    setEndsAt(toDateInputValue(ad.endsAt));
-    setFormError(null);
-    setModalOpen(true);
-  };
-
-  const handleSelectTournament = (id: string) => {
-    setTournamentId(id);
-    const t = tournaments.find((item) => item.id === id);
-    if (!t) return;
-    setHeadline(t.name.slice(0, LIMITS.headline));
-    const dateLabel = t.startDate
-      ? new Date(t.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      : "";
-    const sub = dateLabel ? `${dateLabel} · Register Now` : "Open for Registration";
-    setSubtitle(sub.slice(0, LIMITS.subtitle));
-    setEyebrow("FEATURED TOUR");
-    setBadgeText(t.status === "ONGOING" ? "LIVE" : "OPEN");
-    setCtaLabel(t.status === "ONGOING" ? "LEADERBOARD" : "REGISTER NOW");
-  };
-
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setFormError("Logo image must be under 4 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImageUrl(reader.result);
-        setFormError(null);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    if (headline.trim().length < 2) {
-      setFormError("Headline must be at least 2 characters.");
-      return;
-    }
-    if (subtitle.trim().length < 2) {
-      setFormError("Subtitle must be at least 2 characters.");
-      return;
-    }
-    if (adType === "tournament" && !tournamentId) {
-      setFormError("Please select a tournament to promote, or switch to Custom Sponsor Ad.");
-      return;
-    }
-    if (adType === "sponsor" && targetUrl.trim() && !/^https?:\/\//i.test(targetUrl.trim())) {
-      setFormError("Sponsor URL must start with https:// or http://");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const payload = {
-        eyebrow: eyebrow.trim().slice(0, LIMITS.eyebrow) || "FEATURED TOUR",
-        badgeText: badgeText.trim().slice(0, LIMITS.badgeText) || "AD",
-        headline: headline.trim().slice(0, LIMITS.headline),
-        subtitle: subtitle.trim().slice(0, LIMITS.subtitle),
-        ctaLabel: ctaLabel.trim().slice(0, LIMITS.ctaLabel) || "REGISTER NOW",
-        imageUrl: imageUrl,
-        tournamentId: adType === "tournament" ? tournamentId : null,
-        targetUrl: adType === "sponsor" ? targetUrl.trim() || null : null,
-        targetCountry: targetCountry || null,
-        status,
-        priority: Number(priority) || 10,
-        startsAt: startsAt ? new Date(`${startsAt}T00:00:00`).toISOString() : null,
-        endsAt: endsAt ? new Date(`${endsAt}T23:59:59`).toISOString() : null,
-      };
-
-      if (editingAd) {
-        await updateSpotlightAd(editingAd.id, payload);
-        showToastMessage("Spotlight Ad updated successfully.");
-      } else {
-        await createSpotlightAd(payload);
-        showToastMessage("Spotlight Ad published!");
-      }
-      setModalOpen(false);
-      void fetchAds();
-    } catch (err: any) {
-      setFormError(err?.message || "Could not save Spotlight Ad.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleTogglePause = async (ad: SpotlightAdItem) => {
     setTogglingId(ad.id);
     const nextStatus: SpotlightAdStatus = ad.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
@@ -361,26 +154,7 @@ export default function SuperAdminSpotlightAdsPage() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-semibold text-[#0F172A]">Home Spotlight Ads</h1>
-          <p className="text-[14px] text-[#64748B] mt-0.5">
-            Promote major tournaments or brand sponsors in the mobile Home screen{" "}
-            <span className="font-medium text-[#0F172A]">OpenClubOS Live</span> spotlight slot.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4 stroke-[2.4]" />
-          <span>New Spotlight Ad</span>
-        </button>
-      </div>
-
+    <div className="space-y-6">
       {/* KPI Strip */}
       <div className="bg-white rounded-2xl border border-[#E1EFE5] shadow-xs grid grid-cols-2 xl:grid-cols-4 divide-y xl:divide-y-0 xl:divide-x divide-[#E1EFE5]/70 overflow-hidden">
         <div className="p-5">
@@ -421,6 +195,24 @@ export default function SuperAdminSpotlightAdsPage() {
           </div>
           <div className="text-[12px] text-[#94A3B8] mt-1">Click-through rate</div>
         </div>
+      </div>
+
+      {/* Action Row Directly Under Stats (Matches /super-admin/tournaments Layout) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-[16px] font-semibold text-[#0F172A]">Home Spotlight Campaigns</h2>
+          <p className="text-[14px] text-[#64748B]">
+            Promote major tournaments or brand sponsors in the mobile Home{" "}
+            <span className="font-medium text-[#0F172A]">OpenClubOS Live</span> spotlight slot.
+          </p>
+        </div>
+        <Link
+          href="/super-admin/spotlight-ads/create"
+          className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 inline-flex items-center justify-center gap-2 transition-colors no-underline shrink-0"
+        >
+          <Plus className="w-4 h-4 stroke-[2.4]" />
+          <span>New Spotlight Ad</span>
+        </Link>
       </div>
 
       {/* Filter Bar + Table Card */}
@@ -511,16 +303,8 @@ export default function SuperAdminSpotlightAdsPage() {
                     <p className="text-[14px] text-[#64748B] mt-1 max-w-md mx-auto">
                       When no campaign is active, golfers see the default{" "}
                       <span className="font-medium text-[#0F172A]">OpenClubOS Live</span>{" "}
-                      leaderboard card. Create your first campaign to promote a major tournament.
+                      leaderboard card.
                     </p>
-                    <button
-                      type="button"
-                      onClick={openCreateModal}
-                      className="mt-4 px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] text-white text-[14px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Create First Spotlight Ad</span>
-                    </button>
                   </td>
                 </tr>
               ) : (
@@ -623,14 +407,13 @@ export default function SuperAdminSpotlightAdsPage() {
                             <Play className="w-4 h-4" />
                           )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(ad)}
+                        <Link
+                          href={`/super-admin/spotlight-ads/${ad.id}/edit`}
                           title="Edit Campaign"
-                          className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#475569] hover:text-[#009A60] flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#475569] hover:text-[#009A60] flex items-center justify-center transition-colors no-underline"
                         >
                           <Pencil className="w-4 h-4" />
-                        </button>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(ad)}
@@ -648,438 +431,6 @@ export default function SuperAdminSpotlightAdsPage() {
           </table>
         </div>
       </div>
-
-      {/* Create / Edit Spotlight Ad Modal with Live Mobile Preview */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl bg-white rounded-3xl border border-[#E1EFE5] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
-            {/* Header */}
-            <div className="px-6 py-5 border-b border-[#E1EFE5] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#E8F5ED] text-[#009A60] flex items-center justify-center">
-                  <MegaphoneIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-[18px] font-semibold text-[#0F172A]">
-                    {editingAd ? "Edit Spotlight Ad" : "Create Spotlight Ad"}
-                  </h2>
-                  <p className="text-[12px] text-[#94A3B8]">
-                    Matches the exact 4-text-slot layout of the mobile Home OpenClubOS Live card
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="w-9 h-9 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 text-[#64748B] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Left Form Fields */}
-                <div className="lg:col-span-7 space-y-4">
-                  {/* Campaign Type Toggle */}
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
-                      CAMPAIGN TYPE
-                    </label>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setAdType("tournament")}
-                        className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                          adType === "tournament"
-                            ? "border-[#009A60] bg-[#E8F5ED]"
-                            : "border-[#E1EFE5] bg-white hover:bg-[#FAFCFB]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
-                          <Trophy className="w-4 h-4 text-[#009A60]" />
-                          <span>Promote Tournament</span>
-                        </div>
-                        <p className="text-[12px] text-[#64748B] mt-0.5">
-                          Opens tournament registration in-app
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdType("sponsor");
-                          setTournamentId("");
-                        }}
-                        className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                          adType === "sponsor"
-                            ? "border-[#009A60] bg-[#E8F5ED]"
-                            : "border-[#E1EFE5] bg-white hover:bg-[#FAFCFB]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
-                          <Sparkles className="w-4 h-4 text-[#009A60]" />
-                          <span>Custom Sponsor Ad</span>
-                        </div>
-                        <p className="text-[12px] text-[#64748B] mt-0.5">
-                          Brand logo + external sponsor link
-                        </p>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Tournament Selector or Sponsor URL */}
-                  {adType === "tournament" ? (
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        SELECT OFFICIAL TOURNAMENT
-                      </label>
-                      <select
-                        value={tournamentId}
-                        onChange={(e) => handleSelectTournament(e.target.value)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-4 py-2.5 text-[14px] text-[#0F172A] bg-white focus:outline-none focus:border-[#009A60]"
-                      >
-                        <option value="">Choose a tournament to auto-fill...</option>
-                        {tournaments.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} ({t.status.replace(/_/g, " ")})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        DESTINATION URL (OPTIONAL)
-                      </label>
-                      <input
-                        type="url"
-                        value={targetUrl}
-                        onChange={(e) => setTargetUrl(e.target.value)}
-                        placeholder="https://sponsor-website.com/offer"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-4 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                  )}
-
-                  {/* Row 1: Eyebrow + Badge Pill */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                          EYEBROW TEXT
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          {eyebrow.length}/{LIMITS.eyebrow}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={LIMITS.eyebrow}
-                        value={eyebrow}
-                        onChange={(e) => setEyebrow(e.target.value)}
-                        placeholder="FEATURED TOUR"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] uppercase focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                          PILL BADGE
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          {badgeText.length}/{LIMITS.badgeText}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={LIMITS.badgeText}
-                        value={badgeText}
-                        onChange={(e) => setBadgeText(e.target.value)}
-                        placeholder="AD"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] uppercase focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Headline + Subtitle */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                          HEADLINE
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          {headline.length}/{LIMITS.headline}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={LIMITS.headline}
-                        value={headline}
-                        onChange={(e) => setHeadline(e.target.value)}
-                        placeholder="Lagos Open 2027"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                          ORANGE SUBTITLE
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          {subtitle.length}/{LIMITS.subtitle}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={LIMITS.subtitle}
-                        value={subtitle}
-                        onChange={(e) => setSubtitle(e.target.value)}
-                        placeholder="₦50M Purse · Dec 20"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 3: CTA Button + Status */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                          BUTTON LABEL
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          {ctaLabel.length}/{LIMITS.ctaLabel}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={LIMITS.ctaLabel}
-                        value={ctaLabel}
-                        onChange={(e) => setCtaLabel(e.target.value)}
-                        placeholder="REGISTER NOW"
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] uppercase focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        CAMPAIGN STATUS
-                      </label>
-                      <select
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value as SpotlightAdStatus)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3.5 py-2.5 text-[14px] text-[#0F172A] bg-white focus:outline-none focus:border-[#009A60]"
-                      >
-                        <option value="ACTIVE">Active (Live Now)</option>
-                        <option value="PAUSED">Paused</option>
-                        <option value="DRAFT">Draft</option>
-                        <option value="ENDED">Ended</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Row 4: Schedule + Country + Priority */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        START DATE
-                      </label>
-                      <input
-                        type="date"
-                        value={startsAt}
-                        onChange={(e) => setStartsAt(e.target.value)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3 py-2 text-[13px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        END DATE
-                      </label>
-                      <input
-                        type="date"
-                        value={endsAt}
-                        onChange={(e) => setEndsAt(e.target.value)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3 py-2 text-[13px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        COUNTRY
-                      </label>
-                      <select
-                        value={targetCountry}
-                        onChange={(e) => setTargetCountry(e.target.value)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3 py-2 text-[13px] text-[#0F172A] bg-white focus:outline-none focus:border-[#009A60]"
-                      >
-                        {COUNTRY_OPTIONS.map((c) => (
-                          <option key={c.value} value={c.value}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                        PRIORITY
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={priority}
-                        onChange={(e) => setPriority(Number(e.target.value) || 1)}
-                        className="w-full rounded-xl border border-[#E1EFE5] px-3 py-2 text-[13px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Custom Logo Upload */}
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-1.5">
-                      RIGHT TILE LOGO / BADGE (OPTIONAL)
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoUpload}
-                        className="hidden"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2 rounded-xl border border-[#E1EFE5] bg-white hover:bg-[#E8F5ED] text-[#009A60] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
-                      >
-                        <Upload className="w-4 h-4" />
-                        <span>{imageUrl ? "Change Logo" : "Upload Logo"}</span>
-                      </button>
-                      {imageUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setImageUrl(null)}
-                          className="text-[12px] text-rose-600 hover:underline cursor-pointer"
-                        >
-                          Remove custom logo
-                        </button>
-                      )}
-                      {!imageUrl && adType === "tournament" && (
-                        <span className="text-[12px] text-[#94A3B8]">
-                          Uses tournament&apos;s club crest automatically
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {formError && (
-                    <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-[13px] text-rose-700 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{formError}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Right Live Mobile Preview */}
-                <div className="lg:col-span-5 flex flex-col justify-start">
-                  <div className="rounded-2xl bg-[#F4F7F5] border border-[#E1EFE5] p-5 space-y-3 sticky top-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B]">
-                        LIVE MOBILE CARD PREVIEW
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60] text-[10px] font-semibold">
-                        EXACT SIZE
-                      </span>
-                    </div>
-
-                    {/* Exact Replica of Mobile Home OpenClubOS Live Card */}
-                    <div className="rounded-[24px] bg-[#f5f1e6] p-3.5 border border-[#0f3d2e]/10">
-                      <div className="w-full bg-[#fffdf7] rounded-[24px] border border-[#0f3d2e]/10 shadow-[0_6px_20px_rgba(15,61,46,0.06)] p-5 flex items-center justify-between gap-4 select-none">
-                        <div className="flex flex-col min-w-0 flex-1">
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <span className="text-[11px] font-bold tracking-[0.14em] text-[#0f3d2e] uppercase truncate">
-                              {eyebrow.trim() || "FEATURED TOUR"}
-                            </span>
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wider bg-[#0f3d2e] text-white shrink-0">
-                              {badgeText.trim() || "AD"}
-                            </span>
-                          </div>
-
-                          <h3
-                            className="font-serif text-[21px] font-bold text-[#0f3d2e] tracking-tight leading-tight break-words"
-                            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                          >
-                            {headline.trim() || "Lagos Open 2027"}
-                          </h3>
-
-                          <p className="text-[13.5px] font-semibold text-[#F97316] tracking-tight mt-1 mb-3.5 truncate">
-                            {subtitle.trim() || "₦50M Purse · Dec 20"}
-                          </p>
-
-                          <div>
-                            <span className="h-10 px-5 rounded-xl bg-[#0f3d2e] text-white font-bold text-[11px] tracking-[0.1em] uppercase inline-flex items-center justify-center">
-                              {ctaLabel.trim() || "REGISTER NOW"}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="w-[100px] h-[104px] rounded-[18px] bg-[#E8F5ED] border border-[#C6F0DB] p-3 flex flex-col justify-center items-center gap-2.5 shrink-0 overflow-hidden">
-                          {previewLogoUrl ? (
-                            <img
-                              src={previewLogoUrl}
-                              alt="Preview Logo"
-                              className="w-full h-full object-contain rounded-xl"
-                            />
-                          ) : (
-                            <div className="w-full flex flex-col justify-start gap-2.5">
-                              <span className="h-2.5 rounded-full bg-[#9FB3A6] w-full" />
-                              <span className="h-2.5 rounded-full bg-[#7DD3FC] w-4/5" />
-                              <span className="h-2.5 rounded-full bg-[#CAD6CE] w-3/5" />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-white border border-[#E1EFE5] p-3 text-[12px] text-[#64748B] leading-relaxed flex items-start gap-2">
-                      <Calendar className="w-4 h-4 text-[#009A60] shrink-0 mt-0.5" />
-                      <span>
-                        Appears on the golfer Home screen in place of the default{" "}
-                        <strong className="text-[#0F172A]">OpenClubOS Live</strong> card while
-                        active and within its schedule window.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </form>
-
-            {/* Footer */}
-            <div className="px-6 py-4 border-t border-[#E1EFE5] bg-[#FAFCFB] flex items-center justify-end gap-3 shrink-0">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-[#E1EFE5] bg-white hover:bg-slate-50 text-[#334155] text-[14px] font-medium cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={(e) => void handleSave(e as any)}
-                className="px-5 py-2.5 rounded-xl bg-[#009A60] hover:bg-[#008754] disabled:opacity-60 text-white text-[14px] font-medium shadow-lg shadow-[#009A60]/25 cursor-pointer"
-              >
-                {saving
-                  ? "Saving..."
-                  : editingAd
-                    ? "Save Changes"
-                    : "Publish Spotlight Ad"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Delete Confirmation Modal */}
       <ActionModal
