@@ -2046,8 +2046,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   {activeMini.isHost ? "You created this tour" : "Saved in your schedule"}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0">
-                <span>Upcoming Rounds</span>
+              <span className="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0 text-right">
+                <span>View in Upcomings</span>
                 <ArrowRight className="w-3 h-3" />
               </span>
             </button>
@@ -2091,16 +2091,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </div>
             );
           })() : (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[12.5px] font-medium text-[#0f3d2e]/70">
+            <div className="flex items-center justify-between gap-2 flex-nowrap">
+              <span className="text-[12.5px] font-medium text-[#0f3d2e]/70 truncate whitespace-nowrap min-w-0">
                 Waiting for host to tee off...
               </span>
               <button
                 type="button"
                 onClick={() => setShowRemoveRegConfirm(true)}
-                className="px-4 py-2 rounded-full bg-white hover:bg-rose-50 border border-[#0f3d2e]/15 text-[12px] font-semibold text-rose-600 cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-full bg-white hover:bg-rose-50 border border-[#0f3d2e]/15 text-[12px] font-semibold text-rose-600 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
               >
-                Remove my Registration
+                Remove Me
               </button>
             </div>
           )}
