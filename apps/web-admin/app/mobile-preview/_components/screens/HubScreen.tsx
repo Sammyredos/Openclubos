@@ -309,6 +309,86 @@ export function HubScreen({ ctx }: { ctx: any }) {
     return candidates[0]?.name || null;
   }, [upcomingRegisteredRounds, upcomingPlayGolfMinis, inProgressPlayGolfRounds]);
 
+  const myRoundsSection = (
+    <div
+      className={`w-full px-4 ${ongoingRoundVenue ? "pt-1 pb-3" : "pt-3.5 pb-5"}`}
+      id="rounds"
+    >
+      {/* Section Header */}
+      <div className="flex items-center justify-between mb-2.5">
+        <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
+          My Rounds ({totalUpcomingRoundsCount})
+        </h3>
+        <button
+          type="button"
+          onClick={() => switchScreen("my-rounds")}
+          className="text-[13px] font-semibold text-[#132247] hover:text-[#1A2E5F] transition-colors cursor-pointer"
+        >
+          View Schedule
+        </button>
+      </div>
+
+      {/* Upcoming / Ongoing Rounds Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => switchScreen("my-rounds")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            switchScreen("my-rounds");
+          }
+        }}
+        className="relative bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] rounded-[28px] p-5 overflow-hidden shadow-xs border border-[#1E3365] transition-colors cursor-pointer group"
+      >
+        <div className="relative z-10 flex items-center justify-between gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            {/* Count Tile */}
+            <div className="w-13 h-13 rounded-2xl border border-white/15 bg-white/10 flex items-center justify-center shrink-0">
+              <span
+                className="font-serif text-[24px] font-bold text-[#fffdf7] select-none leading-none tabular-nums"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {totalUpcomingRoundsCount}
+              </span>
+            </div>
+
+            {/* Titles — Smartly switches to Ongoing Round & Venue when playing */}
+            <div className="min-w-0 flex-1">
+              <h4
+                className="font-serif text-[16.5px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {ongoingRoundVenue ? "Ongoing Round" : "Upcoming Rounds"}
+              </h4>
+              <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
+                {ongoingRoundVenue
+                  ? `Venue: ${ongoingRoundVenue}`
+                  : nextUpcomingEventLabel
+                    ? `Next: ${nextUpcomingEventLabel}`
+                    : "No upcoming rounds scheduled yet"}
+              </p>
+            </div>
+          </div>
+
+          {/* Champagne Gold Action Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              switchScreen("tournaments");
+            }}
+            className="w-11 h-11 bg-[#E5C158] hover:bg-[#ECCE74] active:scale-95 text-[#132247] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
+            title="Browse Tournaments to Join"
+            aria-label="Browse Tournaments to Join"
+          >
+            <Plus className="w-5 h-5 stroke-[2.2]" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <>
         {targetScreen === "hub" && (
@@ -694,6 +774,9 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
             </div>
+
+            {/* --- 2.8 SMART ONGOING ROUND PROMOTION (ABOVE PRO BOOKING WHEN PLAYING) --- */}
+            {ongoingRoundVenue && myRoundsSection}
 
             {/* --- 2.85 BOOK A PRO COACHING CARD --- */}
             <div className="w-full px-4 pb-2.5">
@@ -1212,81 +1295,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 3.5 ROUNDS SECTION (UPCOMING SCHEDULE CARD) --- */}
-            <div className="w-full px-4 pt-3.5 pb-5" id="rounds">
-              {/* Section Header */}
-              <div className="flex items-center justify-between mb-2.5">
-                <h3 className="font-serif text-[20px] font-bold text-[#0f3d2e] tracking-tight">
-                  Rounds ({totalUpcomingRoundsCount})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => switchScreen("my-rounds")}
-                  className="text-[13px] font-semibold text-[#1f6b4f] hover:text-[#0f3d2e] transition-colors cursor-pointer"
-                >
-                  View Schedule
-                </button>
-              </div>
-
-              {/* Upcoming Rounds Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => switchScreen("my-rounds")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    switchScreen("my-rounds");
-                  }
-                }}
-                className="relative bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] rounded-[28px] p-5 overflow-hidden shadow-xs border border-[#1E3365] transition-colors cursor-pointer group"
-              >
-                <div className="relative z-10 flex items-center justify-between gap-3.5">
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    {/* Count Tile */}
-                    <div className="w-13 h-13 rounded-2xl border border-white/15 bg-white/10 flex items-center justify-center shrink-0">
-                      <span
-                        className="font-serif text-[24px] font-bold text-[#fffdf7] select-none leading-none tabular-nums"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {totalUpcomingRoundsCount}
-                      </span>
-                    </div>
-
-                    {/* Titles — Smartly switches to Ongoing Round & Venue when playing */}
-                    <div className="min-w-0 flex-1">
-                      <h4
-                        className="font-serif text-[16.5px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
-                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
-                      >
-                        {ongoingRoundVenue ? "Ongoing Round" : "Upcoming Rounds"}
-                      </h4>
-                      <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
-                        {ongoingRoundVenue
-                          ? `Venue: ${ongoingRoundVenue}`
-                          : nextUpcomingEventLabel
-                            ? `Next: ${nextUpcomingEventLabel}`
-                            : "No upcoming rounds scheduled yet"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Champagne Gold Action Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      switchScreen("tournaments");
-                    }}
-                    className="w-11 h-11 bg-[#E5C158] hover:bg-[#ECCE74] active:scale-95 text-[#132247] rounded-full flex items-center justify-center shadow-md shadow-black/20 transition-transform cursor-pointer shrink-0"
-                    title="Browse Tournaments to Join"
-                    aria-label="Browse Tournaments to Join"
-                  >
-                    <Plus className="w-5 h-5 stroke-[2.2]" />
-                  </button>
-                </div>
-              </div>
-            </div>
+            {/* --- 3.5 MY ROUNDS SECTION (SHOWN HERE WHEN NO ONGOING ROUND) --- */}
+            {!ongoingRoundVenue && myRoundsSection}
 
             {/* Consistent Persistent Bottom Navigation Bar */}
             {renderBottomNav("hub")}
