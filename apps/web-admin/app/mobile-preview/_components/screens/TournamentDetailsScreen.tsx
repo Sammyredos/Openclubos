@@ -146,7 +146,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -235,34 +235,29 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
     <>
         {targetScreen === "tournament-details" && (() => {
           const activeTournament = selectedTournamentInfo || {
-            id: "ikoyi-open-2024",
-            name: "Ikoyi Open Championship 2024",
-            club: "Ikoyi Club 1938, Lagos",
-            fee: "₦150,000",
-            feeAmount: 150000,
-            date: "Oct 24th – 27th, 2024",
-            dateFull: "Oct 24th – 27th, 2024",
-            format: "Individual Strokeplay • 54 Holes",
+            id: "",
+            name: "Tournament",
+            club: "Host Golf Course",
+            fee: "Free",
+            feeAmount: 0,
+            date: "TBD",
+            dateFull: "TBD",
+            format: "Stroke Play",
             formatType: "Stroke Play",
-            purse: "₦15,000,000 Total Purse",
+            purse: "",
             holes: 18,
-            cutLine: "Top 35 Players & Ties",
+            cutLine: "",
             bannerUrl: "/images/tournaments/ikoyi_sunrise_fairway.jpg",
             par: 72,
-            hcpLimit: 24,
-            description: "Join us for the most anticipated golf event of the year. The Ikoyi Open Championship gathers elite amateurs and club members for a 3–day competitive tournament on the historic Ikoyi 1938 course.",
-            schedule: [
-              { month: "OCT", date: "23", title: "Practice Round", time: "COURSE OPEN • 8:00 AM — 5:00 PM" },
-              { month: "OCT", date: "24", title: "Day 1: Opening Round", time: "SHOTGUN START • 7:30 AM" },
-              { month: "OCT", date: "25", title: "Day 2: Moving Day", time: "TEE TIMES • 7:00 AM" },
-              { month: "OCT", date: "26", title: "Day 3: Championship Final", time: "AWARDS CEREMONY • 4:00 PM", isFinal: true },
-            ],
+            hcpLimit: "No Limit",
+            description: "",
+            schedule: [],
             organizer: {
-              name: "Ikoyi Club 1938",
+              name: "Tournament Organizer",
               tag: "OFFICIAL CLUB ORGANIZER",
             },
-            isOpen: true,
-            statusBadgeText: "REGISTRATION OPEN",
+            isOpen: false,
+            statusBadgeText: "LOADING",
           };
 
           const formatFeeShort = (fee?: string, feeAmount?: number) => {

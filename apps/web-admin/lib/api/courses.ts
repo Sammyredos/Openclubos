@@ -1,4 +1,5 @@
 import { getAuthToken, handleAuthFailure } from './auth';
+import { broadcastAdminEvent } from '@/lib/utils';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
@@ -78,10 +79,9 @@ export interface CourseResponse {
 }
 
 export async function getCourses(clubId?: string): Promise<Course[]> {
-  const token = getAuthToken();
   const url = clubId ? `${API_BASE}/courses?clubId=${clubId}` : `${API_BASE}/courses`;
   const res = await fetch(url, {
-    
+    cache: 'no-store',
   });
   if (!res.ok) {
     const error = await res.json().catch(() => null);
@@ -163,7 +163,9 @@ export async function createCourse(data: any) {
     const error = await res.json().catch(() => null);
     throw new Error(error?.message || 'Failed to create course');
   }
-  return res.json();
+  const created = await res.json();
+  broadcastAdminEvent('courses:updated', { action: 'create', courseId: created?.id });
+  return created;
 }
 
 export async function updateCourse(id: string, data: any) {
@@ -182,7 +184,9 @@ export async function updateCourse(id: string, data: any) {
     const error = await res.json().catch(() => null);
     throw new Error(error?.message || 'Failed to update course');
   }
-  return res.json();
+  const updated = await res.json();
+  broadcastAdminEvent('courses:updated', { action: 'update', courseId: id });
+  return updated;
 }
 
 export async function deleteCourse(id: string) {
@@ -201,5 +205,7 @@ export async function deleteCourse(id: string) {
   }
   
   const text = await res.text();
-  return text ? JSON.parse(text) : null;
+  const result = text ? JSON.parse(text) : null;
+  broadcastAdminEvent('courses:updated', { action: 'delete', courseId: id });
+  return result;
 }

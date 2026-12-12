@@ -9,6 +9,24 @@ import { PrismaService } from '../../common/prisma.service';
 import { inferTeeBoxDivision } from '../../common/utils/handicap.util';
 import { optimizeImageDataUri } from '../../common/utils/image-optimizer.util';
 
+let coursesDataVersion = 0;
+
+export function getCoursesDataVersion(): number {
+  return coursesDataVersion;
+}
+
+export function bumpCoursesDataVersion(): void {
+  coursesDataVersion += 1;
+}
+
+function normalizeCourseClubKey(name?: string | null): string {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\b(golf|club|course|country|estate|international|resort|1938|the)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
 @Injectable()
 export class CoursesService {
   constructor(private prisma: PrismaService) {}
@@ -21,10 +39,10 @@ export class CoursesService {
     }
   }
 
-  // Lightweight list used by tournament wizard dropdowns
+  // Authoritative list of ACTIVE courses managed by Super Admin (used across mobile & web)
   async findAll(query: { skip?: number; take?: number }) {
-    const MAX_PAGE_SIZE = 100;
-    const take = Math.min(query.take ?? 100, MAX_PAGE_SIZE);
+    const MAX_PAGE_SIZE = 500;
+    const take = Math.min(query.take ?? 500, MAX_PAGE_SIZE);
     const skip = query.skip ?? 0;
 
     const courses = await this.prisma.course.findMany({
@@ -34,23 +52,86 @@ export class CoursesService {
       select: {
         id: true,
         name: true,
+        alsoKnownAs: true,
         holesCount: true,
         address: true,
         city: true,
         state: true,
         country: true,
         par: true,
+        courseRating: true,
+        slopeRating: true,
         type: true,
         status: true,
         coverImage: true,
+        phone: true,
+        email: true,
+        website: true,
+        isFeatured: true,
+        updatedAt: true,
       },
-      orderBy: { name: 'asc' },
+      orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
     });
 
-    return courses.map((c) => ({
-      ...c,
-      holes: c.holesCount,
-    }));
+    return courses
+      .filter((c) => !/^openclub golf club \d+$/i.test(c.name.trim()))
+      .map((c) => ({
+        ...c,
+        holes: c.holesCount,
+        logo: c.coverImage || null,
+        clubLogo: c.coverImage || null,
+      }));
+  }
+
+  /**
+   * Keep any matching Club record in sync with Super Admin Golf Course updates
+   * (logo / coverImage, address, city, state, country, website) so Book a Pro,
+   * Tournaments, and Player Profiles always reflect the latest course info.
+   */
+  private async syncCourseToMatchingClubs(course: {
+    name: string;
+    coverImage?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    website?: string | null;
+  }) {
+    try {
+      const clubs = await this.prisma.club.findMany({
+        where: { deletedAt: null },
+        select: { id: true, name: true },
+      });
+      const exactLower = course.name.trim().toLowerCase();
+      const normalized = normalizeCourseClubKey(course.name);
+      const matchedIds = clubs
+        .filter((club) => {
+          const cLower = club.name.trim().toLowerCase();
+          if (cLower === exactLower) return true;
+          const cNorm = normalizeCourseClubKey(club.name);
+          return Boolean(normalized && cNorm && cNorm === normalized);
+        })
+        .map((club) => club.id);
+
+      if (matchedIds.length === 0) return;
+
+      const updateData: Record<string, any> = {};
+      if (course.coverImage !== undefined) updateData.logo = course.coverImage || null;
+      if (course.address !== undefined && course.address !== null) updateData.address = course.address;
+      if (course.city !== undefined && course.city !== null) updateData.city = course.city;
+      if (course.state !== undefined && course.state !== null) updateData.state = course.state;
+      if (course.country !== undefined && course.country !== null) updateData.country = course.country;
+      if (course.website !== undefined && course.website !== null) updateData.website = course.website;
+
+      if (Object.keys(updateData).length > 0) {
+        await this.prisma.club.updateMany({
+          where: { id: { in: matchedIds } },
+          data: updateData,
+        });
+      }
+    } catch {
+      // Non-fatal: course save already succeeded
+    }
   }
 
   // Paginated admin list with stats for the Golf Courses management page
@@ -314,6 +395,9 @@ export class CoursesService {
       },
     });
 
+    await this.syncCourseToMatchingClubs(course);
+    bumpCoursesDataVersion();
+
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
 
@@ -488,6 +572,9 @@ export class CoursesService {
       });
     });
 
+    await this.syncCourseToMatchingClubs(course);
+    bumpCoursesDataVersion();
+
     return { ...course, holes: course.holesCount, holeDetails: course.holes };
   }
 
@@ -523,6 +610,8 @@ export class CoursesService {
       await tx.teeBox.deleteMany({ where: { courseId: id } });
       await tx.course.delete({ where: { id } });
     });
+
+    bumpCoursesDataVersion();
 
     return { id, deleted: true };
   }

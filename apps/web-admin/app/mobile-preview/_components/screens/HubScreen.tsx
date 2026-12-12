@@ -138,7 +138,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -894,7 +894,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <div className="space-y-3">
                     {rawList.slice(0, 3).map((tourn, idx) => {
                       const dateBadge = parseTournamentDateBadge(tourn, idx);
-                      const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Ikoyi Golf Club";
+                      const venueText = tourn.courseName || tourn.venue || tourn.organizerClub || "Golf Course TBD";
                       const hcpInfo = parseHandicapDisplay(tourn.hcpLimit, tourn.minHandicap, tourn.maxHandicap, {
                         divisions: tourn.rawDivisions || tourn.divisions,
                         strictProOnly: Boolean((tourn as any).strictProOnly),

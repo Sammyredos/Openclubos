@@ -136,7 +136,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "./_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "./_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "./_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -889,7 +889,7 @@ export default function MobilePreviewPage() {
         ? "REGISTRATION OPEN"
         : (tournament.status === "Closed" ? "REGISTRATION CLOSED" : "INVITATION ONLY");
     const tournName = tournament.name || tournament.title || tournament.titleLine1 || "Championship Tournament";
-    const tournClub = tournament.club || tournament.venue || "Ikoyi Club 1938";
+    const tournClub = tournament.club || tournament.venue || tournament.courseName || "Host Golf Course";
     const effectiveDateRange = formatDateRange(tournament.startDate || tournament.date, tournament.endDate);
     const displayDate = effectiveDateRange !== "TBD" ? effectiveDateRange : (tournament.dateFull || tournament.date || "Oct 24th – 27th, 2024");
 
@@ -1515,7 +1515,7 @@ export default function MobilePreviewPage() {
         const clubName =
           me.club?.name && !me.club.name.toLowerCase().includes("openclub")
             ? me.club.name
-            : me.homeClub || me.club?.name || "Ikoyi Golf Club";
+            : me.homeClub || me.club?.name || "";
         setAuthenticatedPlayer({
           id: me.id,
           name,
@@ -5369,8 +5369,8 @@ export default function MobilePreviewPage() {
         id: `ar-${activeTournament.id}`,
         tournamentId: activeTournament.id,
         tournamentName: formatTitleCase(activeTournament.name),
-        courseName: activeTournament.courseName || "Oakwood Country Club Course",
-        clubName: activeTournament.organizerClub || "Oakwood Country Club",
+        courseName: activeTournament.courseName || "Host Golf Course",
+        clubName: activeTournament.organizerClub || activeTournament.courseName || "Host Golf Course",
         holeNumber: activeHoleNumber,
         par: holePar,
         yardage: holeYards,
@@ -5955,33 +5955,55 @@ export default function MobilePreviewPage() {
   const [coursesList, setCoursesList] = useState<{
     id: string;
     name: string;
+    alsoKnownAs?: string | null;
+    address?: string | null;
     city?: string | null;
     state?: string | null;
     country?: string | null;
     type?: string | null;
     holes?: number | null;
+    holesCount?: number | null;
+    par?: number | null;
+    courseRating?: number | null;
+    slopeRating?: number | null;
     coverImage?: string | null;
+    clubLogo?: string | null;
     logo?: string | null;
     logoUrl?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    website?: string | null;
   }[]>([]);
 
-  // Fetch courses from backend database to sync dynamically with registered golf courses
+  // Fetch ACTIVE courses from Super Admin database and re-sync immediately on Super Admin updates
   useEffect(() => {
     let isMounted = true;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    fetch(`${backendBase}/courses`)
-      .then((res) => {
-        if (!res.ok) return [];
-        return res.json();
-      })
-      .then((data) => {
-        const fetched = Array.isArray(data) ? data : data?.items || [];
-        if (isMounted && Array.isArray(fetched)) {
-          setCoursesList(fetched);
-        }
-      })
-      .catch(() => { });
-    return () => { isMounted = false; };
+    const loadCourses = () => {
+      fetch(`${backendBase}/courses`, { cache: "no-store" })
+        .then((res) => {
+          if (!res.ok) return [];
+          return res.json();
+        })
+        .then((data) => {
+          const fetched = Array.isArray(data) ? data : data?.items || [];
+          if (isMounted && Array.isArray(fetched)) {
+            setCoursesList(fetched);
+          }
+        })
+        .catch(() => { });
+    };
+
+    loadCourses();
+    const unsubscribe = subscribeAdminEvents((ev) => {
+      if (ev?.type === "courses:updated") {
+        loadCourses();
+      }
+    });
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   // Close suggestions / modals on outside click
@@ -6343,7 +6365,7 @@ export default function MobilePreviewPage() {
     const resolvedState = dbUser?.state || regState.trim() || "";
     const resolvedClub = (dbUser?.club?.name && !dbUser.club.name.toLowerCase().includes("openclub"))
       ? dbUser.club.name
-      : (regHomeClub.trim() ? regHomeClub.trim() : (dbUser?.club?.name || "Ikoyi Golf Club"));
+      : (regHomeClub.trim() ? regHomeClub.trim() : (dbUser?.club?.name || ""));
     const initials = (resolvedName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase()) || "PL";
     const resolvedAvatar = dbUser?.profilePhoto || dbUser?.avatarUrl || dbUser?.avatar || regAvatar || initials;
 
@@ -7769,7 +7791,7 @@ export default function MobilePreviewPage() {
         dob: user.dob || undefined,
         club: (user.club?.name && !user.club.name.toLowerCase().includes("openclub") && !user.club.name.toLowerCase().includes("open club"))
           ? user.club.name
-          : (user.homeClub || regHomeClub.trim() || user.club?.name || "Ikoyi Golf Club"),
+          : (user.homeClub || regHomeClub.trim() || user.club?.name || ""),
         clubId: user.clubId || user.club?.id || undefined,
         city: user.city || "",
         state: user.state || "",
@@ -8715,7 +8737,7 @@ export default function MobilePreviewPage() {
         ? `${currentCity}, ${currentState}`.toUpperCase()
         : currentCity
           ? currentCity.toUpperCase()
-          : "IKOYI GOLF CLUB";
+          : "INDEPENDENT GOLFER";
     const currentHandicap = currentIsPro
       ? "0.0"
       : (authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null)
@@ -8725,13 +8747,12 @@ export default function MobilePreviewPage() {
     const isTablet = DEVICE_MODELS[phoneSlots[phoneIdx]?.model || "iphone-16-pro"]?.category === "tablet";
 
     const allAvailableHostClubs = Array.from(
-      new Set([
-        ...coursesList.map((c) => c.name),
-        ...coursesList.map((c) => c.name.replace(/ Course$/i, "").replace(/ Golf Course$/i, " Golf Club")),
-        ...liveTournaments.map((t) => t.organizerClub || t.courseName).filter(Boolean),
-        ...ALL_COMPREHENSIVE_GOLF_CLUBS,
-      ])
-    ).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      new Set(
+        coursesList
+          .map((c) => c.name?.trim())
+          .filter((name): name is string => Boolean(name))
+      )
+    ).sort((a, b) => a.localeCompare(b));
 
     const screenCtx = {
       activeTournament,
@@ -11460,7 +11481,7 @@ export default function MobilePreviewPage() {
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
-                                  {req.senderClub || "Ikoyi Golf Club"} • {formatHandicap(req.senderHcp, "20.0")} HCP
+                                  {req.senderClub || "Independent Golfer"} • {formatHandicap(req.senderHcp, "20.0")} HCP
                                 </div>
                                 <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
                                   Wants to connect with you on OpenClub.
@@ -11501,7 +11522,7 @@ export default function MobilePreviewPage() {
                             golfCompetitors.find((c: any) => c.id === targetId || c.email?.toLowerCase() === targetId.toLowerCase()) ||
                             registeredPlayers.find((p: any) => p.id === targetId || p.registrationId === targetId);
                           const name = matchedCompetitor?.name || "Golfer";
-                          const club = matchedCompetitor?.club || "Ikoyi Golf Club";
+                          const club = matchedCompetitor?.club || "Independent Golfer";
                           const hcp = (matchedCompetitor as any)?.hcp || (matchedCompetitor as any)?.handicap || "20";
                           const avatar = (matchedCompetitor as any)?.avatar || (matchedCompetitor as any)?.profilePhoto;
 
@@ -11778,7 +11799,7 @@ export default function MobilePreviewPage() {
                             <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
                           </div>
                           <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                            {authenticatedPlayer?.club || "Ikoyi Club 1938"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
+                            {authenticatedPlayer?.club || "Independent Golfer"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
                           </p>
                         </div>
                       </div>
@@ -12917,7 +12938,7 @@ export default function MobilePreviewPage() {
                   setRecentRounds([
                     {
                       id: "round_recent_1",
-                      clubName: authenticatedPlayer?.club || regHomeClub || "Ikoyi Club 1938",
+                      clubName: authenticatedPlayer?.club || regHomeClub || "Home Club",
                       holes: 18,
                       status: "COMPLETED",
                       netScore: 72,

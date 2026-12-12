@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { getCoursesDataVersion } from '../courses/courses.service';
 
 export interface HoleScoreEntry {
   strokes: number;
@@ -94,7 +95,7 @@ function calcStablefordPoints(strokes: number, par: number): number {
 
 @Injectable()
 export class PlayGolfService {
-  private coursesCache: { data: any[]; expiresAt: number } | null = null;
+  private coursesCache: { data: any[]; expiresAt: number; version: number } | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -103,8 +104,13 @@ export class PlayGolfService {
 
   async listCourses(search?: string) {
     const now = Date.now();
+    const version = getCoursesDataVersion();
     let list: any[];
-    if (this.coursesCache && this.coursesCache.expiresAt > now) {
+    if (
+      this.coursesCache &&
+      this.coursesCache.expiresAt > now &&
+      this.coursesCache.version === version
+    ) {
       list = this.coursesCache.data;
     } else {
       const [courses, clubs] = await Promise.all([
@@ -113,11 +119,15 @@ export class PlayGolfService {
           select: {
             id: true,
             name: true,
+            address: true,
             city: true,
             state: true,
             country: true,
             holesCount: true,
             par: true,
+            courseRating: true,
+            slopeRating: true,
+            type: true,
             coverImage: true,
             isFeatured: true,
           },
@@ -151,15 +161,20 @@ export class PlayGolfService {
               }
             }
           }
-          const location = [c.city, c.state].filter(Boolean).join(', ') || c.country || 'Nigeria';
+          const location = [c.city, c.state].filter(Boolean).join(', ') || c.country || '';
           return {
             id: c.id,
             name: c.name,
             location,
+            address: c.address || null,
             city: c.city,
             state: c.state,
+            country: c.country,
             par: c.par || 72,
             holesCount: c.holesCount || 18,
+            courseRating: c.courseRating ?? null,
+            slopeRating: c.slopeRating ?? null,
+            type: c.type || null,
             coverImage: c.coverImage || null,
             clubLogo: c.coverImage || matchedClub?.logo || null,
             clubId: matchedClub?.id || null,
@@ -167,7 +182,7 @@ export class PlayGolfService {
           };
         });
 
-      this.coursesCache = { data: list, expiresAt: now + 60_000 };
+      this.coursesCache = { data: list, expiresAt: now + 60_000, version };
     }
 
     const q = search?.trim().toLowerCase();

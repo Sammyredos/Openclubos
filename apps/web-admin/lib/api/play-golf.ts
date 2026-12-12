@@ -7,10 +7,15 @@ export interface PlayGolfCourseItem {
   id: string;
   name: string;
   location: string;
+  address?: string | null;
   city?: string | null;
   state?: string | null;
+  country?: string | null;
   par: number;
   holesCount: number;
+  courseRating?: number | null;
+  slopeRating?: number | null;
+  type?: string | null;
   coverImage?: string | null;
   clubLogo?: string | null;
   clubId?: string | null;

@@ -135,7 +135,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -203,7 +203,7 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
       if (norm && !map.has(norm)) map.set(norm, logo);
     };
     for (const c of Array.isArray(coursesList) ? coursesList : []) {
-      const logo = c?.clubLogo || c?.logo || c?.club?.logo || c?.coverImage || null;
+      const logo = c?.coverImage || c?.clubLogo || c?.logo || c?.club?.logo || null;
       register(c?.name, logo);
       register(c?.clubName, logo);
     }
@@ -441,12 +441,12 @@ export function TournamentFilterScreen({ ctx }: { ctx: any }) {
                                   }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="w-7 h-7 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden flex items-center justify-center shrink-0">
+                                  <div className="w-7 h-7 rounded-full bg-white border border-[#0f3d2e]/12 p-0.5 overflow-hidden flex items-center justify-center shrink-0">
                                     <SmartImage
                                       src={clubLogo}
                                       alt={club}
                                       shimmerTheme="editorial"
-                                      className="w-full h-full object-cover"
+                                      className="w-full h-full object-contain"
                                       fallback={
                                         <span className="text-[10px] font-bold text-[#0f3d2e] uppercase">
                                           {getTwoInitials(club)}

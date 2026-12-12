@@ -1,29 +1,6 @@
 // Static simulator constants (extracted verbatim from page.tsx)
 import type { DeviceModelId, DeviceModelSpec, DeviceColorId, ChassisColorSpec } from "./types";
 
-export const ALL_COMPREHENSIVE_GOLF_CLUBS = [
-  "Ikoyi Club 1938",
-  "IBB International Golf Club",
-  "Lakowe Lakes Golf Estate",
-  "Smokin Hills Golf Resort",
-  "Port Harcourt Golf Club",
-  "Ikeja Golf Club",
-  "Abeokuta Golf Club",
-  "MicCom Golf Hotels & Resort",
-  "Kaduna Golf Club 1921",
-  "Ibadan Golf Club",
-  "Benin Golf Club",
-  "Python Golf Club",
-  "Kano Golf Club",
-  "Arsenal Golf Club Owerri",
-  "Rayfield Golf Club Jos",
-  "Tiger Golf Club Ibadan",
-  "Calabar Golf Club",
-  "Royal Golf Club",
-  "Airforce Golf Club",
-  "Oakwood Country Club",
-];
-
 export const DEVICE_MODELS: Record<DeviceModelId, DeviceModelSpec> = {
   "iphone-16-pro": {
     id: "iphone-16-pro",

@@ -34,6 +34,7 @@ import {
   type PlayGolfHolesMode,
 } from "@/lib/api/play-golf";
 import { getTwoInitials } from "../../_lib/helpers";
+import { subscribeAdminEvents } from "@/lib/utils";
 
 type PlayGolfView =
   | "mode-picker"
@@ -166,6 +167,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   useEffect(() => {
     void loadCourses();
+    const unsubscribe = subscribeAdminEvents((ev) => {
+      if (ev?.type === "courses:updated") {
+        cachedPlayGolfCourses = null;
+        void loadCourses();
+      }
+    });
+    return () => unsubscribe();
   }, [loadCourses]);
 
   // Match player's home club to a course

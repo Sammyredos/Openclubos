@@ -135,7 +135,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -667,7 +667,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     id: friend.id,
                                     name: friend.name,
                                     avatar: friend.avatar || friend.profilePhoto,
-                                    club: friend.club || "Ikoyi Golf Club",
+                                    club: friend.club || "Independent Golfer",
                                     hcp: friend.hcp || "12.0",
                                     isOnline: isPlayerOnline(friend),
                                   });

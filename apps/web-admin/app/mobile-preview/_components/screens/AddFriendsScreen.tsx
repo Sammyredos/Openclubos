@@ -135,7 +135,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "../../_lib/types";
-import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
+import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -697,7 +697,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                               </div>
                               {/* Demarcation line '|' instead of dot '•' */}
                               <p className="text-[12px] font-medium text-[#64748B] truncate leading-tight mt-0.5 flex items-center">
-                                <span className="truncate">{player.club || "Ikoyi Golf Club"}</span>
+                                <span className="truncate">{player.club || "Independent Golfer"}</span>
                                 <span className="mx-1.5 text-slate-300 font-normal shrink-0">|</span>
                                 <span className="shrink-0">{formatHandicap(player.hcp, "12.0")} HCP</span>
                               </p>
@@ -1098,7 +1098,7 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
                                   </h5>
                                   <p className="text-[12px] text-[#64748B] leading-tight mt-0.5 truncate">
                                     {contact.isOnOpenclub
-                                      ? (contact.club || "Ikoyi Club 1938")
+                                      ? (contact.club || "Independent Golfer")
                                       : (contact.source || "Phone Contacts")}
                                   </p>
                                 </div>

@@ -44,7 +44,7 @@ import {
 } from "@/lib/api/coaching";
 import { SmartImage } from "@/components/ui/smart-image";
 import { CalendarDaysIcon, PlusIcon as SolidPlusIcon } from "@heroicons/react/24/solid";
-import { getCurrencySymbol } from "@/lib/utils";
+import { getCurrencySymbol, subscribeAdminEvents } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 
 type CoachingStep =
@@ -535,6 +535,20 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
       void loadClubs(trimmed, false);
     }, 180);
     return () => clearTimeout(t);
+  }, [targetScreen, clubSearch, loadClubs]);
+
+  // Keep Book a Pro club logos & locations synced immediately when Super Admin updates Golf Courses
+  useEffect(() => {
+    const unsubscribe = subscribeAdminEvents((ev) => {
+      if (ev?.type === "courses:updated") {
+        cachedCoachingClubs = null;
+        cachedClubProsByKey.clear();
+        if (targetScreen === "pro-coaching") {
+          void loadClubs(clubSearch.trim() || undefined, true);
+        }
+      }
+    });
+    return () => unsubscribe();
   }, [targetScreen, clubSearch, loadClubs]);
 
   const openClubPros = (club: CoachingClubItem) => {
