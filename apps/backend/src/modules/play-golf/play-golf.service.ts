@@ -817,8 +817,11 @@ export class PlayGolfService {
         status: e.miniTournament.status,
         scheduledAt: e.miniTournament.scheduledAt,
         isHost: e.isHost,
+        myTotalStrokes: e.totalStrokes,
+        myHolesCompleted: e.holesCompleted,
         participantsCount: e.miniTournament._count.participants,
         course: c ? { ...c, coverImage: logoUrl, clubLogo: logoUrl } : c,
+        completedAt: e.miniTournament.completedAt,
         createdAt: e.miniTournament.createdAt,
       };
     });
