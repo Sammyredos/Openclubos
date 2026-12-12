@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
@@ -158,32 +159,69 @@ import { DART_CODE_MAP } from "./_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
 import { LuxuryClubCrest } from "./_components/LuxuryClubCrest";
 import { SplashScreen } from "./_components/SplashScreen";
-import { ScoringScreen } from "./_components/ScoringScreen";
-
-import { AttestationScreen } from "./_components/screens/AttestationScreen";
 import { HubScreen } from "./_components/screens/HubScreen";
 import { MyRoundsScreen } from "./_components/screens/MyRoundsScreen";
-import { ProCoachingScreen } from "./_components/screens/ProCoachingScreen";
 import { PlayGolfScreen } from "./_components/screens/PlayGolfScreen";
 import { TournamentsScreen } from "./_components/screens/TournamentsScreen";
-import { TournamentFilterScreen } from "./_components/screens/TournamentFilterScreen";
 import { TournamentDetailsScreen } from "./_components/screens/TournamentDetailsScreen";
-import { CheckoutSummaryScreen } from "./_components/screens/CheckoutSummaryScreen";
 import { LeaderboardScreen } from "./_components/screens/LeaderboardScreen";
 import { LoginScreen } from "./_components/screens/LoginScreen";
-import { RegisterScreen } from "./_components/screens/RegisterScreen";
-import { VerifyScreen } from "./_components/screens/VerifyScreen";
-import { ForgotPasswordScreen } from "./_components/screens/ForgotPasswordScreen";
-import { CheckInboxScreen } from "./_components/screens/CheckInboxScreen";
-import { ResetPasswordScreen } from "./_components/screens/ResetPasswordScreen";
-import { PlayerScorecardScreen } from "./_components/screens/PlayerScorecardScreen";
-import { AddFriendsScreen } from "./_components/screens/AddFriendsScreen";
-import { SyncContactsScreen } from "./_components/screens/SyncContactsScreen";
-import { MyFriendsScreen } from "./_components/screens/MyFriendsScreen";
-import { ChatScreen } from "./_components/screens/ChatScreen";
-import { NotificationsScreen } from "./_components/screens/NotificationsScreen";
-import { SystemStateScreen } from "./_components/screens/SystemStateScreen";
-import { HandicapTrackerScreen } from "./_components/screens/HandicapTrackerScreen";
+
+// Code-split secondary & on-demand mobile screens to cut unused JavaScript from initial load
+const ScoringScreen = dynamic(() =>
+  import("./_components/ScoringScreen").then((m) => m.ScoringScreen),
+);
+const AttestationScreen = dynamic(() =>
+  import("./_components/screens/AttestationScreen").then((m) => m.AttestationScreen),
+);
+const ProCoachingScreen = dynamic(() =>
+  import("./_components/screens/ProCoachingScreen").then((m) => m.ProCoachingScreen),
+);
+const TournamentFilterScreen = dynamic(() =>
+  import("./_components/screens/TournamentFilterScreen").then((m) => m.TournamentFilterScreen),
+);
+const CheckoutSummaryScreen = dynamic(() =>
+  import("./_components/screens/CheckoutSummaryScreen").then((m) => m.CheckoutSummaryScreen),
+);
+const RegisterScreen = dynamic(() =>
+  import("./_components/screens/RegisterScreen").then((m) => m.RegisterScreen),
+);
+const VerifyScreen = dynamic(() =>
+  import("./_components/screens/VerifyScreen").then((m) => m.VerifyScreen),
+);
+const ForgotPasswordScreen = dynamic(() =>
+  import("./_components/screens/ForgotPasswordScreen").then((m) => m.ForgotPasswordScreen),
+);
+const CheckInboxScreen = dynamic(() =>
+  import("./_components/screens/CheckInboxScreen").then((m) => m.CheckInboxScreen),
+);
+const ResetPasswordScreen = dynamic(() =>
+  import("./_components/screens/ResetPasswordScreen").then((m) => m.ResetPasswordScreen),
+);
+const PlayerScorecardScreen = dynamic(() =>
+  import("./_components/screens/PlayerScorecardScreen").then((m) => m.PlayerScorecardScreen),
+);
+const AddFriendsScreen = dynamic(() =>
+  import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
+);
+const SyncContactsScreen = dynamic(() =>
+  import("./_components/screens/SyncContactsScreen").then((m) => m.SyncContactsScreen),
+);
+const MyFriendsScreen = dynamic(() =>
+  import("./_components/screens/MyFriendsScreen").then((m) => m.MyFriendsScreen),
+);
+const ChatScreen = dynamic(() =>
+  import("./_components/screens/ChatScreen").then((m) => m.ChatScreen),
+);
+const NotificationsScreen = dynamic(() =>
+  import("./_components/screens/NotificationsScreen").then((m) => m.NotificationsScreen),
+);
+const SystemStateScreen = dynamic(() =>
+  import("./_components/screens/SystemStateScreen").then((m) => m.SystemStateScreen),
+);
+const HandicapTrackerScreen = dynamic(() =>
+  import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
+);
 import {
   getInMemoryMobileToken,
   setInMemoryMobileToken,

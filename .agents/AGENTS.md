@@ -178,6 +178,10 @@ Whenever creating or modifying any web-admin or mobile-preview screen, ALWAYS en
   - Memoize derived lists/callbacks and avoid recreating heavy context values or firing `useEffect` network calls on unrelated screen transitions.
 - **Real User Speed Monitoring (Web Vitals)**:
   - Keep `<WebVitalsReporter />` mounted in `app/layout.tsx` to measure LCP, INP, CLS, FCP, and TTFB in production.
+- **Eliminate Unused JavaScript (Code Splitting & Tree Shaking)**:
+  - Keep `experimental.optimizePackageImports` enabled in `apps/web-admin/next.config.ts` for icon, chart, date, and animation libraries (`lucide-react`, `@heroicons/react`, `recharts`, `date-fns`, `framer-motion`).
+  - Use `next/dynamic` to code-split secondary/on-demand screens, modals, and heavy utilities (`jspdf`, `jsqr`, `qrcode`) so they are only downloaded when opened rather than bloating the initial JS bundle.
+  - Only import icons and modules that are actively referenced in the file; never paste large unused icon import blocks.
 
 
 

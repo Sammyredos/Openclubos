@@ -9,6 +9,16 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: {
+    optimizePackageImports: [
+      "lucide-react",
+      "@heroicons/react/24/solid",
+      "@heroicons/react/24/outline",
+      "recharts",
+      "date-fns",
+      "framer-motion",
+    ],
+  },
   allowedDevOrigins: [
     "*.devtunnels.ms",
     "*.ngrok-free.app",
