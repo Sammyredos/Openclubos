@@ -55,10 +55,8 @@ const FALLBACK_COURSE_PHOTOS = [
   "/images/tournaments/course_banner_05.jpg",
 ];
 
-function getCourseBannerPhoto(course?: PlayGolfCourseItem | null, idx = 0): string {
-  if (course?.coverImage && !course.coverImage.startsWith("data:image")) {
-    return course.coverImage;
-  }
+function getCourseBannerPhoto(_course?: PlayGolfCourseItem | null, idx = 0): string {
+  // Course.coverImage stores the golf club crest/logo; always use scenic African course photography for full-bleed photo banners
   return FALLBACK_COURSE_PHOTOS[idx % FALLBACK_COURSE_PHOTOS.length];
 }
 
@@ -1589,18 +1587,24 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     title: "Full 18 Holes",
                     subtitle: "Holes 1 – 18 · Complete championship round",
                     duration: "~4 hrs",
+                    badgeTop: "18",
+                    badgeSub: "HOLES",
                   },
                   {
                     id: "FRONT_9" as const,
                     title: "Front 9 Holes",
                     subtitle: "Holes 1 – 9 · Outward nine",
                     duration: "~2 hrs",
+                    badgeTop: "1–9",
+                    badgeSub: "OUT",
                   },
                   {
                     id: "BACK_9" as const,
                     title: "Back 9 Holes",
                     subtitle: "Holes 10 – 18 · Inward nine",
                     duration: "~2 hrs",
+                    badgeTop: "10–18",
+                    badgeSub: "IN",
                   },
                 ]
               ).map((opt) => {
@@ -1616,8 +1620,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                         : "border-[#0f3d2e]/10 hover:border-[#0f3d2e]/30"
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
-                      <Flag className="w-5 h-5" />
+                    <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex flex-col items-center justify-center text-[#0f3d2e] shrink-0 leading-none">
+                      <span
+                        className="font-serif text-[14px] font-bold tracking-tight tabular-nums"
+                        style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                      >
+                        {opt.badgeTop}
+                      </span>
+                      <span className="text-[8.5px] font-bold uppercase tracking-[0.12em] text-[#1f6b4f] mt-0.5">
+                        {opt.badgeSub}
+                      </span>
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">

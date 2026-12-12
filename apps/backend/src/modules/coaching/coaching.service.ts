@@ -229,6 +229,7 @@ export class CoachingService {
         this.prisma.course.findMany({
           select: {
             name: true,
+            coverImage: true,
           },
         }),
         this.prisma.user.findMany({
@@ -255,6 +256,33 @@ export class CoachingService {
       const realCourseNames = new Set(
         courses.map((c) => c.name.trim().toLowerCase()).filter(Boolean),
       );
+      const courseLogoByExact = new Map<string, string>();
+      const courseLogoByNorm = new Map<string, string>();
+      const normKey = (s: string) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/\b(golf|club|course|country|estate|international|resort|1938|the)\b/g, ' ')
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+      for (const c of courses) {
+        if (!c.coverImage) continue;
+        const exact = c.name.trim().toLowerCase();
+        if (exact) courseLogoByExact.set(exact, c.coverImage);
+        const nk = normKey(c.name);
+        if (nk && !courseLogoByNorm.has(nk)) courseLogoByNorm.set(nk, c.coverImage);
+      }
+      const resolveClubCourseLogo = (clubName: string, fallbackLogo?: string | null) => {
+        const exact = clubName.trim().toLowerCase();
+        if (courseLogoByExact.has(exact)) return courseLogoByExact.get(exact)!;
+        const nk = normKey(clubName);
+        if (nk && courseLogoByNorm.has(nk)) return courseLogoByNorm.get(nk)!;
+        if (nk) {
+          for (const [k, img] of courseLogoByNorm.entries()) {
+            if (k.includes(nk) || nk.includes(k)) return img;
+          }
+        }
+        return fallbackLogo || null;
+      };
 
       const proStatsByClub = new Map<
         string,
@@ -292,7 +320,7 @@ export class CoachingService {
               [club.city, club.state].filter(Boolean).join(', ') ||
               club.country ||
               'Nigeria',
-            logo: club.logo,
+            logo: resolveClubCourseLogo(club.name, club.logo),
             verifiedProsCount: stats?.verifiedProsCount || 0,
             bookableProsCount: stats?.bookableProsCount || 0,
           };
@@ -386,8 +414,20 @@ export class CoachingService {
       return matchesProSpec || matchesSvcCat;
     });
 
+    const matchedCourse = await this.prisma.course.findFirst({
+      where: {
+        OR: [
+          { name: { equals: club.name, mode: 'insensitive' } },
+          { name: { contains: club.name.split(' ')[0], mode: 'insensitive' } },
+        ],
+        coverImage: { not: null },
+      },
+      select: { coverImage: true },
+    });
+    const resolvedClubLogo = matchedCourse?.coverImage || club.logo || null;
+
     return {
-      club,
+      club: { ...club, logo: resolvedClubLogo },
       pros: filtered.map((p) => {
         const minService = p.coachingServices[0] || null;
         return {
@@ -401,7 +441,7 @@ export class CoachingService {
           proSpecialties: p.proSpecialties || [],
           proExperienceYears: p.proExperienceYears,
           clubName: club.name,
-          clubLogo: club.logo,
+          clubLogo: resolvedClubLogo,
           servicesCount: p.coachingServices.length,
           startingPrice: minService ? minService.price : null,
           currency: minService?.currency || 'NGN',

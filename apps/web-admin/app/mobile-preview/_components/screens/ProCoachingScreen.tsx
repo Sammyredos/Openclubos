@@ -2480,11 +2480,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         <div className="px-4 mt-2 space-y-4">
           {/* Selected Club Summary Strip */}
           <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0">
+            <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] shrink-0 p-1">
               <SmartImage
                 src={selectedClub.logo || undefined}
                 alt={selectedClub.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
                 fallback={<span>{getTwoInitials(selectedClub.name)}</span>}
               />
             </div>
@@ -4602,11 +4602,11 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 overflow-hidden grid place-items-center font-serif font-bold text-[#0f3d2e] text-[13px] shrink-0 p-1">
                         <SmartImage
                           src={club.logo || undefined}
                           alt={club.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                           fallback={<span>{getTwoInitials(club.name)}</span>}
                         />
                       </div>
