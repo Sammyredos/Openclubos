@@ -20,6 +20,7 @@ import {
   type SpotlightAdStatus,
 } from "@/lib/api/spotlight-ads";
 import { getTournaments, type Tournament } from "@/lib/api/tournaments";
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -690,22 +691,35 @@ export function SpotlightAdWizard({
                           <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
                             START DATE (OPTIONAL)
                           </label>
-                          <input
-                            type="date"
+                          <DatePicker
                             value={startsAt}
-                            onChange={(e) => setStartsAt(e.target.value)}
-                            className="w-full rounded-xl border border-[#E1EFE5] px-4 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
+                            onValueChange={(next) => {
+                              setStartsAt(next);
+                              if (next && endsAt && endsAt < next) {
+                                setEndsAt("");
+                              }
+                            }}
+                            placeholder="Select start date..."
+                            disablePast
+                            allowClear
+                            rangeStart={startsAt}
+                            rangeEnd={endsAt}
                           />
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
                             END DATE (OPTIONAL)
                           </label>
-                          <input
-                            type="date"
+                          <DatePicker
                             value={endsAt}
-                            onChange={(e) => setEndsAt(e.target.value)}
-                            className="w-full rounded-xl border border-[#E1EFE5] px-4 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
+                            onValueChange={setEndsAt}
+                            placeholder="Select end date..."
+                            disablePast
+                            minDate={startsAt || undefined}
+                            allowClear
+                            rangeStart={startsAt}
+                            rangeEnd={endsAt}
+                            defaultMonth={startsAt || undefined}
                           />
                         </div>
                       </div>
@@ -739,6 +753,9 @@ export function SpotlightAdWizard({
                             onChange={(e) => setPriority(Number(e.target.value) || 1)}
                             className="w-full rounded-xl border border-[#E1EFE5] px-4 py-2.5 text-[14px] text-[#0F172A] focus:outline-none focus:border-[#009A60]"
                           />
+                          <p className="text-[11.5px] text-[#94A3B8] mt-1">
+                            Higher number appears first when multiple ads run at once.
+                          </p>
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
