@@ -82,10 +82,14 @@ model User {
   proPayoutRequests      ProPayoutRequest[] @relation("ProPayouts")
 
   @@index([clubId])
+  @@index([clubId, isVerifiedPro, deletedAt])
   @@index([role])
   @@index([firstName, lastName])
-  @@index([email])
   @@index([email, deletedAt])
+  @@index([phone])
+  @@index([passwordResetToken])
+  @@index([emailVerificationToken])
+  @@index([inviteToken])
   @@index([createdAt])
   casualRounds              CasualRound[]
   hostedMiniTournaments     MiniTournament[]            @relation("HostedMiniTournaments")
@@ -228,6 +232,8 @@ model Course {
   miniTournaments MiniTournament[]
 
   @@index([clubId])
+  @@index([status, isFeatured, name])
+  @@index([country, status])
 }
 
 model TeeBox {
@@ -242,6 +248,8 @@ model TeeBox {
 
   course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   courseId String
+
+  @@index([courseId])
 }
 
 model Hole {
@@ -257,6 +265,8 @@ model Hole {
   course   Course  @relation(fields: [courseId], references: [id])
   courseId String
   scores   Score[]
+
+  @@index([courseId, number])
 }
 
 enum TournamentStartType {
@@ -354,11 +364,13 @@ model Tournament {
 
   @@unique([clubId, name])
   @@index([clubId])
+  @@index([courseId])
   @@index([status])
   @@index([name])
   @@index([isFeatured])
   @@index([startDate, status])
   @@index([endDate, status])
+  @@index([visibility, status, startDate])
   @@index([clubId, createdAt])
   @@index([clubId, status])
   @@index([createdAt])
@@ -416,10 +428,11 @@ model Registration {
 
   @@unique([userId, tournamentId])
   @@index([userId])
-  @@index([tournamentId])
   @@index([tournamentId, status])
   @@index([userId, status])
   @@index([tournamentId, paymentStatus])
+  @@index([paymentReference])
+  @@index([paymentStatus, holdExpiresAt])
   @@index([registeredAt])
 }
 
@@ -448,6 +461,8 @@ model Group {
   tournamentId String
   scores       Score[]
   players      GroupPlayer[]
+
+  @@index([tournamentId, day])
 }
 
 model GroupPlayer {
@@ -513,6 +528,7 @@ model AuditLog {
 
   @@index([action, resource, createdAt])
   @@index([resource, createdAt])
+  @@index([userId, createdAt])
   @@index([createdAt])
 }
 
@@ -650,8 +666,6 @@ model ClubWallet {
 
   transactions    WalletTransaction[]
   withdrawals     WithdrawalRequest[]
-
-  @@index([clubId])
 }
 
 model WithdrawalRequest {
@@ -685,6 +699,8 @@ model WithdrawalRequest {
 
   @@index([clubId, status])
   @@index([status, createdAt])
+  @@index([walletId])
+  @@index([userId])
 }
 
 model WalletTransaction {
@@ -781,8 +797,8 @@ model Friendship {
   receiver   User             @relation("ReceivedFriendships", fields: [receiverId], references: [id], onDelete: Cascade)
 
   @@unique([senderId, receiverId])
-  @@index([senderId])
-  @@index([receiverId])
+  @@index([senderId, status])
+  @@index([receiverId, status])
   @@index([status])
 }
 
@@ -853,8 +869,8 @@ model DirectMessage {
   @@index([senderId])
   @@index([receiverId])
   @@index([createdAt])
-  @@index([senderId, receiverId])
   @@index([senderId, receiverId, createdAt])
+  @@index([receiverId, senderId, createdAt])
 }
 
 // ── Pro Coaching & Booking System ──
@@ -919,7 +935,6 @@ model ProAvailability {
   club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
 
   @@unique([proId, dayOfWeek])
-  @@index([proId])
   @@index([clubId])
 }
 
@@ -970,9 +985,11 @@ model CoachingBooking {
   club                   Club                  @relation(fields: [clubId], references: [id])
 
   @@index([proId, scheduledStart])
+  @@index([proId, status, paymentStatus])
   @@index([playerId, scheduledStart])
   @@index([clubId, status])
   @@index([status, paymentStatus])
+  @@index([serviceId])
 }
 
 enum ProPayoutStatus {
@@ -1003,7 +1020,7 @@ model ProPayoutRequest {
   pro  User  @relation("ProPayouts", fields: [proId], references: [id], onDelete: Cascade)
   club Club? @relation(fields: [clubId], references: [id], onDelete: SetNull)
 
-  @@index([proId])
+  @@index([proId, status, createdAt])
   @@index([clubId])
   @@index([status])
   @@index([createdAt])
@@ -1055,7 +1072,7 @@ model CasualRound {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([userId, status, createdAt])
   @@index([courseId])
   @@index([status])
   @@index([createdAt])
@@ -1105,6 +1122,5 @@ model MiniTournamentParticipant {
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([miniTournamentId, userId])
-  @@index([miniTournamentId])
-  @@index([userId])
+  @@index([userId, withdrawnAt, joinedAt])
 }

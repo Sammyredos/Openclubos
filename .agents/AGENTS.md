@@ -151,4 +151,18 @@
 - **Cancel Stale Search Requests**: Every server-side debounced search page must use `AbortController` + a monotonic request sequence ref so earlier partial responses never overwrite newer results.
 - **Compress Images Before DB Save**: All raster uploads (`Course.coverImage`, `Club.logo`, `User.profilePhoto`, `Tournament.bannerUrl`) must pass through `optimizeImageDataUri` (`sharp` → WebP) before persisting to PostgreSQL.
 
+## 9. PostgreSQL & Prisma Indexing Standards (Mandatory for Every New Model/Feature)
+Whenever adding a new Prisma model, foreign key, or query filter in `database/prisma/schema.prisma`, ALWAYS enforce these indexing rules before pushing to PostgreSQL:
+- **Index Every Foreign Key Used in `WHERE` / `JOIN`**: PostgreSQL does **NOT** auto-index foreign keys. Every `clubId`, `courseId`, `tournamentId`, `userId`, `proId`, `serviceId`, `walletId`, `groupId`, or parent relation column queried by the backend MUST have an index (or lead a composite index).
+- **Use Composite Indexes Matching Exact Query Patterns (Equality → Sort/Range)**:
+  - Feed / discovery queries: `(visibility, status, startDate)` or `(status, isFeatured, name)`.
+  - Per-user active/history lists: `(userId, status, createdAt)` or `(userId, withdrawnAt, joinedAt)`.
+  - Financial / wallet ledgers: `(proId, status, paymentStatus)` and `(proId, status, createdAt)`.
+  - Bidirectional social/chat lookups: index BOTH `(senderId, receiverId, createdAt)` AND `(receiverId, senderId, createdAt)` (and `(senderId, status)` + `(receiverId, status)`).
+  - Multi-day tournament flights: `(tournamentId, day)`.
+- **Index All External Lookup Keys & Auth Tokens**: Always index `paymentReference`, `phone`, `passwordResetToken`, `emailVerificationToken`, `inviteToken`, and hold-expiry columns (`paymentStatus, holdExpiresAt`).
+- **Avoid Redundant Duplicate Indexes**: Never add `@@index([col])` when `col` is already `@unique` or is the leading column of an existing `@@unique([col, ...])` or `@@index([col, ...])` — duplicates waste disk space and slow down `INSERT`/`UPDATE` writes.
+- **Sync Immediately**: After any index change, run `pnpm --dir database exec prisma db push` and `pnpm --dir database exec prisma generate`.
+
+
 
