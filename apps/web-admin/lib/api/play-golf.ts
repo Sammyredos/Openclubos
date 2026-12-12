@@ -67,6 +67,7 @@ export interface MiniTournamentStanding {
   rank: number;
   holeScores: Record<string, HoleScoreEntry>;
   joinedAt: string;
+  isWithdrawn?: boolean;
 }
 
 export interface MiniTournamentDetail {
@@ -79,6 +80,7 @@ export interface MiniTournamentDetail {
   format: MiniTournamentFormat;
   maxPlayers: number;
   status: "WAITING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  scheduledAt?: string | null;
   startedAt?: string | null;
   completedAt?: string | null;
   course: PlayGolfCourseItem & { holes: PlayGolfHoleSpec[] };
@@ -96,6 +98,7 @@ export interface MiniTournamentLookup {
   format: MiniTournamentFormat;
   maxPlayers: number;
   status: string;
+  scheduledAt?: string | null;
   participantsCount: number;
   spotsLeft: number;
   isFull: boolean;
@@ -192,12 +195,38 @@ export const playGolfApi = {
       holesMode: PlayGolfHolesMode;
       format: MiniTournamentFormat;
       maxPlayers: number;
+      scheduledAt?: string | null;
     },
     token?: string | null,
   ) =>
     playGolfFetch<MiniTournamentDetail>(
       `/play-golf/mini-tournaments`,
       { method: "POST", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  updateMiniTournament: (
+    id: string,
+    payload: {
+      name?: string;
+      courseId?: string;
+      holesMode?: PlayGolfHolesMode;
+      format?: MiniTournamentFormat;
+      maxPlayers?: number;
+      scheduledAt?: string | null;
+    },
+    token?: string | null,
+  ) =>
+    playGolfFetch<MiniTournamentDetail>(
+      `/play-golf/mini-tournaments/${id}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token,
+    ),
+
+  cancelOrLeaveMiniTournament: (id: string, token?: string | null) =>
+    playGolfFetch<{ action: "cancelled" | "left" | "withdrawn"; tournamentId: string }>(
+      `/play-golf/mini-tournaments/${id}/cancel`,
+      { method: "PATCH" },
       token,
     ),
 

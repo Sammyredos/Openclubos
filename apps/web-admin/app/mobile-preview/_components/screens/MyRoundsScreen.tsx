@@ -93,6 +93,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     minis: number;
     latestLabel: string;
   }>({ rounds: 0, minis: 0, latestLabel: "" });
+  const [upcomingMiniTournaments, setUpcomingMiniTournaments] = useState<any[]>([]);
 
   // Surface any active Play Golf Normal Round or Mini Tournament in My Rounds
   useEffect(() => {
@@ -101,6 +102,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
     if (!token) {
       setActivePlayGolfCount({ rounds: 0, minis: 0, latestLabel: "" });
+      setUpcomingMiniTournaments([]);
       return;
     }
     let cancelled = false;
@@ -114,7 +116,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       );
       const openMinis = (Array.isArray(minis) ? minis : []).filter((m: any) => {
         const st = String(m?.status || "").toUpperCase();
-        return st === "LOBBY" || st === "IN_PROGRESS";
+        return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
       });
       const latestLabel = openMinis[0]
         ? `${openMinis[0].name} (${openMinis[0].joinCode})`
@@ -126,6 +128,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         minis: openMinis.length,
         latestLabel,
       });
+      setUpcomingMiniTournaments(openMinis);
     });
     return () => {
       cancelled = true;
@@ -792,7 +795,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   : "text-[#132247]/65 hover:text-[#132247] font-medium"
               }`}
             >
-              Upcoming ({upcomingRounds.length})
+              Upcoming ({upcomingRounds.length + upcomingMiniTournaments.length})
             </button>
             <button
               type="button"
@@ -838,9 +841,93 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
         {/* 3. UPCOMING TAB */}
         {tab === "upcoming" ? (
-          featuredRound ? (
+          featuredRound || upcomingMiniTournaments.length > 0 ? (
             <>
+              {/* Scheduled & Active Mini Tournaments inside Upcoming Rounds */}
+              {upcomingMiniTournaments.length > 0 && (
+                <section className="px-4 mt-4 space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
+                      MINI TOURNAMENTS ({upcomingMiniTournaments.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => switchScreen("play-golf")}
+                      className="text-[11.5px] font-semibold text-[#1f6b4f] cursor-pointer"
+                    >
+                      Manage →
+                    </button>
+                  </div>
+                  {upcomingMiniTournaments.map((mini) => {
+                    const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
+                    const schedDate = mini.scheduledAt ? new Date(mini.scheduledAt) : null;
+                    const schedValid = schedDate && !isNaN(schedDate.getTime());
+                    const schedText = schedValid
+                      ? `${schedDate.toLocaleDateString("en-US", {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                        })} · ${schedDate.toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          hour12: true,
+                        })}`
+                      : isLive
+                        ? "In Progress Now"
+                        : "Open Lobby · Ready to Tee Off";
+                    return (
+                      <div
+                        key={mini.id}
+                        className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-center justify-between gap-3 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-full bg-white border border-[#0f3d2e]/12 p-1 overflow-hidden flex items-center justify-center shrink-0">
+                            <SmartImage
+                              src={mini.course?.clubLogo || mini.course?.coverImage || undefined}
+                              alt={mini.course?.name || "Golf Course"}
+                              className="w-full h-full object-contain"
+                              fallback={
+                                <span className="text-[11px] font-bold text-[#0f3d2e]">
+                                  {getTwoInitials(mini.course?.name || "MT")}
+                                </span>
+                              }
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-2 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
+                                MINI TOURNAMENT
+                              </span>
+                              <span className="text-[10px] font-bold tracking-wider text-[#1f6b4f]">
+                                {mini.joinCode}
+                              </span>
+                            </div>
+                            <p
+                              className="font-serif text-[15px] font-bold text-[#0f3d2e] truncate mt-0.5"
+                              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                            >
+                              {mini.name}
+                            </p>
+                            <p className="text-[11.5px] text-[#0f3d2e]/65 truncate">
+                              {schedText} · {mini.participantsCount || 1}/{mini.maxPlayers} players
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => switchScreen("play-golf")}
+                          className="h-9 px-3.5 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
+                        >
+                          {isLive ? "Resume" : "Lobby"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
               {/* Featured Next Round Hero Card (Regal Deep Navy #132247 + Champagne Gold #E5C158) */}
+              {featuredRound && (
               <section className="px-4 mt-4">
                 <div className="rounded-[28px] bg-[#132247] text-[#F9F6F0] p-5 relative overflow-hidden shadow-lg shadow-[#132247]/20 border border-[#1E3365]">
                   {/* Top Row: Event Overview micro-label + format */}
@@ -923,6 +1010,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   </button>
                 </div>
               </section>
+              )}
 
               {/* Remaining Upcoming Registered Rounds */}
               {remainingUpcoming.length > 0 && (

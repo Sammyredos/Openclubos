@@ -26,23 +26,26 @@ export interface HoleScoreEntry {
 const DEFAULT_18_PARS = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 3, 4, 5, 4, 4, 3, 4, 5];
 const DEFAULT_18_YARDS = [395, 412, 168, 528, 384, 425, 182, 405, 540, 410, 175, 390, 515, 430, 388, 165, 418, 535];
 
+const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 function normalizeJoinCode(raw: string): string {
   const cleaned = String(raw || '')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
   if (!cleaned) return '';
-  if (cleaned.startsWith('OC') && cleaned.length === 6) {
-    return `OC-${cleaned.slice(2)}`;
+  const body = cleaned.startsWith('OC') && cleaned.length >= 6 ? cleaned.slice(2) : cleaned;
+  if (body.length === 6 || body.length === 4) {
+    return `OC-${body}`;
   }
-  if (cleaned.length === 4) {
-    return `OC-${cleaned}`;
-  }
-  return cleaned.startsWith('OC-') ? cleaned : `OC-${cleaned.slice(-4)}`;
+  return cleaned.startsWith('OC') ? `OC-${cleaned.slice(2, 8)}` : `OC-${cleaned.slice(0, 6)}`;
 }
 
 function generateJoinCode(): string {
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `OC-${digits}`;
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
+  }
+  return `OC-${code}`;
 }
 
 function normalizeClubKey(name: string): string {
@@ -382,7 +385,16 @@ export class PlayGolfService {
     return { id: updated.id, status: updated.status };
   }
 
-  // ── MINI TOURNAMENT (2–10 PLAYERS, FREE JOIN CODE) ──
+  // ── MINI TOURNAMENT (2–65 PLAYERS, FREE JOIN CODE, OPTIONAL SCHEDULE) ──
+
+  private parseScheduledAt(raw?: string | null): Date | null {
+    if (!raw || !String(raw).trim()) return null;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) {
+      throw new BadRequestException('Please provide a valid date and time for your scheduled Mini Tournament.');
+    }
+    return d;
+  }
 
   async createMiniTournament(
     hostId: string,
@@ -392,6 +404,7 @@ export class PlayGolfService {
       holesMode?: PlayGolfHolesMode;
       format?: MiniTournamentFormat;
       maxPlayers?: number;
+      scheduledAt?: string | null;
     },
   ) {
     const name = dto.name?.trim();
@@ -399,8 +412,8 @@ export class PlayGolfService {
       throw new BadRequestException('Please enter a name for your Mini Tournament.');
     }
     const maxPlayers = Math.round(Number(dto.maxPlayers ?? 8));
-    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 50) {
-      throw new BadRequestException('Mini Tournaments must have between 2 and 50 players.');
+    if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 65) {
+      throw new BadRequestException('Mini Tournaments must have between 2 and 65 players.');
     }
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
@@ -410,6 +423,7 @@ export class PlayGolfService {
       dto.format && Object.values(MiniTournamentFormat).includes(dto.format)
         ? dto.format
         : MiniTournamentFormat.STROKE_PLAY;
+    const scheduledAt = this.parseScheduledAt(dto.scheduledAt);
 
     const [courseInfo, hostUser] = await Promise.all([
       this.getCourseWithLogoAndHoles(dto.courseId, holesMode),
@@ -438,6 +452,7 @@ export class PlayGolfService {
         holesMode,
         format,
         maxPlayers,
+        scheduledAt,
         status: MiniTournamentStatus.WAITING,
         participants: {
           create: {
@@ -453,6 +468,105 @@ export class PlayGolfService {
     return this.getMiniTournament(hostId, created.id);
   }
 
+  async updateMiniTournament(
+    hostId: string,
+    id: string,
+    dto: {
+      name?: string;
+      courseId?: string;
+      holesMode?: PlayGolfHolesMode;
+      format?: MiniTournamentFormat;
+      maxPlayers?: number;
+      scheduledAt?: string | null;
+    },
+  ) {
+    const mt = await this.prisma.miniTournament.findUnique({
+      where: { id },
+      include: {
+        participants: {
+          where: { withdrawnAt: null },
+          select: { userId: true },
+        },
+      },
+    });
+    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+    if (mt.hostId !== hostId) {
+      throw new ForbiddenException('Only the host can edit this Mini Tournament.');
+    }
+    if (mt.status !== MiniTournamentStatus.WAITING) {
+      throw new BadRequestException(
+        'Mini Tournament settings are locked once scoring has started.',
+      );
+    }
+
+    const activeCount = mt.participants.length;
+    const updateData: Record<string, any> = {};
+
+    if (dto.name !== undefined) {
+      const trimmed = dto.name.trim();
+      if (trimmed.length < 2) {
+        throw new BadRequestException('Please enter a valid Mini Tournament name.');
+      }
+      updateData.name = trimmed;
+    }
+
+    if (dto.maxPlayers !== undefined) {
+      const maxPlayers = Math.round(Number(dto.maxPlayers));
+      if (!Number.isFinite(maxPlayers) || maxPlayers < 2 || maxPlayers > 65) {
+        throw new BadRequestException('Mini Tournaments must have between 2 and 65 players.');
+      }
+      if (maxPlayers < activeCount) {
+        throw new BadRequestException(
+          `Cannot set max players below ${activeCount} (players already joined).`,
+        );
+      }
+      updateData.maxPlayers = maxPlayers;
+    }
+
+    if (dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)) {
+      updateData.holesMode = dto.holesMode;
+    }
+
+    if (dto.format && Object.values(MiniTournamentFormat).includes(dto.format)) {
+      updateData.format = dto.format;
+    }
+
+    if (dto.courseId && dto.courseId !== mt.courseId) {
+      const course = await this.prisma.course.findUnique({
+        where: { id: dto.courseId },
+        select: { id: true },
+      });
+      if (!course) throw new NotFoundException('Selected golf course not found.');
+      updateData.courseId = course.id;
+    }
+
+    if (dto.scheduledAt !== undefined) {
+      updateData.scheduledAt = this.parseScheduledAt(dto.scheduledAt);
+    }
+
+    const updated = await this.prisma.miniTournament.update({
+      where: { id },
+      data: updateData,
+    });
+
+    // Notify all other joined participants about the update
+    const otherUserIds = mt.participants
+      .map((p) => p.userId)
+      .filter((uid) => uid !== hostId);
+    for (const uid of otherUserIds) {
+      this.notifications
+        .createNotification({
+          userId: uid,
+          title: 'Mini Tournament Updated',
+          body: `The host updated "${updated.name}" (${updated.joinCode}). Check the lobby for the latest details.`,
+          type: 'INFO',
+        })
+        .catch(() => {});
+    }
+
+    return this.getMiniTournament(hostId, id);
+  }
+
   async lookupMiniTournamentByCode(rawCode: string) {
     const joinCode = normalizeJoinCode(rawCode);
     if (!joinCode) {
@@ -462,7 +576,7 @@ export class PlayGolfService {
       where: { joinCode },
       include: {
         host: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
-        _count: { select: { participants: true } },
+        _count: { select: { participants: { where: { withdrawnAt: null } } } },
       },
     });
     if (!mt) {
@@ -479,6 +593,7 @@ export class PlayGolfService {
       format: mt.format,
       maxPlayers: mt.maxPlayers,
       status: mt.status,
+      scheduledAt: mt.scheduledAt,
       participantsCount,
       spotsLeft,
       isFull: spotsLeft === 0,
@@ -613,9 +728,11 @@ export class PlayGolfService {
           thru,
           holeScores: scoresObj,
           joinedAt: p.joinedAt,
+          isWithdrawn: Boolean(p.withdrawnAt),
         };
       })
       .sort((a, b) => {
+        if (a.isWithdrawn !== b.isWithdrawn) return a.isWithdrawn ? 1 : -1;
         if (a.thru === 0 && b.thru === 0) return a.isHost ? -1 : b.isHost ? 1 : 0;
         if (a.thru === 0) return 1;
         if (b.thru === 0) return -1;
@@ -629,6 +746,7 @@ export class PlayGolfService {
       })
       .map((row, idx) => ({ ...row, rank: idx + 1 }));
 
+    const activeParticipantsCount = standings.filter((s) => !s.isWithdrawn).length;
     const myEntry = standings.find((s) => s.userId === userId) || null;
 
     return {
@@ -641,11 +759,12 @@ export class PlayGolfService {
       format: mt.format,
       maxPlayers: mt.maxPlayers,
       status: mt.status,
+      scheduledAt: mt.scheduledAt,
       startedAt: mt.startedAt,
       completedAt: mt.completedAt,
       course: courseInfo,
-      participantsCount: standings.length,
-      spotsLeft: Math.max(0, mt.maxPlayers - standings.length),
+      participantsCount: activeParticipantsCount,
+      spotsLeft: Math.max(0, mt.maxPlayers - activeParticipantsCount),
       standings,
       myEntry,
     };
@@ -653,31 +772,56 @@ export class PlayGolfService {
 
   async listMyMiniTournaments(userId: string) {
     const entries = await this.prisma.miniTournamentParticipant.findMany({
-      where: { userId },
+      where: {
+        userId,
+        withdrawnAt: null,
+        miniTournament: {
+          status: { not: MiniTournamentStatus.CANCELLED },
+        },
+      },
       include: {
         miniTournament: {
           include: {
-            course: { select: { id: true, name: true, city: true, state: true, par: true, coverImage: true } },
-            _count: { select: { participants: true } },
+            course: {
+              select: {
+                id: true,
+                name: true,
+                city: true,
+                state: true,
+                par: true,
+                coverImage: true,
+                updatedAt: true,
+              },
+            },
+            _count: {
+              select: {
+                participants: { where: { withdrawnAt: null } },
+              },
+            },
           },
         },
       },
       orderBy: { joinedAt: 'desc' },
-      take: 20,
+      take: 25,
     });
-    return entries.map((e) => ({
-      id: e.miniTournament.id,
-      joinCode: e.miniTournament.joinCode,
-      name: e.miniTournament.name,
-      holesMode: e.miniTournament.holesMode,
-      format: e.miniTournament.format,
-      maxPlayers: e.miniTournament.maxPlayers,
-      status: e.miniTournament.status,
-      isHost: e.isHost,
-      participantsCount: e.miniTournament._count.participants,
-      course: e.miniTournament.course,
-      createdAt: e.miniTournament.createdAt,
-    }));
+    return entries.map((e) => {
+      const c = e.miniTournament.course;
+      const logoUrl = c ? buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt) : null;
+      return {
+        id: e.miniTournament.id,
+        joinCode: e.miniTournament.joinCode,
+        name: e.miniTournament.name,
+        holesMode: e.miniTournament.holesMode,
+        format: e.miniTournament.format,
+        maxPlayers: e.miniTournament.maxPlayers,
+        status: e.miniTournament.status,
+        scheduledAt: e.miniTournament.scheduledAt,
+        isHost: e.isHost,
+        participantsCount: e.miniTournament._count.participants,
+        course: c ? { ...c, coverImage: logoUrl, clubLogo: logoUrl } : c,
+        createdAt: e.miniTournament.createdAt,
+      };
+    });
   }
 
   async startMiniTournament(hostId: string, id: string) {
@@ -770,15 +914,81 @@ export class PlayGolfService {
     return this.getMiniTournament(hostId, id);
   }
 
-  async leaveMiniTournament(userId: string, id: string) {
-    const mt = await this.prisma.miniTournament.findUnique({ where: { id } });
-    if (!mt) throw new NotFoundException('Mini Tournament not found.');
-    if (mt.hostId === userId) {
-      throw new BadRequestException('The host cannot leave their own Mini Tournament.');
-    }
-    await this.prisma.miniTournamentParticipant.deleteMany({
-      where: { miniTournamentId: id, userId },
+  async cancelOrLeaveMiniTournament(userId: string, id: string) {
+    const mt = await this.prisma.miniTournament.findUnique({
+      where: { id },
+      include: {
+        participants: {
+          where: { withdrawnAt: null },
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true } },
+          },
+        },
+      },
     });
-    return { left: true };
+    if (!mt) throw new NotFoundException('Mini Tournament not found.');
+
+    // 1. Host cancels the entire Mini Tournament
+    if (mt.hostId === userId) {
+      await this.prisma.miniTournament.update({
+        where: { id },
+        data: { status: MiniTournamentStatus.CANCELLED, completedAt: new Date() },
+      });
+      const otherPlayers = mt.participants.filter((p) => p.userId !== userId);
+      for (const p of otherPlayers) {
+        this.notifications
+          .createNotification({
+            userId: p.userId,
+            title: 'Mini Tournament Cancelled',
+            body: `"${mt.name}" (${mt.joinCode}) was cancelled by the host.`,
+            type: 'WARNING',
+          })
+          .catch(() => {});
+      }
+      return { action: 'cancelled', tournamentId: id };
+    }
+
+    // 2. Joined player withdraws / leaves
+    const myParticipant = mt.participants.find((p) => p.userId === userId);
+    if (!myParticipant) {
+      return { action: 'left', tournamentId: id };
+    }
+    const playerName =
+      [myParticipant.user?.firstName, myParticipant.user?.lastName].filter(Boolean).join(' ') ||
+      'A player';
+
+    if (mt.status === MiniTournamentStatus.WAITING || myParticipant.holesCompleted === 0) {
+      await this.prisma.miniTournamentParticipant.delete({
+        where: { id: myParticipant.id },
+      });
+      this.notifications
+        .createNotification({
+          userId: mt.hostId,
+          title: 'Player Left Mini Tournament',
+          body: `${playerName} left "${mt.name}" (${mt.joinCode}). Their spot is now open.`,
+          type: 'INFO',
+        })
+        .catch(() => {});
+      return { action: 'left', tournamentId: id };
+    }
+
+    // Already scored holes while IN_PROGRESS → mark as Withdrawn (WD) so leaderboard stays accurate
+    await this.prisma.miniTournamentParticipant.update({
+      where: { id: myParticipant.id },
+      data: { withdrawnAt: new Date() },
+    });
+    this.notifications
+      .createNotification({
+        userId: mt.hostId,
+        title: 'Player Withdrew (WD)',
+        body: `${playerName} withdrew from "${mt.name}" (${mt.joinCode}) after ${myParticipant.holesCompleted} hole(s).`,
+        type: 'INFO',
+      })
+      .catch(() => {});
+    return { action: 'withdrawn', tournamentId: id };
+  }
+
+  async leaveMiniTournament(userId: string, id: string) {
+    return this.cancelOrLeaveMiniTournament(userId, id);
   }
 }

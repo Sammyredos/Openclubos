@@ -5,15 +5,18 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Flag,
   Info,
   KeyRound,
   Lock,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -86,6 +89,34 @@ function getScoreBadge(strokes: number, par: number): { label: string; cls: stri
 
 let cachedPlayGolfCourses: PlayGolfCourseItem[] | null = null;
 
+function formatJoinCodeInput(raw: string): string {
+  const cleaned = String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (!cleaned) return "";
+  if (cleaned === "O") return "O";
+  if (cleaned === "OC") return "OC-";
+  const body = cleaned.startsWith("OC") ? cleaned.slice(2, 8) : cleaned.slice(0, 6);
+  return `OC-${body}`;
+}
+
+function formatScheduledLabel(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  const datePart = d.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const timePart = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${datePart} · ${timePart}`;
+}
+
 async function copyTextReliably(text: string): Promise<boolean> {
   try {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
@@ -139,19 +170,25 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   // Normal Game setup & active round
   const [selectedCourse, setSelectedCourse] = useState<PlayGolfCourseItem | null>(null);
-  const [holesMode, setHolesMode] = useState<PlayGolfHolesMode>("FULL_18");
+  const [holesMode, setHolesMode] = useState<PlayGolfHolesMode | null>(null);
   const [startingRound, setStartingRound] = useState(false);
   const [activeCasualRound, setActiveCasualRound] = useState<CasualRoundDetail | null>(null);
 
-  // Mini Tournament create, join & active state
-  const [miniName, setMiniName] = useState("Saturday Morning Skins");
+  // Mini Tournament create, edit, join & active state
+  const [miniName, setMiniName] = useState("");
   const [miniCourse, setMiniCourse] = useState<PlayGolfCourseItem | null>(null);
   const [miniHolesMode, setMiniHolesMode] = useState<PlayGolfHolesMode>("FULL_18");
   const [miniFormat, setMiniFormat] = useState<MiniTournamentFormat>("STROKE_PLAY");
   const [miniMaxPlayers, setMiniMaxPlayers] = useState<number>(8);
+  const [miniScheduleMode, setMiniScheduleMode] = useState<"now" | "later">("now");
+  const [miniScheduleDate, setMiniScheduleDate] = useState("");
+  const [miniScheduleTime, setMiniScheduleTime] = useState("08:00");
+  const [editingMiniId, setEditingMiniId] = useState<string | null>(null);
   const [creatingMini, setCreatingMini] = useState(false);
   const [activeMini, setActiveMini] = useState<MiniTournamentDetail | null>(null);
   const [refreshingLobby, setRefreshingLobby] = useState(false);
+  const [cancelTargetMini, setCancelTargetMini] = useState<any | null>(null);
+  const [cancellingMini, setCancellingMini] = useState(false);
 
   // Join by code state
   const [joinCodeInput, setJoinCodeInput] = useState("");
@@ -233,7 +270,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       );
       const openMinis = (Array.isArray(minisRes) ? minisRes : []).filter((m: any) => {
         const st = String(m?.status || "").toUpperCase();
-        return st === "LOBBY" || st === "IN_PROGRESS";
+        return st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS";
       });
       setInProgressRounds(openRounds);
       setActiveMinis(openMinis);
@@ -318,6 +355,62 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     } finally {
       setResumingSessionId(null);
     }
+  };
+
+  const handleConfirmCancelOrLeaveMini = async () => {
+    if (!cancelTargetMini) return;
+    setCancellingMini(true);
+    try {
+      const res = await playGolfApi.cancelOrLeaveMiniTournament(cancelTargetMini.id, token);
+      setActiveMinis((prev) => prev.filter((m) => m.id !== cancelTargetMini.id));
+      if (activeMini?.id === cancelTargetMini.id) {
+        setActiveMini(null);
+        setView("mode-picker");
+      }
+      setCancelTargetMini(null);
+      if (res.action === "cancelled") {
+        showToast?.("Mini Tournament cancelled and players notified.", "info", "CANCELLED");
+      } else if (res.action === "withdrawn") {
+        showToast?.("You have withdrawn (WD) from the Mini Tournament.", "info", "WITHDRAWN");
+      } else {
+        showToast?.("You left the Mini Tournament.", "info", "LEFT");
+      }
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not cancel Mini Tournament", "error", "ERROR");
+    } finally {
+      setCancellingMini(false);
+    }
+  };
+
+  const openEditMiniTournament = (mini: MiniTournamentDetail) => {
+    setEditingMiniId(mini.id);
+    setMiniName(mini.name);
+    setMiniCourse(mini.course);
+    setMiniHolesMode(mini.holesMode);
+    setMiniFormat(mini.format);
+    setMiniMaxPlayers(mini.maxPlayers);
+    if (mini.scheduledAt) {
+      const d = new Date(mini.scheduledAt);
+      if (!isNaN(d.getTime())) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mi = String(d.getMinutes()).padStart(2, "0");
+        setMiniScheduleMode("later");
+        setMiniScheduleDate(`${yyyy}-${mm}-${dd}`);
+        setMiniScheduleTime(`${hh}:${mi}`);
+      } else {
+        setMiniScheduleMode("now");
+        setMiniScheduleDate("");
+        setMiniScheduleTime("08:00");
+      }
+    } else {
+      setMiniScheduleMode("now");
+      setMiniScheduleDate("");
+      setMiniScheduleTime("08:00");
+    }
+    setView("create-mini");
   };
 
   const handleConfirmAbandonCasualRound = async () => {
@@ -415,7 +508,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   };
 
   const handleStartNormalRound = async () => {
-    if (!requireSignedIn() || !selectedCourse) return;
+    if (!requireSignedIn() || !selectedCourse || !holesMode) return;
     setStartingRound(true);
     try {
       const round = await playGolfApi.startCasualRound(
@@ -437,7 +530,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   const handleCreateMiniTournament = async () => {
     if (!requireSignedIn()) return;
-    if (!miniName.trim()) {
+    if (!miniName.trim() || miniName.trim().length < 2) {
       showToast?.("Enter a tournament name", "error", "MISSING NAME");
       return;
     }
@@ -445,23 +538,60 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       showToast?.("Select a golf course", "error", "MISSING COURSE");
       return;
     }
+    let scheduledAtIso: string | null = null;
+    if (miniScheduleMode === "later") {
+      if (!miniScheduleDate || !miniScheduleTime) {
+        showToast?.("Choose both date and tee time", "error", "SCHEDULE INCOMPLETE");
+        return;
+      }
+      const parsed = new Date(`${miniScheduleDate}T${miniScheduleTime}:00`);
+      if (isNaN(parsed.getTime())) {
+        showToast?.("Choose a valid date and time", "error", "INVALID DATE");
+        return;
+      }
+      scheduledAtIso = parsed.toISOString();
+    }
+
     setCreatingMini(true);
     try {
-      const created = await playGolfApi.createMiniTournament(
-        {
-          name: miniName.trim(),
-          courseId: miniCourse.id,
-          holesMode: miniHolesMode,
-          format: miniFormat,
-          maxPlayers: miniMaxPlayers,
-        },
-        token,
-      );
-      setActiveMini(created);
-      setView("lobby");
-      showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
+      if (editingMiniId) {
+        const updated = await playGolfApi.updateMiniTournament(
+          editingMiniId,
+          {
+            name: miniName.trim(),
+            courseId: miniCourse.id,
+            holesMode: miniHolesMode,
+            format: miniFormat,
+            maxPlayers: miniMaxPlayers,
+            scheduledAt: scheduledAtIso,
+          },
+          token,
+        );
+        setActiveMini(updated);
+        setEditingMiniId(null);
+        setView("lobby");
+        showToast?.(`Updated "${updated.name}"`, "success", "SAVED");
+      } else {
+        const created = await playGolfApi.createMiniTournament(
+          {
+            name: miniName.trim(),
+            courseId: miniCourse.id,
+            holesMode: miniHolesMode,
+            format: miniFormat,
+            maxPlayers: miniMaxPlayers,
+            scheduledAt: scheduledAtIso,
+          },
+          token,
+        );
+        setActiveMini(created);
+        setMiniName("");
+        setMiniScheduleMode("now");
+        setMiniScheduleDate("");
+        setView("lobby");
+        showToast?.(`Join code ${created.joinCode} ready to share!`, "success", "MINI TOURNAMENT");
+      }
     } catch (e: any) {
-      showToast?.(e?.message || "Could not create Mini Tournament", "error", "ERROR");
+      showToast?.(e?.message || "Could not save Mini Tournament", "error", "ERROR");
     } finally {
       setCreatingMini(false);
     }
@@ -1202,16 +1332,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               Enter your join code
             </h2>
             <p className="text-[13px] text-[#0f3d2e]/65 mt-1.5 max-w-[280px] mx-auto leading-relaxed">
-              Ask the host for their 6-character OpenClubOS code to join their Mini Tournament.
+              Ask the host for their OpenClubOS code. The hyphen is added automatically as you type.
             </p>
           </div>
 
           <input
             type="text"
             value={joinCodeInput}
-            onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase().slice(0, 7))}
-            placeholder="OC-0000"
-            className="w-full h-14 rounded-2xl bg-white border border-[#0f3d2e]/15 text-center font-serif text-[26px] font-bold tracking-[0.18em] text-[#0f3d2e] placeholder:text-[#0f3d2e]/25 focus:outline-none focus:border-[#0f3d2e]"
+            onChange={(e) => setJoinCodeInput(formatJoinCodeInput(e.target.value))}
+            maxLength={9}
+            placeholder="OC-7K4M9P"
+            className="w-full h-14 rounded-2xl bg-white border border-[#0f3d2e]/15 text-center font-serif text-[25px] font-bold tracking-[0.16em] text-[#0f3d2e] placeholder:text-[#0f3d2e]/25 focus:outline-none focus:border-[#0f3d2e] uppercase"
             style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
           />
 
@@ -1264,6 +1395,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   {lookupResult.course.name} · {holesModeLabel(lookupResult.holesMode)} ·{" "}
                   {lookupResult.format === "STABLEFORD" ? "Stableford" : "Stroke Play"}
                 </p>
+                {lookupResult.scheduledAt && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 text-[11px] font-semibold text-[#0f3d2e]">
+                    <Calendar className="w-3 h-3 text-[#1f6b4f]" />
+                    <span>{formatScheduledLabel(lookupResult.scheduledAt)}</span>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1274,7 +1411,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             type="button"
             disabled={joiningMini || !lookupResult || lookupResult.isFull}
             onClick={() => void handleJoinMiniTournament()}
-            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-50 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/75 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
           >
             {lookupResult?.isFull ? (
               <>
@@ -1319,9 +1456,22 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 {activeMini.name}
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider">
-              {activeMini.status === "IN_PROGRESS" ? "LIVE" : "WAITING"}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {activeMini.isHost && activeMini.status === "WAITING" && (
+                <button
+                  type="button"
+                  onClick={() => openEditMiniTournament(activeMini)}
+                  title="Edit Mini Tournament"
+                  aria-label="Edit Mini Tournament"
+                  className="w-9 h-9 rounded-full bg-[#fffdf7] hover:bg-[#c9f26b]/35 border border-[#0f3d2e]/15 grid place-items-center text-[#0f3d2e] cursor-pointer transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10px] font-bold uppercase tracking-wider">
+                {activeMini.status === "IN_PROGRESS" ? "LIVE" : activeMini.scheduledAt ? "SCHEDULED" : "WAITING"}
+              </span>
+            </div>
           </header>
 
           {/* Dark Forest Shareable Join Code Hero Card */}
@@ -1330,11 +1480,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               SHAREABLE JOIN CODE
             </span>
             <div
-              className="font-serif text-[38px] font-bold tracking-[0.14em] text-white leading-tight mt-2"
+              className="font-serif text-[32px] font-bold tracking-[0.14em] text-white leading-tight mt-2"
               style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
             >
               {activeMini.joinCode}
             </div>
+            {activeMini.scheduledAt && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] font-semibold text-[#c9f26b] mt-2.5">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>{formatScheduledLabel(activeMini.scheduledAt)}</span>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2.5 mt-4">
               <button
                 type="button"
@@ -1590,15 +1746,37 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     );
   }
 
-  // ── SCREEN 4: CREATE MINI TOURNAMENT ──
+  // ── SCREEN 4: CREATE / EDIT MINI TOURNAMENT ──
   if (view === "create-mini") {
+    const isEditing = Boolean(editingMiniId);
+    const minPlayersAllowed =
+      isEditing && activeMini ? Math.max(2, activeMini.participantsCount) : 2;
+    const isScheduleValid =
+      miniScheduleMode === "now" ||
+      Boolean(miniScheduleDate.trim() && miniScheduleTime.trim());
+    const isMiniFormValid =
+      miniName.trim().length >= 2 &&
+      Boolean(miniCourse?.id) &&
+      Boolean(miniHolesMode) &&
+      Boolean(miniFormat) &&
+      miniMaxPlayers >= minPlayersAllowed &&
+      miniMaxPlayers <= 65 &&
+      isScheduleValid;
+
     return (
       <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full overflow-hidden">
         <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pt-5 pb-8 space-y-4">
           <header className="flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView("mode-picker")}
+              onClick={() => {
+                if (isEditing && activeMini) {
+                  setEditingMiniId(null);
+                  setView("lobby");
+                } else {
+                  setView("mode-picker");
+                }
+              }}
               className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer"
               aria-label="Back"
             >
@@ -1609,10 +1787,10 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e]"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                Mini Tournament
+                {isEditing ? "Edit Mini Tournament" : "Mini Tournament"}
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                CREATE PRIVATE EVENT
+                {isEditing ? "UPDATE EVENT DETAILS" : "CREATE PRIVATE EVENT"}
               </p>
             </div>
             <div className="w-10" />
@@ -1652,8 +1830,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 type="text"
                 value={miniName}
                 onChange={(e) => setMiniName(e.target.value)}
-                placeholder="e.g. Saturday Morning Skins"
-                className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+                placeholder="Monthly Medal Competition"
+                className="w-full h-11 rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/35 focus:outline-none focus:border-[#0f3d2e]"
               />
             </div>
 
@@ -1754,13 +1932,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
             <div>
               <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
-                PLAYER LIMIT (MAX 50)
+                PLAYER LIMIT (MAX 65)
               </label>
               <div className="rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 py-2.5 flex items-center justify-between">
                 <button
                   type="button"
-                  disabled={miniMaxPlayers <= 2}
-                  onClick={() => setMiniMaxPlayers((n) => Math.max(2, n - 1))}
+                  disabled={miniMaxPlayers <= minPlayersAllowed}
+                  onClick={() => setMiniMaxPlayers((n) => Math.max(minPlayersAllowed, n - 1))}
                   className="w-9 h-9 rounded-full bg-[#f5f1e6] disabled:opacity-35 grid place-items-center text-[#0f3d2e] cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
@@ -1773,15 +1951,107 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </span>
                 <button
                   type="button"
-                  disabled={miniMaxPlayers >= 50}
-                  onClick={() => setMiniMaxPlayers((n) => Math.min(50, n + 1))}
+                  disabled={miniMaxPlayers >= 65}
+                  onClick={() => setMiniMaxPlayers((n) => Math.min(65, n + 1))}
                   className="w-9 h-9 rounded-full bg-[#0f3d2e] disabled:opacity-35 grid place-items-center text-[#c9f26b] cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
+              <div className="flex items-center gap-1.5 mt-2">
+                {[4, 8, 16, 32, 65].map((preset) => {
+                  const disabledPreset = preset < minPlayersAllowed;
+                  const activePreset = miniMaxPlayers === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={disabledPreset}
+                      onClick={() => setMiniMaxPlayers(preset)}
+                      className={`flex-1 h-8 rounded-full text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                        activePreset
+                          ? "bg-[#0f3d2e] border-[#0f3d2e] text-[#c9f26b]"
+                          : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75 hover:border-[#0f3d2e]/30"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
               <p className="text-[11px] text-[#0f3d2e]/55 mt-1.5">
-                Minimum 2, maximum 50 players per Mini Tournament.
+                Minimum {minPlayersAllowed}, maximum 65 players per Mini Tournament.
+              </p>
+            </div>
+
+            {/* Schedule: Start Now vs Schedule for Later */}
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] mb-1.5">
+                TEE-OFF SCHEDULE
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMiniScheduleMode("now")}
+                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
+                    miniScheduleMode === "now"
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                  }`}
+                >
+                  <Clock className={`w-3.5 h-3.5 ${miniScheduleMode === "now" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
+                  <span>Start Now</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMiniScheduleMode("later")}
+                  className={`h-10 rounded-full text-[12px] font-semibold border cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 ${
+                    miniScheduleMode === "later"
+                      ? "bg-[#0f3d2e] border-[#0f3d2e] text-white"
+                      : "bg-white border-[#0f3d2e]/12 text-[#0f3d2e]/75"
+                  }`}
+                >
+                  <Calendar className={`w-3.5 h-3.5 ${miniScheduleMode === "later" ? "text-[#c9f26b]" : "text-[#1f6b4f]"}`} />
+                  <span>Schedule Later</span>
+                </button>
+              </div>
+              {miniScheduleMode === "later" && (
+                <div className="grid grid-cols-2 gap-2.5 mt-2.5">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1f6b4f] mb-1">
+                      DATE
+                    </span>
+                    <input
+                      type="date"
+                      value={miniScheduleDate}
+                      min={new Date().toISOString().split("T")[0]}
+                      onChange={(e) => setMiniScheduleDate(e.target.value)}
+                      className="w-full h-10 rounded-xl bg-white border border-[#0f3d2e]/15 px-3 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1f6b4f] mb-1">
+                      TEE TIME
+                    </span>
+                    <input
+                      type="time"
+                      value={miniScheduleTime}
+                      onChange={(e) => setMiniScheduleTime(e.target.value)}
+                      className="w-full h-10 rounded-xl bg-white border border-[#0f3d2e]/15 px-3 text-[12.5px] font-medium text-[#0f3d2e] focus:outline-none focus:border-[#0f3d2e]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Friendly Event Non-Handicap Notice */}
+            <div className="rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/10 p-3 flex items-start gap-2.5">
+              <div className="w-7 h-7 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+                <Info className="w-3.5 h-3.5" />
+              </div>
+              <p className="text-[11.5px] text-[#0f3d2e]/70 leading-relaxed">
+                Friendly Event — includes live leaderboard &amp; scorecard history without affecting
+                your official WHS Handicap Index.
               </p>
             </div>
           </div>
@@ -1790,12 +2060,24 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
           <button
             type="button"
-            disabled={creatingMini}
+            disabled={creatingMini || !isMiniFormValid}
             onClick={() => void handleCreateMiniTournament()}
-            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/75 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
           >
-            <span>{creatingMini ? "Creating..." : "Create & Get Join Code"}</span>
-            {!creatingMini && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+            <span>
+              {creatingMini
+                ? isEditing
+                  ? "Saving Changes..."
+                  : "Creating..."
+                : isEditing
+                  ? "Save Changes"
+                  : "Create & Get Join Code"}
+            </span>
+            {!creatingMini && (
+              <ArrowRight
+                className={`w-4 h-4 ${isMiniFormValid ? "text-[#c9f26b]" : "text-white/50"}`}
+              />
+            )}
           </button>
         </div>
       </div>
@@ -1962,12 +2244,18 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
           <button
             type="button"
-            disabled={startingRound}
+            disabled={startingRound || !selectedCourse || !holesMode}
             onClick={() => void handleStartNormalRound()}
-            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:opacity-60 text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#0f3d2e]/15"
+            className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/75 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#0f3d2e]/15 transition-all"
           >
-            <span>{startingRound ? "Starting Round..." : "Tee Off · Start Round"}</span>
-            {!startingRound && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+            <span>
+              {startingRound
+                ? "Starting Round..."
+                : !holesMode
+                  ? "Select Round Length to Start"
+                  : "Tee Off · Start Round"}
+            </span>
+            {!startingRound && holesMode && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
           </button>
         </div>
       </div>
@@ -1982,6 +2270,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
         setView("create-mini");
       } else {
         setSelectedCourse(course);
+        setHolesMode(null);
         setView("round-setup");
       }
     };
@@ -2181,7 +2470,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           <div className="mt-3.5 space-y-2 shrink-0">
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                CONTINUE PLAYING
+                ACTIVE GAMES
               </span>
               <span className="text-[10.5px] font-medium text-[#1f6b4f]/80">
                 {inProgressRounds.length + activeMinis.length} active
@@ -2227,29 +2516,30 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setAbandonTargetRound(round)}
-                      title="End Round"
-                      aria-label="End Round"
-                      className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#64748B] hover:text-rose-600 border border-[#0f3d2e]/10 flex items-center justify-center cursor-pointer transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
                       disabled={isBusy}
                       onClick={() => void handleResumeCasualRound(round.id)}
                       className="h-8 px-3 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[11.5px] font-semibold cursor-pointer transition-colors disabled:opacity-60"
                     >
                       {isBusy ? "Opening..." : "Resume"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setAbandonTargetRound(round)}
+                      title="Cancel Round"
+                      aria-label="Cancel Round"
+                      className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#64748B] hover:text-rose-600 border border-[#0f3d2e]/10 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               );
             })}
 
-            {activeMinis.slice(0, 2).map((mini) => {
+            {activeMinis.slice(0, 3).map((mini) => {
               const isBusy = resumingSessionId === mini.id;
               const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
+              const schedLabel = formatScheduledLabel(mini.scheduledAt);
               return (
                 <div
                   key={mini.id}
@@ -2258,7 +2548,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
-                        {isLive ? "MINI LIVE" : "LOBBY OPEN"}
+                        {isLive ? "MINI LIVE" : schedLabel ? "SCHEDULED" : "LOBBY OPEN"}
                       </span>
                       <button
                         type="button"
@@ -2280,17 +2570,29 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       {mini.name}
                     </p>
                     <p className="text-[10.5px] text-white/70 truncate">
-                      {mini.course?.name || "Golf Course"} · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers} players
+                      {schedLabel ? `${schedLabel} · ` : ""}
+                      {mini.course?.name || "Golf Course"} · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleResumeMiniTournament(mini.id)}
-                    className="h-8 px-3 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[11.5px] font-bold shrink-0 cursor-pointer transition-all disabled:opacity-60"
-                  >
-                    {isBusy ? "..." : isLive ? "Resume" : "Lobby"}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleResumeMiniTournament(mini.id)}
+                      className="h-8 px-3 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[11.5px] font-bold cursor-pointer transition-all disabled:opacity-60"
+                    >
+                      {isBusy ? "..." : isLive ? "Resume" : "Lobby"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCancelTargetMini(mini)}
+                      title={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
+                      aria-label={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
+                      className="w-8 h-8 rounded-full bg-white/12 hover:bg-rose-500/80 text-white/80 hover:text-white border border-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -2501,6 +2803,77 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
               >
                 {abandoningRound ? "Ending..." : "End Round"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel / Leave Mini Tournament Confirmation Bottom Sheet */}
+      {cancelTargetMini && (
+        <div className="fixed inset-0 z-50 bg-[#0f3d2e]/55 backdrop-blur-xs flex items-end justify-center p-3">
+          <div className="w-full max-w-[390px] rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/12 shadow-2xl p-5 space-y-4">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                  <X className="w-5 h-5 stroke-[2.5]" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {cancelTargetMini.isHost
+                  ? "Cancel Mini Tournament?"
+                  : "Leave Mini Tournament?"}
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                {cancelTargetMini.isHost ? (
+                  <>
+                    Cancelling{" "}
+                    <strong className="text-[#0f3d2e]">{cancelTargetMini.name}</strong> (
+                    {cancelTargetMini.joinCode}) will close the tournament for all{" "}
+                    <strong className="text-[#0f3d2e]">
+                      {cancelTargetMini.participantsCount || 1} joined player
+                      {(cancelTargetMini.participantsCount || 1) === 1 ? "" : "s"}
+                    </strong>{" "}
+                    and send them a cancellation notice.
+                  </>
+                ) : String(cancelTargetMini.status || "").toUpperCase() === "IN_PROGRESS" ? (
+                  <>
+                    You will be marked <strong className="text-[#0f3d2e]">Withdrawn (WD)</strong>{" "}
+                    from <strong className="text-[#0f3d2e]">{cancelTargetMini.name}</strong> and
+                    the host will be notified.
+                  </>
+                ) : (
+                  <>
+                    You will be removed from{" "}
+                    <strong className="text-[#0f3d2e]">{cancelTargetMini.name}</strong> and your
+                    spot will reopen for another player.
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={cancellingMini}
+                onClick={() => setCancelTargetMini(null)}
+                className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+              >
+                Keep Event
+              </button>
+              <button
+                type="button"
+                disabled={cancellingMini}
+                onClick={() => void handleConfirmCancelOrLeaveMini()}
+                className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {cancellingMini
+                  ? "Updating..."
+                  : cancelTargetMini.isHost
+                    ? "Cancel Event"
+                    : "Leave Event"}
               </button>
             </div>
           </div>

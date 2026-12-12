@@ -1071,6 +1071,7 @@ model MiniTournament {
   format      MiniTournamentFormat @default(STROKE_PLAY)
   maxPlayers  Int                  @default(8)
   status      MiniTournamentStatus @default(WAITING)
+  scheduledAt DateTime?
   startedAt   DateTime?
   completedAt DateTime?
   createdAt   DateTime             @default(now())
@@ -1096,8 +1097,9 @@ model MiniTournamentParticipant {
   totalPutts       Int      @default(0)
   holesCompleted   Int      @default(0)
   holeScores       Json?
-  joinedAt         DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  joinedAt         DateTime  @default(now())
+  withdrawnAt      DateTime?
+  updatedAt        DateTime  @updatedAt
 
   miniTournament MiniTournament @relation(fields: [miniTournamentId], references: [id], onDelete: Cascade)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)

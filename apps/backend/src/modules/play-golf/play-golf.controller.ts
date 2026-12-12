@@ -75,7 +75,7 @@ export class PlayGolfController {
     return this.playGolfService.abandonCasualRound(req.user.id, id);
   }
 
-  // ── Mini Tournaments (Max 10 Players, Join Code) ──
+  // ── Mini Tournaments (Max 65 Players, 6-Char Join Code, Optional Schedule) ──
 
   @UseGuards(JwtAuthGuard)
   @Get('mini-tournaments/my')
@@ -100,9 +100,34 @@ export class PlayGolfController {
       holesMode?: PlayGolfHolesMode;
       format?: MiniTournamentFormat;
       maxPlayers?: number;
+      scheduledAt?: string | null;
     },
   ) {
     return this.playGolfService.createMiniTournament(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id')
+  updateMiniTournament(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      name?: string;
+      courseId?: string;
+      holesMode?: PlayGolfHolesMode;
+      format?: MiniTournamentFormat;
+      maxPlayers?: number;
+      scheduledAt?: string | null;
+    },
+  ) {
+    return this.playGolfService.updateMiniTournament(req.user.id, id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('mini-tournaments/:id/cancel')
+  cancelOrLeaveMiniTournament(@Req() req: any, @Param('id') id: string) {
+    return this.playGolfService.cancelOrLeaveMiniTournament(req.user.id, id);
   }
 
   @UseGuards(JwtAuthGuard)
