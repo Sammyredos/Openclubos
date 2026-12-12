@@ -311,7 +311,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
   const myRoundsSection = (
     <div
-      className={`w-full px-4 ${ongoingRoundVenue ? "pt-1 pb-3" : "pt-3.5 pb-5"}`}
+      className="w-full px-4 pt-1 pb-3.5"
       id="rounds"
     >
       {/* Section Header */}
@@ -775,8 +775,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
               </div>
             </div>
 
-            {/* --- 2.8 SMART ONGOING ROUND PROMOTION (ABOVE PRO BOOKING WHEN PLAYING) --- */}
-            {ongoingRoundVenue && myRoundsSection}
+            {/* --- 2.8 MY ROUNDS SECTION (ALWAYS ABOVE PRO COACHING) --- */}
+            {myRoundsSection}
 
             {/* --- 2.85 BOOK A PRO COACHING CARD --- */}
             <div className="w-full px-4 pb-2.5">
@@ -1197,7 +1197,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
             })()}
 
             {/* --- 3.25 HANDICAP TRACKER CARD (DEEP FOREST CARD WITH FAINT WHITE BORDER & ARROW CIRCLE) --- */}
-            <div className="w-full px-4 pt-3 pb-1" id="handicap-tracker">
+            <div className="w-full px-4 pt-3 pb-5" id="handicap-tracker">
               <div
                 onClick={() => switchScreen("handicap-tracker")}
                 className="w-full rounded-[24px] bg-[#0f3d2e] hover:bg-[#124736] border border-white/15 px-5 py-4 shadow-[0_8px_24px_rgba(15,61,46,0.18)] active:scale-[0.99] transition-all cursor-pointer select-none group relative overflow-hidden"
@@ -1294,9 +1294,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 </div>
               </div>
             </div>
-
-            {/* --- 3.5 MY ROUNDS SECTION (SHOWN HERE WHEN NO ONGOING ROUND) --- */}
-            {!ongoingRoundVenue && myRoundsSection}
 
             {/* Consistent Persistent Bottom Navigation Bar */}
             {renderBottomNav("hub")}
