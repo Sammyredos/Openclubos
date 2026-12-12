@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   CourseStatus,
+  FriendshipStatus,
   MiniTournamentFormat,
   MiniTournamentStatus,
   PlayGolfHolesMode,
@@ -1175,5 +1176,124 @@ export class PlayGolfService {
 
   async leaveMiniTournament(userId: string, id: string) {
     return this.cancelOrLeaveMiniTournament(userId, id);
+  }
+
+  async listFriendsPlayingNow(userId: string) {
+    const friendships = await this.prisma.friendship.findMany({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [{ senderId: userId }, { receiverId: userId }],
+      },
+      select: { senderId: true, receiverId: true },
+    });
+
+    const friendIds = Array.from(
+      new Set(
+        friendships
+          .map((f) => (f.senderId === userId ? f.receiverId : f.senderId))
+          .filter((id) => id && id !== userId),
+      ),
+    );
+    if (friendIds.length === 0) return [];
+
+    const [activeMinis, activeCasuals] = await Promise.all([
+      this.prisma.miniTournamentParticipant.findMany({
+        where: {
+          userId: { in: friendIds },
+          withdrawnAt: null,
+          miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+        },
+        include: {
+          user: {
+            select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+          },
+          miniTournament: {
+            select: {
+              id: true,
+              name: true,
+              joinCode: true,
+              holesMode: true,
+              course: { select: { name: true, par: true } },
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.casualRound.findMany({
+        where: {
+          userId: { in: friendIds },
+          status: PlayGolfRoundStatus.IN_PROGRESS,
+        },
+        include: {
+          user: {
+            select: { id: true, firstName: true, lastName: true, profilePhoto: true },
+          },
+          course: { select: { name: true, par: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ]);
+
+    const byUser = new Map<string, any>();
+
+    const buildInitials = (name: string) =>
+      name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((n) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || 'PL';
+
+    for (const entry of activeMinis) {
+      if (byUser.has(entry.userId)) continue;
+      const fullName =
+        `${entry.user.firstName || ''} ${entry.user.lastName || ''}`.trim() || 'Player';
+      const holes = Number(entry.holesCompleted || 0);
+      const strokes = Number(entry.totalStrokes || 0);
+      const scoreLabel =
+        holes > 0
+          ? `Thru ${holes}${strokes > 0 ? ` · ${strokes}` : ''}`
+          : entry.miniTournament.course?.name || entry.miniTournament.name;
+      byUser.set(entry.userId, {
+        id: entry.userId,
+        name: fullName,
+        initials: buildInitials(fullName),
+        avatar: entry.user.profilePhoto || undefined,
+        score: scoreLabel,
+        courseName: entry.miniTournament.course?.name || entry.miniTournament.name,
+        mode: 'mini' as const,
+        holesCompleted: holes,
+        totalStrokes: strokes,
+        miniTournamentId: entry.miniTournament.id,
+        joinCode: entry.miniTournament.joinCode,
+      });
+    }
+
+    for (const round of activeCasuals) {
+      if (byUser.has(round.userId)) continue;
+      const fullName =
+        `${round.user.firstName || ''} ${round.user.lastName || ''}`.trim() || 'Player';
+      const holes = Number(round.holesCompleted || 0);
+      const strokes = Number(round.totalStrokes || 0);
+      const scoreLabel =
+        holes > 0
+          ? `Thru ${holes}${strokes > 0 ? ` · ${strokes}` : ''}`
+          : round.course?.name || 'On Course';
+      byUser.set(round.userId, {
+        id: round.userId,
+        name: fullName,
+        initials: buildInitials(fullName),
+        avatar: round.user.profilePhoto || undefined,
+        score: scoreLabel,
+        courseName: round.course?.name || 'Golf Course',
+        mode: 'casual' as const,
+        holesCompleted: holes,
+        totalStrokes: strokes,
+        casualRoundId: round.id,
+      });
+    }
+
+    return Array.from(byUser.values());
   }
 }

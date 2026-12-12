@@ -23,6 +23,12 @@ export class PlayGolfController {
     return this.playGolfService.listCourses(search);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('friends-playing')
+  listFriendsPlayingNow(@Req() req: any) {
+    return this.playGolfService.listFriendsPlayingNow(req.user.id);
+  }
+
   // ── Casual Rounds (Normal Game) ──
 
   @UseGuards(JwtAuthGuard)

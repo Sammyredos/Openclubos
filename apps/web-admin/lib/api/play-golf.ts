@@ -90,6 +90,21 @@ export interface MiniTournamentDetail {
   myEntry: MiniTournamentStanding | null;
 }
 
+export interface FriendPlayingNowItem {
+  id: string;
+  name: string;
+  initials: string;
+  avatar?: string;
+  score: string;
+  courseName: string;
+  mode: "mini" | "casual";
+  holesCompleted: number;
+  totalStrokes: number;
+  miniTournamentId?: string;
+  joinCode?: string;
+  casualRoundId?: string;
+}
+
 export interface MiniTournamentLookup {
   id: string;
   joinCode: string;
@@ -471,4 +486,7 @@ export const playGolfApi = {
       { method: "DELETE" },
       token,
     ),
+
+  listFriendsPlayingNow: (token?: string | null) =>
+    playGolfFetch<FriendPlayingNowItem[]>("/play-golf/friends-playing", {}, token),
 };

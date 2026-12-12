@@ -112,6 +112,7 @@ import {
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
+import { playGolfApi, type FriendPlayingNowItem } from "@/lib/api/play-golf";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
 import { Country, State, City } from "country-state-city";
@@ -1075,6 +1076,7 @@ export default function MobilePreviewPage() {
     avatar?: string;
   }[]>([]);
   const [simulatedActiveFriendIds, setSimulatedActiveFriendIds] = useState<string[]>([]);
+  const [playGolfFriendsPlaying, setPlayGolfFriendsPlaying] = useState<FriendPlayingNowItem[]>([]);
 
   // --- Online Status Detection System (Loaded dynamically from database / API / socket) ---
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<Set<string>>(new Set());
@@ -2208,8 +2210,44 @@ export default function MobilePreviewPage() {
     return notif;
   }, [isAccountUser, isCorruptedFlightNotifDate]);
 
-  // Synchronize friends on course strictly from accepted friends who have started playing on the golf course
+  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament
   useEffect(() => {
+    const token = getInMemoryMobileToken();
+    if (!authenticatedPlayer?.id || !token) {
+      setPlayGolfFriendsPlaying([]);
+      return;
+    }
+    let cancelled = false;
+    playGolfApi
+      .listFriendsPlayingNow(token)
+      .then((list) => {
+        if (!cancelled) {
+          setPlayGolfFriendsPlaying(Array.isArray(list) ? list : []);
+        }
+      })
+      .catch(() => {
+        // Keep existing state on transient errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticatedPlayer?.id, activeScreen, acceptedFriendIds.length]);
+
+  // Synchronize friends on course strictly from accepted friends who have started playing on the golf course
+  // (merges Official Club Tournament rounds + Play Golf Normal Rounds & Mini Tournaments)
+  useEffect(() => {
+    const mergedById = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        initials: string;
+        score: string;
+        bg: string;
+        avatar?: string;
+      }
+    >();
+
     if (registeredPlayers && registeredPlayers.length > 0 && acceptedFriendIds.length > 0) {
       // Pending sent requests can NEVER be counted as accepted friends!
       const strictlyAccepted = acceptedFriendIds.filter((id) => !sentFriendRequests.includes(id));
@@ -2228,7 +2266,7 @@ export default function MobilePreviewPage() {
         return hasStarted;
       });
 
-      const mapped = friendsPlaying.map((p) => {
+      for (const p of friendsPlaying) {
         const pThru = typeof p.thru === "number" ? p.thru : 0;
         const isSimulated = simulatedActiveFriendIds.includes(p.id) || simulatedActiveFriendIds.includes(p.registrationId);
         const scoreLabel = p.gross && p.gross !== "--"
@@ -2239,20 +2277,43 @@ export default function MobilePreviewPage() {
               ? "Hole 4 • Even"
               : "Hole 1";
 
-        return {
+        mergedById.set(p.id, {
           id: p.id,
           name: p.name,
           initials: p.initials,
           score: scoreLabel,
           bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
           avatar: p.avatar,
-        };
-      });
-      setFriendsOnCourse(mapped);
-    } else {
-      setFriendsOnCourse([]);
+        });
+      }
     }
-  }, [registeredPlayers, acceptedFriendIds, sentFriendRequests, simulatedActiveFriendIds, isAccountUser]);
+
+    // Merge accepted friends currently playing Play Golf Normal Rounds or Mini Tournaments
+    for (const pf of playGolfFriendsPlaying) {
+      if (!pf?.id || pf.id === authenticatedPlayer?.id) continue;
+      if (blockedUserIds.includes(pf.id)) continue;
+      if (mergedById.has(pf.id)) continue;
+      mergedById.set(pf.id, {
+        id: pf.id,
+        name: pf.name,
+        initials: pf.initials,
+        score: pf.score,
+        bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
+        avatar: pf.avatar,
+      });
+    }
+
+    setFriendsOnCourse(Array.from(mergedById.values()));
+  }, [
+    registeredPlayers,
+    acceptedFriendIds,
+    sentFriendRequests,
+    simulatedActiveFriendIds,
+    playGolfFriendsPlaying,
+    blockedUserIds,
+    authenticatedPlayer?.id,
+    isAccountUser,
+  ]);
 
   // Synchronize friend requests and accepted friends whenever the authenticated player changes
   useEffect(() => {
