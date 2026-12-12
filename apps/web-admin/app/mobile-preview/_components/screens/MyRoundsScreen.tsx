@@ -7,6 +7,7 @@ import {
   CalendarDaysIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ClipboardDocumentIcon,
   PlusIcon,
   TrophyIcon,
 } from "@heroicons/react/24/solid";
@@ -199,6 +200,39 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       cancelled = true;
     };
   }, [targetScreen, getInMemoryMobileToken]);
+
+  const copyMiniJoinCode = async (code: string) => {
+    let copied = false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {
+      // Fallback below
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    showToast?.(
+      copied ? `Join code ${code} copied!` : `Join code: ${code}`,
+      copied ? "success" : "info",
+      copied ? "COPIED" : "JOIN CODE",
+    );
+  };
 
   const openCompletedPlayGolfDetail = async (item: { id: string; kind: "casual" | "mini" }) => {
     const token =
@@ -901,17 +935,22 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
               {/* Active Normal Rounds & Scheduled/Active Mini Tournaments (Consistent Regal Navy #132247 + Champagne Gold #E5C158) */}
               {(upcomingMiniTournaments.length > 0 || inProgressNormalRounds.length > 0) && (
                 <section className="px-4 mt-4 space-y-2.5">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
-                      PLAY GOLF · ACTIVE ({upcomingMiniTournaments.length + inProgressNormalRounds.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => switchScreen("play-golf")}
-                      className="text-[11.5px] font-semibold text-[#132247] hover:text-[#132247]/75 cursor-pointer"
-                    >
-                      Manage →
-                    </button>
+                  <div className="px-1 space-y-0.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#132247]/60">
+                        PLAY GOLF · ACTIVE ({upcomingMiniTournaments.length + inProgressNormalRounds.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => switchScreen("play-golf")}
+                        className="text-[11.5px] font-semibold text-[#132247] hover:text-[#132247]/75 cursor-pointer"
+                      >
+                        Manage →
+                      </button>
+                    </div>
+                    <p className="text-[11.5px] text-[#132247]/60 leading-snug">
+                      Private Mini Tournaments &amp; casual rounds you created or joined — tap any code to copy and share.
+                    </p>
                   </div>
 
                   {inProgressNormalRounds.map((round) => {
@@ -1006,9 +1045,19 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                               <span className="px-2 py-0.5 rounded-full bg-[#E5C158]/25 text-[#132247] text-[9px] font-bold uppercase tracking-wider">
                                 MINI TOURNAMENT
                               </span>
-                              <span className="text-[10px] font-bold tracking-wider text-[#132247]/70">
-                                {mini.joinCode}
-                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void copyMiniJoinCode(mini.joinCode);
+                                }}
+                                title={`Copy code ${mini.joinCode}`}
+                                aria-label={`Copy join code ${mini.joinCode}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#132247]/8 hover:bg-[#132247]/15 active:scale-95 text-[10px] font-bold tracking-wider text-[#132247] cursor-pointer transition-all"
+                              >
+                                <span>{mini.joinCode}</span>
+                                <ClipboardDocumentIcon className="w-3 h-3 text-[#132247]/70" />
+                              </button>
                             </div>
                             <p
                               className="font-serif text-[15px] font-bold text-[#132247] truncate mt-0.5"

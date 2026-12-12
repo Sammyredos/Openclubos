@@ -1618,6 +1618,28 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 {activeMini.spotsLeft === 1 ? "player" : "players"}.
               </div>
             )}
+
+            {/* Created Mini Tournament Description + Link to Upcoming Rounds */}
+            <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] text-[#0f3d2e]/75 leading-relaxed">
+                  Your created Mini Tournament is saved automatically under{" "}
+                  <strong className="text-[#0f3d2e]">Upcoming Rounds</strong> so you can track,
+                  copy the join code, or resume anytime.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => switchScreen("my-rounds")}
+                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
+                >
+                  <span>View in Upcoming Rounds</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2201,8 +2223,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <Info className="w-3.5 h-3.5" />
               </div>
               <p className="text-[11.5px] text-[#0f3d2e]/70 leading-relaxed">
-                Friendly Event — includes live leaderboard &amp; scorecard history without affecting
-                your official WHS Handicap Index.
+                Friendly Event — saved automatically to{" "}
+                <button
+                  type="button"
+                  onClick={() => switchScreen("my-rounds")}
+                  className="font-bold text-[#0f3d2e] underline underline-offset-2 cursor-pointer"
+                >
+                  Upcoming Rounds
+                </button>{" "}
+                with live leaderboard &amp; scorecard history (does not affect your official WHS
+                Handicap Index).
               </p>
             </div>
           </div>
