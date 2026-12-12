@@ -223,6 +223,11 @@ export default function MobilePreviewPage() {
   const lastSyncedScreenRef = useRef<ScreenId | null>(activeScreen);
   const [leaderboardReturnScreen, setLeaderboardReturnScreen] = useState<ScreenId>("hub");
   const [handicapReturnScreen, setHandicapReturnScreen] = useState<ScreenId>("hub");
+  const [pendingPlayGolfTarget, setPendingPlayGolfTarget] = useState<{
+    kind: "mini" | "casual";
+    id: string;
+    preferLobby?: boolean;
+  } | null>(null);
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -9329,6 +9334,12 @@ export default function MobilePreviewPage() {
       isTablet,
       allAvailableHostClubs,
       getInMemoryMobileToken,
+      pendingPlayGolfTarget,
+      setPendingPlayGolfTarget,
+      openPlayGolfSession: (target: { kind: "mini" | "casual"; id: string; preferLobby?: boolean }) => {
+        setPendingPlayGolfTarget(target);
+        switchScreen("play-golf");
+      },
     };
 
     // Global Skeleton Mode: render target screen's consistent skeleton loader

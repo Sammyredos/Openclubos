@@ -231,15 +231,36 @@ export class PlayGolfService {
     userId: string,
     dto: { courseId: string; holesMode?: PlayGolfHolesMode },
   ) {
-    const existingActiveRound = await this.prisma.casualRound.findFirst({
-      where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS },
+    const existingScoredRound = await this.prisma.casualRound.findFirst({
+      where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
       include: { course: { select: { name: true } } },
     });
-    if (existingActiveRound) {
+    if (existingScoredRound) {
       throw new ConflictException(
-        `You already have an active Normal Round at ${existingActiveRound.course?.name || 'a golf course'}. Resume or end it before starting a new one.`,
+        `You already have an ongoing Normal Round at ${existingScoredRound.course?.name || 'a golf course'}. Resume or end it before starting a new one.`,
       );
     }
+
+    const existingOngoingMini = await this.prisma.miniTournamentParticipant.findFirst({
+      where: {
+        userId,
+        withdrawnAt: null,
+        holesCompleted: { gt: 0 },
+        miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+      },
+      include: { miniTournament: { select: { name: true, joinCode: true } } },
+    });
+    if (existingOngoingMini) {
+      throw new ConflictException(
+        `You are currently playing "${existingOngoingMini.miniTournament.name}" (${existingOngoingMini.miniTournament.joinCode}). Finish or forfeit it before starting a Normal Round.`,
+      );
+    }
+
+    // Clean up any stale 0-hole unstarted casual rounds so user isn't cluttered
+    await this.prisma.casualRound.updateMany({
+      where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: 0 },
+      data: { status: PlayGolfRoundStatus.CANCELLED, completedAt: new Date() },
+    });
 
     const holesMode =
       dto.holesMode && Object.values(PlayGolfHolesMode).includes(dto.holesMode)
@@ -422,24 +443,16 @@ export class PlayGolfService {
       throw new BadRequestException('Please enter a name for your Mini Tournament.');
     }
 
-    // Enforce single active Mini Tournament per player/host (cannot create while already in an active one)
-    const existingActiveMini = await this.prisma.miniTournamentParticipant.findFirst({
+    // Enforce max 2 hosted active/upcoming Mini Tournaments per user (WAITING + IN_PROGRESS combined)
+    const hostedActiveCount = await this.prisma.miniTournament.count({
       where: {
-        userId: hostId,
-        withdrawnAt: null,
-        miniTournament: {
-          status: { in: [MiniTournamentStatus.WAITING, MiniTournamentStatus.IN_PROGRESS] },
-        },
-      },
-      include: {
-        miniTournament: { select: { id: true, name: true, joinCode: true, hostId: true } },
+        hostId,
+        status: { in: [MiniTournamentStatus.WAITING, MiniTournamentStatus.IN_PROGRESS] },
       },
     });
-    if (existingActiveMini) {
-      const activeMt = existingActiveMini.miniTournament;
-      const roleNote = activeMt.hostId === hostId ? 'hosting' : 'participating in';
+    if (hostedActiveCount >= 2) {
       throw new ConflictException(
-        `You are already ${roleNote} an active Mini Tournament ("${activeMt.name}", code ${activeMt.joinCode}). Finish, leave, or cancel it before creating a new one.`,
+        'You can host at most 2 active or upcoming Mini Tournaments at a time. Complete or cancel one from My Rounds before creating another.',
       );
     }
 
@@ -635,7 +648,58 @@ export class PlayGolfService {
     };
   }
 
-  async joinMiniTournament(userId: string, rawCode: string) {
+  private async forfeitCurrentOngoingGames(userId: string, excludeMiniId?: string) {
+    // 1. Mark user as Withdrawn (WD) on any OTHER ongoing Mini Tournament (without killing other players' rounds)
+    const ongoingMinis = await this.prisma.miniTournamentParticipant.findMany({
+      where: {
+        userId,
+        withdrawnAt: null,
+        ...(excludeMiniId ? { miniTournamentId: { not: excludeMiniId } } : {}),
+        miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+      },
+      include: {
+        miniTournament: {
+          select: {
+            id: true,
+            name: true,
+            joinCode: true,
+            hostId: true,
+            _count: { select: { participants: { where: { withdrawnAt: null } } } },
+          },
+        },
+      },
+    });
+
+    for (const entry of ongoingMinis) {
+      if (entry.holesCompleted === 0 && !entry.isHost) {
+        await this.prisma.miniTournamentParticipant.delete({ where: { id: entry.id } });
+      } else {
+        await this.prisma.miniTournamentParticipant.update({
+          where: { id: entry.id },
+          data: { withdrawnAt: new Date() },
+        });
+        // If host was the ONLY remaining active player, cancel the tournament cleanly too
+        if (entry.isHost && entry.miniTournament._count.participants <= 1) {
+          await this.prisma.miniTournament.update({
+            where: { id: entry.miniTournament.id },
+            data: { status: MiniTournamentStatus.CANCELLED, completedAt: new Date() },
+          });
+        }
+      }
+    }
+
+    // 2. End any ongoing Normal Round
+    await this.prisma.casualRound.updateMany({
+      where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS },
+      data: { status: PlayGolfRoundStatus.CANCELLED, completedAt: new Date() },
+    });
+  }
+
+  async joinMiniTournament(
+    userId: string,
+    rawCode: string,
+    options?: { forfeitCurrent?: boolean },
+  ) {
     const joinCode = normalizeJoinCode(rawCode);
     if (!joinCode) {
       throw new BadRequestException('Please enter a valid join code.');
@@ -658,24 +722,38 @@ export class PlayGolfService {
 
     const alreadyJoined = mt.participants.some((p) => p.userId === userId);
     if (!alreadyJoined) {
-      // Enforce single active Mini Tournament per player/host
-      const otherActiveMini = await this.prisma.miniTournamentParticipant.findFirst({
-        where: {
-          userId,
-          withdrawnAt: null,
-          miniTournamentId: { not: mt.id },
-          miniTournament: {
-            status: { in: [MiniTournamentStatus.WAITING, MiniTournamentStatus.IN_PROGRESS] },
-          },
-        },
-        include: {
-          miniTournament: { select: { name: true, joinCode: true } },
-        },
-      });
-      if (otherActiveMini) {
-        throw new ConflictException(
-          `You are already in an active Mini Tournament ("${otherActiveMini.miniTournament.name}", code ${otherActiveMini.miniTournament.joinCode}). Finish, leave, or cancel it before joining another.`,
-        );
+      // Players can join unlimited WAITING/scheduled tours.
+      // Only check ongoing conflict if the target tour is ALREADY IN_PROGRESS (ongoing).
+      if (mt.status === MiniTournamentStatus.IN_PROGRESS) {
+        const [otherOngoingMini, ongoingRound] = await Promise.all([
+          this.prisma.miniTournamentParticipant.findFirst({
+            where: {
+              userId,
+              withdrawnAt: null,
+              holesCompleted: { gt: 0 },
+              miniTournamentId: { not: mt.id },
+              miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+            },
+            include: { miniTournament: { select: { name: true, joinCode: true } } },
+          }),
+          this.prisma.casualRound.findFirst({
+            where: { userId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
+            include: { course: { select: { name: true } } },
+          }),
+        ]);
+
+        if (otherOngoingMini || ongoingRound) {
+          if (options?.forfeitCurrent) {
+            await this.forfeitCurrentOngoingGames(userId, mt.id);
+          } else {
+            const label = otherOngoingMini
+              ? `"${otherOngoingMini.miniTournament.name}" (${otherOngoingMini.miniTournament.joinCode})`
+              : `your ongoing Normal Round at ${ongoingRound?.course?.name || 'a golf course'}`;
+            throw new ConflictException(
+              `You are currently playing ${label}. Forfeit your current ongoing game to join "${mt.name}".`,
+            );
+          }
+        }
       }
 
       if (mt.participants.length >= mt.maxPlayers || mt.participants.length >= 65) {
@@ -882,13 +960,47 @@ export class PlayGolfService {
     });
   }
 
-  async startMiniTournament(hostId: string, id: string) {
+  async startMiniTournament(
+    hostId: string,
+    id: string,
+    options?: { forfeitCurrent?: boolean },
+  ) {
     const mt = await this.prisma.miniTournament.findUnique({ where: { id } });
     if (!mt) throw new NotFoundException('Mini Tournament not found.');
     if (mt.hostId !== hostId) {
       throw new ForbiddenException('Only the host can start this Mini Tournament.');
     }
     if (mt.status === MiniTournamentStatus.WAITING) {
+      const [otherOngoingMini, ongoingRound] = await Promise.all([
+        this.prisma.miniTournamentParticipant.findFirst({
+          where: {
+            userId: hostId,
+            withdrawnAt: null,
+            holesCompleted: { gt: 0 },
+            miniTournamentId: { not: id },
+            miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
+          },
+          include: { miniTournament: { select: { name: true, joinCode: true } } },
+        }),
+        this.prisma.casualRound.findFirst({
+          where: { userId: hostId, status: PlayGolfRoundStatus.IN_PROGRESS, holesCompleted: { gt: 0 } },
+          include: { course: { select: { name: true } } },
+        }),
+      ]);
+
+      if (otherOngoingMini || ongoingRound) {
+        if (options?.forfeitCurrent) {
+          await this.forfeitCurrentOngoingGames(hostId, id);
+        } else {
+          const label = otherOngoingMini
+            ? `"${otherOngoingMini.miniTournament.name}" (${otherOngoingMini.miniTournament.joinCode})`
+            : `your ongoing Normal Round at ${ongoingRound?.course?.name || 'a golf course'}`;
+          throw new ConflictException(
+            `You are currently playing ${label}. Finish or forfeit it before starting "${mt.name}".`,
+          );
+        }
+      }
+
       await this.prisma.miniTournament.update({
         where: { id },
         data: { status: MiniTournamentStatus.IN_PROGRESS, startedAt: new Date() },

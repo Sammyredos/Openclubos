@@ -148,6 +148,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     renderBottomNav,
     liveTournaments = [],
     registeredTournamentIds = [],
+    pendingPlayGolfTarget = null,
+    setPendingPlayGolfTarget,
   } = ctx;
 
   const token = typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
@@ -190,6 +192,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   const [cancellingMini, setCancellingMini] = useState(false);
   const [blockedByActiveMini, setBlockedByActiveMini] = useState<any | null>(null);
   const [blockedByActiveRound, setBlockedByActiveRound] = useState<any | null>(null);
+  const [showHostLimitSheet, setShowHostLimitSheet] = useState(false);
+  const [forfeitPrompt, setForfeitPrompt] = useState<{
+    action: "join" | "start";
+    targetName: string;
+    joinCode?: string;
+    miniId?: string;
+  } | null>(null);
 
   // Join by code state
   const [joinCodeInput, setJoinCodeInput] = useState("");
@@ -280,11 +289,75 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   }, [token]);
 
+  // Split active sessions: ONLY scored IN_PROGRESS games appear as ONGOING on Play Golf;
+  // WAITING / scheduled / unstarted tours live cleanly in My Rounds → Upcoming via "View my Tours →"
+  const ongoingScoredRound = useMemo(
+    () =>
+      inProgressRounds.find(
+        (r: any) =>
+          String(r?.status || "").toUpperCase() === "IN_PROGRESS" &&
+          Number(r?.holesCompleted || 0) > 0,
+      ) || null,
+    [inProgressRounds],
+  );
+
+  const ongoingScoredMini = useMemo(
+    () =>
+      activeMinis.find(
+        (m: any) =>
+          String(m?.status || "").toUpperCase() === "IN_PROGRESS" &&
+          Number(m?.myHolesCompleted || 0) > 0,
+      ) || null,
+    [activeMinis],
+  );
+
+  const upcomingOrUnstartedMinis = useMemo(
+    () =>
+      activeMinis.filter((m: any) => {
+        const st = String(m?.status || "").toUpperCase();
+        if (st === "WAITING" || st === "LOBBY") return true;
+        if (st === "IN_PROGRESS" && Number(m?.myHolesCompleted || 0) === 0) return true;
+        return false;
+      }),
+    [activeMinis],
+  );
+
+  const hostedActiveMinis = useMemo(
+    () =>
+      activeMinis.filter((m: any) => {
+        const st = String(m?.status || "").toUpperCase();
+        return Boolean(m?.isHost) && (st === "WAITING" || st === "LOBBY" || st === "IN_PROGRESS");
+      }),
+    [activeMinis],
+  );
+
+  const hasAnyOngoingGame = Boolean(ongoingScoredMini || ongoingScoredRound);
+  const currentOngoingLabel = ongoingScoredMini
+    ? `"${ongoingScoredMini.name}" (${ongoingScoredMini.joinCode})`
+    : ongoingScoredRound
+      ? `your Normal Round at ${ongoingScoredRound.course?.name || "the course"}`
+      : "your current game";
+
   useEffect(() => {
     if (view === "mode-picker") {
       void loadActiveSessions();
     }
   }, [view, loadActiveSessions]);
+
+  // Direct deep-link from My Rounds → jump straight to Tour Lobby or Live Scorecard
+  useEffect(() => {
+    if (!pendingPlayGolfTarget) return;
+    const target = pendingPlayGolfTarget;
+    if (typeof setPendingPlayGolfTarget === "function") {
+      setPendingPlayGolfTarget(null);
+    }
+    if (target.kind === "mini" && target.id) {
+      void handleResumeMiniTournament(target.id, target.preferLobby);
+    } else if (target.kind === "casual" && target.id) {
+      void handleResumeCasualRound(target.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPlayGolfTarget]);
 
   // Generate QR code whenever Share Invite sheet opens for an active Mini Tournament
   useEffect(() => {
@@ -334,13 +407,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  const handleResumeMiniTournament = async (miniId: string) => {
+  const handleResumeMiniTournament = async (miniId: string, preferLobby = false) => {
     if (!requireSignedIn()) return;
     setResumingSessionId(miniId);
     try {
       const mini = await playGolfApi.getMiniTournament(miniId, token);
       setActiveMini(mini);
-      if (mini.status === "IN_PROGRESS") {
+      if (mini.status === "IN_PROGRESS" && !preferLobby) {
         const savedMap = mini.myEntry?.holeScores || {};
         const holes = mini.course?.holes || [];
         const firstUnscoredIdx = holes.findIndex((h) => !savedMap[String(h.holeNumber)]);
@@ -598,15 +671,34 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  const handleJoinMiniTournament = async () => {
+  const handleJoinMiniTournament = async (forfeitCurrent = false) => {
     if (!requireSignedIn()) return;
     if (!joinCodeInput.trim()) {
       showToast?.("Enter a join code first", "error", "MISSING CODE");
       return;
     }
+    // If target tour is ALREADY ongoing AND player has an ongoing scored game, ask to forfeit current first
+    if (
+      !forfeitCurrent &&
+      lookupResult &&
+      String(lookupResult.status || "").toUpperCase() === "IN_PROGRESS" &&
+      hasAnyOngoingGame &&
+      ongoingScoredMini?.id !== lookupResult.id
+    ) {
+      setForfeitPrompt({
+        action: "join",
+        targetName: lookupResult.name,
+        joinCode: joinCodeInput.trim(),
+      });
+      return;
+    }
+
     setJoiningMini(true);
     try {
-      const joined = await playGolfApi.joinMiniTournament(joinCodeInput.trim(), token);
+      const joined = await playGolfApi.joinMiniTournament(joinCodeInput.trim(), token, {
+        forfeitCurrent,
+      });
+      setForfeitPrompt(null);
       setActiveMini(joined);
       setJoinCodeInput("");
       setLookupResult(null);
@@ -645,13 +737,26 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     }
   };
 
-  const handleStartMiniRound = async () => {
+  const handleStartMiniRound = async (forfeitCurrent = false) => {
     if (!activeMini) return;
+    if (
+      !forfeitCurrent &&
+      hasAnyOngoingGame &&
+      ongoingScoredMini?.id !== activeMini.id
+    ) {
+      setForfeitPrompt({
+        action: "start",
+        targetName: activeMini.name,
+        miniId: activeMini.id,
+      });
+      return;
+    }
     setStartingRound(true);
     try {
       const started = activeMini.isHost
-        ? await playGolfApi.startMiniTournament(activeMini.id, token)
+        ? await playGolfApi.startMiniTournament(activeMini.id, token, { forfeitCurrent })
         : await playGolfApi.getMiniTournament(activeMini.id, token);
+      setForfeitPrompt(null);
       setActiveMini(started);
       setScorecardMode("mini");
       setActiveHoleIdx(0);
@@ -1411,7 +1516,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           <button
             type="button"
             disabled={joiningMini || !lookupResult || lookupResult.isFull}
-            onClick={() => void handleJoinMiniTournament()}
+            onClick={() => void handleJoinMiniTournament(false)}
             className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/75 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
           >
             {lookupResult?.isFull ? (
@@ -1427,6 +1532,52 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             )}
           </button>
         </div>
+
+        {/* Forfeit Current Ongoing Game & Join Bottom Sheet */}
+        {forfeitPrompt && forfeitPrompt.action === "join" && (
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+            <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+              <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                    <Trophy className="w-5 h-5" />
+                  </div>
+                </div>
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Forfeit Ongoing Game to Join?
+                </h3>
+                <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                  <strong className="text-[#0f3d2e]">{forfeitPrompt.targetName}</strong> is already{" "}
+                  <strong className="text-[#0f3d2e]">ongoing</strong>, and you are currently playing{" "}
+                  <strong className="text-[#0f3d2e]">{currentOngoingLabel}</strong>. Forfeit your
+                  current game (marked <strong className="text-[#0f3d2e]">WD</strong>) to join now?
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={joiningMini}
+                  onClick={() => setForfeitPrompt(null)}
+                  className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+                >
+                  Keep Current
+                </button>
+                <button
+                  type="button"
+                  disabled={joiningMini}
+                  onClick={() => void handleJoinMiniTournament(true)}
+                  className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {joiningMini ? "Joining..." : "Forfeit & Join"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1451,7 +1602,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 className="font-serif text-[19px] font-bold text-[#0f3d2e]"
                 style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
               >
-                Tournament Lobby
+                Tour Lobby
               </h1>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
                 {activeMini.name}
@@ -1619,7 +1770,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               disabled={startingRound}
-              onClick={() => void handleStartMiniRound()}
+              onClick={() => void handleStartMiniRound(false)}
               className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>
@@ -1764,6 +1915,52 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <span>Copy Invite Message</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Forfeit Current Ongoing Game & Start Tour Bottom Sheet */}
+        {forfeitPrompt && forfeitPrompt.action === "start" && (
+          <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+            <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+              <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                    <Trophy className="w-5 h-5" />
+                  </div>
+                </div>
+                <h3
+                  className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                  style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+                >
+                  Forfeit Ongoing Game to Start?
+                </h3>
+                <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                  You are currently playing{" "}
+                  <strong className="text-[#0f3d2e]">{currentOngoingLabel}</strong>. Forfeit your
+                  current game to launch{" "}
+                  <strong className="text-[#0f3d2e]">{forfeitPrompt.targetName}</strong> now?
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={startingRound}
+                  onClick={() => setForfeitPrompt(null)}
+                  className="h-11 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold cursor-pointer"
+                >
+                  Keep Current
+                </button>
+                <button
+                  type="button"
+                  disabled={startingRound}
+                  onClick={() => void handleStartMiniRound(true)}
+                  className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {startingRound ? "Starting..." : "Forfeit & Start"}
+                </button>
               </div>
             </div>
           </div>
@@ -2572,19 +2769,17 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           </button>
         )}
 
-        {/* Saved Active Sessions Recovery (In-Progress Normal Rounds & Active Mini Tournaments) */}
-        {(inProgressRounds.length > 0 || activeMinis.length > 0) && (
+        {/* ONLY Ongoing Scored Games appear on Play Golf (with ONGOING pill + Resume + X) */}
+        {(ongoingScoredRound || ongoingScoredMini) && (
           <div className="mt-3.5 space-y-2 shrink-0">
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f]">
-                ACTIVE GAMES
-              </span>
-              <span className="text-[10.5px] font-medium text-[#1f6b4f]/80">
-                {inProgressRounds.length + activeMinis.length} active
+                ONGOING GAME
               </span>
             </div>
 
-            {inProgressRounds.slice(0, 1).map((round) => {
+            {ongoingScoredRound && (() => {
+              const round = ongoingScoredRound;
               const totalHoles = round.holesMode === "FULL_18" ? 18 : 9;
               const scored = Number(round.holesCompleted || 0);
               const isBusy = resumingSessionId === round.id;
@@ -2609,7 +2804,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider shrink-0">
-                          NORMAL ROUND
+                          ONGOING
                         </span>
                         <span className="text-[10.5px] font-semibold text-[#1f6b4f] truncate">
                           {scored}/{totalHoles} holes
@@ -2641,12 +2836,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   </div>
                 </div>
               );
-            })}
+            })()}
 
-            {activeMinis.slice(0, 1).map((mini) => {
+            {ongoingScoredMini && (() => {
+              const mini = ongoingScoredMini;
               const isBusy = resumingSessionId === mini.id;
-              const isLive = String(mini.status || "").toUpperCase() === "IN_PROGRESS";
-              const schedLabel = formatScheduledLabel(mini.scheduledAt);
+              const totalHoles = mini.holesMode === "FULL_18" ? 18 : 9;
+              const scored = Number(mini.myHolesCompleted || 0);
               return (
                 <div
                   key={mini.id}
@@ -2655,7 +2851,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[9px] font-bold uppercase tracking-wider">
-                        {isLive ? "MINI LIVE" : schedLabel ? "SCHEDULED" : "LOBBY OPEN"}
+                        ONGOING
                       </span>
                       <button
                         type="button"
@@ -2677,8 +2873,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       {mini.name}
                     </p>
                     <p className="text-[10.5px] text-white/70 truncate">
-                      {schedLabel ? `${schedLabel} · ` : ""}
-                      {mini.course?.name || "Golf Course"} · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers}
+                      {mini.course?.name || "Golf Course"} · {scored}/{totalHoles} holes · {mini._count?.participants || mini.participantsCount || 1}/{mini.maxPlayers}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -2688,7 +2883,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       onClick={() => void handleResumeMiniTournament(mini.id)}
                       className="h-8 px-3 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[11.5px] font-bold cursor-pointer transition-all disabled:opacity-60"
                     >
-                      {isBusy ? "..." : isLive ? "Resume" : "Lobby"}
+                      {isBusy ? "..." : "Resume"}
                     </button>
                     <button
                       type="button"
@@ -2702,8 +2897,32 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   </div>
                 </div>
               );
-            })}
+            })()}
           </div>
+        )}
+
+        {/* Lightweight "View my Tours →" Link Bar for Hosted / Upcoming / Waiting Mini Tours */}
+        {upcomingOrUnstartedMinis.length > 0 && (
+          <button
+            type="button"
+            onClick={() => switchScreen("my-rounds")}
+            className="mt-3 w-full px-3.5 py-2.5 rounded-2xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors shrink-0"
+          >
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-[#0f3d2e] truncate">
+                {upcomingOrUnstartedMinis.length === 1
+                  ? `1 upcoming mini tour saved in Rounds`
+                  : `${upcomingOrUnstartedMinis.length} upcoming mini tours saved in Rounds`}
+              </p>
+              <p className="text-[10.5px] text-[#0f3d2e]/60 truncate">
+                Open your Tour Lobby, copy join code, or start playing
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#1f6b4f] shrink-0">
+              <span>View my Tours</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
         )}
 
         {/* Full-Bleed Swipeable Mode Carousel */}
@@ -2759,8 +2978,12 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => {
-                  if (inProgressRounds.length > 0) {
-                    setBlockedByActiveRound(inProgressRounds[0]);
+                  if (ongoingScoredRound) {
+                    setBlockedByActiveRound(ongoingScoredRound);
+                    return;
+                  }
+                  if (ongoingScoredMini) {
+                    setBlockedByActiveMini(ongoingScoredMini);
                     return;
                   }
                   setCoursePickerFor("normal");
@@ -2809,13 +3032,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (activeMinis.length > 0) {
-                      setBlockedByActiveMini(activeMinis[0]);
+                    if (hostedActiveMinis.length >= 2) {
+                      setShowHostLimitSheet(true);
                       return;
                     }
                     setEditingMiniId(null);
                     setMiniName("");
-                    setMiniScheduleMode("now");
+                    setMiniScheduleMode(hasAnyOngoingGame ? "later" : "now");
                     setMiniScheduleDate("");
                     setMiniScheduleTime("");
                     setView("create-mini");
@@ -2828,10 +3051,6 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (activeMinis.length > 0) {
-                      setBlockedByActiveMini(activeMinis[0]);
-                      return;
-                    }
                     setJoinCodeInput("");
                     setLookupResult(null);
                     setLookupError(null);
@@ -3130,6 +3349,50 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   End Current
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Max 2 Hosted Mini Tournaments Limit Bottom Sheet */}
+      {showHostLimitSheet && (
+        <div className="absolute inset-0 z-50 bg-[#0f3d2e]/50 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#0f3d2e]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+            <div className="w-10 h-1.5 rounded-full bg-[#0f3d2e]/15 mx-auto" />
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#c9f26b]/35 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e]">
+                  <Trophy className="w-5 h-5" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#0f3d2e] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                Host Limit Reached (2 / 2)
+              </h3>
+              <p className="text-[13px] text-[#0f3d2e]/70 leading-relaxed mt-1.5">
+                You can host up to <strong className="text-[#0f3d2e]">2 active or upcoming Mini Tournaments</strong> at a time. Complete or cancel one in{" "}
+                <strong className="text-[#0f3d2e]">My Rounds</strong> before creating a new one.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowHostLimitSheet(false);
+                  switchScreen("my-rounds");
+                }}
+                className="w-full h-11 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[13px] font-semibold cursor-pointer"
+              >
+                View my Tours in Rounds
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowHostLimitSheet(false)}
+                className="w-full h-10 rounded-full bg-white border border-[#0f3d2e]/15 text-[#0f3d2e] text-[12.5px] font-semibold cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

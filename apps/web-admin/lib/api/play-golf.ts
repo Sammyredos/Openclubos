@@ -237,20 +237,39 @@ export const playGolfApi = {
       token,
     ),
 
-  joinMiniTournament: (joinCode: string, token?: string | null) =>
+  joinMiniTournament: (
+    joinCode: string,
+    token?: string | null,
+    options?: { forfeitCurrent?: boolean },
+  ) =>
     playGolfFetch<MiniTournamentDetail>(
       `/play-golf/mini-tournaments/join`,
-      { method: "POST", body: JSON.stringify({ joinCode }) },
+      {
+        method: "POST",
+        body: JSON.stringify({
+          joinCode,
+          ...(options?.forfeitCurrent ? { forfeitCurrent: true } : {}),
+        }),
+      },
       token,
     ),
 
   getMiniTournament: (id: string, token?: string | null) =>
     playGolfFetch<MiniTournamentDetail>(`/play-golf/mini-tournaments/${id}`, {}, token),
 
-  startMiniTournament: (id: string, token?: string | null) =>
+  startMiniTournament: (
+    id: string,
+    token?: string | null,
+    options?: { forfeitCurrent?: boolean },
+  ) =>
     playGolfFetch<MiniTournamentDetail>(
       `/play-golf/mini-tournaments/${id}/start`,
-      { method: "PATCH" },
+      {
+        method: "PATCH",
+        ...(options?.forfeitCurrent
+          ? { body: JSON.stringify({ forfeitCurrent: true }) }
+          : {}),
+      },
       token,
     ),
 

@@ -10,6 +10,7 @@ import {
   ClipboardDocumentIcon,
   PlusIcon,
   TrophyIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/solid";
 import { formatTitleCase } from "@/lib/utils";
 import { getGroupings } from "@/lib/api/tournaments";
@@ -82,6 +83,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     registrationRefreshTick = 0,
     showToast,
     getInMemoryMobileToken,
+    openPlayGolfSession,
   } = ctx;
 
   const [tab, setTab] = useState<"upcoming" | "completed">("upcoming");
@@ -102,6 +104,49 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     loading: boolean;
     data: any;
   } | null>(null);
+  const [cancelPlayGolfTarget, setCancelPlayGolfTarget] = useState<{
+    kind: "mini" | "casual";
+    item: any;
+  } | null>(null);
+  const [cancellingPlayGolf, setCancellingPlayGolf] = useState(false);
+
+  const handleConfirmCancelPlayGolfFromRounds = async () => {
+    if (!cancelPlayGolfTarget) return;
+    const token =
+      typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
+    setCancellingPlayGolf(true);
+    try {
+      if (cancelPlayGolfTarget.kind === "mini") {
+        const res = await playGolfApi.cancelOrLeaveMiniTournament(
+          cancelPlayGolfTarget.item.id,
+          token,
+        );
+        setUpcomingMiniTournaments((prev) =>
+          prev.filter((m) => m.id !== cancelPlayGolfTarget.item.id),
+        );
+        showToast?.(
+          res.action === "cancelled"
+            ? "Mini Tournament cancelled and players notified."
+            : res.action === "withdrawn"
+              ? "You withdrew (WD) from the Mini Tournament."
+              : "You left the Mini Tournament.",
+          "info",
+          res.action === "cancelled" ? "CANCELLED" : "UPDATED",
+        );
+      } else {
+        await playGolfApi.abandonCasualRound(cancelPlayGolfTarget.item.id, token);
+        setInProgressNormalRounds((prev) =>
+          prev.filter((r) => r.id !== cancelPlayGolfTarget.item.id),
+        );
+        showToast?.("Normal round ended.", "info", "ROUND ENDED");
+      }
+      setCancelPlayGolfTarget(null);
+    } catch (e: any) {
+      showToast?.(e?.message || "Could not update event", "error", "ERROR");
+    } finally {
+      setCancellingPlayGolf(false);
+    }
+  };
 
   // Surface any active & completed Play Golf Normal Rounds or Mini Tournaments in My Rounds
   useEffect(() => {
@@ -948,9 +993,6 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                         Manage →
                       </button>
                     </div>
-                    <p className="text-[11.5px] text-[#132247]/60 leading-snug">
-                      Private Mini Tournaments &amp; casual rounds you created or joined — tap any code to copy and share.
-                    </p>
                   </div>
 
                   {inProgressNormalRounds.map((round) => {
@@ -994,13 +1036,28 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => switchScreen("play-golf")}
-                          className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
-                        >
-                          Resume
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              typeof openPlayGolfSession === "function"
+                                ? openPlayGolfSession({ kind: "casual", id: round.id })
+                                : switchScreen("play-golf")
+                            }
+                            className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold cursor-pointer transition-colors"
+                          >
+                            Resume
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelPlayGolfTarget({ kind: "casual", item: round })}
+                            title="End Round"
+                            aria-label="End Round"
+                            className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#132247]/65 hover:text-rose-600 border border-[#132247]/12 flex items-center justify-center cursor-pointer transition-colors"
+                          >
+                            <XMarkIcon className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1067,13 +1124,32 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => switchScreen("play-golf")}
-                          className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold shrink-0 cursor-pointer transition-colors"
-                        >
-                          {isLive ? "Resume" : "Lobby"}
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              typeof openPlayGolfSession === "function"
+                                ? openPlayGolfSession({
+                                    kind: "mini",
+                                    id: mini.id,
+                                    preferLobby: !isLive,
+                                  })
+                                : switchScreen("play-golf")
+                            }
+                            className="h-9 px-3.5 rounded-full bg-[#132247] hover:bg-[#1A2E5F] text-[#F9F6F0] text-[12px] font-semibold cursor-pointer transition-colors"
+                          >
+                            {isLive ? "Resume" : "Lobby"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelPlayGolfTarget({ kind: "mini", item: mini })}
+                            title={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
+                            aria-label={mini.isHost ? "Cancel Mini Tournament" : "Leave Mini Tournament"}
+                            className="w-8 h-8 rounded-full bg-[#f5f1e6] hover:bg-rose-50 text-[#132247]/65 hover:text-rose-600 border border-[#132247]/12 flex items-center justify-center cursor-pointer transition-colors"
+                          >
+                            <XMarkIcon className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1537,6 +1613,79 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
                   </div>
                 </>
               ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Cancel / Leave Play Golf Event Flush Bottom Sheet (Regal Navy #132247 + Champagne Gold #E5C158) */}
+      {cancelPlayGolfTarget && (
+        <div className="absolute inset-0 z-50 bg-[#132247]/55 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="w-full rounded-t-[28px] bg-[#fffdf7] border-t border-[#132247]/12 shadow-2xl px-5 pt-3 pb-6 space-y-4">
+            <div className="w-10 h-1.5 rounded-full bg-[#132247]/15 mx-auto" />
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[#E5C158]/30 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-[18px] bg-[#E5C158] border border-[#132247]/10 flex items-center justify-center text-[#132247]">
+                  <XMarkIcon className="w-5 h-5" />
+                </div>
+              </div>
+              <h3
+                className="font-serif text-[19px] font-bold text-[#132247] mt-3"
+                style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+              >
+                {cancelPlayGolfTarget.kind === "casual"
+                  ? "End In-Progress Round?"
+                  : cancelPlayGolfTarget.item.isHost
+                    ? "Cancel Mini Tournament?"
+                    : "Leave Mini Tournament?"}
+              </h3>
+              <p className="text-[13px] text-[#132247]/70 leading-relaxed mt-1.5">
+                {cancelPlayGolfTarget.kind === "casual" ? (
+                  <>
+                    Your active round at{" "}
+                    <strong className="text-[#132247]">
+                      {cancelPlayGolfTarget.item.course?.name || "this course"}
+                    </strong>{" "}
+                    will be closed and removed from your active rounds.
+                  </>
+                ) : cancelPlayGolfTarget.item.isHost ? (
+                  <>
+                    Cancelling{" "}
+                    <strong className="text-[#132247]">{cancelPlayGolfTarget.item.name}</strong> (
+                    {cancelPlayGolfTarget.item.joinCode}) will close it for all joined players and
+                    free up your hosting slot.
+                  </>
+                ) : (
+                  <>
+                    You will leave{" "}
+                    <strong className="text-[#132247]">{cancelPlayGolfTarget.item.name}</strong>{" "}
+                    and your spot will reopen for another player.
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={cancellingPlayGolf}
+                onClick={() => setCancelPlayGolfTarget(null)}
+                className="h-11 rounded-full bg-white border border-[#132247]/15 text-[#132247] text-[13px] font-semibold cursor-pointer"
+              >
+                Keep Event
+              </button>
+              <button
+                type="button"
+                disabled={cancellingPlayGolf}
+                onClick={() => void handleConfirmCancelPlayGolfFromRounds()}
+                className="h-11 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {cancellingPlayGolf
+                  ? "Updating..."
+                  : cancelPlayGolfTarget.kind === "casual"
+                    ? "End Round"
+                    : cancelPlayGolfTarget.item.isHost
+                      ? "Cancel Event"
+                      : "Leave Event"}
+              </button>
             </div>
           </div>
         </div>

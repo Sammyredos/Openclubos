@@ -132,8 +132,13 @@ export class PlayGolfController {
 
   @UseGuards(JwtAuthGuard)
   @Post('mini-tournaments/join')
-  joinMiniTournament(@Req() req: any, @Body() body: { joinCode: string }) {
-    return this.playGolfService.joinMiniTournament(req.user.id, body.joinCode);
+  joinMiniTournament(
+    @Req() req: any,
+    @Body() body: { joinCode: string; forfeitCurrent?: boolean },
+  ) {
+    return this.playGolfService.joinMiniTournament(req.user.id, body.joinCode, {
+      forfeitCurrent: Boolean(body?.forfeitCurrent),
+    });
   }
 
   @UseGuards(JwtAuthGuard)
@@ -144,8 +149,14 @@ export class PlayGolfController {
 
   @UseGuards(JwtAuthGuard)
   @Patch('mini-tournaments/:id/start')
-  startMiniTournament(@Req() req: any, @Param('id') id: string) {
-    return this.playGolfService.startMiniTournament(req.user.id, id);
+  startMiniTournament(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body?: { forfeitCurrent?: boolean },
+  ) {
+    return this.playGolfService.startMiniTournament(req.user.id, id, {
+      forfeitCurrent: Boolean(body?.forfeitCurrent),
+    });
   }
 
   @UseGuards(JwtAuthGuard)
