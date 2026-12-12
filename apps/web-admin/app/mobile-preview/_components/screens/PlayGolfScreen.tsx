@@ -2034,54 +2034,63 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
               </div>
             )}
 
-            {/* Created Mini Tournament Description + Link to Upcoming Rounds */}
-            <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-3.5 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 grid place-items-center text-[#0f3d2e] shrink-0">
-                <Calendar className="w-4 h-4" />
+            {/* Slim Single-Line Created Tour Strip (Matches "1 Upcoming Mini Tour | View My Tours →" UI) */}
+            <button
+              type="button"
+              onClick={() => switchScreen("my-rounds")}
+              className="w-full px-3.5 py-2 rounded-xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Trophy className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
+                <span className="text-[12px] font-medium text-[#0f3d2e] truncate">
+                  {activeMini.isHost ? "You created this tour" : "Saved in your schedule"}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] text-[#0f3d2e]/75 leading-relaxed">
-                  Your created Mini Tournament is saved automatically under{" "}
-                  <strong className="text-[#0f3d2e]">Upcoming Rounds</strong> so you can track,
-                  copy the join code, or resume anytime.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => switchScreen("my-rounds")}
-                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold text-[#1f6b4f] hover:text-[#0f3d2e] cursor-pointer"
-                >
-                  <span>View in Upcoming Rounds</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0">
+                <span>Upcoming Rounds</span>
+                <ArrowRight className="w-3 h-3" />
+              </span>
+            </button>
           </div>
         </div>
 
         <div className="px-4 py-3.5 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
-          {activeMini.isHost || activeMini.status === "IN_PROGRESS" ? (
-            <button
-              type="button"
-              disabled={startingRound}
-              onClick={() => {
-                if (activeMini.status === "IN_PROGRESS") {
-                  void handleStartMiniRound(false);
-                } else {
-                  setShowStartMiniConfirm(true);
-                }
-              }}
-              className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>
-                {startingRound
-                  ? "Launching..."
-                  : activeMini.status === "IN_PROGRESS"
-                    ? "Open Live Scorecard"
-                    : "Start Mini Tournament"}
-              </span>
-              <ArrowRight className="w-4 h-4 text-[#c9f26b]" />
-            </button>
-          ) : (
+          {activeMini.isHost || activeMini.status === "IN_PROGRESS" ? (() => {
+            const needsMorePlayers =
+              activeMini.status === "WAITING" && activeMini.participantsCount < 2;
+            return (
+              <div className="space-y-1.5">
+                {needsMorePlayers && (
+                  <p className="text-[11px] font-medium text-[#1f6b4f] text-center">
+                    Invite at least 1 more player (2+ required to start)
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={startingRound || needsMorePlayers}
+                  onClick={() => {
+                    if (activeMini.status === "IN_PROGRESS") {
+                      void handleStartMiniRound(false);
+                    } else {
+                      setShowStartMiniConfirm(true);
+                    }
+                  }}
+                  className="w-full h-12 rounded-full bg-[#0f3d2e] hover:bg-[#1f6b4f] disabled:bg-[#0f3d2e]/30 disabled:text-white/80 disabled:cursor-not-allowed text-white font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <span>
+                    {startingRound
+                      ? "Launching..."
+                      : activeMini.status === "IN_PROGRESS"
+                        ? "Open Live Scorecard"
+                        : needsMorePlayers
+                          ? `Need 2+ Players to Start (${activeMini.participantsCount} joined)`
+                          : "Start Mini Tournament"}
+                  </span>
+                  {!needsMorePlayers && <ArrowRight className="w-4 h-4 text-[#c9f26b]" />}
+                </button>
+              </div>
+            );
+          })() : (
             <div className="flex items-center justify-between gap-3">
               <span className="text-[12.5px] font-medium text-[#0f3d2e]/70">
                 Waiting for host to tee off...
@@ -3366,24 +3375,24 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
           </div>
         )}
 
-        {/* Slim Single-Line "View my Tours →" Strip for Upcoming / Waiting Mini Tours */}
+        {/* Slim Single-Line "View My Tours →" Strip for Upcoming / Waiting Mini Tours */}
         {upcomingOrUnstartedMinis.length > 0 && (
           <button
             type="button"
             onClick={() => switchScreen("my-rounds")}
-            className="mt-2.5 w-full px-3.5 py-2 rounded-xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors shrink-0"
+            className={`${ongoingScoredRound || ongoingScoredMini ? "mt-1.5" : "mt-2.5"} w-full px-3.5 py-2 rounded-xl bg-[#fffdf7] hover:bg-white border border-[#0f3d2e]/12 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors shrink-0`}
           >
             <div className="flex items-center gap-2 min-w-0">
               <Trophy className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
               <span className="text-[12px] text-[#0f3d2e] truncate">
                 <strong className="font-bold">{upcomingOrUnstartedMinis.length}</strong>{" "}
                 {upcomingOrUnstartedMinis.length === 1
-                  ? "upcoming mini tour"
-                  : "upcoming mini tours"}
+                  ? "Upcoming Mini Tour"
+                  : "Upcoming Mini Tours"}
               </span>
             </div>
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1f6b4f] underline underline-offset-2 shrink-0">
-              <span>View my Tours</span>
+              <span>View My Tours</span>
               <ArrowRight className="w-3 h-3" />
             </span>
           </button>
@@ -3487,8 +3496,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                   Mini Tournament
                 </h2>
                 <p className="text-[13px] text-white/80 leading-relaxed mt-1.5">
-                  Create a private tournament with a live leaderboard and shareable join code for
-                  up to 65 friends — or join with a code.
+                  Create or schedule a private tournament for up to 65 friends with a live
+                  leaderboard and shareable join code — or join with a code.
                 </p>
               </div>
 

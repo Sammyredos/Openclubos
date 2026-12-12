@@ -965,12 +965,26 @@ export class PlayGolfService {
     id: string,
     options?: { forfeitCurrent?: boolean },
   ) {
-    const mt = await this.prisma.miniTournament.findUnique({ where: { id } });
+    const mt = await this.prisma.miniTournament.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            participants: { where: { withdrawnAt: null } },
+          },
+        },
+      },
+    });
     if (!mt) throw new NotFoundException('Mini Tournament not found.');
     if (mt.hostId !== hostId) {
       throw new ForbiddenException('Only the host can start this Mini Tournament.');
     }
     if (mt.status === MiniTournamentStatus.WAITING) {
+      if ((mt._count?.participants ?? 0) < 2) {
+        throw new BadRequestException(
+          'At least 2 players must join before starting a Mini Tournament.',
+        );
+      }
       const [otherOngoingMini, ongoingRound] = await Promise.all([
         this.prisma.miniTournamentParticipant.findFirst({
           where: {

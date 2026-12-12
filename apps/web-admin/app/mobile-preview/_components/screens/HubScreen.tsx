@@ -248,6 +248,36 @@ export function HubScreen({ ctx }: { ctx: any }) {
     upcomingPlayGolfMinis.length +
     inProgressPlayGolfRounds.length;
 
+  const ongoingRoundVenue = React.useMemo(() => {
+    const liveMini = upcomingPlayGolfMinis.find(
+      (m: any) =>
+        String(m?.status || "").toUpperCase() === "IN_PROGRESS" &&
+        Number(m?.myHolesCompleted || 0) > 0,
+    );
+    if (liveMini) {
+      return liveMini.course?.name || liveMini.name || "Golf Course";
+    }
+    const liveCasual = inProgressPlayGolfRounds.find(
+      (r: any) => Number(r?.holesCompleted || 0) > 0,
+    ) || inProgressPlayGolfRounds[0];
+    if (liveCasual) {
+      return liveCasual.course?.name || "Golf Course";
+    }
+    const liveOfficial = upcomingRegisteredRounds.find((t: any) => {
+      const st = String(t?.status || t?.rawStatus || "").toUpperCase();
+      return st === "LIVE" || st === "ONGOING" || st === "IN_PROGRESS";
+    });
+    if (liveOfficial) {
+      return (
+        liveOfficial.courseName ||
+        liveOfficial.venue ||
+        liveOfficial.organizerClub ||
+        formatTitleCase(liveOfficial.name)
+      );
+    }
+    return null;
+  }, [upcomingPlayGolfMinis, inProgressPlayGolfRounds, upcomingRegisteredRounds]);
+
   const nextUpcomingEventLabel = React.useMemo(() => {
     const candidates: Array<{ name: string; time: number }> = [];
     for (const t of upcomingRegisteredRounds) {
@@ -1223,18 +1253,20 @@ export function HubScreen({ ctx }: { ctx: any }) {
                       </span>
                     </div>
 
-                    {/* Titles — Matching Handicap Card Fraunces Serif Typography */}
+                    {/* Titles — Smartly switches to Ongoing Round & Venue when playing */}
                     <div className="min-w-0 flex-1">
                       <h4
                         className="font-serif text-[16.5px] font-bold text-[#fffdf7] tracking-tight leading-snug truncate"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        Upcoming Rounds
+                        {ongoingRoundVenue ? "Ongoing Round" : "Upcoming Rounds"}
                       </h4>
                       <p className="text-[13px] font-normal text-white/75 mt-0.5 truncate">
-                        {nextUpcomingEventLabel
-                          ? `Next: ${nextUpcomingEventLabel}`
-                          : "No upcoming rounds scheduled yet"}
+                        {ongoingRoundVenue
+                          ? `Venue: ${ongoingRoundVenue}`
+                          : nextUpcomingEventLabel
+                            ? `Next: ${nextUpcomingEventLabel}`
+                            : "No upcoming rounds scheduled yet"}
                       </p>
                     </div>
                   </div>
