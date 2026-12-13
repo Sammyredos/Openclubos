@@ -146,14 +146,42 @@ export class AuthService implements OnModuleInit {
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
+    const normalizeDob = (raw?: string | null): string | null => {
+      if (!raw) return null;
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+      if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) return trimmed.slice(0, 10);
+      const slashParts = trimmed.split('/').map((p) => p.trim());
+      if (slashParts.length === 3) {
+        const [a, b, c] = slashParts.map((n) => parseInt(n, 10));
+        if (c > 1900 && a >= 1 && b >= 1) {
+          // Handle MM/DD/YYYY (default mobile picker) and DD/MM/YYYY (when first part > 12)
+          const month = a > 12 ? b : a;
+          const day = a > 12 ? a : b;
+          if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            return `${String(c).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          }
+        }
+      }
+      const parsed = new Date(trimmed);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+      }
+      return trimmed;
+    };
+
     const targetClubName = (
       registerDto.homeClub ||
       registerDto.clubName ||
       ''
     ).trim();
+    const isIndependentLabel =
+      !targetClubName ||
+      /^independent(\s+golf(er)?)?$/i.test(targetClubName);
     let resolvedClubId = clubId || null;
 
-    if (!resolvedClubId && targetClubName) {
+    if (!resolvedClubId && !isIndependentLabel) {
       try {
         const existingClub = await this.prisma.club.findFirst({
           where: {
@@ -164,11 +192,18 @@ export class AuthService implements OnModuleInit {
         if (existingClub) {
           resolvedClubId = existingClub.id;
         } else {
+          const matchedCourse = await this.prisma.course.findFirst({
+            where: {
+              name: { equals: targetClubName, mode: 'insensitive' },
+            },
+            select: { city: true, state: true, country: true },
+          });
           const createdClub = await this.prisma.club.create({
             data: {
               name: targetClubName,
-              city: city || null,
-              state: state || null,
+              city: matchedCourse?.city || city || null,
+              state: matchedCourse?.state || state || null,
+              country: matchedCourse?.country || registerDto.country?.trim() || 'NG',
               status: ClubStatus.ACTIVE,
             },
           });
@@ -200,7 +235,7 @@ export class AuthService implements OnModuleInit {
       country: registerDto.country?.trim() || null,
       city: city || null,
       state: state || null,
-      dob: dob || null,
+      dob: normalizeDob(dob),
       handicap: handicap ?? 0,
       classification: resolvedClassification,
       isPro: resolvedIsPro,

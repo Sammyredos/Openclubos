@@ -134,6 +134,7 @@ const DEFAULT_FORM = {
   roles: ["PLAYER"] as string[],
   permissions: mergeRolePermissions(["PLAYER"]),
   clubId: "",
+  homeClubName: "",
   handicap: "20",
   classification: "AMATEUR" as "BEGINNER" | "AMATEUR" | "PROFESSIONAL",
   isVerifiedPro: false,
@@ -208,6 +209,75 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const orgLogoInputRef = useRef<HTMLInputElement>(null);
+  const [playerClubOptions, setPlayerClubOptions] = useState<{ value: string; label: string }[]>([]);
+
+  const normalizeDobToYmd = (raw?: string | null): string => {
+    if (!raw) return "";
+    const trimmed = String(raw).trim();
+    if (!trimmed) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) return trimmed.slice(0, 10);
+    const slashParts = trimmed.split("/").map((p) => p.trim());
+    if (slashParts.length === 3) {
+      const [a, b, c] = slashParts.map((n) => parseInt(n, 10));
+      if (c > 1900 && a >= 1 && b >= 1) {
+        const month = a > 12 ? b : a;
+        const day = a > 12 ? a : b;
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          return `${String(c).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        }
+      }
+    }
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().slice(0, 10);
+    }
+    return "";
+  };
+
+  useEffect(() => {
+    if (!isOpen && !isPageMode) return;
+    let active = true;
+    const loadAllClubsAndCourses = async () => {
+      try {
+        const [clubsRes, coursesRes] = await Promise.all([
+          getClubs().catch(() => [] as Club[]),
+          fetch("/api/courses/public")
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []),
+        ]);
+        const nameSet = new Map<string, string>();
+        const addName = (raw?: string | null) => {
+          const clean = (raw || "").trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (!nameSet.has(key)) nameSet.set(key, clean);
+        };
+        if (Array.isArray(clubsRes)) {
+          clubsRes.forEach((c: any) => addName(c?.name));
+        }
+        const courseList = Array.isArray(coursesRes) ? coursesRes : coursesRes?.items || [];
+        courseList.forEach((c: any) => addName(c?.name));
+
+        const sorted = Array.from(nameSet.values())
+          .sort((a, b) => a.localeCompare(b))
+          .map((name) => ({ value: name, label: name }));
+
+        if (active) {
+          setPlayerClubOptions([
+            { value: "", label: "Independent Golfer (No Club)" },
+            ...sorted,
+          ]);
+        }
+      } catch {
+        // Keep existing options
+      }
+    };
+    loadAllClubsAndCourses();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isPageMode]);
 
   useEffect(() => {
     if (propEditingUser) {
@@ -271,7 +341,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           surname: sur,
           email: editingUser.email || "",
           phone: phoneStr,
-          dob: editingUser.dob || "",
+          dob: normalizeDobToYmd(editingUser.dob),
           gender: editingUser.gender || "MALE",
           country: editingUser.country || "NG",
           state: editingUser.state || "",
@@ -280,6 +350,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           roles: [editingUser.role],
           permissions: editingUser.permissions || mergeRolePermissions([editingUser.role]),
           clubId: editingUser.clubId || "",
+          homeClubName: editingUser.club?.name || "",
           handicap: editingUser.handicap !== undefined && editingUser.handicap !== null ? String(editingUser.handicap) : "20",
           classification: (editingUser.isPro || editingUser.classification === "PROFESSIONAL")
             ? "PROFESSIONAL"
@@ -682,7 +753,11 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
         state: formData.state || undefined,
         city: formData.city || undefined,
         address: formData.address || undefined,
-        clubName: isOrg ? orgProfile.name.trim() : undefined,
+        clubName: isOrg
+          ? orgProfile.name.trim()
+          : formData.roles.includes("PLAYER")
+            ? formData.homeClubName.trim()
+            : undefined,
         clubAddress: isOrg ? orgProfile.address.trim() : undefined,
         orgState: isOrg ? orgProfile.state : undefined,
         orgCity: isOrg ? orgProfile.city : undefined,
@@ -970,6 +1045,30 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                         { value: "PROFESSIONAL", label: "Professional (PRO.)" },
                       ]}
                       searchable={false}
+                    />
+                  </Field>
+
+                  <Field label="Home Golf Club">
+                    <SearchableSelect
+                      value={formData.homeClubName}
+                      onValueChange={(v) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          homeClubName: v,
+                        }))
+                      }
+                      options={
+                        formData.homeClubName &&
+                        !playerClubOptions.some((o) => o.value === formData.homeClubName)
+                          ? [
+                              { value: formData.homeClubName, label: formData.homeClubName },
+                              ...playerClubOptions,
+                            ]
+                          : playerClubOptions
+                      }
+                      placeholder="Select Home Golf Club"
+                      searchPlaceholder="Search all clubs & courses..."
+                      searchable={true}
                     />
                   </Field>
 

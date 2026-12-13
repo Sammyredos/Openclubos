@@ -944,6 +944,39 @@ export class MembersService {
           clubId = newClub.id;
         }
       }
+    } else if (nextRole === UserRole.PLAYER) {
+      if (updateMemberDto.clubName !== undefined) {
+        const targetName = (updateMemberDto.clubName || '').trim();
+        if (!targetName || /^independent(\s+golf(er)?)?$/i.test(targetName)) {
+          clubId = null;
+        } else {
+          const existingClub = await this.prisma.club.findFirst({
+            where: {
+              name: { equals: targetName, mode: 'insensitive' },
+              deletedAt: null,
+            },
+          });
+          if (existingClub) {
+            clubId = existingClub.id;
+          } else {
+            const matchedCourse = await this.prisma.course.findFirst({
+              where: { name: { equals: targetName, mode: 'insensitive' } },
+              select: { city: true, state: true, country: true },
+            });
+            const createdClub = await this.prisma.club.create({
+              data: {
+                name: targetName,
+                city: matchedCourse?.city || updateMemberDto.city || null,
+                state: matchedCourse?.state || updateMemberDto.state || null,
+                country: matchedCourse?.country || 'NG',
+              },
+            });
+            clubId = createdClub.id;
+          }
+        }
+      } else if (updateMemberDto.clubId !== undefined) {
+        clubId = updateMemberDto.clubId || null;
+      }
     }
 
     const data: any = { ...updateMemberDto };
