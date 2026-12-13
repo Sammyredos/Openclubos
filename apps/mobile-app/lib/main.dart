@@ -13,6 +13,11 @@ import 'features/tournaments/screens/tournament_list_screen.dart';
 import 'features/tournaments/screens/leaderboard_screen.dart';
 import 'features/tournaments/screens/tournament_details_screen.dart';
 import 'screens/set_new_password_screen.dart';
+import 'screens/play_golf_screen.dart';
+import 'screens/my_rounds_screen.dart';
+import 'screens/pro_coaching_screen.dart';
+import 'core/api/api_client.dart';
+import 'core/storage/secure_token_storage.dart';
 import 'services/notification_service.dart';
 
 void main() async {
@@ -44,6 +49,7 @@ class OpenclubApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'OpenclubOS',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const MaterialScrollBehavior().copyWith(
@@ -136,6 +142,9 @@ class OpenclubApp extends StatelessWidget {
         '/staff/dashboard': (context) => const DashboardScreen(title: 'Staff Dashboard'),
         '/app/home': (context) => const CompetitorHomeScreen(),
         '/tournaments': (context) => const TournamentListScreen(),
+        '/play-golf': (context) => const PlayGolfScreen(),
+        '/my-rounds': (context) => const MyRoundsScreen(),
+        '/book-pro': (context) => const ProCoachingScreen(),
         '/app/scoring': (context) => const DashboardScreen(title: 'Scoring Panel'),
         '/dashboard': (context) => const DashboardScreen(title: 'Dashboard'),
       },
@@ -157,8 +166,7 @@ class DashboardScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
-              final box = await Hive.openBox('auth');
-              await box.clear();
+              await SecureTokenStorage.clearAll();
               if (context.mounted) {
                 Navigator.of(context).pushReplacementNamed('/login');
               }

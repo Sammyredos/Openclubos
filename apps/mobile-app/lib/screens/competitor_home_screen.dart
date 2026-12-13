@@ -12,6 +12,13 @@ import 'player_scorecard_screen.dart';
 import 'add_friends_screen.dart';
 import 'notifications_screen.dart';
 import 'handicap_tracker_screen.dart';
+import 'play_golf_screen.dart';
+import 'my_rounds_screen.dart';
+import 'pro_coaching_screen.dart';
+import '../services/spotlight_ads_service.dart';
+import '../services/play_golf_service.dart';
+import '../services/coaching_service.dart';
+import '../widgets/spotlight_ads_carousel.dart';
 import '../core/formatters.dart';
 import '../features/tournaments/screens/tournament_list_screen.dart';
 
@@ -77,32 +84,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
   String _activeNavTab = 'home'; // Default to Home tab
   int _unreadMessagesCount = 0;
   List<Map<String, dynamic>> _recentRounds = [];
-  List<Map<String, dynamic>> _proBookings = [
-    {
-      'id': 'booking_pga_1',
-      'proName': 'Pro Michael Dan, PGA',
-      'proRole': 'Head Teaching Professional',
-      'proClub': 'Ikoyi Club 1938',
-      'serviceName': '1-on-1 Full Swing & TrackMan Session',
-      'date': 'Sat, Oct 24th',
-      'time': '10:00 AM - 11:00 AM',
-      'location': 'Golf Academy • Range Bay 4',
-      'status': 'CONFIRMED',
-      'price': '₦35,000',
-    },
-    {
-      'id': 'booking_pga_2',
-      'proName': 'Pro Sarah Jenkins, LPGA',
-      'proRole': 'Short Game Specialist',
-      'proClub': 'Ikoyi Club 1938',
-      'serviceName': 'Short Game & Putting Masterclass',
-      'date': 'Wed, Nov 4th',
-      'time': '02:30 PM - 03:30 PM',
-      'location': 'Championship Putting Green',
-      'status': 'UPCOMING',
-      'price': '₦28,000',
-    },
-  ];
+  List<Map<String, dynamic>> _proBookings = [];
+  List<SpotlightAdItem> _spotlightAds = SpotlightAdsService.cachedAds ?? [];
+  final SpotlightAdsService _spotlightAdsService = SpotlightAdsService();
 
   final ScrollController _featuredTournamentsScrollController = ScrollController();
 
@@ -114,6 +98,44 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     _fetchMembers();
     _fetchNotifications();
     _checkActiveRoundForfeitStatus();
+    _loadLiveHomeModules();
+  }
+
+  Future<void> _loadLiveHomeModules() async {
+    try {
+      final results = await Future.wait([
+        _spotlightAdsService.getActiveAds(),
+        CoachingService.instance.listMyBookings(),
+        PlayGolfService.instance.listFriendsPlayingNow(),
+      ]);
+      if (!mounted) return;
+      final ads = results[0] as List<SpotlightAdItem>;
+      final bookings = results[1] as List<Map<String, dynamic>>;
+      final friendsLive = results[2] as List<Map<String, dynamic>>;
+      setState(() {
+        _spotlightAds = ads;
+        _proBookings = bookings.map((b) {
+          final pro = b['pro'] is Map ? b['pro'] as Map : const {};
+          final svc = b['service'] is Map ? b['service'] as Map : const {};
+          final club = b['club'] is Map ? b['club'] as Map : const {};
+          return {
+            'id': b['id']?.toString() ?? '',
+            'proName': '${pro['firstName'] ?? ''} ${pro['lastName'] ?? ''}'.trim(),
+            'proRole': 'Verified Teaching Pro',
+            'proClub': club['name']?.toString() ?? '',
+            'serviceName': svc['title']?.toString() ?? 'Coaching Session',
+            'date': b['scheduledStart']?.toString() ?? '',
+            'time': '',
+            'location': club['name']?.toString() ?? '',
+            'status': (b['status'] ?? 'CONFIRMED').toString(),
+            'price': '${b['currency'] ?? 'NGN'} ${b['grossAmount'] ?? 0}',
+          };
+        }).toList();
+        if (friendsLive.isNotEmpty) {
+          _friendsOnCourse = friendsLive;
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -3724,9 +3746,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                             flex: 1,
                             child: GestureDetector(
                               onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('PGA Certified Pro booking directory is active.'),
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const ProCoachingScreen(),
                                   ),
                                 );
                               },
@@ -3935,9 +3957,31 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                   ),
 
+                  // --- 2.4 HOME SPOTLIGHT ADS CAROUSEL ---
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+                    child: SpotlightAdsCarousel(
+                      ads: _spotlightAds,
+                      onOpenLeaderboard: () {
+                        Navigator.of(context).pushNamed('/tournaments');
+                      },
+                      onTapAd: (ad) {
+                        _spotlightAdsService.recordClick(ad.id);
+                        if (ad.tournamentId != null && ad.tournamentId!.isNotEmpty) {
+                          Navigator.of(context).pushNamed(
+                            '/tournaments/details',
+                            arguments: ad.tournamentId,
+                          );
+                        } else {
+                          Navigator.of(context).pushNamed('/tournaments');
+                        }
+                      },
+                    ),
+                  ),
+
                   // --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) ---
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -3952,6 +3996,25 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F3D2E),
                                 letterSpacing: -0.2,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => MyRoundsScreen(
+                                      currentUserId: _user?['id']?.toString(),
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Text(
+                                'My Rounds →',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F2046),
+                                ),
                               ),
                             ),
                           ],
@@ -6256,11 +6319,11 @@ extension on _CompetitorHomeScreenState {
           child: GestureDetector(
             onTap: () {
               setState(() => _activeNavTab = 'play-golf');
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Ready to tee off. Starting Live Golf Round...'),
-                  backgroundColor: Color(0xFF1F6B4F),
-                  duration: Duration(seconds: 2),
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlayGolfScreen(
+                    currentUserId: _user?['id']?.toString(),
+                  ),
                 ),
               );
             },

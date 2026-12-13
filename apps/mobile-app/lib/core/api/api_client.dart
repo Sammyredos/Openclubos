@@ -1,10 +1,15 @@
 import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter/material.dart';
+import '../storage/secure_token_storage.dart';
+
+/// Shared navigator key so 401 session expirations can cleanly route back to /login
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 class ApiClient {
   final Dio _dio;
+  static bool _handlingUnauthorized = false;
 
   static String resolveBaseUrl() {
     const envUrl = String.fromEnvironment('API_URL', defaultValue: '');
@@ -19,17 +24,33 @@ class ApiClient {
   static String resolveAppUrl() {
     return kIsWeb
         ? Uri.base.origin
-        : const String.fromEnvironment('APP_URL', defaultValue: '')
-            .isNotEmpty
+        : const String.fromEnvironment('APP_URL', defaultValue: '').isNotEmpty
             ? const String.fromEnvironment('APP_URL')
-            : resolveBaseUrl().replaceAll('/api', '');
+            : resolveBaseUrl().replaceAll(RegExp(r'/api/?$'), '');
+  }
+
+  /// Resolves relative backend media paths (e.g. `/api/courses/:id/logo?v=...`)
+  /// into full absolute URLs suitable for Flutter `Image.network`.
+  static String? resolveMediaUrl(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    final origin = resolveBaseUrl().replaceAll(RegExp(r'/api/?$'), '');
+    if (trimmed.startsWith('/')) {
+      return '$origin$trimmed';
+    }
+    return '$origin/$trimmed';
   }
 
   ApiClient()
       : _dio = Dio(BaseOptions(
           baseUrl: resolveBaseUrl(),
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 10),
+          connectTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 15),
           headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
@@ -39,9 +60,8 @@ class ApiClient {
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
         try {
-          final box = await Hive.openBox('auth');
-          final token = box.get('accessToken') ?? box.get('token');
-          if (token != null) {
+          final token = await SecureTokenStorage.readToken();
+          if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
         } catch (e) {
@@ -50,8 +70,26 @@ class ApiClient {
         return handler.next(options);
       },
       onError: (DioException e, handler) async {
-        if (e.response?.statusCode == 401) {
-          // Handle token refresh or logout here
+        final status = e.response?.statusCode;
+        final path = e.requestOptions.path;
+        final isAuthEndpoint = path.contains('/auth/login') ||
+            path.contains('/auth/register') ||
+            path.contains('/auth/verify-email') ||
+            path.contains('/auth/forgot-password') ||
+            path.contains('/auth/reset-password');
+        if (status == 401 && !isAuthEndpoint && !_handlingUnauthorized) {
+          _handlingUnauthorized = true;
+          try {
+            await SecureTokenStorage.clearAll();
+            final nav = appNavigatorKey.currentState;
+            if (nav != null) {
+              nav.pushNamedAndRemoveUntil('/login', (route) => false);
+            }
+          } finally {
+            Future.delayed(const Duration(seconds: 2), () {
+              _handlingUnauthorized = false;
+            });
+          }
         }
         return handler.next(e);
       },

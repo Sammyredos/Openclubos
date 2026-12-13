@@ -1,6 +1,8 @@
-fiximport 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../core/api/api_client.dart';
+import '../core/storage/secure_token_storage.dart';
 
 final authServiceProvider = Provider((ref) => AuthService());
 
@@ -21,7 +23,7 @@ class AccountLockedException implements Exception {
 
 class AuthService {
   final Dio _dio = Dio(BaseOptions(
-    baseUrl: 'http://localhost:3001/api', // Use actual IP or tunnel for physical devices
+    baseUrl: ApiClient.resolveBaseUrl(),
     headers: {
       'Content-Type': 'application/json',
       'x-client-platform': 'mobile',
@@ -99,11 +101,13 @@ class AuthService {
           );
         }
 
-        final token = data['accessToken'];
+        final token = data['accessToken']?.toString();
+        if (token != null && token.isNotEmpty) {
+          await SecureTokenStorage.writeToken(token);
+        }
 
-        // Store in Hive
+        // Store user profile metadata in Hive
         final box = await Hive.openBox('auth');
-        await box.put('token', token);
         await box.put('user', user);
 
         return data;
@@ -133,13 +137,12 @@ class AuthService {
   }
 
   Future<void> logout() async {
-    final box = await Hive.openBox('auth');
-    await box.clear();
+    await SecureTokenStorage.clearAll();
   }
 
   Future<bool> isAuthenticated() async {
-    final box = await Hive.openBox('auth');
-    return box.containsKey('token');
+    final token = await SecureTokenStorage.readToken();
+    return token != null && token.isNotEmpty;
   }
 
   Future<Map<String, dynamic>?> getUser() async {
@@ -163,10 +166,12 @@ class AuthService {
       if (data is Map<String, dynamic>) {
         final user = data['user'];
         final tokenStr = data['accessToken'] ?? data['token'];
-        if (user != null || tokenStr != null) {
+        if (tokenStr != null && tokenStr.toString().isNotEmpty) {
+          await SecureTokenStorage.writeToken(tokenStr.toString());
+        }
+        if (user != null) {
           final box = await Hive.openBox('auth');
-          if (tokenStr != null) await box.put('token', tokenStr);
-          if (user != null) await box.put('user', user);
+          await box.put('user', user);
         }
         return data;
       }
