@@ -60,6 +60,19 @@ const CLUB_DOMAINS = [
   { match: /bonny island golf/i, domains: ['nigerialng.com', 'www.nigerialng.com'], fallbackPages: ['https://www.golfpass.com/travel-advisor/courses/25610-bonny-island-golf-club', 'https://www.allsquaregolf.com/golf-courses/nigeria/bonny-island-golf-club'] },
   { match: /phakalane/i, domains: ['phakalanehotel.com', 'www.phakalanehotel.com', 'phakalane.com', 'www.phakalane.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/phakalane'] },
   { match: /polana golf/i, domains: ['fmg.org.mz', 'www.fmg.org.mz'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/polana', 'https://www.allsquaregolf.com/golf-courses/mozambique/polana-golf-club', 'https://www.golfpass.com/travel-advisor/courses/25563-polana-golf-club'] },
+  // West Africa additions
+  { match: /royal golf club kumasi|kumasi/i, domains: ['royalgolfclubkumasi.com', 'www.royalgolfclubkumasi.com', 'royalgolfkumasi.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/royal-golf-club-kumasi', 'https://www.allsquaregolf.com/golf-courses/ghana/royal-golf-club-kumasi', 'https://www.hole19golf.com/courses/royal-golf-club-kumasi'] },
+  { match: /nsuta golf/i, domains: ['nsutagolfclub.com', 'www.nsutagolfclub.com'], fallbackPages: ['https://www.hole19golf.com/courses/nsuta-golf-club', 'https://www.allsquaregolf.com/golf-courses/ghana/nsuta-golf-club', 'https://www.golfpass.com/travel-advisor/courses/25517-nsuta-golf-club'] },
+  { match: /celebrity golf/i, domains: ['celebritygolfclub.com', 'www.celebritygolfclub.com', 'celebritygolfclubgh.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/celebrity', 'https://www.hole19golf.com/courses/celebrity-golf-club'] },
+  { match: /tema country/i, domains: ['temacountrygolfclub.com', 'www.temacountrygolfclub.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/tema-country', 'https://www.hole19golf.com/courses/tema-country-golf-club'] },
+  { match: /bok nam kim/i, domains: ['boknamkimgolfclub.com', 'www.boknamkimgolfclub.com'], fallbackPages: ['https://www.hole19golf.com/courses/bok-nam-kim-golf-club'] },
+  { match: /saly/i, domains: ['golfdesaly.com', 'www.golfdesaly.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/saly', 'https://www.allsquaregolf.com/golf-courses/senegal/golf-de-saly'] },
+  { match: /almadies|king fahd|dakar technopole/i, domains: ['kingfahdpalacehotels.com', 'www.kingfahdpalacehotels.com', 'golfdesalmadies.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/les-almadies'] },
+  { match: /ivoire golf/i, domains: ['ivoiregolfclub.ci', 'www.ivoiregolfclub.ci', 'ivoiregolfclub.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/ivoire', 'https://www.allsquaregolf.com/golf-courses/ivory-coast/ivoire-golf-club'] },
+  { match: /president golf|yamoussoukro/i, domains: ['presidentgolfclub.ci', 'www.presidentgolfclub.ci'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/president'] },
+  { match: /fajara/i, domains: ['fajaraclub.gm', 'www.fajaraclub.gm', 'fajaraclub.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/fajara'] },
+  { match: /lome/i, domains: ['golfclubdelome.tg', 'www.golfclubdelome.tg'], fallbackPages: ['https://www.allsquaregolf.com/golf-courses/togo/golf-club-de-lome'] },
+  { match: /yaounde/i, domains: ['yaoundegolfclub.cm', 'www.yaoundegolfclub.cm'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/yaounde'] },
 ];
 
 const UA =

@@ -34,8 +34,13 @@ function saveCheckpoint(lastStoppedQuery = null) {
 
 const IS_DRY_RUN = process.argv.includes('--dry-run');
 
+// West African ISO-2 codes (ECOWAS + Mauritania + Cameroon border clubs)
+const WEST_AFRICA_COUNTRIES = new Set([
+  'NG', 'GH', 'SN', 'CI', 'BJ', 'TG', 'GM', 'SL', 'LR', 'ML', 'BF', 'NE', 'CV', 'GN', 'GW', 'MR', 'CM',
+]);
+
 // High-yield African golf clubs & destinations:
-// STRICTLY NIGERIA FIRST, then the rest of Africa as a whole.
+// STRICTLY NIGERIA FIRST, then WEST AFRICA, then the rest of Africa as a whole.
 // Targets marked `broad: true` are city/country discovery queries; specific club targets are skipped with 0 API calls if already in DB.
 const SEARCH_TARGETS = [
   // --- 1. NIGERIA PRIORITY TARGETS (ALWAYS RUN FIRST) ---
@@ -65,6 +70,7 @@ const SEARCH_TARGETS = [
   { query: 'lamingo', country: 'NG' },
   { query: 'ilorin', country: 'NG' },
   { query: 'sagamu', country: 'NG' },
+  { query: 'shagamu', country: 'NG' },
   { query: 'warri', country: 'NG' },
   { query: 'sapele', country: 'NG' },
   { query: 'asaba', country: 'NG' },
@@ -80,7 +86,85 @@ const SEARCH_TARGETS = [
   { query: 'ekiti', country: 'NG' },
   { query: 'eleme', country: 'NG' },
   { query: 'escravos', country: 'NG' },
-  // --- 2. REST OF AFRICA AS A WHOLE ---
+  { query: 'port harcourt club', country: 'NG' },
+  { query: 'otukpo', country: 'NG' },
+  { query: 'makurdi', country: 'NG' },
+  { query: 'bauchi', country: 'NG' },
+  { query: 'aba golf', country: 'NG' },
+  { query: 'osogbo', country: 'NG' },
+  { query: 'shell golf', country: 'NG' },
+  { query: 'goodluck jonathan golf', country: 'NG' },
+  // --- 2. WEST AFRICA PRIORITY TARGETS ---
+  // Ghana (GH)
+  { query: 'ghana', country: 'GH', broad: true },
+  { query: 'accra', country: 'GH', broad: true },
+  { query: 'kumasi', country: 'GH', broad: true },
+  { query: 'takoradi', country: 'GH', broad: true },
+  { query: 'achimota', country: 'GH' },
+  { query: 'celebrity golf', country: 'GH' },
+  { query: 'tema country', country: 'GH' },
+  { query: 'kumasi royal', country: 'GH' },
+  { query: 'royal golf club kumasi', country: 'GH' },
+  { query: 'bok nam kim', country: 'GH' },
+  { query: 'tafo golf', country: 'GH' },
+  { query: 'obuasi', country: 'GH' },
+  { query: 'tarkwa', country: 'GH' },
+  { query: 'nsuta golf', country: 'GH' },
+  { query: 'damang golf', country: 'GH' },
+  { query: 'sakumono', country: 'GH' },
+  { query: 'center of the world golf', country: 'GH' },
+  // Senegal (SN)
+  { query: 'senegal', country: 'SN', broad: true },
+  { query: 'dakar', country: 'SN', broad: true },
+  { query: 'saly golf', country: 'SN' },
+  { query: 'golf de saly', country: 'SN' },
+  { query: 'dakar technopole', country: 'SN' },
+  { query: 'golf des almadies', country: 'SN' },
+  { query: 'almadies', country: 'SN' },
+  { query: 'king fahd palace', country: 'SN' },
+  { query: 'cap skirring', country: 'SN' },
+  // Côte d'Ivoire / Ivory Coast (CI)
+  { query: 'ivory coast', country: 'CI', broad: true },
+  { query: 'cote d\'ivoire', country: 'CI', broad: true },
+  { query: 'abidjan', country: 'CI', broad: true },
+  { query: 'yamoussoukro', country: 'CI', broad: true },
+  { query: 'ivoire golf', country: 'CI' },
+  { query: 'president golf club', country: 'CI' },
+  { query: 'golf de bingerville', country: 'CI' },
+  // Gambia (GM)
+  { query: 'gambia', country: 'GM', broad: true },
+  { query: 'fajara', country: 'GM' },
+  { query: 'banjul', country: 'GM' },
+  // Togo (TG) & Benin (BJ)
+  { query: 'togo', country: 'TG', broad: true },
+  { query: 'lome', country: 'TG', broad: true },
+  { query: 'golf club de lome', country: 'TG' },
+  { query: 'benin golf', country: 'BJ', broad: true },
+  { query: 'cotonou', country: 'BJ', broad: true },
+  // Sierra Leone (SL), Liberia (LR), Guinea (GN)
+  { query: 'sierra leone', country: 'SL', broad: true },
+  { query: 'freetown golf', country: 'SL' },
+  { query: 'liberia', country: 'LR', broad: true },
+  { query: 'monrovia', country: 'LR' },
+  { query: 'firestone golf', country: 'LR' },
+  { query: 'conakry', country: 'GN', broad: true },
+  // Mali (ML), Burkina Faso (BF), Niger (NE), Mauritania (MR)
+  { query: 'mali golf', country: 'ML', broad: true },
+  { query: 'bamako', country: 'ML' },
+  { query: 'burkina faso', country: 'BF', broad: true },
+  { query: 'ouagadougou', country: 'BF' },
+  { query: 'niamey', country: 'NE' },
+  { query: 'nouakchott', country: 'MR' },
+  // Cabo Verde / Cape Verde (CV)
+  { query: 'cape verde', country: 'CV', broad: true },
+  { query: 'cabo verde', country: 'CV', broad: true },
+  { query: 'viveiro golf', country: 'CV' },
+  // Cameroon (CM)
+  { query: 'cameroon', country: 'CM', broad: true },
+  { query: 'yaounde golf', country: 'CM' },
+  { query: 'douala', country: 'CM' },
+  { query: 'tiko golf', country: 'CM' },
+  // --- 3. REST OF AFRICA AS A WHOLE ---
   { query: 'fancourt', country: 'ZA' },
   { query: 'leopard creek', country: 'ZA' },
   { query: 'pearl valley', country: 'ZA' },
@@ -92,7 +176,6 @@ const SEARCH_TARGETS = [
   { query: 'karen country', country: 'KE' },
   { query: 'muthaiga', country: 'KE' },
   { query: 'vipingo', country: 'KE' },
-  { query: 'achimota', country: 'GH' },
   { query: 'marrakech', country: 'MA', broad: true },
   { query: 'mazagan', country: 'MA' },
   { query: 'heritage bel ombre', country: 'MU' },
@@ -150,17 +233,11 @@ const SEARCH_TARGETS = [
   { query: 'madinaty', country: 'EG' },
   { query: 'somabay', country: 'EG' },
   { query: 'el gouna', country: 'EG' },
-  { query: 'celebrity golf', country: 'GH' },
-  { query: 'tema country', country: 'GH' },
-  { query: 'kumasi royal', country: 'GH' },
   { query: 'chapman golf', country: 'ZW' },
   { query: 'borrowdale brooke', country: 'ZW' },
   { query: 'elephant hills', country: 'ZW' },
   { query: 'gaborone golf', country: 'BW' },
   { query: 'phakalane', country: 'BW' },
-  { query: 'dakar technopole', country: 'SN' },
-  { query: 'ivoire golf', country: 'CI' },
-  { query: 'yaounde golf', country: 'CM' },
   { query: 'polana golf', country: 'MZ' },
 ];
 
@@ -309,14 +386,33 @@ function assignTeeDivisions(tees) {
   return tees;
 }
 
+let lastApiCallAt = 0;
 async function apiFetch(endpoint) {
-  const res = await fetch(`https://api.golfcourseapi.com${endpoint}`, {
-    headers: { Authorization: `Key ${API_KEY}` },
-    signal: AbortSignal.timeout(25000),
-  });
-  if (res.status === 429) return { rateLimited: true, status: 429 };
-  if (!res.ok) return { error: `HTTP ${res.status}`, status: res.status };
-  return { data: await res.json(), status: res.status };
+  const MIN_GAP_MS = 1200;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const elapsed = Date.now() - lastApiCallAt;
+    if (lastApiCallAt > 0 && elapsed < MIN_GAP_MS) {
+      await new Promise((r) => setTimeout(r, MIN_GAP_MS - elapsed));
+    }
+    lastApiCallAt = Date.now();
+    const res = await fetch(`https://api.golfcourseapi.com${endpoint}`, {
+      headers: { Authorization: `Key ${API_KEY}` },
+      signal: AbortSignal.timeout(25000),
+    });
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get('retry-after')) || 0;
+      const waitMs = retryAfter > 0 && retryAfter <= 30 ? retryAfter * 1000 : (attempt + 1) * 6000;
+      if (attempt < 2) {
+        console.log(`  [429 backoff] Waiting ${Math.round(waitMs / 1000)}s before retry ${attempt + 1}/2...`);
+        await new Promise((r) => setTimeout(r, waitMs));
+        continue;
+      }
+      return { rateLimited: true, status: 429 };
+    }
+    if (!res.ok) return { error: `HTTP ${res.status}`, status: res.status };
+    return { data: await res.json(), status: res.status };
+  }
+  return { rateLimited: true, status: 429 };
 }
 
 function normalizeClubKey(name) {
@@ -357,10 +453,11 @@ function isTargetAlreadyInDb(target) {
   return false;
 }
 
-// Always order Nigeria targets first, then the rest of Africa as a whole
+// Always order Nigeria targets first, then West Africa, then the rest of Africa as a whole
 const orderedTargets = [
   ...SEARCH_TARGETS.filter((t) => t.country === 'NG'),
-  ...SEARCH_TARGETS.filter((t) => t.country !== 'NG'),
+  ...SEARCH_TARGETS.filter((t) => t.country !== 'NG' && WEST_AFRICA_COUNTRIES.has(t.country)),
+  ...SEARCH_TARGETS.filter((t) => !WEST_AFRICA_COUNTRIES.has(t.country)),
 ];
 
 const skippedAlreadyInDb = [];
@@ -376,10 +473,11 @@ for (const target of orderedTargets) {
 }
 
 const remainingNgCount = remainingTargets.filter((t) => t.country === 'NG').length;
-const remainingAfricaCount = remainingTargets.length - remainingNgCount;
+const remainingWaCount = remainingTargets.filter((t) => t.country !== 'NG' && WEST_AFRICA_COUNTRIES.has(t.country)).length;
+const remainingAfricaCount = remainingTargets.length - remainingNgCount - remainingWaCount;
 console.log(`Already have ${existingEnriched.length} verified courses in DB (${existingClubKeys.size} unique club keys).`);
 console.log(`DB-first pre-check skipped ${skippedAlreadyInDb.length} targets already in DB (0 API calls used).`);
-console.log(`Queued for API: ${remainingTargets.length} missing targets (${remainingNgCount} Nigeria first, ${remainingAfricaCount} rest of Africa). Resuming from: "${remainingTargets[0]?.query ?? 'DONE'}"`);
+console.log(`Queued for API: ${remainingTargets.length} missing targets (${remainingNgCount} Nigeria, ${remainingWaCount} West Africa, ${remainingAfricaCount} rest of Africa). Resuming from: "${remainingTargets[0]?.query ?? 'DONE'}"`);
 
 if (IS_DRY_RUN) {
   console.log('\n[DRY RUN] No API calls made. Next queued targets:');
@@ -414,7 +512,7 @@ for (const target of remainingTargets) {
     if (teesCount === 0) return false;
     const candCountry = (c.location?.country || '').toLowerCase();
     // Skip explicit non-African matches
-    if (['united states', 'united kingdom', 'canada', 'australia', 'spain', 'france', 'germany', 'italy', 'portugal', 'ireland', 'scotland', 'japan', 'mexico', 'brazil'].includes(candCountry)) {
+    if (['united states', 'united kingdom', 'canada', 'australia', 'spain', 'france', 'germany', 'italy', 'portugal', 'ireland', 'scotland', 'japan', 'mexico', 'brazil', 'netherlands', 'belgium', 'switzerland', 'austria', 'sweden', 'denmark', 'norway', 'china', 'india', 'thailand', 'new zealand', 'argentina', 'colombia', 'chile', 'south korea'].includes(candCountry)) {
       return false;
     }
     // For Nigeria targets, ensure candidate is actually in Nigeria (or within NG coordinates if country is blank/unknown)
@@ -425,6 +523,14 @@ for (const target of remainingTargets) {
       const inNgBox = lat !== null && lon !== null && lat >= 4.0 && lat <= 14.2 && lon >= 2.5 && lon <= 15.0;
       if (candCountry && candCountry !== 'unknown' && !isNgCountry) return false;
       if ((!candCountry || candCountry === 'unknown') && lat !== null && lon !== null && !inNgBox) return false;
+    } else if (WEST_AFRICA_COUNTRIES.has(target.country)) {
+      // Ensure West Africa targets only accept candidates from West Africa (prevents false hits in US/Europe/Asia)
+      const resolvedCandIso = candCountry && candCountry !== 'unknown' ? resolveIso2(candCountry, '') : '';
+      const lat = typeof c.location?.latitude === 'number' ? c.location.latitude : null;
+      const lon = typeof c.location?.longitude === 'number' ? c.location.longitude : null;
+      const inWaBox = lat !== null && lon !== null && lat >= 1.5 && lat <= 27.5 && lon >= -26.0 && lon <= 16.5;
+      if (resolvedCandIso && !WEST_AFRICA_COUNTRIES.has(resolvedCandIso)) return false;
+      if (!resolvedCandIso && lat !== null && lon !== null && !inWaBox) return false;
     }
     const name = (c.club_name || c.course_name || '').trim();
     if (!name || existingNamesLower.has(name.toLowerCase())) return false;
@@ -433,9 +539,9 @@ for (const target of remainingTargets) {
     return true;
   });
 
-  // For Nigeria targets take all matching Nigerian courses; for other targets take up to 2 best matches
+  // For West Africa (including Nigeria) take all matching courses; for other targets take up to 2 best matches
   let queryHitLimit = false;
-  const batch = target.country === 'NG' ? candidates : candidates.slice(0, 2);
+  const batch = WEST_AFRICA_COUNTRIES.has(target.country) ? candidates : candidates.slice(0, 2);
   for (const cand of batch) {
     fetchedApiIds.add(cand.id);
     const detailRes = await apiFetch(`/v1/courses/${cand.id}`);
@@ -478,6 +584,17 @@ for (const target of remainingTargets) {
       const inNgBox = detailLat !== null && detailLon !== null && detailLat >= 4.0 && detailLat <= 14.2 && detailLon >= 2.5 && detailLon <= 15.0;
       if (!isNg && !inNgBox) {
         console.log(`  [SKIP non-NG] ${courseName} (${detail.location?.country || 'unknown'}, ${detailLat}, ${detailLon})`);
+        continue;
+      }
+    } else if (WEST_AFRICA_COUNTRIES.has(target.country)) {
+      const resolvedDetailIso = detailCountry && detailCountry !== 'unknown' ? resolveIso2(detailCountry, '') : '';
+      const inWaBox = detailLat !== null && detailLon !== null && detailLat >= 1.5 && detailLat <= 27.5 && detailLon >= -26.0 && detailLon <= 16.5;
+      if (resolvedDetailIso && !WEST_AFRICA_COUNTRIES.has(resolvedDetailIso)) {
+        console.log(`  [SKIP non-WestAfrica] ${courseName} (${detail.location?.country || 'unknown'}, ${detailLat}, ${detailLon})`);
+        continue;
+      }
+      if (!resolvedDetailIso && !inWaBox) {
+        console.log(`  [SKIP non-WestAfrica] ${courseName} (${detail.location?.country || 'unknown'}, ${detailLat}, ${detailLon})`);
         continue;
       }
     }
