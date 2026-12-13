@@ -57,9 +57,18 @@ async function bootstrap() {
     );
   }
 
-  // CORS — strict allowlist (supports comma-separated FRONTEND_URL origins) in production, permissive local origins in development
+  // Always allow native Capacitor mobile app WebView origins alongside configured web origins
+  const capacitorOrigins = [
+    'https://localhost',
+    'capacitor://localhost',
+    'http://localhost',
+  ];
+
+  // CORS — strict allowlist (supports comma-separated FRONTEND_URL origins + native Capacitor) in production, permissive local origins in development
   const allowedOrigins =
-    process.env.NODE_ENV === 'production' ? configuredOrigins : true;
+    process.env.NODE_ENV === 'production'
+      ? Array.from(new Set([...configuredOrigins, ...capacitorOrigins]))
+      : true;
 
   app.enableCors({
     origin: allowedOrigins,

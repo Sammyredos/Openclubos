@@ -39,14 +39,33 @@ export function isJwtUnexpired(token: string | null): boolean {
   }
 }
 
+const CAP_TOKEN_KEY = "openclub_cap_jwt";
+
+function isCapacitorNativeRuntime(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    process.env.NEXT_PUBLIC_CAPACITOR_APP === "true" ||
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.()
+    )
+  );
+}
+
 export function setInMemoryMobileToken(token: string | null): void {
   inMemoryAccessToken = token && isJwtUnexpired(token) ? token : null;
   if (typeof window !== "undefined") {
     try {
       if (inMemoryAccessToken) {
         sessionStorage.setItem(SESSION_HINT_KEY, "1");
+        if (isCapacitorNativeRuntime()) {
+          localStorage.setItem(CAP_TOKEN_KEY, inMemoryAccessToken);
+        }
       } else {
         sessionStorage.removeItem(SESSION_HINT_KEY);
+        if (isCapacitorNativeRuntime()) {
+          localStorage.removeItem(CAP_TOKEN_KEY);
+        }
       }
     } catch {
       // Ignore storage errors in restricted contexts
@@ -55,9 +74,28 @@ export function setInMemoryMobileToken(token: string | null): void {
 }
 
 export function getInMemoryMobileToken(): string | null {
+  if (!inMemoryAccessToken && isCapacitorNativeRuntime()) {
+    try {
+      const saved = localStorage.getItem(CAP_TOKEN_KEY);
+      if (saved && isJwtUnexpired(saved)) {
+        inMemoryAccessToken = saved;
+      } else if (saved) {
+        localStorage.removeItem(CAP_TOKEN_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
   if (!inMemoryAccessToken) return null;
   if (!isJwtUnexpired(inMemoryAccessToken)) {
     inMemoryAccessToken = null;
+    if (isCapacitorNativeRuntime()) {
+      try {
+        localStorage.removeItem(CAP_TOKEN_KEY);
+      } catch {
+        // Ignore
+      }
+    }
     return null;
   }
   return inMemoryAccessToken;

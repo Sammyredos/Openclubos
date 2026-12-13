@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, isProOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import {
   Smartphone,
   CheckCircle2,
@@ -113,11 +113,6 @@ import {
 import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
 import { forfeitTournamentRound } from "@/lib/api/scores";
 import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
-import {
-  playGolfApi,
-  getCachedPlayGolfSessions,
-  type FriendPlayingNowItem,
-} from "@/lib/api/play-golf";
 import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
 import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
 import { Country, State, City } from "country-state-city";
@@ -142,7 +137,7 @@ import type {
   GroupPlayer,
   DummyKeyboardConfig,
 } from "./_lib/types";
-import { DEVICE_MODELS, CHASSIS_COLORS } from "./_lib/constants";
+import { ALL_COMPREHENSIVE_GOLF_CLUBS, DEVICE_MODELS, CHASSIS_COLORS } from "./_lib/constants";
 import {
   getTwoInitials,
   addMinutesToTimeString,
@@ -222,22 +217,52 @@ const SystemStateScreen = dynamic(() =>
 const HandicapTrackerScreen = dynamic(() =>
   import("./_components/screens/HandicapTrackerScreen").then((m) => m.HandicapTrackerScreen),
 );
-import {
-  getInMemoryMobileToken,
-  setInMemoryMobileToken,
-  hasMobileSessionHint,
-  markMobileSessionHint,
-  purgeSensitiveMobileLocalStorage,
-} from "./_lib/auth-memory";
 
 export type { DummyKeyboardConfig } from "./_lib/types";
+
+function isJwtUnexpired(token: string | null): boolean {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(base64));
+    if (typeof json?.exp === "number") {
+      return json.exp * 1000 > Date.now() + 5_000;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function purgeExpiredMobileTokens(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const keys = ["openclub_access_token", "openclub_mobile_token"] as const;
+    let validToken: string | null = null;
+    for (const k of keys) {
+      const val = localStorage.getItem(k);
+      if (val) {
+        if (isJwtUnexpired(val)) {
+          if (!validToken) validToken = val;
+        } else {
+          localStorage.removeItem(k);
+        }
+      }
+    }
+    return validToken;
+  } catch {
+    return null;
+  }
+}
 
 export default function MobilePreviewPage() {
   const searchParams = useSearchParams();
   const urlScreen = searchParams?.get("screen") as ScreenId | null;
 
   const validScreens: ScreenId[] = useMemo(() => [
-    "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
+    "splash", "landing", "scoring", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker",
     "login", "verify", "register", "forgot-password", "check-inbox",
     "reset-password", "player-scorecard", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
@@ -245,8 +270,8 @@ export default function MobilePreviewPage() {
   ], []);
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>(() => {
-    // Immediately clear any legacy sensitive tokens/PII from localStorage
-    purgeSensitiveMobileLocalStorage();
+    // Purge expired JWTs synchronously before any mount effects fire private polls
+    const validToken = purgeExpiredMobileTokens();
     if (urlScreen && validScreens.includes(urlScreen)) {
       return urlScreen;
     }
@@ -257,21 +282,15 @@ export default function MobilePreviewPage() {
         if (s && validScreens.includes(s)) {
           return s;
         }
-        if (hasMobileSessionHint()) return "hub";
+        const saved = localStorage.getItem("openclub_authenticated_player");
+        if (validToken || saved) return "hub";
         return "splash";
       } catch { }
     }
     return "hub";
   });
   const lastSyncedScreenRef = useRef<ScreenId | null>(activeScreen);
-  const screenHistoryRef = useRef<ScreenId[]>([]);
   const [leaderboardReturnScreen, setLeaderboardReturnScreen] = useState<ScreenId>("hub");
-  const [handicapReturnScreen, setHandicapReturnScreen] = useState<ScreenId>("hub");
-  const [pendingPlayGolfTarget, setPendingPlayGolfTarget] = useState<{
-    kind: "mini" | "casual";
-    id: string;
-    preferLobby?: boolean;
-  } | null>(null);
   const [landingSlide, setLandingSlide] = useState(0);
   const [landingTouchStartX, setLandingTouchStartX] = useState<number | null>(null);
   const [showInspector, setShowInspector] = useState(false);
@@ -291,7 +310,16 @@ export default function MobilePreviewPage() {
   const [keyboardShift, setKeyboardShift] = useState(false);
   const [keyboardSymbols, setKeyboardSymbols] = useState(false);
 
+  const isNativeMobileApp =
+    process.env.NEXT_PUBLIC_CAPACITOR_APP === "true" ||
+    (typeof window !== "undefined" &&
+      Boolean(
+        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+          .Capacitor?.isNativePlatform?.()
+      ));
+
   const openVirtualKeyboard = (config: Omit<DummyKeyboardConfig, "isOpen">) => {
+    if (isNativeMobileApp) return;
     setVirtualKeyboard({
       ...config,
       isOpen: true,
@@ -394,25 +422,7 @@ export default function MobilePreviewPage() {
   const [activeHeroTournamentIndex, setActiveHeroTournamentIndex] = useState(0);
   const [tournamentsDisplayLimit, setTournamentsDisplayLimit] = useState(5);
 
-  const parseHandicapDisplay = (
-    hcpLimit?: string | number | null,
-    minHcp?: number | null,
-    maxHcp?: number | null,
-    proMeta?: { divisions?: string[] | string | null; strictProOnly?: boolean },
-  ) => {
-    if (proMeta?.divisions && isProOnlyTournament(proMeta.divisions)) {
-      if (proMeta.strictProOnly) {
-        return {
-          value: "Pros Only",
-          unit: "SCRATCH",
-        };
-      }
-      return {
-        value: "Pro & Cat 1",
-        unit: "â‰¤ 5.0",
-      };
-    }
-
+  const parseHandicapDisplay = (hcpLimit?: string | number | null, minHcp?: number | null, maxHcp?: number | null) => {
     const minNum = minHcp != null && !isNaN(Number(minHcp)) ? Number(minHcp) : null;
     const maxNum = maxHcp != null && !isNaN(Number(maxHcp)) ? Number(maxHcp) : null;
 
@@ -445,7 +455,7 @@ export default function MobilePreviewPage() {
       };
     }
 
-    if (hcpStr.includes("-") || hcpStr.includes("â€“")) {
+    if (hcpStr.includes("-") || hcpStr.includes("–")) {
       return {
         value: hcpStr.replace(/hcp/gi, "").trim(),
         unit: "HCP",
@@ -576,10 +586,6 @@ export default function MobilePreviewPage() {
         setActiveScreen(urlScreen);
         if (urlScreen === "tournaments") {
           setActiveBottomNavTab("tournaments");
-        } else if (urlScreen === "pro-coaching") {
-          setActiveBottomNavTab("booking");
-        } else if (urlScreen === "play-golf") {
-          setActiveBottomNavTab("play-golf");
         } else if (urlScreen === "hub") {
           setActiveBottomNavTab("home");
         }
@@ -608,10 +614,6 @@ export default function MobilePreviewPage() {
           setActiveScreen(s);
           if (s === "tournaments") {
             setActiveBottomNavTab("tournaments");
-          } else if (s === "pro-coaching") {
-            setActiveBottomNavTab("booking");
-          } else if (s === "play-golf") {
-            setActiveBottomNavTab("play-golf");
           } else if (s === "hub") {
             setActiveBottomNavTab("home");
           }
@@ -627,44 +629,19 @@ export default function MobilePreviewPage() {
     scrollToTopAll();
   }, [activeScreen]);
 
-  const switchScreen = (screen: ScreenId, options?: { skipHistory?: boolean }) => {
+  const switchScreen = (screen: ScreenId) => {
     if (screen === "landing") {
-      const hasToken = typeof window !== "undefined" && (getInMemoryMobileToken());
+      const hasToken = typeof window !== "undefined" && (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"));
       const isAuth = (authenticatedPlayer && (authenticatedPlayer.id || authenticatedPlayer.email)) || hasToken;
       screen = isAuth ? "hub" : "login";
     }
-    const prevScreen = activeScreen;
-    if (
-      !options?.skipHistory &&
-      prevScreen &&
-      prevScreen !== screen &&
-      prevScreen !== "splash" &&
-      prevScreen !== "landing"
-    ) {
-      const stack = screenHistoryRef.current;
-      if (stack[stack.length - 1] !== prevScreen) {
-        stack.push(prevScreen);
-        if (stack.length > 30) {
-          stack.shift();
-        }
-      }
-    }
-    if (screen === "leaderboard" && prevScreen && prevScreen !== "leaderboard") {
-      setLeaderboardReturnScreen(prevScreen);
-    }
-    if (screen === "handicap-tracker" && prevScreen && prevScreen !== "handicap-tracker") {
-      setHandicapReturnScreen(prevScreen);
+    if (screen === "leaderboard" && activeScreen && activeScreen !== "leaderboard") {
+      setLeaderboardReturnScreen(activeScreen);
     }
     lastSyncedScreenRef.current = screen;
     setActiveScreen(screen);
     if (screen === "tournaments") {
       setActiveBottomNavTab("tournaments");
-    }
-    if (screen === "pro-coaching") {
-      setActiveBottomNavTab("booking");
-    }
-    if (screen === "play-golf") {
-      setActiveBottomNavTab("play-golf");
     }
     if (screen === "hub") {
       setActiveBottomNavTab("home");
@@ -695,18 +672,6 @@ export default function MobilePreviewPage() {
       } catch { }
     }
     scrollToTopAll();
-  };
-
-  const goBack = (fallback: ScreenId = "hub") => {
-    const stack = screenHistoryRef.current;
-    while (stack.length > 0) {
-      const prev = stack.pop();
-      if (prev && prev !== activeScreen && prev !== "splash" && prev !== "landing") {
-        switchScreen(prev, { skipHistory: true });
-        return;
-      }
-    }
-    switchScreen(fallback, { skipHistory: true });
   };
 
   // --- Scoring Screen State ---
@@ -746,9 +711,8 @@ export default function MobilePreviewPage() {
   const [selectedFeaturedTournamentForInfo, setSelectedFeaturedTournamentForInfo] = useState<any>(null);
 
   // --- Mobile Bottom Navigation State (5-item persistent bar matching reference UI) ---
-  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "play-golf" | "booking" | "deals">(() => {
+  const [activeBottomNavTab, setActiveBottomNavTab] = useState<"home" | "tournaments" | "play-golf" | "challenges" | "deals">(() => {
     if (urlScreen === "tournaments") return "tournaments";
-    if (urlScreen === "pro-coaching") return "booking";
     return "home";
   });
   const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed">("All");
@@ -764,7 +728,7 @@ export default function MobilePreviewPage() {
   const [filterWhen, setFilterWhen] = useState<"Anytime" | "This Weekend" | "Next 7 Days" | "Next 30 Days">("Anytime");
   const [filterFeeMin, setFilterFeeMin] = useState(0);
   const [filterFeeMax, setFilterFeeMax] = useState(250000);
-  const [filterHandicapRange, setFilterHandicapRange] = useState<"0 â€“ 9" | "10 â€“ 18" | "19 â€“ 28+">("10 â€“ 18");
+  const [filterHandicapRange, setFilterHandicapRange] = useState<"0 – 9" | "10 – 18" | "19 – 28+">("10 – 18");
   const [tournamentSortOrder, setTournamentSortOrder] = useState<"date" | "fee_asc" | "fee_desc" | "name">("date");
   const [isSyncingTournaments, setIsSyncingTournaments] = useState(false);
   const [lastTournamentDbSync, setLastTournamentDbSync] = useState<Date | null>(null);
@@ -803,10 +767,6 @@ export default function MobilePreviewPage() {
     duration?: string;
     handicapEligibility?: string;
     division?: string;
-    rawDivisions?: string[];
-    strictProOnly?: boolean;
-    viewerEligibility?: { eligible: boolean; buttonLabel: string; reason?: string } | null;
-    viewerRegistration?: { id: string; status: string; paymentStatus?: string | null; division?: string | null } | null;
     registrationOpenAt?: string;
     registrationCloseAt?: string;
     startDate?: string;
@@ -824,7 +784,7 @@ export default function MobilePreviewPage() {
     fieldCount?: number | null;
     rawFee?: number;
     currency?: string;
-    divisions?: string | string[];
+    divisions?: string[];
     playerTypes?: string[];
     visibility?: string;
   } | null>(null);
@@ -836,7 +796,6 @@ export default function MobilePreviewPage() {
       setTournamentReturnScreen(activeScreen);
     }
     const tIdx = liveTournaments.findIndex((t) => t.id === tournament.id);
-    const canonicalTournament = tIdx >= 0 ? liveTournaments[tIdx] : null;
     if (tIdx >= 0) {
       setSelectedTournamentIndex(tIdx);
     }
@@ -850,7 +809,7 @@ export default function MobilePreviewPage() {
     }
 
     const cleanFee = tournament.fee === "Registration Closed" && tournament.feeAmount
-      ? `â‚¦${Number(tournament.feeAmount).toLocaleString()}`
+      ? `₦${Number(tournament.feeAmount).toLocaleString()}`
       : (tournament.fee || "Free").replace(/\s*Fee\s*$/i, "").trim();
     const rawFmt = (tournament.formatType || tournament.format || "Stroke Play");
     const cleanFormat = rawFmt.toLowerCase().includes("match")
@@ -914,8 +873,8 @@ export default function MobilePreviewPage() {
     const startTypeLabel = dbStartType === "SHOTGUN" ? "SHOTGUN START" : "TEE TIMES";
     const timeDetailLine =
       dbStartType === "SHOTGUN"
-        ? `${startTypeLabel} Â· ${dbTeeStart}`
-        : `${startTypeLabel} Â· ${dbTeeStart}${dbInterval > 0 ? ` (${dbInterval}m intervals)` : ""}`;
+        ? `${startTypeLabel} · ${dbTeeStart}`
+        : `${startTypeLabel} · ${dbTeeStart}${dbInterval > 0 ? ` (${dbInterval}m intervals)` : ""}`;
 
     const monthsArr = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     const parsedStart = tournament.startDate ? new Date(tournament.startDate) : null;
@@ -966,9 +925,9 @@ export default function MobilePreviewPage() {
         ? "REGISTRATION OPEN"
         : (tournament.status === "Closed" ? "REGISTRATION CLOSED" : "INVITATION ONLY");
     const tournName = tournament.name || tournament.title || tournament.titleLine1 || "Championship Tournament";
-    const tournClub = tournament.club || tournament.venue || tournament.courseName || "Host Golf Course";
+    const tournClub = tournament.club || tournament.venue || "Ikoyi Club 1938";
     const effectiveDateRange = formatDateRange(tournament.startDate || tournament.date, tournament.endDate);
-    const displayDate = effectiveDateRange !== "TBD" ? effectiveDateRange : (tournament.dateFull || tournament.date || "Oct 24th â€“ 27th, 2024");
+    const displayDate = effectiveDateRange !== "TBD" ? effectiveDateRange : (tournament.dateFull || tournament.date || "Oct 24th – 27th, 2024");
 
     setSelectedTournamentInfo({
       id: tournament.id,
@@ -983,7 +942,7 @@ export default function MobilePreviewPage() {
       dateFull: displayDate,
       format: tournament.format || cleanFormat,
       formatType: cleanFormat,
-      purse: tournament.purse || "â‚¦15,000,000 Total Purse",
+      purse: tournament.purse || "₦15,000,000 Total Purse",
       holes: tournament.holes || 18,
       cutLine: tournament.cutLine || "Standard Cut",
       bannerUrl: tournament.bannerUrl || tournament.image || "/images/tournaments/ikoyi_sunrise_fairway.jpg",
@@ -994,31 +953,12 @@ export default function MobilePreviewPage() {
       isOpen,
       statusBadgeText,
       duration: tournament.duration || "3 Days",
-      handicapEligibility: (() => {
-        const divs = Array.isArray(tournament.rawDivisions)
-          ? tournament.rawDivisions
-          : Array.isArray(tournament.divisions)
-            ? tournament.divisions
-            : tournament.divisions;
-        if (isProOnlyTournament(divs)) {
-          return Boolean(tournament.strictProOnly ?? canonicalTournament?.strictProOnly)
-            ? "Pros Only (Scratch)"
-            : "Pro & Cat 1 (â‰¤ 5.0)";
-        }
-        if (tournament.handicapEligibility) return tournament.handicapEligibility;
-        return tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
+      handicapEligibility: tournament.handicapEligibility || (
+        tournament.hcpLimit && tournament.hcpLimit !== "No Limit" && tournament.hcpLimit !== "0"
           ? (String(tournament.hcpLimit).toUpperCase().includes("HCP") ? String(tournament.hcpLimit) : `${tournament.hcpLimit} HCP`)
-          : "All HCP";
-      })(),
+          : "All HCP"
+      ),
       division: tournament.division || (tournament.statusBadgeText?.includes("CHAMPIONSHIP") ? "CHAMPIONSHIP" : "CHAMPIONSHIP"),
-      rawDivisions: Array.isArray(tournament.rawDivisions)
-        ? tournament.rawDivisions
-        : Array.isArray(tournament.divisions)
-          ? tournament.divisions
-          : [],
-      strictProOnly: Boolean(tournament.strictProOnly ?? canonicalTournament?.strictProOnly),
-      viewerEligibility: (tournament as any).viewerEligibility ?? (canonicalTournament as any)?.viewerEligibility ?? null,
-      viewerRegistration: (tournament as any).viewerRegistration ?? (canonicalTournament as any)?.viewerRegistration ?? null,
       organizer: {
         name: tournClub,
         tag: "OFFICIAL CLUB ORGANIZER",
@@ -1116,10 +1056,8 @@ export default function MobilePreviewPage() {
     score: string;
     bg: string;
     avatar?: string;
-    playGolfScorecard?: FriendPlayingNowItem;
   }[]>([]);
   const [simulatedActiveFriendIds, setSimulatedActiveFriendIds] = useState<string[]>([]);
-  const [playGolfFriendsPlaying, setPlayGolfFriendsPlaying] = useState<FriendPlayingNowItem[]>([]);
 
   // --- Online Status Detection System (Loaded dynamically from database / API / socket) ---
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<Set<string>>(new Set());
@@ -1364,13 +1302,6 @@ export default function MobilePreviewPage() {
     holes: number;
     status: string;
     netScore: number;
-    grossScore?: number;
-    par?: number;
-    scoreDifferential?: number;
-    tournamentId?: string | null;
-    tournamentName?: string | null;
-    roundNumber?: number | null;
-    holeScores?: Array<{ holeNumber: number; par: number; strokes: number }>;
     month: string;
     day: string;
   }[]>([]);
@@ -1418,7 +1349,7 @@ export default function MobilePreviewPage() {
         club: activeTournament?.organizerClub || activeTournament?.clubName || "Home Club",
         hcp: String(p.handicap ?? "0.0"),
         score: hasStarted
-          ? (p.gross !== "--" ? `Gross ${p.gross}` : isSimulated ? "Hole 4 â€¢ Even" : `Hole ${Math.min(18, pThru + 1)} â€¢ Even`)
+          ? (p.gross !== "--" ? `Gross ${p.gross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(18, pThru + 1)} • Even`)
           : "Tee Time: 08:00 AM",
         toPar: 0,
         currentHole: hasStarted ? Math.min(18, Math.max(1, pThru + 1)) : 1,
@@ -1453,14 +1384,23 @@ export default function MobilePreviewPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authenticatedPlayer, setAuthenticatedPlayer] = useState<AuthenticatedPlayer | null>(null);
-  // Start true on both server and client so SSR and initial hydration never flash unlocked CTAs before /auth/me settles
-  const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(true);
   const [showPassword, setShowPassword] = useState(false);
 
   const fetchHandicapProfile = useCallback(async (silent = false) => {
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    const token = getInMemoryMobileToken();
-    const userId = authenticatedPlayer?.id;
+    const token = typeof window !== "undefined"
+      ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token"))
+      : null;
+    let userId = authenticatedPlayer?.id;
+    if (!userId && typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("openclub_authenticated_player");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          userId = parsed?.id;
+        }
+      } catch { }
+    }
     if (!userId && !token) return;
 
     if (!silent) setIsLoadingHandicapProfile(true);
@@ -1494,13 +1434,6 @@ export default function MobilePreviewPage() {
                 holes: Number(r.holesPlayed || 18),
                 status: r.status === "COUNTED" || r.isCounting ? "ATTESTED" : "COMPLETED",
                 netScore: Number(r.netScore ?? r.grossScore ?? 0),
-                grossScore: Number(r.rawGrossScore ?? r.grossScore ?? 0),
-                par: Number(r.par || 72),
-                scoreDifferential: typeof r.scoreDifferential === "number" ? r.scoreDifferential : undefined,
-                tournamentId: r.tournamentId || null,
-                tournamentName: r.tournamentName || null,
-                roundNumber: r.roundNumber != null ? Number(r.roundNumber) : null,
-                holeScores: Array.isArray(r.holeScores) ? r.holeScores : [],
                 day: String(r.day || "01").padStart(2, "0"),
                 month: String(r.month || "JAN").toUpperCase(),
               }))
@@ -1513,6 +1446,9 @@ export default function MobilePreviewPage() {
           ) {
             const nextPlayer = { ...authenticatedPlayer, handicap: data.handicapIndex };
             setAuthenticatedPlayer(nextPlayer);
+            try {
+              localStorage.setItem("openclub_authenticated_player", JSON.stringify(nextPlayer));
+            } catch { }
           }
         }
       }
@@ -1530,101 +1466,110 @@ export default function MobilePreviewPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticatedPlayer?.id, activeScreen === "handicap-tracker", activeScreen === "my-rounds"]);
 
-  // Helper to update authenticated player in memory (no PII persisted to localStorage)
+  // Helper to persist and update authenticated player
   const updateAuthenticatedPlayer = (player: AuthenticatedPlayer | null) => {
-    const isSwitchingAccount = (player?.id || null) !== (authenticatedPlayer?.id || null);
-    if (isSwitchingAccount || !player) {
-      setRegClassification(null);
-    }
-    if (isSwitchingAccount) {
-      setHandicapProfile(null);
-      setRecentRounds([]);
-      setRegisteredTournamentIds([]);
-      setMyRegistrationsMap({});
-    }
     setAuthenticatedPlayer(player);
-    if (!player) {
-      setAcceptedFriendIds([]);
-      setDbAcceptedFriends([]);
-      setMobileNotifications([]);
-      setIncomingFriendRequests([]);
-      setSentFriendRequests([]);
+    if (typeof window !== "undefined") {
+      if (player) {
+        try {
+          localStorage.setItem("openclub_authenticated_player", JSON.stringify(player));
+          const pId = player.id || player.email;
+          if (pId) {
+            const accRaw = localStorage.getItem(getAcceptedFriendsKey(pId));
+            setAcceptedFriendIds(accRaw ? JSON.parse(accRaw) : []);
+
+            const dbRaw = localStorage.getItem(getDbFriendsKey(pId));
+            setDbAcceptedFriends(dbRaw ? JSON.parse(dbRaw) : []);
+
+            const notifRaw = localStorage.getItem(getUserNotificationsKey(pId));
+            setMobileNotifications(notifRaw ? JSON.parse(notifRaw) : []);
+
+            const incRaw = localStorage.getItem(getIncomingRequestsKey(pId));
+            setIncomingFriendRequests(incRaw ? JSON.parse(incRaw) : []);
+
+            const sentRaw = localStorage.getItem(getSentRequestsKey(pId));
+            setSentFriendRequests(sentRaw ? JSON.parse(sentRaw) : []);
+          }
+        } catch { }
+      } else {
+        try {
+          localStorage.removeItem("openclub_authenticated_player");
+          setAcceptedFriendIds([]);
+          setDbAcceptedFriends([]);
+          setMobileNotifications([]);
+          setIncomingFriendRequests([]);
+          setSentFriendRequests([]);
+        } catch { }
+      }
     }
   };
 
-  // Hydrate authenticated player from backend HttpOnly session cookie on mount (zero localStorage PII)
+  // Restore authenticated player on mount
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    purgeSensitiveMobileLocalStorage();
-
-    if (!hasMobileSessionHint()) {
-      setIsHydratingAuth(false);
-      return;
-    }
-    setIsHydratingAuth(true);
-    let cancelled = false;
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
-    const token = getInMemoryMobileToken();
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    fetch(`${apiBase}/auth/me`, {
-      credentials: "include",
-      headers,
-    })
-      .then((r) => {
-        if (r.status === 401) {
-          setInMemoryMobileToken(null);
-          markMobileSessionHint(false);
-          return null;
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("openclub_authenticated_player");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === "object") {
+            // If stored club was populated with generic OpenClub fallback, sanitize with chosen/real club
+            if (parsed.club && (parsed.club.toLowerCase().includes("openclub") || parsed.club.toLowerCase().includes("open club"))) {
+              parsed.club = "Ikoyi Golf Club";
+              try {
+                localStorage.setItem("openclub_authenticated_player", JSON.stringify(parsed));
+              } catch { }
+            }
+            setAuthenticatedPlayer(parsed);
+            // Hydrate missing profile fields (like gender, dob, role) from /auth/me for existing sessions
+            const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
+            if (token && (!parsed.gender || !parsed.role)) {
+              const apiBase = process.env.NEXT_PUBLIC_API_URL || "/api";
+              fetch(`${apiBase}/auth/me`, {
+                credentials: "include",
+                headers: { Authorization: `Bearer ${token}` },
+              })
+                .then((r) => {
+                  if (r.status === 401 && typeof window !== "undefined") {
+                    try {
+                      localStorage.removeItem("openclub_access_token");
+                      localStorage.removeItem("openclub_mobile_token");
+                    } catch { }
+                    return null;
+                  }
+                  return r.ok ? r.json() : null;
+                })
+                .then((me) => {
+                  if (!me || typeof me !== "object") return;
+                  setAuthenticatedPlayer((prev) => {
+                    if (!prev) return prev;
+                    const updated: AuthenticatedPlayer = {
+                      ...prev,
+                      gender: me.gender || prev.gender,
+                      role: me.role || prev.role,
+                      dob: me.dob || prev.dob,
+                      handicap: me.handicap !== undefined && me.handicap !== null ? me.handicap : prev.handicap,
+                    };
+                    try {
+                      localStorage.setItem("openclub_authenticated_player", JSON.stringify(updated));
+                    } catch { }
+                    return updated;
+                  });
+                })
+                .catch(() => { });
+            }
+          }
         }
-        return r.ok ? r.json() : null;
-      })
-      .then((me) => {
-        if (cancelled || !me || typeof me !== "object" || !me.id) return;
-        markMobileSessionHint(true);
-        const rawName = `${me.firstName || ""} ${me.lastName || ""}`.trim();
-        const name =
-          rawName ||
-          me.name ||
-          (me.email ? me.email.split("@")[0] : "Tournament Player");
-        const initials =
-          `${me.firstName?.[0] || ""}${me.lastName?.[0] || ""}`.toUpperCase() ||
-          (me.email ? me.email.substring(0, 2).toUpperCase() : "OC");
-        const clubName =
-          me.club?.name && !me.club.name.toLowerCase().includes("openclub")
-            ? me.club.name
-            : me.homeClub || me.club?.name || "";
-        setAuthenticatedPlayer({
-          id: me.id,
-          name,
-          firstName: me.firstName,
-          lastName: me.lastName,
-          email: me.email || "",
-          handicap: me.handicap ?? 0,
-          gender: me.gender || undefined,
-          role: me.role || "PLAYER",
-          dob: me.dob || undefined,
-          club: clubName,
-          clubId: me.clubId || me.club?.id || undefined,
-          city: me.city || "",
-          state: me.state || "",
-          avatar: initials,
-          profilePhoto: me.profilePhoto || undefined,
-          status: me.status || "ACTIVE",
-          isPro: Boolean(me.isPro),
-          isVerifiedPro: Boolean(me.isVerifiedPro),
-          classification: me.classification || undefined,
-        });
-      })
-      .catch(() => { })
-      .finally(() => {
-        if (!cancelled) setIsHydratingAuth(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+        const savedEmail = localStorage.getItem("openclub_last_user_email");
+        if (savedEmail) {
+          setRememberedEmail(savedEmail);
+          setLoginEmail((prev) => prev || savedEmail);
+        }
+        const synced = localStorage.getItem("openclub_contacts_synced");
+        if (synced === "true") {
+          setShowContactsConnected(true);
+        }
+      } catch { }
+    }
   }, []);
 
   // Direct Session Check:
@@ -1634,7 +1579,7 @@ export default function MobilePreviewPage() {
     }
     if (typeof window !== "undefined") {
       try {
-        const token = getInMemoryMobileToken();
+        const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
         if (token && token.trim().length > 0) return true;
         const saved = localStorage.getItem("openclub_authenticated_player");
         if (saved && saved.trim().length > 0) return true;
@@ -1648,7 +1593,7 @@ export default function MobilePreviewPage() {
     if (activeScreen !== "chat" || !activeChatFriend?.name) return;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
     const friendTarget = activeChatFriend.id || activeChatFriend.name;
     const friendKey = String(friendTarget).toLowerCase().trim().replace(/\s+/g, "-");
     const rawFriendId = String(activeChatFriend.id || "").toLowerCase().trim();
@@ -1747,7 +1692,7 @@ export default function MobilePreviewPage() {
     // Persist real message to PostgreSQL database via backend API
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
     const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -1826,7 +1771,7 @@ export default function MobilePreviewPage() {
     // Persist real message to PostgreSQL database via backend API
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
     const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -2069,7 +2014,7 @@ export default function MobilePreviewPage() {
 
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const currentUserId = authenticatedPlayer?.id || "player-user";
-    const token = typeof window !== "undefined" ? getInMemoryMobileToken() : null;
+    const token = typeof window !== "undefined" ? localStorage.getItem("openclub_access_token") : null;
     const headers: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -2101,7 +2046,7 @@ export default function MobilePreviewPage() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
         if (!token) return;
         const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
@@ -2119,7 +2064,7 @@ export default function MobilePreviewPage() {
     };
 
     fetchOnlinePresence();
-    const interval = setInterval(fetchOnlinePresence, 60000);
+    const interval = setInterval(fetchOnlinePresence, 30000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -2133,7 +2078,7 @@ export default function MobilePreviewPage() {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
         if (!token) return;
         const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
         if (authenticatedPlayer?.id) headers["x-user-id"] = authenticatedPlayer.id;
@@ -2172,7 +2117,7 @@ export default function MobilePreviewPage() {
     };
 
     fetchUnreadMessages();
-    const interval = setInterval(fetchUnreadMessages, 60000);
+    const interval = setInterval(fetchUnreadMessages, 15000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -2253,60 +2198,8 @@ export default function MobilePreviewPage() {
     return notif;
   }, [isAccountUser, isCorruptedFlightNotifDate]);
 
-  const lastFriendsPlayingFetchRef = useRef<{ userId: string; at: number }>({
-    userId: "",
-    at: 0,
-  });
-
-  // Fetch accepted friends currently playing a Play Golf Normal Round or Mini Tournament (only on Home with 25s cooldown)
-  useEffect(() => {
-    const token = getInMemoryMobileToken();
-    if (!authenticatedPlayer?.id) {
-      setPlayGolfFriendsPlaying([]);
-      lastFriendsPlayingFetchRef.current = { userId: "", at: 0 };
-      return;
-    }
-    if (activeScreen !== "hub") return;
-    const now = Date.now();
-    if (
-      lastFriendsPlayingFetchRef.current.userId === authenticatedPlayer.id &&
-      now - lastFriendsPlayingFetchRef.current.at < 25_000
-    ) {
-      return;
-    }
-    lastFriendsPlayingFetchRef.current = { userId: authenticatedPlayer.id, at: now };
-    let cancelled = false;
-    playGolfApi
-      .listFriendsPlayingNow(token)
-      .then((list) => {
-        if (!cancelled) {
-          setPlayGolfFriendsPlaying(Array.isArray(list) ? list : []);
-        }
-      })
-      .catch(() => {
-        // Keep existing state on transient errors
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [authenticatedPlayer?.id, activeScreen, acceptedFriendIds.length]);
-
   // Synchronize friends on course strictly from accepted friends who have started playing on the golf course
-  // (merges Official Club Tournament rounds + Play Golf Normal Rounds & Mini Tournaments)
   useEffect(() => {
-    const mergedById = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        initials: string;
-        score: string;
-        bg: string;
-        avatar?: string;
-        playGolfScorecard?: FriendPlayingNowItem;
-      }
-    >();
-
     if (registeredPlayers && registeredPlayers.length > 0 && acceptedFriendIds.length > 0) {
       // Pending sent requests can NEVER be counted as accepted friends!
       const strictlyAccepted = acceptedFriendIds.filter((id) => !sentFriendRequests.includes(id));
@@ -2325,7 +2218,7 @@ export default function MobilePreviewPage() {
         return hasStarted;
       });
 
-      for (const p of friendsPlaying) {
+      const mapped = friendsPlaying.map((p) => {
         const pThru = typeof p.thru === "number" ? p.thru : 0;
         const isSimulated = simulatedActiveFriendIds.includes(p.id) || simulatedActiveFriendIds.includes(p.registrationId);
         const scoreLabel = p.gross && p.gross !== "--"
@@ -2333,47 +2226,23 @@ export default function MobilePreviewPage() {
           : pThru > 0
             ? `Thru ${pThru}`
             : isSimulated
-              ? "Hole 4 â€¢ Even"
+              ? "Hole 4 • Even"
               : "Hole 1";
 
-        mergedById.set(p.id, {
+        return {
           id: p.id,
           name: p.name,
           initials: p.initials,
           score: scoreLabel,
           bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
           avatar: p.avatar,
-        });
-      }
-    }
-
-    // Merge accepted friends currently playing Play Golf Normal Rounds or Mini Tournaments
-    for (const pf of playGolfFriendsPlaying) {
-      if (!pf?.id || pf.id === authenticatedPlayer?.id) continue;
-      if (blockedUserIds.includes(pf.id)) continue;
-      if (mergedById.has(pf.id)) continue;
-      mergedById.set(pf.id, {
-        id: pf.id,
-        name: pf.name,
-        initials: pf.initials,
-        score: pf.score,
-        bg: "bg-gradient-to-b from-[#009A60] to-[#0A5536] text-white",
-        avatar: pf.avatar,
-        playGolfScorecard: pf,
+        };
       });
+      setFriendsOnCourse(mapped);
+    } else {
+      setFriendsOnCourse([]);
     }
-
-    setFriendsOnCourse(Array.from(mergedById.values()));
-  }, [
-    registeredPlayers,
-    acceptedFriendIds,
-    sentFriendRequests,
-    simulatedActiveFriendIds,
-    playGolfFriendsPlaying,
-    blockedUserIds,
-    authenticatedPlayer?.id,
-    isAccountUser,
-  ]);
+  }, [registeredPlayers, acceptedFriendIds, sentFriendRequests, simulatedActiveFriendIds, isAccountUser]);
 
   // Synchronize friend requests and accepted friends whenever the authenticated player changes
   useEffect(() => {
@@ -2476,23 +2345,17 @@ export default function MobilePreviewPage() {
           setDbAcceptedFriends([]);
         }
 
-        // Strip FRIEND_REQUEST and FLIGHT_GROUPING notifications from localStorage before hydrating state.
-        const isExcludedLocalNotif = (n: any) => {
+        // Strip FRIEND_REQUEST notifications from localStorage before hydrating state.
+        // These must come exclusively from GET /friends/requests (DB sync), not from
+        // stale localStorage cache — otherwise declined requests re-appear on login.
+        const isFriendReqNotif = (n: any) => {
           const t = (n?.data?.type || n?.type || "").toUpperCase();
-          const titleLower = String(n?.title || "").toLowerCase();
-          const bodyLower = String(n?.body || n?.desc || n?.message || "").toLowerCase();
-          return (
-            t === "FRIEND_REQUEST" ||
-            t === "FRIEND_REQUEST_SENT" ||
-            t === "FLIGHT_GROUPING" ||
-            titleLower.includes("flight grouping") ||
-            bodyLower.includes("you are grouped with")
-          );
+          return t === "FRIEND_REQUEST" || t === "FRIEND_REQUEST_SENT";
         };
 
         const parsedLocalNotifs = savedLocalNotifs ? JSON.parse(savedLocalNotifs) : [];
         const filteredLocalNotifs = Array.isArray(parsedLocalNotifs)
-          ? parsedLocalNotifs.filter((n: any) => !isExcludedLocalNotif(n))
+          ? parsedLocalNotifs.filter((n: any) => !isFriendReqNotif(n))
           : [];
         // Persist the stripped version back so it doesn't come back on next load
         try {
@@ -2679,16 +2542,11 @@ export default function MobilePreviewPage() {
     }
   }, [authenticatedPlayer, activeChatFriend, activeScreen]);
 
-  const handleIncomingChatMessageRef = useRef(handleIncomingChatMessage);
-  useEffect(() => {
-    handleIncomingChatMessageRef.current = handleIncomingChatMessage;
-  }, [handleIncomingChatMessage]);
-
   // --- Real-Time Socket Connection for Friend Activity & Notifications ---
   useEffect(() => {
     const token =
       typeof window !== "undefined"
-        ? getInMemoryMobileToken()
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
         : null;
     if (!token || !authenticatedPlayer?.id) return;
     const userId = authenticatedPlayer.id;
@@ -2723,16 +2581,6 @@ export default function MobilePreviewPage() {
           setOnlinePlayerIds(new Set(res.onlineUserIds.map((id: string) => String(id).toLowerCase().trim())));
         }
       });
-    });
-
-    // Live Groupings / Tee-Time Push (zero polling)
-    socket.on("groupings:updated", () => {
-      setRegistrationRefreshTick((t) => t + 1);
-    });
-
-    // Live Golf Courses / Logos Push from Super Admin (cross-device via Socket.io)
-    socket.on("courses:updated", (payload: any) => {
-      broadcastAdminEvent("courses:updated", payload || { source: "socket" });
     });
 
     // 1. Live Friend Request Received
@@ -3112,11 +2960,11 @@ export default function MobilePreviewPage() {
 
     // 9. Live Direct Messages dropping in in real-time
     socket.on("chat:message_received", (payload: any) => {
-      if (payload) handleIncomingChatMessageRef.current(payload);
+      if (payload) handleIncomingChatMessage(payload);
     });
 
     socket.on("chat:message", (payload: any) => {
-      if (payload) handleIncomingChatMessageRef.current(payload);
+      if (payload) handleIncomingChatMessage(payload);
     });
 
     // 10. Live User Presence Events
@@ -3158,7 +3006,7 @@ export default function MobilePreviewPage() {
     // Multi-window / multi-tab live sync via BroadcastChannel
     const unsubscribeAdmin = subscribeAdminEvents((evt) => {
       if (evt.type === "chat:message_received" || evt.type === "CHAT_MESSAGE_RECEIVED") {
-        handleIncomingChatMessageRef.current(evt.payload);
+        handleIncomingChatMessage(evt.payload);
       } else if (evt.type === "friend:removed" || evt.type === "FRIEND:REMOVED") {
         handleLiveFriendRemoved(evt.payload);
       } else if (evt.type === "friend:connected" || evt.type === "FRIEND:CONNECTED") {
@@ -3263,7 +3111,7 @@ export default function MobilePreviewPage() {
       socket.emit("unsubscribe:user", { userId });
       socket.disconnect();
     };
-  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, authenticatedPlayer?.name]);
+  }, [authenticatedPlayer?.id, authenticatedPlayer?.email, authenticatedPlayer?.name, handleIncomingChatMessage]);
 
   // --- REAL QR CODE SCANNER (CAMERA / WEBCAM AUTO-DETECTION & BARCODE DETECTION) ---
   const stopQrCamera = useCallback(() => {
@@ -3429,8 +3277,8 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
         const authToken =
           typeof window !== "undefined"
-            ? getInMemoryMobileToken() ||
-            getInMemoryMobileToken() ||
+            ? localStorage.getItem("openclub_access_token") ||
+            localStorage.getItem("openclub_mobile_token") ||
             localStorage.getItem("oc_token") ||
             localStorage.getItem("accessToken")
             : null;
@@ -3645,7 +3493,7 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
         const token =
           typeof window !== "undefined"
-            ? getInMemoryMobileToken()
+            ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
             : null;
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
@@ -4164,7 +4012,7 @@ export default function MobilePreviewPage() {
       localStorage.setItem(senderNotifKey, JSON.stringify([acceptNotif, ...filteredSenderNotifs]));
 
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4254,7 +4102,7 @@ export default function MobilePreviewPage() {
       } catch { }
 
       // Also purge from React state immediately so the sender's UI card reverts
-      // from "SENT + Cancel" â†’ back to the green Add Friend (+) button without
+      // from "SENT + Cancel" → back to the green Add Friend (+) button without
       // requiring a page reload. We match on all known aliases of the current user
       // (their id, email, and name) since sentFriendRequests may store any of these.
       const recipientAliases = new Set<string>(
@@ -4283,7 +4131,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4457,7 +4305,7 @@ export default function MobilePreviewPage() {
     // 4. Synchronize with database via dedicated cancel and unfriend endpoints
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = {
         "Content-Type": "application/json",
         "x-user-id": currentUserId,
@@ -4496,7 +4344,7 @@ export default function MobilePreviewPage() {
     setIsSubmittingReport(true);
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = {
         "Content-Type": "application/json",
         "x-user-id": currentUserId,
@@ -4739,7 +4587,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4883,7 +4731,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -4914,7 +4762,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -5037,7 +4885,7 @@ export default function MobilePreviewPage() {
 
     try {
       const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const token = getInMemoryMobileToken();
+      const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
       const authHeaders: Record<string, string> = { "Content-Type": "application/json", "x-user-id": currentUserId };
       if (token) authHeaders["Authorization"] = `Bearer ${token}`;
 
@@ -5083,14 +4931,14 @@ export default function MobilePreviewPage() {
       if (!currentUserId) return;
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
         if (!token) return;
         const headers: Record<string, string> = {
           "x-user-id": currentUserId,
           Authorization: `Bearer ${token}`,
         };
 
-        // 1. Fetch accepted friends from DB â€” merge with local storage cached friends
+        // 1. Fetch accepted friends from DB — merge with local storage cached friends
         // so freshly connected mutual QR friends are preserved even during asynchronous DB sync
         const friendsRes = await fetch(`${backendBase}/friends`, { headers }).catch(() => null);
         if (friendsRes && friendsRes.ok) {
@@ -5154,7 +5002,7 @@ export default function MobilePreviewPage() {
           }
         }
 
-        // 2. Fetch pending requests from DB â€” REPLACE state (not merge) so declined
+        // 2. Fetch pending requests from DB — REPLACE state (not merge) so declined
         // requests don't reappear after logout/login
         const requestsRes = await fetch(`${backendBase}/friends/requests`, { headers }).catch(() => null);
         if (requestsRes && requestsRes.ok) {
@@ -5220,7 +5068,7 @@ export default function MobilePreviewPage() {
       setIsLoadingCompetitors(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
         const currentUserId = authenticatedPlayer?.id;
         const headers: Record<string, string> = {};
         if (token) {
@@ -5282,7 +5130,7 @@ export default function MobilePreviewPage() {
     const timer = setTimeout(async () => {
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-        const token = typeof window !== "undefined" ? (getInMemoryMobileToken()) : null;
+        const token = typeof window !== "undefined" ? (localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")) : null;
         const currentUserId = authenticatedPlayer?.id;
         const headers: Record<string, string> = {};
         if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -5343,7 +5191,7 @@ export default function MobilePreviewPage() {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token =
           typeof window !== "undefined"
-            ? getInMemoryMobileToken()
+            ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
             : null;
         if (!token) {
           if (isMounted) setMobileNotifications([]);
@@ -5362,22 +5210,15 @@ export default function MobilePreviewPage() {
           const items = Array.isArray(data) ? data : data?.items || [];
 
           if (isMounted) {
-            // Strip FRIEND_REQUEST and FLIGHT_GROUPING types from the general notifications feed.
-            const isExcludedNotifType = (n: any) => {
+            // Strip FRIEND_REQUEST types from the DB result — they are managed
+            // exclusively by GET /friends/requests, not the general notifications feed.
+            const isFriendReqType = (n: any) => {
               const t = (n?.data?.type || n?.type || "").toUpperCase();
-              const titleLower = String(n?.title || "").toLowerCase();
-              const bodyLower = String(n?.body || n?.desc || n?.message || "").toLowerCase();
-              return (
-                t === "FRIEND_REQUEST" ||
-                t === "FRIEND_REQUEST_SENT" ||
-                t === "FLIGHT_GROUPING" ||
-                titleLower.includes("flight grouping") ||
-                bodyLower.includes("you are grouped with")
-              );
+              return t === "FRIEND_REQUEST" || t === "FRIEND_REQUEST_SENT";
             };
 
             let combined = Array.isArray(items)
-              ? items.map(sanitizeFlightNotif).filter((n: any) => !isExcludedNotifType(n))
+              ? items.map(sanitizeFlightNotif).filter((n: any) => !isFriendReqType(n))
               : [];
             try {
               const localSaved = localStorage.getItem(notifKey);
@@ -5387,8 +5228,8 @@ export default function MobilePreviewPage() {
                   const parseNotifData = (d: any) => typeof d === "string" ? (() => { try { return JSON.parse(d); } catch { return {}; } })() : (d || {});
                   const existingIds = new Set(combined.map((n: any) => n.id));
                   for (const ln of parsed) {
-                    // Skip friend request and flight grouping notifications from localStorage too
-                    if (isExcludedNotifType(ln)) continue;
+                    // Skip friend request notifications from localStorage too
+                    if (isFriendReqType(ln)) continue;
                     const sanitized = sanitizeFlightNotif(ln);
                     const sData = parseNotifData(sanitized.data);
                     const sTitle = (sanitized.title || "").trim().toLowerCase();
@@ -5459,7 +5300,7 @@ export default function MobilePreviewPage() {
     }
     loadNotifications();
     return () => { isMounted = false; };
-  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey, activeScreen === "notifications"]);
+  }, [authenticatedPlayer?.id, sanitizeFlightNotif, groupingsRefreshKey]);
 
   // Synchronize active round with live database tournament
   useEffect(() => {
@@ -5529,12 +5370,12 @@ export default function MobilePreviewPage() {
         id: `ar-${activeTournament.id}`,
         tournamentId: activeTournament.id,
         tournamentName: formatTitleCase(activeTournament.name),
-        courseName: activeTournament.courseName || "Host Golf Course",
-        clubName: activeTournament.organizerClub || activeTournament.courseName || "Host Golf Course",
+        courseName: activeTournament.courseName || "Oakwood Country Club Course",
+        clubName: activeTournament.organizerClub || "Oakwood Country Club",
         holeNumber: activeHoleNumber,
         par: holePar,
         yardage: holeYards,
-        holeInfo: `Par ${holePar} â€¢ ${holeYards} yds`,
+        holeInfo: `Par ${holePar} • ${holeYards} yds`,
         isLive,
         dayText,
         score: playerEntry?.gross && playerEntry.gross !== "--" ? `Gross ${playerEntry.gross}` : "E",
@@ -6109,61 +5950,39 @@ export default function MobilePreviewPage() {
     const region = state || city;
     const parts = [region, countryFull].filter(Boolean);
     const baseLoc = parts.join(", ");
-    return `${baseLoc}${c.holes ? ` â€¢ ${c.holes} Holes` : ""}`;
+    return `${baseLoc}${c.holes ? ` • ${c.holes} Holes` : ""}`;
   };
 
   const [coursesList, setCoursesList] = useState<{
     id: string;
     name: string;
-    alsoKnownAs?: string | null;
-    address?: string | null;
     city?: string | null;
     state?: string | null;
     country?: string | null;
     type?: string | null;
     holes?: number | null;
-    holesCount?: number | null;
-    par?: number | null;
-    courseRating?: number | null;
-    slopeRating?: number | null;
     coverImage?: string | null;
-    clubLogo?: string | null;
     logo?: string | null;
     logoUrl?: string | null;
-    phone?: string | null;
-    email?: string | null;
-    website?: string | null;
   }[]>([]);
 
-  // Fetch ACTIVE courses from Super Admin database and re-sync immediately on Super Admin updates
+  // Fetch courses from backend database to sync dynamically with registered golf courses
   useEffect(() => {
     let isMounted = true;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    const loadCourses = () => {
-      fetch(`${backendBase}/courses`, { cache: "no-store" })
-        .then((res) => {
-          if (!res.ok) return [];
-          return res.json();
-        })
-        .then((data) => {
-          const fetched = Array.isArray(data) ? data : data?.items || [];
-          if (isMounted && Array.isArray(fetched)) {
-            setCoursesList(fetched);
-          }
-        })
-        .catch(() => { });
-    };
-
-    loadCourses();
-    const unsubscribe = subscribeAdminEvents((ev) => {
-      if (ev?.type === "courses:updated") {
-        loadCourses();
-      }
-    });
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
+    fetch(`${backendBase}/courses`)
+      .then((res) => {
+        if (!res.ok) return [];
+        return res.json();
+      })
+      .then((data) => {
+        const fetched = Array.isArray(data) ? data : data?.items || [];
+        if (isMounted && Array.isArray(fetched)) {
+          setCoursesList(fetched);
+        }
+      })
+      .catch(() => { });
+    return () => { isMounted = false; };
   }, []);
 
   // Close suggestions / modals on outside click
@@ -6194,7 +6013,7 @@ export default function MobilePreviewPage() {
   });
 
   const getFlagEmoji = (isoCode: string) => {
-    if (!isoCode || isoCode.length !== 2) return "ðŸŒ";
+    if (!isoCode || isoCode.length !== 2) return "🌐";
     return String.fromCodePoint(...isoCode.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0)));
   };
 
@@ -6212,7 +6031,7 @@ export default function MobilePreviewPage() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [regCountry, setRegCountry] = useState("NG");
   const [regPhoneCode, setRegPhoneCode] = useState("234");
-  const [regCountryFlag, setRegCountryFlag] = useState("ðŸ‡³ðŸ‡¬");
+  const [regCountryFlag, setRegCountryFlag] = useState("🇳🇬");
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearchQuery, setCountrySearchQuery] = useState("");
   const [regPhone, setRegPhone] = useState("");
@@ -6525,7 +6344,7 @@ export default function MobilePreviewPage() {
     const resolvedState = dbUser?.state || regState.trim() || "";
     const resolvedClub = (dbUser?.club?.name && !dbUser.club.name.toLowerCase().includes("openclub"))
       ? dbUser.club.name
-      : (regHomeClub.trim() ? regHomeClub.trim() : (dbUser?.club?.name || ""));
+      : (regHomeClub.trim() ? regHomeClub.trim() : (dbUser?.club?.name || "Ikoyi Golf Club"));
     const initials = (resolvedName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase()) || "PL";
     const resolvedAvatar = dbUser?.profilePhoto || dbUser?.avatarUrl || dbUser?.avatar || regAvatar || initials;
 
@@ -6541,7 +6360,7 @@ export default function MobilePreviewPage() {
       city: resolvedCity,
       state: resolvedState,
       avatar: resolvedAvatar,
-      status: "Tour Card â€¢ Active",
+      status: "Tour Card • Active",
       isPro: resolvedIsPro,
       classification: resolvedClassification,
     };
@@ -6603,21 +6422,19 @@ export default function MobilePreviewPage() {
         setIsLoadingTournaments(true);
       }
       const backendBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-      const memToken = getInMemoryMobileToken();
-      const pubHeaders: Record<string, string> = {};
-      if (memToken) pubHeaders.Authorization = `Bearer ${memToken}`;
-      const fetchOpts: RequestInit = {
+      let res = await fetch(`${backendBase}/tournaments/public`, {
         cache: 'no-store',
-        credentials: 'include',
-        headers: pubHeaders,
-      };
-      let res = await fetch(`${backendBase}/tournaments/public`, fetchOpts).catch(() => null);
+      }).catch(() => null);
 
       if (!res || !res.ok) {
-        res = await fetch('/api/tournaments/public', fetchOpts).catch(() => null);
+        res = await fetch('/api/tournaments/public', {
+          cache: 'no-store',
+        }).catch(() => null);
       }
       if (!res || !res.ok) {
-        res = await fetch('http://localhost:3001/api/tournaments/public', fetchOpts).catch(() => null);
+        res = await fetch('http://localhost:3001/api/tournaments/public', {
+          cache: 'no-store',
+        }).catch(() => null);
       }
 
       if (res && res.ok) {
@@ -6633,7 +6450,7 @@ export default function MobilePreviewPage() {
               : (isFree ? 0 : rawFee * 50);
             const formattedPurse = rawPurse > 0
               ? `${symbol}${formatNumber(rawPurse)}`
-              : (isFree ? "â€”" : `${symbol}${formatNumber(rawFee * 50)}`);
+              : (isFree ? "—" : `${symbol}${formatNumber(rawFee * 50)}`);
             const formattedFee = hasPositiveFee
               ? formatTournamentFee(t.entryFee, t.currency, { requiresPayment: true })
               : formatTournamentFee(t.entryFee, t.currency, {
@@ -6678,14 +6495,11 @@ export default function MobilePreviewPage() {
               fieldCount: t._count?.registrations ?? 0,
               maxPlayers: t.maxPlayers || 120,
               cutLine: t.enableCut ? `Top ${t.cutLine || 30} + Ties` : "None",
-              weather: "74Â°F Sunny â€¢ 6mph NW",
+              weather: "74°F Sunny • 6mph NW",
               stimp: "12.5 Stimp",
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
               rawDivisions: Array.isArray(t.divisions) ? t.divisions : [],
-              strictProOnly: Boolean(t.strictProOnly),
-              viewerEligibility: t.viewerEligibility ?? null,
-              viewerRegistration: t.viewerRegistration ?? null,
               gender: t.genderRestriction === "MALE_ONLY" ? "Male" : t.genderRestriction === "FEMALE_ONLY" ? "Ladies" : undefined,
               hcpLimit: (() => {
                 const rawMin = t.minHandicap != null ? Number(t.minHandicap) : null;
@@ -6720,26 +6534,6 @@ export default function MobilePreviewPage() {
             };
           });
           setLiveTournaments(mapped);
-          // Immediately seed registeredTournamentIds & myRegistrationsMap from server-attached viewerRegistration
-          // so Registered / On Waitlist buttons paint on frame 1 with zero flicker before /registrations/my settles
-          const serverRegIds: string[] = [];
-          const serverRegMap: Record<string, { id: string; status: string; regCode: string; division?: string }> = {};
-          for (const item of mapped as any[]) {
-            if (item?.id && item?.viewerRegistration) {
-              const vr = item.viewerRegistration;
-              serverRegIds.push(String(item.id));
-              serverRegMap[String(item.id)] = {
-                id: String(vr.id || item.id),
-                status: String(vr.status || "APPROVED").toUpperCase(),
-                regCode: formatRegistrationCode(String(vr.id || item.id), item.startDate),
-                division: vr.division || undefined,
-              };
-            }
-          }
-          if (serverRegIds.length > 0) {
-            setRegisteredTournamentIds((prev) => Array.from(new Set([...prev, ...serverRegIds])));
-            setMyRegistrationsMap((prev) => ({ ...serverRegMap, ...prev }));
-          }
           if (typeof window !== "undefined") {
             try {
               const params = new URLSearchParams(window.location.search);
@@ -6811,8 +6605,11 @@ export default function MobilePreviewPage() {
   >({});
 
   useEffect(() => {
-    const token = getInMemoryMobileToken();
-    if (!token && !authenticatedPlayer?.id) {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
+        : null;
+    if (!token) {
       setRegisteredTournamentIds([]);
       setMyRegistrationsMap({});
       return;
@@ -6836,23 +6633,19 @@ export default function MobilePreviewPage() {
               : [];
         if (cancelled) return;
         const ids: string[] = [];
-        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null; groupStartTime?: string | null; groupName?: string | null }> = {};
+        const map: Record<string, { id: string; status: string; regCode: string }> = {};
+        const map: Record<string, { id: string; status: string; regCode: string; playerType?: string | null }> = {};
         for (const reg of items) {
           const tId = reg.tournamentId || reg.tournament?.id;
           if (!tId) continue;
           const status = String(reg.status || "APPROVED").toUpperCase();
           if (status === "REJECTED" || status === "CANCELLED") continue;
           ids.push(tId);
-          const firstGroup = Array.isArray(reg.groupings) && reg.groupings.length > 0
-            ? reg.groupings[0]?.group || null
-            : null;
           map[tId] = {
             id: reg.id,
             status,
             regCode: formatRegistrationCode(reg.id, reg.tournament?.startDate),
             playerType: reg.playerType || null,
-            groupStartTime: firstGroup?.startTime || null,
-            groupName: firstGroup?.name || null,
           };
         }
         setRegisteredTournamentIds(Array.from(new Set(ids)));
@@ -6906,8 +6699,6 @@ export default function MobilePreviewPage() {
     paidAt: string;
     isFree?: boolean;
     division?: string;
-    rawDivisions?: string[];
-    strictProOnly?: boolean;
   } | null>(null);
 
   const openEligibilityModal = (
@@ -6932,7 +6723,7 @@ export default function MobilePreviewPage() {
       ];
       setEligibilityModal({
         title: "Registration blocked",
-        subtitle: `${t?.name || "Tournament"} Â· Eligibility`,
+        subtitle: `${t?.name || "Tournament"} · Eligibility`,
         heading: "You can't join this tournament",
         reason: `You don't meet ${failedChecks.length} of the requirements for this tournament.`,
         checklist: {
@@ -7030,7 +6821,7 @@ export default function MobilePreviewPage() {
     } else if (isHcpIssue && userHcp === null) {
       const rangeText =
         minH !== null && maxH !== null
-          ? `${minH} â€“ ${maxH}`
+          ? `${minH} – ${maxH}`
           : maxH !== null
             ? `Max ${maxH}`
             : minH !== null
@@ -7157,7 +6948,7 @@ export default function MobilePreviewPage() {
 
     setEligibilityModal({
       title: "Registration blocked",
-      subtitle: `${t?.name || "Tournament"} Â· Eligibility`,
+      subtitle: `${t?.name || "Tournament"} · Eligibility`,
       heading,
       reason,
       statusCard,
@@ -7257,13 +7048,13 @@ export default function MobilePreviewPage() {
         }
       }
 
-      const rawDivisionsInput = (t as any).rawDivisions?.length ? (t as any).rawDivisions : t.divisions;
-      const amateurOnly = isAmateurOnlyTournament(rawDivisionsInput);
-      const proOnlyTour = isProOnlyTournament(rawDivisionsInput);
-      const strictProOnly = Boolean((t as any).strictProOnly);
+      const amateurOnly = isAmateurOnlyTournament(
+        (t as any).rawDivisions?.length ? (t as any).rawDivisions : t.divisions
+      );
       const playerIsPro = Boolean(
         player.isPro ||
-        String(player.classification || "").toUpperCase() === "PROFESSIONAL"
+        String(player.classification || "").toUpperCase() === "PROFESSIONAL" ||
+        regClassification === "PROFESSIONAL"
       );
       if (amateurOnly && playerIsPro) {
         checks.push({
@@ -7276,62 +7067,6 @@ export default function MobilePreviewPage() {
           reason: "Professionals are not permitted to register for Amateur tournaments.",
           buttonLabel: "Amateurs Only",
         });
-      }
-      if (proOnlyTour && !playerIsPro) {
-        if (strictProOnly) {
-          checks.push({
-            label: "Division",
-            requirement: "Required: Verified Professional",
-            userValue: "Amateur",
-            passed: false,
-          });
-          failures.push({
-            reason: "This tournament is strictly for Verified Professionals only. Amateur entries are not permitted.",
-            buttonLabel: "Professionals Only",
-          });
-        } else {
-          const CATEGORY_1_MAX_HCP = 5.0;
-          const rawTourMax = t.hasHandicapRestriction && t.maxHandicap != null ? Number(t.maxHandicap) : null;
-          const effectiveProTourMaxHcp =
-            rawTourMax !== null && !Number.isNaN(rawTourMax)
-              ? Math.min(CATEGORY_1_MAX_HCP, rawTourMax)
-              : CATEGORY_1_MAX_HCP;
-          const rawPlayerHcp = handicapProfile?.handicapIndex ?? player.handicap ?? player.handicapIndex ?? player.hcp;
-          const parsedPlayerHcp =
-            rawPlayerHcp !== null && rawPlayerHcp !== undefined && rawPlayerHcp !== "" && !Number.isNaN(Number(rawPlayerHcp))
-              ? Number(rawPlayerHcp)
-              : null;
-          if (parsedPlayerHcp === null) {
-            checks.push({
-              label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
-              userValue: "Amateur (HCP not set)",
-              passed: false,
-            });
-            failures.push({
-              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)}) only. A verified Handicap Index is required.`,
-              buttonLabel: "Pros & Cat. 1 Only",
-            });
-          } else if (parsedPlayerHcp > effectiveProTourMaxHcp) {
-            checks.push({
-              label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
-              userValue: `Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
-              passed: false,
-            });
-            failures.push({
-              reason: `This Pro Tour event is open to Verified Professionals and Category 1 Amateurs (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)}) only. Your Handicap Index is ${parsedPlayerHcp.toFixed(1)}.`,
-              buttonLabel: "Pros & Cat. 1 Only",
-            });
-          } else {
-            checks.push({
-              label: "Division",
-              requirement: `Required: Pro or Cat. 1 (HCP â‰¤ ${effectiveProTourMaxHcp.toFixed(1)})`,
-              userValue: `Cat. 1 Amateur (HCP ${parsedPlayerHcp.toFixed(1)})`,
-              passed: true,
-            });
-          }
-        }
       }
 
       if (Array.isArray(t.playerTypes) && t.playerTypes.length > 0) {
@@ -7373,7 +7108,7 @@ export default function MobilePreviewPage() {
         const maxH = t.maxHandicap != null ? Number(t.maxHandicap) : null;
         const reqLabel =
           minH !== null && maxH !== null
-            ? `Required: ${minH} â€“ ${maxH}`
+            ? `Required: ${minH} – ${maxH}`
             : maxH !== null
               ? `Required: ${maxH} or lower`
               : minH !== null
@@ -7417,18 +7152,6 @@ export default function MobilePreviewPage() {
           });
         }
       }
-    } else if ((t as any).viewerEligibility && (t as any).viewerEligibility.eligible === false) {
-      const ve = (t as any).viewerEligibility;
-      checks.push({
-        label: "Eligibility",
-        requirement: ve.buttonLabel || "Restricted",
-        userValue: "Not eligible",
-        passed: false,
-      });
-      failures.push({
-        reason: ve.reason || "You are not eligible to register for this tournament.",
-        buttonLabel: ve.buttonLabel || "Not Eligible",
-      });
     }
 
     const maxPlayers = t.maxPlayers != null ? Number(t.maxPlayers) : null;
@@ -7477,7 +7200,7 @@ export default function MobilePreviewPage() {
     if (!t?.id || isRegisteringTournament) return { ok: false };
     const token =
       typeof window !== "undefined"
-        ? getInMemoryMobileToken()
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
         : null;
     if (!token && !authenticatedPlayer) {
       showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
@@ -7608,7 +7331,7 @@ export default function MobilePreviewPage() {
           status: regStatusUpper,
           paidAt,
           isFree: feeNum <= 0,
-          division: options?.division || `${genderLabel} Â· ${hcpDisplay}`,
+          division: options?.division || `${genderLabel} · ${hcpDisplay}`,
         });
         switchScreen("checkout-summary");
       }
@@ -7625,7 +7348,7 @@ export default function MobilePreviewPage() {
     if (!t) return;
     const token =
       typeof window !== "undefined"
-        ? getInMemoryMobileToken()
+        ? localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token")
         : null;
     if (!authenticatedPlayer && !token) {
       showToast("Please sign in to register for this tournament.", "alert", "SIGN IN REQUIRED");
@@ -7929,14 +7652,16 @@ export default function MobilePreviewPage() {
         return;
       }
 
-      // Successful player login directly from database â€” store JWT strictly in memory (HttpOnly cookie persists session)
+      // Successful player login directly from database
       const user = data.user || data;
       if (data.accessToken) {
-        setInMemoryMobileToken(data.accessToken);
-      } else {
-        markMobileSessionHint(true);
+        try {
+          localStorage.setItem("openclub_access_token", data.accessToken);
+          localStorage.setItem("openclub_mobile_token", data.accessToken);
+          localStorage.setItem("openclub_last_user_email", user.email || email);
+          setRememberedEmail(user.email || email);
+        } catch { }
       }
-      setRememberedEmail(user.email || email);
       const rawName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
       const name = rawName || (user.name ? user.name : user.email ? (user.email.split("@")[0].toLowerCase() === "admin" ? "Tournament Administrator" : user.email.split("@")[0]) : "Tournament Player");
       const initials = `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || user.email.substring(0, 2).toUpperCase();
@@ -7951,20 +7676,17 @@ export default function MobilePreviewPage() {
         dob: user.dob || undefined,
         club: (user.club?.name && !user.club.name.toLowerCase().includes("openclub") && !user.club.name.toLowerCase().includes("open club"))
           ? user.club.name
-          : (user.homeClub || regHomeClub.trim() || user.club?.name || ""),
-        clubId: user.clubId || user.club?.id || undefined,
+          : (user.homeClub || regHomeClub.trim() || user.club?.name || "Ikoyi Golf Club"),
         city: user.city || "",
         state: user.state || "",
         avatar: user.profilePhoto || user.avatarUrl || user.avatar || initials,
-        status: "Tour Card â€¢ Active",
+        status: "Tour Card • Active",
         isPro: Boolean(user.isPro || user.classification === "PROFESSIONAL"),
-        isVerifiedPro: Boolean(user.isVerifiedPro),
         classification: user.classification,
       });
 
       // Seamless direct transition to tournament hub without intrusive toast
       setGroupingsRefreshKey((k) => k + 1);
-      void fetchTournamentsFromDatabase(false);
       switchScreen("hub");
     } catch {
       setLoginError(null);
@@ -8032,260 +7754,178 @@ export default function MobilePreviewPage() {
     return [phoneSlots[0], phoneSlots[1], phoneSlots[2]];
   };
 
-  // --- Consistent Editorial Skeleton Loaders for all Mobile Screens ---
+  // --- Consistent Skeleton Loaders for all Mobile Screens ---
   const renderHubSkeleton = () => (
     <div className="flex-1 min-h-full flex flex-col pb-6 bg-[#f5f1e6] relative overflow-x-hidden select-none animate-pulse">
       {/* 1. Top Scenic Hero Area Placeholder */}
-      <div className="relative w-full h-[300px] shrink-0 bg-[#0f3d2e] p-4 flex flex-col justify-between">
+      <div className="relative w-full h-[310px] shrink-0 bg-[#0a261a] p-4 flex flex-col justify-between">
+        {/* Top Action Bar */}
         <div className="flex items-center justify-end gap-2 pt-1">
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
           <div className="w-9 h-9 rounded-full bg-white/15 border border-white/20" />
         </div>
+        {/* Competitor Profile Identity */}
         <div className="flex flex-col items-start pb-2">
-          <div className="w-14 h-14 rounded-full bg-white/20 border-2 border-white/35 mb-3" />
+          <div className="w-14 h-14 rounded-full bg-white/20 border-2 border-white/40 mb-3" />
           <div className="h-2.5 w-28 rounded-md bg-white/20 mb-2" />
           <div className="h-6 w-44 rounded-lg bg-white/30 mb-2.5" />
-          <div className="h-6 w-32 rounded-full bg-[#c9f26b]/25 border border-[#c9f26b]/30" />
+          <div className="h-6 w-32 rounded-full bg-white/15 border border-white/20" />
         </div>
       </div>
 
       {/* 2. Dual Floating Action Cards */}
       <div className="-mt-5 px-4 relative z-10 w-full">
         <div className="flex items-center gap-2.5">
-          {[0, 1].map((i) => (
-            <div key={i} className="flex-1 h-[68px] bg-[#fffdf7] rounded-2xl px-3 border border-[#0f3d2e]/10 shadow-2xs flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#c9f26b]/45 shrink-0" />
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <div className="h-3.5 w-16 rounded-md bg-[#0f3d2e]/15" />
-                <div className="h-2.5 w-24 rounded-md bg-[#0f3d2e]/8" />
-              </div>
+          <div className="flex-1 h-[68px] bg-white rounded-2xl px-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#e2ede5] shrink-0" />
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <div className="h-3.5 w-16 rounded-md bg-slate-200/80" />
+              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
             </div>
-          ))}
+          </div>
+          <div className="flex-1 h-[68px] bg-white rounded-2xl px-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#e2ede5] shrink-0" />
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <div className="h-3.5 w-16 rounded-md bg-slate-200/80" />
+              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* 3. Friends Playing Now Avatar Row */}
+      {/* 4. Friends Playing Now Avatar Row */}
       <div className="w-full px-4 pt-6">
-        <div className="h-3.5 w-36 rounded-md bg-[#0f3d2e]/12 mb-3" />
+        <div className="h-4 w-36 rounded-md bg-slate-200/90 mb-3" />
         <div className="flex items-center gap-3">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex flex-col items-center gap-1.5">
-              <div className="w-12 h-12 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs" />
-              <div className="h-2 w-10 rounded-md bg-[#0f3d2e]/10" />
+              <div className="w-12 h-12 rounded-full bg-white border border-slate-200/80 shadow-2xs" />
+              <div className="h-2 w-10 rounded-md bg-slate-200/80" />
             </div>
           ))}
         </div>
       </div>
 
-      {/* 4. Upcoming Rounds Card Skeleton (Regal Deep Navy) */}
+      {/* 5. Featured Tournaments Carousel Section */}
       <div className="w-full px-4 pt-5">
-        <div className="flex items-center justify-between mb-3">
-          <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/12" />
-          <div className="h-3 w-16 rounded-md bg-[#0f3d2e]/8" />
-        </div>
-        <div className="w-full rounded-[24px] bg-[#132247] p-4 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="h-2.5 w-20 rounded bg-[#E5C158]/40" />
-            <div className="h-2.5 w-24 rounded bg-white/15" />
+        <div className="h-4 w-44 rounded-md bg-slate-200/90 mb-3" />
+        <div className="w-full h-[76px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center gap-3.5">
+          <div className="w-[50px] h-[50px] rounded-xl bg-[#f5f1e6] shrink-0" />
+          <div className="space-y-2 flex-1">
+            <div className="h-3.5 w-3/4 rounded-md bg-slate-200/80" />
+            <div className="h-2.5 w-1/2 rounded-md bg-slate-100" />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-white/15 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-4 w-3/4 rounded-md bg-white/25" />
-              <div className="h-2.5 w-1/2 rounded-md bg-white/15" />
-            </div>
-          </div>
-          <div className="h-10 w-full rounded-full bg-[#E5C158]/40" />
         </div>
       </div>
 
-      {/* 5. Handicap Tracker Card Skeleton */}
+      {/* 5.5 Handicap Tracker Card Skeleton */}
       <div className="w-full px-4 pt-4">
-        <div className="w-full h-[140px] rounded-[24px] bg-[#0f3d2e] p-4 flex flex-col justify-between">
+        <div className="w-full h-[148px] rounded-[24px] bg-[#052417] border border-[#0D3826] p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <div className="w-10 h-10 rounded-xl bg-[#c9f26b]/30" />
-            <div className="h-6 w-28 rounded-full bg-white/15" />
+            <div className="w-10 h-10 rounded-[13px] bg-[#093321]" />
+            <div className="h-6 w-28 rounded-full bg-[#093321]" />
           </div>
           <div className="space-y-1.5">
-            <div className="h-4 w-36 rounded-md bg-white/25" />
-            <div className="h-2.5 w-4/5 rounded-md bg-white/12" />
+            <div className="h-4 w-36 rounded-md bg-emerald-800/50" />
+            <div className="h-2.5 w-4/5 rounded-md bg-emerald-900/50" />
           </div>
           <div className="flex items-center justify-between">
-            <div className="h-3 w-24 rounded-md bg-[#c9f26b]/45" />
-            <div className="w-8 h-8 rounded-full bg-white/15" />
+            <div className="h-3 w-24 rounded-md bg-emerald-600/60" />
+            <div className="w-8 h-8 rounded-full bg-[#093321]" />
           </div>
         </div>
       </div>
-    </div>
-  );
 
-  const renderMyRoundsSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 pt-5 pb-3 shrink-0">
-        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/15" />
-        <div className="space-y-1.5 text-center">
-          <div className="h-5 w-28 rounded-md bg-[#132247]/15 mx-auto" />
-          <div className="h-2.5 w-32 rounded bg-[#132247]/10 mx-auto" />
-        </div>
-        <div className="h-9 w-16 rounded-full bg-[#132247]/20" />
-      </div>
-
-      {/* Segmented Tabs */}
-      <div className="px-4 mt-2 shrink-0">
-        <div className="h-11 rounded-xl bg-[#f5f1e6] border border-[#132247]/15 p-1 flex gap-1">
-          <div className="flex-1 rounded-lg bg-[#132247]/80" />
-          <div className="flex-1 rounded-lg bg-transparent" />
-        </div>
-      </div>
-
-      {/* Hero Navy Card + Schedule List */}
-      <div className="px-4 mt-4 space-y-4 flex-1 overflow-y-auto pb-6">
-        <div className="rounded-[26px] bg-[#132247] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="h-3 w-20 rounded bg-[#E5C158]/40" />
-            <div className="h-3 w-28 rounded bg-white/15" />
+      {/* 6. Recent Rounds Section */}
+      <div className="w-full px-4 pt-5 pb-6 space-y-2.5">
+        <div className="h-4 w-32 rounded-md bg-slate-200/90 mb-1" />
+        {[0, 1].map((i) => (
+          <div key={i} className="h-[64px] rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3 flex items-center justify-between">
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-40 rounded-md bg-slate-200/80" />
+              <div className="h-2.5 w-24 rounded-md bg-slate-100" />
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-[#e2ede5]" />
           </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-14 h-14 rounded-full bg-white/20 shrink-0" />
-            <div className="space-y-2 flex-1">
-              <div className="h-5 w-4/5 rounded-md bg-white/25" />
-              <div className="h-3 w-1/2 rounded bg-white/15" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 pt-2">
-            <div className="space-y-1.5 flex flex-col items-center">
-              <div className="h-5 w-20 rounded bg-white/25" />
-              <div className="h-2.5 w-24 rounded bg-white/15" />
-            </div>
-            <div className="space-y-1.5 flex flex-col items-center">
-              <div className="h-5 w-20 rounded bg-[#E5C158]/40" />
-              <div className="h-2.5 w-16 rounded bg-white/15" />
-            </div>
-          </div>
-          <div className="h-12 w-full rounded-full bg-[#E5C158]/45" />
-        </div>
-
-        <div className="space-y-2.5 pt-2">
-          <div className="h-2.5 w-32 rounded bg-[#132247]/15" />
-          {[0, 1].map((i) => (
-            <div key={i} className="rounded-[20px] bg-[#fffdf7] border border-[#132247]/10 p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 flex-1">
-                <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#132247]/10 shrink-0" />
-                <div className="space-y-2 flex-1">
-                  <div className="h-4 w-3/4 rounded bg-[#132247]/15" />
-                  <div className="h-3 w-1/2 rounded bg-[#132247]/8" />
-                </div>
-              </div>
-              <div className="w-4 h-4 rounded bg-[#132247]/10 shrink-0" />
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
     </div>
   );
 
   const renderTournamentsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Top Section: Header & Search Bar */}
-      <div className="w-full shrink-0 z-20 bg-[#f5f1e6] border-b border-[#0f3d2e]/8">
-        <div className="w-full px-5 pt-4 pb-3 space-y-3">
+      {/* Fixed Top Section: Header & Search Bar */}
+      <div className="w-full shrink-0 z-20 bg-white border-b border-slate-200/60 shadow-2xs">
+        <div className="w-full px-6 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="h-10 w-10 rounded-full border border-[#0f3d2e]/15 bg-[#fffdf7]" />
-            <div className="h-5 w-32 rounded-md bg-[#0f3d2e]/15" />
-            <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+            <div className="h-10 w-10 rounded-full border border-slate-200 bg-white shadow-2xs" />
+            <div className="h-5 w-32 rounded-md bg-slate-200/90" />
+            <div className="h-10 w-10 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15 shadow-2xs" />
           </div>
-          <div className="h-12 w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2.5">
-            <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
-            <div className="h-3.5 w-40 rounded-md bg-[#0f3d2e]/10" />
+          <div className="h-12 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2.5">
+            <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
+            <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
           </div>
         </div>
       </div>
 
       {/* Category Filter Pills Row */}
       <div className="px-4 py-3 flex gap-2 overflow-x-hidden shrink-0">
-        <div className="h-8 w-16 rounded-full bg-[#0f3d2e]/80" />
-        <div className="h-8 w-22 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
-        <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
-        <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+        <div className="h-8 w-16 rounded-full bg-white border border-[#0f3d2e]/12 shadow-xs" />
+        <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-transparent" />
+        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
+        <div className="h-8 w-24 rounded-full bg-[#f5f1e6] border border-transparent" />
       </div>
 
-      {/* Editorial Tournament Card List */}
-      <div className="px-4 pt-1 pb-6 space-y-4 flex-1 overflow-y-auto">
+      {/* Tournament Card List */}
+      <div className="px-4 pt-3 pb-6 space-y-4 flex-1 overflow-y-auto">
         {[0, 1].map((i) => (
-          <div key={i} className="rounded-[28px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs overflow-hidden">
-            <div className="h-48 bg-[#0f3d2e]/18 relative p-4 flex justify-between items-start">
-              <div className="h-6 w-24 rounded-full bg-[#c9f26b]/60" />
-              <div className="w-11 h-11 rounded-full bg-white/80" />
-              <div className="absolute bottom-4 left-4 right-4 space-y-2">
+          <div key={i} className="rounded-3xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden">
+            {/* Top Scenic Banner with Badge & Action Buttons */}
+            <div className="h-44 sm:h-48 bg-slate-200/80 relative p-3.5 flex justify-between items-start">
+              <div className="h-6 w-20 rounded-lg bg-emerald-200/70" />
+              <div className="flex gap-2">
+                <div className="w-9 h-9 rounded-full bg-white/70" />
+                <div className="w-9 h-9 rounded-full bg-white/70" />
+              </div>
+              <div className="absolute bottom-3 left-3.5 right-3.5 space-y-2">
                 <div className="h-5 w-3/4 rounded-md bg-white/80" />
-                <div className="h-3.5 w-2/5 rounded-md bg-white/55" />
+                <div className="h-3.5 w-1/3 rounded-md bg-white/60" />
               </div>
             </div>
-            <div className="p-4 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
-                  <div className="space-y-1.5">
-                    <div className="h-4 w-32 rounded-md bg-[#0f3d2e]/15" />
-                    <div className="h-3 w-24 rounded-md bg-[#0f3d2e]/8" />
-                  </div>
-                </div>
-                <div className="text-right space-y-1">
-                  <div className="h-5 w-16 rounded-md bg-[#1f6b4f]/20 ml-auto" />
-                  <div className="h-2.5 w-12 rounded-md bg-[#0f3d2e]/8 ml-auto" />
+            {/* Middle Logo & Venue & Fee */}
+            <div className="p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/60 shrink-0" />
+                <div className="space-y-1.5">
+                  <div className="h-4 w-28 rounded-md bg-slate-200/90" />
+                  <div className="h-3 w-20 rounded-md bg-slate-100" />
                 </div>
               </div>
-              <div className="rounded-[20px] bg-[#0f3d2e] py-3.5 px-2 grid grid-cols-3 divide-x divide-white/10">
-                {[0, 1, 2].map((col) => (
-                  <div key={col} className="space-y-1.5 flex flex-col items-center">
-                    <div className="h-2 w-12 rounded bg-[#c9f26b]/35" />
-                    <div className="h-3.5 w-14 rounded bg-white/25" />
-                  </div>
-                ))}
+              <div className="text-right space-y-1">
+                <div className="h-4 w-16 rounded-md bg-emerald-200/80 ml-auto" />
+                <div className="h-2.5 w-12 rounded-md bg-slate-100 ml-auto" />
               </div>
-              <div className="h-12 w-full rounded-full bg-[#c9f26b]/55" />
+            </div>
+            {/* Bottom 3-Pillar Spec Display */}
+            <div className="border-t border-slate-100 px-3.5 py-3 grid grid-cols-3 divide-x divide-slate-100 text-center">
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-10 rounded bg-slate-200/80 mx-auto" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-14 rounded bg-slate-200/80 mx-auto" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-2.5 w-12 rounded bg-slate-100 mx-auto" />
+                <div className="h-3.5 w-12 rounded bg-emerald-200/80 mx-auto" />
+              </div>
             </div>
           </div>
         ))}
-      </div>
-    </div>
-  );
-
-  const renderTournamentFilterSkeleton = () => (
-    <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="w-full shrink-0 bg-[#f5f1e6] border-b border-[#0f3d2e]/10 px-6 pt-4 pb-3 flex items-center justify-between">
-        <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/15" />
-        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
-        <div className="h-7 w-14 rounded-full bg-white border border-[#0f3d2e]/12" />
-      </div>
-      <div className="flex-1 overflow-y-auto px-6 pt-5 space-y-6 pb-8">
-        {[0, 1].map((i) => (
-          <div key={i} className="space-y-2.5">
-            <div className="flex justify-between">
-              <div className="h-3 w-32 rounded bg-[#0f3d2e]/12" />
-              <div className="h-4 w-20 rounded-full bg-white border border-[#0f3d2e]/10" />
-            </div>
-            <div className="h-12 w-full rounded-xl bg-white border border-[#0f3d2e]/12" />
-          </div>
-        ))}
-        <div className="space-y-2.5">
-          <div className="h-3 w-24 rounded bg-[#0f3d2e]/12" />
-          <div className="flex flex-wrap gap-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className={`h-9 w-24 rounded-xl ${i === 0 ? "bg-[#0f3d2e]/80" : "bg-white border border-[#0f3d2e]/12"}`} />
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3.5">
-          <div className="h-16 rounded-2xl bg-white border border-[#0f3d2e]/12" />
-          <div className="h-16 rounded-2xl bg-white border border-[#0f3d2e]/12" />
-        </div>
-      </div>
-      <div className="p-4 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
-        <div className="h-12 w-full rounded-full bg-[#0f3d2e]/35" />
       </div>
     </div>
   );
@@ -8293,41 +7933,44 @@ export default function MobilePreviewPage() {
   const renderTournamentDetailsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
       {/* Top Cover Banner */}
-      <div className="relative w-full h-[300px] bg-[#0f3d2e]/22 shrink-0">
-        <div className="px-5 pt-4 flex items-center justify-between">
-          <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
-          <div className="flex gap-2">
-            <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
-            <div className="h-10 w-10 rounded-full bg-[#fffdf7]/80" />
+      <div className="relative w-full h-[330px] bg-slate-200/80 shrink-0">
+        <div className="px-6 pt-4 flex items-center justify-between">
+          <div className="h-10 w-10 rounded-full bg-white/60" />
+          <div className="flex gap-2.5">
+            <div className="h-10 w-10 rounded-full bg-white/60" />
+            <div className="h-10 w-10 rounded-full bg-white/60" />
           </div>
         </div>
-        <div className="absolute inset-x-0 bottom-12 px-5 space-y-2.5">
-          <div className="h-6 w-28 rounded-full bg-[#c9f26b]/70" />
+        <div className="absolute inset-x-0 bottom-12 px-6 space-y-2.5">
+          <div className="h-6 w-28 rounded-lg bg-emerald-200/80" />
           <div className="flex gap-2">
-            <div className="h-6 w-20 rounded-full bg-white/60" />
-            <div className="h-6 w-24 rounded-full bg-white/60" />
+            <div className="h-6 w-20 rounded-lg bg-white/60" />
+            <div className="h-6 w-24 rounded-lg bg-white/60" />
+            <div className="h-6 w-20 rounded-lg bg-emerald-200/80" />
           </div>
           <div className="h-4 w-32 rounded-md bg-white/60" />
         </div>
       </div>
 
       {/* Floating Card */}
-      <div className="relative z-20 mx-4 -mt-9 rounded-[26px] bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-sm p-5 space-y-4">
-        <div className="h-6 w-4/5 rounded-md bg-[#0f3d2e]/15" />
-        <div className="border-t border-[#0f3d2e]/8" />
+      <div className="relative z-20 mx-4 -mt-9 rounded-[26px] bg-white border border-slate-100 shadow-sm p-4 sm:p-5 space-y-4">
+        {/* Top: Tournament Title */}
+        <div className="h-6 w-4/5 rounded-md bg-slate-200/90" />
+        <div className="border-t border-slate-100" />
+        {/* Bottom 2-col row: Club & Entry Fee */}
         <div className="grid grid-cols-2 gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8" />
-              <div className="h-3.5 w-20 rounded bg-[#0f3d2e]/15" />
+            <div className="w-11 h-11 rounded-2xl bg-slate-100 shrink-0" />
+            <div className="space-y-1 flex-1">
+              <div className="h-2.5 w-8 rounded bg-slate-100" />
+              <div className="h-3.5 w-20 rounded bg-slate-200/80" />
             </div>
           </div>
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-xl bg-[#c9f26b]/55 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-2.5 w-12 rounded bg-[#0f3d2e]/8" />
-              <div className="h-3.5 w-16 rounded bg-[#1f6b4f]/25" />
+            <div className="w-11 h-11 rounded-2xl bg-emerald-100/60 shrink-0" />
+            <div className="space-y-1 flex-1">
+              <div className="h-2.5 w-12 rounded bg-slate-100" />
+              <div className="h-3.5 w-16 rounded bg-emerald-200/80" />
             </div>
           </div>
         </div>
@@ -8335,50 +7978,56 @@ export default function MobilePreviewPage() {
 
       {/* About Section */}
       <div className="px-4 pt-6 pb-8 space-y-3 flex-1 overflow-y-auto">
-        <div className="h-4 w-36 rounded-md bg-[#0f3d2e]/15" />
+        <div className="flex items-center gap-2 mb-3">
+          <div className="w-1.5 h-5 bg-[#0f3d2e] rounded-full shrink-0" />
+          <div className="h-4 w-36 rounded-md bg-slate-200/80" />
+        </div>
         <div className="space-y-2">
-          <div className="h-3 w-full rounded bg-[#0f3d2e]/10" />
-          <div className="h-3 w-5/6 rounded bg-[#0f3d2e]/10" />
-          <div className="h-3 w-4/6 rounded bg-[#0f3d2e]/10" />
+          <div className="h-3 w-full rounded bg-slate-200/70" />
+          <div className="h-3 w-5/6 rounded bg-slate-200/70" />
+          <div className="h-3 w-4/6 rounded bg-slate-200/70" />
         </div>
         <div className="flex gap-2 pt-2">
-          <div className="h-8 w-28 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
-          <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
-          <div className="h-8 w-24 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+          <div className="h-7 w-32 rounded-full bg-[#f5f1e6]" />
+          <div className="h-7 w-28 rounded-full bg-[#f5f1e6]" />
+          <div className="h-7 w-24 rounded-full bg-[#f5f1e6]" />
         </div>
       </div>
 
       {/* Pinned Bottom CTA Bar */}
-      <div className="p-4 bg-[#f5f1e6] border-t border-[#0f3d2e]/10 shrink-0">
-        <div className="h-12 w-full rounded-full bg-[#0f3d2e]/35" />
+      <div className="p-4 bg-white border-t border-slate-100 shrink-0">
+        <div className="h-12 w-full rounded-xl bg-[#0f3d2e]/30" />
       </div>
     </div>
   );
 
   const renderNotificationsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between bg-[#f5f1e6] border-b border-[#0f3d2e]/8 shrink-0">
-        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
-        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
-        <div className="h-6 w-16 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10" />
+      {/* Top Header */}
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+        <div className="h-4 w-28 rounded-md bg-slate-200/90" />
+        <div className="h-6 w-16 rounded-md bg-slate-100" />
       </div>
 
+      {/* Filter Tabs */}
       <div className="px-4 pt-3 pb-2 shrink-0">
-        <div className="h-10 w-full rounded-xl bg-[#fffdf7] border border-[#0f3d2e]/12 p-1 flex gap-1">
-          <div className="flex-1 rounded-lg bg-[#0f3d2e]/80" />
+        <div className="h-10 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-1 flex gap-1">
+          <div className="flex-1 rounded-lg bg-white shadow-2xs" />
           <div className="flex-1 rounded-lg bg-transparent" />
           <div className="flex-1 rounded-lg bg-transparent" />
         </div>
       </div>
 
+      {/* Feed Cards */}
       <div className="px-4 py-2 space-y-3 flex-1 overflow-y-auto">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 flex gap-3 items-start">
-            <div className="w-10 h-10 rounded-xl bg-[#c9f26b]/55 shrink-0" />
+          <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex gap-3 items-start">
+            <div className="w-10 h-10 rounded-full bg-[#E2EDE5] shrink-0" />
             <div className="flex-1 space-y-2">
-              <div className="h-3.5 w-3/4 rounded-md bg-[#0f3d2e]/15" />
-              <div className="h-3 w-5/6 rounded-md bg-[#0f3d2e]/8" />
-              <div className="h-2.5 w-16 rounded-md bg-[#0f3d2e]/8" />
+              <div className="h-3.5 w-3/4 rounded-md bg-slate-200/90" />
+              <div className="h-3 w-5/6 rounded-md bg-slate-100" />
+              <div className="h-2.5 w-16 rounded-md bg-slate-100" />
             </div>
           </div>
         ))}
@@ -8388,37 +8037,41 @@ export default function MobilePreviewPage() {
 
   const renderAddFriendsSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between bg-[#f5f1e6] border-b border-[#0f3d2e]/8 shrink-0">
-        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
-        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
-        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
+      {/* Top Header */}
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+        <div className="h-4 w-28 rounded-md bg-slate-200/90" />
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
       </div>
 
       <div className="px-4 py-4 space-y-4 flex-1 overflow-y-auto">
-        <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-4 flex items-center justify-between">
+        {/* Contact Sync Banner */}
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-4 flex items-center justify-between">
           <div className="space-y-1.5 flex-1 pr-3">
-            <div className="h-4 w-36 rounded-md bg-[#0f3d2e]/15" />
-            <div className="h-3 w-48 rounded-md bg-[#0f3d2e]/8" />
+            <div className="h-4 w-36 rounded-md bg-slate-200/90" />
+            <div className="h-3 w-48 rounded-md bg-slate-100" />
           </div>
-          <div className="h-9 w-24 rounded-full bg-[#0f3d2e]/30 shrink-0" />
+          <div className="h-9 w-24 rounded-xl bg-[#0f3d2e]/30 shrink-0" />
         </div>
 
-        <div className="h-11 w-full rounded-xl bg-white border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2">
-          <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
-          <div className="h-3.5 w-36 rounded-md bg-[#0f3d2e]/10" />
+        {/* Search Bar */}
+        <div className="h-11 w-full rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 px-3.5 flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-[#8CA0BA]/50" />
+          <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
         </div>
 
+        {/* Suggested Golfer Cards */}
         <div className="space-y-3">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 flex items-center justify-between">
+            <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/15 shrink-0" />
+                <div className="w-11 h-11 rounded-full bg-[#E2EDE5] shrink-0" />
                 <div className="space-y-1.5">
-                  <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/15" />
-                  <div className="h-2.5 w-20 rounded-md bg-[#0f3d2e]/8" />
+                  <div className="h-3.5 w-32 rounded-md bg-slate-200/90" />
+                  <div className="h-2.5 w-20 rounded-md bg-slate-100" />
                 </div>
               </div>
-              <div className="h-8 w-20 rounded-full bg-[#c9f26b]/55" />
+              <div className="h-8 w-22 rounded-full bg-[#f5f1e6] border border-[#0f3d2e]/15" />
             </div>
           ))}
         </div>
@@ -8427,93 +8080,71 @@ export default function MobilePreviewPage() {
   );
 
   const renderLoginSkeleton = () => (
-    <div className="flex-1 flex flex-col justify-between p-6 bg-[#f5f1e6] overflow-y-auto select-none animate-pulse">
+    <div className="flex-1 flex flex-col justify-between p-6 bg-white overflow-y-auto select-none animate-pulse">
       <div className="w-full max-w-sm mx-auto space-y-4">
         {/* Hero Squircle Brand Badge (76x76 geometry) */}
-        <div className="flex justify-center pt-4 pb-1">
-          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/12 flex items-center justify-center shadow-xs">
-            <div className="w-8 h-8 rounded-full bg-[#0f3d2e]/35" />
+        <div className="flex justify-center pt-2 pb-1">
+          <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-[#0f3d2e]/40" />
           </div>
         </div>
 
         {/* Title & Subtitle */}
         <div className="text-center space-y-2 pb-1">
-          <div className="h-7 w-48 rounded-lg bg-[#0f3d2e]/15 mx-auto" />
-          <div className="h-3.5 w-40 rounded-md bg-[#0f3d2e]/8 mx-auto" />
+          <div className="h-7 w-48 rounded-lg bg-slate-200/90 mx-auto" />
+          <div className="h-3.5 w-32 rounded-md bg-slate-100 mx-auto" />
         </div>
 
         {/* Google OAuth Button */}
-        <div className="w-full h-12 rounded-2xl border border-[#0f3d2e]/12 bg-white shadow-2xs" />
+        <div className="w-full h-12 rounded-2xl border border-slate-200/90 bg-white shadow-2xs" />
 
         {/* Divider */}
-        <div className="h-2 w-28 rounded-md bg-[#0f3d2e]/10 mx-auto my-2" />
+        <div className="h-2 w-28 rounded-md bg-slate-100 mx-auto my-2" />
 
-        {/* Crisp White Inputs */}
+        {/* Inputs */}
         <div className="space-y-3.5">
-          <div className="w-full h-12 rounded-xl bg-white border border-[#0f3d2e]/12" />
-          <div className="w-full h-12 rounded-xl bg-white border border-[#0f3d2e]/12" />
+          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
+          <div className="w-full h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12" />
         </div>
 
         {/* Action Row */}
         <div className="flex items-center justify-between pt-1">
-          <div className="h-3 w-24 rounded-md bg-[#0f3d2e]/10" />
-          <div className="h-3 w-28 rounded-md bg-[#0f3d2e]/10" />
+          <div className="h-3 w-24 rounded-md bg-slate-100" />
+          <div className="h-3 w-28 rounded-md bg-slate-100" />
         </div>
 
         {/* Submit Button */}
-        <div className="w-full h-12 rounded-full bg-[#0f3d2e]/35 mt-2" />
+        <div className="w-full h-12 rounded-xl bg-[#0f3d2e]/30 mt-2" />
       </div>
     </div>
   );
 
   const renderLeaderboardSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      {/* Top Bar */}
-      <div className="px-4 pt-4 pb-3 flex items-center justify-between shrink-0">
-        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
-        <div className="h-5 w-28 rounded-md bg-[#0f3d2e]/15" />
-        <div className="h-7 w-16 rounded-full bg-[#0f3d2e]/80" />
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+        <div className="h-4 w-32 rounded-md bg-slate-200/90" />
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
       </div>
-
-      <div className="px-4 py-2 space-y-3.5 flex-1 overflow-y-auto">
-        {/* Tournament Info Card */}
-        <div className="rounded-[24px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 space-y-3">
-          <div className="h-3 w-36 rounded bg-[#1f6b4f]/25" />
-          <div className="h-6 w-4/5 rounded-md bg-[#0f3d2e]/15" />
-          <div className="h-3 w-48 rounded bg-[#0f3d2e]/8" />
-          <div className="rounded-2xl bg-[#f5f1e6] p-3 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-white border border-[#0f3d2e]/10 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-2.5 w-16 rounded bg-[#0f3d2e]/10" />
-              <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/15" />
-            </div>
+      <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto">
+        <div className="rounded-2xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-3.5 flex justify-between">
+          <div className="space-y-1">
+            <div className="h-3 w-28 rounded-md bg-slate-200/80" />
+            <div className="h-2.5 w-16 rounded-md bg-slate-100" />
           </div>
+          <div className="h-6 w-16 rounded-full bg-[#f5f1e6]" />
         </div>
-
-        {/* Total / R1..R4 Tabs */}
-        <div className="h-11 rounded-2xl bg-[#0f3d2e]/[0.06] p-1 grid grid-cols-5 gap-1">
-          <div className="rounded-xl bg-[#0f3d2e]/80" />
-          <div className="rounded-xl bg-transparent" />
-          <div className="rounded-xl bg-transparent" />
-          <div className="rounded-xl bg-transparent" />
-          <div className="rounded-xl bg-transparent" />
-        </div>
-
-        {/* Standings Rows */}
         {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/8 shadow-2xs p-3.5 flex items-center justify-between">
+          <div key={i} className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-6 h-5 rounded-md bg-[#0f3d2e]/12" />
-              <div className="w-10 h-10 rounded-full bg-[#0f3d2e]/20 shrink-0" />
-              <div className="space-y-1.5">
-                <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/15" />
-                <div className="h-2.5 w-24 rounded-md bg-[#0f3d2e]/8" />
+              <div className="w-6 h-6 rounded-md bg-slate-200/80" />
+              <div className="w-9 h-9 rounded-full bg-[#E2EDE5]" />
+              <div className="space-y-1">
+                <div className="h-3.5 w-32 rounded-md bg-slate-200/90" />
+                <div className="h-2.5 w-20 rounded-md bg-slate-100" />
               </div>
             </div>
-            <div className="space-y-1 text-right">
-              <div className="h-5 w-8 rounded-md bg-[#0f3d2e]/15 ml-auto" />
-              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8 ml-auto" />
-            </div>
+            <div className="h-6 w-10 rounded-md bg-slate-200/80" />
           </div>
         ))}
       </div>
@@ -8522,29 +8153,27 @@ export default function MobilePreviewPage() {
 
   const renderScorecardSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] min-h-0 select-none animate-pulse">
-      <div className="px-4 pt-4 pb-3 flex items-center justify-between shrink-0">
-        <div className="h-10 w-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
-        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
-        <div className="w-10" />
+      <div className="px-6 pt-4 pb-3 flex items-center justify-between bg-white border-b border-slate-100 shrink-0">
+        <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-2xs" />
+        <div className="h-4 w-36 rounded-md bg-slate-200/90" />
+        <div className="w-8" />
       </div>
-      <div className="px-4 py-2 space-y-3.5 flex-1 overflow-y-auto">
-        <div className="h-36 rounded-[24px] bg-[#0f3d2e] p-5 flex flex-col justify-between">
-          <div className="h-3.5 w-40 rounded-md bg-[#c9f26b]/35" />
-          <div className="h-6 w-48 rounded-md bg-white/25" />
-          <div className="grid grid-cols-4 gap-2 pt-1">
-            {[0, 1, 2, 3].map((col) => (
-              <div key={col} className="space-y-1 flex flex-col items-center">
-                <div className="h-2.5 w-10 rounded bg-white/15" />
-                <div className="h-5 w-10 rounded bg-white/25" />
-              </div>
-            ))}
+      <div className="px-4 py-3 space-y-3 flex-1 overflow-y-auto">
+        <div className="h-32 rounded-2xl bg-[#0A2619] p-4 flex flex-col justify-between">
+          <div className="h-4 w-40 rounded-md bg-emerald-700/60" />
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-emerald-800/80" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-3 w-32 rounded-md bg-emerald-700/60" />
+              <div className="h-2.5 w-24 rounded-md bg-emerald-700/40" />
+            </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 shadow-2xs p-3.5 space-y-2.5">
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-10 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 flex items-center justify-between px-3">
-              <div className="h-3 w-20 rounded-md bg-[#0f3d2e]/12" />
-              <div className="h-4 w-8 rounded-md bg-[#0f3d2e]/15" />
+            <div key={i} className="h-10 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 flex items-center justify-between px-3">
+              <div className="h-3 w-16 rounded-md bg-slate-200/80" />
+              <div className="h-4 w-8 rounded-md bg-slate-200/80" />
             </div>
           ))}
         </div>
@@ -8555,106 +8184,48 @@ export default function MobilePreviewPage() {
   const renderHandicapTrackerSkeleton = () => (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] overflow-hidden select-none animate-pulse">
       {/* Top Header Skeleton */}
-      <div className="px-4 pt-5 pb-3 flex items-center justify-between shrink-0">
-        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15" />
-        <div className="h-5 w-36 rounded-md bg-[#0f3d2e]/15" />
+      <div className="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="w-10 h-10 rounded-full bg-slate-200/80" />
+        <div className="h-5 w-36 rounded-md bg-slate-200/80" />
         <div className="w-10 h-10 shrink-0" />
       </div>
       {/* Scrollable Body Bones */}
-      <div className="px-4 pt-2 space-y-4 flex-1 overflow-hidden w-full">
+      <div className="p-4 space-y-5 flex-1 overflow-hidden max-w-sm mx-auto w-full">
         {/* Hero Card Bone */}
-        <div className="w-full h-[180px] rounded-[26px] bg-[#0f3d2e] p-5 flex flex-col justify-between">
+        <div className="w-full h-[184px] rounded-[28px] bg-[#052417] p-6 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <div className="h-3 w-28 rounded bg-white/20" />
-            <div className="h-7 w-24 rounded-full bg-[#c9f26b]/30" />
+            <div className="space-y-1.5">
+              <div className="h-2.5 w-20 rounded bg-[#00C853]/30" />
+              <div className="h-2.5 w-12 rounded bg-[#00C853]/30" />
+            </div>
+            <div className="h-8 w-28 rounded-full bg-[#00C853]/20" />
           </div>
           <div className="flex items-baseline gap-2.5">
-            <div className="h-12 w-24 rounded-lg bg-white/25" />
-            <div className="h-4 w-16 rounded bg-[#c9f26b]/35" />
+            <div className="h-12 w-28 rounded-lg bg-white/25" />
+            <div className="h-4 w-12 rounded bg-white/15" />
           </div>
           <div className="h-3 w-48 rounded bg-white/15" />
         </div>
         {/* 3 Stat Tiles Bones */}
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-[#fffdf7] rounded-2xl p-3.5 border border-[#0f3d2e]/10 space-y-2">
-              <div className="h-2.5 w-14 rounded bg-[#0f3d2e]/10" />
-              <div className="h-6 w-12 rounded bg-[#0f3d2e]/15" />
-              <div className="h-2.5 w-10 rounded bg-[#0f3d2e]/8" />
+            <div key={i} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+              <div className="h-2.5 w-14 rounded bg-slate-200/80" />
+              <div className="h-6 w-12 rounded bg-slate-200/90" />
+              <div className="h-2.5 w-10 rounded bg-slate-100" />
             </div>
           ))}
         </div>
-        {/* Recent Rounds List Bones */}
-        <div className="space-y-2.5 pt-1">
-          <div className="h-3.5 w-32 rounded bg-[#0f3d2e]/12" />
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-[16px] bg-[#fffdf7] border border-[#0f3d2e]/8 px-3.5 py-3 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 shrink-0" />
-              <div className="flex-1 space-y-1.5">
-                <div className="h-3.5 w-36 rounded bg-[#0f3d2e]/15" />
-                <div className="h-2.5 w-24 rounded bg-[#0f3d2e]/8" />
-              </div>
-              <div className="h-6 w-16 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+        {/* Index Trend Chart Bone */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1.5">
+              <div className="h-4 w-24 rounded bg-slate-200/90" />
+              <div className="h-3 w-20 rounded bg-slate-100" />
             </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderProCoachingSkeleton = () => (
-    <div className="flex-1 min-h-full flex flex-col bg-[#f5f1e6] relative overflow-hidden animate-pulse">
-      {/* Header Bone */}
-      <div className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
-        <div className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 shrink-0" />
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="h-4 w-24 rounded-lg bg-[#0f3d2e]/15" />
-          <div className="h-2.5 w-28 rounded-full bg-[#1f6b4f]/20" />
-        </div>
-        <div className="h-9 w-24 rounded-full bg-[#0f3d2e]/15 shrink-0" />
-      </div>
-
-      <div className="px-4 mt-2 space-y-5">
-        {/* Search Input Bone */}
-        <div className="h-12 w-full rounded-full bg-white border border-[#0f3d2e]/10 px-4 flex items-center gap-3">
-          <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/15" />
-          <div className="h-3.5 w-40 rounded-full bg-[#0f3d2e]/10" />
-        </div>
-
-        {/* Home Club Card Bone */}
-        <div className="space-y-2.5">
-          <div className="h-3 w-28 rounded-full bg-[#1f6b4f]/20" />
-          <div className="rounded-[22px] bg-[#fffdf7] border-2 border-[#c9f26b]/60 p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5 flex-1">
-              <div className="w-12 h-12 rounded-full bg-[#0f3d2e]/12 shrink-0" />
-              <div className="space-y-2 flex-1">
-                <div className="h-4 w-36 rounded-lg bg-[#0f3d2e]/15" />
-                <div className="h-3 w-24 rounded-full bg-[#0f3d2e]/10" />
-                <div className="h-5 w-24 rounded-full bg-[#c9f26b]/60" />
-              </div>
-            </div>
-            <div className="w-4 h-4 rounded-full bg-[#0f3d2e]/10 shrink-0" />
+            <div className="h-7 w-28 rounded-xl bg-[#f5f1e6]" />
           </div>
-        </div>
-
-        {/* All Golf Clubs List Bones */}
-        <div className="space-y-2.5">
-          <div className="h-3 w-24 rounded-full bg-[#1f6b4f]/20" />
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3 flex-1">
-                <div className="w-11 h-11 rounded-full bg-[#0f3d2e]/12 shrink-0" />
-                <div className="space-y-2 flex-1">
-                  <div className="h-4 w-40 rounded-lg bg-[#0f3d2e]/15" />
-                  <div className="h-3 w-28 rounded-full bg-[#0f3d2e]/10" />
-                </div>
-              </div>
-              <div className="h-6 w-20 rounded-full bg-[#0f3d2e]/10 shrink-0" />
-            </div>
-          ))}
+          <div className="h-32 w-full rounded-xl bg-[#f5f1e6]" />
         </div>
       </div>
     </div>
@@ -8664,15 +8235,9 @@ export default function MobilePreviewPage() {
     switch (screen) {
       case "hub":
         return renderHubSkeleton();
-      case "my-rounds":
-        return renderMyRoundsSkeleton();
-      case "pro-coaching":
-      case "play-golf":
-        return renderProCoachingSkeleton();
       case "tournaments":
-        return renderTournamentsSkeleton();
       case "tournament-filter":
-        return renderTournamentFilterSkeleton();
+        return renderTournamentsSkeleton();
       case "tournament-details":
         return renderTournamentDetailsSkeleton();
       case "notifications":
@@ -8704,11 +8269,11 @@ export default function MobilePreviewPage() {
   // --- Persistent Mobile Bottom Navigation Bar (Full Width, Zero Radius, Animated Icons) ---
   const renderBottomNav = (currentScreen?: ScreenId) => {
     if (currentScreen === "tournament-details") return null;
-    let activeTab: "home" | "tournaments" | "play-golf" | "booking" | "deals" = activeBottomNavTab;
+    let activeTab: "home" | "tournaments" | "play-golf" | "challenges" | "deals" = activeBottomNavTab;
     if (currentScreen === "hub" || currentScreen === "my-friends" || currentScreen === "notifications") activeTab = "home";
     else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
-    else if (currentScreen === "scoring" || currentScreen === "play-golf") activeTab = "play-golf";
-    else if (currentScreen === "pro-coaching") activeTab = "booking";
+    else if (currentScreen === "scoring") activeTab = "play-golf";
+    else if (currentScreen === "leaderboard") activeTab = "challenges";
 
     return (
       <nav
@@ -8768,7 +8333,8 @@ export default function MobilePreviewPage() {
             type="button"
             onClick={() => {
               setActiveBottomNavTab("play-golf");
-              switchScreen("play-golf");
+              showToast("Ready to tee off. Launching live scoring...", "success", "PLAY GOLF");
+              setTimeout(() => switchScreen("scoring"), 200);
             }}
             className="w-full h-full flex flex-col items-center justify-end transition-all active:scale-95 cursor-pointer group relative"
             aria-label="Start scoring or play golf"
@@ -8821,26 +8387,27 @@ export default function MobilePreviewPage() {
             </span>
           </button>
 
-          {/* 4. Booking */}
+          {/* 4. Stats */}
           <button
             type="button"
             onClick={() => {
-              setActiveBottomNavTab("booking");
-              switchScreen("pro-coaching");
+              setActiveBottomNavTab("challenges");
+              showToast("Active Club Challenges & Leaderboards", "success", "STATS");
+              switchScreen("leaderboard");
             }}
             className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
-            <div className={activeTab === "booking" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
-              <CalendarCheck
-                className={`w-5 h-5 transition-colors ${activeTab === "booking" ? "text-[#1f6b4f] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
+            <div className={activeTab === "challenges" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
+              <Trophy
+                className={`w-5 h-5 transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f] fill-[#009A60]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "booking" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "challenges" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Booking
+              Stats
             </span>
           </button>
 
@@ -8875,9 +8442,7 @@ export default function MobilePreviewPage() {
   // Reusable Screen Content Renderer for any phone slot
   const renderScreenContent = (targetScreen: ScreenId, phoneIdx: number) => {
     const rawDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
-    const currentIsPro = authenticatedPlayer
-      ? Boolean(authenticatedPlayer.isPro || authenticatedPlayer.classification === "PROFESSIONAL")
-      : regClassification === "PROFESSIONAL";
+    const currentIsPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.classification === "PROFESSIONAL" || regClassification === "PROFESSIONAL");
     const currentDisplayName = formatPlayerName(rawDisplayName, { isPro: currentIsPro });
     const currentFirstName = (() => {
       if (authenticatedPlayer?.firstName?.trim()) return authenticatedPlayer.firstName.trim();
@@ -8897,7 +8462,7 @@ export default function MobilePreviewPage() {
         ? `${currentCity}, ${currentState}`.toUpperCase()
         : currentCity
           ? currentCity.toUpperCase()
-          : "INDEPENDENT GOLFER";
+          : "IKOYI GOLF CLUB";
     const currentHandicap = currentIsPro
       ? "0.0"
       : (authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null)
@@ -8907,12 +8472,13 @@ export default function MobilePreviewPage() {
     const isTablet = DEVICE_MODELS[phoneSlots[phoneIdx]?.model || "iphone-16-pro"]?.category === "tablet";
 
     const allAvailableHostClubs = Array.from(
-      new Set(
-        coursesList
-          .map((c) => c.name?.trim())
-          .filter((name): name is string => Boolean(name))
-      )
-    ).sort((a, b) => a.localeCompare(b));
+      new Set([
+        ...coursesList.map((c) => c.name),
+        ...coursesList.map((c) => c.name.replace(/ Course$/i, "").replace(/ Golf Course$/i, " Golf Club")),
+        ...liveTournaments.map((t) => t.organizerClub || t.courseName).filter(Boolean),
+        ...ALL_COMPREHENSIVE_GOLF_CLUBS,
+      ])
+    ).filter(Boolean).sort((a, b) => a.localeCompare(b));
 
     const screenCtx = {
       activeTournament,
@@ -8922,7 +8488,6 @@ export default function MobilePreviewPage() {
       urlScreen,
       activeScreen,
       setActiveScreen,
-      goBack,
       lastSyncedScreenRef,
       landingSlide,
       setLandingSlide,
@@ -9094,7 +8659,6 @@ export default function MobilePreviewPage() {
       setTournamentDetailTab,
       tournamentReturnScreen,
       leaderboardReturnScreen,
-      handicapReturnScreen,
       openTournamentDetails,
       isTournamentBookmarked,
       setIsTournamentBookmarked,
@@ -9210,7 +8774,6 @@ export default function MobilePreviewPage() {
       setSelectedTournamentIndex,
       isLoadingTournaments,
       setIsLoadingTournaments,
-      isHydratingAuth,
       recentRounds,
       setRecentRounds,
       courseHoles,
@@ -9484,13 +9047,6 @@ export default function MobilePreviewPage() {
       currentHandicap,
       isTablet,
       allAvailableHostClubs,
-      getInMemoryMobileToken,
-      pendingPlayGolfTarget,
-      setPendingPlayGolfTarget,
-      openPlayGolfSession: (target: { kind: "mini" | "casual"; id: string; preferLobby?: boolean }) => {
-        setPendingPlayGolfTarget(target);
-        switchScreen("play-golf");
-      },
     };
 
     // Global Skeleton Mode: render target screen's consistent skeleton loader
@@ -9571,8 +9127,6 @@ export default function MobilePreviewPage() {
         {targetScreen === "attestation" && <AttestationScreen ctx={screenCtx} />}
         {targetScreen === "hub" && <HubScreen ctx={screenCtx} />}
         {targetScreen === "my-rounds" && <MyRoundsScreen ctx={screenCtx} />}
-        {targetScreen === "pro-coaching" && <ProCoachingScreen ctx={screenCtx} />}
-        {targetScreen === "play-golf" && <PlayGolfScreen ctx={screenCtx} />}
         {targetScreen === "tournaments" && <TournamentsScreen ctx={screenCtx} />}
         {targetScreen === "tournament-filter" && <TournamentFilterScreen ctx={screenCtx} />}
         {targetScreen === "tournament-details" && <TournamentDetailsScreen ctx={screenCtx} />}
@@ -9596,74 +9150,13 @@ export default function MobilePreviewPage() {
           targetScreen === "error-state" ||
           targetScreen === "session-expired" ||
           targetScreen === "maintenance" ||
-          targetScreen === "update-required") && (() => {
-          if (targetScreen !== "offline") {
-            return (
-              <SystemStateScreen
-                variant={targetScreen}
-                switchScreen={switchScreen}
-                showToast={showToast}
-                onRetry={() => goBack("hub")}
-              />
-            );
-          }
-
-          // Smart context-aware offline recovery:
-          // Never drop the player onto Hole 1 of an unrelated official tournament!
-          const prevScreen = screenHistoryRef.current[screenHistoryRef.current.length - 1];
-          const cachedPg = getCachedPlayGolfSessions();
-          const ongoingPgMini = cachedPg?.minis.find(
-            (m: any) => String(m?.status || "").toUpperCase() === "IN_PROGRESS",
-          );
-          const ongoingPgCasual = cachedPg?.rounds.find(
-            (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
-          );
-          const regSet = new Set(Array.isArray(registeredTournamentIds) ? registeredTournamentIds : []);
-          const hasLiveOfficial = (Array.isArray(liveTournaments) ? liveTournaments : []).some(
-            (t: any) =>
-              t?.id &&
-              regSet.has(t.id) &&
-              (t.status === "LIVE" ||
-                String(t.rawStatus || "").toUpperCase() === "ONGOING" ||
-                String(t.rawStatus || "").toUpperCase() === "IN_PROGRESS"),
-          );
-
-          const hasOngoingPlayGolf = prevScreen === "play-golf" || Boolean(ongoingPgMini || ongoingPgCasual);
-          const canContinueScoring = hasOngoingPlayGolf || prevScreen === "scoring" || hasLiveOfficial;
-
-          const handleContinueOfflineScoring = () => {
-            if (prevScreen === "play-golf") {
-              goBack("play-golf");
-              return;
-            }
-            if (ongoingPgMini?.id) {
-              setPendingPlayGolfTarget({ kind: "mini", id: ongoingPgMini.id, preferLobby: false });
-              switchScreen("play-golf");
-              return;
-            }
-            if (ongoingPgCasual?.id) {
-              setPendingPlayGolfTarget({ kind: "casual", id: ongoingPgCasual.id });
-              switchScreen("play-golf");
-              return;
-            }
-            if (prevScreen === "scoring" || hasLiveOfficial) {
-              switchScreen("scoring");
-              return;
-            }
-            goBack("hub");
-          };
-
-          return (
+          targetScreen === "update-required") && (
             <SystemStateScreen
-              variant="offline"
+              variant={targetScreen}
               switchScreen={switchScreen}
               showToast={showToast}
-              onRetry={() => goBack("hub")}
-              secondaryLabelOverride={canContinueScoring ? "Continue offline scoring" : "Go back"}
-              onSecondary={canContinueScoring ? handleContinueOfflineScoring : () => goBack("hub")}
             />
-          );
-        })()}
+          )}
         {isNetworkOffline && targetScreen !== "offline" && (
           <button
             type="button"
@@ -9672,7 +9165,7 @@ export default function MobilePreviewPage() {
           >
             <span className="flex items-center gap-2 truncate">
               <span className="w-2 h-2 rounded-full bg-[#c9f26b] shrink-0" />
-              <span className="truncate">You&apos;re offline Â· Scores saved locally</span>
+              <span className="truncate">You&apos;re offline · Scores saved locally</span>
             </span>
             <span className="text-[#c9f26b] font-bold shrink-0">Details</span>
           </button>
@@ -9689,8 +9182,16 @@ export default function MobilePreviewPage() {
     const isTablet = modelSpec.category === "tablet";
 
     return (
-      <div key={index} className="flex flex-col items-center shrink-0">
-        {/* Hardware Control Card above phone */}
+      <div
+        key={index}
+        className={
+          isNativeMobileApp
+            ? "fixed inset-0 w-full h-[100dvh] flex flex-col overflow-hidden bg-[#f5f1e6]"
+            : "flex flex-col items-center shrink-0"
+        }
+      >
+        {/* Hardware Control Card above phone (hidden in native Capacitor app) */}
+        {!isNativeMobileApp && (
         <div
           style={{ width: `${modelSpec.width}px` }}
           className="flex flex-col gap-2 mb-3 px-1 transition-all"
@@ -9707,14 +9208,14 @@ export default function MobilePreviewPage() {
                 aria-label={`Select hardware model for ${viewMode === "single" ? "device" : `phone ${index + 1}`}`}
                 className="bg-[#0D1522] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
               >
-                <optgroup label="ðŸ“± Smartphones">
+                <optgroup label="📱 Smartphones">
                   <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
                   <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
                   <option value="pixel-9">Google Pixel 9 Pro</option>
                   <option value="iphone-notch">iPhone 14 / Classic Notch</option>
                   <option value="iphone-16-max">iPhone 16 Pro Max</option>
                 </optgroup>
-                <optgroup label="ðŸ’» Tablets">
+                <optgroup label="💻 Tablets">
                   <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
                   <option value="ipad-mini">iPad Mini 7</option>
                   <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
@@ -9780,26 +9281,35 @@ export default function MobilePreviewPage() {
               </select>
             ) : (
               <span className="text-[10px] text-slate-500 font-mono">
-                {`${modelSpec.width} Ã— ${modelSpec.height} px`}
+                {`${modelSpec.width} × ${modelSpec.height} px`}
               </span>
             )}
           </div>
         </div>
+        )}
 
-        {/* Outer Phone Hardware Chassis */}
+        {/* Outer Phone Hardware Chassis (edge-to-edge full-screen in native Capacitor app) */}
         <div
-          style={{ width: `${modelSpec.width}px`, height: `${modelSpec.height}px` }}
-          className={`${modelSpec.outerRadius} ${modelSpec.bezelPadding} ${colorSpec.gradient} ${colorSpec.shadow} border ${colorSpec.borderColor} relative flex flex-col transition-all`}
+          style={
+            isNativeMobileApp
+              ? undefined
+              : { width: `${modelSpec.width}px`, height: `${modelSpec.height}px` }
+          }
+          className={
+            isNativeMobileApp
+              ? "w-full h-full relative flex flex-col overflow-hidden bg-[#f5f1e6]"
+              : `${modelSpec.outerRadius} ${modelSpec.bezelPadding} ${colorSpec.gradient} ${colorSpec.shadow} border ${colorSpec.borderColor} relative flex flex-col transition-all`
+          }
         >
           {/* Side Hardware Buttons */}
-          {modelSpec.sideButtons.left?.map((btn, bIdx) => (
+          {!isNativeMobileApp && modelSpec.sideButtons.left?.map((btn, bIdx) => (
             <div
               key={`left-${bIdx}`}
               style={{ top: `${btn.top}px`, height: `${btn.height}px` }}
               className="absolute -left-[13px] w-[3px] bg-slate-600 rounded-l-sm shadow-xs"
             />
           ))}
-          {modelSpec.sideButtons.right?.map((btn, bIdx) => (
+          {!isNativeMobileApp && modelSpec.sideButtons.right?.map((btn, bIdx) => (
             <div
               key={`right-${bIdx}`}
               style={{ top: `${btn.top}px`, height: `${btn.height}px` }}
@@ -9817,11 +9327,21 @@ export default function MobilePreviewPage() {
               WebkitFontSmoothing: "antialiased",
               MozOsxFontSmoothing: "grayscale",
               textRendering: "optimizeLegibility",
+              ...(isNativeMobileApp
+                ? {
+                    paddingTop: "env(safe-area-inset-top)",
+                    paddingBottom: "env(safe-area-inset-bottom)",
+                  }
+                : {}),
             }}
-            className={`w-full h-full ${modelSpec.innerRadius} bg-[#06090E] overflow-hidden flex flex-col relative border border-black select-none font-sans scrollbar-hide no-scrollbar antialiased [text-rendering:optimizeLegibility]`}
+            className={
+              isNativeMobileApp
+                ? "w-full h-full bg-[#f5f1e6] overflow-hidden flex flex-col relative font-sans scrollbar-hide no-scrollbar antialiased [text-rendering:optimizeLegibility]"
+                : `w-full h-full ${modelSpec.innerRadius} bg-[#06090E] overflow-hidden flex flex-col relative border border-black select-none font-sans scrollbar-hide no-scrollbar antialiased [text-rendering:optimizeLegibility]`
+            }
           >
-            {/* Status Bar / Camera Cutout depending on model */}
-            {modelSpec.notchType === "dynamic-island" && (
+            {/* Status Bar / Camera Cutout depending on model (hidden in native app) */}
+            {!isNativeMobileApp && modelSpec.notchType === "dynamic-island" && (
               <div className="h-11 px-7 flex items-center justify-between z-20 bg-transparent shrink-0">
                 <span className="text-[11px] font-semibold tracking-tight text-white/90">
                   9:41
@@ -9839,7 +9359,7 @@ export default function MobilePreviewPage() {
               </div>
             )}
 
-            {modelSpec.notchType === "punch-hole" && (
+            {!isNativeMobileApp && modelSpec.notchType === "punch-hole" && (
               <div className="h-10 px-5 flex items-center justify-between z-20 bg-transparent shrink-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-tight text-white/90">
                   <span>{modelSpec.brand === "Samsung" ? "09:41" : "9:41"}</span>
@@ -9866,7 +9386,7 @@ export default function MobilePreviewPage() {
               </div>
             )}
 
-            {modelSpec.notchType === "classic-notch" && (
+            {!isNativeMobileApp && modelSpec.notchType === "classic-notch" && (
               <div className="h-11 px-6 flex items-start justify-between z-20 bg-transparent shrink-0 pt-1">
                 <span className="text-[11px] font-semibold tracking-tight text-white/90 pt-0.5">
                   9:41
@@ -9884,7 +9404,7 @@ export default function MobilePreviewPage() {
               </div>
             )}
 
-            {modelSpec.notchType === "tablet-bezel" && (
+            {!isNativeMobileApp && modelSpec.notchType === "tablet-bezel" && (
               <div className="h-10 px-7 flex items-center justify-between z-20 bg-transparent shrink-0">
                 <div className="flex items-center gap-2 text-white/90">
                   <span className="text-[11.5px] font-semibold tracking-tight">
@@ -9909,7 +9429,8 @@ export default function MobilePreviewPage() {
             {/* SCREEN CONTENT VIEW */}
             {renderScreenContent(effectiveScreen, index)}
 
-            {/* Bottom Navigation Handle */}
+            {/* Bottom Navigation Handle (hidden in native Capacitor app) */}
+            {!isNativeMobileApp && (
             <div className="h-6 w-full flex items-center justify-center bg-transparent z-20 shrink-0">
               <div
                 className={`${modelSpec.category === "tablet" ? "w-44 h-1.5 bg-slate-400/70" : modelSpec.os === "Android" ? "w-24 h-1 bg-slate-400/80" : "w-32 h-1"} rounded-full transition-colors ${modelSpec.os === "iOS"
@@ -9920,6 +9441,7 @@ export default function MobilePreviewPage() {
                   }`}
               />
             </div>
+            )}
 
             {/* --- SIMULATOR DUMMY VIRTUAL MOBILE KEYBOARD OVERLAY (SLIDES UP ON INPUT FOCUS) --- */}
             {virtualKeyboard?.isOpen && (virtualKeyboard.phoneIndex === index || viewMode === "single") && (
@@ -9936,11 +9458,11 @@ export default function MobilePreviewPage() {
                         : "bg-slate-800 text-slate-300 border border-slate-700"
                         }`}
                     >
-                      {virtualKeyboard.type === "numeric" ? "ðŸ”¢ NUMERIC PAD" : "âŒ¨ï¸ QWERTY KEYBOARD"}
+                      {virtualKeyboard.type === "numeric" ? "🔢 NUMERIC PAD" : "⌨️ QWERTY KEYBOARD"}
                     </span>
                     {virtualKeyboard.type === "numeric" ? (
                       <span className="text-[10px] text-amber-400 font-semibold tracking-tight">
-                        Numbers Only â€¢ Alphabets Blocked
+                        Numbers Only • Alphabets Blocked
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -10062,7 +9584,7 @@ export default function MobilePreviewPage() {
                               }`}
                             title="Shift"
                           >
-                            â‡§
+                            ⇧
                           </button>
                           {["z", "x", "c", "v", "b", "n", "m"].map((letter) => {
                             const char = keyboardShift ? letter.toUpperCase() : letter;
@@ -10431,7 +9953,7 @@ export default function MobilePreviewPage() {
 
                   {/* Centered Body / Subtitle */}
                   <p className="text-[14px] text-[#0f3d2e]/65 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
-                    <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> â€¢ {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
+                    <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> • {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
                   </p>
 
                   {/* Vertically Stacked Action Buttons */}
@@ -10770,7 +10292,7 @@ export default function MobilePreviewPage() {
                                   </span>
                                 </div>
                                 <div className="text-[10.5px] text-slate-500 truncate">
-                                  Hole {player.currentHole} â€¢ Thru {player.thru} â€¢ Gross {player.gross}
+                                  Hole {player.currentHole} • Thru {player.thru} • Gross {player.gross}
                                 </div>
                               </div>
                             </div>
@@ -11335,7 +10857,7 @@ export default function MobilePreviewPage() {
                                   {b.proName}
                                 </h5>
                                 <p className="text-[11px] text-[#64748B] truncate leading-tight">
-                                  {b.proRole} â€¢ {b.proClub}
+                                  {b.proRole} • {b.proClub}
                                 </p>
                               </div>
                             </div>
@@ -11351,7 +10873,7 @@ export default function MobilePreviewPage() {
                             </div>
                             <div className="flex items-center gap-1.5 text-[11.5px] text-[#475569] font-medium">
                               <Calendar className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
-                              <span>{b.date} â€¢ {b.time}</span>
+                              <span>{b.date} • {b.time}</span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
                               <MapPin className="w-3.5 h-3.5 text-[#8CA0BA] shrink-0" />
@@ -11394,30 +10916,6 @@ export default function MobilePreviewPage() {
                     onClick={() => {
                       showToast("Select a Club Pro to book your next lesson.", "success", "NEW PRO SESSION");
                     }}
-                    className="mt-2 w-full py-2.5 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/20 cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Book Another Session with a Pro</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* --- BOTTOM SHEET: HANDICAP TRACKER / WHS ANALYTICS MODAL --- */}
-            {showHandicapTrackerModal && (
-              <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
-                onClick={() => setShowHandicapTrackerModal(false)}
-              >
-                <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl px-6 pt-4 pb-7 animate-in slide-in-from-bottom duration-200 flex flex-col items-center w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {/* Drag Handle */}
-                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-5 shrink-0" />
-
-                  {/* 76x76 Squircle Brand Badge */}
-                  <div className="w-[76px] h-[76px] rounded-[24px] bg-[#c9f26b] border border-[#0f3d2e]/15 shadow-xs flex items-center justify-center mb-4 shrink-0">
                     <Award className="w-8 h-8 text-[#0f3d2e] stroke-[2.2]" />
                   </div>
 
@@ -11597,7 +11095,7 @@ export default function MobilePreviewPage() {
                       }
                       try {
                         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-                        const token = getInMemoryMobileToken();
+                        const token = localStorage.getItem("openclub_access_token") || localStorage.getItem("openclub_mobile_token");
                         if (token) {
                           await fetch(`${backendBase}/notifications/mark-all-read`, {
                             method: "POST",
@@ -11644,7 +11142,7 @@ export default function MobilePreviewPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {/* Clear All button â€” wipes all pending/sent requests and their notifications */}
+                      {/* Clear All button — wipes all pending/sent requests and their notifications */}
                       {(incomingFriendRequests.length > 0 || sentFriendRequests.length > 0) && (
                         <button
                           type="button"
@@ -11709,7 +11207,7 @@ export default function MobilePreviewPage() {
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
-                                  {req.senderClub || "Independent Golfer"} â€¢ {formatHandicap(req.senderHcp, "20.0")} HCP
+                                  {req.senderClub || "Ikoyi Golf Club"} • {formatHandicap(req.senderHcp, "20.0")} HCP
                                 </div>
                                 <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
                                   Wants to connect with you on OpenClub.
@@ -11750,7 +11248,7 @@ export default function MobilePreviewPage() {
                             golfCompetitors.find((c: any) => c.id === targetId || c.email?.toLowerCase() === targetId.toLowerCase()) ||
                             registeredPlayers.find((p: any) => p.id === targetId || p.registrationId === targetId);
                           const name = matchedCompetitor?.name || "Golfer";
-                          const club = matchedCompetitor?.club || "Independent Golfer";
+                          const club = matchedCompetitor?.club || "Ikoyi Golf Club";
                           const hcp = (matchedCompetitor as any)?.hcp || (matchedCompetitor as any)?.handicap || "20";
                           const avatar = (matchedCompetitor as any)?.avatar || (matchedCompetitor as any)?.profilePhoto;
 
@@ -11773,1417 +11271,4 @@ export default function MobilePreviewPage() {
                                       }}
                                     />
                                   ) : null}
-                                  <div className={`w-8 h-8 rounded-full bg-[#f5f1e6] text-[#1f6b4f] font-bold text-xs items-center justify-center shrink-0 border border-[#0f3d2e]/15 avatar-initials-fallback ${avatar ? "hidden" : "flex"}`}>
-                                    {getTwoInitials(name)}
-                                  </div>
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-[#0f3d2e] truncate">{formatPlayerName(name, matchedCompetitor as any)}</div>
-                                  <div className="text-[10px] text-slate-500 truncate font-medium">
-                                    {club} â€¢ {formatHandicap(hcp, "20.0")} HCP
-                                  </div>
-                                  <div className="text-[10px] text-amber-700 font-medium truncate mt-0.5">
-                                    Waiting for response
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
-                                  Pending
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCancelSentFriendRequest(targetId)}
-                                  className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-md transition-colors cursor-pointer"
-                                  title="Cancel Request"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Empty State when no incoming or sent requests */}
-                    {incomingFriendRequests.length === 0 &&
-                      sentFriendRequests.length === 0 && (
-                        <div className="py-8 text-center">
-                          <div className="w-12 h-12 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center mx-auto mb-2.5 text-[#0f3d2e]">
-                            <Users className="w-6 h-6" />
-                          </div>
-                          <p className="text-xs font-bold text-slate-800">No Pending Requests</p>
-                          <p className="text-[11px] text-slate-500 max-w-[200px] mx-auto mt-0.5">
-                            Incoming and sent friend requests will appear here.
-                          </p>
-                        </div>
-                      )}
-                  </div>
-
-                  {/* Bottom Action Button: Find & Add Golf Friends */}
-                  <div className="pt-2 border-t border-slate-100 mt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowFriendRequestsModal(false);
-                        switchScreen("add-friends");
-                      }}
-                      className="w-full h-11 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.99] text-white text-xs font-bold transition-all shadow-md cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      <span>Find & Add Golf Friends</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* --- BOTTOM SHEET 4: MENU DRAWER MODAL --- */}
-            {showMenuDrawer && (
-              <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
-                onClick={() => setShowMenuDrawer(false)}
-              >
-                <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-8 animate-in slide-in-from-bottom duration-200 max-h-[85%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
-                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#009A60] to-[#0A5536] text-white font-bold text-base flex items-center justify-center shadow-md select-none border border-emerald-600/20 shrink-0">
-                        {currentInitials}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] truncate leading-snug">
-                          {currentDisplayName}
-                        </h4>
-                        <p className="text-[13px] text-[#0f3d2e]/60 truncate mt-0.5">
-                          {authenticatedPlayer?.email || (regEmail ? regEmail.trim().toLowerCase() : "samuel.obadina@gmail.com")}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowMenuDrawer(false)}
-                      className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shrink-0"
-                      title="Close"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="py-3.5 space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        showToast("Competitor profile certified active.", "success", "PROFILE STATUS");
-                      }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
-                    >
-                      <UserCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
-                      <span>My Competitor Profile</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        showToast("Handicap Index Verified Active.", "success", "HANDICAP INDEX");
-                      }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
-                    >
-                      <ShieldCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
-                      <span>Verified Handicap Index</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        setShowBookingsModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
-                    >
-                      <CalendarCheck className="h-5 w-5 text-[#1f6b4f] shrink-0" />
-                      <span>My Pro Bookings</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        showToast(`Home Club: ${authenticatedPlayer?.club || "None selected"}`, "success", "HOME CLUB");
-                      }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
-                    >
-                      <Building2 className="h-5 w-5 text-[#1f6b4f] shrink-0" />
-                      <span>Home Club Directory</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        setShowUserSettingsModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
-                    >
-                      <Sliders className="h-5 w-5 text-[#1f6b4f] shrink-0" />
-                      <span>Settings & Preferences</span>
-                    </button>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenuDrawer(false);
-                        const backendBase = process.env.NEXT_PUBLIC_API_URL || "/api";
-                        fetch(`${backendBase}/auth/logout`, {
-                          method: "POST",
-                          credentials: "include",
-                        }).catch(() => { });
-                        setInMemoryMobileToken(null);
-                        markMobileSessionHint(false);
-                        purgeSensitiveMobileLocalStorage();
-                        updateAuthenticatedPlayer(null);
-                        setSentFriendRequests([]);
-                        setAcceptedFriendIds([]);
-                        setDbAcceptedFriends([]);
-                        setIncomingFriendRequests([]);
-                        setMobileNotifications([]);
-                        setFriendsOnCourse([]);
-                        setFriendsSearchQuery("");
-                        setHasInactivityWarning(false);
-                        setActiveRoundMinutesElapsed(0);
-                        if (typeof window !== "undefined") {
-                          try {
-                            sessionStorage.removeItem("openclub_inactivity_notified");
-                          } catch { }
-                        }
-                        switchScreen("login");
-                      }}
-                      className="w-full py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-[13.5px] font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer border border-rose-200/60"
-                    >
-                      <LogOut className="h-4 w-4 text-rose-600" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* --- BOTTOM SHEET: SETTINGS & PREFERENCES (MATCHING QR CODE GEOMETRY) --- */}
-            {showUserSettingsModal && (
-              <div
-                className="absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150"
-                onClick={() => setShowUserSettingsModal(false)}
-              >
-                <div
-                  className={`relative z-10 bg-white rounded-t-[28px] border-t border-[#0f3d2e]/12 shadow-2xl p-5 pb-6 animate-in slide-in-from-bottom duration-200 max-h-[88%] flex flex-col w-full ${isTablet ? "" : "max-w-sm mx-auto"}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {/* Drag Handle */}
-                  <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3.5 shrink-0" />
-
-                  {/* Sheet Header matching QR Code Display */}
-                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 shrink-0">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#c9f26b] flex items-center justify-center shrink-0 shadow-xs border border-[#0f3d2e]/15">
-                        <Sliders className="h-5 w-5 text-[#0f3d2e]" />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-snug truncate">
-                          Settings & Preferences
-                        </h4>
-                        <p className="text-[13px] text-[#0f3d2e]/60 font-normal leading-snug mt-0.5 truncate">
-                          Manage preferences and sync with database
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowUserSettingsModal(false)}
-                      className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer shrink-0"
-                      title="Close"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Sheet Body: Scrollable Content */}
-                  <div className="flex-1 overflow-y-auto py-3.5 space-y-4 scrollbar-hide">
-                    <div className="bg-[#f5f1e6] border border-[#0f3d2e]/12 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center text-[#0f3d2e] font-bold text-xs shrink-0">
-                          {currentInitials}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-[#0f3d2e] truncate">{currentDisplayName}</span>
-                            <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                            {authenticatedPlayer?.club || "Independent Golfer"} â€¢ HCP {authenticatedPlayer?.handicap ?? "0.0"}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-[#1f6b4f] bg-white border border-[#0f3d2e]/15 px-2 py-1 rounded-lg shrink-0">
-                        <Check className="w-3 h-3 text-[#1f6b4f]" />
-                        <span>DB Active</span>
-                      </div>
-                    </div>
-
-                    {/* Section 1: Notifications */}
-                    <div className="space-y-2.5">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA] block">
-                        Notifications & Alerts
-                      </label>
-                      <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-3">
-                        {/* Push Notifications */}
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Tournament Push Alerts</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Tee times, pairings & live scoring updates</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefPushNotifications(!userPrefPushNotifications)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPushNotifications ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefPushNotifications ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-
-                        {/* Email Updates */}
-                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Weekly Email Digest</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Results, handicap revisions & club news</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefEmailDigest(!userPrefEmailDigest)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefEmailDigest ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefEmailDigest ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-
-                        {/* Friend Activity */}
-                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Golf Friend Activity</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Notify when friends check in on course</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefFriendActivity(!userPrefFriendActivity)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefFriendActivity ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefFriendActivity ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Section 2: Golf Gameplay Preferences */}
-                    <div className="space-y-2.5">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA] block">
-                        Golf Gameplay
-                      </label>
-                      <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-3">
-                        {/* Distance Units (Segmented control matching rules) */}
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Distance Units</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Hole yardages & GPS tracking</div>
-                          </div>
-                          <div className="flex rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/12 p-0.5">
-                            <button
-                              type="button"
-                              onClick={() => setUserPrefDistanceUnit("yards")}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "yards"
-                                ? "bg-white text-[#0f3d2e] shadow-xs border border-[#0f3d2e]/12"
-                                : "text-slate-500 hover:text-[#0f3d2e] border border-transparent"
-                                }`}
-                            >
-                              Yards
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setUserPrefDistanceUnit("meters")}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${userPrefDistanceUnit === "meters"
-                                ? "bg-white text-[#0f3d2e] shadow-xs border border-[#0f3d2e]/12"
-                                : "text-slate-500 hover:text-[#0f3d2e] border border-transparent"
-                                }`}
-                            >
-                              Meters
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Auto-Sync Handicap Index */}
-                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Auto-Sync Handicap Index</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Synchronize with official handicap database</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefAutoSyncHandicap(!userPrefAutoSyncHandicap)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAutoSyncHandicap ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefAutoSyncHandicap ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Section 3: Privacy & Visibility */}
-                    <div className="space-y-2.5">
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA] block">
-                        Privacy & Visibility
-                      </label>
-                      <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Public Leaderboard Profile</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Show name on public scoreboards</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefPublicProfile(!userPrefPublicProfile)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefPublicProfile ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefPublicProfile ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-[#0f3d2e]">Allow Golf Friend Requests</div>
-                            <div className="text-[11px] text-slate-500 font-medium">Let members find & connect with you</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setUserPrefAllowFriendRequests(!userPrefAllowFriendRequests)}
-                            className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${userPrefAllowFriendRequests ? "bg-[#0f3d2e]" : "bg-slate-200"
-                              }`}
-                          >
-                            <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${userPrefAllowFriendRequests ? "translate-x-5" : "translate-x-0"
-                              }`} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Footer Save Button */}
-                  <div className="pt-3 mt-2 border-t border-slate-100 shrink-0">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setIsSavingUserPreferences(true);
-                        try {
-                          const backendBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
-                          if (authenticatedPlayer?.id) {
-                            await fetch(`${backendBase}/users/profile`, {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                id: authenticatedPlayer.id,
-                                settings: {
-                                  pushNotifications: userPrefPushNotifications,
-                                  emailDigest: userPrefEmailDigest,
-                                  friendActivity: userPrefFriendActivity,
-                                  distanceUnit: userPrefDistanceUnit,
-                                  autoSyncHandicap: userPrefAutoSyncHandicap,
-                                  publicProfile: userPrefPublicProfile,
-                                  allowFriendRequests: userPrefAllowFriendRequests,
-                                }
-                              })
-                            }).catch(() => null);
-                          }
-                          if (typeof window !== "undefined") {
-                            localStorage.setItem("openclub_user_settings", JSON.stringify({
-                              pushNotifications: userPrefPushNotifications,
-                              emailDigest: userPrefEmailDigest,
-                              friendActivity: userPrefFriendActivity,
-                              distanceUnit: userPrefDistanceUnit,
-                              autoSyncHandicap: userPrefAutoSyncHandicap,
-                              publicProfile: userPrefPublicProfile,
-                              allowFriendRequests: userPrefAllowFriendRequests,
-                            }));
-                          }
-                          showToast("Preferences saved to database successfully.", "success", "SETTINGS SAVED");
-                          setShowUserSettingsModal(false);
-                        } finally {
-                          setIsSavingUserPreferences(false);
-                        }
-                      }}
-                      disabled={isSavingUserPreferences}
-                      className="w-full py-3 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-98 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
-                    >
-                      {isSavingUserPreferences ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Check className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isSavingUserPreferences ? "Saving to Database..." : "Save Settings to Database"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* In-App Toaster Display inside phone (Highest z-index z-[100] to always float prominently over active modals & sheets) */}
-            {mobileToast && (
-              <div className="absolute top-14 left-3.5 right-3.5 max-w-sm mx-auto inset-x-0 z-[100] pointer-events-auto animate-in fade-in slide-in-from-top-3 duration-200">
-                {mobileToast.type === "success" && (
-                  <div className="w-full bg-[#ECFDF3] rounded-2xl px-4 py-3.5 shadow-lg border border-[#BBF7D0] flex items-center gap-3 relative text-[#008A2E]">
-                    <CheckCircle2 className="w-5 h-5 text-[#008A2E] shrink-0" />
-                    <p className="flex-1 min-w-0 text-[13.5px] font-medium text-[#008A2E] leading-snug text-left">
-                      {mobileToast.message}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={dismissToast}
-                      className="text-[#008A2E]/60 hover:text-[#008A2E] p-1 rounded-full transition-colors cursor-pointer shrink-0"
-                      aria-label="Dismiss toast"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-                {mobileToast.type === "error" && (
-                  <div className="w-full bg-[#FFF0F0] rounded-2xl px-4 py-3.5 shadow-lg border border-[#FFE0E1] flex items-center gap-3 relative text-[#E60000]">
-                    <AlertCircle className="w-5 h-5 text-[#E60000] shrink-0" />
-                    <p className="flex-1 min-w-0 text-[13.5px] font-medium text-[#E60000] leading-snug text-left">
-                      {mobileToast.message}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={dismissToast}
-                      className="text-[#E60000]/60 hover:text-[#E60000] p-1 rounded-full transition-colors cursor-pointer shrink-0"
-                      aria-label="Dismiss toast"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-                {mobileToast.type === "alert" && (
-                  <div className="w-full bg-[#FFFCF0] rounded-2xl px-4 py-3.5 shadow-lg border border-[#FEF08A] flex items-center gap-3 relative text-[#DC7609]">
-                    <AlertTriangle className="w-5 h-5 text-[#DC7609] shrink-0" />
-                    <p className="flex-1 min-w-0 text-[13.5px] font-medium text-[#DC7609] leading-snug text-left">
-                      {mobileToast.message}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={dismissToast}
-                      className="text-[#DC7609]/60 hover:text-[#DC7609] p-1 rounded-full transition-colors cursor-pointer shrink-0"
-                      aria-label="Dismiss toast"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div
-      className="h-screen max-h-screen overflow-hidden bg-[#06090E] text-slate-100 flex flex-col font-sans antialiased [text-rendering:optimizeLegibility]"
-      style={{
-        WebkitFontSmoothing: "antialiased",
-        MozOsxFontSmoothing: "grayscale",
-        textRendering: "optimizeLegibility",
-      }}
-    >
-      {/* Studio Header Bar */}
-      <header className="border-b border-slate-800/80 bg-[#090E17]/95 backdrop-blur-md px-5 py-3 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-900/30">
-            <Smartphone className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-wide text-white">
-                Flutter Mobile Studio
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Dart 3.x â€¢ Riverpod
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 hidden sm:block">
-              Interactive preview across iOS and Android flagship hardware models
-            </p>
-          </div>
-        </div>
-
-        {/* Center & Right Controls: View Mode, Sync, Zoom, Back */}
-        <div className="flex items-center gap-2.5">
-          {/* View Mode Switcher */}
-          <div className="flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode("single")}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "single"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>Single</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("dual");
-                if (deviceScale === 100) setDeviceScale(85);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "dual"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <span>Dual (2x)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("trio");
-                if (deviceScale > 75) setDeviceScale(75);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 ${viewMode === "trio"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-400 hover:text-slate-200"
-                }`}
-            >
-              <span>Trio (3x)</span>
-            </button>
-          </div>
-
-          {/* Screen Sync Toggle (when in multi-device mode) */}
-          {viewMode !== "single" && (
-            <button
-              type="button"
-              onClick={() => setSyncScreens(!syncScreens)}
-              className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${syncScreens
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-400 hover:text-white"
-                }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${syncScreens ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
-              <span>{syncScreens ? "Sync Screens" : "Independent"}</span>
-            </button>
-          )}
-
-          {/* Zoom Segmented Control */}
-          <div className="hidden lg:flex items-center bg-[#080D15] rounded-xl p-1 border border-slate-800 text-xs">
-            <ZoomIn className="h-3 w-3 text-slate-500 ml-1.5 mr-1" />
-            {[50, 65, 75, 85, 100].map((scale) => (
-              <button
-                key={scale}
-                type="button"
-                onClick={() => setDeviceScale(scale)}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[11px] ${deviceScale === scale
-                  ? "bg-slate-800 text-white font-medium shadow-xs"
-                  : "text-slate-400 hover:text-slate-200"
-                  }`}
-              >
-                {scale}%
-              </button>
-            ))}
-          </div>
-
-          <Link
-            href="/super-admin/dashboard"
-            prefetch={false}
-            className="no-underline px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#0D1522] border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 hover:bg-slate-800/80 transition-all flex items-center gap-1.5 shadow-xs ml-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Admin</span>
-          </Link>
-        </div>
-      </header>
-
-      {/* Main Workspace: Left Control Sidebar + Device Stage + Code Inspector */}
-      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
-        {/* Left Studio Sidebar: Vertically Arranged Navigation & Controls */}
-        <aside className="hidden lg:flex w-72 border-r border-slate-800/80 bg-[#090E17]/95 flex-col shrink-0 overflow-y-auto z-20 select-none">
-          {/* Dynamic 3 Approaches Simulation Switcher */}
-          {/* Splash Re-run Action */}
-          <div className="p-3 border-b border-slate-800/70 bg-[#0C121D]/80">
-            <button
-              type="button"
-              onClick={() => {
-                switchScreen("splash");
-              }}
-              className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-              title="Re-run 3-second splash screen with auto-login routing"
-            >
-              <Play className="w-3.5 h-3.5 fill-current text-emerald-400" />
-              <span>Run Splash Screen (3s)</span>
-            </button>
-          </div>
-
-          {/* Section 1: Mobile App Screens */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Screens
-              </span>
-              <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
-                27 Views
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              {[
-                { id: "splash", label: "Splash Screen", icon: Sparkles },
-                { id: "login", label: "Login (Landing Page)", icon: LogOut, iconClass: "rotate-180" },
-                { id: "register", label: "Register", icon: UserPlus },
-                { id: "verify", label: "Verify Email (OTP)", icon: Mail },
-                { id: "forgot-password", label: "Forgot Password", icon: KeyRound },
-                { id: "check-inbox", label: "Check Your Inbox", icon: Mail },
-                { id: "reset-password", label: "Set New Password", icon: Lock },
-                { id: "scoring", label: "Scoring", icon: Flag },
-                { id: "attestation", label: "Attestation", icon: UserCheck },
-                { id: "hub", label: "Home", icon: Home },
-                { id: "my-rounds", label: "My Rounds", icon: CalendarCheck },
-                { id: "pro-coaching", label: "Book a Pro", icon: GraduationCap },
-                { id: "tournaments", label: "Tournaments", icon: Trophy },
-                { id: "tournament-filter", label: "Tournament Filter", icon: SlidersHorizontal },
-                { id: "tournament-details", label: "Tournament Details", icon: Trophy },
-                { id: "my-friends", label: "My Friends", icon: Users },
-                { id: "chat", label: "Direct Message", icon: MessageSquare },
-                { id: "add-friends", label: "Add Golf Friends", icon: UserPlus },
-                { id: "sync-contacts", label: "Sync Your Contacts", icon: BookUser },
-                { id: "notifications", label: "Notifications", icon: Bell },
-                { id: "leaderboard", label: "Leaderboard", icon: Award },
-                { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
-                { id: "offline", label: "Offline / No Network", icon: WifiOff },
-                { id: "not-found", label: "404 Â· Not Found", icon: Compass },
-                { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
-                { id: "session-expired", label: "Session Expired", icon: Lock },
-                { id: "maintenance", label: "Maintenance (503)", icon: ShieldAlert },
-                { id: "update-required", label: "App Update Required", icon: Download },
-              ].map((item) => {
-                const Icon = item.icon;
-                const targetId = item.id as ScreenId;
-                const isActive = activeScreen === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => switchScreen(targetId)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${isActive
-                      ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/50"
-                      : "text-slate-300 hover:text-white hover:bg-slate-800/60"
-                      }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`h-4 w-4 shrink-0 transition-colors ${item.iconClass || ""} ${isActive ? "text-white" : "text-slate-400"}`} />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                    {isActive && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0 shadow-xs" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Section 2: Tournament Context / Organizer Switcher */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Tournament Context
-              </span>
-              <span className="text-[10px] text-emerald-400 font-medium">Live</span>
-            </div>
-
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <div className="flex items-center gap-1.5 text-xs text-slate-300">
-                <Building2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span className="text-[11px] text-slate-400 font-medium">Organizer & Event:</span>
-              </div>
-              <div className="relative">
-                <select
-                  value={selectedTournamentIndex}
-                  disabled={liveTournaments.length === 0}
-                  onChange={(e) => {
-                    const idx = Number(e.target.value);
-                    setSelectedTournamentIndex(idx);
-                    showToast(`Loaded ${liveTournaments[idx]?.organizerClub || "Tournament"}`);
-                  }}
-                  className="w-full bg-[#080D15] text-xs text-emerald-300 font-semibold py-2 px-2.5 pr-7 rounded-lg border border-slate-700/70 focus:outline-none focus:border-emerald-500 cursor-pointer truncate appearance-none disabled:opacity-50"
-                >
-                  {liveTournaments.length === 0 ? (
-                    <option value={0} disabled>
-                      {isLoadingTournaments ? "Loading tournaments..." : "No tournaments in database"}
-                    </option>
-                  ) : (
-                    liveTournaments.map((t, idx) => (
-                      <option key={t.id} value={idx} className="bg-[#090F16] text-white">
-                        {t.organizerClub} â€” {t.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400 absolute right-2 top-2.5 pointer-events-none" />
-              </div>
-
-              {/* Friends on Course Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Friends on Course:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
-                      setAcceptedFriendIds([]);
-                      setSimulatedActiveFriendIds([]);
-                      setFriendsOnCourse([]);
-                      try {
-                        localStorage.removeItem(acceptedKey);
-                        localStorage.removeItem("openclub_accepted_friends");
-                      } catch { }
-                      showToast("Friends on course cleared. Empty state active.", "success", "COURSE EMPTY");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length === 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Empty (0)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (registeredPlayers.length > 0) {
-                        const acceptedKey = getAcceptedFriendsKey(authenticatedPlayer?.id);
-                        const otherPlayers = registeredPlayers.filter((p) => !isAccountUser(p));
-                        const sampleFriendIds = (otherPlayers.length > 0 ? otherPlayers : registeredPlayers).slice(0, 3).map((p) => p.id);
-                        setAcceptedFriendIds(sampleFriendIds);
-                        setSimulatedActiveFriendIds(sampleFriendIds);
-                        try {
-                          localStorage.setItem(acceptedKey, JSON.stringify(sampleFriendIds));
-                        } catch { }
-                        showToast("Friends connected and playing now on course.", "success", `${sampleFriendIds.length} FRIENDS ACTIVE`);
-                      } else {
-                        showToast("No competitors registered for active tournament.", "alert", "COURSE QUIET");
-                      }
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${friendsOnCourse.length > 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Active ({friendsOnCourse.length > 0 ? friendsOnCourse.length : registeredPlayers.length > 0 ? Math.min(3, registeredPlayers.length) : 0})
-                  </button>
-                </div>
-              </div>
-
-              {/* Online Friends Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Online Presence:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlinePlayerIds(new Set());
-                      try {
-                        localStorage.removeItem("openclub_online_player_ids");
-                      } catch { }
-                      showToast("All other players set to offline.", "success", "ALL PLAYERS OFFLINE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 0
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    All Offline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sampleFriend = acceptedFriendIds.length > 0
-                        ? acceptedFriendIds[0]
-                        : (registeredPlayers[0]?.id || dbAcceptedFriends[0]?.id || "");
-                      if (!sampleFriend) {
-                        showToast("No database players found", "alert", "PRESENCE");
-                        return;
-                      }
-                      const next = new Set([String(sampleFriend).toLowerCase().trim()]);
-                      setOnlinePlayerIds(next);
-                      try {
-                        localStorage.setItem("openclub_online_player_ids", JSON.stringify(Array.from(next)));
-                      } catch { }
-                      showToast("1 player set to online.", "success", "1 PLAYER ONLINE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${onlinePlayerIds.size === 1
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    1 Online
-                  </button>
-                </div>
-              </div>
-
-              {/* Handicap Tracker State Simulator Control */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Handicap Tracker:</span>
-                <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHcpTrackerStateMode("empty");
-                      switchScreen("handicap-tracker");
-                      showToast("Handicap Tracker Empty State (0/20 rounds) active.", "success", "EMPTY STATE (0/20)");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "empty"
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    Empty (0/20)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHcpTrackerStateMode("populated");
-                      switchScreen("handicap-tracker");
-                      showToast("Handicap Tracker 20-Round Analytics State active.", "success", "20 ROUNDS ACTIVE");
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] transition-all cursor-pointer ${hcpTrackerStateMode === "populated"
-                      ? "bg-slate-800 text-emerald-400 font-bold shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    20 Rounds
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Simulate Toasts */}
-          <div className="p-3 border-b border-slate-800/60">
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Simulate Toasts
-              </span>
-              <span className="text-[10px] text-slate-500 font-mono">5s</span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5 bg-[#0D1522] p-1.5 rounded-xl border border-slate-800 text-xs">
-              <button
-                type="button"
-                onClick={() => showToast("Your score has been verified successfully.", "success", "SUCCESS")}
-                className="py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Success Toast (5s)"
-              >
-                <CheckCircle2 className="h-3 w-3 shrink-0" />
-                <span>Success</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showToast("Unable to sync scorecard. Please try again.", "error", "ERROR")}
-                className="py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Error Toast (5s)"
-              >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span>Error</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showToast("Slow play reported on Hole 14. Keep pace.", "alert", "ALERT")}
-                className="py-1.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-1"
-                title="Preview Alert Toast (5s)"
-              >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span>Alert</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Section 4: Simulator Controls & Device Hardware */}
-          <div className="p-3 space-y-3">
-            <div className="flex items-center justify-between px-1 pb-1">
-              <span className="text-[10.5px] uppercase tracking-wider font-semibold text-slate-400">
-                Hardware & Display
-              </span>
-            </div>
-
-            {/* Primary Device Model Selector */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-1.5">
-              <label className="text-[11px] text-slate-400 block font-medium">Primary Device</label>
-              <select
-                value={phoneSlots[0].model}
-                onChange={(e) => updatePhoneModel(0, e.target.value as DeviceModelId)}
-                className="w-full bg-[#080D15] text-xs font-semibold text-white border border-slate-700/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-              >
-                <optgroup label="ðŸ“± Smartphones">
-                  <option value="iphone-16-pro">iPhone 16 Pro (iOS 18)</option>
-                  <option value="galaxy-s24">Samsung Galaxy S24 Ultra</option>
-                  <option value="pixel-9">Google Pixel 9 Pro</option>
-                  <option value="iphone-notch">iPhone 14 / Classic Notch</option>
-                  <option value="iphone-16-max">iPhone 16 Pro Max</option>
-                </optgroup>
-                <optgroup label="ðŸ’» Tablets">
-                  <option value="ipad-pro-11">iPad Pro 11&quot; (M4)</option>
-                  <option value="ipad-mini">iPad Mini 7</option>
-                  <option value="galaxy-tab-s9">Samsung Galaxy Tab S9</option>
-                </optgroup>
-              </select>
-            </div>
-
-            {/* Chassis Finish Swatches for Primary Device */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-medium">Chassis Finish</span>
-                <span className="text-[10px] text-slate-400 font-medium">
-                  {CHASSIS_COLORS[phoneSlots[0].color]?.name}
-                </span>
-              </div>
-              <div className="flex items-center justify-between bg-[#080D15] p-2 rounded-lg border border-slate-800/80">
-                {(Object.keys(CHASSIS_COLORS) as DeviceColorId[]).map((cId) => {
-                  const cSpec = CHASSIS_COLORS[cId];
-                  const isSelected = phoneSlots[0].color === cId;
-                  return (
-                    <button
-                      key={cId}
-                      type="button"
-                      title={cSpec.name}
-                      onClick={() => updatePhoneColor(0, cId)}
-                      className={`w-5 h-5 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${isSelected
-                        ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#080D15] scale-110"
-                        : "opacity-60 hover:opacity-100 hover:scale-105"
-                        }`}
-                      style={{ backgroundColor: cSpec.swatch }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Device Scale Segmented Control */}
-            <div className="bg-[#0D1522] p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                <ZoomIn className="h-3.5 w-3.5 text-slate-400" />
-                <span>Zoom</span>
-              </span>
-              <div className="flex items-center bg-[#080D15] rounded-lg p-0.5 border border-slate-800 text-xs">
-                {[50, 65, 75, 85, 100].map((scale) => (
-                  <button
-                    key={scale}
-                    type="button"
-                    onClick={() => setDeviceScale(scale)}
-                    className={`px-2 py-1 rounded-md transition-all cursor-pointer text-[10.5px] ${deviceScale === scale
-                      ? "bg-slate-800 text-white font-medium shadow-xs"
-                      : "text-slate-400 hover:text-slate-200"
-                      }`}
-                  >
-                    {scale}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Dart Code Inspector Toggle */}
-            <button
-              type="button"
-              onClick={() => setShowInspector(!showInspector)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${showInspector
-                ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
-                }`}
-            >
-              <div className="flex items-center gap-2">
-                <FileCode2 className="h-4 w-4 text-amber-400" />
-                <span>Dart Source Code</span>
-              </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border ${showInspector
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                : "bg-slate-800 text-slate-400 border-slate-700"
-                }`}>
-                {showInspector ? "Visible" : "Hidden"}
-              </span>
-            </button>
-
-            {/* Screen Skeleton Loader Preview Toggle */}
-            <button
-              type="button"
-              onClick={() => setForceSkeletonLoading(!forceSkeletonLoading)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${forceSkeletonLoading
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-[#0D1522] border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"
-                }`}
-            >
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-emerald-400" />
-                <span>Skeleton Preview</span>
-              </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border ${forceSkeletonLoading
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                : "bg-slate-800 text-slate-400 border-slate-700"
-                }`}>
-                {forceSkeletonLoading ? "Active" : "Standard"}
-              </span>
-            </button>
-          </div>
-
-          {/* Section 5: Sidebar Footer */}
-          <div className="mt-auto p-3 border-t border-slate-800/80 bg-[#070B12]">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
-              <span>{DEVICE_MODELS[phoneSlots[0].model]?.name}</span>
-              <span className="font-mono text-slate-400">
-                {`${DEVICE_MODELS[phoneSlots[0].model]?.width} Ã— ${DEVICE_MODELS[phoneSlots[0].model]?.height}`}
-              </span>
-            </div>
-          </div>
-        </aside>
-        {/* Device Stage */}
-        <div className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain p-6 lg:p-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0D1F1A] via-[#070D13] to-[#040609] flex flex-col items-center">
-          {/* Multi-Device Stage Container */}
-          <div
-            style={{
-              transform: `scale(${deviceScale / 100})`,
-              transformOrigin: "top center",
-              transition: "transform 0.2s ease-in-out",
-            }}
-            className="flex items-start justify-center gap-8 lg:gap-12 min-w-max pb-16 pt-2"
-          >
-            {getEffectiveSlots().map((slot, idx) => renderPhoneDevice(slot, idx))}
-          </div>
-        </div>
-        {/* Dart Code Inspector Drawer */}
-        {showInspector && (
-          <aside
-            className={`border-l border-slate-800 bg-[#0A0F18] flex flex-col z-20 shadow-2xl transition-all duration-200 shrink-0 h-full max-h-full min-h-0 overflow-hidden ${isInspectorExpanded ? "w-[760px] max-w-[85vw]" : "w-[480px] max-w-[90vw]"
-              }`}
-          >
-            {/* Inspector Header */}
-            <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-[#0D1522] shrink-0">
-              <div>
-                <div className="flex items-center gap-2">
-                  <FileCode2 className="h-4 w-4 text-emerald-400" />
-                  <span className="text-xs font-bold text-white tracking-wide">
-                    Dart Source File
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-[340px]">
-                  {dartCodeMap[activeScreen].path}
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={copyCode}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                  title="Copy Dart Code"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  onClick={() => setIsInspectorExpanded(!isInspectorExpanded)}
-                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                  title={isInspectorExpanded ? "Collapse Width" : "Expand Width"}
-                >
-                  {isInspectorExpanded ? (
-                    <Minimize2 className="h-4 w-4" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  onClick={() => setShowInspector(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
-                  title="Close Inspector"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* File Explanation */}
-            <div className="px-4 py-3 bg-emerald-950/20 border-b border-emerald-900/30 text-[11px] text-emerald-300 shrink-0">
-              {dartCodeMap[activeScreen].summary}
-            </div>
-
-            {/* Code Body with Dedicated Horizontal & Vertical Scroller */}
-            <div
-              className="flex-1 min-h-0 min-w-0 h-full overflow-x-auto overflow-y-auto overscroll-contain dart-code-scroller font-mono text-[11.5px] leading-relaxed text-slate-300 bg-[#070B11] p-4 select-text"
-              style={{
-                overscrollBehavior: "contain",
-              }}
-            >
-              <pre
-                className="whitespace-pre w-max min-w-full font-mono pb-8 block"
-                style={{
-                  whiteSpace: "pre",
-                  wordBreak: "normal",
-                  overflowWrap: "normal",
-                }}
-              >
-                {dartCodeMap[activeScreen].snippet}
-              </pre>
-            </div>
-
-            {/* Code Inspector Footer / Status Bar */}
-            <div className="px-4 py-2 border-t border-slate-800/80 bg-[#070B12] flex items-center justify-between text-[10.5px] text-slate-400 font-mono select-none shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>{dartCodeMap[activeScreen].snippet.split("\n").length} lines</span>
-              </div>
-              <span className="text-slate-500 flex items-center gap-1.5">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-slate-600"></span>
-                <span>Independent 2D scrolling active â‡„ â‡…</span>
-              </span>
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* --- MODAL 1: 18-HOLE SCORECARD SUMMARY --- */}
-      {showScorecardModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl text-[#0f3d2e]">
-            {/* Header: FINAL SCORECARD â€¢ ROUND 1  &  Total: ... */}
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA]">
-                  FINAL SCORECARD â€¢ {activeRound?.dayText || "ROUND 1"}
-                </span>
-                <p className="text-[12px] font-bold text-[#0f3d2e] mt-0.5">
-                  {activeTournament?.courseName || "Championship Course"} â€¢ Par {activeTournament?.coursePar || 72}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5 text-[14px]">
-                  <span className="font-bold text-[#0f3d2e]">Total:</span>
-                  <span className="font-bold text-[#0f3d2e]">
-                    {Object.values(holeScores).reduce((acc, h) => acc + h.strokes, 0) || activeTournament?.coursePar || 72}
-                  </span>
-                </div>
-                <button
-                  onClick={() => setShowScorecardModal(false)}
-                  className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:text-[#0f3d2e] transition-colors"
-                >
-                  âœ•
-                </button>
-              </div>
-            </div>
-
-            {/* Front 9 (OUT) */}
-            <div className="pt-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center">
-                  <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">H</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(0, 9).map((h) => (
-                      <span key={`mh-${h.number}`} className="text-[11px] font-semibold text-[#8CA0BA]">
-                        {h.number}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center">
-                  <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">P</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(0, 9).map((h) => (
-                      <span key={`mp-${h.number}`} className="text-[11px] font-semibold text-[#64748B]">
-                        {h.par}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center pt-0.5">
-                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(0, 9).map((h, i) => {
-                      const score = holeScores[i]?.strokes || h.par;
-                      const diff = score - h.par;
-                      let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                      if (diff < 0) badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
-                      else if (diff > 0) badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
-                      return (
-                        <div
-                          key={`ms-${h.number}`}
-                          className={`h-9 flex items-center justify-center rounded-xl border text-[13px] font-bold shadow-2xs ${badgeStyle}`}
-                        >
-                          {score}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-              <div className="text-right pt-2 pb-0.5">
-                <span className="text-[11px] font-bold text-[#8CA0BA] tracking-wider">
-                  OUT: {courseHoles.slice(0, 9).reduce((acc, h, i) => acc + (holeScores[i]?.strokes || h.par), 0)}
-                </span>
-              </div>
-            </div>
-
-            {/* Back 9 (IN) */}
-            <div className="pt-3.5 mt-2 border-t border-slate-100/80">
-              <div className="space-y-1.5">
-                <div className="flex items-center">
-                  <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">H</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(9, 18).map((h) => (
-                      <span key={`mh-${h.number}`} className="text-[11px] font-semibold text-[#8CA0BA]">
-                        {h.number}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center">
-                  <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">P</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(9, 18).map((h) => (
-                      <span key={`mp-${h.number}`} className="text-[11px] font-semibold text-[#64748B]">
-                        {h.par}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center pt-0.5">
-                  <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
-                  <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                    {courseHoles.slice(9, 18).map((h, i) => {
-                      const score = holeScores[i + 9]?.strokes || h.par;
-                      const diff = score - h.par;
-                      let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                      if (diff < 0) badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
-                      else if (diff > 0) badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
-                      return (
-                        <div
-                          key={`ms-${h.number}`}
-                          className={`h-9 flex items-center justify-center rounded-xl border text-[13px] font-bold shadow-2xs ${badgeStyle}`}
-                        >
-                          {score}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-              <div className="text-right pt-2 pb-0.5">
-                <span className="text-[11px] font-bold text-[#8CA0BA] tracking-wider">
-                  IN: {courseHoles.slice(9, 18).reduce((acc, h, i) => acc + (holeScores[i + 9]?.strokes || h.par), 0)}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-3.5 border-t border-slate-100 flex justify-end">
-              <button
-                onClick={() => setShowScorecardModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-xs font-bold transition-all shadow-xs"
-              >
-                Close Scorecard
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- MODAL 2: OFFICIAL ATTESTATION CERTIFICATION --- */}
-      {showAttestModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0E1521] border border-slate-700/80 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                <h3 className="text-lg font-bold text-white">
-                  Confirm Attestation
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowAttestModal(false)}
-                className="h-8 w-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white"
-              >
-                âœ•
-              </button>
-            </div>
-
-            <div className="py-4 space-y-3 text-sm">
-              <p className="text-slate-300 leading-relaxed font-medium">
-                I hereby attest that I have verified the hole-by-hole scores of{" "}
-                <strong className="text-white font-bold">
-                  {selectedPlayerForScorecard?.name || (registeredPlayers[0]?.name || "Competitor")} (Gross: {selectedPlayerForScorecard?.gross || "--"})
-                </strong>{" "}
-                in accordance with USGA rules of golf and tournament standards.
-              </p>
-
-              <div className="rounded-xl border border-dashed border-slate-700 p-4 bg-black/30 text-center">
-                <span className="text-xs text-slate-400 block mb-1">
-                  Digital Marker Signature
-                </span>
-                <span className="text-xl font-serif italic text-emerald-400 tracking-wider">
-                  {currentDisplayName || formatPlayerName(authenticatedPlayer?.name || "Attested Marker", authenticatedPlayer)}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
-              <button
-                onClick={() => setShowAttestModal(false)}
-                className="px-4 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 text-sm font-semibold capitalize transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setAttestationConfirmed(true);
-                  setShowAttestModal(false);
-                  setRecentRounds([
-                    {
-                      id: "round_recent_1",
-                      clubName: authenticatedPlayer?.club || regHomeClub || "Home Club",
-                      holes: 18,
-                      status: "COMPLETED",
-                      netScore: 72,
-                      month: new Date().toLocaleString("en-US", { month: "short" }).toUpperCase(),
-                      day: String(new Date().getDate()),
-                    },
-                  ]);
-                  showToast("Attestation submitted and certified!");
-                }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-950"
-              >
-                Confirm & Certify Scores
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+                                  ... [truncated for diff preview]

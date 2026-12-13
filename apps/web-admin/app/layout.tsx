@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/inter";
@@ -6,6 +6,14 @@ import "@fontsource-variable/fraunces";
 import "./globals.css";
 import Providers from "./providers";
 import { WebVitalsReporter } from "@/components/monitoring/WebVitalsReporter";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0f3d2e",
+};
 
 export const metadata: Metadata = {
   title: {

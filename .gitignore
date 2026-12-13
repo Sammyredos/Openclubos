@@ -65,6 +65,13 @@ Thumbs.db
 **/google-services.json
 **/GoogleService-Info.plist
 
+# Capacitor Mobile App generated build artifacts
+apps/mobile-capacitor/www/
+apps/mobile-capacitor/android/
+apps/mobile-capacitor/ios/
+apps/mobile-capacitor/node_modules/
+.capacitor-route-stash/
+
 # Sync Script Checkpoints
 database/scripts/.sync-*-checkpoint.json
 

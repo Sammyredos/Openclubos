@@ -7,8 +7,11 @@ const securityHeaders = [
   { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.fontshare.com; font-src 'self' data: https://fonts.gstatic.com https://cdn.fontshare.com; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: http://localhost:* https://api.openclubos.com;" },
 ];
 
+const isCapacitorExport = process.env.CAPACITOR_EXPORT === "true";
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: isCapacitorExport ? "export" : "standalone",
+  ...(isCapacitorExport ? { images: { unoptimized: true }, trailingSlash: true } : {}),
   experimental: {
     optimizePackageImports: [
       "lucide-react",
@@ -29,30 +32,34 @@ const nextConfig: NextConfig = {
     "10.*",
     "172.*",
   ],
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: securityHeaders,
-      },
-      {
-        source: "/fonts/:path*",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "*" },
-          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" }
-        ],
-      }
-    ];
-  },
-  async rewrites() {
-    const target = process.env.API_PROXY_TARGET || "http://127.0.0.1:3001";
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${target}/api/:path*`,
-      },
-    ];
-  },
+  ...(isCapacitorExport
+    ? {}
+    : {
+        async headers() {
+          return [
+            {
+              source: "/:path*",
+              headers: securityHeaders,
+            },
+            {
+              source: "/fonts/:path*",
+              headers: [
+                { key: "Access-Control-Allow-Origin", value: "*" },
+                { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
+              ],
+            },
+          ];
+        },
+        async rewrites() {
+          const target = process.env.API_PROXY_TARGET || "http://127.0.0.1:3001";
+          return [
+            {
+              source: "/api/:path*",
+              destination: `${target}/api/:path*`,
+            },
+          ];
+        },
+      }),
 };
 
 export default nextConfig;
