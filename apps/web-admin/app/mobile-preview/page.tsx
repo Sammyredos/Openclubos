@@ -8872,6 +8872,7 @@ export default function MobilePreviewPage() {
     else if (currentScreen === "tournaments" || currentScreen === "tournament-filter") activeTab = "tournaments";
     else if (currentScreen === "scoring" || currentScreen === "play-golf") activeTab = "play-golf";
     else if (currentScreen === "pro-coaching") activeTab = "booking";
+    else if (currentScreen === "profile-hub" || currentScreen === "player-profile") activeTab = "deals";
 
     return (
       <nav

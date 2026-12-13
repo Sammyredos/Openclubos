@@ -87,7 +87,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     setQrModalTab,
     setShowQrCodeModal,
     openPlayerProfile,
-    renderBottomNavBar,
+    renderBottomNav,
     handleLogout,
     getInMemoryMobileToken,
     syncPlayerProfile,
@@ -301,88 +301,88 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     <button
       type="button"
       onClick={opts.onClick}
-      className="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-[#f5f1e6]/55 active:bg-[#f5f1e6] transition-colors cursor-pointer"
+      className="w-full px-4 py-4 flex items-center gap-3.5 text-left hover:bg-[#F5F2EB]/60 active:bg-[#F5F2EB] transition-colors cursor-pointer"
     >
-      <div className="w-[38px] h-[38px] rounded-[12px] bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center text-[#0f3d2e] shrink-0">
+      <div className="w-[42px] h-[42px] rounded-[14px] bg-[#C4F255] flex items-center justify-center text-[#12412A] shrink-0">
         {opts.icon}
       </div>
       <div className="min-w-0 flex-1">
         <p
-          className={`text-[14px] font-semibold leading-tight truncate ${
-            opts.danger ? "text-[#b91c1c]" : "text-[#0f3d2e]"
+          className={`text-[14.5px] font-semibold leading-tight truncate ${
+            opts.danger ? "text-[#C82828]" : "text-[#12412A]"
           }`}
         >
           {opts.title}
         </p>
-        <p className="text-[12px] text-[#0f3d2e]/55 truncate mt-0.5 leading-snug">
+        <p className="text-[12.5px] text-[#6E746F] truncate mt-1 leading-snug">
           {opts.subtitle}
         </p>
       </div>
       {opts.rightSlot ? (
         opts.rightSlot
       ) : (
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {typeof opts.badgeCount === "number" && opts.badgeCount > 0 && (
-            <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold flex items-center justify-center tabular-nums">
+            <span className="min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#C4F255] text-[#12412A] text-[11.5px] font-bold flex items-center justify-center tabular-nums">
               {opts.badgeCount}
             </span>
           )}
-          <ChevronRight className="w-4 h-4 text-[#0f3d2e]/35" />
+          <ChevronRight className="w-4 h-4 text-[#12412A]/45" />
         </div>
       )}
     </button>
   );
 
   return (
-    <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
+    <div className="h-full bg-[#F4F1EA] text-[#12412A] flex flex-col overflow-hidden relative">
       {/* 1. Sticky Top Header Bar */}
-      <header className="px-4 pt-4 pb-2.5 flex items-center justify-between gap-2 bg-[#f5f1e6] shrink-0 z-10">
+      <header className="px-5 pt-5 pb-4 flex items-center justify-between gap-3 bg-[#F4F1EA] shrink-0 z-10">
         <div className="min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block leading-tight">
+          <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1F6B4F] block leading-tight">
             ACCOUNT &amp; SETTINGS
           </span>
-          <h1 className="font-serif text-[26px] font-bold text-[#0f3d2e] leading-tight mt-0.5">
+          <h1 className="font-serif text-[25px] font-bold text-[#12412A] leading-tight mt-0.5">
             Profile
           </h1>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               setQrModalTab?.("display");
               setShowQrCodeModal?.(true);
             }}
-            className="w-9 h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shadow-2xs"
+            className="w-10 h-10 rounded-full bg-white border border-[#E8E4DC] flex items-center justify-center text-[#12412A] active:scale-95 transition-transform cursor-pointer shadow-2xs"
             title="My golf QR code"
             aria-label="My golf QR code"
           >
-            <QrCode className="w-4 h-4" />
+            <QrCode className="w-[18px] h-[18px]" />
           </button>
           <button
             type="button"
             onClick={handleShareProfile}
-            className="w-9 h-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shadow-2xs"
+            className="w-10 h-10 rounded-full bg-white border border-[#E8E4DC] flex items-center justify-center text-[#12412A] active:scale-95 transition-transform cursor-pointer shadow-2xs"
             title="Share profile"
             aria-label="Share profile"
           >
-            <Share2 className="w-4 h-4" />
+            <Share2 className="w-[18px] h-[18px]" />
           </button>
         </div>
       </header>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-4 pb-28 space-y-4 scrollbar-hide">
+      <div className="flex-1 overflow-y-auto px-5 pb-10 space-y-6 scrollbar-hide">
         {/* 2. Dark Forest Hero Identity Card */}
-        <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#0f3d2e] text-[#fffdf7] p-4 shadow-[0_12px_28px_rgba(15,61,46,0.18)]">
+        <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#12412A] text-white p-5 shadow-[0_12px_28px_rgba(18,65,42,0.18)]">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0">
               <button
                 type="button"
                 onClick={openEditProfileSheet}
                 className="relative shrink-0 cursor-pointer active:scale-95 transition-transform"
                 title="Change profile photo"
               >
-                <div className="w-[56px] h-[56px] rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-[#1f6b4f] flex items-center justify-center">
+                <div className="w-[60px] h-[60px] rounded-full ring-2 ring-[#C4F255] overflow-hidden bg-[#1F6B4F] flex items-center justify-center">
                   {avatarUrl ? (
                     <SmartImage
                       src={avatarUrl}
@@ -390,37 +390,37 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-[17px] font-bold text-[#c9f26b]">
+                    <span className="text-[18px] font-bold text-[#C4F255]">
                       {currentInitials || getTwoInitials(displayName)}
                     </span>
                   )}
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#c9f26b] border-2 border-[#0f3d2e] flex items-center justify-center text-[#0f3d2e]">
-                  <Camera className="w-2.5 h-2.5" />
+                <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#C4F255] border-2 border-[#12412A] flex items-center justify-center text-[#12412A]">
+                  <Camera className="w-3 h-3" />
                 </span>
               </button>
 
               <div className="min-w-0">
-                <h2 className="font-serif text-[20px] font-bold text-[#fffdf7] leading-[1.15] line-clamp-2">
+                <h2 className="font-serif text-[21px] font-bold text-white leading-[1.15] line-clamp-2">
                   {displayName}
                 </h2>
-                <p className="text-[12px] text-[#fffdf7]/75 truncate mt-0.5">{homeClub}</p>
+                <p className="text-[12.5px] text-white/80 truncate mt-1">{homeClub}</p>
                 {email && (
-                  <p className="text-[11px] text-[#fffdf7]/55 truncate mt-0.5">{email}</p>
+                  <p className="text-[11.5px] text-white/55 truncate mt-0.5">{email}</p>
                 )}
               </div>
             </div>
 
-            <span className="px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[11px] font-bold whitespace-nowrap shrink-0 tabular-nums">
+            <span className="px-3 py-1.5 rounded-full bg-[#C4F255] text-[#12412A] text-[11.5px] font-bold whitespace-nowrap shrink-0 tabular-nums">
               HCP {hcpText}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 mt-4">
+          <div className="grid grid-cols-2 gap-3 mt-5">
             <button
               type="button"
               onClick={openEditProfileSheet}
-              className="h-10 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[12.5px] font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+              className="h-11 rounded-full bg-[#C4F255] hover:brightness-95 text-[#12412A] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
@@ -428,7 +428,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
             <button
               type="button"
               onClick={() => openPlayerProfile?.(authenticatedPlayer)}
-              className="h-10 rounded-full bg-white/12 hover:bg-white/18 border border-white/15 text-[#fffdf7] text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+              className="h-11 rounded-full bg-white/12 hover:bg-white/18 border border-white/15 text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Public Profile</span>
@@ -437,31 +437,31 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         </section>
 
         {/* 3. Section 1: GOLF IDENTITY */}
-        <section className="space-y-2">
-          <h3 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] px-1">
+        <section className="space-y-2.5">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             GOLF IDENTITY
           </h3>
-          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden divide-y divide-[#0f3d2e]/8 shadow-[0_2px_10px_rgba(15,61,46,0.03)]">
+          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <UserPen className="w-4 h-4" />,
+              icon: <UserPen className="w-[18px] h-[18px]" />,
               title: "Personal & Golf Details",
               subtitle: "Name, photo, DOB, phone, gender & location",
               onClick: openEditProfileSheet,
             })}
             {renderSettingRow({
-              icon: <Flag className="w-4 h-4" />,
+              icon: <Flag className="w-[18px] h-[18px]" />,
               title: "Home Golf Club",
               subtitle: homeClub,
               onClick: openHomeClubSheet,
             })}
             {renderSettingRow({
-              icon: <TrendingUp className="w-4 h-4" />,
+              icon: <TrendingUp className="w-[18px] h-[18px]" />,
               title: "Handicap & Rounds",
               subtitle: "Verified WHS index, scoring history & trend",
               onClick: () => switchScreen("handicap-tracker"),
             })}
             {renderSettingRow({
-              icon: <SlidersHorizontal className="w-4 h-4" />,
+              icon: <SlidersHorizontal className="w-[18px] h-[18px]" />,
               title: "Playing Preferences",
               subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
               onClick: () => setActiveSheet("playing-prefs"),
@@ -470,43 +470,43 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         </section>
 
         {/* 4. Section 2: SOCIAL & ACTIVITY */}
-        <section className="space-y-2">
-          <h3 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] px-1">
+        <section className="space-y-2.5">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             SOCIAL &amp; ACTIVITY
           </h3>
-          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden divide-y divide-[#0f3d2e]/8 shadow-[0_2px_10px_rgba(15,61,46,0.03)]">
+          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <Users className="w-4 h-4" />,
+              icon: <Users className="w-[18px] h-[18px]" />,
               title: "My Friends & Requests",
               subtitle: "Golf companions & pending invites",
               badgeCount: pendingFriendCount,
               onClick: () => switchScreen("my-friends"),
             })}
             {renderSettingRow({
-              icon: <CalendarDays className="w-4 h-4" />,
+              icon: <CalendarDays className="w-[18px] h-[18px]" />,
               title: "My Rounds & Bookings",
               subtitle: "Tournaments, mini-tours & pro lessons",
               onClick: () => switchScreen("my-rounds"),
             })}
             {renderSettingRow({
-              icon: <GraduationCap className="w-4 h-4" />,
+              icon: <GraduationCap className="w-[18px] h-[18px]" />,
               title: "Pro Coaching Mode",
               subtitle: isVerifiedPro
                 ? "Manage coaching services, availability & payouts"
-                : "Book a Pro or apply as a Verified Club Pro",
+                : "Apply as a Verified Club Pro",
               onClick: () => switchScreen("pro-coaching"),
             })}
           </div>
         </section>
 
         {/* 5. Section 3: PREFERENCES & SECURITY */}
-        <section className="space-y-2">
-          <h3 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] px-1">
+        <section className="space-y-2.5">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             PREFERENCES &amp; SECURITY
           </h3>
-          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden divide-y divide-[#0f3d2e]/8 shadow-[0_2px_10px_rgba(15,61,46,0.03)]">
+          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <Bell className="w-4 h-4" />,
+              icon: <Bell className="w-[18px] h-[18px]" />,
               title: "Notifications",
               subtitle: "Tournament alerts, friend requests & lobby updates",
               onClick: () => {
@@ -522,26 +522,26 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 <div
                   role="switch"
                   aria-checked={prefs.notificationsEnabled}
-                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                    prefs.notificationsEnabled ? "bg-[#0f3d2e] justify-end" : "bg-[#d6d3cb] justify-start"
+                  className={`w-12 h-6.5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                    prefs.notificationsEnabled ? "bg-[#12412A] justify-end" : "bg-[#D6D3CB] justify-start"
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full transition-all shadow-xs ${
-                      prefs.notificationsEnabled ? "bg-[#c9f26b]" : "bg-white"
+                    className={`w-5.5 h-5.5 rounded-full transition-all shadow-xs ${
+                      prefs.notificationsEnabled ? "bg-[#C4F255]" : "bg-white"
                     }`}
                   />
                 </div>
               ),
             })}
             {renderSettingRow({
-              icon: <Shield className="w-4 h-4" />,
+              icon: <Shield className="w-[18px] h-[18px]" />,
               title: "Password & Security",
               subtitle: "Change password & active sessions",
               onClick: () => switchScreen("forgot-password"),
             })}
             {renderSettingRow({
-              icon: <Lock className="w-4 h-4" />,
+              icon: <Lock className="w-[18px] h-[18px]" />,
               title: "Privacy & Visibility",
               subtitle: "Who can see your live scorecard & add you",
               onClick: () => setActiveSheet("privacy"),
@@ -550,25 +550,25 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         </section>
 
         {/* 6. Section 4: SUPPORT & LEGAL */}
-        <section className="space-y-2">
-          <h3 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] px-1">
+        <section className="space-y-2.5">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#12412A] px-1">
             SUPPORT &amp; LEGAL
           </h3>
-          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 overflow-hidden divide-y divide-[#0f3d2e]/8 shadow-[0_2px_10px_rgba(15,61,46,0.03)]">
+          <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <HelpCircle className="w-4 h-4" />,
+              icon: <HelpCircle className="w-[18px] h-[18px]" />,
               title: "Help & Support",
               subtitle: "FAQs, clubhouse support & report an issue",
               onClick: () => setActiveSheet("help"),
             })}
             {renderSettingRow({
-              icon: <FileText className="w-4 h-4" />,
+              icon: <FileText className="w-[18px] h-[18px]" />,
               title: "Terms & Privacy Policy",
               subtitle: "Legal agreements",
               onClick: () => setActiveSheet("legal"),
             })}
             {renderSettingRow({
-              icon: <Trash2 className="w-4 h-4" />,
+              icon: <Trash2 className="w-[18px] h-[18px]" />,
               title: "Delete Account",
               subtitle: "Permanently remove account & data",
               danger: true,
@@ -578,7 +578,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
         </section>
 
         {/* 7. Sign Out Button & Version Footer */}
-        <div className="pt-1 space-y-3">
+        <div className="pt-1 space-y-4">
           <button
             type="button"
             onClick={() => {
@@ -588,19 +588,19 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 switchScreen("login");
               }
             }}
-            className="w-full h-12 rounded-full bg-[#f8e2e2] hover:bg-[#f5d0d0] text-[#b91c1c] text-[14px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+            className="w-full h-[52px] rounded-full bg-[#F8E2E2] hover:bg-[#F5D0D0] text-[#C82828] text-[14.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
           </button>
-          <p className="text-center text-[11.5px] text-[#0f3d2e]/45 pb-2">
+          <p className="text-center text-[12px] text-[#8A8E88] pb-2">
             OpenClubOS Mobile · v1.0.0
           </p>
         </div>
       </div>
 
       {/* Fixed Bottom Navigation Bar */}
-      {typeof renderBottomNavBar === "function" && renderBottomNavBar("deals")}
+      {typeof renderBottomNav === "function" && renderBottomNav("profile-hub")}
 
       {/* ── MODAL SHEET: EDIT PROFILE ── */}
       {activeSheet === "edit-profile" && (
