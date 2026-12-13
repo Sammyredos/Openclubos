@@ -2715,6 +2715,8 @@ export default function MobilePreviewPage() {
     const socketUrl = getSocketUrl();
     const socket = io(socketUrl, {
       query: { userId },
+      auth: { token },
+      extraHeaders: { Authorization: `Bearer ${token}` },
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: 10,

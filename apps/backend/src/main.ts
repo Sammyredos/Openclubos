@@ -81,6 +81,7 @@ async function bootstrap() {
       'idempotency-key',
       'x-client-platform',
       'x-requested-with',
+      'x-user-id',
       'Accept',
     ],
     credentials: true,

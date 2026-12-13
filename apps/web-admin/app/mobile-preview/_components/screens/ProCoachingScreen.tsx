@@ -3279,63 +3279,67 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                   {availDraft.map((row, idx) => (
                     <div
                       key={row.dayOfWeek}
-                      className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex items-center justify-between gap-2"
+                      className="rounded-2xl bg-[#fffdf7] border border-[#0f3d2e]/10 px-3.5 py-3 flex flex-col gap-2.5 overflow-hidden"
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAvailDraft((prev) =>
-                            prev.map((r, i) => (i === idx ? { ...r, isActive: !r.isActive } : r)),
-                          )
-                        }
-                        className="flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <div
-                          className={`w-9 h-5 rounded-full relative transition-colors ${
-                            row.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
-                          }`}
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAvailDraft((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, isActive: !r.isActive } : r)),
+                            )
+                          }
+                          className="flex items-center gap-2.5 cursor-pointer shrink-0"
                         >
                           <div
-                            className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
-                              row.isActive ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                            className={`w-9 h-5 rounded-full relative transition-colors ${
+                              row.isActive ? "bg-[#c9f26b]" : "bg-[#e3ded2]"
                             }`}
-                          />
-                        </div>
-                        <span className="text-[13px] font-bold text-[#0f3d2e] w-9 text-left">
-                          {DAY_NAMES[row.dayOfWeek]}
-                        </span>
-                      </button>
-                      <div className="flex flex-col items-end gap-0.5">
-                        <div className="flex items-center gap-1.5 text-[12px]">
-                          <input
-                            type="time"
-                            value={row.startTime}
-                            disabled={!row.isActive}
-                            onChange={(e) =>
-                              setAvailDraft((prev) =>
-                                prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
-                              )
-                            }
-                            className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                          />
-                          <span>–</span>
-                          <input
-                            type="time"
-                            value={row.endTime}
-                            disabled={!row.isActive}
-                            onChange={(e) =>
-                              setAvailDraft((prev) =>
-                                prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
-                              )
-                            }
-                            className="rounded-lg bg-[#f5f1e6] px-2 py-1 text-[#0f3d2e] font-medium disabled:opacity-40"
-                          />
-                        </div>
-                        {row.isActive && formatDayHoursWindow(row.startTime, row.endTime) && (
-                          <span className="text-[10px] font-semibold text-[#1f6b4f]">
+                          >
+                            <div
+                              className={`absolute top-0.5 w-4 h-4 rounded-full transition-all ${
+                                row.isActive ? "left-4.5 bg-[#0f3d2e]" : "left-0.5 bg-white"
+                              }`}
+                            />
+                          </div>
+                          <span className="text-[13.5px] font-bold text-[#0f3d2e] text-left">
+                            {DAY_NAMES[row.dayOfWeek]}
+                          </span>
+                        </button>
+                        {row.isActive && formatDayHoursWindow(row.startTime, row.endTime) ? (
+                          <span className="text-[11px] font-semibold text-[#1f6b4f] bg-[#f5f1e6] border border-[#0f3d2e]/10 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
                             {formatDayHoursWindow(row.startTime, row.endTime)} open
                           </span>
+                        ) : (
+                          <span className="text-[11px] font-medium text-[#0f3d2e]/45 whitespace-nowrap shrink-0">
+                            Unavailable
+                          </span>
                         )}
+                      </div>
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-[12px]">
+                        <input
+                          type="time"
+                          value={row.startTime}
+                          disabled={!row.isActive}
+                          onChange={(e) =>
+                            setAvailDraft((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
+                            )
+                          }
+                          className="w-full min-w-0 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 px-2.5 py-2 text-[#0f3d2e] font-semibold disabled:opacity-40"
+                        />
+                        <span className="text-[#0f3d2e]/45 font-semibold shrink-0">–</span>
+                        <input
+                          type="time"
+                          value={row.endTime}
+                          disabled={!row.isActive}
+                          onChange={(e) =>
+                            setAvailDraft((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, endTime: e.target.value } : r)),
+                            )
+                          }
+                          className="w-full min-w-0 rounded-xl bg-[#f5f1e6] border border-[#0f3d2e]/10 px-2.5 py-2 text-[#0f3d2e] font-semibold disabled:opacity-40"
+                        />
                       </div>
                     </div>
                   ))}
