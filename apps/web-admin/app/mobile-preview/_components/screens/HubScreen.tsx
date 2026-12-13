@@ -651,7 +651,9 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   className="flex-1 min-h-[72px] bg-[#fffdf7] rounded-[22px] px-4 py-3.5 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-3 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0"
                   title="My Friends"
                 >
-                  <SolidUsers className="h-6 w-6 text-[#1f6b4f] shrink-0 group-hover:scale-105 transition-transform" />
+                  <div className="w-10 h-10 rounded-2xl bg-[#0f3d2e] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <SolidUsers className="h-5 w-5 text-white" />
+                  </div>
                   <div className="flex flex-col text-left min-w-0 justify-center">
                     <span className="font-serif text-[18px] font-bold text-[#0f3d2e] whitespace-nowrap tracking-tight leading-tight">
                       Friends

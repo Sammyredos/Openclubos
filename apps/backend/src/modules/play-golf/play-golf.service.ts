@@ -1022,8 +1022,14 @@ export class PlayGolfService {
             userId: mt.hostId,
             title: 'Player Joined Mini Tournament',
             body: `${joinerName} joined "${mt.name}" (${mt.joinCode}).`,
-            type: 'TOURNAMENT_UPDATE' as any,
-            data: { type: 'MINI_TOURNAMENT_JOIN', miniTournamentId: mt.id, joinCode: mt.joinCode },
+            type: 'SYSTEM',
+            data: {
+              type: 'MINI_TOURNAMENT_JOIN',
+              miniTournamentId: mt.id,
+              joinCode: mt.joinCode,
+              playerId: userId,
+              playerName: joinerName,
+            },
           });
         } catch {
           // Non-blocking
@@ -1403,14 +1409,25 @@ export class PlayGolfService {
       await this.prisma.miniTournamentParticipant.delete({
         where: { id: myParticipant.id },
       });
-      this.notifications
-        .createNotification({
-          userId: mt.hostId,
-          title: 'Player Left Mini Tournament',
-          body: `${playerName} left "${mt.name}" (${mt.joinCode}). Their spot is now open.`,
-          type: 'INFO',
-        })
-        .catch(() => {});
+      if (mt.hostId !== userId) {
+        try {
+          await this.notifications.createNotification({
+            userId: mt.hostId,
+            title: 'Player Left Mini Tournament',
+            body: `${playerName} left "${mt.name}" (${mt.joinCode}). Their spot is now open.`,
+            type: 'SYSTEM',
+            data: {
+              type: 'MINI_TOURNAMENT_LEAVE',
+              miniTournamentId: mt.id,
+              joinCode: mt.joinCode,
+              playerId: userId,
+              playerName,
+            },
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
       return { action: 'left', tournamentId: id };
     }
 
@@ -1419,14 +1436,25 @@ export class PlayGolfService {
       where: { id: myParticipant.id },
       data: { withdrawnAt: new Date() },
     });
-    this.notifications
-      .createNotification({
-        userId: mt.hostId,
-        title: 'Player Withdrew (WD)',
-        body: `${playerName} withdrew from "${mt.name}" (${mt.joinCode}) after ${myParticipant.holesCompleted} hole(s).`,
-        type: 'INFO',
-      })
-      .catch(() => {});
+    if (mt.hostId !== userId) {
+      try {
+        await this.notifications.createNotification({
+          userId: mt.hostId,
+          title: 'Player Withdrew (WD)',
+          body: `${playerName} withdrew from "${mt.name}" (${mt.joinCode}) after ${myParticipant.holesCompleted} hole(s).`,
+          type: 'SYSTEM',
+          data: {
+            type: 'MINI_TOURNAMENT_WITHDRAW',
+            miniTournamentId: mt.id,
+            joinCode: mt.joinCode,
+            playerId: userId,
+            playerName,
+          },
+        });
+      } catch {
+        // Non-blocking
+      }
+    }
     return { action: 'withdrawn', tournamentId: id };
   }
 

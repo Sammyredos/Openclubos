@@ -2074,38 +2074,63 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             </div>
 
             <div className="space-y-2">
-              {activeMini.standings.map((p) => (
-                <div
-                  key={p.participantId}
-                  className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
-                      <SmartImage
-                        src={p.profilePhoto || undefined}
-                        alt={p.name}
-                        className="w-full h-full object-cover"
-                        fallback={<span>{getTwoInitials(p.name)}</span>}
-                      />
+              {(resumingSessionId === activeMini.id || refreshingLobby) &&
+              activeMini.standings.length === 0 ? (
+                <div className="space-y-2.5" aria-label="Loading players">
+                  <div className="flex items-center gap-2 px-1 text-[11.5px] font-medium text-[#1f6b4f]">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Loading players in lobby...</span>
+                  </div>
+                  {[0, 1, 2].map((skeletonIdx) => (
+                    <div
+                      key={skeletonIdx}
+                      className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3 animate-pulse"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-10 h-10 rounded-full bg-[#0f3d2e]/12 shrink-0" />
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="h-3.5 w-32 rounded-md bg-[#0f3d2e]/14" />
+                          <div className="h-2.5 w-16 rounded-md bg-[#0f3d2e]/8" />
+                        </div>
+                      </div>
+                      <div className="h-6 w-14 rounded-full bg-[#0f3d2e]/10 shrink-0" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-[14px] font-bold text-[#0f3d2e] truncate">{p.name}</div>
-                      <div className="text-[11.5px] text-[#0f3d2e]/55">
-                        HCP {Number(p.handicap || 0).toFixed(1)}
+                  ))}
+                </div>
+              ) : (
+                activeMini.standings.map((p) => (
+                  <div
+                    key={p.participantId}
+                    className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
+                        <SmartImage
+                          src={p.profilePhoto || undefined}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                          fallback={<span>{getTwoInitials(p.name)}</span>}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-bold text-[#0f3d2e] truncate">{p.name}</div>
+                        <div className="text-[11.5px] text-[#0f3d2e]/55">
+                          HCP {Number(p.handicap || 0).toFixed(1)}
+                        </div>
                       </div>
                     </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                        p.isHost
+                          ? "bg-[#c9f26b] text-[#0f3d2e]"
+                          : "bg-[#e8f5ed] text-[#1f6b4f]"
+                      }`}
+                    >
+                      {p.isHost ? "HOST" : "READY"}
+                    </span>
                   </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                      p.isHost
-                        ? "bg-[#c9f26b] text-[#0f3d2e]"
-                        : "bg-[#e8f5ed] text-[#1f6b4f]"
-                    }`}
-                  >
-                    {p.isHost ? "HOST" : "READY"}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             {activeMini.spotsLeft > 0 && (
