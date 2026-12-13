@@ -472,6 +472,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   // Blocked Dates / Days Off (Pro Studio)
   const [availSubTab, setAvailSubTab] = useState<"weekly" | "days-off">("weekly");
   const [showBlockModal, setShowBlockModal] = useState(false);
+  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [blockMode, setBlockMode] = useState<"single" | "multiple">("single");
   const [blockPickingField, setBlockPickingField] = useState<"start" | "end">("start");
   const [blockCalMonth, setBlockCalMonth] = useState<Date>(() => {
@@ -1076,17 +1077,26 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
         },
         token,
       );
+      const wasEditingId = editingBlockId;
+      if (wasEditingId) {
+        await coachingApi.deleteBlockedSlot(wasEditingId, token).catch(() => null);
+      }
       setShowBlockModal(false);
+      setEditingBlockId(null);
       setBlockReason("");
       cachedUnavailableDatesByProId.clear();
       if (res?.confirmedOverlapCount > 0) {
         showToast?.(
-          `Date blocked. Note: you have ${res.confirmedOverlapCount} existing confirmed lesson(s) in this window.`,
+          `Date ${wasEditingId ? "updated" : "blocked"}. Note: you have ${res.confirmedOverlapCount} existing confirmed lesson(s) in this window.`,
           "info",
-          "DATE BLOCKED",
+          wasEditingId ? "DATE UPDATED" : "DATE BLOCKED",
         );
       } else {
-        showToast?.("Unavailable date saved", "success", "BLOCKED");
+        showToast?.(
+          wasEditingId ? "Unavailable date updated" : "Unavailable date saved",
+          "success",
+          wasEditingId ? "UPDATED" : "BLOCKED",
+        );
       }
       await loadProDashboard();
     } catch (e: any) {
@@ -3378,6 +3388,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     onClick={() => {
                       const def = dateOptions[0]?.iso || "";
                       const now = new Date();
+                      setEditingBlockId(null);
                       setBlockMode("single");
                       setBlockCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
                       setBlockStartDate(def);
@@ -3427,23 +3438,53 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                                 {bs.reason || "Marked unavailable"}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setConfirmSheet({
-                                  tone: "danger",
-                                  title: "Remove Blocked Date?",
-                                  description: `Players will be able to book coaching slots on ${rangeLabel} again according to your weekly schedule.`,
-                                  summary: `${rangeLabel}${bs.reason ? ` · ${bs.reason}` : ""}`,
-                                  confirmLabel: "Remove Block",
-                                  onConfirm: () => handleDeleteBlockedSlot(bs.id),
-                                });
-                              }}
-                              className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
-                              aria-label="Remove blocked date"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const startIso = s.toISOString().slice(0, 10);
+                                  const endIso = e.toISOString().slice(0, 10);
+                                  const pad2 = (n: number) => String(n).padStart(2, "0");
+                                  const isFullDay =
+                                    bs.fullDay !== false &&
+                                    ((s.getHours() === 0 && s.getMinutes() === 0 && e.getHours() >= 23) ||
+                                      !sameDay);
+                                  setEditingBlockId(bs.id);
+                                  setBlockMode(sameDay ? "single" : "multiple");
+                                  setBlockCalMonth(new Date(s.getFullYear(), s.getMonth(), 1));
+                                  setBlockStartDate(startIso);
+                                  setBlockEndDate(endIso);
+                                  setBlockFullDay(isFullDay);
+                                  if (!isFullDay) {
+                                    setBlockStartTime(`${pad2(s.getHours())}:${pad2(s.getMinutes())}`);
+                                    setBlockEndTime(`${pad2(e.getHours())}:${pad2(e.getMinutes())}`);
+                                  }
+                                  setBlockReason(bs.reason || "");
+                                  setShowBlockModal(true);
+                                }}
+                                className="w-8 h-8 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/10 text-[#0f3d2e] grid place-items-center shrink-0 cursor-pointer hover:bg-[#bdf052] transition-colors"
+                                aria-label="Edit blocked date"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmSheet({
+                                    tone: "danger",
+                                    title: "Remove Blocked Date?",
+                                    description: `Players will be able to book coaching slots on ${rangeLabel} again according to your weekly schedule.`,
+                                    summary: `${rangeLabel}${bs.reason ? ` · ${bs.reason}` : ""}`,
+                                    confirmLabel: "Remove Block",
+                                    onConfirm: () => handleDeleteBlockedSlot(bs.id),
+                                  });
+                                }}
+                                className="w-8 h-8 rounded-full bg-rose-50 text-rose-600 grid place-items-center shrink-0 cursor-pointer hover:bg-rose-100"
+                                aria-label="Remove blocked date"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -4054,7 +4095,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                         className="font-serif text-[18px] font-bold text-[#0f3d2e]"
                         style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
                       >
-                        Block Unavailable Date
+                        {editingBlockId ? "Edit Unavailable Date" : "Block Unavailable Date"}
                       </h3>
                       <p className="text-[11.5px] text-[#0f3d2e]/65 mt-0.5">
                         {blockMode === "single"
@@ -4082,7 +4123,8 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setBlockMode("single");
+                        setEditingBlockId(null);
+                      setBlockMode("single");
                         const def = blockStartDate || dateOptions[0]?.iso || "";
                         setBlockStartDate(def);
                         setBlockEndDate(def);
@@ -4345,10 +4387,10 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                           : formatIsoLabel(blockStartDate);
                       setConfirmSheet({
                         tone: "primary",
-                        title: "Confirm Unavailable Date?",
+                        title: editingBlockId ? "Update Unavailable Date?" : "Confirm Unavailable Date?",
                         description: `Players will not be able to book lessons during ${summaryText}${blockFullDay ? " (Full Day)" : ` (${blockStartTime} – ${blockEndTime})`}.`,
                         summary: `${summaryText}${blockReason.trim() ? ` · ${blockReason.trim()}` : ""}`,
-                        confirmLabel: "Confirm & Block",
+                        confirmLabel: editingBlockId ? "Save Changes" : "Confirm & Block",
                         onConfirm: handleCreateBlockedSlot,
                       });
                     }}
