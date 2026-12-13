@@ -82,6 +82,7 @@ async function bootstrap() {
       'x-client-platform',
       'x-requested-with',
       'x-user-id',
+      'x-player-id',
       'Accept',
     ],
     credentials: true,

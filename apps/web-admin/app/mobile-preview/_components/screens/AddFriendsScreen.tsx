@@ -412,17 +412,24 @@ export function AddFriendsScreen({ ctx }: { ctx: any }) {
 
             // Pool strictly sourced from database members, tournament competitors, and incoming requests
 
-            const currentId = authenticatedPlayer?.id;
-            const currentName = authenticatedPlayer?.name?.toLowerCase().trim();
-            const currentEmail = authenticatedPlayer?.email?.toLowerCase().trim();
+            const normalizePersonName = (val?: string | null) =>
+              String(val || "")
+                .replace(/^pro\.?\s+/i, "")
+                .replace(/\s+/g, " ")
+                .toLowerCase()
+                .trim();
+
+            const currentId = String(authenticatedPlayer?.id || "").toLowerCase().trim();
+            const currentName = normalizePersonName(authenticatedPlayer?.name);
+            const currentEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
 
             return list.filter((p) => {
-              const pId = String(p.id).toLowerCase().trim();
-              const pName = p.name.toLowerCase().trim();
-              const pEmail = (p.email || "").toLowerCase().trim();
+              const pId = String(p.id || "").toLowerCase().trim();
+              const pName = normalizePersonName(p.name);
+              const pEmail = String(p.email || "").toLowerCase().trim();
 
-              if (currentId && pId === String(currentId).toLowerCase().trim()) return false;
-              if (currentName && pName === currentName) return false;
+              if (currentId && pId && pId === currentId) return false;
+              if (currentName && pName && pName === currentName) return false;
               if (currentEmail && pEmail && pEmail === currentEmail) return false;
               if (isAccountUser(p)) return false;
 

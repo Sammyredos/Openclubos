@@ -4974,6 +4974,17 @@ export default function MobilePreviewPage() {
     const currentUserId = authenticatedPlayer?.id || "guest";
     const targetIdLower = String(targetUserId).toLowerCase().trim();
 
+    // Hard guard: never allow sending a friend request to yourself
+    const currentEmailLower = String(authenticatedPlayer?.email || "").toLowerCase().trim();
+    const targetEmailLower = String(targetPlayer?.email || "").toLowerCase().trim();
+    if (
+      targetIdLower === String(currentUserId).toLowerCase().trim() ||
+      (currentEmailLower && targetEmailLower && targetEmailLower === currentEmailLower)
+    ) {
+      showToast("You cannot send a friend request to yourself.", "error");
+      return;
+    }
+
     // Industry standard guard: never dispatch friend request to blocked player
     if (blockedUserIds.some((id) => String(id).toLowerCase().trim() === targetIdLower)) {
       showToast("You have blocked this player. Unblock them first to connect.", "error", "ACCESS DENIED (BLOCKED)");
@@ -5253,7 +5264,7 @@ export default function MobilePreviewPage() {
     }
     syncSocialFromDb();
     return () => { isMounted = false; };
-  }, [authenticatedPlayer?.id, groupingsRefreshKey]);
+  }, [authenticatedPlayer?.id, groupingsRefreshKey, activeScreen === "add-friends" || activeScreen === "my-friends" || activeScreen === "notifications"]);
 
   // Load real members from database for Add Golf Friends search
   useEffect(() => {
@@ -5276,7 +5287,14 @@ export default function MobilePreviewPage() {
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           const rawItems = Array.isArray(data) ? data : data?.items || [];
-          const items = rawItems.filter((m: any) => (!m.role || m.role === "PLAYER") && m.status !== "PENDING");
+          const selfEmail = String(authenticatedPlayer?.email || "").toLowerCase().trim();
+          const selfId = String(currentUserId || "").toLowerCase().trim();
+          const items = rawItems.filter((m: any) => {
+            if ((m.role && m.role !== "PLAYER") || m.status === "PENDING") return false;
+            if (selfId && String(m.id || "").toLowerCase().trim() === selfId) return false;
+            if (selfEmail && String(m.email || "").toLowerCase().trim() === selfEmail) return false;
+            return true;
+          });
           if (isMounted && Array.isArray(items)) {
             const mapped = items.map((m: any) => {
               const firstName = m.firstName || "";
