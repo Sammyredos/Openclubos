@@ -242,6 +242,11 @@ export function ProfileSubPages({
     return ng ? [ng, ...rest] : all;
   }, []);
 
+  const phoneDialCode = useMemo(() => {
+    const c = Country.getCountryByCode(country || "NG");
+    return (c?.phonecode || "234").replace(/^\+/, "");
+  }, [country]);
+
   const stateOptions = useMemo(() => {
     if (country === "NG") return getNigerianStates();
     return State.getStatesOfCountry(country).map((s) => ({ value: s.name, label: s.name }));
@@ -406,7 +411,7 @@ export function ProfileSubPages({
               </label>
               <div className="flex gap-2">
                 <div className="h-11 px-3 rounded-[16px] bg-white border border-[#E6E2D8] flex items-center justify-center text-[13px] font-semibold text-[#103725] shrink-0">
-                  NG +234
+                  {country || "NG"} +{phoneDialCode}
                 </div>
                 <input
                   value={phone}
@@ -1338,8 +1343,24 @@ export function ProfileSubPages({
                     <button
                       type="button"
                       onClick={async () => {
-                        setBlockedUsers((prev) => prev.filter((x) => x.id !== u.id));
-                        showToast?.(`Unblocked ${u.name}`, "info", "UNBLOCKED");
+                        try {
+                          const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+                          const token =
+                            (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+                            (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+                          const headers: Record<string, string> = {};
+                          if (token) headers.Authorization = `Bearer ${token}`;
+                          const res = await fetch(`${backendBase}/friends/block/${encodeURIComponent(u.id)}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                            headers,
+                          });
+                          if (!res.ok) throw new Error("Failed to unblock");
+                          setBlockedUsers((prev) => prev.filter((x) => x.id !== u.id));
+                          showToast?.(`Unblocked ${u.name}`, "success", "UNBLOCKED");
+                        } catch {
+                          showToast?.("Could not unblock golfer right now.", "error", "ERROR");
+                        }
                       }}
                       className="px-3.5 py-1.5 rounded-full bg-[#F2EFE9] text-[#103725] text-[12px] font-semibold cursor-pointer"
                     >

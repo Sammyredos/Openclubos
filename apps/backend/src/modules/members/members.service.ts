@@ -1458,6 +1458,7 @@ export class MembersService {
         where: { id: userId },
         data: {
           status: MemberStatus.SUSPENDED,
+          deletedAt: new Date(),
           email: `deleted_${Date.now()}_${userId.slice(0, 8)}@deleted.openclubos.local`,
           phone: null,
           profilePhoto: null,
