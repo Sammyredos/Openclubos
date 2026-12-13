@@ -6182,7 +6182,7 @@ export default function MobilePreviewPage() {
     let isMounted = true;
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const loadCourses = () => {
-      fetch(`${backendBase}/courses`, { cache: "no-store" })
+      fetch(`${backendBase}/courses/public`, { cache: "no-store" })
         .then((res) => {
           if (!res.ok) return [];
           return res.json();

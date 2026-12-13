@@ -178,7 +178,7 @@ export class AuthService implements OnModuleInit {
     ).trim();
     const isIndependentLabel =
       !targetClubName ||
-      /^independent(\s+golf(er)?)?$/i.test(targetClubName);
+      /^independent(\s+golf(er)?)?$|^no\s*club$|^none$/i.test(targetClubName);
     let resolvedClubId = clubId || null;
 
     if (!resolvedClubId && !isIndependentLabel) {
