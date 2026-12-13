@@ -37,6 +37,18 @@ model User {
   city         String?
   address      String?
 
+  // Player Playing, Privacy & Notification Preferences (synced across devices)
+  preferredTees           String  @default("Yellow")
+  favouriteFormat         String  @default("STABLEFORD")
+  defaultHolesMode        String  @default("FULL_18")
+  distanceUnit            String  @default("YARDS")
+  liveScorecardVisibility String  @default("FRIENDS")
+  allowFriendRequests     Boolean @default(true)
+  showHandicapOnProfile   Boolean @default(true)
+  notifyTournaments       Boolean @default(true)
+  notifySocial            Boolean @default(true)
+  notifyMiniTours         Boolean @default(true)
+
   // Manager invitation
   inviteToken        String?
   inviteTokenExpires DateTime?

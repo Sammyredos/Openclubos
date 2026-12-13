@@ -377,6 +377,27 @@ export class AuthController {
    * Validates the invite token, sets the user's password, activates the account,
    * and returns JWT tokens for immediate login.
    */
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @Request() req: any,
+    @Body() body: { currentPassword: string; newPassword: string },
+  ) {
+    return this.authService.changePassword(
+      req.user.id,
+      body.currentPassword,
+      body.newPassword,
+    );
+  }
+
+  @Post('logout-all')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async logoutAllDevices(@Request() req: any) {
+    return this.authService.logoutAllDevices(req.user.id);
+  }
+
   @Post('accept-invite')
   @HttpCode(HttpStatus.OK)
   async acceptInvite(

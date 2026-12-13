@@ -1,0 +1,1609 @@
+"use client";
+
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import {
+  ChevronLeft,
+  Camera,
+  User,
+  MapPin,
+  Lock,
+  Check,
+  Search,
+  X,
+  Flag,
+  Star,
+  Info,
+  Shield,
+  Eye,
+  EyeOff,
+  Smartphone,
+  Trophy,
+  Users,
+  Bell,
+  Headphones,
+  Mail,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Trash2,
+  UserX,
+  Award,
+  CheckCircle2,
+  Calendar,
+} from "lucide-react";
+import { Country, State } from "country-state-city";
+import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
+import { formatHandicap } from "@/lib/utils";
+import { SmartImage } from "@/components/ui/smart-image";
+import { getTwoInitials } from "../../_lib/helpers";
+import type { PlayerPreferences } from "./ProfileHubScreen";
+
+export type ProfileSubPageId =
+  | null
+  | "edit-profile"
+  | "home-club"
+  | "playing-prefs"
+  | "password-security"
+  | "privacy"
+  | "help"
+  | "legal"
+  | "delete-account";
+
+interface ProfileSubPagesProps {
+  activeSubPage: ProfileSubPageId;
+  onClose: () => void;
+  onNavigateSubPage: (next: ProfileSubPageId) => void;
+  ctx: any;
+  prefs: PlayerPreferences;
+  onUpdatePrefs: (patch: Partial<PlayerPreferences>, persistToDb?: boolean) => Promise<void> | void;
+  onPersistProfile: (payload: Record<string, any>, successMsg: string) => Promise<boolean>;
+  savingProfile: boolean;
+}
+
+const TEE_OPTIONS = [
+  { key: "Black", label: "Championship", sub: "Black tees · longest", dot: "bg-[#111827] ring-2 ring-white" },
+  { key: "Blue", label: "Men's", sub: "Blue tees · standard", dot: "bg-[#2563EB] ring-2 ring-white" },
+  { key: "White", label: "Club", sub: "White tees · intermediate", dot: "bg-white ring-2 ring-[#CBD5E1]" },
+  { key: "Yellow", label: "Senior", sub: "Yellow tees · forward", dot: "bg-[#EAB308] ring-2 ring-white" },
+  { key: "Red", label: "Ladies", sub: "Red tees · shortest", dot: "bg-[#DC2626] ring-2 ring-white" },
+] as const;
+
+const FAQ_ITEMS = [
+  {
+    q: "How is my WHS Handicap calculated?",
+    a: "Your index is calculated from the best 8 of your last 20 attested rounds, adjusted for course rating and slope.",
+  },
+  {
+    q: "How do Mini-Tournament join codes work?",
+    a: "Create a Mini Tournament in Play Golf to generate a 6-character code. Share it with up to 65 friends so they can join your Tour Lobby instantly.",
+  },
+  {
+    q: "How do I book a Verified Club Pro?",
+    a: "Open the Booking tab on the bottom navigation bar, choose a golf club, browse verified PGA/Club Pros, and pick an open time slot.",
+  },
+  {
+    q: "How do I change my Home Club?",
+    a: "Go to Profile → Home Golf Club, search for your registered club across our directory, and tap Save Home Club. It updates across your entire account immediately.",
+  },
+];
+
+function computePasswordStrength(pw: string): { bars: number; label: string; color: string } {
+  if (!pw) return { bars: 0, label: "", color: "text-[#6E756F]" };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (score <= 1) return { bars: 1, label: "Weak", color: "text-[#C62828]" };
+  if (score === 2) return { bars: 2, label: "Fair", color: "text-[#D97706]" };
+  if (score === 3) return { bars: 3, label: "Strong", color: "text-[#1B6B46]" };
+  return { bars: 4, label: "Very Strong", color: "text-[#0F3D27]" };
+}
+
+export function ProfileSubPages({
+  activeSubPage,
+  onClose,
+  onNavigateSubPage,
+  ctx,
+  prefs,
+  onUpdatePrefs,
+  onPersistProfile,
+  savingProfile,
+}: ProfileSubPagesProps) {
+  const {
+    authenticatedPlayer,
+    showToast,
+    handleLogout,
+    switchScreen,
+    getInMemoryMobileToken,
+    allAvailableHostClubs = [],
+    coursesList = [],
+  } = ctx;
+
+  // Screen 1: Edit Profile state
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [dob, setDob] = useState("");
+  const [gender, setGender] = useState<"MALE" | "FEMALE">("MALE");
+  const [country, setCountry] = useState("NG");
+  const [stateVal, setStateVal] = useState("");
+  const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  // Screen 2: Home Golf Club state
+  const [selectedClub, setSelectedClub] = useState("");
+  const [clubSearch, setClubSearch] = useState("");
+
+  // Screen 3: Playing Preferences local draft
+  const [draftTees, setDraftTees] = useState<string>(prefs.preferredTees);
+  const [draftFormat, setDraftFormat] = useState<"Stroke Play" | "Stableford">(prefs.favouriteFormat);
+  const [draftHoles, setDraftHoles] = useState<"FULL_18" | "FRONT_9" | "BACK_9">(prefs.defaultHolesMode || "FULL_18");
+  const [draftUnit, setDraftUnit] = useState<"YARDS" | "METRES">(prefs.distanceUnit || "YARDS");
+
+  // Screen 4: Password & Security state
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
+  const [updatingPw, setUpdatingPw] = useState(false);
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
+
+  // Screen 5: Blocked Golfers state
+  const [blockedUsers, setBlockedUsers] = useState<Array<{ id: string; name: string; hcp?: number; avatar?: string }>>([]);
+
+  // Screen 6: Help FAQ state
+  const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
+
+  // Screen 7: Delete Account state
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  // Hydrate sub-page form states when opened
+  useEffect(() => {
+    if (!activeSubPage) return;
+    if (activeSubPage === "edit-profile") {
+      const fullName = String(authenticatedPlayer?.name || "").trim();
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      setFirstName(authenticatedPlayer?.firstName || parts[0] || "");
+      setLastName(authenticatedPlayer?.lastName || parts.slice(1).join(" ") || "");
+      setPhone(authenticatedPlayer?.phone || "");
+      setDob(authenticatedPlayer?.dob ? String(authenticatedPlayer.dob).slice(0, 10) : "");
+      setGender(String(authenticatedPlayer?.gender || "").toUpperCase() === "FEMALE" ? "FEMALE" : "MALE");
+      setCountry((authenticatedPlayer as any)?.country || "NG");
+      setStateVal(authenticatedPlayer?.state || "");
+      setCity(authenticatedPlayer?.city || "");
+      setAddress((authenticatedPlayer as any)?.address || "");
+      setPhoto(authenticatedPlayer?.avatar || authenticatedPlayer?.profilePhoto || null);
+    } else if (activeSubPage === "home-club") {
+      const cur = authenticatedPlayer?.club || "";
+      setSelectedClub(/^independent/i.test(cur) ? "" : cur);
+      setClubSearch("");
+    } else if (activeSubPage === "playing-prefs") {
+      setDraftTees(prefs.preferredTees || "Yellow");
+      setDraftFormat(prefs.favouriteFormat || "Stableford");
+      setDraftHoles(prefs.defaultHolesMode || "FULL_18");
+      setDraftUnit(prefs.distanceUnit || "YARDS");
+    } else if (activeSubPage === "password-security") {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } else if (activeSubPage === "delete-account") {
+      setDeleteConfirmText("");
+    }
+  }, [activeSubPage, authenticatedPlayer, prefs]);
+
+  // Fetch blocked users when opening Privacy screen
+  useEffect(() => {
+    if (activeSubPage !== "privacy") return;
+    let active = true;
+    const loadBlocked = async () => {
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        if (!token) return;
+        const res = await fetch(`${backendBase}/friends/blocked`, {
+          credentials: "include",
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }).catch(() => null);
+        if (res && res.ok && active) {
+          const data = await res.json().catch(() => []);
+          const arr = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+          setBlockedUsers(
+            arr.map((u: any) => ({
+              id: u.id || u.blockedId || u.userId,
+              name: u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Golfer",
+              hcp: u.handicap ?? u.hcp,
+              avatar: u.profilePhoto || u.avatar,
+            })),
+          );
+        }
+      } catch {
+        // ignore if blocked list endpoint returns empty
+      }
+    };
+    void loadBlocked();
+    return () => {
+      active = false;
+    };
+  }, [activeSubPage, getInMemoryMobileToken]);
+
+  const countryOptions = useMemo(() => {
+    const all = Country.getAllCountries();
+    const ng = all.find((c) => c.isoCode === "NG");
+    const rest = all.filter((c) => c.isoCode !== "NG");
+    return ng ? [ng, ...rest] : all;
+  }, []);
+
+  const stateOptions = useMemo(() => {
+    if (country === "NG") return getNigerianStates();
+    return State.getStatesOfCountry(country).map((s) => ({ value: s.name, label: s.name }));
+  }, [country]);
+
+  const cityOptions = useMemo(() => {
+    if (country === "NG" && stateVal) return getNigerianLGAs(stateVal);
+    return [];
+  }, [country, stateVal]);
+
+  const clubDirectory = useMemo(() => {
+    const byName = new Map<string, { name: string; location: string; holes: number; logo?: string | null }>();
+    if (Array.isArray(coursesList)) {
+      for (const c of coursesList) {
+        const name = String(c?.name || "").trim();
+        if (!name) continue;
+        const loc = [c.city, c.state || c.country].filter(Boolean).join(", ");
+        byName.set(name.toLowerCase(), {
+          name,
+          location: loc || "Golf Course",
+          holes: Number(c.holesCount || c.holes?.length || 18),
+          logo: c.logoUrl || c.clubLogo || null,
+        });
+      }
+    }
+    if (Array.isArray(allAvailableHostClubs)) {
+      for (const raw of allAvailableHostClubs) {
+        const name = String(raw || "").trim();
+        if (!name || byName.has(name.toLowerCase())) continue;
+        byName.set(name.toLowerCase(), { name, location: "Golf Club", holes: 18, logo: null });
+      }
+    }
+    const list = Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
+    const q = clubSearch.trim().toLowerCase();
+    if (!q) return list.slice(0, 60);
+    return list.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.location.toLowerCase().includes(q),
+    );
+  }, [coursesList, allAvailableHostClubs, clubSearch]);
+
+  if (!activeSubPage) return null;
+
+  const renderHeader = (eyebrow: string, title: string) => (
+    <header className="px-5 pt-5 pb-4 flex items-center gap-3.5 bg-[#F4F2EC] shrink-0 z-10">
+      <button
+        type="button"
+        onClick={onClose}
+        className="w-10 h-10 rounded-full bg-white border border-[#EAE6DF] shadow-2xs flex items-center justify-center text-[#0F3D27] active:scale-95 transition-transform cursor-pointer shrink-0"
+        aria-label="Back"
+      >
+        <ChevronLeft className="w-5 h-5 stroke-[2.2]" />
+      </button>
+      <div className="min-w-0">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#2A6B4F] block leading-tight">
+          {eyebrow}
+        </span>
+        <h1 className="font-serif text-[24px] font-bold text-[#0F3D27] leading-tight mt-0.5 truncate">
+          {title}
+        </h1>
+      </div>
+    </header>
+  );
+
+  // ── SCREEN 1: EDIT PROFILE ──
+  if (activeSubPage === "edit-profile") {
+    const hcpDisplay = formatHandicap(authenticatedPlayer?.handicap ?? 0, "0.0");
+    const isPro = Boolean(authenticatedPlayer?.isPro || authenticatedPlayer?.isVerifiedPro);
+    const handlePhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        showToast?.("Please select an image under 5MB.", "error", "IMAGE TOO LARGE");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") setPhoto(reader.result);
+      };
+      reader.readAsDataURL(file);
+    };
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("GOLF IDENTITY", "Edit Profile")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Centered Avatar Block */}
+          <div className="flex flex-col items-center pt-1">
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="relative cursor-pointer active:scale-95 transition-transform"
+            >
+              <div className="w-[96px] h-[96px] rounded-full ring-[3px] ring-[#C3F452] overflow-hidden bg-[#0F3D27] flex items-center justify-center shadow-sm">
+                {photo ? (
+                  <SmartImage src={photo} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-[28px] font-bold text-[#C3F452]">
+                    {getTwoInitials(`${firstName} ${lastName}`)}
+                  </span>
+                )}
+              </div>
+              <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#C3F452] border-2 border-white flex items-center justify-center text-[#0F3D27] shadow-xs">
+                <Camera className="w-4 h-4" />
+              </span>
+            </button>
+            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
+            <p className="text-[12px] text-[#6E756F] mt-2.5">Tap to change photo (JPG, PNG, WebP)</p>
+          </div>
+
+          {/* Card 1: IDENTITY */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                <User className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1B6B46]">
+                IDENTITY
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  FIRST NAME
+                </label>
+                <input
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14.5px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+              </div>
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  LAST NAME
+                </label>
+                <input
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14.5px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                EMAIL ADDRESS
+              </label>
+              <div className="h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 flex items-center justify-between gap-2">
+                <span className="text-[14px] text-[#6E756F] truncate">
+                  {authenticatedPlayer?.email || "—"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#C3F452] text-[#0F3D27] text-[10px] font-bold uppercase tracking-wider shrink-0">
+                  ✓ VERIFIED
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                PHONE NUMBER
+              </label>
+              <div className="flex gap-2">
+                <div className="h-11 px-3 rounded-[16px] bg-white border border-[#E6E2D8] flex items-center justify-center text-[13px] font-semibold text-[#103725] shrink-0">
+                  NG +234
+                </div>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="803 555 0142"
+                  className="flex-1 min-w-0 h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14.5px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  DATE OF BIRTH
+                </label>
+                <div className="relative">
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[13px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  GENDER
+                </label>
+                <div className="h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] p-1 grid grid-cols-2 gap-1">
+                  {(["MALE", "FEMALE"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      className={`rounded-[12px] text-[12.5px] font-semibold transition-all cursor-pointer ${
+                        gender === g ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                      }`}
+                    >
+                      {g === "MALE" ? "Male" : "Female"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Card 2: LOCATION */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                <MapPin className="w-4.5 h-4.5" />
+              </div>
+              <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1B6B46]">
+                LOCATION
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  COUNTRY
+                </label>
+                <select
+                  value={country}
+                  onChange={(e) => {
+                    setCountry(e.target.value);
+                    setStateVal("");
+                    setCity("");
+                  }}
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                >
+                  {countryOptions.map((c) => (
+                    <option key={c.isoCode} value={c.isoCode}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                  STATE
+                </label>
+                <select
+                  value={stateVal}
+                  onChange={(e) => {
+                    setStateVal(e.target.value);
+                    setCity("");
+                  }}
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                >
+                  <option value="">Select state</option>
+                  {stateOptions.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                CITY / LGA
+              </label>
+              {cityOptions.length > 0 ? (
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                >
+                  <option value="">Select LGA / City</option>
+                  {cityOptions.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Enter city / LGA"
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                RESIDENTIAL ADDRESS <span className="normal-case font-normal">(optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="12 Bourdillon Road, Ikoyi"
+                className="w-full rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 py-2.5 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27] resize-none"
+              />
+            </div>
+          </section>
+
+          {/* Card 3: OFFICIAL GOLF STATUS (Soft Sage Card) */}
+          <section className="rounded-[24px] bg-[#E7F2D7] border border-[#D3E6B8] p-5 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
+                OFFICIAL GOLF STATUS
+              </span>
+              <Lock className="w-4 h-4 text-[#1B6B46]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-[16px] bg-white p-3.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
+                  CLASSIFICATION
+                </span>
+                <div className="flex items-center gap-1.5 mt-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                  <span className="text-[15px] font-bold text-[#0F3D27]">
+                    {isPro ? "Verified Pro" : "Amateur"}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-[16px] bg-white p-3.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
+                  WHS INDEX
+                </span>
+                <span className="font-serif text-[22px] font-bold text-[#0F3D27] leading-none block mt-1.5 tabular-nums">
+                  {hcpDisplay}
+                </span>
+              </div>
+            </div>
+            <p className="text-[12px] text-[#2A6B4F] leading-snug">
+              Handicap index updates automatically from attested tournament &amp; WHS rounds.
+            </p>
+          </section>
+        </div>
+
+        {/* Sticky Footer */}
+        <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={async () => {
+              if (!firstName.trim()) {
+                showToast?.("First name is required.", "error", "REQUIRED");
+                return;
+              }
+              const ok = await onPersistProfile(
+                {
+                  firstName: firstName.trim(),
+                  lastName: lastName.trim(),
+                  phone: phone.trim(),
+                  dob: dob.trim() || undefined,
+                  gender,
+                  country,
+                  state: stateVal,
+                  city: city.trim(),
+                  address: address.trim(),
+                  profilePhoto: photo,
+                },
+                "Profile saved and synced across OpenClubOS.",
+              );
+              if (ok) onClose();
+            }}
+            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+          >
+            {savingProfile ? "Saving Changes..." : "Save Changes"}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // ── SCREEN 2: HOME GOLF CLUB ──
+  if (activeSubPage === "home-club") {
+    const currentClubLabel = authenticatedPlayer?.club || "Independent Golfer";
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("GOLF IDENTITY", "Home Golf Club")}
+
+        <div className="px-5 pb-3 space-y-3.5 bg-[#F4F2EC] shrink-0">
+          {/* Current Club Hero Card */}
+          <div className="rounded-[24px] bg-[#0F3D27] text-white p-4 flex items-center gap-3.5 shadow-[0_10px_24px_rgba(15,61,39,0.16)]">
+            <div className="w-12 h-12 rounded-full bg-white text-[#0F3D27] font-serif font-bold text-[16px] flex items-center justify-center shrink-0">
+              {getTwoInitials(currentClubLabel)}
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C3F452] block">
+                CURRENT HOME CLUB
+              </span>
+              <p className="font-serif text-[18px] font-bold text-white truncate leading-tight mt-0.5">
+                {currentClubLabel}
+              </p>
+              <p className="text-[12px] text-white/70 truncate mt-0.5">
+                {authenticatedPlayer?.city || "Nigeria"} · 18 Holes
+              </p>
+            </div>
+          </div>
+
+          {/* Sticky Search Pill */}
+          <div className="h-12 rounded-full bg-white border border-[#EAE6DF] px-4 flex items-center gap-2.5 shadow-2xs">
+            <Search className="w-4.5 h-4.5 text-[#0F3D27] shrink-0" />
+            <input
+              value={clubSearch}
+              onChange={(e) => setClubSearch(e.target.value)}
+              placeholder="Search clubs by name or city..."
+              className="flex-1 bg-transparent text-[14px] text-[#103725] placeholder:text-[#6E756F] focus:outline-none min-w-0"
+            />
+            {clubSearch && (
+              <button
+                type="button"
+                onClick={() => setClubSearch("")}
+                className="w-6 h-6 rounded-full bg-[#F2EFE9] flex items-center justify-center text-[#0F3D27] cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-2.5 scrollbar-hide">
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block px-1 pt-1">
+            ALL GOLF CLUBS
+          </span>
+
+          {clubDirectory.map((club) => {
+            const isSelected = selectedClub.toLowerCase() === club.name.toLowerCase();
+            return (
+              <button
+                key={club.name}
+                type="button"
+                onClick={() => setSelectedClub(club.name)}
+                className={`w-full rounded-[20px] bg-white p-3.5 flex items-center gap-3 text-left cursor-pointer transition-all ${
+                  isSelected
+                    ? "border-[1.5px] border-[#0F3D27] shadow-xs"
+                    : "border border-[#EAE6DF]"
+                }`}
+              >
+                <div className="w-11 h-11 rounded-full bg-[#0F3D27] text-white font-bold text-[13px] overflow-hidden flex items-center justify-center shrink-0">
+                  {club.logo ? (
+                    <SmartImage
+                      src={club.logo}
+                      alt={club.name}
+                      className="w-full h-full object-cover"
+                      fallback={<span>{getTwoInitials(club.name)}</span>}
+                    />
+                  ) : (
+                    <span>{getTwoInitials(club.name)}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14.5px] font-bold text-[#103725] truncate">{club.name}</p>
+                  <p className="text-[12px] text-[#6E756F] truncate mt-0.5">
+                    {club.location} · {club.holes} Holes
+                  </p>
+                </div>
+                {isSelected && (
+                  <span className="w-7 h-7 rounded-full bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {/* Independent Golfer Dashed Card */}
+          <button
+            type="button"
+            onClick={() => setSelectedClub("")}
+            className={`w-full rounded-[20px] bg-[#EDEAE2] p-3.5 flex items-center gap-3 text-left cursor-pointer transition-all ${
+              selectedClub === ""
+                ? "border-[1.5px] border-[#0F3D27]"
+                : "border border-dashed border-[#D3CEC2]"
+            }`}
+          >
+            <div className="w-11 h-11 rounded-full bg-white text-[#0F3D27] flex items-center justify-center shrink-0">
+              <Flag className="w-4.5 h-4.5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14.5px] font-bold text-[#103725]">Independent Golfer</p>
+              <p className="text-[12px] text-[#6E756F] mt-0.5">
+                Not affiliated with a specific home club
+              </p>
+            </div>
+            {selectedClub === "" && (
+              <span className="w-7 h-7 rounded-full bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                <Check className="w-4 h-4 stroke-[2.5]" />
+              </span>
+            )}
+          </button>
+        </div>
+
+        <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={async () => {
+              const ok = await onPersistProfile(
+                { clubName: selectedClub || "Independent Golfer" },
+                selectedClub
+                  ? `Home club updated to ${selectedClub}`
+                  : "Updated to Independent Golfer",
+              );
+              if (ok) onClose();
+            }}
+            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+          >
+            {savingProfile ? "Saving..." : "Save Home Club"}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // ── SCREEN 3: PLAYING PREFERENCES ──
+  if (activeSubPage === "playing-prefs") {
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("GOLF IDENTITY", "Playing Preferences")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Card 1: PREFERRED TEE BOX */}
+          <section className="space-y-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] px-1 block">
+              PREFERRED TEE BOX
+            </span>
+            <div className="rounded-[24px] bg-white border border-[#EAE6DF] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+              {TEE_OPTIONS.map((tee) => {
+                const selected = draftTees.toLowerCase() === tee.key.toLowerCase();
+                return (
+                  <button
+                    key={tee.key}
+                    type="button"
+                    onClick={() => setDraftTees(tee.key)}
+                    className="w-full px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer hover:bg-[#F4F2EC]/50 transition-colors"
+                  >
+                    <div className="w-10 h-10 rounded-[14px] bg-[#F2EFE9] flex items-center justify-center shrink-0">
+                      <span className={`w-4.5 h-4.5 rounded-full ${tee.dot}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14.5px] font-bold text-[#103725]">{tee.label}</p>
+                      <p className="text-[12px] text-[#6E756F] mt-0.5">{tee.sub}</p>
+                    </div>
+                    {selected ? (
+                      <span className="w-6.5 h-6.5 rounded-full bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </span>
+                    ) : (
+                      <span className="w-6.5 h-6.5 rounded-full border-[1.5px] border-[#D6D2C9] shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 2: DEFAULT SCORING FORMAT */}
+          <section className="space-y-2.5">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] px-1 block">
+              DEFAULT SCORING FORMAT
+            </span>
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  { key: "Stroke Play", sub: "Total strokes", icon: Flag },
+                  { key: "Stableford", sub: "Points per hole", icon: Star },
+                ] as const
+              ).map((fmt) => {
+                const active = draftFormat === fmt.key;
+                const IconComp = fmt.icon;
+                return (
+                  <button
+                    key={fmt.key}
+                    type="button"
+                    onClick={() => setDraftFormat(fmt.key)}
+                    className={`rounded-[18px] bg-white p-4 text-left cursor-pointer transition-all ${
+                      active
+                        ? "border-[1.5px] border-[#0F3D27] shadow-xs"
+                        : "border border-[#EAE6DF]"
+                    }`}
+                  >
+                    <div
+                      className={`w-10 h-10 rounded-[14px] flex items-center justify-center mb-3 ${
+                        active ? "bg-[#C3F452] text-[#0F3D27]" : "bg-[#F2EFE9] text-[#0F3D27]"
+                      }`}
+                    >
+                      <IconComp className="w-4.5 h-4.5" />
+                    </div>
+                    <p className="text-[14.5px] font-bold text-[#103725]">{fmt.key}</p>
+                    <p className="text-[12px] text-[#6E756F] mt-0.5">{fmt.sub}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 3: ROUND & UNITS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              ROUND &amp; UNITS
+            </span>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                DEFAULT HOLES
+              </label>
+              <div className="p-1 rounded-full bg-[#F2EFE9] grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "FULL_18", label: "18 Holes" },
+                    { id: "FRONT_9", label: "Front 9" },
+                    { id: "BACK_9", label: "Back 9" },
+                  ] as const
+                ).map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setDraftHoles(h.id)}
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
+                      draftHoles === h.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                    }`}
+                  >
+                    {h.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                DISTANCE UNITS
+              </label>
+              <div className="p-1 rounded-full bg-[#F2EFE9] grid grid-cols-2 gap-1">
+                {(
+                  [
+                    { id: "YARDS", label: "Yards" },
+                    { id: "METRES", label: "Metres" },
+                  ] as const
+                ).map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setDraftUnit(u.id)}
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
+                      draftUnit === u.id ? "bg-[#0F3D27] text-white shadow-2xs" : "text-[#6E756F]"
+                    }`}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2 pt-1 text-[12px] text-[#6E756F]">
+              <Info className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
+              <span>Used to pre-fill Play Golf rounds and displayed on your Public Player Profile.</span>
+            </div>
+          </section>
+        </div>
+
+        <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] shrink-0">
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={async () => {
+              await onUpdatePrefs(
+                {
+                  preferredTees: draftTees as any,
+                  favouriteFormat: draftFormat,
+                  defaultHolesMode: draftHoles,
+                  distanceUnit: draftUnit,
+                },
+                true,
+              );
+              showToast?.("Playing preferences saved to your account.", "success", "SAVED");
+              onClose();
+            }}
+            className="w-full h-[52px] rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[15px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+          >
+            {savingProfile ? "Saving..." : "Save Preferences"}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  // ── SCREEN 4: PASSWORD & SECURITY ──
+  if (activeSubPage === "password-security") {
+    const strength = computePasswordStrength(newPassword);
+    const passwordsMatch = Boolean(newPassword && confirmPassword && newPassword === confirmPassword);
+
+    const handleChangePassword = async () => {
+      if (!currentPassword || !newPassword) {
+        showToast?.("Please fill in your current and new password.", "error", "REQUIRED");
+        return;
+      }
+      if (newPassword.length < 8) {
+        showToast?.("New password must be at least 8 characters.", "error", "TOO SHORT");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showToast?.("Passwords do not match.", "error", "MISMATCH");
+        return;
+      }
+      setUpdatingPw(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${backendBase}/auth/change-password`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.message || "Could not update password");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        showToast?.("Password updated successfully.", "success", "SECURITY");
+      } catch (err: any) {
+        showToast?.(err?.message || "Password update failed", "error", "ERROR");
+      } finally {
+        setUpdatingPw(false);
+      }
+    };
+
+    const handleLogoutAll = async () => {
+      setLoggingOutAll(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        await fetch(`${backendBase}/auth/logout-all`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+        });
+        showToast?.("Signed out of all other devices.", "success", "SESSIONS CLEARED");
+      } catch {
+        showToast?.("Could not clear sessions right now.", "error", "ERROR");
+      } finally {
+        setLoggingOutAll(false);
+      }
+    };
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("PREFERENCES & SECURITY", "Password & Security")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Card 1: Email Verified Status */}
+          <div className="rounded-[24px] bg-white border border-[#EAE6DF] p-4 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <div className="w-11 h-11 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+              <Shield className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14.5px] font-bold text-[#103725]">Email Verified</p>
+              <p className="text-[12px] text-[#6E756F] truncate mt-0.5">
+                {authenticatedPlayer?.email || "—"}
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#C3F452] text-[#0F3D27] text-[10.5px] font-bold uppercase tracking-wider shrink-0">
+              ACTIVE
+            </span>
+          </div>
+
+          {/* Card 2: CHANGE PASSWORD */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              CHANGE PASSWORD
+            </span>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                CURRENT PASSWORD
+              </label>
+              <div className="relative">
+                <input
+                  type={showCurrentPw ? "text" : "password"}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 pr-10 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPw((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                >
+                  {showCurrentPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                NEW PASSWORD
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPw ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Min. 8 characters"
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 pr-10 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPw((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                >
+                  {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {newPassword && (
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="flex-1 grid grid-cols-4 gap-1.5">
+                    {[1, 2, 3, 4].map((b) => (
+                      <div
+                        key={b}
+                        className={`h-1.5 rounded-full ${
+                          b <= strength.bars ? "bg-[#1B6B46]" : "bg-[#E6E2D8]"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className={`text-[11px] font-semibold ${strength.color}`}>
+                    {strength.label}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-1.5">
+                CONFIRM NEW PASSWORD
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirmPw ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 pr-10 text-[14px] text-[#103725] focus:outline-none focus:border-[#0F3D27]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPw((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                >
+                  {showConfirmPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {passwordsMatch && (
+                <div className="flex items-center gap-1.5 mt-2 text-[12px] font-semibold text-[#1B6B46]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Passwords match</span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={updatingPw}
+              onClick={handleChangePassword}
+              className="w-full h-12 rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[14.5px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+            >
+              {updatingPw ? "Updating..." : "Update Password"}
+            </button>
+          </section>
+
+          {/* Card 3: ACTIVE SESSIONS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              ACTIVE SESSIONS
+            </span>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                <Smartphone className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold text-[#103725]">OpenClubOS Mobile</p>
+                <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
+                  <span className="w-2 h-2 rounded-full bg-[#009A60]" />
+                  <span>Active now · {authenticatedPlayer?.city || "Lagos"}</span>
+                </div>
+              </div>
+              <span className="text-[11.5px] font-medium text-[#6E756F] shrink-0">This device</span>
+            </div>
+            <div className="pt-2 border-t border-[#F0EDE6]">
+              <button
+                type="button"
+                disabled={loggingOutAll}
+                onClick={handleLogoutAll}
+                className="w-full h-11 rounded-full border border-[#0F3D27] text-[#0F3D27] text-[13.5px] font-semibold cursor-pointer hover:bg-[#0F3D27]/5 transition-colors disabled:opacity-60"
+              >
+                {loggingOutAll ? "Signing out..." : "Sign Out of All Other Devices"}
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 5: PRIVACY & VISIBILITY ──
+  if (activeSubPage === "privacy") {
+    const renderSwitch = (checked: boolean) => (
+      <div
+        role="switch"
+        aria-checked={checked}
+        className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+          checked ? "bg-[#0F3D27] justify-end" : "bg-[#D6D2C9] justify-start"
+        }`}
+      >
+        <span className={`w-6 h-6 rounded-full shadow-xs ${checked ? "bg-[#C3F452]" : "bg-white"}`} />
+      </div>
+    );
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("PREFERENCES & SECURITY", "Privacy & Visibility")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Card 1: PROFILE & SCORECARD PRIVACY */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
+              PROFILE &amp; SCORECARD PRIVACY
+            </span>
+
+            <div>
+              <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6E756F] block mb-2">
+                WHO CAN VIEW LIVE SCORECARD
+              </label>
+              <div className="p-1 rounded-full bg-[#F2EFE9] grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "FRIENDS", label: "Friends" },
+                    { id: "CLUB", label: "Club" },
+                    { id: "PRIVATE", label: "Private" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      void onUpdatePrefs(
+                        {
+                          liveScorecardVisibility: opt.id,
+                          shareLiveScorecard: opt.id !== "PRIVATE",
+                        },
+                        true,
+                      )
+                    }
+                    className={`py-2 rounded-full text-[12.5px] font-semibold cursor-pointer transition-all ${
+                      (prefs.liveScorecardVisibility || "FRIENDS") === opt.id
+                        ? "bg-[#0F3D27] text-white shadow-2xs"
+                        : "text-[#6E756F]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="divide-y divide-[#F0EDE6]">
+              <button
+                type="button"
+                onClick={() =>
+                  void onUpdatePrefs({ allowFriendRequests: !prefs.allowFriendRequests }, true)
+                }
+                className="w-full py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div>
+                  <p className="text-[14px] font-bold text-[#103725]">Allow Friend Requests</p>
+                  <p className="text-[12px] text-[#6E756F] mt-0.5">Golfers can send you requests</p>
+                </div>
+                {renderSwitch(prefs.allowFriendRequests)}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void onUpdatePrefs(
+                    { showHandicapOnProfile: !(prefs.showHandicapOnProfile ?? true) },
+                    true,
+                  )
+                }
+                className="w-full pt-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div>
+                  <p className="text-[14px] font-bold text-[#103725]">
+                    Show Handicap on Public Profile
+                  </p>
+                  <p className="text-[12px] text-[#6E756F] mt-0.5">Display your WHS index</p>
+                </div>
+                {renderSwitch(prefs.showHandicapOnProfile ?? true)}
+              </button>
+            </div>
+          </section>
+
+          {/* Card 2: NOTIFICATION CHANNELS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-2 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block mb-2">
+              NOTIFICATION CHANNELS
+            </span>
+            <div className="divide-y divide-[#F0EDE6]">
+              {[
+                {
+                  key: "notifyTournaments" as const,
+                  icon: Trophy,
+                  title: "Tournament & Tee-Time Alerts",
+                  sub: "Starts, pairings, results",
+                  val: prefs.notifyTournaments ?? true,
+                },
+                {
+                  key: "notifySocial" as const,
+                  icon: Users,
+                  title: "Friend Requests & Messages",
+                  sub: "Social activity",
+                  val: prefs.notifySocial ?? true,
+                },
+                {
+                  key: "notifyMiniTours" as const,
+                  icon: Bell,
+                  title: "Mini-Tournament Lobby Updates",
+                  sub: "Join codes & lobby changes",
+                  val: prefs.notifyMiniTours ?? true,
+                },
+              ].map((item) => {
+                const IconComp = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => void onUpdatePrefs({ [item.key]: !item.val }, true)}
+                    className="w-full py-3.5 first:pt-1 last:pb-1 flex items-center gap-3 text-left cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                      <IconComp className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-bold text-[#103725] truncate">{item.title}</p>
+                      <p className="text-[12px] text-[#6E756F] truncate mt-0.5">{item.sub}</p>
+                    </div>
+                    {renderSwitch(item.val)}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Card 3: BLOCKED GOLFERS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-3 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
+                BLOCKED GOLFERS
+              </span>
+              <span className="w-6 h-6 rounded-full bg-[#F2EFE9] text-[#103725] text-[11px] font-bold flex items-center justify-center">
+                {blockedUsers.length}
+              </span>
+            </div>
+
+            {blockedUsers.length > 0 ? (
+              <div className="divide-y divide-[#F0EDE6]">
+                {blockedUsers.map((u) => (
+                  <div key={u.id} className="py-3 first:pt-1 last:pb-1 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#0F3D27] text-white text-[12px] font-bold flex items-center justify-center overflow-hidden shrink-0">
+                      {u.avatar ? (
+                        <SmartImage src={u.avatar} alt={u.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <span>{getTwoInitials(u.name)}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-bold text-[#103725] truncate">{u.name}</p>
+                      <p className="text-[12px] text-[#6E756F]">
+                        HCP {formatHandicap(u.hcp ?? 0, "0.0")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setBlockedUsers((prev) => prev.filter((x) => x.id !== u.id));
+                        showToast?.(`Unblocked ${u.name}`, "info", "UNBLOCKED");
+                      }}
+                      className="px-3.5 py-1.5 rounded-full bg-[#F2EFE9] text-[#103725] text-[12px] font-semibold cursor-pointer"
+                    >
+                      Unblock
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[13px] text-[#6E756F] py-1">You haven&apos;t blocked any golfers.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 6: HELP & SUPPORT (plus Legal view) ──
+  if (activeSubPage === "help" || activeSubPage === "legal") {
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader(
+          "SUPPORT & LEGAL",
+          activeSubPage === "help" ? "Help & Support" : "Terms & Privacy Policy",
+        )}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {activeSubPage === "help" ? (
+            <>
+              {/* Hero Support Card */}
+              <section className="rounded-[24px] bg-[#0F3D27] text-white p-5 space-y-4 shadow-[0_12px_28px_rgba(15,61,39,0.18)]">
+                <div className="w-11 h-11 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27]">
+                  <Headphones className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C3F452] block">
+                    CLUBHOUSE SUPPORT
+                  </span>
+                  <h2 className="font-serif text-[23px] font-bold text-white leading-tight mt-1">
+                    We&apos;re here to help you play.
+                  </h2>
+                  <p className="text-[12.5px] text-white/70 mt-1">
+                    Replies within one working day.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <a
+                    href="mailto:support@openclubos.com?subject=OpenClubOS%20Mobile%20Support"
+                    className="h-11 rounded-full bg-[#C3F452] text-[#0F3D27] text-[13px] font-bold flex items-center justify-center gap-1.5 no-underline"
+                  >
+                    <Mail className="w-4 h-4" />
+                    <span>Email Support</span>
+                  </a>
+                  <a
+                    href="mailto:support@openclubos.com?subject=Issue%20Report%20-%20OpenClubOS"
+                    className="h-11 rounded-full bg-white/10 border border-white/20 text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 no-underline"
+                  >
+                    <Flag className="w-4 h-4" />
+                    <span>Report an Issue</span>
+                  </a>
+                </div>
+              </section>
+
+              {/* FAQ Accordion Card */}
+              <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block mb-2">
+                  FREQUENTLY ASKED
+                </span>
+                <div className="divide-y divide-[#F0EDE6]">
+                  {FAQ_ITEMS.map((item, idx) => {
+                    const expanded = openFaqIdx === idx;
+                    return (
+                      <div key={item.q} className="py-3.5 first:pt-1 last:pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqIdx(expanded ? -1 : idx)}
+                          className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                        >
+                          <span className="text-[14px] font-bold text-[#103725] leading-snug">
+                            {item.q}
+                          </span>
+                          {expanded ? (
+                            <ChevronUp className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-[#6E756F] shrink-0" />
+                          )}
+                        </button>
+                        {expanded && (
+                          <p className="text-[13px] text-[#6E756F] leading-relaxed mt-2">
+                            {item.a}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Legal & Danger Links */}
+              <section className="rounded-[24px] bg-white border border-[#EAE6DF] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+                <button
+                  type="button"
+                  onClick={() => onNavigateSubPage("legal")}
+                  className="w-full px-4 py-4 flex items-center gap-3.5 text-left cursor-pointer hover:bg-[#F4F2EC]/50"
+                >
+                  <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                    <FileText className="w-4.5 h-4.5" />
+                  </div>
+                  <span className="flex-1 text-[14.5px] font-bold text-[#103725]">
+                    Terms &amp; Privacy Policy
+                  </span>
+                  <ChevronLeft className="w-4 h-4 rotate-180 text-[#6E756F]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSubPage("delete-account")}
+                  className="w-full px-4 py-4 flex items-center gap-3.5 text-left cursor-pointer hover:bg-[#FBE7E7]/40"
+                >
+                  <div className="w-10 h-10 rounded-[14px] bg-[#FBE7E7] flex items-center justify-center text-[#C62828] shrink-0">
+                    <Trash2 className="w-4.5 h-4.5" />
+                  </div>
+                  <span className="flex-1 text-[14.5px] font-bold text-[#C62828]">
+                    Delete Account
+                  </span>
+                  <ChevronLeft className="w-4 h-4 rotate-180 text-[#C62828]" />
+                </button>
+              </section>
+            </>
+          ) : (
+            <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 text-[13.5px] text-[#6E756F] leading-relaxed">
+              <h2 className="font-serif text-[20px] font-bold text-[#0F3D27]">
+                OpenClubOS Terms &amp; Privacy
+              </h2>
+              <p>
+                OpenClubOS stores your golf profile, tournament entries, WHS handicap history, and Pro coaching bookings securely in PostgreSQL. Your private contact details (email, phone, residential address) are never shared with other players.
+              </p>
+              <p>
+                Your public golf identity (name, club affiliation, WHS handicap index, and attested tournament scores) is visible to club organizers and accepted golf friends according to your Privacy &amp; Visibility settings.
+              </p>
+              <p>
+                You may update your details or permanently delete your account at any time directly from Profile → Delete Account.
+              </p>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── SCREEN 7: DELETE ACCOUNT ──
+  if (activeSubPage === "delete-account") {
+    const canDelete = deleteConfirmText.trim().toUpperCase() === "DELETE";
+    const handleConfirmDelete = async () => {
+      if (!canDelete || deletingAccount) return;
+      setDeletingAccount(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${backendBase}/members/me`, {
+          method: "DELETE",
+          credentials: "include",
+          headers,
+        });
+        if (!res.ok) throw new Error("Could not delete account right now.");
+        showToast?.("Your account has been permanently deleted.", "info", "ACCOUNT DELETED");
+        onClose();
+        if (typeof handleLogout === "function") void handleLogout();
+        else switchScreen("login");
+      } catch (err: any) {
+        showToast?.(err?.message || "Account deletion failed", "error", "ERROR");
+      } finally {
+        setDeletingAccount(false);
+      }
+    };
+
+    return (
+      <div className="absolute inset-0 z-40 bg-[#F4F2EC] text-[#103725] flex flex-col overflow-hidden">
+        {renderHeader("SUPPORT & LEGAL", "Delete Account")}
+
+        <div className="flex-1 overflow-y-auto px-5 pb-8 space-y-5 scrollbar-hide">
+          {/* Centered Hero Warning */}
+          <div className="flex flex-col items-center text-center pt-2">
+            <div className="w-[72px] h-[72px] rounded-[22px] bg-[#FBE7E7] flex items-center justify-center text-[#C62828] mb-3.5">
+              <Trash2 className="w-8 h-8" />
+            </div>
+            <h2 className="font-serif text-[24px] font-bold text-[#0F3D27] leading-tight">
+              Delete Your Account?
+            </h2>
+            <p className="text-[13px] text-[#6E756F] mt-1.5">
+              This action is permanent and cannot be undone.
+            </p>
+          </div>
+
+          {/* Card 1: WHAT HAPPENS */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-2 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C62828] block mb-2">
+              WHAT HAPPENS
+            </span>
+            <div className="divide-y divide-[#F0EDE6] text-[13.5px] text-[#103725]">
+              <div className="py-3 first:pt-1 flex items-start gap-3">
+                <Lock className="w-4 h-4 text-[#C62828] shrink-0 mt-0.5" />
+                <span>
+                  Your login is <strong className="font-bold">disabled immediately</strong>.
+                </span>
+              </div>
+              <div className="py-3 flex items-start gap-3">
+                <UserX className="w-4 h-4 text-[#C62828] shrink-0 mt-0.5" />
+                <span>
+                  Personal details and push tokens are <strong className="font-bold">removed</strong>.
+                </span>
+              </div>
+              <div className="py-3 last:pb-1 flex items-start gap-3">
+                <Award className="w-4 h-4 text-[#C62828] shrink-0 mt-0.5" />
+                <span>
+                  Historical attested tournament leaderboards are{" "}
+                  <strong className="font-bold">anonymized</strong>.
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Card 2: TYPE DELETE TO CONFIRM */}
+          <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-2.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
+            <label className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#6E756F] block">
+              TYPE DELETE TO CONFIRM
+            </label>
+            <input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="DELETE"
+              className="w-full h-12 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-4 text-[15px] font-bold uppercase tracking-[0.16em] text-[#103725] placeholder:text-[#6E756F]/50 focus:outline-none focus:border-[#C62828]"
+            />
+          </section>
+        </div>
+
+        <footer className="px-5 py-3.5 bg-[#F4F2EC]/95 backdrop-blur-md border-t border-[#E5E1D8] grid grid-cols-2 gap-3 shrink-0">
+          <button
+            type="button"
+            disabled={deletingAccount}
+            onClick={onClose}
+            className="h-12 rounded-full bg-[#EDEAE2] text-[#103725] text-[14px] font-bold cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canDelete || deletingAccount}
+            onClick={handleConfirmDelete}
+            className={`h-12 rounded-full text-white text-[14px] font-bold transition-all ${
+              canDelete
+                ? "bg-[#C62828] hover:bg-[#B71C1C] cursor-pointer"
+                : "bg-[#E5A5A5] cursor-not-allowed"
+            }`}
+          >
+            {deletingAccount ? "Deleting..." : "Delete Permanently"}
+          </button>
+        </footer>
+      </div>
+    );
+  }
+
+  return null;
+}

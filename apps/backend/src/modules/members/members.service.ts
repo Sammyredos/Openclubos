@@ -1293,6 +1293,9 @@ export class MembersService {
         isVerifiedPro: true,
         classification: true,
         createdAt: true,
+        preferredTees: true,
+        favouriteFormat: true,
+        showHandicapOnProfile: true,
         club: { select: { id: true, name: true } },
       },
     });
@@ -1314,11 +1317,22 @@ export class MembersService {
       phone?: string;
       dob?: string;
       gender?: string;
+      country?: string;
       city?: string;
       state?: string;
       address?: string;
       profilePhoto?: string | null;
       clubName?: string;
+      preferredTees?: string;
+      favouriteFormat?: string;
+      defaultHolesMode?: string;
+      distanceUnit?: string;
+      liveScorecardVisibility?: string;
+      allowFriendRequests?: boolean;
+      showHandicapOnProfile?: boolean;
+      notifyTournaments?: boolean;
+      notifySocial?: boolean;
+      notifyMiniTours?: boolean;
     },
   ) {
     const existing = await this.prisma.user.findUnique({
@@ -1345,6 +1359,9 @@ export class MembersService {
     if (body.gender !== undefined) {
       data.gender = String(body.gender).trim() || null;
     }
+    if (body.country !== undefined) {
+      data.country = String(body.country).trim() || null;
+    }
     if (body.city !== undefined) {
       data.city = String(body.city).trim() || null;
     }
@@ -1353,6 +1370,36 @@ export class MembersService {
     }
     if (body.address !== undefined) {
       data.address = String(body.address).trim() || null;
+    }
+    if (body.preferredTees !== undefined && String(body.preferredTees).trim()) {
+      data.preferredTees = String(body.preferredTees).trim();
+    }
+    if (body.favouriteFormat !== undefined && String(body.favouriteFormat).trim()) {
+      data.favouriteFormat = String(body.favouriteFormat).trim();
+    }
+    if (body.defaultHolesMode !== undefined && String(body.defaultHolesMode).trim()) {
+      data.defaultHolesMode = String(body.defaultHolesMode).trim();
+    }
+    if (body.distanceUnit !== undefined && String(body.distanceUnit).trim()) {
+      data.distanceUnit = String(body.distanceUnit).trim();
+    }
+    if (body.liveScorecardVisibility !== undefined && String(body.liveScorecardVisibility).trim()) {
+      data.liveScorecardVisibility = String(body.liveScorecardVisibility).trim();
+    }
+    if (typeof body.allowFriendRequests === 'boolean') {
+      data.allowFriendRequests = body.allowFriendRequests;
+    }
+    if (typeof body.showHandicapOnProfile === 'boolean') {
+      data.showHandicapOnProfile = body.showHandicapOnProfile;
+    }
+    if (typeof body.notifyTournaments === 'boolean') {
+      data.notifyTournaments = body.notifyTournaments;
+    }
+    if (typeof body.notifySocial === 'boolean') {
+      data.notifySocial = body.notifySocial;
+    }
+    if (typeof body.notifyMiniTours === 'boolean') {
+      data.notifyMiniTours = body.notifyMiniTours;
     }
     if (body.profilePhoto !== undefined) {
       if (!body.profilePhoto) {

@@ -1668,15 +1668,28 @@ export class AuthService implements OnModuleInit {
         isVerifiedPro: true,
         proTourId: true,
         dob: true,
+        country: true,
         city: true,
         state: true,
+        address: true,
         phone: true,
         profilePhoto: true,
+        emailVerified: true,
+        preferredTees: true,
+        favouriteFormat: true,
+        defaultHolesMode: true,
+        distanceUnit: true,
+        liveScorecardVisibility: true,
+        allowFriendRequests: true,
+        showHandicapOnProfile: true,
+        notifyTournaments: true,
+        notifySocial: true,
+        notifyMiniTours: true,
       },
     });
 
     if (!dbUser) return reqUser;
-    let resolvedCountry: string | undefined = reqUser?.country;
+    let resolvedCountry: string | undefined = dbUser.country || reqUser?.country;
     const clubName = reqUser?.club?.name;
     if (!resolvedCountry && clubName) {
       const matchedCourse = await this.prisma.course.findFirst({
@@ -1695,6 +1708,48 @@ export class AuthService implements OnModuleInit {
         dbUser.firstName || dbUser.lastName
           ? `${dbUser.firstName || ''} ${dbUser.lastName || ''}`.trim()
           : reqUser?.name,
+    };
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    if (!currentPassword || !newPassword) {
+      throw new BadRequestException(
+        'Both current password and new password are required.',
+      );
+    }
+    if (newPassword.length < 8) {
+      throw new BadRequestException(
+        'New password must be at least 8 characters long.',
+      );
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, password: true },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found.');
+    }
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) {
+      throw new BadRequestException('Current password is incorrect.');
+    }
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+    return { success: true, message: 'Password updated successfully.' };
+  }
+
+  async logoutAllDevices(userId: string) {
+    await this.prisma.deviceToken.deleteMany({ where: { userId } });
+    return {
+      success: true,
+      message: 'Signed out of all other devices.',
     };
   }
 }
