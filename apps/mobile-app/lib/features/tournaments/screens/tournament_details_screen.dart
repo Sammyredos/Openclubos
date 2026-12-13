@@ -1352,7 +1352,9 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
     final maxPlayers = (t['maxPlayers'] is num) ? (t['maxPlayers'] as num).toInt() : 120;
     final registeredCount = (t['playersCount'] is num)
         ? (t['playersCount'] as num).toInt()
-        : (t['fieldCount'] is num ? (t['fieldCount'] as num).toInt() : _registeredPlayers.length);
+        : (t['fieldCount'] is num
+            ? (t['fieldCount'] as num).toInt()
+            : (t['registrations'] is List ? (t['registrations'] as List).length : 0));
     final spotsLeft = (maxPlayers - registeredCount).clamp(0, maxPlayers);
     final fillRatio = maxPlayers > 0 ? (registeredCount / maxPlayers).clamp(0.0, 1.0) : 0.0;
     final rawCode = (t['code'] ?? t['id'] ?? '023355').toString().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
@@ -1884,7 +1886,7 @@ class _TournamentDetailsScreenState extends State<TournamentDetailsScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                descriptionText,
+                                description,
                                 style: GoogleFonts.inter(
                                   fontSize: 14,
                                   height: 1.6,

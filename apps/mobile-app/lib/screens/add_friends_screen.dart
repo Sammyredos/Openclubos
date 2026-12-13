@@ -388,17 +388,6 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
     }
   }
 
-  String _getTwoInitials(String name) {
-    if (name.trim().isEmpty) return 'OC';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      final first = parts[0].isNotEmpty ? parts[0][0].toUpperCase() : '';
-      final second = parts[1].isNotEmpty ? parts[1][0].toUpperCase() : '';
-      return '$first$second';
-    }
-    return name.trim().substring(0, name.trim().length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   void _showFriendActionSheet(Map<String, dynamic> player) {
     final compName = formatPlayerName(player['name']?.toString() ?? 'Golfer', player);
     final compClub = player['club']?.toString() ?? 'Ikoyi Golf Club';
@@ -1405,7 +1394,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       painter: DashedBorderPainter(
         color: const Color(0xFF1F6B4F),
         strokeWidth: 1.8,
-        borderRadius: 16,
+        radius: 16,
       ),
       child: Container(
         width: double.infinity,
@@ -1425,7 +1414,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             GestureDetector(
-              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
+              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.candidateCompetitors),
               child: Container(
                 width: 36,
                 height: 36,
@@ -1462,7 +1451,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
             ),
             const SizedBox(height: 10),
             GestureDetector(
-              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.competitors ?? []),
+              onTap: () => _showMyQrCodeDialog(context, allRealCompetitors ?? widget.candidateCompetitors),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 8.5),
@@ -2685,6 +2674,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                           ),
                         ),
                       ),
+                    ],
                   ),
                 ),
               ),
@@ -2810,7 +2800,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                       ),
                       // Right Action Buttons matching reference UI: Friends/Contacts + QR Code
                       GestureDetector(
-                        onTap: () => _showContactsBottomSheet(context),
+                        onTap: () => _showContactsBottomSheet(context, allRealCompetitors),
                         child: Container(
                           width: 36,
                           height: 36,

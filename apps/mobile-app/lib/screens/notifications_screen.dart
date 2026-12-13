@@ -803,7 +803,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
+      ),
     );
+  }
+
+  DateTime _parseNotificationDateTime(dynamic dateVal, [dynamic notifId]) {
+    if (dateVal is DateTime) return dateVal;
+    if (dateVal != null) {
+      final parsed = DateTime.tryParse(dateVal.toString());
+      if (parsed != null) return parsed;
+    }
+    // Attempt extraction from ID if it contains epoch milliseconds (e.g. notif_freq_1789...)
+    if (notifId != null) {
+      final match = RegExp(r'(\d{10,13})').firstMatch(notifId.toString());
+      if (match != null) {
+        final ms = int.tryParse(match.group(1)!);
+        if (ms != null) return DateTime.fromMillisecondsSinceEpoch(ms);
+      }
+    }
+    return DateTime.now();
   }
 
   @override
@@ -834,25 +852,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       deduplicatedNotifs.add(notif);
     }
 
-  DateTime _parseNotificationDateTime(dynamic dateVal, [dynamic notifId]) {
-    if (dateVal is DateTime) return dateVal;
-    if (dateVal != null) {
-      final parsed = DateTime.tryParse(dateVal.toString());
-      if (parsed != null) return parsed;
-    }
-    // Attempt extraction from ID if it contains epoch milliseconds (e.g. notif_freq_1789...)
-    if (notifId != null) {
-      final match = RegExp(r'(\d{10,13})').firstMatch(notifId.toString());
-      if (match != null) {
-        final ms = int.tryParse(match.group(1)!);
-        if (ms != null) return DateTime.fromMillisecondsSinceEpoch(ms);
-      }
-    }
-    return DateTime.now();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     // Partition notifications chronologically
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);

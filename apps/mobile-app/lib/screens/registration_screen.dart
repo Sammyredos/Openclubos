@@ -375,6 +375,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             ? _phoneController.text.trim()
             : '+${_selectedPhoneCode}${cleanPhone.replaceFirst(RegExp(r'^0+'), '')}';
 
+        final authService = AuthService();
         await authService.registerPlayer({
           'email': _emailController.text.trim(),
           'password': _passwordController.text,
@@ -873,7 +874,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
                     // Header
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.between,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2971,44 +2972,6 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       child: checked
           ? const Icon(Icons.check, size: 14, color: Colors.white)
           : null,
-    );
-  }
-
-  Widget _buildPrimaryButton({
-    required String label,
-    required VoidCallback? onPressed,
-    bool isLoading = false,
-  }) {
-    final isEnabled = onPressed != null && !isLoading;
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: ElevatedButton(
-        onPressed: isEnabled ? onPressed : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: kTournamentEmerald,
-          disabledBackgroundColor: kTournamentEmerald.withOpacity(0.35),
-          foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white.withOpacity(0.75),
-          elevation: isEnabled ? 2 : 0,
-          shadowColor: kTournamentEmerald.withOpacity(0.3),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-              )
-            : Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: isEnabled ? Colors.white : Colors.white.withOpacity(0.75),
-                ),
-              ),
-      ),
     );
   }
 

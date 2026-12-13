@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/scoring_provider.dart';
-import '../data/score_model.dart';
+import '../../providers/scoring_provider.dart';
+import '../../data/score_model.dart';
 
 class ScoringScreen extends ConsumerStatefulWidget {
   final String tournamentId;

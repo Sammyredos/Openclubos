@@ -2755,7 +2755,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                       child: Column(
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.between,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3205,7 +3205,11 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     final isPro = _user?['isPro'] == true || 
         _user?['classification']?.toString().toUpperCase() == 'PROFESSIONAL' || 
         _user?['category']?.toString().toUpperCase() == 'PRO';
-    final rawClub = _user?['club'] is Map ? _user?['club']['name']?.toString() : _user?['club']?.toString();
+    final city = (_user?['city'] ?? '').toString().trim();
+    final state = (_user?['state'] ?? '').toString().trim();
+    final rawClub = (_user?['club'] is Map)
+        ? (_user?['club'] as Map)['name']?.toString()
+        : _user?['club']?.toString();
     final clubName = (rawClub != null && !rawClub.toLowerCase().contains('openclub') && !rawClub.toLowerCase().contains('open club'))
         ? rawClub.trim()
         : (_user?['homeClub']?.toString() ?? '');
@@ -3399,11 +3403,16 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                                 _unreadMessagesCount = 0;
                                               });
                                             }
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (ctx) => const AddFriendsScreen(initialTabIndex: 1),
-                                              ),
-                                            );
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (ctx) => AddFriendsScreen(
+                                                    user: _user,
+                                                    candidateCompetitors: _candidateCompetitors,
+                                                    acceptedFriendIds: _acceptedFriendIds,
+                                                    sentRequestIds: _sentRequestIds,
+                                                  ),
+                                                ),
+                                              );
                                           },
                                           tooltip: 'Direct Messages',
                                         ),
@@ -5184,7 +5193,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
   }
 
   Map<String, dynamic> _resolveClubTournamentsInfo() {
-    final rawUserClub = _user?['club'] is Map ? _user?['club']['name']?.toString() : _user?['club']?.toString();
+    final rawUserClub = (_user?['club'] is Map)
+        ? (_user?['club'] as Map)['name']?.toString()
+        : _user?['club']?.toString();
     final userClub = (rawUserClub != null && rawUserClub.trim().isNotEmpty && !rawUserClub.toLowerCase().contains('openclub'))
         ? rawUserClub.trim()
         : (_user?['homeClub']?.toString() ?? 'Ikoyi Club 1938');
@@ -5192,7 +5203,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     final userCity = (_user?['city']?.toString() ?? '').trim();
     final userState = (_user?['state']?.toString() ?? '').trim();
     final rawUserCountry = (_user?['country'] ??
-            (_user?['club'] is Map ? _user?['club']['country'] : null) ??
+            ((_user?['club'] is Map) ? (_user?['club'] as Map)['country'] : null) ??
             '')
         .toString()
         .trim();
@@ -6350,8 +6361,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
 
             // Sign Out
             ListTile(
-              leading: const Icon(Icons.logout_rounded, color: Colors.roseAccent, size: 22),
-              title: Text('Sign Out', style: GoogleFonts.inter(color: Colors.roseAccent, fontSize: 14.5, fontWeight: FontWeight.w700)),
+              leading: const Icon(Icons.logout_rounded, color: Color(0xFFF43F5E), size: 22),
+              title: Text('Sign Out', style: GoogleFonts.inter(color: const Color(0xFFF43F5E), fontSize: 14.5, fontWeight: FontWeight.w700)),
               onTap: () {
                 Navigator.pop(context);
                 _handleLogout();
