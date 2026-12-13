@@ -648,29 +648,38 @@ export default function MobilePreviewPage() {
     )?.Capacitor?.Plugins?.App;
     if (!capApp?.addListener) return;
 
-    let handle: { remove: () => void } | null = null;
+    let handle: { remove?: () => void } | null = null;
     let disposed = false;
-    capApp
-      .addListener("backButton", () => {
+    try {
+      const maybePromise = capApp.addListener("backButton", () => {
         const rootScreens = new Set(["hub", "landing", "login", "splash"]);
         if (!rootScreens.has(activeScreen)) {
           goBack("hub");
         } else {
-          capApp.minimizeApp?.().catch(() => null);
+          Promise.resolve(capApp.minimizeApp?.()).catch(() => null);
         }
-      })
-      .then((h) => {
-        if (disposed) {
-          h.remove();
-        } else {
-          handle = h;
-        }
-      })
-      .catch(() => null);
+      });
+      Promise.resolve(maybePromise)
+        .then((h) => {
+          if (!h) return;
+          if (disposed) {
+            h.remove?.();
+          } else {
+            handle = h;
+          }
+        })
+        .catch(() => null);
+    } catch {
+      // Ignore native bridge differences
+    }
 
     return () => {
       disposed = true;
-      handle?.remove();
+      try {
+        handle?.remove?.();
+      } catch {
+        // Ignore
+      }
     };
   }, [isNativeMobileApp, activeScreen]);
 
@@ -3361,11 +3370,11 @@ export default function MobilePreviewPage() {
       )?.Capacitor?.Plugins?.Camera;
 
       if (capCamera?.requestPermissions) {
-        const current = await capCamera.checkPermissions?.().catch(() => null);
+        const current = await Promise.resolve(capCamera.checkPermissions?.()).catch(() => null);
         if (current?.camera !== "granted") {
-          const requested = await capCamera
-            .requestPermissions({ permissions: ["camera"] })
-            .catch(() => null);
+          const requested = await Promise.resolve(
+            capCamera.requestPermissions({ permissions: ["camera"] })
+          ).catch(() => null);
           if (requested?.camera === "denied") {
             setCameraLoading(false);
             setCameraActive(false);
