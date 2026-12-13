@@ -130,13 +130,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute lowercase repository name for GHCR
+        run: echo "REPO_LOWER=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
       - name: Build and push Backend Image
         uses: docker/build-push-action@v5
         with:
           context: .
           file: infrastructure/docker/Dockerfile.backend
           push: true
-          tags: ghcr.io/${{ github.repository }}-backend:latest
+          tags: ghcr.io/${{ env.REPO_LOWER }}-backend:latest
 
       - name: Build and push Web Admin Image
         uses: docker/build-push-action@v5
@@ -144,4 +147,4 @@ jobs:
           context: .
           file: infrastructure/docker/Dockerfile.web
           push: true
-          tags: ghcr.io/${{ github.repository }}-web-admin:latest
+          tags: ghcr.io/${{ env.REPO_LOWER }}-web-admin:latest
