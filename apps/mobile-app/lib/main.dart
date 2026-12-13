@@ -16,6 +16,8 @@ import 'screens/set_new_password_screen.dart';
 import 'screens/play_golf_screen.dart';
 import 'screens/my_rounds_screen.dart';
 import 'screens/pro_coaching_screen.dart';
+import 'screens/tournament_filter_screen.dart';
+import 'screens/system_state_screen.dart';
 import 'core/api/api_client.dart';
 import 'core/storage/secure_token_storage.dart';
 import 'services/notification_service.dart';
@@ -145,6 +147,8 @@ class OpenclubApp extends StatelessWidget {
         '/play-golf': (context) => const PlayGolfScreen(),
         '/my-rounds': (context) => const MyRoundsScreen(),
         '/book-pro': (context) => const ProCoachingScreen(),
+        '/tournaments/filter': (context) => const TournamentFilterScreen(),
+        '/system-state': (context) => const SystemStateScreen(),
         '/app/scoring': (context) => const DashboardScreen(title: 'Scoring Panel'),
         '/dashboard': (context) => const DashboardScreen(title: 'Dashboard'),
       },
