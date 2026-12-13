@@ -28,7 +28,13 @@ export function SmartImage({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const normalizedSrc = typeof src === "string" ? src.trim() : "";
+  const rawSrc = typeof src === "string" ? src.trim() : "";
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  const apiOrigin = apiBase.replace(/\/api$/i, "");
+  const normalizedSrc =
+    (rawSrc.startsWith("/api/") || rawSrc.startsWith("/uploads/")) && apiOrigin
+      ? `${apiOrigin}${rawSrc}`
+      : rawSrc;
 
   useEffect(() => {
     setFailed(false);

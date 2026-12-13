@@ -3301,6 +3301,37 @@ export default function MobilePreviewPage() {
     setCameraLoading(true);
     setCameraError(null);
     try {
+      // Request native Android/iOS runtime Camera permission prompt when running inside Capacitor
+      const capCamera = (
+        window as unknown as {
+          Capacitor?: {
+            Plugins?: {
+              Camera?: {
+                checkPermissions?: () => Promise<{ camera?: string }>;
+                requestPermissions?: (opts?: { permissions?: string[] }) => Promise<{ camera?: string }>;
+              };
+            };
+          };
+        }
+      )?.Capacitor?.Plugins?.Camera;
+
+      if (capCamera?.requestPermissions) {
+        const current = await capCamera.checkPermissions?.().catch(() => null);
+        if (current?.camera !== "granted") {
+          const requested = await capCamera
+            .requestPermissions({ permissions: ["camera"] })
+            .catch(() => null);
+          if (requested?.camera === "denied") {
+            setCameraLoading(false);
+            setCameraActive(false);
+            setCameraError(
+              "Camera permission was denied. Please allow camera access in your phone Settings to scan QR codes."
+            );
+            return;
+          }
+        }
+      }
+
       let stream: MediaStream;
       try {
         // Attempt 1: Auto-detect rear camera on mobile phones
