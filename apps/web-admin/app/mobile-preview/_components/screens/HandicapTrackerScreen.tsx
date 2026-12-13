@@ -8,6 +8,7 @@ import {
   ShareIcon,
 } from "@heroicons/react/24/solid";
 import { Target } from "lucide-react";
+import { nativeShare } from "../../_lib/helpers";
 
 type TimeframeKey = "3M" | "6M" | "1Y";
 
@@ -210,20 +211,16 @@ export function HandicapTrackerScreen({ ctx }: { ctx: any }) {
 
   const handleShareHandicap = async () => {
     const shareText = `OpenClubOS Handicap Index: ${displayIndex} (${realRoundsCount} rounds · Best ${bestMetric})`;
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: "My OpenClubOS Handicap", text: shareText });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(shareText);
-        showToast("Handicap summary copied to clipboard", "success", "SHARED");
-        return;
-      }
-    } catch {
-      // User cancelled share dialog
+    const res = await nativeShare({
+      title: "My OpenClubOS Handicap",
+      text: shareText,
+      dialogTitle: "Share Handicap Index",
+    });
+    if (res === "copied") {
+      showToast("Handicap summary copied to clipboard", "success", "COPIED");
+    } else if (res === "shared") {
+      showToast("Handicap index shared!", "success", "SHARED");
     }
-    showToast(shareText, "success", "HANDICAP INDEX");
   };
 
   return (

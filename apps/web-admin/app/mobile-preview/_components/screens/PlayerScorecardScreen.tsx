@@ -11,6 +11,7 @@ import {
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
 import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
+import { nativeShare } from "../../_lib/helpers";
 
 interface ScorecardHole {
   hole: number;
@@ -280,17 +281,15 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
 
   const handleShare = async () => {
     const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/18) at ${courseSubtitle} on OpenClubOS.`;
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: `${displayName} · Live Scorecard`, text: shareText });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(shareText);
-        showToast?.("Live scorecard summary copied", "success", "SHARED");
-      }
-    } catch {
-      // User dismissed share sheet
+    const res = await nativeShare({
+      title: `${displayName} · Live Scorecard`,
+      text: shareText,
+      dialogTitle: `Share ${displayName}'s Scorecard`,
+    });
+    if (res === "copied") {
+      showToast?.("Live scorecard summary copied to clipboard", "success", "COPIED");
+    } else if (res === "shared") {
+      showToast?.("Live scorecard shared!", "success", "SHARED");
     }
   };
 

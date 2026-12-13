@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { formatHandicap, formatRegistrationCode, normalizeTournamentDivisions } from "@/lib/utils";
+import { nativeShare } from "../../_lib/helpers";
 import { buildReceiptPdfBlob, buildReceiptPngBlob, ReceiptExportData } from "../receiptExport";
 
 function formatCurrencyAmount(amount: number, currency?: string) {
@@ -645,32 +646,22 @@ export function CheckoutSummaryScreen({ ctx }: { ctx: any }) {
       const shareTitle = `${data.tournamentName} — ${data.isWaitlist ? "Waitlist Slip" : "Entry Receipt"}`;
       const shareText = `${data.playerName} · ${data.tournamentName} (${data.reference}) · ${data.amountDisplay}`;
 
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function"
-      ) {
-        try {
-          if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: shareTitle, text: shareText, files: [file] });
-            showToast("Receipt shared successfully.", "success", "SHARED");
-            setShowReceiptSheet(false);
-            return;
-          }
-          await navigator.share({ title: shareTitle, text: shareText });
-          showToast("Receipt details shared.", "success", "SHARED");
-          setShowReceiptSheet(false);
-          return;
-        } catch (err: any) {
-          if (err?.name === "AbortError") {
-            return;
-          }
-        }
+      const shareResult = await nativeShare({
+        title: shareTitle,
+        text: shareText,
+        dialogTitle: "Share Entry Receipt",
+        files: [file],
+      });
+      if (shareResult === "shared") {
+        showToast("Receipt shared successfully.", "success", "SHARED");
+        setShowReceiptSheet(false);
+        return;
+      }
+      if (shareResult === "cancelled") {
+        return;
       }
 
-      // Fallback on desktop browsers without Web Share: copy summary + download file
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareText).catch(() => null);
-      }
+      // Fallback on desktop browsers without native/Web Share: download file too
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

@@ -149,10 +149,25 @@ export function generateUniqueQrMatrix(payload: string) {
  * Resolves the dynamic application origin without hardcoded domains.
  */
 export function getAppOrigin(): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
   if (typeof window !== "undefined" && window.location.origin) {
-    return window.location.origin;
+    const origin = window.location.origin;
+    const isCapacitorLocal =
+      origin.startsWith("capacitor://") ||
+      origin === "https://localhost" ||
+      origin === "http://localhost";
+    if (!isCapacitorLocal) {
+      return origin;
+    }
+    if (configured) return configured;
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "")
+      .trim()
+      .replace(/\/api\/?$/i, "")
+      .replace(/\/+$/, "");
+    if (apiBase && !apiBase.includes("localhost")) return apiBase;
+    return "https://openclubos.com";
   }
-  return process.env.NEXT_PUBLIC_APP_URL || "";
+  return configured || "https://openclubos.com";
 }
 
 /**
@@ -322,4 +337,80 @@ export function normalizeCountryCode(raw?: string | null): string {
   if (v === "us" || v === "usa" || v.includes("united states")) return "US";
   if (v === "gb" || v === "uk" || v.includes("united kingdom")) return "GB";
   return v.toUpperCase();
+}
+
+export interface NativeShareOptions {
+  title?: string;
+  text?: string;
+  url?: string;
+  dialogTitle?: string;
+  files?: File[];
+}
+
+export type NativeShareResult = "shared" | "copied" | "cancelled" | "failed";
+
+/**
+ * Unified share helper for OpenClubOS Mobile:
+ * 1. On Capacitor (Android & iOS), invokes the native @capacitor/share system Share Sheet.
+ * 2. On Mobile/Desktop Web, invokes navigator.share (with file support when available).
+ * 3. Falls back reliably to clipboard copy on browsers without native share support.
+ */
+export async function nativeShare(options: NativeShareOptions): Promise<NativeShareResult> {
+  if (typeof window === "undefined") return "failed";
+  const title = options.title?.trim() || "OpenClubOS";
+  const text = options.text?.trim() || "";
+  const url = options.url?.trim() || undefined;
+  const dialogTitle = options.dialogTitle?.trim() || title;
+
+  // 1. Native Capacitor Share Sheet (@capacitor/share)
+  try {
+    const cap = (window as any).Capacitor;
+    const capShare = cap?.Plugins?.Share;
+    if (cap?.isNativePlatform?.() && typeof capShare?.share === "function") {
+      await capShare.share({
+        title,
+        text: text || undefined,
+        url,
+        dialogTitle,
+      });
+      return "shared";
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || err || "").toLowerCase();
+    if (msg.includes("cancel") || msg.includes("abort") || msg.includes("dismiss")) {
+      return "cancelled";
+    }
+  }
+
+  // 2. Web Share API
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      if (
+        options.files &&
+        options.files.length > 0 &&
+        typeof (navigator as any).canShare === "function" &&
+        (navigator as any).canShare({ files: options.files })
+      ) {
+        await navigator.share({ title, text, files: options.files });
+        return "shared";
+      }
+      const webPayload: ShareData = { title };
+      if (text) webPayload.text = text;
+      if (url) webPayload.url = url;
+      await navigator.share(webPayload);
+      return "shared";
+    }
+  } catch (err: any) {
+    if (
+      err?.name === "AbortError" ||
+      String(err?.message || "").toLowerCase().includes("cancel")
+    ) {
+      return "cancelled";
+    }
+  }
+
+  // 3. Reliable clipboard fallback
+  const fallbackText = [text, url].filter(Boolean).join("\n") || title;
+  const copied = await copyTextToClipboard(fallbackText);
+  return copied ? "copied" : "failed";
 }

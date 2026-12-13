@@ -51,7 +51,7 @@ import {
   type PlayGolfCourseItem,
   type PlayGolfHolesMode,
 } from "@/lib/api/play-golf";
-import { getTwoInitials, copyTextToClipboard } from "../../_lib/helpers";
+import { getTwoInitials, copyTextToClipboard, nativeShare } from "../../_lib/helpers";
 import { subscribeAdminEvents } from "@/lib/utils";
 
 type PlayGolfView =
@@ -1248,10 +1248,18 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="space-y-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const summary = `OpenClubOS Casual Round at ${activeCasualRound.course.name} (${holesModeLabel(activeCasualRound.holesMode)}): Gross ${gross} (${formatToPar(toPar)}), ${putts} Putts.`;
-                  navigator.clipboard?.writeText(summary);
-                  showToast?.("Round summary copied to clipboard!", "success", "SHARED");
+                  const res = await nativeShare({
+                    title: `Round at ${activeCasualRound.course.name}`,
+                    text: summary,
+                    dialogTitle: "Share Round Summary",
+                  });
+                  if (res === "copied") {
+                    showToast?.("Round summary copied to clipboard!", "success", "COPIED");
+                  } else if (res === "shared") {
+                    showToast?.("Round summary shared!", "success", "SHARED");
+                  }
                 }}
                 className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
               >
@@ -1413,7 +1421,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
             <div className="space-y-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const lines = activeMini.standings.map(
                     (s) =>
                       `${s.rank}. ${s.name} — ${
@@ -1423,8 +1431,16 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                       }`,
                   );
                   const txt = `${activeMini.name} (${activeMini.course.name})\n${lines.join("\n")}`;
-                  navigator.clipboard?.writeText(txt);
-                  showToast?.("Mini Leaderboard copied to share!", "success", "SHARED");
+                  const res = await nativeShare({
+                    title: `${activeMini.name} · Results`,
+                    text: txt,
+                    dialogTitle: "Share Mini Tournament Results",
+                  });
+                  if (res === "copied") {
+                    showToast?.("Mini Leaderboard copied to clipboard!", "success", "COPIED");
+                  } else if (res === "shared") {
+                    showToast?.("Mini Leaderboard shared!", "success", "SHARED");
+                  }
                 }}
                 className="w-full h-12 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] font-semibold text-[14px] flex items-center justify-center gap-2 cursor-pointer"
               >
@@ -2285,26 +2301,28 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     <span>Share via WhatsApp</span>
                   </button>
 
-                  {typeof navigator !== "undefined" && typeof (navigator as any).share === "function" && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
-                        try {
-                          await (navigator as any).share({
-                            title: activeMini.name,
-                            text: inviteText,
-                          });
-                        } catch {
-                          // User cancelled native share sheet
-                        }
-                      }}
-                      className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>Share with Other Apps</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const inviteText = `Join my OpenClubOS Mini Tournament "${activeMini.name}" at ${activeMini.course.name}! Use join code: ${activeMini.joinCode}`;
+                      const res = await nativeShare({
+                        title: activeMini.name,
+                        text: inviteText,
+                        dialogTitle: `Invite Players to ${activeMini.name}`,
+                      });
+                      if (res === "copied") {
+                        showToast?.("Invite message & join code copied!", "success", "COPIED");
+                        setShowShareInviteSheet(false);
+                      } else if (res === "shared") {
+                        showToast?.("Invite shared!", "success", "SHARED");
+                        setShowShareInviteSheet(false);
+                      }
+                    }}
+                    className="w-full h-11 rounded-full bg-[#c9f26b] hover:brightness-95 text-[#0f3d2e] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Share with Other Apps</span>
+                  </button>
 
                   <button
                     type="button"

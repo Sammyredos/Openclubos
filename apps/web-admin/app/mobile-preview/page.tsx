@@ -154,6 +154,7 @@ import {
   getUserNameSlug,
   formatCompactFee,
   formatTournamentDuration,
+  nativeShare,
 } from "./_lib/helpers";
 import { DART_CODE_MAP } from "./_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "./_components/GroupPlayerAvatarItem";
@@ -11312,30 +11313,16 @@ export default function MobilePreviewPage() {
                             type="button"
                             onClick={async () => {
                               const activeCode = getUserInviteCode(authenticatedPlayer);
-                              const origin = typeof window !== "undefined" && window.location.origin
-                                ? window.location.origin
-                                : getAppOrigin();
-                              const shareUrl = `${origin}/invite/${activeCode}`;
-                              const shareData = {
-                                title: "Add me on OpenclubOS",
-                                text: `Hey! Add me as a golf friend on OpenclubOS.`,
+                              const shareUrl = `${getAppOrigin()}/invite/${activeCode}`;
+                              const res = await nativeShare({
+                                title: "Add me on OpenClubOS",
+                                text: "Hey! Add me as a golf friend on OpenClubOS.",
                                 url: shareUrl,
-                              };
-
-                              if (typeof navigator !== "undefined" && navigator.share) {
-                                try {
-                                  await navigator.share(shareData);
-                                  showToast("QR invite link shared!", "success", "QR CODE SHARED");
-                                } catch (err: any) {
-                                  if (err?.name !== "AbortError") {
-                                    if (navigator.clipboard) {
-                                      await navigator.clipboard.writeText(shareUrl).catch(() => { });
-                                    }
-                                    showToast("Invite link copied to clipboard!", "success", "LINK COPIED");
-                                  }
-                                }
-                              } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                await navigator.clipboard.writeText(shareUrl).catch(() => { });
+                                dialogTitle: "Share Golf Friend Invite",
+                              });
+                              if (res === "shared") {
+                                showToast("QR invite link shared!", "success", "QR CODE SHARED");
+                              } else if (res === "copied") {
                                 showToast("Invite link copied to clipboard!", "success", "LINK COPIED");
                               }
                             }}

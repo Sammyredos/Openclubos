@@ -151,6 +151,7 @@ import {
   getUserNameSlug,
   formatCompactFee,
   formatTournamentDuration,
+  nativeShare,
 } from "../../_lib/helpers";
 import { DART_CODE_MAP } from "../../_lib/dart-snippets";
 import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
@@ -727,32 +728,20 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                               const tournId = tournament.id || "";
                                               const shareTitle = tournament.name || "Tournament";
                                               const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
-                                              const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub app!`;
-                                              const origin = typeof window !== "undefined" && window.location.origin ? window.location.origin : getAppOrigin();
-                                              const shareUrl = `${origin}/tournaments/${tournId}`;
+                                              const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
+                                              const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
 
-                                              if (typeof navigator !== "undefined" && navigator.share) {
-                                                try {
-                                                  await navigator.share({
-                                                    title: shareTitle,
-                                                    text: shareText,
-                                                    url: shareUrl,
-                                                  });
-                                                  showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
-                                                  return;
-                                                } catch (err: any) {
-                                                  if (err?.name === "AbortError") return;
-                                                }
+                                              const res = await nativeShare({
+                                                title: shareTitle,
+                                                text: shareText,
+                                                url: shareUrl,
+                                                dialogTitle: `Share ${shareTitle}`,
+                                              });
+                                              if (res === "shared") {
+                                                showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
+                                              } else if (res === "copied") {
+                                                showToast(`${shareTitle} link copied to clipboard!`, "success", "LINK COPIED");
                                               }
-
-                                              if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                                try {
-                                                  await navigator.clipboard.writeText(shareUrl);
-                                                  showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
-                                                  return;
-                                                } catch { }
-                                              }
-                                              showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
                                             }}
                                             className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/10 backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all"
                                             title="Share Tournament"
@@ -1145,32 +1134,20 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                         const tournId = tournament.id || "";
                                         const shareTitle = tournament.name || "Tournament";
                                         const venueName = tournament.courseName || tournament.venue || tournament.club || "OpenClub Championship Course";
-                                        const shareText = `Join the ${shareTitle} at ${venueName} on the Openclub app!`;
-                                        const origin = typeof window !== "undefined" && window.location.origin ? window.location.origin : getAppOrigin();
-                                        const shareUrl = `${origin}/tournaments/${tournId}`;
+                                        const shareText = `Join the ${shareTitle} at ${venueName} on the OpenClubOS app!`;
+                                        const shareUrl = `${getAppOrigin()}/tournaments/${tournId}`;
 
-                                        if (typeof navigator !== "undefined" && navigator.share) {
-                                          try {
-                                            await navigator.share({
-                                              title: shareTitle,
-                                              text: shareText,
-                                              url: shareUrl,
-                                            });
-                                            showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
-                                            return;
-                                          } catch (err: any) {
-                                            if (err?.name === "AbortError") return;
-                                          }
+                                        const res = await nativeShare({
+                                          title: shareTitle,
+                                          text: shareText,
+                                          url: shareUrl,
+                                          dialogTitle: `Share ${shareTitle}`,
+                                        });
+                                        if (res === "shared") {
+                                          showToast(`Shared ${shareTitle}`, "success", "SHARE TOURNAMENT");
+                                        } else if (res === "copied") {
+                                          showToast(`${shareTitle} link copied to clipboard!`, "success", "LINK COPIED");
                                         }
-
-                                        if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                          try {
-                                            await navigator.clipboard.writeText(shareUrl);
-                                            showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
-                                            return;
-                                          } catch { }
-                                        }
-                                        showToast(`${shareTitle} link copied to clipboard!`, "success", "SHARE TOURNAMENT");
                                       }}
                                       className="w-9 h-9 rounded-full bg-white/25 hover:bg-white/35 active:scale-95 border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all"
                                       title="Share Tournament"
