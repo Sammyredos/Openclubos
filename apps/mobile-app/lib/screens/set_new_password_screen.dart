@@ -155,7 +155,7 @@ class _SetNewPasswordScreenState extends ConsumerState<SetNewPasswordScreen> {
     final isValid = password.length >= 8 && strength == 4 && password == confirm && !_isLoading;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

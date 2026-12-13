@@ -156,7 +156,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isButtonEnabled = _isLoginValid && !_isLoading && !isLocked;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -174,11 +174,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       height: 64,
                       margin: const EdgeInsets.only(bottom: 20),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1F6B4F),
+                        color: const Color(0xFFC9F26B),
                         borderRadius: BorderRadius.circular(22),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF1F6B4F).withOpacity(0.25),
+                            color: const Color(0xFF0F3D2E).withOpacity(0.12),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -186,8 +186,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       child: const Center(
                         child: Icon(
-                          Icons.lightbulb_outline_rounded,
-                          color: Colors.white,
+                          Icons.sports_golf_rounded,
+                          color: Color(0xFF0F3D2E),
                           size: 34,
                         ),
                       ),
@@ -199,10 +199,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Text(
                       'Welcome Back',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontFamily: 'Fraunces',
+                        fontSize: 28,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF0F3D2E),
-                        letterSpacing: -0.2,
+                        letterSpacing: -0.4,
                       ),
                     ),
                   ),
@@ -220,7 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     },
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
-                      backgroundColor: Colors.white,
+                      backgroundColor: const Color(0xFFF5F1E6),
                       side: const BorderSide(color: Color(0xFFE5E7EB), width: 1.2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

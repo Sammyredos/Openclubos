@@ -44,7 +44,7 @@ class _SyncContactsScreenState extends State<SyncContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

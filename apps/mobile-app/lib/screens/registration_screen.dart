@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
 import '../core/api/api_client.dart';
 import 'verify_email_screen.dart';
@@ -437,7 +439,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF5F1E6),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -478,7 +480,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: Color(0xFFF5F1E6),
       ),
       child: Column(
         children: [
@@ -589,10 +591,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Create Player Account',
           style: TextStyle(
-            fontSize: 18,
+            fontFamily: 'Fraunces',
+            fontSize: 24,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F3D2E),
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 6),
@@ -1266,6 +1269,72 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     );
   }
 
+  final ImagePicker _imagePicker = ImagePicker();
+
+  Future<void> _pickProfilePhoto(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 78,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.lengthInBytes > 2 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.red.shade700,
+              behavior: SnackBarBehavior.floating,
+              content: const Text('Please choose a photo smaller than 2 MB.'),
+            ),
+          );
+        }
+        return;
+      }
+      final b64 = base64Encode(bytes);
+      final ext = picked.path.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+      if (mounted) {
+        setState(() {
+          _avatarUrl = 'data:image/$ext;base64,$b64';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            content: const Text('Unable to access camera or photo library.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildAvatarImage(String src) {
+    if (src.startsWith('data:image/')) {
+      final comma = src.indexOf(',');
+      if (comma != -1) {
+        try {
+          return Image.memory(
+            base64Decode(src.substring(comma + 1)),
+            width: 130,
+            height: 130,
+            fit: BoxFit.cover,
+          );
+        } catch (_) {}
+      }
+    }
+    return Image.network(
+      src,
+      width: 130,
+      height: 130,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 54, color: kTournamentEmerald),
+    );
+  }
+
   void _showPhotoUploadOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -1337,26 +1406,18 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Option 1: Valid photo (< 500KB)
+                // Option 1: Choose from Photo Library (Real native picker)
                 GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
-                    setState(() {
-                      _avatarUrl = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80';
-                    });
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        backgroundColor: kTournamentEmerald,
-                        content: Text('Player headshot uploaded successfully (320 KB <= 500 KB limit).'),
-                      ),
-                    );
+                    await _pickProfilePhoto(ImageSource.gallery);
                   },
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: kGreenInputBg,
+                      color: const Color(0xFFFFFDF7),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: kGreenInputBorder),
+                      border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.10)),
                     ),
                     child: Row(
                       children: [
@@ -1365,9 +1426,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           height: 40,
                           decoration: BoxDecoration(
                             color: const Color(0xFFC9F26B),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.check_circle_outline_rounded, color: kTournamentEmerald, size: 22),
+                          child: const Icon(Icons.photo_library_rounded, color: Color(0xFF0F3D2E), size: 20),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -1375,13 +1436,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Select Valid Headshot (320 KB)',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F3D2E)),
+                                'Choose from Photo Library',
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F3D2E)),
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Complies with strict 500KB tournament leaderboard limit',
-                                style: TextStyle(fontSize: 11.5, color: Color(0xFF5B6B7F)),
+                                'Select a clear headshot from your phone gallery',
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Color(0xFF5B6B7F)),
                               ),
                             ],
                           ),
@@ -1392,36 +1453,18 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 ),
                 const SizedBox(height: 10),
 
-                // Option 2: Over limit photo (> 500KB)
+                // Option 2: Take Photo with Camera (Real native camera)
                 GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: Colors.red.shade700,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        content: const Row(
-                          children: [
-                            Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Photo exceeds strict 500KB limit (1,433 KB). Please choose a file under 500KB.',
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
+                    await _pickProfilePhoto(ImageSource.camera);
                   },
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF1F2),
+                      color: const Color(0xFFFFFDF7),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFFECDD3)),
+                      border: Border.all(color: const Color(0xFF0F3D2E).withOpacity(0.10)),
                     ),
                     child: Row(
                       children: [
@@ -1429,10 +1472,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFE4E6),
-                            borderRadius: BorderRadius.circular(10),
+                            color: const Color(0xFFC9F26B),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.block_rounded, color: Color(0xFFE11D48), size: 22),
+                          child: const Icon(Icons.camera_alt_rounded, color: Color(0xFF0F3D2E), size: 20),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -1440,13 +1483,13 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Test File Over Limit (1.4 MB)',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF9F1239)),
+                                'Take Photo with Camera',
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F3D2E)),
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Triggers strict > 500KB rejection guard',
-                                style: TextStyle(fontSize: 11.5, color: Color(0xFFBE123C)),
+                                'Snap a fresh headshot for club leaderboards',
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Color(0xFF5B6B7F)),
                               ),
                             ],
                           ),
@@ -1847,10 +1890,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Your Golf Profile',
           style: TextStyle(
-            fontSize: 18,
+            fontFamily: 'Fraunces',
+            fontSize: 24,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F3D2E),
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 6),
@@ -2116,10 +2160,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Player Contact & Avatar',
           style: TextStyle(
-            fontSize: 18,
+            fontFamily: 'Fraunces',
+            fontSize: 24,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F3D2E),
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 6),
@@ -2150,13 +2195,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   child: _avatarUrl != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(65),
-                          child: Image.network(
-                            _avatarUrl!,
-                            width: 130,
-                            height: 130,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.person_rounded, size: 54, color: kTournamentEmerald),
-                          ),
+                          child: _buildAvatarImage(_avatarUrl!),
                         )
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -2541,10 +2580,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         const Text(
           'Review your details',
           style: TextStyle(
-            fontSize: 18,
+            fontFamily: 'Fraunces',
+            fontSize: 24,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F3D2E),
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 6),
