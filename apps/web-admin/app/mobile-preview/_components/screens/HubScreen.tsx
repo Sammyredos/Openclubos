@@ -292,8 +292,10 @@ export function HubScreen({ ctx }: { ctx: any }) {
     });
     const token =
       typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
-    if (token) {
-      void fetchMyPlayGolfSessionsShared(token);
+    if (token || authenticatedPlayer?.id) {
+      void fetchMyPlayGolfSessionsShared(token, {
+        allowCookieAuth: Boolean(authenticatedPlayer?.id),
+      });
     }
     return () => unsubscribe();
   }, [getInMemoryMobileToken, authenticatedPlayer?.id]);

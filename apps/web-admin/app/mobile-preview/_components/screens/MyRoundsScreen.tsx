@@ -276,7 +276,8 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
 
     const token =
       typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null;
-    if (!token) {
+    const isSignedIn = Boolean(token || authenticatedPlayer?.id);
+    if (!isSignedIn) {
       setActivePlayGolfCount({ rounds: 0, minis: 0, latestLabel: "" });
       setUpcomingMiniTournaments([]);
       setInProgressNormalRounds([]);
@@ -285,7 +286,9 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
     }
 
     let cancelled = false;
-    void fetchMyPlayGolfSessionsShared(token).then(({ rounds, minis }) => {
+    void fetchMyPlayGolfSessionsShared(token, {
+      allowCookieAuth: Boolean(authenticatedPlayer?.id),
+    }).then(({ rounds, minis }) => {
       if (!cancelled) applySnapshot(rounds, minis);
     });
 
@@ -294,7 +297,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
       unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetScreen, getInMemoryMobileToken]);
+  }, [targetScreen, getInMemoryMobileToken, authenticatedPlayer?.id]);
 
   const copyMiniJoinCode = async (code: string) => {
     let copied = false;

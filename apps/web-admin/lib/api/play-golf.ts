@@ -290,9 +290,9 @@ export function invalidatePlayGolfSessionsCache(): void {
 
 export async function fetchMyPlayGolfSessionsShared(
   token?: string | null,
-  options?: { force?: boolean },
+  options?: { force?: boolean; allowCookieAuth?: boolean },
 ): Promise<{ rounds: any[]; minis: any[] }> {
-  if (!token) {
+  if (!token && !options?.allowCookieAuth) {
     cachedSessions = null;
     return { rounds: [], minis: [] };
   }

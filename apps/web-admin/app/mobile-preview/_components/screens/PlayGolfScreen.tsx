@@ -362,7 +362,8 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   // Recover any IN_PROGRESS Normal Rounds & active (WAITING / IN_PROGRESS) Mini Tournaments from shared SWR cache
   const loadActiveSessions = useCallback(async (force = false) => {
-    if (!token) {
+    const isSignedIn = Boolean(token || authenticatedPlayer?.id);
+    if (!isSignedIn) {
       setInProgressRounds([]);
       setActiveMinis([]);
       return;
@@ -370,6 +371,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     try {
       const { rounds: roundsRes, minis: minisRes } = await fetchMyPlayGolfSessionsShared(token, {
         force,
+        allowCookieAuth: Boolean(authenticatedPlayer?.id),
       });
       const openRounds = (Array.isArray(roundsRes) ? roundsRes : []).filter(
         (r: any) => String(r?.status || "").toUpperCase() === "IN_PROGRESS",
@@ -383,7 +385,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
     } catch {
       // keep existing
     }
-  }, [token]);
+  }, [token, authenticatedPlayer?.id]);
 
   // Split active sessions: ONLY scored IN_PROGRESS games appear as ONGOING on Play Golf;
   // WAITING / scheduled / unstarted tours live cleanly in My Rounds → Upcoming via "View my Tours →"
