@@ -233,10 +233,14 @@ export class CoachingService {
           orderBy: { name: 'asc' },
         }),
         this.prisma.course.findMany({
+          where: { status: 'ACTIVE' },
           select: {
             id: true,
             clubId: true,
             name: true,
+            city: true,
+            state: true,
+            country: true,
             coverImage: true,
             updatedAt: true,
           },
@@ -318,8 +322,13 @@ export class CoachingService {
         proStatsByClub.set(u.clubId, cur);
       }
 
-      // Strictly include ONLY real Golf Clubs backed by a Course record (or clubs with an active Verified Pro)
-      allClubs = clubs
+      // Include real Golf Clubs backed by a Course record or with an active Verified Pro,
+      // PLUS all remaining ACTIVE Super Admin Golf Courses so every course displays on the booking screen.
+      const matchedClubIds = new Set<string>();
+      const matchedCourseNames = new Set<string>();
+      const matchedCourseNormKeys = new Set<string>();
+
+      const clubEntries = clubs
         .filter((club) => {
           const stats = proStatsByClub.get(club.id);
           if ((stats?.verifiedProsCount || 0) > 0) return true;
@@ -328,6 +337,11 @@ export class CoachingService {
         })
         .map((club) => {
           const stats = proStatsByClub.get(club.id);
+          matchedClubIds.add(club.id);
+          const exact = club.name.trim().toLowerCase();
+          if (exact) matchedCourseNames.add(exact);
+          const nk = normKey(club.name);
+          if (nk) matchedCourseNormKeys.add(nk);
           return {
             id: club.id,
             name: club.name,
@@ -342,6 +356,35 @@ export class CoachingService {
             bookableProsCount: stats?.bookableProsCount || 0,
           };
         });
+
+      const courseOnlyEntries = courses
+        .filter((c) => {
+          const trimmed = c.name.trim();
+          if (!trimmed || /^openclub golf club \d+$/i.test(trimmed)) return false;
+          if (c.clubId && matchedClubIds.has(c.clubId)) return false;
+          const exact = trimmed.toLowerCase();
+          if (matchedCourseNames.has(exact)) return false;
+          const nk = normKey(trimmed);
+          if (nk && matchedCourseNormKeys.has(nk)) return false;
+          matchedCourseNames.add(exact);
+          if (nk) matchedCourseNormKeys.add(nk);
+          return true;
+        })
+        .map((c) => ({
+          id: `course:${c.id}`,
+          name: c.name,
+          city: c.city,
+          state: c.state,
+          location:
+            [c.city, c.state].filter(Boolean).join(', ') ||
+            c.country ||
+            '',
+          logo: buildCourseLogoUrl(c.id, c.coverImage, c.updatedAt),
+          verifiedProsCount: 0,
+          bookableProsCount: 0,
+        }));
+
+      allClubs = [...clubEntries, ...courseOnlyEntries];
 
       // Sort clubs with verified pros first, then alphabetically
       allClubs.sort((a, b) => {
@@ -369,15 +412,46 @@ export class CoachingService {
   }
 
   async listClubPros(clubId: string, specialty?: string) {
+    let resolvedClubId = clubId;
+    if (clubId.startsWith('course:')) {
+      const courseId = clubId.slice('course:'.length);
+      const course = await this.prisma.course.findUnique({
+        where: { id: courseId },
+        select: {
+          id: true,
+          clubId: true,
+          name: true,
+          city: true,
+          state: true,
+          coverImage: true,
+          updatedAt: true,
+        },
+      });
+      if (!course) throw new NotFoundException('Golf course not found');
+      if (!course.clubId) {
+        return {
+          club: {
+            id: clubId,
+            name: course.name,
+            city: course.city,
+            state: course.state,
+            logo: buildCourseLogoUrl(course.id, course.coverImage, course.updatedAt),
+          },
+          pros: [],
+        };
+      }
+      resolvedClubId = course.clubId;
+    }
+
     const club = await this.prisma.club.findUnique({
-      where: { id: clubId },
+      where: { id: resolvedClubId },
       select: { id: true, name: true, city: true, state: true, logo: true },
     });
     if (!club) throw new NotFoundException('Golf club not found');
 
     const pros = await this.prisma.user.findMany({
       where: {
-        clubId,
+        clubId: resolvedClubId,
         deletedAt: null,
         isVerifiedPro: true,
         OR: [
