@@ -6,6 +6,7 @@ import "@fontsource-variable/fraunces";
 import "./globals.css";
 import Providers from "./providers";
 import { WebVitalsReporter } from "@/components/monitoring/WebVitalsReporter";
+import { ErrorMonitor } from "@/components/monitoring/ErrorMonitor";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -54,6 +55,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <WebVitalsReporter />
+        <ErrorMonitor />
         <Providers>{children}</Providers>
         <Toaster
           theme="light"

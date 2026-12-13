@@ -40,6 +40,19 @@ jobs:
     name: Web Admin & Backend Validation
     runs-on: ubuntu-latest
     services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: openclub_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
       redis:
         image: redis:7-alpine
         ports:
@@ -83,6 +96,12 @@ jobs:
 
       - name: Build Backend
         run: pnpm --filter backend run build
+
+      - name: Push Prisma Schema to CI Database
+        run: pnpm --filter backend exec prisma db push --schema ../../database/prisma/schema.prisma --accept-data-loss
+
+      - name: Run Live API & Capacitor CORS Smoke Tests
+        run: node scripts/ci-smoke-test.mjs
 
       - name: Build Web Admin
         run: pnpm --filter web-admin run build
