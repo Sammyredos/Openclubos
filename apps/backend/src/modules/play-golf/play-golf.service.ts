@@ -362,30 +362,59 @@ export class PlayGolfService {
     );
   }
 
-  private async getCourseWithLogoAndHoles(courseId: string, mode: PlayGolfHolesMode) {
-    const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
-      include: { holes: { orderBy: { number: 'asc' } } },
-    });
-    if (!course) {
-      throw new NotFoundException('Golf course not found.');
-    }
-    const allCourses = await this.listCourses();
-    const meta = allCourses.find((c) => c.id === course.id);
+  private formatCourseInfo(
+    course: {
+      id: string;
+      name: string;
+      city?: string | null;
+      state?: string | null;
+      country?: string | null;
+      par?: number | null;
+      holesCount?: number | null;
+      coverImage?: string | null;
+      updatedAt?: Date | null;
+      holes?: any[];
+    },
+    mode: PlayGolfHolesMode,
+  ) {
+    const logoUrl = buildCourseLogoUrl(course.id, course.coverImage, course.updatedAt);
     return {
       id: course.id,
       name: course.name,
       location:
-        meta?.location ||
         [course.city, course.state].filter(Boolean).join(', ') ||
         course.country ||
         'Nigeria',
       par: course.par || 72,
       holesCount: course.holesCount || 18,
-      coverImage: course.coverImage || null,
-      clubLogo: course.coverImage || meta?.clubLogo || null,
-      holes: buildHoleList(course.holes, mode),
+      coverImage: logoUrl,
+      clubLogo: logoUrl,
+      holes: buildHoleList(course.holes || [], mode),
     };
+  }
+
+  private async getCourseWithLogoAndHoles(courseId: string, mode: PlayGolfHolesMode) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+        state: true,
+        country: true,
+        par: true,
+        holesCount: true,
+        coverImage: true,
+        updatedAt: true,
+        holes: {
+          orderBy: { number: 'asc' },
+        },
+      },
+    });
+    if (!course) {
+      throw new NotFoundException('Golf course not found.');
+    }
+    return this.formatCourseInfo(course, mode);
   }
 
   // ── NORMAL GAME (CASUAL ROUND) ──
@@ -963,6 +992,22 @@ export class PlayGolfService {
     const mt = await this.prisma.miniTournament.findUnique({
       where: { id },
       include: {
+        course: {
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            state: true,
+            country: true,
+            par: true,
+            holesCount: true,
+            coverImage: true,
+            updatedAt: true,
+            holes: {
+              orderBy: { number: 'asc' },
+            },
+          },
+        },
         host: { select: { id: true, firstName: true, lastName: true, profilePhoto: true } },
         participants: {
           include: {
@@ -984,7 +1029,9 @@ export class PlayGolfService {
     });
     if (!mt) throw new NotFoundException('Mini Tournament not found.');
 
-    const courseInfo = await this.getCourseWithLogoAndHoles(mt.courseId, mt.holesMode);
+    const courseInfo = mt.course
+      ? this.formatCourseInfo(mt.course, mt.holesMode)
+      : await this.getCourseWithLogoAndHoles(mt.courseId, mt.holesMode);
     const parByHole = new Map<number, number>(
       courseInfo.holes.map((h) => [h.holeNumber, h.par]),
     );

@@ -550,6 +550,13 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
   ) => {
     if (!requireSignedIn()) return;
     const cached = getCachedMiniDetail(miniId);
+    const summaryFallback =
+      !cached
+        ? activeMinis.find((m: any) => m?.id === miniId) ||
+          getCachedPlayGolfSessions()?.minis?.find((m: any) => m?.id === miniId) ||
+          null
+        : null;
+
     if (cached) {
       setActiveMini(cached);
       if (cached.status === "IN_PROGRESS" && !preferLobby) {
@@ -563,6 +570,14 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
       } else {
         setView("lobby");
       }
+    } else if (summaryFallback && (preferLobby || summaryFallback.status !== "IN_PROGRESS")) {
+      // Zero-wait optimistic lobby hydration from already-loaded session summary
+      setActiveMini({
+        ...summaryFallback,
+        standings: summaryFallback.standings || [],
+        participantsCount: summaryFallback.participantsCount ?? 1,
+      });
+      setView("lobby");
     } else if (silent) {
       setView("loading-session");
     }
