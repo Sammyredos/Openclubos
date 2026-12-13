@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UserRole, MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { EmailService } from '../email/email.service';
 import { MembersService } from './members.service';
 
 describe('MembersService (Authorization & Privilege Escalation Guards)', () => {
@@ -39,6 +41,14 @@ describe('MembersService (Authorization & Privilege Escalation Guards)', () => {
         MembersService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JobsService, useValue: mockJobsService },
+        {
+          provide: NotificationsService,
+          useValue: { createNotification: jest.fn().mockResolvedValue(undefined) },
+        },
+        {
+          provide: EmailService,
+          useValue: { sendEmail: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
 

@@ -54,6 +54,7 @@ describe('WithdrawalsController (Tenant & Role Scoping)', () => {
       UserRole.CLUB_ADMIN,
       UserRole.MANAGER,
       UserRole.STAFF,
+      UserRole.PLAYER,
     ]);
   });
 
