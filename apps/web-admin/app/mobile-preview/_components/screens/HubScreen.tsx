@@ -190,6 +190,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
     incomingFriendRequests,
     friendsOnCourse,
     setSelectedPlayerForScorecard,
+    openPlayerProfile,
     setScorecardViewSection,
     unreadMessagesCount,
     liveTournaments,
@@ -552,7 +553,13 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 {/* Competitor Profile Block: Avatar positioned directly at the top of the welcome text */}
                 <div className="flex flex-col items-start min-w-0 pb-1">
                   {/* Player Avatar at Top of Sporty Welcome Text with Green Verified Check Badge */}
-                  <div className="relative mb-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openPlayerProfile?.(authenticatedPlayer)}
+                    className="relative mb-2.5 shrink-0 cursor-pointer active:scale-95 transition-transform"
+                    title="View My Profile"
+                    aria-label="View My Profile"
+                  >
                     <div className="w-[56px] h-[56px] rounded-full border-2 border-white overflow-hidden shadow-xl bg-gradient-to-br from-[#009A60] to-[#0A5536] flex items-center justify-center select-none">
                       {authenticatedPlayer?.avatar && (authenticatedPlayer.avatar.startsWith('/') || authenticatedPlayer.avatar.startsWith('http') || authenticatedPlayer.avatar.startsWith('data:')) ? (
                         <img
@@ -581,7 +588,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     <div className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-[#0f3d2e] border-2 border-white flex items-center justify-center shadow-xs">
                       <Check className="w-2.5 h-2.5 text-white stroke-[2.5]" />
                     </div>
-                  </div>
+                  </button>
 
                   {/* Sporty Welcome Eyebrow Text */}
                   <span className="text-[10.5px] font-semibold uppercase tracking-widest text-white/95 block mb-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">

@@ -165,6 +165,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
     dbAcceptedFriends,
     golfCompetitors,
     activeChatFriend,
+    openPlayerProfile,
     format24HourTime,
     formatChatDateBadge,
     conversationsByFriendId,
@@ -259,50 +260,57 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
                     </button>
 
-                    {/* Recipient Avatar with Online Indicator Dot */}
-                    <div className="relative shrink-0">
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-[#c9f26b] border border-slate-200 shadow-2xs flex items-center justify-center">
-                        {activeFriend.avatar ? (
-                          <img
-                            src={activeFriend.avatar}
-                            alt={activeFriend.name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLElement).style.display = "none";
-                              const fallback = (e.currentTarget.parentElement?.querySelector(".chat-fallback") as HTMLElement);
-                              if (fallback) fallback.style.display = "flex";
-                            }}
-                          />
-                        ) : null}
-                        <div className={`chat-fallback w-full h-full rounded-full bg-[#0f3d2e] text-white items-center justify-center uppercase select-none ${activeFriend.avatar ? "hidden" : "flex"}`}>
-                          <span className="text-xs font-bold text-white">
-                            {getTwoInitials(activeFriend.name)}
-                          </span>
+                    {/* Recipient Avatar & Name (Tap to view Player Profile) */}
+                    <button
+                      type="button"
+                      onClick={() => openPlayerProfile?.(activeFriend)}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer active:opacity-80 transition-opacity"
+                      title={`View ${activeFriend.name}'s Profile`}
+                    >
+                      <div className="relative shrink-0">
+                        <div className="w-10 h-10 rounded-full overflow-hidden bg-[#c9f26b] border border-slate-200 shadow-2xs flex items-center justify-center">
+                          {activeFriend.avatar ? (
+                            <img
+                              src={activeFriend.avatar}
+                              alt={activeFriend.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLElement).style.display = "none";
+                                const fallback = (e.currentTarget.parentElement?.querySelector(".chat-fallback") as HTMLElement);
+                                if (fallback) fallback.style.display = "flex";
+                              }}
+                            />
+                          ) : null}
+                          <div className={`chat-fallback w-full h-full rounded-full bg-[#0f3d2e] text-white items-center justify-center uppercase select-none ${activeFriend.avatar ? "hidden" : "flex"}`}>
+                            <span className="text-xs font-bold text-white">
+                              {getTwoInitials(activeFriend.name)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      {/* Online Indicator Green Dot (Only when online, zero color when offline) */}
-                      {isPlayerOnline(activeFriend) && (
-                        <span className="w-3 h-3 rounded-full bg-[#0f3d2e] border-2 border-white absolute -bottom-0.5 -right-0.5 shadow-2xs pointer-events-none" />
-                      )}
-                    </div>
-
-                    {/* Recipient Name & Status (Full Name Display, No E2EE Call Subtitle) */}
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-[15.5px] font-bold text-[#0f3d2e] leading-tight break-words">
-                        {activeFriend.name}
-                      </h3>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        {isPlayerOnline(activeFriend) ? (
-                          <span className="text-[10px] font-bold text-[#1f6b4f] tracking-wider uppercase">
-                            ONLINE
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-medium text-slate-400 tracking-wider uppercase">
-                            OFFLINE
-                          </span>
+                        {/* Online Indicator Green Dot (Only when online, zero color when offline) */}
+                        {isPlayerOnline(activeFriend) && (
+                          <span className="w-3 h-3 rounded-full bg-[#0f3d2e] border-2 border-white absolute -bottom-0.5 -right-0.5 shadow-2xs pointer-events-none" />
                         )}
                       </div>
-                    </div>
+
+                      {/* Recipient Name & Status (Full Name Display, No E2EE Call Subtitle) */}
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-[15.5px] font-bold text-[#0f3d2e] leading-tight break-words">
+                          {activeFriend.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          {isPlayerOnline(activeFriend) ? (
+                            <span className="text-[10px] font-bold text-[#1f6b4f] tracking-wider uppercase">
+                              ONLINE
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-medium text-slate-400 tracking-wider uppercase">
+                              OFFLINE
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
                   </div>
 
                   {/* Right: More Options Button (Call Button Removed) */}

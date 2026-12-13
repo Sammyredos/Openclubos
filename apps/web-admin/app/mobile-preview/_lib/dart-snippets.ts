@@ -5,6 +5,13 @@ export const DART_CODE_MAP: Record<
   ScreenId,
   { path: string; summary: string; snippet: string }
 > = {
+    "player-profile": {
+      path: "apps/web-admin/app/mobile-preview/_components/screens/PlayerProfileScreen.tsx",
+      summary:
+        "Editorial Player Profile screen with deep forest clubhouse hero card, Handicap Index, Overview (Playing Now banner, Current Form 5-bar chart, 2x2 stats, Course Records, About), expandable Rounds with 9-hole score chips, and 2-column Trophies grid.",
+      snippet: `// Single-Source Capacitor Mobile Screen: PlayerProfileScreen.tsx
+// Accessible from Home avatar, Menu -> My Competitor Profile, Chat header, and Tour Lobby.`,
+    },
     splash: {
       path: "apps/mobile-app/lib/screens/splash_screen.dart",
       summary:

@@ -2115,9 +2115,19 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 </div>
               ) : (
                 activeMini.standings.map((p) => (
-                  <div
+                  <button
                     key={p.participantId}
-                    className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3"
+                    type="button"
+                    onClick={() =>
+                      ctx.openPlayerProfile?.({
+                        id: p.userId,
+                        name: p.name,
+                        avatar: p.profilePhoto || null,
+                        handicap: p.handicap,
+                        club: activeMini.course?.name || "",
+                      })
+                    }
+                    className="w-full text-left rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-[#0f3d2e]/25 active:scale-[0.99] transition-all"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-full bg-[#0f3d2e] text-white text-[12px] font-bold overflow-hidden grid place-items-center shrink-0">
@@ -2144,7 +2154,7 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                     >
                       {p.isHost ? "HOST" : "READY"}
                     </span>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

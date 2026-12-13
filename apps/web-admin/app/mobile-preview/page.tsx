@@ -202,6 +202,9 @@ const ResetPasswordScreen = dynamic(() =>
 const PlayerScorecardScreen = dynamic(() =>
   import("./_components/screens/PlayerScorecardScreen").then((m) => m.PlayerScorecardScreen),
 );
+const PlayerProfileScreen = dynamic(() =>
+  import("./_components/screens/PlayerProfileScreen").then((m) => m.PlayerProfileScreen),
+);
 const AddFriendsScreen = dynamic(() =>
   import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
 );
@@ -240,7 +243,7 @@ export default function MobilePreviewPage() {
   const validScreens: ScreenId[] = useMemo(() => [
     "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password", "check-inbox",
-    "reset-password", "player-scorecard", "add-friends", "sync-contacts",
+    "reset-password", "player-scorecard", "player-profile", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
     "offline", "not-found", "error-state", "session-expired", "maintenance", "update-required"
   ], []);
@@ -1306,6 +1309,7 @@ export default function MobilePreviewPage() {
   const [showActivePlayersModal, setShowActivePlayersModal] = useState(false);
   const [activePlayersSearchQuery, setActivePlayersSearchQuery] = useState("");
   const [selectedPlayerForScorecard, setSelectedPlayerForScorecard] = useState<any | null>(null);
+  const [selectedPlayerForProfile, setSelectedPlayerForProfile] = useState<any | null>(null);
   const [scorecardViewSection, setScorecardViewSection] = useState<"all" | "out" | "in">("all");
 
   // --- Active In-Progress Round State (Derived dynamically from live tournament database) ---
@@ -9307,6 +9311,12 @@ export default function MobilePreviewPage() {
       setActivePlayersSearchQuery,
       selectedPlayerForScorecard,
       setSelectedPlayerForScorecard,
+      selectedPlayerForProfile,
+      setSelectedPlayerForProfile,
+      openPlayerProfile: (player?: any) => {
+        setSelectedPlayerForProfile(player || authenticatedPlayer || null);
+        switchScreen("player-profile");
+      },
       scorecardViewSection,
       setScorecardViewSection,
       activeRound,
@@ -9741,6 +9751,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "check-inbox" && <CheckInboxScreen ctx={screenCtx} />}
         {targetScreen === "reset-password" && <ResetPasswordScreen ctx={screenCtx} />}
         {targetScreen === "player-scorecard" && <PlayerScorecardScreen ctx={screenCtx} />}
+        {targetScreen === "player-profile" && <PlayerProfileScreen ctx={screenCtx} />}
         {targetScreen === "add-friends" && <AddFriendsScreen ctx={screenCtx} />}
         {targetScreen === "sync-contacts" && <SyncContactsScreen ctx={screenCtx} />}
         {targetScreen === "my-friends" && <MyFriendsScreen ctx={screenCtx} />}
@@ -12050,7 +12061,8 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => {
                         setShowMenuDrawer(false);
-                        showToast("Competitor profile certified active.", "success", "PROFILE STATUS");
+                        setSelectedPlayerForProfile(authenticatedPlayer || null);
+                        switchScreen("player-profile");
                       }}
                       className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
@@ -12062,7 +12074,7 @@ export default function MobilePreviewPage() {
                       type="button"
                       onClick={() => {
                         setShowMenuDrawer(false);
-                        showToast("Handicap Index Verified Active.", "success", "HANDICAP INDEX");
+                        switchScreen("handicap-tracker");
                       }}
                       className="w-full text-left px-3.5 py-3 rounded-xl hover:bg-slate-50 text-[#0f3d2e] hover:text-black flex items-center gap-3.5 cursor-pointer font-semibold text-[15px] transition-colors"
                     >
