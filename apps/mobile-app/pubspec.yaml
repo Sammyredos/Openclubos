@@ -50,3 +50,29 @@ flutter:
     - assets/
     - assets/images/
     - assets/images/tournaments/
+    - google_fonts/
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: google_fonts/Fraunces-Regular.ttf
+          weight: 400
+        - asset: google_fonts/Fraunces-Medium.ttf
+          weight: 500
+        - asset: google_fonts/Fraunces-SemiBold.ttf
+          weight: 600
+        - asset: google_fonts/Fraunces-Bold.ttf
+          weight: 700
+        - asset: google_fonts/Fraunces-ExtraBold.ttf
+          weight: 800
+    - family: Inter
+      fonts:
+        - asset: google_fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: google_fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: google_fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: google_fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: google_fonts/Inter-ExtraBold.ttf
+          weight: 800

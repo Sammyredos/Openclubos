@@ -24,6 +24,9 @@ import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 100% self-hosted bundled Fraunces & Inter fonts (zero external Google Fonts API calls)
+  GoogleFonts.config.allowRuntimeFetching = false;
   
   // Initialize Hive
   await Hive.initFlutter();
