@@ -519,7 +519,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3.5 scrollbar-hide">
         {/* 2. Dark Green Clubhouse Hero Card */}
-        <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#0f3d2e] text-[#fffdf7] p-4.5 shadow-[0_12px_28px_rgba(15,61,46,0.18)]">
+        <section className="rounded-[24px] bg-gradient-to-b from-[#164830] to-[#0f3d2e] text-[#fffdf7] p-4 shadow-[0_12px_28px_rgba(15,61,46,0.18)] overflow-hidden">
           {/* Top Row: Avatar + Identity + HCP Index */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">

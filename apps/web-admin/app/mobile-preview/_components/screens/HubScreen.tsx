@@ -650,22 +650,22 @@ export function HubScreen({ ctx }: { ctx: any }) {
 
             {/* --- 2. DUAL FLOATING ACTION CARDS (EDITORIAL PAPER STYLE) --- */}
             <div className="-mt-5 px-4 relative z-10 w-full">
-              <div className="flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 {/* Left Card: Friends */}
                 <button
                   type="button"
                   onClick={() => switchScreen("my-friends")}
-                  className="flex-1 min-h-[72px] bg-[#fffdf7] rounded-[22px] px-4 py-3.5 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-3 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0"
+                  className="min-h-[68px] bg-[#fffdf7] rounded-[20px] px-3 py-3 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-2.5 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0 overflow-hidden"
                   title="My Friends"
                 >
-                  <div className="w-10 h-10 rounded-2xl bg-[#0f3d2e] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                    <SolidUsers className="h-5 w-5 text-white" />
+                  <div className="w-9 h-9 rounded-xl bg-[#0f3d2e] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <SolidUsers className="h-[18px] w-[18px] text-white" />
                   </div>
-                  <div className="flex flex-col text-left min-w-0 justify-center">
-                    <span className="font-serif text-[18px] font-bold text-[#0f3d2e] whitespace-nowrap tracking-tight leading-tight">
+                  <div className="flex flex-col text-left min-w-0 flex-1 justify-center overflow-hidden">
+                    <span className="font-serif text-[16px] font-bold text-[#0f3d2e] truncate tracking-tight leading-tight">
                       Friends
                     </span>
-                    <span className="text-[12px] font-normal text-[#0f3d2e]/55 whitespace-nowrap leading-tight mt-0.5">
+                    <span className="text-[11px] font-normal text-[#0f3d2e]/55 truncate leading-tight mt-0.5">
                       Golf companions
                     </span>
                   </div>
@@ -675,14 +675,16 @@ export function HubScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => switchScreen("handicap-tracker")}
-                  className="flex-1 min-h-[72px] bg-[#fffdf7] rounded-[22px] px-4 py-3.5 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-3 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0"
+                  className="min-h-[68px] bg-[#fffdf7] rounded-[20px] px-3 py-3 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-2.5 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0 overflow-hidden"
                 >
-                  <SolidTrophy className="h-6 w-6 text-[#1f6b4f] shrink-0 group-hover:scale-105 transition-transform" />
-                  <div className="flex flex-col text-left min-w-0 justify-center">
-                    <span className="font-serif text-[18px] font-bold text-[#0f3d2e] whitespace-nowrap tracking-tight leading-tight">
+                  <div className="w-9 h-9 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <SolidTrophy className="h-[18px] w-[18px] text-[#0f3d2e]" />
+                  </div>
+                  <div className="flex flex-col text-left min-w-0 flex-1 justify-center overflow-hidden">
+                    <span className="font-serif text-[16px] font-bold text-[#0f3d2e] truncate tracking-tight leading-tight">
                       {currentHandicap} HCP
                     </span>
-                    <span className="text-[12px] font-normal text-[#0f3d2e]/55 whitespace-nowrap leading-tight mt-0.5">
+                    <span className="text-[11px] font-normal text-[#0f3d2e]/55 truncate leading-tight mt-0.5">
                       Handicap index
                     </span>
                   </div>
