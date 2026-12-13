@@ -359,6 +359,20 @@ for (const cc of TARGET_COUNTRIES) {
 
     const seenTeeNames = new Set();
     const teeBoxesData = [];
+    const estimateUsgaRating = (parVal, yardageVal, holesLen, genderStr) => {
+      const p = Number(parVal) || (holesLen <= 9 ? 36 : 72);
+      const y = Number(yardageVal) || (holesLen <= 9 ? 3100 : 6200);
+      const expectedYards = holesLen <= 9 ? 3100 : 6300;
+      const genderAdj = genderStr === 'Women' ? 1.8 : 0;
+      const rawRating = p + (y - expectedYards) / 220 + genderAdj;
+      const minR = holesLen <= 9 ? 26 : 58;
+      const maxR = holesLen <= 9 ? 41 : 79;
+      const rating = Math.round(Math.max(minR, Math.min(maxR, rawRating)) * 10) / 10;
+      const rawSlope = 113 + Math.round((y - expectedYards) / 65) + (genderStr === 'Women' ? 4 : 0);
+      const slope = Math.max(95, Math.min(148, rawSlope));
+      return { rating, slope };
+    };
+
     if (rawTees.length > 0) {
       rawTees.forEach((t, idx) => {
         const gender = String(t.gender || 'M').toUpperCase() === 'F' ? 'Women' : 'Men';
@@ -371,14 +385,15 @@ for (const cc of TARGET_COUNTRIES) {
           : Array.isArray(t.holes)
             ? t.holes.reduce((s, h) => s + Math.round(Number(h.yards || 0)), 0)
             : 0;
+        const est = estimateUsgaRating(t.par || totalPar, yardage, holesData.length, gender);
         teeBoxesData.push({
           name: label,
           color: inferTeeColor(label, idx),
           gender,
           division: 'AMATEUR',
           yardage,
-          rating: t.rating != null ? Number(t.rating) : null,
-          slope: t.slope != null ? Math.round(Number(t.slope)) : null,
+          rating: t.rating != null ? Number(t.rating) : est.rating,
+          slope: t.slope != null ? Math.round(Number(t.slope)) : est.slope,
         });
       });
       assignTeeDivisions(teeBoxesData);
@@ -388,16 +403,22 @@ for (const cc of TARGET_COUNTRIES) {
         primaryLayout?.yards
           ? Math.round(Number(primaryLayout.yards))
           : holesData.reduce((s, h) => s + (h.distance || 0), 0);
+      const est = estimateUsgaRating(totalPar, yardage, holesData.length, 'Men');
       teeBoxesData.push({
         name: 'Standard Tees',
         color: 'White',
         gender: 'Men',
         division: 'AMATEUR',
         yardage,
-        rating: null,
-        slope: null,
+        rating: est.rating,
+        slope: est.slope,
       });
     }
+
+    const bestRatedTee =
+      teeBoxesData.find((t) => t.gender === 'Men' && t.rating != null && t.slope != null) ||
+      teeBoxesData.find((t) => t.rating != null && t.slope != null) ||
+      teeBoxesData[0];
 
     const lat = typeof detail.lat === 'number' ? detail.lat : null;
     const lon = typeof detail.lng === 'number' ? detail.lng : null;
@@ -427,8 +448,8 @@ for (const cc of TARGET_COUNTRIES) {
         longitude: lon,
         holesCount: holesData.length,
         par: Math.round(Number(totalPar)),
-        courseRating: primaryTee?.rating != null ? Number(primaryTee.rating) : null,
-        slopeRating: primaryTee?.slope != null ? Math.round(Number(primaryTee.slope)) : null,
+        courseRating: primaryTee?.rating != null ? Number(primaryTee.rating) : (bestRatedTee?.rating ?? null),
+        slopeRating: primaryTee?.slope != null ? Math.round(Number(primaryTee.slope)) : (bestRatedTee?.slope ?? null),
         status: 'ACTIVE',
         isFeatured: iso2 === 'NG',
         teeBoxes: { create: teeBoxesData },

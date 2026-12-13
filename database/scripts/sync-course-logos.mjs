@@ -72,7 +72,15 @@ const CLUB_DOMAINS = [
   { match: /president golf|yamoussoukro/i, domains: ['presidentgolfclub.ci', 'www.presidentgolfclub.ci'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/president'] },
   { match: /fajara/i, domains: ['fajaraclub.gm', 'www.fajaraclub.gm', 'fajaraclub.com'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/fajara'] },
   { match: /lome/i, domains: ['golfclubdelome.tg', 'www.golfclubdelome.tg'], fallbackPages: ['https://www.allsquaregolf.com/golf-courses/togo/golf-club-de-lome'] },
-  { match: /yaounde/i, domains: ['yaoundegolfclub.cm', 'www.yaoundegolfclub.cm'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/yaounde'] },
+  { match: /yaound[eé]/i, domains: ['yaoundegolfclub.cm', 'www.yaoundegolfclub.cm'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/yaounde', 'https://www.hole19golf.com/courses/golf-club-de-yaounde'] },
+  { match: /pr[eé]sident golf|yamoussoukro/i, domains: ['presidentgolfclub.ci', 'www.presidentgolfclub.ci'], fallbackPages: ['https://www.top100golfcourses.com/golf-course/president', 'https://www.hole19golf.com/courses/president-golf-club'] },
+  { match: /dolphin golf/i, domains: ['dolphingolfclub.org', 'www.dolphingolfclub.org'], fallbackPages: ['https://www.hole19golf.com/courses/dolphin-golf-club', 'https://www.golfcore.org/courses/dolphin-golf-club/'] },
+  { match: /tyb golf/i, domains: ['tybgolfclub.com', 'www.tybgolfclub.com'], fallbackPages: ['https://www.hole19golf.com/courses/tyb-golf-club', 'https://www.golfcore.org/courses/tyb-golf-club/'] },
+  { match: /benin club/i, domains: ['beninclub1931.com', 'www.beninclub1931.com'], fallbackPages: ['https://www.hole19golf.com/courses/benin-club-golf-course', 'https://www.golfcore.org/courses/benin-club-golf-course/'] },
+  { match: /port harcourt golf/i, domains: ['phclub1928.com', 'www.phclub1928.com'], fallbackPages: ['https://www.hole19golf.com/courses/port-harcourt-golf-club', 'https://www.golfcore.org/courses/port-harcourt-golf-club/'] },
+  { match: /ibori golf/i, domains: ['iborigolfclub.com', 'www.iborigolfclub.com'], fallbackPages: ['https://www.hole19golf.com/courses/ibori-golf-and-country-club', 'https://www.golfcore.org/courses/ibori-golf-and-country-club/'] },
+  { match: /lamingo golf/i, domains: ['lamingogolfclub.com', 'www.lamingogolfclub.com'], fallbackPages: ['https://www.hole19golf.com/courses/lamingo-golf-club', 'https://www.golfcore.org/courses/lamingo-golf-club/'] },
+  { match: /iita golf/i, domains: ['iita.org', 'www.iita.org'], fallbackPages: ['https://www.golfcore.org/courses/iita-golf-course/'] },
 ];
 
 const UA =
@@ -288,26 +296,55 @@ async function main() {
   let updatedCount = 0;
   const failed = [];
 
+  const ISO_COUNTRY_SLUG = {
+    NG: 'nigeria', GH: 'ghana', SN: 'senegal', CI: 'ivory-coast', GM: 'gambia',
+    TG: 'togo', BJ: 'benin', SL: 'sierra-leone', LR: 'liberia', CM: 'cameroon',
+    CV: 'cape-verde', KE: 'kenya', ZA: 'south-africa', MA: 'morocco', EG: 'egypt',
+  };
+  const slugifyCourse = (name) =>
+    String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
   for (const course of missingCourses) {
     const entry = CLUB_DOMAINS.find((d) => d.match.test(course.name));
-    if (!entry) {
-      console.log(`  [SKIP] No domain mapping for "${course.name}"`);
-      failed.push({ name: course.name, reason: 'no domain mapping' });
-      continue;
+    const domains = [...(entry?.domains || [])];
+    if (course.website) {
+      try {
+        const u = new URL(course.website.startsWith('http') ? course.website : `https://${course.website}`);
+        const host = u.hostname.toLowerCase();
+        if (host && !/facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com/i.test(host)) {
+          if (!domains.includes(host)) domains.unshift(host);
+        }
+      } catch {
+        // ignore invalid website URL
+      }
     }
 
-    const cacheKey = entry.domains[0];
+    const slug = slugifyCourse(course.name);
+    const countrySlug = ISO_COUNTRY_SLUG[(course.country || '').toUpperCase()];
+    const fallbackPages = [
+      ...(entry?.fallbackPages || []),
+      `https://www.hole19golf.com/courses/${slug}`,
+      ...(countrySlug ? [`https://www.allsquaregolf.com/golf-courses/${countrySlug}/${slug}`] : []),
+      `https://www.golfcore.org/courses/${slug}/`,
+    ];
+
+    const cacheKey = domains[0] || `slug:${slug}`;
     let logoResult;
     if (domainCache.has(cacheKey)) {
       logoResult = domainCache.get(cacheKey);
     } else {
-      logoResult = await fetchClubLogo(entry.domains, entry.fallbackPages || []);
+      logoResult = await fetchClubLogo(domains, Array.from(new Set(fallbackPages)));
       domainCache.set(cacheKey, logoResult);
     }
 
     if (!logoResult) {
-      console.log(`  [FAIL] ${course.name} (${course.country}) — could not fetch logo from ${entry.domains[0]}`);
-      failed.push({ name: course.name, reason: `fetch failed (${entry.domains[0]})` });
+      console.log(`  [FAIL] ${course.name} (${course.country}) — could not fetch logo`);
+      failed.push({ name: course.name, reason: `fetch failed (${domains[0] || slug})` });
       continue;
     }
 
