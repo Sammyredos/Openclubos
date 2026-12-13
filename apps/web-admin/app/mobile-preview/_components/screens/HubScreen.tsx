@@ -538,13 +538,13 @@ export function HubScreen({ ctx }: { ctx: any }) {
                     )}
                   </button>
 
-                  {/* Hamburger Menu (Profile Drawer) */}
+                  {/* Account & Settings Hub */}
                   <button
                     type="button"
-                    onClick={() => setShowMenuDrawer(true)}
+                    onClick={() => switchScreen("profile-hub")}
                     className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Menu"
-                    aria-label="Menu"
+                    title="Profile & Settings"
+                    aria-label="Profile & Settings"
                   >
                     <SolidBars3 className="h-5 w-5 sm:h-[22px] sm:w-[22px] text-white" />
                   </button>

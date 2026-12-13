@@ -31,6 +31,7 @@ import {
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
 import { getTwoInitials, getAppOrigin, getUserInviteCode, nativeShare, copyTextToClipboard } from "../../_lib/helpers";
+import { loadPlayerPreferences } from "./ProfileHubScreen";
 
 interface ProfileRound {
   id: string;
@@ -832,10 +833,10 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                 <div className="py-2.5 flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-[#0f3d2e]/60">
                     <Flag className="w-4 h-4 text-[#1f6b4f]" />
-                    Classification
+                    Preferred tees
                   </span>
                   <span className="font-semibold text-[#0f3d2e]">
-                    {isPro ? "Professional" : "Amateur"}
+                    {isSelf ? loadPlayerPreferences().preferredTees : "Yellow"}
                   </span>
                 </div>
                 <div className="py-2.5 last:pb-0 flex items-center justify-between gap-3">
@@ -843,7 +844,9 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
                     <ListFilter className="w-4 h-4 text-[#1f6b4f]" />
                     Favourite format
                   </span>
-                  <span className="font-semibold text-[#0f3d2e]">Stableford</span>
+                  <span className="font-semibold text-[#0f3d2e]">
+                    {isSelf ? loadPlayerPreferences().favouriteFormat : "Stableford"}
+                  </span>
                 </div>
               </div>
             </div>

@@ -1301,4 +1301,126 @@ export class MembersService {
     }
     return user;
   }
+
+  /**
+   * Self-service profile update for the signed-in player (mobile Profile Hub -> Edit Profile).
+   * Keeps clubName/clubId, profilePhoto, and personal details synced across the entire platform.
+   */
+  async updateMyProfile(
+    userId: string,
+    body: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      dob?: string;
+      gender?: string;
+      city?: string;
+      state?: string;
+      address?: string;
+      profilePhoto?: string | null;
+      clubName?: string;
+    },
+  ) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, clubId: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    const data: any = {};
+    if (body.firstName !== undefined && String(body.firstName).trim()) {
+      data.firstName = String(body.firstName).trim();
+    }
+    if (body.lastName !== undefined) {
+      data.lastName = String(body.lastName).trim();
+    }
+    if (body.phone !== undefined) {
+      data.phone = String(body.phone).trim() || null;
+    }
+    if (body.dob !== undefined) {
+      data.dob = String(body.dob).trim() || null;
+    }
+    if (body.gender !== undefined) {
+      data.gender = String(body.gender).trim() || null;
+    }
+    if (body.city !== undefined) {
+      data.city = String(body.city).trim() || null;
+    }
+    if (body.state !== undefined) {
+      data.state = String(body.state).trim() || null;
+    }
+    if (body.address !== undefined) {
+      data.address = String(body.address).trim() || null;
+    }
+    if (body.profilePhoto !== undefined) {
+      if (!body.profilePhoto) {
+        data.profilePhoto = null;
+      } else {
+        data.profilePhoto = await optimizeImageDataUri(body.profilePhoto, 'avatar');
+      }
+    }
+
+    if (body.clubName !== undefined) {
+      const requestedClub = String(body.clubName || '').trim();
+      if (!requestedClub || /^independent\s*golfer$/i.test(requestedClub)) {
+        data.clubId = null;
+      } else {
+        let club = await this.prisma.club.findFirst({
+          where: { name: { equals: requestedClub, mode: 'insensitive' } },
+        });
+        if (!club) {
+          club = await this.prisma.club.create({
+            data: {
+              name: requestedClub,
+              city: data.city || undefined,
+              state: data.state || undefined,
+            },
+          });
+        }
+        data.clubId = club.id;
+      }
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+      include: { club: { select: { id: true, name: true } } },
+    });
+
+    return this.sanitizeMember(updated);
+  }
+
+  /**
+   * App Store / Google Play compliant self-service account deletion.
+   * Marks account suspended, clears push tokens, and anonymizes login credentials while preserving tournament integrity.
+   */
+  async deleteMyAccount(userId: string) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.deviceToken.deleteMany({ where: { userId } }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          status: MemberStatus.SUSPENDED,
+          email: `deleted_${Date.now()}_${userId.slice(0, 8)}@deleted.openclubos.local`,
+          phone: null,
+          profilePhoto: null,
+          address: null,
+          passwordResetToken: null,
+          emailVerificationToken: null,
+        },
+      }),
+    ]);
+
+    return { deleted: true };
+  }
 }

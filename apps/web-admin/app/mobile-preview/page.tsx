@@ -205,6 +205,9 @@ const PlayerScorecardScreen = dynamic(() =>
 const PlayerProfileScreen = dynamic(() =>
   import("./_components/screens/PlayerProfileScreen").then((m) => m.PlayerProfileScreen),
 );
+const ProfileHubScreen = dynamic(() =>
+  import("./_components/screens/ProfileHubScreen").then((m) => m.ProfileHubScreen),
+);
 const AddFriendsScreen = dynamic(() =>
   import("./_components/screens/AddFriendsScreen").then((m) => m.AddFriendsScreen),
 );
@@ -243,7 +246,7 @@ export default function MobilePreviewPage() {
   const validScreens: ScreenId[] = useMemo(() => [
     "splash", "landing", "scoring", "play-golf", "attestation", "hub", "my-rounds", "leaderboard", "handicap-tracker", "pro-coaching",
     "login", "verify", "register", "forgot-password", "check-inbox",
-    "reset-password", "player-scorecard", "player-profile", "add-friends", "sync-contacts",
+    "reset-password", "player-scorecard", "player-profile", "profile-hub", "add-friends", "sync-contacts",
     "notifications", "tournaments", "tournament-filter", "tournament-details", "checkout-summary", "my-friends", "chat",
     "offline", "not-found", "error-state", "session-expired", "maintenance", "update-required"
   ], []);
@@ -9004,27 +9007,26 @@ export default function MobilePreviewPage() {
             </span>
           </button>
 
-          {/* 5. Menu */}
+          {/* 5. Profile (Replaced Menu drawer with full Profile & Account Hub) */}
           <button
             type="button"
             onClick={() => {
               setActiveBottomNavTab("deals");
-              showToast("Opening Navigation & Preferences Menu", "info", "MENU");
-              setShowMenuDrawer(true);
+              switchScreen("profile-hub");
             }}
             className="w-full h-full flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95 cursor-pointer group"
           >
             <div className={activeTab === "deals" ? "animate-nav-pop" : "transition-transform group-hover:scale-105"}>
-              <Menu
-                className={`w-5 h-5 transition-colors ${activeTab === "deals" ? "text-[#1f6b4f] stroke-[2.4]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
+              <User
+                className={`w-5 h-5 transition-colors ${activeTab === "deals" ? "text-[#0f3d2e] stroke-[2.5]" : "text-[#717171] stroke-[2] group-hover:text-[#0f3d2e]"
                   }`}
               />
             </div>
             <span
-              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#1f6b4f]" : "text-[#717171] group-hover:text-[#0f3d2e]"
+              className={`text-[10px] font-bold uppercase tracking-widest leading-none transition-colors ${activeTab === "deals" ? "text-[#0f3d2e]" : "text-[#717171] group-hover:text-[#0f3d2e]"
                 }`}
             >
-              Menu
+              Profile
             </span>
           </button>
         </div>
@@ -9316,6 +9318,37 @@ export default function MobilePreviewPage() {
       openPlayerProfile: (player?: any) => {
         setSelectedPlayerForProfile(player || authenticatedPlayer || null);
         switchScreen("player-profile");
+      },
+      syncPlayerProfile: (updated: any) => {
+        if (!updated || typeof updated !== "object") return;
+        setAuthenticatedPlayer((prev) => {
+          const nextFirst = updated.firstName ?? prev?.firstName ?? "";
+          const nextLast = updated.lastName ?? prev?.lastName ?? "";
+          const nextFull = `${nextFirst} ${nextLast}`.trim() || prev?.name || "";
+          const nextClub =
+            updated.club?.name ??
+            (updated.clubId === null ? "Independent Golfer" : prev?.club ?? "Independent Golfer");
+          const nextPhoto =
+            updated.profilePhoto !== undefined ? (updated.profilePhoto || "") : (prev?.avatar || "");
+          return {
+            ...(prev || ({} as any)),
+            id: updated.id || prev?.id,
+            firstName: nextFirst,
+            lastName: nextLast,
+            name: nextFull,
+            email: updated.email || prev?.email || "",
+            phone: updated.phone !== undefined ? updated.phone : prev?.phone,
+            dob: updated.dob !== undefined ? updated.dob : prev?.dob,
+            gender: updated.gender !== undefined ? updated.gender : prev?.gender,
+            city: updated.city !== undefined ? updated.city : prev?.city,
+            state: updated.state !== undefined ? updated.state : prev?.state,
+            club: nextClub,
+            clubId: updated.clubId !== undefined ? updated.clubId : prev?.clubId,
+            avatar: nextPhoto,
+            profilePhoto: nextPhoto,
+            handicap: updated.handicap !== undefined ? updated.handicap : prev?.handicap,
+          };
+        });
       },
       scorecardViewSection,
       setScorecardViewSection,
@@ -9752,6 +9785,7 @@ export default function MobilePreviewPage() {
         {targetScreen === "reset-password" && <ResetPasswordScreen ctx={screenCtx} />}
         {targetScreen === "player-scorecard" && <PlayerScorecardScreen ctx={screenCtx} />}
         {targetScreen === "player-profile" && <PlayerProfileScreen ctx={screenCtx} />}
+        {targetScreen === "profile-hub" && <ProfileHubScreen ctx={screenCtx} />}
         {targetScreen === "add-friends" && <AddFriendsScreen ctx={screenCtx} />}
         {targetScreen === "sync-contacts" && <SyncContactsScreen ctx={screenCtx} />}
         {targetScreen === "my-friends" && <MyFriendsScreen ctx={screenCtx} />}

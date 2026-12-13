@@ -121,6 +121,18 @@ export class MembersController {
     });
   }
 
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  async updateMyProfile(@Request() req: any, @Body() body: any) {
+    return this.membersService.updateMyProfile(req.user.id, body);
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  async deleteMyAccount(@Request() req: any) {
+    return this.membersService.deleteMyAccount(req.user.id);
+  }
+
   @Get('profile/:id')
   @UseGuards(JwtAuthGuard)
   async getPublicGolfProfile(@Param('id') id: string) {

@@ -5,6 +5,13 @@ export const DART_CODE_MAP: Record<
   ScreenId,
   { path: string; summary: string; snippet: string }
 > = {
+    "profile-hub": {
+      path: "apps/web-admin/app/mobile-preview/_components/screens/ProfileHubScreen.tsx",
+      summary:
+        "Editorial Profile & Account Hub screen replacing the bottom-nav Menu tab, with Clubhouse identity card, Edit Profile, Home Golf Club selector, Playing Preferences, Notifications toggle, Privacy, Support & Legal, Delete Account, and Sign Out.",
+      snippet: `// Single-Source Capacitor Mobile Screen: ProfileHubScreen.tsx
+// Accessible from the 5th bottom navigation tab (Profile).`,
+    },
     "player-profile": {
       path: "apps/web-admin/app/mobile-preview/_components/screens/PlayerProfileScreen.tsx",
       summary:
