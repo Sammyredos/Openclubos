@@ -215,6 +215,26 @@ class PlayGolfService extends ChangeNotifier {
     return data;
   }
 
+  Future<Map<String, dynamic>> updateMiniTournament(
+    String id, {
+    String? name,
+    int? maxPlayers,
+    String? format,
+    String? holesMode,
+    String? scheduledAtIso,
+  }) async {
+    final res = await _api.dio.patch('/play-golf/mini-tournaments/$id', data: {
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (maxPlayers != null) 'maxPlayers': maxPlayers,
+      if (format != null) 'format': format,
+      if (holesMode != null) 'holesMode': holesMode,
+      if (scheduledAtIso != null) 'scheduledAt': scheduledAtIso,
+    });
+    final data = Map<String, dynamic>.from(res.data as Map);
+    await fetchMySessions(force: true);
+    return data;
+  }
+
   Future<Map<String, dynamic>> lookupMiniByCode(String code) async {
     final clean = code.trim().toUpperCase();
     final res = await _api.dio.get('/play-golf/mini-tournaments/lookup/$clean');

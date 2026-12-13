@@ -98,7 +98,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     _fetchMembers();
     _fetchNotifications();
     _checkActiveRoundForfeitStatus();
+    PlayGolfService.instance.addListener(_onPlayGolfUpdated);
     _loadLiveHomeModules();
+  }
+
+  void _onPlayGolfUpdated() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadLiveHomeModules() async {
@@ -107,6 +112,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
         _spotlightAdsService.getActiveAds(),
         CoachingService.instance.listMyBookings(),
         PlayGolfService.instance.listFriendsPlayingNow(),
+        PlayGolfService.instance.fetchMySessions().catchError((_) => PlayGolfSessionsSnapshot(rounds: const [], minis: const [], fetchedAt: DateTime.now())),
       ]);
       if (!mounted) return;
       final ads = results[0] as List<SpotlightAdItem>;
@@ -147,6 +153,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
     _searchControllerAddFriends.dispose();
     _featuredTournamentsScrollController.dispose();
     _forfeitTimer?.cancel();
+    PlayGolfService.instance.removeListener(_onPlayGolfUpdated);
     super.dispose();
   }
 
@@ -3979,137 +3986,184 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     ),
                   ),
 
-                  // --- 2.45 MY ROUNDS (REGAL DEEP NAVY CARD MATCHING MOBILE PREVIEW) ---
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  // --- 2.45 MY ROUNDS (SMART REGAL DEEP NAVY CARD MATCHING MOBILE PREVIEW) ---
+                  Builder(
+                    builder: (context) {
+                      final snap = PlayGolfService.instance.sessions;
+                      final rounds = snap?.rounds ?? const <Map<String, dynamic>>[];
+                      final minis = snap?.minis ?? const <Map<String, dynamic>>[];
+                      Map<String, dynamic>? ongoing;
+                      bool ongoingIsMini = false;
+                      for (final m in minis) {
+                        if ((m['status'] ?? '').toString().toUpperCase() == 'IN_PROGRESS') {
+                          ongoing = m;
+                          ongoingIsMini = true;
+                          break;
+                        }
+                      }
+                      if (ongoing == null) {
+                        for (final r in rounds) {
+                          if ((r['status'] ?? '').toString().toUpperCase() == 'IN_PROGRESS') {
+                            ongoing = r;
+                            break;
+                          }
+                        }
+                      }
+                      final upcomingMinis = minis
+                          .where((m) => (m['status'] ?? '').toString().toUpperCase() == 'LOBBY')
+                          .toList();
+                      final activeCount = (ongoing != null ? 1 : 0) + upcomingMinis.length;
+                      final cardTitle = ongoing != null ? 'Ongoing Round' : 'Upcoming Rounds';
+                      final nextVenue = ongoing != null
+                          ? 'Venue: ${(ongoing['courseName'] ?? ongoing['name'] ?? 'Active Course')}'
+                          : (upcomingMinis.isNotEmpty
+                              ? 'Next: ${(upcomingMinis.first['name'] ?? upcomingMinis.first['courseName'] ?? 'Mini Tour')}'
+                              : 'Tap + to start a round or mini tour');
+
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'My Rounds (${(PlayGolfService.instance.sessions?.rounds.length ?? 0) + (PlayGolfService.instance.sessions?.minis.length ?? 0)})',
-                              style: GoogleFonts.fraunces(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F3D2E),
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => MyRoundsScreen(
-                                      currentUserId: _user?['id']?.toString(),
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                'View Schedule',
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0F2046),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => MyRoundsScreen(
-                                  currentUserId: _user?['id']?.toString(),
-                                ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F2046),
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            child: Row(
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.14),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    '${(PlayGolfService.instance.sessions?.rounds.length ?? 0) + (PlayGolfService.instance.sessions?.minis.length ?? 0)}',
-                                    style: GoogleFonts.fraunces(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Upcoming Rounds',
-                                        style: GoogleFonts.fraunces(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Tap to view schedule & tour lobbies',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12,
-                                          color: Colors.white.withOpacity(0.75),
-                                        ),
-                                      ),
-                                    ],
+                                Text(
+                                  'My Rounds ($activeCount)',
+                                  style: GoogleFonts.fraunces(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF0F3D2E),
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
                                 GestureDetector(
                                   onTap: () {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
-                                        builder: (_) => PlayGolfScreen(
+                                        builder: (_) => MyRoundsScreen(
                                           currentUserId: _user?['id']?.toString(),
                                         ),
                                       ),
                                     );
                                   },
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFE7C45B),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_rounded,
-                                      size: 22,
-                                      color: Color(0xFF0F2046),
+                                  child: Text(
+                                    'View Schedule',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F2046),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            GestureDetector(
+                              onTap: () {
+                                if (ongoing != null) {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => PlayGolfScreen(
+                                        initialMiniId: ongoingIsMini ? ongoing!['id']?.toString() : null,
+                                        initialRoundId: !ongoingIsMini ? ongoing!['id']?.toString() : null,
+                                        currentUserId: _user?['id']?.toString(),
+                                      ),
+                                    ),
+                                  );
+                                } else {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => MyRoundsScreen(
+                                        currentUserId: _user?['id']?.toString(),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F2046),
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.14),
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        '$activeCount',
+                                        style: GoogleFonts.fraunces(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            cardTitle,
+                                            style: GoogleFonts.fraunces(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            nextVenue,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 12,
+                                              color: Colors.white.withOpacity(0.78),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => PlayGolfScreen(
+                                              currentUserId: _user?['id']?.toString(),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFE7C45B),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.add_rounded,
+                                          size: 22,
+                                          color: Color(0xFF0F2046),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
 
                   // --- 2.5 PLAYING NOW SECTION (ENHANCED VERTICAL SPACING & EMPTY STATE) ---

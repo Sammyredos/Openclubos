@@ -183,6 +183,14 @@ Whenever creating or modifying any web-admin or mobile-preview screen, ALWAYS en
   - Use `next/dynamic` to code-split secondary/on-demand screens, modals, and heavy utilities (`jspdf`, `jsqr`, `qrcode`) so they are only downloaded when opened rather than bloating the initial JS bundle.
   - Only import icons and modules that are actively referenced in the file; never paste large unused icon import blocks.
 
+## 11. Strict Mobile Preview ↔ Flutter Parity Rule (Mandatory — Zero Drift)
+Whenever adding, editing, or refining ANY screen, flow, copy, color token, modal/bottom sheet, or API integration in `apps/web-admin/app/mobile-preview/`, ALWAYS enforce strict 1-to-1 parity with the native Flutter app (`apps/mobile-app/lib/`):
+- **Mirror Every Change in the Same Task**: Never ship a UI or feature change only in `mobile-preview` and leave `apps/mobile-app` behind. Implement the matching Flutter screen, service method, and editorial UI (`EditorialColors`, `EditorialText`, `EditorialIconTile`, `showEditorialConfirmSheet`) in the same turn/commit.
+- **Verify Every Backend Route 1-to-1**: Always check `apps/backend/src/modules/*/*.controller.ts` for exact HTTP verb (`GET`/`POST`/`PATCH`/`DELETE`), URL path, and request body keys before writing Flutter `Dio` calls.
+- **Zero Placeholder SnackBars or Dummy Lists**: Never leave stub SnackBars or hardcoded mock arrays in Flutter screens — wire real backend endpoints and empty states.
+- **Flutter 3.x SDK Compatibility**: Use `.withOpacity(...)` and standard Material 3 APIs compatible across Flutter 3.x releases, and store JWTs exclusively via `SecureTokenStorage` (`flutter_secure_storage` on native iOS/Android).
+- **Pre-Build Verification**: Verify all relative Dart imports exist, zero analyzer errors (`flutter analyze`), and keep native secrets (`google-services.json`, `GoogleService-Info.plist`, `key.properties`, `*.jks`, `*.keystore`) strictly ignored in `.gitignore`.
+
 
 
 

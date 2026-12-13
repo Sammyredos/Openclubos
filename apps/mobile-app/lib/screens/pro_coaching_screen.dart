@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/editorial_theme.dart';
 import '../services/coaching_service.dart';
 
-enum _CoachingStep { clubs, clubPros, bookSlot, myBookings }
+enum _CoachingStep { clubs, clubPros, bookSlot, checkout, myBookings, proStudio }
 
 class ProCoachingScreen extends StatefulWidget {
   const ProCoachingScreen({super.key});
@@ -32,6 +32,9 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
   bool _loadingSlots = false;
 
   List<Map<String, dynamic>> _myBookings = [];
+  Map<String, dynamic>? _pendingBooking;
+  String _paymentMethod = 'paystack';
+  Map<String, dynamic>? _proDashboard;
 
   @override
   void initState() {
@@ -139,15 +142,15 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
     setState(() => _submitting = true);
     try {
       final startIso = (_selectedSlot!['start'] ?? _selectedSlot!['startTime'] ?? '').toString();
-      await _service.createBooking(
+      final created = await _service.createBooking(
         serviceId: _selectedPackage!['id'].toString(),
         scheduledStartIso: startIso,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Coaching session booked!')),
-      );
-      await _openMyBookings();
+      setState(() {
+        _pendingBooking = created;
+        _step = _CoachingStep.checkout;
+      });
     } catch (e) {
       String msg = 'Could not complete booking';
       if (e is DioException && e.response?.data is Map && e.response?.data['message'] != null) {
@@ -176,6 +179,43 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
     });
   }
 
+  Future<void> _openProStudio() async {
+    setState(() {
+      _step = _CoachingStep.proStudio;
+      _loading = true;
+    });
+    final dash = await _service.getProDashboard();
+    if (!mounted) return;
+    setState(() {
+      _proDashboard = dash;
+      _loading = false;
+    });
+  }
+
+  Future<void> _completePayment() async {
+    if (_pendingBooking == null || _submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await _service.verifyBookingPayment(
+        _pendingBooking!['id'].toString(),
+        paymentReference: 'FLUTTER_${_paymentMethod.toUpperCase()}_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment confirmed! Session booked.')),
+      );
+      await _openMyBookings();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not verify payment'), backgroundColor: EditorialColors.danger),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -185,9 +225,13 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () {
-            if (_step == _CoachingStep.bookSlot) {
+            if (_step == _CoachingStep.checkout) {
+              setState(() => _step = _CoachingStep.bookSlot);
+            } else if (_step == _CoachingStep.bookSlot) {
               setState(() => _step = _CoachingStep.clubPros);
-            } else if (_step == _CoachingStep.clubPros || _step == _CoachingStep.myBookings) {
+            } else if (_step == _CoachingStep.clubPros ||
+                _step == _CoachingStep.myBookings ||
+                _step == _CoachingStep.proStudio) {
               setState(() => _step = _CoachingStep.clubs);
             } else {
               Navigator.of(context).pop();
@@ -196,11 +240,16 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
         ),
         title: Text(_titleForStep(), style: EditorialText.serif(size: 20)),
         actions: [
-          if (_step == _CoachingStep.clubs)
+          if (_step == _CoachingStep.clubs) ...[
+            TextButton(
+              onPressed: _openProStudio,
+              child: Text('Pro Studio', style: EditorialText.sans(size: 12, weight: FontWeight.w700, color: EditorialColors.forest)),
+            ),
             TextButton(
               onPressed: _openMyBookings,
-              child: Text('My Bookings', style: EditorialText.sans(size: 13, weight: FontWeight.w700, color: EditorialColors.moss)),
+              child: Text('Bookings', style: EditorialText.sans(size: 12, weight: FontWeight.w700, color: EditorialColors.moss)),
             ),
+          ],
         ],
       ),
       body: _loading
@@ -217,8 +266,12 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
         return (_selectedClub?['name'] ?? 'Club Pros').toString();
       case _CoachingStep.bookSlot:
         return 'Select Time Slot';
+      case _CoachingStep.checkout:
+        return 'Checkout';
       case _CoachingStep.myBookings:
         return 'My Pro Bookings';
+      case _CoachingStep.proStudio:
+        return 'Pro Studio';
     }
   }
 
@@ -230,8 +283,12 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
         return _buildClubPros();
       case _CoachingStep.bookSlot:
         return _buildSlotPicker();
+      case _CoachingStep.checkout:
+        return _buildCheckout();
       case _CoachingStep.myBookings:
         return _buildMyBookings();
+      case _CoachingStep.proStudio:
+        return _buildProStudio();
     }
   }
 
@@ -493,6 +550,186 @@ class _ProCoachingScreenState extends State<ProCoachingScreen> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildCheckout() {
+    final pkg = _selectedPackage ?? const {};
+    final pro = _selectedPro ?? const {};
+    final price = pkg['price'] ?? _pendingBooking?['grossAmount'] ?? 0;
+    final currency = (pkg['currency'] ?? _pendingBooking?['currency'] ?? 'NGN').toString();
+    final methods = const [
+      ('paystack', 'Paystack', 'Cards, Bank Transfer & USSD'),
+      ('flutterwave', 'Flutterwave', 'Instant African Card & Bank'),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: EditorialColors.forest,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('BOOKING SUMMARY', style: EditorialText.sans(size: 10, weight: FontWeight.w800, color: EditorialColors.lime, letterSpacing: 1.2)),
+              const SizedBox(height: 8),
+              Text((pkg['title'] ?? 'Coaching Session').toString(), style: EditorialText.serif(size: 20, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text(
+                '${pro['firstName'] ?? ''} ${pro['lastName'] ?? ''} · ${pkg['durationMinutes'] ?? 60} mins',
+                style: EditorialText.sans(size: 13, color: Colors.white.withOpacity(0.78)),
+              ),
+              const SizedBox(height: 12),
+              Text('$currency $price', style: EditorialText.serif(size: 26, color: EditorialColors.lime)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('PAYMENT METHOD', style: EditorialText.sans(size: 11, weight: FontWeight.w800, color: EditorialColors.moss, letterSpacing: 1.1)),
+        const SizedBox(height: 8),
+        ...methods.map((m) {
+          final active = _paymentMethod == m.$1;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              onTap: () => setState(() => _paymentMethod = m.$1),
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: active ? EditorialColors.lime.withOpacity(0.25) : EditorialColors.paper,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: active ? EditorialColors.forest : EditorialColors.border(0.10)),
+                ),
+                child: Row(
+                  children: [
+                    const EditorialIconTile(icon: Icons.credit_card_rounded, size: 40, iconSize: 18, radius: 12),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(m.$2, style: EditorialText.sans(size: 14, weight: FontWeight.w700)),
+                          Text(m.$3, style: EditorialText.sans(size: 12, color: EditorialColors.forest.withOpacity(0.65))),
+                        ],
+                      ),
+                    ),
+                    if (active) const Icon(Icons.check_circle_rounded, color: EditorialColors.forest),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _submitting ? null : _completePayment,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: EditorialColors.forest,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+            child: Text(
+              _submitting ? 'Verifying Payment...' : 'Pay $currency $price →',
+              style: EditorialText.sans(size: 15, weight: FontWeight.w700, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProStudio() {
+    if (_proDashboard == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const EditorialIconTile(icon: Icons.verified_user_rounded, size: 76, iconSize: 34, radius: 24),
+              const SizedBox(height: 16),
+              Text('Verified Pro Studio', style: EditorialText.serif(size: 20)),
+              const SizedBox(height: 8),
+              Text(
+                'This workspace is available to verified PGA Teaching Professionals to manage packages, bookings, and payouts.',
+                textAlign: TextAlign.center,
+                style: EditorialText.sans(size: 13, color: EditorialColors.forest.withOpacity(0.65), height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final wallet = _proDashboard!['wallet'] is Map ? _proDashboard!['wallet'] as Map : const {};
+    final services = (_proDashboard!['services'] is List ? _proDashboard!['services'] as List : const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final bookings = (_proDashboard!['bookings'] is List ? _proDashboard!['bookings'] as List : const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: EditorialColors.forest,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('PRO WALLET BALANCE', style: EditorialText.sans(size: 10, weight: FontWeight.w800, color: EditorialColors.lime, letterSpacing: 1.2)),
+              const SizedBox(height: 6),
+              Text('NGN ${wallet['availableBalance'] ?? wallet['netEarned'] ?? 0}', style: EditorialText.serif(size: 28, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text(
+                '${services.length} Active Packages · ${bookings.length} Sessions',
+                style: EditorialText.sans(size: 12, color: Colors.white.withOpacity(0.75)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('YOUR COACHING PACKAGES (${services.length})', style: EditorialText.sans(size: 11, weight: FontWeight.w800, color: EditorialColors.moss, letterSpacing: 1.1)),
+        const SizedBox(height: 8),
+        ...services.map((s) => Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: EditorialColors.paper,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: EditorialColors.border(0.10)),
+              ),
+              child: Row(
+                children: [
+                  const EditorialIconTile(icon: Icons.school_rounded, size: 40, iconSize: 18, radius: 12),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text((s['title'] ?? '').toString(), style: EditorialText.sans(size: 14, weight: FontWeight.w700)),
+                        Text('${s['durationMinutes'] ?? 60} mins · ${s['currency'] ?? 'NGN'} ${s['price'] ?? 0}', style: EditorialText.sans(size: 12, color: EditorialColors.moss)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )),
       ],
     );
   }

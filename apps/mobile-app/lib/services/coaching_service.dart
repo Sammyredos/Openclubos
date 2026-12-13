@@ -92,4 +92,56 @@ class CoachingService {
     });
     return Map<String, dynamic>.from(res.data as Map);
   }
+
+  Future<Map<String, dynamic>> verifyBookingPayment(
+    String bookingId, {
+    String? paymentReference,
+  }) async {
+    final res = await _api.dio.post('/coaching/bookings/$bookingId/verify-payment', data: {
+      if (paymentReference != null && paymentReference.isNotEmpty)
+        'paymentReference': paymentReference,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>?> getProDashboard() async {
+    try {
+      final res = await _api.dio.get('/coaching/pro/dashboard');
+      return Map<String, dynamic>.from(res.data as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>> createProService({
+    required String title,
+    required String category,
+    required int durationMinutes,
+    required num price,
+    String currency = 'NGN',
+  }) async {
+    final res = await _api.dio.post('/coaching/pro/services', data: {
+      'title': title.trim(),
+      'category': category,
+      'durationMinutes': durationMinutes,
+      'price': price,
+      'currency': currency,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> requestProPayout({
+    required num amount,
+    required String bankName,
+    required String accountNumber,
+    required String accountName,
+  }) async {
+    final res = await _api.dio.post('/coaching/pro/payouts', data: {
+      'amount': amount,
+      'bankName': bankName.trim(),
+      'accountNumber': accountNumber.trim(),
+      'accountName': accountName.trim(),
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
 }

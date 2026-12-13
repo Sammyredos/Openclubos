@@ -41,7 +41,7 @@ Thumbs.db
 *.db-journal
 **/generated/prisma/
 
-# Mobile
+# Mobile (Flutter / Android / iOS)
 .dart_tool/
 .packages
 .pub-cache/
@@ -49,6 +49,24 @@ Thumbs.db
 **/.flutter-plugins
 **/.flutter-plugins-dependencies
 **/.metadata
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/app/debug/
+**/android/app/release/
+**/android/app/profile/
+**/*.jks
+**/*.keystore
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Runner.xcworkspace/xcuserdata/
+**/google-services.json
+**/GoogleService-Info.plist
+
+# Sync Script Checkpoints
+database/scripts/.sync-*-checkpoint.json
 
 # Temporary Scripts
 /*.js

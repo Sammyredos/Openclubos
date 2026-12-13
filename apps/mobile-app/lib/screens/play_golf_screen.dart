@@ -1357,6 +1357,41 @@ class _PlayGolfScreenState extends State<PlayGolfScreen> {
                 '${mini['courseName'] ?? ''} · ${participants.length}/${mini['maxPlayers'] ?? 16} Players',
                 style: EditorialText.sans(size: 13, color: Colors.white.withOpacity(0.78)),
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final msg =
+                            'Join my Mini Tournament "${mini['name'] ?? 'OpenClubOS Tour'}" at ${mini['courseName'] ?? 'the course'}! Enter code $code in OpenClubOS → Play Golf → Join.';
+                        Clipboard.setData(ClipboardData(text: msg));
+                        _showSnack('Invite copied! Paste in WhatsApp or SMS to share.');
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: EditorialColors.lime,
+                        side: BorderSide(color: EditorialColors.lime.withOpacity(0.55)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(Icons.share_rounded, size: 16),
+                      label: Text('Share Invite', style: EditorialText.sans(size: 12, weight: FontWeight.w700, color: EditorialColors.lime)),
+                    ),
+                  ),
+                  if (isHost) ...[
+                    const SizedBox(width: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _showEditMiniSheet(mini),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withOpacity(0.35)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(Icons.edit_rounded, size: 16),
+                      label: Text('Edit', style: EditorialText.sans(size: 12, weight: FontWeight.w700, color: Colors.white)),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
@@ -1478,6 +1513,118 @@ class _PlayGolfScreenState extends State<PlayGolfScreen> {
         ],
       ],
     );
+  }
+
+  Future<void> _showEditMiniSheet(Map<String, dynamic> mini) async {
+    final nameCtrl = TextEditingController(text: (mini['name'] ?? '').toString());
+    int maxPlayers = (mini['maxPlayers'] is num) ? (mini['maxPlayers'] as num).toInt().clamp(2, 65) : 16;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: EditorialColors.paper,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                16,
+                24,
+                MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).padding.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: EditorialColors.border(0.20),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Edit Mini Tournament', style: EditorialText.serif(size: 20)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Tournament Name',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Max Players (2–65)', style: EditorialText.sans(size: 13, weight: FontWeight.w600)),
+                      Text('$maxPlayers players', style: EditorialText.sans(size: 13, weight: FontWeight.w700, color: EditorialColors.moss)),
+                    ],
+                  ),
+                  Slider(
+                    value: maxPlayers.toDouble(),
+                    min: 2,
+                    max: 65,
+                    divisions: 63,
+                    activeColor: EditorialColors.forest,
+                    onChanged: (v) => setModalState(() => maxPlayers = v.round()),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              setModalState(() => saving = true);
+                              try {
+                                final updated = await _service.updateMiniTournament(
+                                  mini['id'].toString(),
+                                  name: nameCtrl.text.trim(),
+                                  maxPlayers: maxPlayers,
+                                );
+                                if (mounted) {
+                                  setState(() => _activeMini = updated);
+                                  Navigator.of(ctx).pop();
+                                  _showSnack('Mini Tournament updated!');
+                                }
+                              } catch (e) {
+                                _showSnack(_extractDioError(e, 'Could not update tournament'), error: true);
+                              } finally {
+                                setModalState(() => saving = false);
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: EditorialColors.forest,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: Text(
+                        saving ? 'Saving...' : 'Save Changes',
+                        style: EditorialText.sans(size: 14, weight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
   }
 
   Widget _buildLiveScorecard() {
