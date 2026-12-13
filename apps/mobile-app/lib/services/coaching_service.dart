@@ -144,4 +144,54 @@ class CoachingService {
     });
     return Map<String, dynamic>.from(res.data as Map);
   }
+
+  Future<List<String>> fetchProUnavailableDates(String proId, {int days = 30}) async {
+    try {
+      final res = await _api.dio.get(
+        '/coaching/pros/$proId/unavailable-dates',
+        queryParameters: {'days': days},
+      );
+      final raw = res.data is List ? res.data : (res.data?['dates'] ?? []);
+      return (raw as List).map((e) => e.toString()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>> updateProService(
+    String serviceId,
+    Map<String, dynamic> updates,
+  ) async {
+    final res = await _api.dio.patch('/coaching/pro/services/$serviceId', data: updates);
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateProAvailability(
+    List<Map<String, dynamic>> slots,
+  ) async {
+    final res = await _api.dio.put('/coaching/pro/availability', data: {'slots': slots});
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> completeProBooking(String bookingId) async {
+    final res = await _api.dio.patch('/coaching/pro/bookings/$bookingId/complete');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> createProBlockedSlot({
+    required String startIso,
+    required String endIso,
+    String? reason,
+  }) async {
+    final res = await _api.dio.post('/coaching/pro/blocked-slots', data: {
+      'startTime': startIso,
+      'endTime': endIso,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<void> deleteProBlockedSlot(String slotId) async {
+    await _api.dio.delete('/coaching/pro/blocked-slots/$slotId');
+  }
 }

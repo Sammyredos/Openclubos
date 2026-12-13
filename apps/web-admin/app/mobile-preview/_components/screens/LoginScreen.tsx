@@ -220,7 +220,7 @@ export function LoginScreen({ ctx }: { ctx: any }) {
                 type="button"
                 disabled={isLoggingIn}
                 onClick={() => {
-                  if (!isLoggingIn) showToast("Google Sign-In is configured for Player accounts");
+                  if (!isLoggingIn) showToast("Please sign in with your email and password below");
                 }}
                 className={`w-full h-12 px-4 rounded-2xl border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 transition-all flex items-center justify-center gap-3 shadow-2xs group ${isLoggingIn ? "opacity-50 cursor-not-allowed pointer-events-none" : "cursor-pointer"
                   }`}

@@ -297,3 +297,65 @@ Future<bool?> showEditorialConfirmSheet({
     },
   );
 }
+
+/// Floating editorial toast matching `mobile-preview`'s dark pill toaster
+/// with a lime/rose/amber icon badge.
+void showEditorialToast(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+  bool isWarning = false,
+  Duration duration = const Duration(seconds: 3),
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final badgeBg = isError
+      ? EditorialColors.danger
+      : (isWarning ? const Color(0xFFD97706) : EditorialColors.lime);
+  final iconColor = isError ? Colors.white : EditorialColors.forest;
+  final iconData = isError
+      ? Icons.error_outline_rounded
+      : (isWarning ? Icons.warning_amber_rounded : Icons.check_rounded);
+
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: EditorialColors.forest,
+      elevation: 8,
+      duration: duration,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: Colors.white.withOpacity(0.10)),
+      ),
+      content: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: Icon(iconData, size: 17, color: iconColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: EditorialText.sans(
+                size: 13.5,
+                weight: FontWeight.w600,
+                color: Colors.white,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

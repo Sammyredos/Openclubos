@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/theme/editorial_theme.dart';
 import '../../providers/scoring_provider.dart';
 import '../../data/score_model.dart';
 
@@ -26,11 +29,11 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
   String? _fairwayHit = 'CENTER'; // 'LEFT', 'CENTER', 'RIGHT', 'MISSED'
   bool _gir = true;
 
-  final List<Map<String, dynamic>> _mockHoles = List.generate(18, (index) {
+  final List<Map<String, dynamic>> _holes = List.generate(18, (index) {
     final pars = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
     final yards = [395, 412, 178, 535, 420, 388, 192, 545, 405, 418, 390, 165, 510, 432, 380, 205, 440, 520];
     return {
-      'id': 'hole_$index',
+      'id': 'hole_${index + 1}',
       'number': index + 1,
       'par': pars[index],
       'yards': yards[index],
@@ -38,20 +41,60 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     };
   });
 
+  String _currentUserId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRealCourseHoles();
+  }
+
+  Future<void> _loadRealCourseHoles() async {
+    try {
+      final box = await Hive.openBox('auth');
+      final uid = (box.get('userId') ?? box.get('user')?['id'] ?? '').toString();
+      if (uid.isNotEmpty) _currentUserId = uid;
+
+      final res = await ApiClient().dio.get('/tournaments/${widget.tournamentId}');
+      final data = res.data is Map ? res.data as Map : null;
+      final rawHoles = data?['course']?['holes'] ?? data?['holes'];
+      if (rawHoles is List && rawHoles.isNotEmpty && mounted) {
+        final parsed = rawHoles.whereType<Map>().map<Map<String, dynamic>>((h) => {
+          'id': (h['id'] ?? 'hole_${h['number'] ?? 1}').toString(),
+          'number': (h['number'] ?? h['holeNumber'] ?? 1) as int,
+          'par': (h['par'] ?? 4) as int,
+          'yards': (h['yards'] ?? h['yardage'] ?? 380) as int,
+          'hcp': (h['strokeIndex'] ?? h['handicap'] ?? h['hcp'] ?? 1) as int,
+        }).toList()
+          ..sort((a, b) => (a['number'] as int).compareTo(b['number'] as int));
+
+        if (parsed.isNotEmpty) {
+          setState(() {
+            _holes
+              ..clear()
+              ..addAll(parsed);
+            if (_currentHoleIndex >= _holes.length) _currentHoleIndex = 0;
+            _strokes = _holes[_currentHoleIndex]['par'] as int;
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
   void _incrementStrokes() => setState(() => _strokes++);
   void _decrementStrokes() => setState(() {
     if (_strokes > 1) _strokes--;
   });
 
   Future<void> _saveScore() async {
-    final currentHole = _mockHoles[_currentHoleIndex];
+    final currentHole = _holes[_currentHoleIndex];
     
     final score = Score(
       id: '',
       strokes: _strokes,
       putts: _putts,
-      holeId: currentHole['id'],
-      userId: 'current_user_id', 
+      holeId: currentHole['id'].toString(),
+      userId: _currentUserId,
       groupId: widget.groupId,
       status: 'ENTERED',
     );
@@ -59,21 +102,14 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     await ref.read(scoringNotifierProvider.notifier).submitScore(score);
     
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF065F46),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          content: Text(
-            'Hole ${currentHole['number']} score saved successfully',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
+      showEditorialToast(
+        context,
+        'Hole ${currentHole['number']} score saved',
       );
-      if (_currentHoleIndex < 17) {
+      if (_currentHoleIndex < _holes.length - 1) {
         setState(() {
           _currentHoleIndex++;
-          _strokes = _mockHoles[_currentHoleIndex]['par'];
+          _strokes = _holes[_currentHoleIndex]['par'] as int;
           _putts = 2;
           _gir = true;
           _fairwayHit = 'CENTER';
@@ -84,7 +120,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentHole = _mockHoles[_currentHoleIndex];
+    final currentHole = _holes[_currentHoleIndex];
     final par = currentHole['par'] as int;
     final yards = currentHole['yards'] as int;
     final hcp = currentHole['hcp'] as int;
@@ -199,23 +235,23 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
           return GestureDetector(
             onTap: () => setState(() {
               _currentHoleIndex = index;
-              _strokes = _mockHoles[index]['par'];
+              _strokes = _holes[index]['par'] as int;
             }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: 44,
               margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981).withOpacity(0.2) : Colors.white.withOpacity(0.04),
+                color: isSelected ? const Color(0xFF1F6B4F).withOpacity(0.2) : Colors.white.withOpacity(0.04),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFF10B981) : Colors.white.withOpacity(0.08),
+                  color: isSelected ? const Color(0xFF1F6B4F) : Colors.white.withOpacity(0.08),
                   width: isSelected ? 1.5 : 1,
                 ),
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF10B981).withOpacity(0.3),
+                          color: const Color(0xFF1F6B4F).withOpacity(0.3),
                           blurRadius: 10,
                           spreadRadius: 1,
                         )
@@ -265,14 +301,14 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
                 height: 52,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF059669), Color(0xFF047857)],
+                    colors: [Color(0xFF0F3D2E), Color(0xFF047857)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF10B981).withOpacity(0.35),
+                      color: const Color(0xFF1F6B4F).withOpacity(0.35),
                       blurRadius: 12,
                     ),
                   ],
@@ -315,7 +351,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
           ),
           Row(
             children: [
-              _buildMetricChip('PAR', '$par', const Color(0xFF10B981)),
+              _buildMetricChip('PAR', '$par', const Color(0xFF1F6B4F)),
               const SizedBox(width: 12),
               _buildMetricChip('YARDS', '$yards', const Color(0xFF94A3B8)),
             ],
@@ -364,8 +400,8 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     } else if (diff == -1) {
       badgeText = 'BIRDIE (-1)';
       badgeColor = const Color(0xFF34D399);
-      badgeBg = const Color(0xFF10B981).withOpacity(0.18);
-      customBorder = Border.all(color: const Color(0xFF10B981), width: 1.5);
+      badgeBg = const Color(0xFF1F6B4F).withOpacity(0.18);
+      customBorder = Border.all(color: const Color(0xFF1F6B4F), width: 1.5);
     } else if (diff == 0) {
       badgeText = 'PAR (E)';
       badgeColor = Colors.white;
@@ -448,12 +484,12 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
                   width: 62,
                   height: 62,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.15),
+                    color: const Color(0xFF1F6B4F).withOpacity(0.15),
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+                    border: Border.all(color: const Color(0xFF1F6B4F).withOpacity(0.4)),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF10B981).withOpacity(0.25),
+                        color: const Color(0xFF1F6B4F).withOpacity(0.25),
                         blurRadius: 14,
                       ),
                     ],
@@ -551,7 +587,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF10B981) : Colors.white.withOpacity(0.05),
+                        color: isSelected ? const Color(0xFF1F6B4F) : Colors.white.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: isSelected ? const Color(0xFF34D399) : Colors.white.withOpacity(0.1),
@@ -584,8 +620,8 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
               ),
               Switch.adaptive(
                 value: _gir,
-                activeColor: const Color(0xFF10B981),
-                activeTrackColor: const Color(0xFF059669).withOpacity(0.4),
+                activeColor: const Color(0xFF1F6B4F),
+                activeTrackColor: const Color(0xFF0F3D2E).withOpacity(0.4),
                 onChanged: (val) => setState(() => _gir = val),
               ),
             ],
@@ -601,10 +637,10 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF10B981).withOpacity(0.2) : Colors.white.withOpacity(0.04),
+          color: active ? const Color(0xFF1F6B4F).withOpacity(0.2) : Colors.white.withOpacity(0.04),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: active ? const Color(0xFF10B981) : Colors.white.withOpacity(0.1),
+            color: active ? const Color(0xFF1F6B4F) : Colors.white.withOpacity(0.1),
           ),
         ),
         child: Text(
@@ -629,12 +665,12 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
       child: ElevatedButton(
         onPressed: _saveScore,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF059669),
+          backgroundColor: const Color(0xFF0F3D2E),
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 54),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           elevation: 6,
-          shadowColor: const Color(0xFF10B981).withOpacity(0.5),
+          shadowColor: const Color(0xFF1F6B4F).withOpacity(0.5),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

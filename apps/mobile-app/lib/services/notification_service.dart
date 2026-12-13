@@ -5,7 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import '../core/api/api_client.dart';
+import '../core/storage/secure_token_storage.dart';
 
 final notificationServiceProvider = Provider((ref) => NotificationService());
 
@@ -25,13 +26,7 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  final Dio _dio = Dio(BaseOptions(
-    baseUrl: const String.fromEnvironment(
-      'API_BASE_URL',
-      defaultValue: 'http://localhost:4000/api',
-    ),
-    headers: {'Content-Type': 'application/json'},
-  ));
+  final Dio _dio = ApiClient().dio;
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',
@@ -158,10 +153,9 @@ class NotificationService {
   /// Registers device token with backend API.
   Future<void> _registerTokenToBackend(String token) async {
     try {
-      final box = await Hive.openBox('auth');
-      final jwtToken = box.get('token');
+      final jwtToken = await SecureTokenStorage.readToken();
 
-      if (jwtToken == null) {
+      if (jwtToken == null || jwtToken.isEmpty) {
         debugPrint('User not logged in yet. Device token will sync upon login.');
         return;
       }
@@ -190,10 +184,9 @@ class NotificationService {
   Future<void> unregisterToken() async {
     try {
       final token = await _fcm.getToken();
-      final box = await Hive.openBox('auth');
-      final jwtToken = box.get('token');
+      final jwtToken = await SecureTokenStorage.readToken();
 
-      if (token != null && jwtToken != null) {
+      if (token != null && jwtToken != null && jwtToken.isNotEmpty) {
         await _dio.delete(
           '/notifications/device-token',
           data: {'token': token},

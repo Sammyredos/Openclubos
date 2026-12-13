@@ -2700,7 +2700,7 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
                     >
                       {pro.startingPrice !== null
                         ? `From ${formatMoney(pro.startingPrice, pro.currency)}`
-                        : "Coming soon"}
+                        : "Contact for rates"}
                     </span>
                     <button
                       type="button"

@@ -32,65 +32,9 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
   String _selectedPeriod = '3M';
   bool _showAllRounds = false;
   bool _isLoading = true;
-  bool _isPopulatedDemo = false;
   Map<String, dynamic>? _profileData;
 
-  static const List<Map<String, dynamic>> _dummyWhsRounds = [
-    {
-      'day': '18',
-      'month': 'JUL',
-      'courseName': 'Pebble Beach Golf Links',
-      'gross': 71,
-      'diff': '10.8',
-      'esrAdjustment': 0.0,
-      'status': 'COUNTED',
-    },
-    {
-      'day': '11',
-      'month': 'JUL',
-      'courseName': 'Spyglass Hill Golf Course',
-      'gross': 78,
-      'diff': '11.4',
-      'esrAdjustment': 0.0,
-      'status': 'COUNTED',
-    },
-    {
-      'day': '03',
-      'month': 'JUL',
-      'courseName': 'Spanish Bay Golf Links',
-      'gross': 84,
-      'diff': '14.2',
-      'esrAdjustment': 0.0,
-      'status': 'EXCLUDED',
-    },
-    {
-      'day': '24',
-      'month': 'JUN',
-      'courseName': 'Olympic Club (Lake Course)',
-      'gross': 76,
-      'diff': '11.1',
-      'esrAdjustment': 0.0,
-      'status': 'COUNTED',
-    },
-    {
-      'day': '15',
-      'month': 'JUN',
-      'courseName': 'Pasatiempo Golf Club',
-      'gross': 79,
-      'diff': '12.0',
-      'esrAdjustment': 0.0,
-      'status': 'COUNTED',
-    },
-    {
-      'day': '02',
-      'month': 'JUN',
-      'courseName': 'TPC Harding Park',
-      'gross': 82,
-      'diff': '13.6',
-      'esrAdjustment': 0.0,
-      'status': 'EXCLUDED',
-    },
-  ];
+  // Real attested WHS rounds strictly from PostgreSQL (zero hardcoded dummy rounds).
 
   @override
   void initState() {
@@ -104,7 +48,6 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
       curve: Curves.easeOutCubic,
     );
     _chartAnimationController.forward();
-    _isPopulatedDemo = widget.initialPopulatedDemo;
     _fetchHandicapProfile();
   }
 
@@ -163,7 +106,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
     }
   }
 
-  bool get _isEmptyState => !_hasMinimumTwentyRounds && !_isPopulatedDemo;
+  bool get _isEmptyState => !_hasMinimumTwentyRounds;
 
   String get _formattedIndex {
     final dbIdx = _profileData?['handicapIndex'];
@@ -207,9 +150,6 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
         };
       }).toList();
     }
-    if (_isPopulatedDemo) {
-      return _dummyWhsRounds;
-    }
     return const [];
   }
 
@@ -221,7 +161,6 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
     final actual = profileRounds > _activeRounds.length
         ? profileRounds
         : _activeRounds.length;
-    if (_isPopulatedDemo && actual < 20) return 20;
     return actual;
   }
 
@@ -250,9 +189,6 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
       final parsed = double.tryParse(avg.toString());
       if (parsed != null) return parsed.toStringAsFixed(1);
     }
-    if (_isPopulatedDemo && (_profileData?['recentRounds'] as List?)?.isEmpty != false) {
-      return '79.4';
-    }
     final rounds = _activeRounds;
     if (rounds.isNotEmpty) {
       final sum = rounds
@@ -260,7 +196,7 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
           .reduce((a, b) => a + b);
       return (sum / rounds.length).toStringAsFixed(1);
     }
-    return '79.4';
+    return '--';
   }
 
   String get _countedRoundsDisplay {
@@ -268,27 +204,22 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
     if (counted != null && int.tryParse(counted.toString()) != null && int.parse(counted.toString()) > 0) {
       return counted.toString();
     }
-    if (_isPopulatedDemo) return '8';
     if (_hasPlayedRounds) {
       return _activeRounds.where((r) => r['status'] == 'COUNTED').length.toString();
     }
-    return '8';
+    return '0';
   }
 
   String get _trendDirection {
-    if (_isPopulatedDemo && (_profileData?['trendDirection'] == null)) return 'DOWN';
     if (!_hasPlayedRounds) return 'ESTABLISHING';
-    return (_profileData?['trendDirection'] ?? 'DOWN').toString();
+    return (_profileData?['trendDirection'] ?? 'STABLE').toString();
   }
 
   String get _updatedAgoText {
-    if (_isPopulatedDemo && (_profileData?['updatedAgoText'] == null)) {
-      return 'Updated 2 days ago';
-    }
     if (!_hasPlayedRounds) {
       return 'Establishing ($_totalRoundsCount/20 rounds)';
     }
-    return (_profileData?['updatedAgoText'] ?? 'Updated 2 days ago').toString();
+    return (_profileData?['updatedAgoText'] ?? 'Up to date').toString();
   }
 
   List<Map<String, dynamic>> get _filteredTrendSeries {
@@ -303,36 +234,6 @@ class _HandicapTrackerScreenState extends State<HandicapTrackerScreen>
         return dt != null ? dt.isAfter(cutoff) : true;
       }).toList();
       return filtered.isNotEmpty ? filtered : all;
-    }
-    if (_isPopulatedDemo) {
-      if (_selectedPeriod == '6M') {
-        return const [
-          {'label': 'FEB 02', 'index': 13.8},
-          {'label': 'MAR 14', 'index': 13.4},
-          {'label': 'APR 22', 'index': 13.1},
-          {'label': 'MAY 19', 'index': 12.6},
-          {'label': 'JUN 18', 'index': 12.2},
-          {'label': 'TODAY', 'index': 11.8},
-        ];
-      }
-      if (_selectedPeriod == '1Y') {
-        return const [
-          {'label': 'AUG 10', 'index': 14.4},
-          {'label': 'OCT 25', 'index': 13.9},
-          {'label': 'JAN 12', 'index': 13.5},
-          {'label': 'APR 05', 'index': 12.9},
-          {'label': 'JUN 15', 'index': 12.3},
-          {'label': 'TODAY', 'index': 11.8},
-        ];
-      }
-      return const [
-        {'label': 'MAY 12', 'index': 13.2},
-        {'label': 'MAY 28', 'index': 12.9},
-        {'label': 'JUN 11', 'index': 12.6},
-        {'label': 'JUN 24', 'index': 12.3},
-        {'label': 'JUL 08', 'index': 12.1},
-        {'label': 'TODAY', 'index': 11.8},
-      ];
     }
     return const [];
   }

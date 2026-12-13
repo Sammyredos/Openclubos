@@ -363,4 +363,17 @@ export class NotificationsService {
 
     return { success: true };
   }
+
+  async removeDeviceToken(dto: { token?: string }, userId?: string) {
+    if (!userId || !dto?.token) {
+      return { success: false };
+    }
+    await this.prisma.deviceToken.deleteMany({
+      where: {
+        userId,
+        token: dto.token,
+      },
+    });
+    return { success: true };
+  }
 }

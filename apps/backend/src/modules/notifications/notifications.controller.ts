@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -42,5 +43,10 @@ export class NotificationsController {
   @Post('device-token')
   async saveDeviceToken(@Body() dto: any, @Request() req: any) {
     return this.notificationsService.saveDeviceToken(dto, req.user?.id);
+  }
+
+  @Delete('device-token')
+  async removeDeviceToken(@Body() dto: any, @Request() req: any) {
+    return this.notificationsService.removeDeviceToken(dto, req.user?.id);
   }
 }

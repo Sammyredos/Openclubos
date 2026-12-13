@@ -609,7 +609,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         OutlinedButton(
           onPressed: () {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Google Sign-up configured for tournament players.')),
+              const SnackBar(content: Text('Please continue with email registration below.')),
             );
           },
           style: OutlinedButton.styleFrom(
@@ -1327,7 +1327,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       }
     }
     return Image.network(
-      src,
+      ApiClient.resolveMediaUrl(src) ?? src,
       width: 130,
       height: 130,
       fit: BoxFit.cover,
@@ -3284,7 +3284,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                                               ? ClipRRect(
                                                   borderRadius: BorderRadius.circular(8),
                                                   child: Image.network(
-                                                    item['logo']!,
+                                                    ApiClient.resolveMediaUrl(item['logo']) ?? item['logo']!,
                                                     fit: BoxFit.cover,
                                                     errorBuilder: (_, __, ___) => Icon(
                                                       Icons.location_on_rounded,

@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../core/api/api_client.dart';
+import '../core/storage/secure_token_storage.dart';
+import '../core/theme/editorial_theme.dart';
 import '../features/scoring/presentation/screens/scoring_screen.dart';
 import 'player_scorecard_screen.dart';
 import 'add_friends_screen.dart';
@@ -283,9 +285,8 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       _socket?.dispose();
     } catch (_) {}
 
-    final box = await Hive.openBox('auth');
-    final token = box.get('accessToken') ?? box.get('token');
-    if (token == null) return;
+    final token = await SecureTokenStorage.readToken();
+    if (token == null || token.isEmpty) return;
 
     final rawBase = ApiClient.resolveBaseUrl();
     final socketUrl = rawBase.replaceAll(RegExp(r'/api/?$'), '');
@@ -3169,6 +3170,12 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
   }
 
   Future<void> _handleLogout() async {
+    try {
+      _socket?.disconnect();
+      _socket?.dispose();
+      _socket = null;
+    } catch (_) {}
+    await SecureTokenStorage.clearAll();
     final box = await Hive.openBox('auth');
     await box.clear();
     setState(() {
@@ -3177,7 +3184,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
       _friendsOnCourse.clear();
     });
     if (mounted) {
-      Navigator.of(context).pushReplacementNamed('/login');
+      Navigator.of(context).pushNamedAndRemoveUntil('/landing', (route) => false);
     }
   }
 
@@ -3503,9 +3510,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(28),
                                           child: hasDisplayPicture
-                                              ? (rawAvatar.toString().startsWith('http')
+                                              ? ((rawAvatar.toString().startsWith('http') || rawAvatar.toString().startsWith('/'))
                                                   ? Image.network(
-                                                      rawAvatar.toString(),
+                                                      ApiClient.resolveMediaUrl(rawAvatar.toString()) ?? rawAvatar.toString(),
                                                       fit: BoxFit.cover,
                                                       errorBuilder: (ctx, err, stack) => Center(
                                                         child: Text(
@@ -5690,7 +5697,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       ),
                                     )
                                   : Image.network(
-                                      clubLogo.toString(),
+                                      ApiClient.resolveMediaUrl(clubLogo.toString()) ?? clubLogo.toString(),
                                       fit: BoxFit.contain,
                                       errorBuilder: (_, __, ___) => const Icon(
                                         Icons.flag_rounded,
@@ -5929,9 +5936,9 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
           fit: StackFit.expand,
           children: [
             // Background Image
-            imageAsset.startsWith('http')
+            (imageAsset.startsWith('http') || imageAsset.startsWith('/'))
                 ? Image.network(
-                    imageAsset,
+                    ApiClient.resolveMediaUrl(imageAsset) ?? imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (ctx, err, stack) => Container(
                       color: const Color(0xFF0F3D2E),
@@ -6834,7 +6841,7 @@ class _TopographicPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint1 = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.08)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3;
 
@@ -6845,7 +6852,7 @@ class _TopographicPatternPainter extends CustomPainter {
     canvas.drawPath(path1, paint1);
 
     final paint2 = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.05)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.05)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -6858,15 +6865,15 @@ class _TopographicPatternPainter extends CustomPainter {
     // Concentric elevation rings around the right action button
     final center = Offset(size.width * 0.88, size.height * 0.5);
     final circlePaint = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.06)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.06)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     canvas.drawCircle(center, 34, circlePaint);
 
-    circlePaint.color = const Color(0xFF10B981).withOpacity(0.04);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.04);
     canvas.drawCircle(center, 56, circlePaint);
 
-    circlePaint.color = const Color(0xFF10B981).withOpacity(0.025);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.025);
     canvas.drawCircle(center, 78, circlePaint);
   }
 

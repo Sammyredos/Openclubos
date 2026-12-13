@@ -66,7 +66,7 @@ class MarkerConfirmationScreen extends ConsumerWidget {
               },
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFF10B981))),
+          loading: () => const Center(child: CircularProgressIndicator(color: Color(0xFF1F6B4F))),
           error: (err, stack) => Center(
             child: Text(
               'Attestation Error: $err',
@@ -85,7 +85,7 @@ class MarkerConfirmationScreen extends ConsumerWidget {
         color: const Color(0xFF0E1521).withOpacity(0.85),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: allConfirmed ? const Color(0xFF10B981).withOpacity(0.4) : Colors.white.withOpacity(0.08),
+          color: allConfirmed ? const Color(0xFF1F6B4F).withOpacity(0.4) : Colors.white.withOpacity(0.08),
         ),
         boxShadow: [
           BoxShadow(
@@ -120,9 +120,9 @@ class MarkerConfirmationScreen extends ConsumerWidget {
               ? Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.2),
+                    color: const Color(0xFF1F6B4F).withOpacity(0.2),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF10B981)),
+                    border: Border.all(color: const Color(0xFF1F6B4F)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -143,7 +143,7 @@ class MarkerConfirmationScreen extends ConsumerWidget {
               : ElevatedButton(
                   onPressed: () => _confirmAll(ref, scores),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
+                    backgroundColor: const Color(0xFF0F3D2E),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

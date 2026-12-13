@@ -276,6 +276,12 @@ class PlayGolfService extends ChangeNotifier {
     await fetchMySessions(force: true);
   }
 
+  /// Host cancels a mini tournament (`PATCH /play-golf/mini-tournaments/:id/cancel`).
+  Future<void> cancelMiniTournament(String id) async {
+    await _api.dio.patch('/play-golf/mini-tournaments/$id/cancel');
+    await fetchMySessions(force: true);
+  }
+
   Future<Map<String, dynamic>?> saveMiniHoleScore(
     String miniId, {
     required int holeNumber,

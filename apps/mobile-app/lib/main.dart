@@ -97,6 +97,47 @@ class OpenclubApp extends StatelessWidget {
             color: Color(0xFF0F3D2E),
           ),
         ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF0F3D2E),
+          contentTextStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          elevation: 8,
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: const Color(0xFFFFFDF7),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          titleTextStyle: const TextStyle(
+            fontFamily: 'Fraunces',
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F3D2E),
+          ),
+          contentTextStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 14,
+            color: Color(0xFF5C6B63),
+            height: 1.5,
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: Color(0xFFFFFDF7),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+        ),
       ),
       initialRoute: '/splash',
       onGenerateRoute: (settings) {
@@ -161,7 +202,7 @@ class OpenclubApp extends StatelessWidget {
         '/book-pro': (context) => const ProCoachingScreen(),
         '/tournaments/filter': (context) => const TournamentFilterScreen(),
         '/system-state': (context) => const SystemStateScreen(),
-        '/app/scoring': (context) => const DashboardScreen(title: 'Scoring Panel'),
+        '/app/scoring': (context) => const PlayGolfScreen(),
         '/dashboard': (context) => const DashboardScreen(title: 'Dashboard'),
       },
     );

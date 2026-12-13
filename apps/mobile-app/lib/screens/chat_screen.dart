@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../core/api/api_client.dart';
+import '../core/storage/secure_token_storage.dart';
 
 class ChatScreen extends StatefulWidget {
   final String friendId;
@@ -115,8 +116,8 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final box = await Hive.openBox('auth');
       final currentUserId = box.get('userId') ?? box.get('user')?['id'];
-      final token = box.get('accessToken') ?? box.get('token');
-      if (currentUserId == null || token == null) return;
+      final token = await SecureTokenStorage.readToken();
+      if (currentUserId == null || token == null || token.isEmpty) return;
       final rawBase = ApiClient.resolveBaseUrl();
       final socketUrl = rawBase.replaceAll(RegExp(r'/api/?$'), '');
 

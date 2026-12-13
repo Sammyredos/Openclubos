@@ -214,7 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Google Sign-In is configured for Player accounts.'),
+                          content: Text('Please sign in with your email and password below.'),
                           duration: Duration(seconds: 2),
                         ),
                       );

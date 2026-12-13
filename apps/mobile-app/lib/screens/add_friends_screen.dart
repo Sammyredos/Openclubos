@@ -89,9 +89,9 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
 
     if (hasImage) {
       Widget imageWidget;
-      if (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://')) {
+      if (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://') || avatarUrl.startsWith('/')) {
         imageWidget = Image.network(
-          avatarUrl,
+          ApiClient.resolveMediaUrl(avatarUrl) ?? avatarUrl,
           width: size,
           height: size,
           fit: BoxFit.cover,
@@ -942,34 +942,6 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
                                     }
                                   } catch (e) {
                                     debugPrint('Primary ApiClient report error: $e');
-                                  }
-
-                                  if (!posted) {
-                                    final fallbackUrls = [
-                                      'http://10.0.2.2:3001/api/reports/user',
-                                      'http://localhost:3001/api/reports/user',
-                                      'http://127.0.0.1:3001/api/reports/user',
-                                    ];
-                                    for (final url in fallbackUrls) {
-                                      try {
-                                        final fallbackDio = Dio(BaseOptions(
-                                          connectTimeout: const Duration(seconds: 4),
-                                          receiveTimeout: const Duration(seconds: 4),
-                                          headers: {
-                                            'Content-Type': 'application/json',
-                                            'x-user-id': effectiveReporterId,
-                                          },
-                                        ));
-                                        final res = await fallbackDio.post(url, data: reportPayload);
-                                        if (res.statusCode == 200 || res.statusCode == 201) {
-                                          posted = true;
-                                          debugPrint('Report successfully posted via fallback: $url');
-                                          break;
-                                        }
-                                      } catch (fallbackError) {
-                                        debugPrint('Fallback report host failed ($url): $fallbackError');
-                                      }
-                                    }
                                   }
                                 } catch (e) {
                                   debugPrint('General report submission error: $e');
@@ -3395,7 +3367,7 @@ class _TopographicPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint1 = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.18)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.18)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3;
 
@@ -3406,7 +3378,7 @@ class _TopographicPatternPainter extends CustomPainter {
     canvas.drawPath(path1, paint1);
 
     final paint2 = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.12)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.12)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -3419,15 +3391,15 @@ class _TopographicPatternPainter extends CustomPainter {
     // Concentric elevation rings around the right action button
     final center = Offset(size.width * 0.88, size.height * 0.5);
     final circlePaint = Paint()
-      ..color = const Color(0xFF10B981).withOpacity(0.15)
+      ..color = const Color(0xFF1F6B4F).withOpacity(0.15)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9;
     canvas.drawCircle(center, 34, circlePaint);
 
-    circlePaint.color = const Color(0xFF10B981).withOpacity(0.10);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.10);
     canvas.drawCircle(center, 56, circlePaint);
 
-    circlePaint.color = const Color(0xFF10B981).withOpacity(0.06);
+    circlePaint.color = const Color(0xFF1F6B4F).withOpacity(0.06);
     canvas.drawCircle(center, 78, circlePaint);
   }
 
