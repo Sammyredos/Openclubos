@@ -98,7 +98,7 @@ jobs:
         run: pnpm --filter backend run build
 
       - name: Push Prisma Schema to CI Database
-        run: pnpm exec prisma db push --accept-data-loss
+        run: pnpm --dir database exec prisma db push --accept-data-loss
 
       - name: Run Live API & Capacitor CORS Smoke Tests
         run: node scripts/ci-smoke-test.mjs
