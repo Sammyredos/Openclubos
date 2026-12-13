@@ -112,46 +112,49 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     return () => clearInterval(timer);
   }, [targetScreen]);
 
-  // Live Play Golf / Mini-Tournament session refresh
+  // Live Play Golf / Mini-Tournament friend scorecard refresh via GET /play-golf/friends-playing
   const fetchPlayGolfLive = useCallback(
     async (silent = true) => {
-      if (!sessionId || !competitor?.id) return;
+      if (!sessionId && !competitor?.id) return;
       if (!silent) setIsSyncing(true);
       try {
         const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
         const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;
-        const res = await fetch(`${backendBase}/play-golf/sessions/${sessionId}`, {
+        const res = await fetch(`${backendBase}/play-golf/friends-playing`, {
           credentials: "include",
           headers,
           cache: "no-store",
         }).catch(() => null);
         if (res && res.ok) {
-          const data = await res.json().catch(() => null);
-          const participants = Array.isArray(data?.participants) ? data.participants : [];
-          const match = participants.find(
-            (p: any) => p.userId === competitor.id || p.id === competitor.id,
+          const list = await res.json().catch(() => null);
+          const items = Array.isArray(list) ? list : [];
+          const match = items.find(
+            (item: any) =>
+              (sessionId && (item.sessionId === sessionId || item.miniTournamentId === sessionId)) ||
+              (competitor?.id && (item.id === competitor.id || item.userId === competitor.id)),
           );
           if (match) {
-            const rawScores = Array.isArray(match.scores) ? match.scores : [];
-            const courseHoles = Array.isArray(data?.course?.holes) ? data.course.holes : [];
+            const rawHoles = Array.isArray(match.holes) ? match.holes : [];
             const nextHoles: ScorecardHole[] = Array.from({ length: 18 }, (_, i) => {
               const holeNum = i + 1;
-              const ch = courseHoles.find((h: any) => Number(h.number ?? h.holeNumber) === holeNum);
-              const sc = rawScores.find((s: any) => Number(s.holeNumber ?? s.hole) === holeNum);
+              const found = rawHoles.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum);
               return {
                 hole: holeNum,
-                par: Number(ch?.par ?? sc?.par ?? 4),
-                yards: Number(ch?.yardage ?? ch?.yards ?? 380),
-                strokes: sc?.strokes != null ? Number(sc.strokes) : null,
+                par: Number(found?.par ?? 4),
+                yards: Number(found?.yards ?? found?.yardage ?? 380),
+                strokes: found?.strokes != null ? Number(found.strokes) : null,
               };
             });
             setLiveSessionOverride({
               holes: nextHoles,
-              scoringFormat: data?.scoringFormat || competitor.scoringFormat,
-              stablefordPoints: match.stablefordPoints ?? competitor.stablefordPoints,
-              courseName: data?.course?.name || competitor.club,
+              scoringFormat: match.scoringFormat || competitor?.scoringFormat,
+              stablefordPoints: match.stablefordPoints ?? competitor?.stablefordPoints,
+              courseName: match.courseName || competitor?.club,
+              toPar: match.toPar ?? competitor?.toPar,
+              thru: match.holesCompleted ?? competitor?.thru,
+              gross: match.totalStrokes > 0 ? match.totalStrokes : competitor?.gross,
             });
             setLastUpdatedAt(new Date());
             setNowTick(Date.now());
@@ -161,7 +164,7 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
         if (!silent) setIsSyncing(false);
       }
     },
-    [sessionId, competitor?.id, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club],
+    [sessionId, competitor?.id, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club, competitor?.toPar, competitor?.thru, competitor?.gross],
   );
 
   // Real-time Socket.IO auto-updates for official tournament rounds

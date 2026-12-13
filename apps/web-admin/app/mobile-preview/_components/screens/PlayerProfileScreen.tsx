@@ -125,7 +125,7 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
         })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
-        fetch(`${backendBase}/members/${encodeURIComponent(targetUserId)}`, {
+        fetch(`${backendBase}/members/profile/${encodeURIComponent(targetUserId)}`, {
           credentials: "include",
           headers,
           cache: "no-store",

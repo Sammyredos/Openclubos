@@ -1273,4 +1273,32 @@ export class MembersService {
 
     return this.sanitizeMember(user);
   }
+
+  /**
+   * Safe public golf profile for any authenticated player viewing themselves or another golfer.
+   * Deliberately omits private PII (email, phone, address, auth tokens).
+   */
+  async getPublicGolfProfile(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        profilePhoto: true,
+        handicap: true,
+        city: true,
+        state: true,
+        isPro: true,
+        isVerifiedPro: true,
+        classification: true,
+        createdAt: true,
+        club: { select: { id: true, name: true } },
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('Player profile not found');
+    }
+    return user;
+  }
 }

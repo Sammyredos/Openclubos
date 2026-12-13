@@ -121,6 +121,12 @@ export class MembersController {
     });
   }
 
+  @Get('profile/:id')
+  @UseGuards(JwtAuthGuard)
+  async getPublicGolfProfile(@Param('id') id: string) {
+    return this.membersService.getPublicGolfProfile(id);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CLUB_ADMIN)
