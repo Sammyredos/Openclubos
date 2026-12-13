@@ -454,7 +454,7 @@ export default function MobilePreviewPage() {
       };
     }
 
-    if (hcpStr.includes("-") || hcpStr.includes("â€“")) {
+    if (hcpStr.includes("-") || hcpStr.includes("–")) {
       return {
         value: hcpStr.replace(/hcp/gi, "").trim(),
         unit: "HCP",
@@ -825,7 +825,7 @@ export default function MobilePreviewPage() {
   const [filterWhen, setFilterWhen] = useState<"Anytime" | "This Weekend" | "Next 7 Days" | "Next 30 Days">("Anytime");
   const [filterFeeMin, setFilterFeeMin] = useState(0);
   const [filterFeeMax, setFilterFeeMax] = useState(250000);
-  const [filterHandicapRange, setFilterHandicapRange] = useState<"0 â€“ 9" | "10 â€“ 18" | "19 â€“ 28+">("10 â€“ 18");
+  const [filterHandicapRange, setFilterHandicapRange] = useState<"0 – 9" | "10 – 18" | "19 – 28+">("10 – 18");
   const [tournamentSortOrder, setTournamentSortOrder] = useState<"date" | "fee_asc" | "fee_desc" | "name">("date");
   const [isSyncingTournaments, setIsSyncingTournaments] = useState(false);
   const [lastTournamentDbSync, setLastTournamentDbSync] = useState<Date | null>(null);
@@ -975,8 +975,8 @@ export default function MobilePreviewPage() {
     const startTypeLabel = dbStartType === "SHOTGUN" ? "SHOTGUN START" : "TEE TIMES";
     const timeDetailLine =
       dbStartType === "SHOTGUN"
-        ? `${startTypeLabel} Â· ${dbTeeStart}`
-        : `${startTypeLabel} Â· ${dbTeeStart}${dbInterval > 0 ? ` (${dbInterval}m intervals)` : ""}`;
+        ? `${startTypeLabel} · ${dbTeeStart}`
+        : `${startTypeLabel} · ${dbTeeStart}${dbInterval > 0 ? ` (${dbInterval}m intervals)` : ""}`;
 
     const monthsArr = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     const parsedStart = tournament.startDate ? new Date(tournament.startDate) : null;
@@ -1029,7 +1029,7 @@ export default function MobilePreviewPage() {
     const tournName = tournament.name || tournament.title || tournament.titleLine1 || "Championship Tournament";
     const tournClub = tournament.club || tournament.venue || tournament.courseName || "Host Golf Course";
     const effectiveDateRange = formatDateRange(tournament.startDate || tournament.date, tournament.endDate);
-    const displayDate = effectiveDateRange !== "TBD" ? effectiveDateRange : (tournament.dateFull || tournament.date || "Oct 24th â€“ 27th, 2024");
+    const displayDate = effectiveDateRange !== "TBD" ? effectiveDateRange : (tournament.dateFull || tournament.date || "Oct 24th – 27th, 2024");
 
     setSelectedTournamentInfo({
       id: tournament.id,
@@ -1479,7 +1479,7 @@ export default function MobilePreviewPage() {
         club: activeTournament?.organizerClub || activeTournament?.clubName || "Home Club",
         hcp: String(p.handicap ?? "0.0"),
         score: hasStarted
-          ? (p.gross !== "--" ? `Gross ${p.gross}` : isSimulated ? "Hole 4 â€¢ Even" : `Hole ${Math.min(18, pThru + 1)} â€¢ Even`)
+          ? (p.gross !== "--" ? `Gross ${p.gross}` : isSimulated ? "Hole 4 • Even" : `Hole ${Math.min(18, pThru + 1)} • Even`)
           : "Tee Time: 08:00 AM",
         toPar: 0,
         currentHole: hasStarted ? Math.min(18, Math.max(1, pThru + 1)) : 1,
@@ -2394,7 +2394,7 @@ export default function MobilePreviewPage() {
           : pThru > 0
             ? `Thru ${pThru}`
             : isSimulated
-              ? "Hole 4 â€¢ Even"
+              ? "Hole 4 • Even"
               : "Hole 1";
 
         mergedById.set(p.id, {
@@ -5195,7 +5195,7 @@ export default function MobilePreviewPage() {
           Authorization: `Bearer ${token}`,
         };
 
-        // 1. Fetch accepted friends from DB â€” merge with local storage cached friends
+        // 1. Fetch accepted friends from DB — merge with local storage cached friends
         // so freshly connected mutual QR friends are preserved even during asynchronous DB sync
         const friendsRes = await fetch(`${backendBase}/friends`, { headers }).catch(() => null);
         if (friendsRes && friendsRes.ok) {
@@ -5259,7 +5259,7 @@ export default function MobilePreviewPage() {
           }
         }
 
-        // 2. Fetch pending requests from DB â€” REPLACE state (not merge) so declined
+        // 2. Fetch pending requests from DB — REPLACE state (not merge) so declined
         // requests don't reappear after logout/login
         const requestsRes = await fetch(`${backendBase}/friends/requests`, { headers }).catch(() => null);
         if (requestsRes && requestsRes.ok) {
@@ -5646,7 +5646,7 @@ export default function MobilePreviewPage() {
         holeNumber: activeHoleNumber,
         par: holePar,
         yardage: holeYards,
-        holeInfo: `Par ${holePar} â€¢ ${holeYards} yds`,
+        holeInfo: `Par ${holePar} • ${holeYards} yds`,
         isLive,
         dayText,
         score: playerEntry?.gross && playerEntry.gross !== "--" ? `Gross ${playerEntry.gross}` : "E",
@@ -6221,7 +6221,7 @@ export default function MobilePreviewPage() {
     const region = state || city;
     const parts = [region, countryFull].filter(Boolean);
     const baseLoc = parts.join(", ");
-    return `${baseLoc}${c.holes ? ` â€¢ ${c.holes} Holes` : ""}`;
+    return `${baseLoc}${c.holes ? ` • ${c.holes} Holes` : ""}`;
   };
 
   const [coursesList, setCoursesList] = useState<{
@@ -6653,7 +6653,7 @@ export default function MobilePreviewPage() {
       city: resolvedCity,
       state: resolvedState,
       avatar: resolvedAvatar,
-      status: "Tour Card â€¢ Active",
+      status: "Tour Card • Active",
       isPro: resolvedIsPro,
       classification: resolvedClassification,
     };
@@ -6745,7 +6745,7 @@ export default function MobilePreviewPage() {
               : (isFree ? 0 : rawFee * 50);
             const formattedPurse = rawPurse > 0
               ? `${symbol}${formatNumber(rawPurse)}`
-              : (isFree ? "â€”" : `${symbol}${formatNumber(rawFee * 50)}`);
+              : (isFree ? "—" : `${symbol}${formatNumber(rawFee * 50)}`);
             const formattedFee = hasPositiveFee
               ? formatTournamentFee(t.entryFee, t.currency, { requiresPayment: true })
               : formatTournamentFee(t.entryFee, t.currency, {
@@ -6790,7 +6790,7 @@ export default function MobilePreviewPage() {
               fieldCount: t._count?.registrations ?? 0,
               maxPlayers: t.maxPlayers || 120,
               cutLine: t.enableCut ? `Top ${t.cutLine || 30} + Ties` : "None",
-              weather: "74Â°F Sunny â€¢ 6mph NW",
+              weather: "74Â°F Sunny • 6mph NW",
               stimp: "12.5 Stimp",
               bannerUrl: rawBanner,
               divisions: Array.isArray(t.divisions) && t.divisions.length > 0 ? t.divisions.join(" & ") : "Championship",
@@ -7044,7 +7044,7 @@ export default function MobilePreviewPage() {
       ];
       setEligibilityModal({
         title: "Registration blocked",
-        subtitle: `${t?.name || "Tournament"} Â· Eligibility`,
+        subtitle: `${t?.name || "Tournament"} · Eligibility`,
         heading: "You can't join this tournament",
         reason: `You don't meet ${failedChecks.length} of the requirements for this tournament.`,
         checklist: {
@@ -7142,7 +7142,7 @@ export default function MobilePreviewPage() {
     } else if (isHcpIssue && userHcp === null) {
       const rangeText =
         minH !== null && maxH !== null
-          ? `${minH} â€“ ${maxH}`
+          ? `${minH} – ${maxH}`
           : maxH !== null
             ? `Max ${maxH}`
             : minH !== null
@@ -7269,7 +7269,7 @@ export default function MobilePreviewPage() {
 
     setEligibilityModal({
       title: "Registration blocked",
-      subtitle: `${t?.name || "Tournament"} Â· Eligibility`,
+      subtitle: `${t?.name || "Tournament"} · Eligibility`,
       heading,
       reason,
       statusCard,
@@ -7485,7 +7485,7 @@ export default function MobilePreviewPage() {
         const maxH = t.maxHandicap != null ? Number(t.maxHandicap) : null;
         const reqLabel =
           minH !== null && maxH !== null
-            ? `Required: ${minH} â€“ ${maxH}`
+            ? `Required: ${minH} – ${maxH}`
             : maxH !== null
               ? `Required: ${maxH} or lower`
               : minH !== null
@@ -7720,7 +7720,7 @@ export default function MobilePreviewPage() {
           status: regStatusUpper,
           paidAt,
           isFree: feeNum <= 0,
-          division: options?.division || `${genderLabel} Â· ${hcpDisplay}`,
+          division: options?.division || `${genderLabel} · ${hcpDisplay}`,
         });
         switchScreen("checkout-summary");
       }
@@ -8041,7 +8041,7 @@ export default function MobilePreviewPage() {
         return;
       }
 
-      // Successful player login directly from database â€” store JWT strictly in memory (HttpOnly cookie persists session)
+      // Successful player login directly from database — store JWT strictly in memory (HttpOnly cookie persists session)
       const user = data.user || data;
       if (data.accessToken) {
         setInMemoryMobileToken(data.accessToken);
@@ -8068,7 +8068,7 @@ export default function MobilePreviewPage() {
         city: user.city || "",
         state: user.state || "",
         avatar: user.profilePhoto || user.avatarUrl || user.avatar || initials,
-        status: "Tour Card â€¢ Active",
+        status: "Tour Card • Active",
         isPro: Boolean(user.isPro || user.classification === "PROFESSIONAL"),
         isVerifiedPro: Boolean(user.isVerifiedPro),
         classification: user.classification,
@@ -9784,7 +9784,7 @@ export default function MobilePreviewPage() {
           >
             <span className="flex items-center gap-2 truncate">
               <span className="w-2 h-2 rounded-full bg-[#c9f26b] shrink-0" />
-              <span className="truncate">You&apos;re offline Â· Scores saved locally</span>
+              <span className="truncate">You&apos;re offline · Scores saved locally</span>
             </span>
             <span className="text-[#c9f26b] font-bold shrink-0">Details</span>
           </button>
@@ -10081,7 +10081,7 @@ export default function MobilePreviewPage() {
                     </span>
                     {virtualKeyboard.type === "numeric" ? (
                       <span className="text-[10px] text-amber-400 font-semibold tracking-tight">
-                        Numbers Only â€¢ Alphabets Blocked
+                        Numbers Only • Alphabets Blocked
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -10572,7 +10572,7 @@ export default function MobilePreviewPage() {
 
                   {/* Centered Body / Subtitle */}
                   <p className="text-[14px] text-[#0f3d2e]/65 text-center leading-relaxed max-w-[290px] mx-auto mb-7 font-normal">
-                    <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> â€¢ {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
+                    <span className="font-semibold text-[#1f6b4f]">Connected Friend</span> • {friendActionUser.club || "Golf Club"} | {friendActionUser.hcp || "12"} HCP
                   </p>
 
                   {/* Vertically Stacked Action Buttons */}
@@ -10911,7 +10911,7 @@ export default function MobilePreviewPage() {
                                   </span>
                                 </div>
                                 <div className="text-[10.5px] text-slate-500 truncate">
-                                  Hole {player.currentHole} â€¢ Thru {player.thru} â€¢ Gross {player.gross}
+                                  Hole {player.currentHole} • Thru {player.thru} • Gross {player.gross}
                                 </div>
                               </div>
                             </div>
@@ -11476,7 +11476,7 @@ export default function MobilePreviewPage() {
                                   {b.proName}
                                 </h5>
                                 <p className="text-[11px] text-[#64748B] truncate leading-tight">
-                                  {b.proRole} â€¢ {b.proClub}
+                                  {b.proRole} • {b.proClub}
                                 </p>
                               </div>
                             </div>
@@ -11492,7 +11492,7 @@ export default function MobilePreviewPage() {
                             </div>
                             <div className="flex items-center gap-1.5 text-[11.5px] text-[#475569] font-medium">
                               <Calendar className="w-3.5 h-3.5 text-[#1f6b4f] shrink-0" />
-                              <span>{b.date} â€¢ {b.time}</span>
+                              <span>{b.date} • {b.time}</span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
                               <MapPin className="w-3.5 h-3.5 text-[#8CA0BA] shrink-0" />
@@ -11785,7 +11785,7 @@ export default function MobilePreviewPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {/* Clear All button â€” wipes all pending/sent requests and their notifications */}
+                      {/* Clear All button — wipes all pending/sent requests and their notifications */}
                       {(incomingFriendRequests.length > 0 || sentFriendRequests.length > 0) && (
                         <button
                           type="button"
@@ -11850,7 +11850,7 @@ export default function MobilePreviewPage() {
                                   <span className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0 animate-pulse" />
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate font-medium">
-                                  {req.senderClub || "Independent Golfer"} â€¢ {formatHandicap(req.senderHcp, "20.0")} HCP
+                                  {req.senderClub || "Independent Golfer"} • {formatHandicap(req.senderHcp, "20.0")} HCP
                                 </div>
                                 <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
                                   Wants to connect with you on OpenClub.
@@ -11921,7 +11921,7 @@ export default function MobilePreviewPage() {
                                 <div className="min-w-0 flex-1">
                                   <div className="text-xs font-bold text-[#0f3d2e] truncate">{formatPlayerName(name, matchedCompetitor as any)}</div>
                                   <div className="text-[10px] text-slate-500 truncate font-medium">
-                                    {club} â€¢ {formatHandicap(hcp, "20.0")} HCP
+                                    {club} • {formatHandicap(hcp, "20.0")} HCP
                                   </div>
                                   <div className="text-[10px] text-amber-700 font-medium truncate mt-0.5">
                                     Waiting for response
@@ -12168,7 +12168,7 @@ export default function MobilePreviewPage() {
                             <span className="px-1.5 py-0.2 rounded-full bg-[#f5f1e6] text-[#1f6b4f] text-[9px] font-bold border border-[#0f3d2e]/15">Verified</span>
                           </div>
                           <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                            {authenticatedPlayer?.club || "Independent Golfer"} â€¢ HCP {authenticatedPlayer?.handicap ?? "0.0"}
+                            {authenticatedPlayer?.club || "Independent Golfer"} • HCP {authenticatedPlayer?.handicap ?? "0.0"}
                           </p>
                         </div>
                       </div>
@@ -12476,7 +12476,7 @@ export default function MobilePreviewPage() {
                 Flutter Mobile Studio
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Dart 3.x â€¢ Riverpod
+                Dart 3.x • Riverpod
               </span>
             </div>
             <p className="text-xs text-slate-400 hidden sm:block">
@@ -12634,7 +12634,7 @@ export default function MobilePreviewPage() {
                 { id: "leaderboard", label: "Leaderboard", icon: Award },
                 { id: "handicap-tracker", label: "Handicap Tracker", icon: Activity },
                 { id: "offline", label: "Offline / No Network", icon: WifiOff },
-                { id: "not-found", label: "404 Â· Not Found", icon: Compass },
+                { id: "not-found", label: "404 · Not Found", icon: Compass },
                 { id: "error-state", label: "Something Went Wrong", icon: AlertTriangle },
                 { id: "session-expired", label: "Session Expired", icon: Lock },
                 { id: "maintenance", label: "Maintenance (503)", icon: ShieldAlert },
@@ -12698,7 +12698,7 @@ export default function MobilePreviewPage() {
                   ) : (
                     liveTournaments.map((t, idx) => (
                       <option key={t.id} value={idx} className="bg-[#090F16] text-white">
-                        {t.organizerClub} â€” {t.name}
+                        {t.organizerClub} — {t.name}
                       </option>
                     ))
                   )}
@@ -13127,14 +13127,14 @@ export default function MobilePreviewPage() {
       {showScorecardModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl text-[#0f3d2e]">
-            {/* Header: FINAL SCORECARD â€¢ ROUND 1  &  Total: ... */}
+            {/* Header: FINAL SCORECARD • ROUND 1  &  Total: ... */}
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA]">
-                  FINAL SCORECARD â€¢ {activeRound?.dayText || "ROUND 1"}
+                  FINAL SCORECARD • {activeRound?.dayText || "ROUND 1"}
                 </span>
                 <p className="text-[12px] font-bold text-[#0f3d2e] mt-0.5">
-                  {activeTournament?.courseName || "Championship Course"} â€¢ Par {activeTournament?.coursePar || 72}
+                  {activeTournament?.courseName || "Championship Course"} • Par {activeTournament?.coursePar || 72}
                 </p>
               </div>
               <div className="flex items-center gap-3">

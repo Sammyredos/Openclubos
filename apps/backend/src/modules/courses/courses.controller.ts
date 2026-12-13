@@ -101,6 +101,7 @@ export class CoursesController {
       res.setHeader('ETag', logo.etag);
     }
     res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Content-Type', logo.contentType || 'image/webp');
     return res.send(logo.buffer);
   }

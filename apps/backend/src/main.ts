@@ -29,11 +29,20 @@ async function bootstrap() {
   // Global prefix
   app.setGlobalPrefix('api');
 
-  // Security — use strict CSP in production
+  // Security — use strict CSP in production, allow cross-origin media (e.g. club logos) for Capacitor mobile apps
   if (process.env.NODE_ENV === 'production') {
-    app.use(helmet());
+    app.use(
+      helmet({
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
+      }),
+    );
   } else {
-    app.use(helmet({ contentSecurityPolicy: false }));
+    app.use(
+      helmet({
+        contentSecurityPolicy: false,
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
+      }),
+    );
   }
 
   // Scope 10MB JSON payload limit strictly to upload/media routes; keep 2MB default elsewhere to reduce DoS surface
