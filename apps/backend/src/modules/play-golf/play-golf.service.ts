@@ -104,6 +104,7 @@ export class PlayGolfService {
   private readonly remindedSessionIds = new Set<string>();
   private static readonly INACTIVITY_REMINDER_MS = 60 * 60 * 1000; // 1 hour
   private static readonly INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
+  private static readonly MISSED_LOBBY_EXPIRY_MS = 4 * 60 * 60 * 1000; // 4 hours after scheduled tee-off (or creation if unscheduled)
 
   constructor(
     private readonly prisma: PrismaService,
@@ -128,6 +129,7 @@ export class PlayGolfService {
     const now = new Date();
     const timeoutCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_TIMEOUT_MS);
     const reminderCutoff = new Date(now.getTime() - PlayGolfService.INACTIVITY_REMINDER_MS);
+    const lobbyExpiryCutoff = new Date(now.getTime() - PlayGolfService.MISSED_LOBBY_EXPIRY_MS);
 
     const userFilter = Array.isArray(userIdOrIds)
       ? userIdOrIds.length > 0
@@ -215,6 +217,50 @@ export class PlayGolfService {
             completedAt: now,
           },
         });
+      }
+    }
+
+    // 2b. Auto-expire unstarted WAITING Mini Tournament lobbies >4h past scheduled tee-off (or >4h past creation if unscheduled)
+    const expiredLobbies = await this.prisma.miniTournament.findMany({
+      where: {
+        status: MiniTournamentStatus.WAITING,
+        ...(Object.keys(userFilter).length > 0
+          ? {
+              participants: {
+                some: { ...userFilter, withdrawnAt: null },
+              },
+            }
+          : {}),
+        OR: [
+          { scheduledAt: { not: null, lte: lobbyExpiryCutoff } },
+          { scheduledAt: null, createdAt: { lte: lobbyExpiryCutoff } },
+        ],
+      },
+      include: {
+        participants: {
+          where: { withdrawnAt: null },
+          select: { userId: true },
+        },
+      },
+    });
+
+    for (const mt of expiredLobbies) {
+      await this.prisma.miniTournament.update({
+        where: { id: mt.id },
+        data: {
+          status: MiniTournamentStatus.CANCELLED,
+          completedAt: now,
+        },
+      });
+      for (const participant of mt.participants) {
+        this.notifications
+          .createNotification({
+            userId: participant.userId,
+            title: 'Mini Tournament Expired',
+            body: `"${mt.name}" (${mt.joinCode}) passed its tee-off window by 4 hours without starting and was automatically closed.`,
+            type: 'INFO',
+          })
+          .catch(() => {});
       }
     }
 
