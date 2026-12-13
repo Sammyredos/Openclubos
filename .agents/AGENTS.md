@@ -183,13 +183,14 @@ Whenever creating or modifying any web-admin or mobile-preview screen, ALWAYS en
   - Use `next/dynamic` to code-split secondary/on-demand screens, modals, and heavy utilities (`jspdf`, `jsqr`, `qrcode`) so they are only downloaded when opened rather than bloating the initial JS bundle.
   - Only import icons and modules that are actively referenced in the file; never paste large unused icon import blocks.
 
-## 11. Strict Mobile Preview ↔ Flutter Parity Rule (Mandatory — Zero Drift)
-Whenever adding, editing, or refining ANY screen, flow, copy, color token, modal/bottom sheet, or API integration in `apps/web-admin/app/mobile-preview/`, ALWAYS enforce strict 1-to-1 parity with the native Flutter app (`apps/mobile-app/lib/`):
-- **Mirror Every Change in the Same Task**: Never ship a UI or feature change only in `mobile-preview` and leave `apps/mobile-app` behind. Implement the matching Flutter screen, service method, and editorial UI (`EditorialColors`, `EditorialText`, `EditorialIconTile`, `showEditorialConfirmSheet`) in the same turn/commit.
-- **Verify Every Backend Route 1-to-1**: Always check `apps/backend/src/modules/*/*.controller.ts` for exact HTTP verb (`GET`/`POST`/`PATCH`/`DELETE`), URL path, and request body keys before writing Flutter `Dio` calls.
-- **Zero Placeholder SnackBars or Dummy Lists**: Never leave stub SnackBars or hardcoded mock arrays in Flutter screens — wire real backend endpoints and empty states.
-- **Flutter 3.x SDK Compatibility**: Use `.withOpacity(...)` and standard Material 3 APIs compatible across Flutter 3.x releases, and store JWTs exclusively via `SecureTokenStorage` (`flutter_secure_storage` on native iOS/Android).
-- **Pre-Build Verification**: Verify all relative Dart imports exist, zero analyzer errors (`flutter analyze`), and keep native secrets (`google-services.json`, `GoogleService-Info.plist`, `key.properties`, `*.jks`, `*.keystore`) strictly ignored in `.gitignore`.
+## 11. Capacitor Single-Source Native Mobile Standards (Android & iOS)
+The native Android & iOS mobile app (`apps/mobile-capacitor/`) wraps `apps/web-admin/app/mobile-preview/` as a single-source offline static bundle (`CAPACITOR_EXPORT=true`). Whenever editing `mobile-preview` or adding mobile features:
+- **Zero Drift (Single Source)**: All mobile UI, screens, modals, toasters, editorial tokens, and APIs live in `apps/web-admin/app/mobile-preview/` and are exported directly into `apps/mobile-capacitor/www` by `apps/mobile-capacitor/scripts/build-web-bundle.mjs`.
+- **Resolve Relative Backend Media URLs**: Always render club logos, avatars, and uploaded media through `<SmartImage>` (which prefixes relative `/api/...` and `/uploads/...` paths with the backend origin from `NEXT_PUBLIC_API_URL`) so images load identically on Capacitor (`https://localhost`) and web.
+- **CORS & Native Auth**: Any custom header sent by `mobile-preview` (e.g. `Authorization`, `x-user-id`, `x-client-platform`) MUST be listed in `apps/backend/src/main.ts` CORS `allowedHeaders`, and Capacitor native origins (`https://localhost`, `capacitor://localhost`, `http://localhost`) MUST stay allowlisted.
+- **Native Device Permissions**: Hardware features (Camera/QR scanner, Push Notifications, Share, Haptics) MUST request runtime permissions via Capacitor plugins and declare matching Android/iOS manifest entries in `.github/workflows/capacitor-android-apk.yml` / `capacitor.config.ts`.
+- **Responsive Narrow-Phone Layouts**: Every mobile card and form row MUST fit cleanly at `360px` width without horizontal overflow (`min-w-0`, `overflow-hidden`, stacked rows for dual time pickers).
+- **Keep Native Secrets Out of Git**: Keep `google-services.json`, `GoogleService-Info.plist`, `key.properties`, `*.jks`, `*.keystore`, and generated `apps/mobile-capacitor/{www,android,ios,node_modules}/` strictly ignored in `.gitignore`.
 
 
 
