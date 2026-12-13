@@ -62,11 +62,19 @@ class OpenclubApp extends StatelessWidget {
       ),
       theme: ThemeData(
         brightness: Brightness.light,
+        fontFamily: 'Inter',
         scaffoldBackgroundColor: const Color(0xFFF5F1E6),
-        textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme).apply(
-          bodyColor: const Color(0xFF0F3D2E),
-          displayColor: const Color(0xFF0F3D2E),
-        ),
+        textTheme: ThemeData.light().textTheme.apply(
+              fontFamily: 'Inter',
+              bodyColor: const Color(0xFF0F3D2E),
+              displayColor: const Color(0xFF0F3D2E),
+            ).copyWith(
+              displayLarge: const TextStyle(fontFamily: 'Fraunces', fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
+              displayMedium: const TextStyle(fontFamily: 'Fraunces', fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
+              headlineLarge: const TextStyle(fontFamily: 'Fraunces', fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
+              headlineMedium: const TextStyle(fontFamily: 'Fraunces', fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
+              titleLarge: const TextStyle(fontFamily: 'Fraunces', fontWeight: FontWeight.w700, color: Color(0xFF0F3D2E)),
+            ),
         colorScheme: const ColorScheme.light(
           primary: Color(0xFF0F3D2E),
           secondary: Color(0xFF1F6B4F),
@@ -76,16 +84,17 @@ class OpenclubApp extends StatelessWidget {
           onSurface: Color(0xFF0F3D2E),
         ),
         useMaterial3: true,
-        appBarTheme: AppBarTheme(
-          backgroundColor: const Color(0xFFF5F1E6),
-          foregroundColor: const Color(0xFF0F3D2E),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF5F1E6),
+          foregroundColor: Color(0xFF0F3D2E),
           elevation: 0,
           centerTitle: true,
-          titleTextStyle: GoogleFonts.fraunces(
+          titleTextStyle: TextStyle(
+            fontFamily: 'Fraunces',
             fontSize: 20,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
-            color: const Color(0xFF0F3D2E),
+            color: Color(0xFF0F3D2E),
           ),
         ),
       ),

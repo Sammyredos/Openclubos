@@ -4039,7 +4039,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                               children: [
                                 Text(
                                   'My Rounds ($activeCount)',
-                                  style: GoogleFonts.fraunces(
+                                  style: TextStyle(fontFamily: 'Fraunces', 
                                     fontSize: 19,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFF0F3D2E),
@@ -4108,7 +4108,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                       alignment: Alignment.center,
                                       child: Text(
                                         '$activeCount',
-                                        style: GoogleFonts.fraunces(
+                                        style: TextStyle(fontFamily: 'Fraunces', 
                                           fontSize: 22,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
@@ -4122,7 +4122,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                         children: [
                                           Text(
                                             cardTitle,
-                                            style: GoogleFonts.fraunces(
+                                            style: TextStyle(fontFamily: 'Fraunces', 
                                               fontSize: 17,
                                               fontWeight: FontWeight.w700,
                                               color: Colors.white,
@@ -4724,7 +4724,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                 children: [
                                   Text(
                                     sectionTitle,
-                                    style: GoogleFonts.fraunces(
+                                    style: TextStyle(fontFamily: 'Fraunces', 
                                       fontSize: 20,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF0F3D2E),
@@ -4815,7 +4815,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                                     // Title & Description
                                     Text(
                                       'Handicap',
-                                      style: GoogleFonts.fraunces(
+                                      style: TextStyle(fontFamily: 'Fraunces', 
                                         fontSize: 21,
                                         fontWeight: FontWeight.w700,
                                         color: const Color(0xFFFFFDF7),
@@ -5603,7 +5603,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                     children: [
                       Text(
                         dayText,
-                        style: GoogleFonts.fraunces(
+                        style: TextStyle(fontFamily: 'Fraunces', 
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF0F3D2E),
@@ -5639,7 +5639,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           Expanded(
                             child: Text(
                               name,
-                              style: GoogleFonts.fraunces(
+                              style: TextStyle(fontFamily: 'Fraunces', 
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF0F3D2E),
@@ -5653,7 +5653,7 @@ class _CompetitorHomeScreenState extends State<CompetitorHomeScreen> {
                           const SizedBox(width: 10),
                           Text(
                             compactFeeLabel,
-                            style: GoogleFonts.fraunces(
+                            style: TextStyle(fontFamily: 'Fraunces', 
                               fontSize: 15.5,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF1F6B4F),

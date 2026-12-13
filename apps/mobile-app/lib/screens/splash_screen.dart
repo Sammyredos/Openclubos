@@ -165,7 +165,8 @@ class _SplashScreenState extends State<SplashScreen>
                         // Main Brand Title: OPENCLUBOS
                         RichText(
                           text: TextSpan(
-                            style: GoogleFonts.inter(
+                            style: const TextStyle(
+                              fontFamily: 'Fraunces',
                               fontSize: 29,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.5,

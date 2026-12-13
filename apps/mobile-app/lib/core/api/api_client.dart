@@ -13,7 +13,10 @@ class ApiClient {
 
   static String resolveBaseUrl() {
     const envUrl = String.fromEnvironment('API_URL', defaultValue: '');
-    if (envUrl.isNotEmpty) return envUrl;
+    if (envUrl.isNotEmpty) {
+      final trimmed = envUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      return trimmed.endsWith('/api') ? trimmed : '$trimmed/api';
+    }
     if (!kIsWeb && Platform.isAndroid) {
       return 'http://10.0.2.2:3001/api';
     }

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../api/api_client.dart';
 
 /// Shared OpenClubOS Mobile Editorial Theme tokens (`.agents/AGENTS.md` Section 7)
@@ -25,7 +24,8 @@ class EditorialText {
     Color color = EditorialColors.forest,
     double? height,
   }) =>
-      GoogleFonts.fraunces(
+      TextStyle(
+        fontFamily: 'Fraunces',
         fontSize: size,
         fontWeight: weight,
         color: color,
@@ -40,7 +40,8 @@ class EditorialText {
     double? height,
     double? letterSpacing,
   }) =>
-      GoogleFonts.inter(
+      TextStyle(
+        fontFamily: 'Inter',
         fontSize: size,
         fontWeight: weight,
         color: color,
