@@ -13,6 +13,17 @@ export interface SmartImageProps
   shimmerTheme?: "editorial" | "admin" | "dark";
 }
 
+export function resolveMediaUrl(src?: string | null): string {
+  const rawSrc = typeof src === "string" ? src.trim() : "";
+  if (!rawSrc) return "";
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  const apiOrigin = apiBase.replace(/\/api$/i, "");
+  if ((rawSrc.startsWith("/api/") || rawSrc.startsWith("/uploads/")) && apiOrigin) {
+    return `${apiOrigin}${rawSrc}`;
+  }
+  return rawSrc;
+}
+
 export function SmartImage({
   src,
   alt = "",

@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -922,7 +923,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                 className={`w-full h-full rounded-xl p-1.5 flex items-center justify-center overflow-hidden ${adTheme.logoFrameBg}`}
                               >
                                 <img
-                                  src={ad.imageUrl}
+                                  src={resolveMediaUrl(ad.imageUrl)}
                                   alt={ad.headline}
                                   loading="lazy"
                                   decoding="async"
@@ -1331,7 +1332,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                 {tourn.clubLogo ? (
                                   <div className="w-4.5 h-4.5 rounded-full overflow-hidden bg-white border border-[#0f3d2e]/10 shrink-0 flex items-center justify-center mr-1.5">
                                     <img
-                                      src={tourn.clubLogo}
+                                      src={resolveMediaUrl(tourn.clubLogo)}
                                       alt={venueText}
                                       loading="lazy"
                                       decoding="async"

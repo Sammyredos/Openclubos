@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
 import { CountryFlag } from "../CountryFlag";
+import { resolveMediaUrl } from "@/components/ui/smart-image";
 import {
   Smartphone,
   CheckCircle2,
@@ -1472,7 +1473,7 @@ export function RegisterScreen({ ctx }: { ctx: any }) {
                           {clubLogo ? (
                             <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[#0f3d2e]/10 bg-white p-1.5 shadow-2xs">
                               <img
-                                src={clubLogo}
+                                src={resolveMediaUrl(clubLogo)}
                                 alt={c.name}
                                 className="w-full h-full object-contain rounded-full"
                                 onError={(e) => {

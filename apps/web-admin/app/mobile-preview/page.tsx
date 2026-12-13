@@ -631,6 +631,49 @@ export default function MobilePreviewPage() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [validScreens]);
 
+  // Native Android hardware/gesture Back Button integration for Capacitor
+  useEffect(() => {
+    if (!isNativeMobileApp || typeof window === "undefined") return;
+    const capApp = (
+      window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            App?: {
+              addListener?: (event: string, cb: () => void) => Promise<{ remove: () => void }>;
+              minimizeApp?: () => Promise<void>;
+            };
+          };
+        };
+      }
+    )?.Capacitor?.Plugins?.App;
+    if (!capApp?.addListener) return;
+
+    let handle: { remove: () => void } | null = null;
+    let disposed = false;
+    capApp
+      .addListener("backButton", () => {
+        const rootScreens = new Set(["hub", "landing", "login", "splash"]);
+        if (!rootScreens.has(activeScreen)) {
+          goBack("hub");
+        } else {
+          capApp.minimizeApp?.().catch(() => null);
+        }
+      })
+      .then((h) => {
+        if (disposed) {
+          h.remove();
+        } else {
+          handle = h;
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      disposed = true;
+      handle?.remove();
+    };
+  }, [isNativeMobileApp, activeScreen]);
+
   // Always reset scroll to top on screen change
   useEffect(() => {
     scrollToTopAll();

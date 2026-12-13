@@ -80,6 +80,7 @@ async function bootstrap() {
       'x-idempotency-key',
       'idempotency-key',
       'x-client-platform',
+      'x-platform',
       'x-requested-with',
       'x-user-id',
       'x-player-id',
