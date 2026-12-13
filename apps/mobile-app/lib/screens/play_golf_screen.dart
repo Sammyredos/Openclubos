@@ -581,16 +581,29 @@ class _PlayGolfScreenState extends State<PlayGolfScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: EditorialColors.lime,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          'ONGOING',
-                          style: EditorialText.sans(size: 10, weight: FontWeight.w800),
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: EditorialColors.lime,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              'ONGOING',
+                              style: EditorialText.sans(size: 10, weight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${ongoing['holesCompleted'] ?? 0}/${ongoing['holesCount'] ?? 18} Holes',
+                            style: EditorialText.sans(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: EditorialColors.moss,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -1156,40 +1169,111 @@ class _PlayGolfScreenState extends State<PlayGolfScreen> {
           Text(_lookupError!, textAlign: TextAlign.center, style: EditorialText.sans(size: 13, color: EditorialColors.danger)),
         if (_lookupMini != null) ...[
           Container(
-            padding: const EdgeInsets.all(18),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: EditorialColors.paper,
-              borderRadius: BorderRadius.circular(22),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(color: EditorialColors.border(0.12)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_lookupMini!['name']?.toString() ?? 'Mini Tournament', style: EditorialText.serif(size: 20)),
-                const SizedBox(height: 6),
-                Row(
+                Stack(
                   children: [
-                    Text(
-                      'Hosted By ${_lookupMini!['hostName'] ?? 'Host'}',
-                      style: EditorialText.sans(size: 13, color: EditorialColors.forest.withOpacity(0.70)),
+                    Container(
+                      height: 126,
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF0F3D2E), Color(0xFF1F6B4F)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: Image.asset(
+                        'assets/images/tournaments/hero_default.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Center(
+                          child: Icon(Icons.golf_course_rounded, size: 42, color: Color(0xFFC9F26B)),
+                        ),
+                      ),
                     ),
-                    if (isHost) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: EditorialColors.lime,
                           borderRadius: BorderRadius.circular(99),
                         ),
-                        child: Text('You', style: EditorialText.sans(size: 10, weight: FontWeight.w800)),
+                        child: Text(
+                          '${_lookupMini!['playerCount'] ?? 1} / ${_lookupMini!['maxPlayers'] ?? 16} PLAYERS · ${((_lookupMini!['maxPlayers'] ?? 16) as num).toInt() - ((_lookupMini!['playerCount'] ?? 1) as num).toInt()} SPOTS LEFT',
+                          style: EditorialText.sans(size: 10, weight: FontWeight.w800),
+                        ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_lookupMini!['courseName'] ?? ''} · ${_lookupMini!['format'] ?? 'Stroke Play'}',
-                  style: EditorialText.sans(size: 12, color: EditorialColors.moss),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_lookupMini!['name']?.toString() ?? 'Mini Tournament', style: EditorialText.serif(size: 20)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Text(
+                            'Hosted By ',
+                            style: EditorialText.sans(size: 13, color: EditorialColors.forest.withOpacity(0.65)),
+                          ),
+                          Text(
+                            '${_lookupMini!['hostName'] ?? 'Host'}',
+                            style: EditorialText.sans(size: 13, weight: FontWeight.w700),
+                          ),
+                          if (isHost) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: EditorialColors.lime,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text('You', style: EditorialText.sans(size: 10, weight: FontWeight.w800)),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_lookupMini!['courseName'] ?? ''} · ${_lookupMini!['holesMode'] == 'FRONT_9' ? 'Front 9 Holes' : _lookupMini!['holesMode'] == 'BACK_9' ? 'Back 9 Holes' : 'Full 18 Holes'} · ${_lookupMini!['format'] == 'STABLEFORD' ? 'Stableford' : 'Stroke Play'}',
+                        style: EditorialText.sans(size: 12, color: EditorialColors.moss),
+                      ),
+                      if (_lookupMini!['scheduledAt'] != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: EditorialColors.cream,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: EditorialColors.border(0.10)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.calendar_today_rounded, size: 12, color: EditorialColors.moss),
+                              const SizedBox(width: 6),
+                              Text(
+                                _lookupMini!['scheduledAt'].toString().split('T').first,
+                                style: EditorialText.sans(size: 11, weight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),

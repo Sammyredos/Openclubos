@@ -377,6 +377,33 @@ class _MyRoundsScreenState extends State<MyRoundsScreen> {
               style: EditorialText.sans(size: 12, weight: FontWeight.w700, color: Colors.white),
             ),
           ),
+          const SizedBox(width: 6),
+          InkWell(
+            onTap: () async {
+              final ok = await showEditorialConfirmSheet(
+                context: context,
+                icon: Icons.close_rounded,
+                title: isOngoing ? 'Withdraw from Tour?' : 'Leave Mini Tournament?',
+                message: 'Are you sure you want to remove yourself from "${m['name'] ?? 'this tournament'}"?',
+                confirmLabel: isOngoing ? 'Withdraw' : 'Remove Me',
+                destructive: true,
+              );
+              if (ok == true) {
+                await _playGolf.leaveMiniTournament(m['id'].toString());
+              }
+            },
+            borderRadius: BorderRadius.circular(99),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: EditorialColors.cream,
+                shape: BoxShape.circle,
+                border: Border.all(color: EditorialColors.border(0.10)),
+              ),
+              child: const Icon(Icons.close_rounded, size: 16, color: EditorialColors.forest),
+            ),
+          ),
         ],
       ),
     );
