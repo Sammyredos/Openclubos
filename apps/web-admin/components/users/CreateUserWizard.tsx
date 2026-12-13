@@ -28,7 +28,9 @@ interface WizardProps {
   isPageMode?: boolean;
 }
 
-const STEPS = ["Basic Information", "Role & Permissions", "Organization", "Review & Confirm"];
+const CREATE_STEPS = ["Basic Information", "Role & Permissions", "Organization", "Review & Confirm"];
+const PLAYER_EDIT_STEPS = ["Personal Identity", "Demographics & Location", "Golf & Club Profile", "Review & Save"];
+const ORGANIZER_EDIT_STEPS = ["Contact Person", "Organization Identity", "Location & Socials", "Review & Save"];
 
 const AVAILABLE_ROLES = [
   { id: "PLAYER", label: "Player", desc: "Register for tournaments, view leaderboards.", icon: User, color: "text-openclub-800", bg: "bg-emerald-50" },
@@ -457,7 +459,52 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, []);
 
+  const isEditingPlayer = Boolean(editingUser && editingUser.role === "PLAYER");
+  const isEditingOrganizer = Boolean(editingUser && editingUser.role !== "PLAYER");
+  const activeSteps = isEditingPlayer
+    ? PLAYER_EDIT_STEPS
+    : isEditingOrganizer
+      ? ORGANIZER_EDIT_STEPS
+      : CREATE_STEPS;
+
   const validateStep = (s: number): string | null => {
+    if (isEditingPlayer) {
+      if (s === 1) {
+        if (!formData.firstName.trim()) return "First name is required";
+        if (!formData.surname.trim()) return "Surname is required";
+        if (!formData.email.trim()) return "Email is required";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) return "Invalid email address";
+        if (!formData.phone.trim()) return "Phone number is required";
+      }
+      if (s === 3) {
+        if (!formData.status) return "Account status is required";
+        if (!formData.handicap) return "Playing handicap is required";
+        const h = parseFloat(formData.handicap);
+        if (isNaN(h) || h < -10 || h > 54) return "Handicap must be between -10.0 and 54.0 (WHS standard)";
+      }
+      return null;
+    }
+
+    if (isEditingOrganizer) {
+      if (s === 1) {
+        if (!formData.firstName.trim()) return "First name is required";
+        if (!formData.surname.trim()) return "Surname is required";
+        if (!formData.email.trim()) return "Email is required";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) return "Invalid email address";
+        if (!formData.phone.trim()) return "Phone number is required";
+        if (!formData.status) return "Account status is required";
+      }
+      if (s === 2 && (formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER"))) {
+        if (!orgProfile.name.trim()) return "Organization Name is required";
+        if (!orgProfile.type.trim()) return "Organization Type is required";
+        if (orgProfile.type === "Other" && !orgProfile.customType.trim()) return "Custom organization type is required";
+      }
+      if (s === 3 && (formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER"))) {
+        if (!orgProfile.address.trim()) return "Organization Address is required";
+      }
+      return null;
+    }
+
     if (s === 1) {
       if (!formData.firstName.trim()) return "First name is required";
       if (!editingUser && !formData.middleName.trim()) return "Middle name is required";
@@ -512,84 +559,84 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
   };
 
   const openStepRuleModal = (targetStep: number): boolean => {
-    if (targetStep === 1) {
-      if (!editingUser && formData.dob) {
-        const birthDate = new Date(formData.dob);
-        const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-          age--;
-        }
-        if (age < 13) {
-          setRuleModal({
-            title: "Minimum Age Requirement",
-            subtitle: "Basic Information · User Setup",
-            iconType: "danger",
-            heading: "User does not meet minimum age",
-            description: (
-              <>
-                Users must be at least <strong className="font-semibold text-[#0F172A]">13 years old</strong> to register on OpenClubOS. The selected date of birth corresponds to an age of{" "}
-                <strong className="font-semibold text-[#0F172A]">{Math.max(0, age)} {age === 1 ? "year" : "years"}</strong>.
-              </>
-            ),
-            metrics: [
-              { label: "Entered Age", value: `${Math.max(0, age)} yrs` },
-              { label: "Minimum Age", value: "13 yrs", highlight: true },
-            ],
-            contextNote: {
-              left: (
-                <>
-                  Required: <strong className="font-semibold text-[#0F172A]">Date of birth 13+ years ago</strong>
-                </>
-              ),
-              right: "AGE POLICY",
-            },
-            cancelLabel: "Adjust Date of Birth",
-            hideAction: true,
-          });
-          return true;
-        }
-      }
+    const checkHandicap = (isEditingPlayer && targetStep === 3) || (!editingUser && targetStep === 1);
 
-      if (formData.roles.includes("PLAYER") && formData.handicap) {
-        const h = parseFloat(formData.handicap);
-        if (h > 54 || h < -10) {
-          const clamped = h > 54 ? "54" : "0";
-          setRuleModal({
-            title: "WHS Handicap Limit Exceeded",
-            subtitle: "Basic Information · User Setup",
-            iconType: "danger",
-            heading: h > 54 ? "Playing handicap exceeds WHS maximum (54.0)" : "Playing handicap is below -10.0",
-            description: (
+    if (!editingUser && targetStep === 1 && formData.dob) {
+      const birthDate = new Date(formData.dob);
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      if (age < 13) {
+        setRuleModal({
+          title: "Minimum Age Requirement",
+          subtitle: "Basic Information · User Setup",
+          iconType: "danger",
+          heading: "User does not meet minimum age",
+          description: (
+            <>
+              Users must be at least <strong className="font-semibold text-[#0F172A]">13 years old</strong> to register on OpenClubOS. The selected date of birth corresponds to an age of{" "}
+              <strong className="font-semibold text-[#0F172A]">{Math.max(0, age)} {age === 1 ? "year" : "years"}</strong>.
+            </>
+          ),
+          metrics: [
+            { label: "Entered Age", value: `${Math.max(0, age)} yrs` },
+            { label: "Minimum Age", value: "13 yrs", highlight: true },
+          ],
+          contextNote: {
+            left: (
               <>
-                Under the World Handicap System (WHS), the maximum allowed handicap index is{" "}
-                <strong className="font-semibold text-[#0F172A]">54.0</strong> (and plus handicaps go down to{" "}
-                <strong className="font-semibold text-[#0F172A]">-10.0</strong>).{" "}
-                <strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong> is outside the valid range.
+                Required: <strong className="font-semibold text-[#0F172A]">Date of birth 13+ years ago</strong>
               </>
             ),
-            metrics: [
-              { label: "Entered Handicap", value: h.toFixed(1) },
-              { label: "WHS Maximum", value: "54.0", highlight: true },
-            ],
-            contextNote: {
-              left: (
-                <>
-                  Allowed: <strong className="font-semibold text-[#0F172A]">-10.0 to 54.0</strong>
-                </>
-              ),
-              right: "WHS STANDARD",
-            },
-            cancelLabel: "Close",
-            actionLabel: `Set to ${clamped}.0`,
-            onAction: () => {
-              setFormData((prev) => ({ ...prev, handicap: clamped }));
-              setRuleModal(null);
-            },
-          });
-          return true;
-        }
+            right: "AGE POLICY",
+          },
+          cancelLabel: "Adjust Date of Birth",
+          hideAction: true,
+        });
+        return true;
+      }
+    }
+
+    if (checkHandicap && formData.roles.includes("PLAYER") && formData.handicap) {
+      const h = parseFloat(formData.handicap);
+      if (h > 54 || h < -10) {
+        const clamped = h > 54 ? "54" : "0";
+        setRuleModal({
+          title: "WHS Handicap Limit Exceeded",
+          subtitle: isEditingPlayer ? "Golf & Club Profile · Edit Player" : "Basic Information · User Setup",
+          iconType: "danger",
+          heading: h > 54 ? "Playing handicap exceeds WHS maximum (54.0)" : "Playing handicap is below -10.0",
+          description: (
+            <>
+              Under the World Handicap System (WHS), the maximum allowed handicap index is{" "}
+              <strong className="font-semibold text-[#0F172A]">54.0</strong> (and plus handicaps go down to{" "}
+              <strong className="font-semibold text-[#0F172A]">-10.0</strong>).{" "}
+              <strong className="font-semibold text-[#0F172A]">{h.toFixed(1)}</strong> is outside the valid range.
+            </>
+          ),
+          metrics: [
+            { label: "Entered Handicap", value: h.toFixed(1) },
+            { label: "WHS Maximum", value: "54.0", highlight: true },
+          ],
+          contextNote: {
+            left: (
+              <>
+                Allowed: <strong className="font-semibold text-[#0F172A]">-10.0 to 54.0</strong>
+              </>
+            ),
+            right: "WHS STANDARD",
+          },
+          cancelLabel: "Close",
+          actionLabel: `Set to ${clamped}.0`,
+          onAction: () => {
+            setFormData((prev) => ({ ...prev, handicap: clamped }));
+            setRuleModal(null);
+          },
+        });
+        return true;
       }
     }
     return false;
@@ -607,11 +654,11 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     let nextStep = step + 1;
     const needsOrg = formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER");
 
-    if (step === 2 && !needsOrg) {
+    if (!editingUser && step === 2 && !needsOrg) {
       nextStep = 4; // Jump to Review & Confirm
     }
 
-    if (nextStep === 3) {
+    if ((isEditingOrganizer && nextStep === 2) || (!editingUser && nextStep === 3)) {
       const fullName = `${formData.firstName} ${formData.middleName} ${formData.surname}`.replace(/\s+/g, ' ').trim();
       setOrgProfile(prev => ({
         ...prev,
@@ -622,7 +669,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       }));
     }
 
-    if (nextStep <= STEPS.length) {
+    if (nextStep <= activeSteps.length) {
       setStep(nextStep);
       setShowValidation(false);
     } else {
@@ -634,7 +681,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     let prevStep = step - 1;
     const needsOrg = formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER");
 
-    if (step === 4 && !needsOrg) {
+    if (!editingUser && step === 4 && !needsOrg) {
       prevStep = 2;
     }
 
@@ -651,7 +698,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     const needsOrg = formData.roles.includes("CLUB_ADMIN") || formData.roles.includes("MARKER");
 
     for (let s = 1; s < targetStep; s++) {
-      if (s === 3 && !needsOrg) continue;
+      if (!editingUser && s === 3 && !needsOrg) continue;
       const err = validateStep(s);
       if (err) {
         setShowValidation(true);
@@ -662,7 +709,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       }
     }
 
-    if (targetStep === 3 && !needsOrg) {
+    if (!editingUser && targetStep === 3 && !needsOrg) {
       setRuleModal({
         title: "Organization Step Not Required",
         subtitle: "Role & Permissions · User Setup",
@@ -814,7 +861,1034 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     }
   };
 
+  const renderStepHeader = (
+    stepNum: number,
+    icon: React.ReactNode,
+    title: string,
+    subtitle: string,
+  ) => (
+    <div className="px-6 py-5 border-b border-[#E1EFE5] bg-[#FAFCFB] flex items-center gap-4">
+      <div className="w-11 h-11 rounded-2xl bg-[#E8F5ED] border border-[#009A60]/15 flex items-center justify-center text-[#009A60] shrink-0">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60] block">
+          Step {stepNum} of {activeSteps.length}
+        </span>
+        <h4 className="text-[18px] font-semibold text-[#0F172A] leading-tight mt-0.5">
+          {title}
+        </h4>
+        <p className="text-[14px] font-normal text-[#64748B] mt-0.5">{subtitle}</p>
+      </div>
+    </div>
+  );
+
+  const renderPlayerEditStep = () => {
+    const birthDate = formData.dob ? new Date(formData.dob) : null;
+    let ageText = "";
+    if (birthDate && !isNaN(birthDate.getTime())) {
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+      ageText = `(${age} yrs)`;
+    }
+
+    switch (step) {
+      case 1:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              1,
+              <User className="w-5 h-5" />,
+              "Personal Identity",
+              "Profile photo, full name, and primary contact details for this player."
+            )}
+            <div className="p-6 space-y-6">
+              {/* Profile Photo */}
+              <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB]">
+                <div className="relative shrink-0">
+                  {formData.profileImage ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-[#E1EFE5] bg-white h-24 w-24 shadow-xs">
+                      <img src={formData.profileImage} alt="Profile" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, profileImage: "" })}
+                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-[#0F172A]/70 text-white flex items-center justify-center hover:bg-[#0F172A] transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-24 w-24 border-2 border-dashed border-[#E1EFE5] rounded-2xl flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:border-[#009A60] hover:bg-[#E8F5ED]/40 transition-all group bg-white"
+                    >
+                      <Upload className="w-5 h-5 text-[#94A3B8] group-hover:text-[#009A60]" />
+                      <span className="text-[11px] font-medium text-[#64748B]">Upload</span>
+                    </div>
+                  )}
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+                </div>
+                <div className="text-center sm:text-left">
+                  <p className="text-[15px] font-semibold text-[#0F172A]">Player Profile Photo</p>
+                  <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                    Displayed on tournament leaderboards, flights, and player cards. JPG, PNG or WebP.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E1EFE5] bg-white text-[13px] font-medium text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {formData.profileImage ? "Change Photo" : "Upload Photo"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Names */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <Field label="First Name" required>
+                  <Input
+                    placeholder="Enter first name"
+                    value={formData.firstName}
+                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                    className={cn(showValidation && !formData.firstName && "!border-red-500")}
+                  />
+                </Field>
+                <Field label="Middle Name" optional>
+                  <Input
+                    placeholder="Optional"
+                    value={formData.middleName}
+                    onChange={(e) => setFormData({ ...formData, middleName: e.target.value })}
+                  />
+                </Field>
+                <Field label="Surname" required>
+                  <Input
+                    placeholder="Enter surname"
+                    value={formData.surname}
+                    onChange={(e) => setFormData({ ...formData, surname: e.target.value })}
+                    className={cn(showValidation && !formData.surname && "!border-red-500")}
+                  />
+                </Field>
+              </div>
+
+              {/* Contact */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Email Address" required>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
+                    <Input
+                      placeholder="Enter email address"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className={cn("pl-10", showValidation && !formData.email && "!border-red-500")}
+                    />
+                  </div>
+                </Field>
+                <Field label="Phone Number" required>
+                  <div className="flex gap-2">
+                    <div className="h-10 px-3 bg-[#F4F7F5] border border-[#E1EFE5] rounded-xl flex items-center justify-center text-[14px] font-medium text-[#64748B] shrink-0 min-w-[60px]">
+                      +{countryCode}
+                    </div>
+                    <div className="relative flex-1">
+                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
+                      <Input
+                        placeholder="Enter phone number"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "") })}
+                        className={cn("pl-10", showValidation && !formData.phone && "!border-red-500")}
+                      />
+                    </div>
+                  </div>
+                </Field>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              2,
+              <MapPin className="w-5 h-5" />,
+              "Demographics & Location",
+              "Date of birth, gender, and residential location details."
+            )}
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="Date of Birth">
+                  <DatePicker
+                    value={formData.dob}
+                    onValueChange={(v) => setFormData({ ...formData, dob: v })}
+                    maxDate={maxDobDate}
+                  />
+                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1">
+                    Used for age category eligibility (Junior, Senior, Veterans).
+                  </p>
+                </Field>
+                <Field label="Gender">
+                  <SearchableSelect
+                    value={formData.gender}
+                    onValueChange={(v) => setFormData({ ...formData, gender: v })}
+                    options={[
+                      { value: "MALE", label: "Male" },
+                      { value: "FEMALE", label: "Female" },
+                      { value: "OTHER", label: "Other" },
+                    ]}
+                    placeholder="Select gender"
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Country">
+                  <SearchableSelect
+                    value={formData.country}
+                    onValueChange={(v) => setFormData({ ...formData, country: v, state: "", city: "" })}
+                    options={countryOptions}
+                    placeholder="Select country"
+                  />
+                </Field>
+                <Field label="State / Province">
+                  <SearchableSelect
+                    value={formData.state}
+                    onValueChange={(v) => setFormData({ ...formData, state: v, city: "" })}
+                    options={stateOptions}
+                    disabled={!formData.country}
+                    placeholder="Select state / province"
+                  />
+                </Field>
+                <Field label="LGA / City">
+                  {cityOptions.length > 0 ? (
+                    <SearchableSelect
+                      value={formData.city}
+                      onValueChange={(v) => setFormData({ ...formData, city: v })}
+                      options={cityOptions}
+                      disabled={!formData.state}
+                      placeholder="Select LGA / City"
+                    />
+                  ) : (
+                    <Input
+                      placeholder="Enter LGA / city"
+                      value={formData.city}
+                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      disabled={!formData.state}
+                    />
+                  )}
+                </Field>
+              </div>
+
+              <Field label="Residential Address" optional>
+                <textarea
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  placeholder="Enter full residential address"
+                  className="flex h-24 w-full rounded-xl border border-[#E1EFE5] shadow-xs bg-[#F5F7F6] px-3.5 py-2.5 text-[15px] font-normal text-[#334155] transition-all placeholder:text-[#94A3B8] focus:bg-white focus:border-[#009A60] focus:ring-[3px] focus:ring-[#009A60]/15 focus-visible:outline-none resize-none"
+                />
+              </Field>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              3,
+              <Trophy className="w-5 h-5" />,
+              "Golf & Club Profile",
+              "Assign home golf club, WHS playing handicap, classification, and account status."
+            )}
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="Home Golf Club">
+                  <SearchableSelect
+                    value={formData.homeClubName}
+                    onValueChange={(v) => setFormData((prev) => ({ ...prev, homeClubName: v }))}
+                    options={
+                      formData.homeClubName &&
+                      !playerClubOptions.some((o) => o.value === formData.homeClubName)
+                        ? [
+                            { value: formData.homeClubName, label: formData.homeClubName },
+                            ...playerClubOptions,
+                          ]
+                        : playerClubOptions
+                    }
+                    placeholder="Select Home Golf Club"
+                    searchPlaceholder="Search all clubs & courses..."
+                    searchable={true}
+                  />
+                </Field>
+
+                <Field label="Playing Handicap" required>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min={-10}
+                      max={54}
+                      step="0.1"
+                      placeholder="e.g. 15.4"
+                      value={formData.handicap}
+                      onChange={(e) => setFormData({ ...formData, handicap: e.target.value })}
+                      className={cn("pr-16 font-normal text-[#0F172A]", showValidation && !formData.handicap && "!border-red-500")}
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-[#009A60] bg-[#E8F5ED] px-2 py-0.5 rounded-md">
+                      MAX 54
+                    </span>
+                  </div>
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Player Classification">
+                  <SearchableSelect
+                    value={formData.classification}
+                    onValueChange={(v) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        classification: v as "BEGINNER" | "AMATEUR" | "PROFESSIONAL",
+                        handicap: v === "PROFESSIONAL" ? "0" : prev.handicap,
+                      }))
+                    }
+                    options={[
+                      { value: "AMATEUR", label: "Amateur" },
+                      { value: "BEGINNER", label: "Beginner" },
+                      { value: "PROFESSIONAL", label: "Professional (PRO.)" },
+                    ]}
+                    searchable={false}
+                  />
+                </Field>
+
+                <Field label="Account Status" required>
+                  <SearchableSelect
+                    value={formData.status}
+                    onValueChange={(v) => setFormData({ ...formData, status: v as any })}
+                    options={[
+                      { value: "ACTIVE", label: "Active" },
+                      { value: "SUSPENDED", label: "Suspended" },
+                    ]}
+                    searchable={false}
+                  />
+                </Field>
+              </div>
+
+              {formData.classification === "PROFESSIONAL" && (
+                <div className="space-y-5 pt-2 border-t border-[#E1EFE5]/70">
+                  <Field label="Pro Tour / PGA ID (Optional)">
+                    <Input
+                      placeholder="e.g. PGA-NG-2026-042"
+                      value={formData.proTourId}
+                      onChange={(e) => setFormData({ ...formData, proTourId: e.target.value })}
+                    />
+                  </Field>
+
+                  <div className="rounded-2xl border border-[#E1EFE5] bg-[#F5FAF6] p-5 space-y-4">
+                    <div
+                      className="flex items-center justify-between gap-4 cursor-pointer"
+                      onClick={() =>
+                        setFormData((prev) => ({ ...prev, isVerifiedPro: !prev.isVerifiedPro }))
+                      }
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-semibold text-[#0F172A]">
+                            Verified Club Pro (Coaching Enabled)
+                          </span>
+                          {formData.isVerifiedPro && (
+                            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5ED] text-[#009A60]">
+                              VERIFIED PRO
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                          Approve this professional golfer to list paid coaching services and accept bookings at their home club.
+                        </p>
+                      </div>
+                      <div
+                        className={cn(
+                          "relative w-11 h-6 rounded-full transition-colors shrink-0",
+                          formData.isVerifiedPro ? "bg-[#009A60]" : "bg-[#D1DDD6]",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all",
+                            formData.isVerifiedPro ? "left-6" : "left-1",
+                          )}
+                        />
+                      </div>
+                    </div>
+
+                    {formData.isVerifiedPro && (
+                      <div className="pt-3 border-t border-[#E1EFE5] space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <Field label="Coaching Experience (Years)">
+                            <Input
+                              type="number"
+                              min={0}
+                              max={60}
+                              placeholder="e.g. 10"
+                              value={formData.proExperienceYears}
+                              onChange={(e) =>
+                                setFormData({ ...formData, proExperienceYears: e.target.value })
+                              }
+                            />
+                          </Field>
+                          <Field label="Coaching Bio (Optional)">
+                            <Input
+                              placeholder="e.g. PGA-certified coach focusing on swing & short game"
+                              value={formData.proBio}
+                              onChange={(e) => setFormData({ ...formData, proBio: e.target.value })}
+                            />
+                          </Field>
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#64748B] mb-2">
+                            Coaching Specialties
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {["Full Swing", "Short Game", "Putting", "Playing Lesson", "Juniors"].map(
+                              (spec) => {
+                                const active = formData.proSpecialties.includes(spec);
+                                return (
+                                  <button
+                                    key={spec}
+                                    type="button"
+                                    onClick={() =>
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        proSpecialties: active
+                                          ? prev.proSpecialties.filter((s) => s !== spec)
+                                          : [...prev.proSpecialties, spec],
+                                      }))
+                                    }
+                                    className={cn(
+                                      "px-3.5 py-1.5 rounded-full text-[13px] font-medium border transition-all cursor-pointer",
+                                      active
+                                        ? "bg-[#009A60] border-[#009A60] text-white font-semibold"
+                                        : "bg-white border-[#E1EFE5] text-[#475569] hover:border-[#009A60]/50",
+                                    )}
+                                  >
+                                    {spec}
+                                  </button>
+                                );
+                              },
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+
+      case 4: {
+        const countryLabel = Country.getCountryByCode(formData.country)?.name || formData.country;
+        const stateLabel = State.getStateByCodeAndCountry(formData.state, formData.country)?.name || formData.state;
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              4,
+              <CheckCircle2 className="w-5 h-5" />,
+              "Review & Save",
+              "Confirm the updated player details before saving changes."
+            )}
+            <div className="p-6 space-y-5">
+              {/* Hero Summary */}
+              <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl border border-[#E1EFE5] bg-white overflow-hidden flex items-center justify-center shrink-0">
+                  {formData.profileImage ? (
+                    <img src={formData.profileImage} alt="Player" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-[16px] font-semibold text-[#009A60]">
+                      {(formData.firstName?.[0] || "P").toUpperCase()}{(formData.surname?.[0] || "").toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60] block">
+                    Player Profile
+                  </span>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A] mt-0.5 truncate">
+                    {`${formData.firstName} ${formData.middleName} ${formData.surname}`.replace(/\s+/g, " ").trim()}
+                  </h4>
+                  <p className="text-[13px] font-normal text-[#64748B] truncate">{formData.email}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide bg-[#E8F5ED] text-[#009A60]">
+                    {formData.classification}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#64748B]">
+                    <span className={cn("w-2 h-2 rounded-full", formData.status === "ACTIVE" ? "bg-[#009A60]" : "bg-amber-500")} />
+                    {formData.status}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Personal & Location */}
+                <div className="rounded-2xl border border-[#E1EFE5] bg-white p-5 space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[#E1EFE5] pb-2.5">
+                    <User className="w-4 h-4 text-[#009A60]" />
+                    <h5 className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-[0.14em]">
+                      Personal &amp; Location
+                    </h5>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Date of Birth</span>
+                      <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                        {formData.dob ? `${formData.dob} ${ageText}` : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Gender</span>
+                      <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                        {formData.gender === "MALE" ? "Male" : formData.gender === "FEMALE" ? "Female" : formData.gender || "—"}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Phone Number</span>
+                    <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                      {formData.phone ? `+${countryCode} ${formData.phone}` : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Address</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal mt-0.5 block">{formData.address || "—"}</span>
+                    <span className="text-[12px] text-[#94A3B8] mt-1 block">
+                      {[formData.city, stateLabel, countryLabel].filter(Boolean).join(", ") || "—"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Golf & Club Profile */}
+                <div className="rounded-2xl border border-[#E1EFE5] bg-white p-5 space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[#E1EFE5] pb-2.5">
+                    <Trophy className="w-4 h-4 text-[#009A60]" />
+                    <h5 className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-[0.14em]">
+                      Golf &amp; Club Profile
+                    </h5>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Home Golf Club</span>
+                    <span className="text-[14px] text-[#0F172A] font-semibold mt-0.5 block">
+                      {formData.homeClubName || "Independent Golfer"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Playing Handicap</span>
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded-lg bg-[#E8F5ED] text-[#009A60] text-[13px] font-semibold">
+                        HCP {formData.handicap || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Classification</span>
+                      <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                        {formData.classification}
+                      </span>
+                    </div>
+                  </div>
+                  {formData.classification === "PROFESSIONAL" && (
+                    <div className="pt-2 border-t border-[#E1EFE5]">
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Club Pro Coaching</span>
+                      <span className="text-[13px] font-semibold text-[#009A60] mt-0.5 block">
+                        {formData.isVerifiedPro ? "Verified Club Pro (Enabled)" : "Standard Pro Profile"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      default:
+        return null;
+    }
+  };
+
+  const renderOrganizerEditStep = () => {
+    const birthDate = formData.dob ? new Date(formData.dob) : null;
+    let ageText = "";
+    if (birthDate && !isNaN(birthDate.getTime())) {
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+      ageText = `(${age} yrs)`;
+    }
+
+    switch (step) {
+      case 1:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              1,
+              <User className="w-5 h-5" />,
+              "Contact Person",
+              "Primary organizer representative, contact details, and account status."
+            )}
+            <div className="p-6 space-y-6">
+              {/* Profile Photo */}
+              <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB]">
+                <div className="relative shrink-0">
+                  {formData.profileImage ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-[#E1EFE5] bg-white h-24 w-24 shadow-xs">
+                      <img src={formData.profileImage} alt="Profile" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, profileImage: "" })}
+                        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-[#0F172A]/70 text-white flex items-center justify-center hover:bg-[#0F172A] transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-24 w-24 border-2 border-dashed border-[#E1EFE5] rounded-2xl flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:border-[#009A60] hover:bg-[#E8F5ED]/40 transition-all group bg-white"
+                    >
+                      <Upload className="w-5 h-5 text-[#94A3B8] group-hover:text-[#009A60]" />
+                      <span className="text-[11px] font-medium text-[#64748B]">Upload</span>
+                    </div>
+                  )}
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+                </div>
+                <div className="text-center sm:text-left">
+                  <p className="text-[15px] font-semibold text-[#0F172A]">Contact Person Photo</p>
+                  <p className="text-[13px] font-normal text-[#64748B] mt-0.5">
+                    Avatar shown in the organizer directory and admin sidebar. JPG, PNG or WebP.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E1EFE5] bg-white text-[13px] font-medium text-[#009A60] hover:bg-[#E8F5ED] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {formData.profileImage ? "Change Photo" : "Upload Photo"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Names */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <Field label="First Name" required>
+                  <Input
+                    placeholder="Enter first name"
+                    value={formData.firstName}
+                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                    className={cn(showValidation && !formData.firstName && "!border-red-500")}
+                  />
+                </Field>
+                <Field label="Middle Name" optional>
+                  <Input
+                    placeholder="Optional"
+                    value={formData.middleName}
+                    onChange={(e) => setFormData({ ...formData, middleName: e.target.value })}
+                  />
+                </Field>
+                <Field label="Surname" required>
+                  <Input
+                    placeholder="Enter surname"
+                    value={formData.surname}
+                    onChange={(e) => setFormData({ ...formData, surname: e.target.value })}
+                    className={cn(showValidation && !formData.surname && "!border-red-500")}
+                  />
+                </Field>
+              </div>
+
+              {/* Contact */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Email Address" required>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
+                    <Input
+                      placeholder="Enter email address"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className={cn("pl-10", showValidation && !formData.email && "!border-red-500")}
+                    />
+                  </div>
+                </Field>
+                <Field label="Phone Number" required>
+                  <div className="flex gap-2">
+                    <div className="h-10 px-3 bg-[#F4F7F5] border border-[#E1EFE5] rounded-xl flex items-center justify-center text-[14px] font-medium text-[#64748B] shrink-0 min-w-[60px]">
+                      +{countryCode}
+                    </div>
+                    <div className="relative flex-1">
+                      <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]" />
+                      <Input
+                        placeholder="Enter phone number"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "") })}
+                        className={cn("pl-10", showValidation && !formData.phone && "!border-red-500")}
+                      />
+                    </div>
+                  </div>
+                </Field>
+              </div>
+
+              {/* DOB, Gender, Status */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Date of Birth">
+                  <DatePicker
+                    value={formData.dob}
+                    onValueChange={(v) => setFormData({ ...formData, dob: v })}
+                    maxDate={maxDobDate}
+                  />
+                </Field>
+                <Field label="Gender">
+                  <SearchableSelect
+                    value={formData.gender}
+                    onValueChange={(v) => setFormData({ ...formData, gender: v })}
+                    options={[
+                      { value: "MALE", label: "Male" },
+                      { value: "FEMALE", label: "Female" },
+                      { value: "OTHER", label: "Other" },
+                    ]}
+                    placeholder="Select gender"
+                  />
+                </Field>
+                <Field label="Account Status" required>
+                  <SearchableSelect
+                    value={formData.status}
+                    onValueChange={(v) => setFormData({ ...formData, status: v as any })}
+                    options={[
+                      { value: "ACTIVE", label: "Active" },
+                      { value: "SUSPENDED", label: "Suspended" },
+                    ]}
+                    searchable={false}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              2,
+              <Building2 className="w-5 h-5" />,
+              "Organization Identity",
+              "Organization name, classification, logo, website, and overview."
+            )}
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="Organization Name" required>
+                  <Input
+                    value={orgProfile.name}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, name: e.target.value })}
+                    placeholder="e.g. Lakowe Golf Club"
+                    className={cn(showValidation && !orgProfile.name.trim() && "!border-red-500")}
+                  />
+                </Field>
+                <Field label="Organization Type" required>
+                  <SearchableSelect
+                    value={orgProfile.type}
+                    onValueChange={(v) => setOrgProfile({ ...orgProfile, type: v })}
+                    options={[
+                      { value: "Golf Club", label: "Golf Club" },
+                      { value: "Tournament Organizer", label: "Tournament Organizer" },
+                      { value: "Sports Association", label: "Sports Association" },
+                      { value: "Other", label: "Other" },
+                    ]}
+                    triggerClassName={cn(showValidation && !orgProfile.type.trim() && "!border-red-500")}
+                  />
+                </Field>
+              </div>
+
+              {orgProfile.type === "Other" && (
+                <Field label="Specify Organization Type" required>
+                  <Input
+                    value={orgProfile.customType}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, customType: e.target.value })}
+                    placeholder="Enter organization type"
+                    className={cn(showValidation && !orgProfile.customType.trim() && "!border-red-500")}
+                  />
+                </Field>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+                <Field label="Organization Logo" optional>
+                  <div className="relative h-[104px]">
+                    {orgProfile.logo ? (
+                      <div className="relative rounded-2xl overflow-hidden border border-[#E1EFE5] bg-[#FAFCFB] h-[104px] w-[104px]">
+                        <img src={orgProfile.logo} alt="Logo" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setOrgProfile({ ...orgProfile, logo: "" })}
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-[#0F172A]/70 text-white flex items-center justify-center hover:bg-[#0F172A] transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => orgLogoInputRef.current?.click()}
+                        className="h-[104px] w-full border-2 border-dashed border-[#E1EFE5] rounded-2xl flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:border-[#009A60] hover:bg-[#E8F5ED]/30 transition-all group bg-[#FAFCFB]"
+                      >
+                        <Upload className="w-4 h-4 text-[#94A3B8] group-hover:text-[#009A60]" />
+                        <p className="text-[12px] font-medium text-[#475569]">Upload Logo</p>
+                        <p className="text-[11px] font-normal text-[#94A3B8]">JPG, PNG or WebP</p>
+                      </div>
+                    )}
+                    <input ref={orgLogoInputRef} type="file" accept="image/*" className="hidden" onChange={handleOrgLogoChange} />
+                  </div>
+                </Field>
+                <Field label="Website" optional>
+                  <Input
+                    value={orgProfile.website}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, website: e.target.value })}
+                    placeholder="e.g. https://lakowegolfclub.com"
+                  />
+                  <p className="text-[12px] font-normal text-[#94A3B8] mt-1.5">
+                    Public club or organizer website link.
+                  </p>
+                </Field>
+              </div>
+
+              <Field label="About the Organization" optional>
+                <div className="relative">
+                  <textarea
+                    value={orgProfile.about}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, about: e.target.value.slice(0, 500) })}
+                    placeholder="Brief description of the club or organizing committee..."
+                    className="w-full h-24 rounded-xl border border-[#E1EFE5] shadow-xs bg-[#F5F7F6] px-3.5 py-2.5 text-[15px] font-normal transition-all focus:bg-white focus:border-[#009A60] focus:ring-[3px] focus:ring-[#009A60]/15 focus-visible:outline-none resize-none pr-14 text-[#334155] placeholder:text-[#94A3B8]"
+                  />
+                  <span className="absolute bottom-2.5 right-3 text-[12px] text-[#94A3B8] font-normal">
+                    {orgProfile.about.length}/500
+                  </span>
+                </div>
+              </Field>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              3,
+              <MapPin className="w-5 h-5" />,
+              "Location & Socials",
+              "Physical club address and optional social media handles."
+            )}
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <Field label="Country" required>
+                  <SearchableSelect
+                    value={orgProfile.country}
+                    onValueChange={(v) => setOrgProfile({ ...orgProfile, country: v, state: "", city: "" })}
+                    options={countryOptions}
+                    triggerClassName={cn(showValidation && !orgProfile.country && "!border-red-500")}
+                    placeholder="Select country"
+                  />
+                </Field>
+                <Field label="State / Province" required>
+                  <SearchableSelect
+                    value={orgProfile.state}
+                    onValueChange={(v) => setOrgProfile({ ...orgProfile, state: v, city: "" })}
+                    options={orgStateOptions}
+                    disabled={!orgProfile.country}
+                    triggerClassName={cn(showValidation && !orgProfile.state && "!border-red-500")}
+                    placeholder="Select state / province"
+                  />
+                </Field>
+                <Field label="LGA / City" required>
+                  {orgCityOptions.length > 0 ? (
+                    <SearchableSelect
+                      value={orgProfile.city}
+                      onValueChange={(v) => setOrgProfile({ ...orgProfile, city: v })}
+                      options={orgCityOptions}
+                      disabled={!orgProfile.state}
+                      triggerClassName={cn(showValidation && !orgProfile.city && "!border-red-500")}
+                      placeholder="Select LGA / City"
+                    />
+                  ) : (
+                    <Input
+                      placeholder="Enter LGA / city"
+                      value={orgProfile.city}
+                      onChange={(e) => setOrgProfile({ ...orgProfile, city: e.target.value })}
+                      className={cn(showValidation && !orgProfile.city && "!border-red-500")}
+                      disabled={!orgProfile.state}
+                    />
+                  )}
+                </Field>
+              </div>
+
+              <Field label="Organization Address" required>
+                <div className="relative">
+                  <textarea
+                    value={orgProfile.address}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, address: e.target.value.slice(0, 200) })}
+                    placeholder="KM 42, Lekki-Epe Expressway, Lakowe, Lagos State, Nigeria."
+                    className={cn(
+                      "w-full h-24 rounded-xl border shadow-xs bg-[#F5F7F6] px-3.5 py-2.5 text-[15px] font-normal transition-all focus:bg-white focus:border-[#009A60] focus:ring-[3px] focus:ring-[#009A60]/15 focus-visible:outline-none resize-none pr-14 text-[#334155] placeholder:text-[#94A3B8]",
+                      showValidation && !orgProfile.address.trim() ? "!border-red-500" : "border-[#E1EFE5]"
+                    )}
+                  />
+                  <span className="absolute bottom-2.5 right-3 text-[12px] text-[#94A3B8] font-normal">
+                    {orgProfile.address.length}/200
+                  </span>
+                </div>
+              </Field>
+
+              <div className="pt-2 border-t border-[#E1EFE5]/70 space-y-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] block">
+                  Social Media (Optional)
+                </span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex gap-2.5 items-center border border-[#E1EFE5] rounded-xl px-3.5 py-2.5 bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#009A60]">
+                    <span className="text-[#94A3B8] text-[12px] font-semibold w-4 text-center">f</span>
+                    <input
+                      value={orgProfile.facebook}
+                      onChange={(e) => setOrgProfile({ ...orgProfile, facebook: e.target.value })}
+                      placeholder="facebook.com/handle"
+                      className="bg-transparent border-none text-[14px] font-normal focus:ring-0 w-full focus:outline-none text-[#0F172A] placeholder:text-[#94A3B8] p-0"
+                    />
+                  </div>
+                  <div className="flex gap-2.5 items-center border border-[#E1EFE5] rounded-xl px-3.5 py-2.5 bg-[#F5F7F6] focus-within:bg-white focus-within:border-[#009A60]">
+                    <span className="text-[#94A3B8] text-[12px] font-semibold w-4 text-center">in</span>
+                    <input
+                      value={orgProfile.instagram}
+                      onChange={(e) => setOrgProfile({ ...orgProfile, instagram: e.target.value })}
+                      placeholder="instagram.com/handle"
+                      className="bg-transparent border-none text-[14px] font-normal focus:ring-0 w-full focus:outline-none text-[#0F172A] placeholder:text-[#94A3B8] p-0"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 4: {
+        const orgCountryLabel = Country.getCountryByCode(orgProfile.country)?.name || orgProfile.country;
+        const orgStateLabel = State.getStateByCodeAndCountry(orgProfile.state, orgProfile.country)?.name || orgProfile.state;
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {renderStepHeader(
+              4,
+              <CheckCircle2 className="w-5 h-5" />,
+              "Review & Save",
+              "Confirm the updated organizer and organization details before saving."
+            )}
+            <div className="p-6 space-y-5">
+              {/* Hero Summary */}
+              <div className="rounded-2xl border border-[#E1EFE5] bg-[#FAFCFB] p-4 flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl border border-[#E1EFE5] bg-white overflow-hidden flex items-center justify-center shrink-0">
+                  {orgProfile.logo || formData.profileImage ? (
+                    <img src={orgProfile.logo || formData.profileImage} alt="Organizer" className="w-full h-full object-cover" />
+                  ) : (
+                    <Building2 className="w-6 h-6 text-[#009A60]" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#009A60] block">
+                    Organizer Account
+                  </span>
+                  <h4 className="text-[16px] font-semibold text-[#0F172A] mt-0.5 truncate">
+                    {orgProfile.name || `${formData.firstName} ${formData.surname}`.trim()}
+                  </h4>
+                  <p className="text-[13px] font-normal text-[#64748B] truncate">{formData.email}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide bg-sky-50 text-sky-700">
+                    {(editingUser?.role || "CLUB_ADMIN").replace("_", " ")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#64748B]">
+                    <span className={cn("w-2 h-2 rounded-full", formData.status === "ACTIVE" ? "bg-[#009A60]" : "bg-amber-500")} />
+                    {formData.status}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Contact Person */}
+                <div className="rounded-2xl border border-[#E1EFE5] bg-white p-5 space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[#E1EFE5] pb-2.5">
+                    <User className="w-4 h-4 text-[#009A60]" />
+                    <h5 className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-[0.14em]">
+                      Contact Person
+                    </h5>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Full Name</span>
+                    <span className="text-[14px] text-[#0F172A] font-semibold mt-0.5 block">
+                      {`${formData.firstName} ${formData.middleName} ${formData.surname}`.replace(/\s+/g, " ").trim()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Phone</span>
+                      <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                        {formData.phone ? `+${countryCode} ${formData.phone}` : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Date of Birth</span>
+                      <span className="text-[14px] text-[#0F172A] font-medium mt-0.5 block">
+                        {formData.dob ? `${formData.dob} ${ageText}` : "—"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Organization Details */}
+                <div className="rounded-2xl border border-[#E1EFE5] bg-white p-5 space-y-4">
+                  <div className="flex items-center gap-2 border-b border-[#E1EFE5] pb-2.5">
+                    <Building2 className="w-4 h-4 text-[#009A60]" />
+                    <h5 className="text-[11px] font-semibold text-[#94A3B8] uppercase tracking-[0.14em]">
+                      Organization Details
+                    </h5>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Name</span>
+                      <span className="text-[14px] text-[#0F172A] font-semibold mt-0.5 block truncate">
+                        {orgProfile.name || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Type</span>
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded-lg bg-[#E8F5ED] text-[#009A60] text-[12px] font-semibold">
+                        {orgProfile.type === "Other" ? orgProfile.customType : orgProfile.type || "—"}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-[0.14em] block">Location</span>
+                    <span className="text-[14px] text-[#0F172A] font-normal mt-0.5 block">{orgProfile.address || "—"}</span>
+                    <span className="text-[12px] text-[#94A3B8] mt-1 block">
+                      {[orgProfile.city, orgStateLabel, orgCountryLabel].filter(Boolean).join(", ") || "—"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      default:
+        return null;
+    }
+  };
+
   const renderStep = () => {
+    if (isEditingPlayer) return renderPlayerEditStep();
+    if (isEditingOrganizer) return renderOrganizerEditStep();
     switch (step) {
       case 1:
         return (
@@ -1759,9 +2833,15 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-[20px] font-semibold text-[#0F172A]">{editingUser ? "Edit User" : "Add User"}</h1>
+              <h1 className="text-[20px] font-semibold text-[#0F172A]">
+                {isEditingPlayer ? "Edit Player" : isEditingOrganizer ? "Edit Organizer" : "Add User"}
+              </h1>
               <p className="text-[14px] font-normal text-[#64748B] mt-0.5">
-                {editingUser ? "Update and configure the user details step by step" : "Setup and configure a new platform user step by step"}
+                {isEditingPlayer
+                  ? "Update player identity, demographics, and club handicap step by step"
+                  : isEditingOrganizer
+                    ? "Update contact person, organization identity, and location step by step"
+                    : "Setup and configure a new platform user step by step"}
               </p>
             </div>
           </div>
@@ -1776,7 +2856,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 <div className="animate-pulse">
                   <div className="h-3 w-24 rounded bg-[#E8EFEA] mx-2 mb-4" />
                   <div className="space-y-2">
-                    {STEPS.map((_, i) => (
+                    {activeSteps.map((_, i) => (
                       <div key={i} className="flex items-center gap-3.5 px-3.5 py-3 rounded-2xl">
                         <div className="w-7 h-7 shrink-0 rounded-lg bg-[#E8F5ED]" />
                         <div className="h-3.5 rounded-md bg-[#EEF4F0] flex-1" />
@@ -1797,7 +2877,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     Setup Steps
                   </p>
                   <div className="space-y-1.5">
-                    {STEPS.map((name, i) => {
+                    {activeSteps.map((name, i) => {
                       const active = step === i + 1;
                       const past = step > i + 1;
                       return (
@@ -1847,13 +2927,13 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     <div className="flex items-center justify-between text-[13px] mb-2.5">
                       <span className="font-medium text-[#64748B]">Progress</span>
                       <span className="font-semibold text-[#009A60]">
-                        {step} of {STEPS.length}
+                        {step} of {activeSteps.length}
                       </span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-[#E8F5ED] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#009A60] transition-all duration-300"
-                        style={{ width: `${(step / STEPS.length) * 100}%` }}
+                        style={{ width: `${(step / activeSteps.length) * 100}%` }}
                       />
                     </div>
                   </div>
@@ -1925,7 +3005,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 >
                   Cancel
                 </Button>
-                {step < STEPS.length ? (
+                {step < activeSteps.length ? (
                   <Button
                     onClick={handleNext}
                     className="h-10 bg-[#009A60] hover:bg-[#008754] text-white rounded-xl px-6 text-[14px] font-medium shadow-md shadow-[#009A60]/20 cursor-pointer"
@@ -1977,7 +3057,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
           <Button variant="outline" onClick={handleBack} disabled={step === 1 || loading}>Back</Button>
           <div className="flex gap-3">
             <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-            {step < STEPS.length ? (
+            {step < activeSteps.length ? (
               <Button onClick={handleNext} className="bg-[#15803D] hover:bg-[#166534] text-white px-6">
                 Next Step →
               </Button>
@@ -1993,7 +3073,7 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
       <div className="space-y-8 h-full flex flex-col">
         {/* Step Indicators - Consistent Multistep UI Style */}
         <div className="flex gap-1 border-b border-[#e1efe5] pb-4 shrink-0 overflow-x-auto no-scrollbar">
-          {STEPS.map((name, i) => {
+          {activeSteps.map((name, i) => {
             const active = step === i + 1;
             const past = step > i + 1;
             return (
