@@ -459,8 +459,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, []);
 
-  const isEditingPlayer = Boolean(editingUser && editingUser.role === "PLAYER");
-  const isEditingOrganizer = Boolean(editingUser && editingUser.role !== "PLAYER");
+  const isEditingPlayer = Boolean(editingUser && String(editingUser.role || "").toUpperCase() === "PLAYER");
+  const isEditingOrganizer = Boolean(editingUser && String(editingUser.role || "").toUpperCase() !== "PLAYER");
   const activeSteps = isEditingPlayer
     ? PLAYER_EDIT_STEPS
     : isEditingOrganizer
@@ -1537,8 +1537,8 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                 </Field>
               </div>
 
-              {/* DOB, Gender, Status */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 border-t border-[#E1EFE5]/70">
+              {/* DOB & Gender (8 fields total on Step 1) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#E1EFE5]/70">
                 <Field label="Date of Birth">
                   <DatePicker
                     value={formData.dob}
@@ -1558,17 +1558,6 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                     placeholder="Select gender"
                   />
                 </Field>
-                <Field label="Account Status" required>
-                  <SearchableSelect
-                    value={formData.status}
-                    onValueChange={(v) => setFormData({ ...formData, status: v as any })}
-                    options={[
-                      { value: "ACTIVE", label: "Active" },
-                      { value: "SUSPENDED", label: "Suspended" },
-                    ]}
-                    searchable={false}
-                  />
-                </Field>
               </div>
             </div>
           </div>
@@ -1581,10 +1570,10 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
               2,
               <Building2 className="w-5 h-5" />,
               "Organization Identity",
-              "Organization name, classification, logo, website, and overview."
+              "Organization name, classification, account status, logo, and overview."
             )}
             <div className="p-6 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <Field label="Organization Name" required>
                   <Input
                     value={orgProfile.name}
@@ -1604,6 +1593,17 @@ export function CreateUserWizard({ isOpen, onClose, onSuccess, editingUser: prop
                       { value: "Other", label: "Other" },
                     ]}
                     triggerClassName={cn(showValidation && !orgProfile.type.trim() && "!border-red-500")}
+                  />
+                </Field>
+                <Field label="Account Status" required>
+                  <SearchableSelect
+                    value={formData.status}
+                    onValueChange={(v) => setFormData({ ...formData, status: v as any })}
+                    options={[
+                      { value: "ACTIVE", label: "Active" },
+                      { value: "SUSPENDED", label: "Suspended" },
+                    ]}
+                    searchable={false}
                   />
                 </Field>
               </div>

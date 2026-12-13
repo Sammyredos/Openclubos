@@ -1,644 +1,635 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { formatHandicap, formatPlayerName, formatRegistrationCode, isAmateurOnlyTournament, normalizeTournamentDivisions } from "@/lib/utils";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  Smartphone,
-  CheckCircle2,
-  Trophy,
-  Flag,
-  FileCode2,
-  RotateCcw,
-  Sparkles,
-  Award,
-  Calendar,
-  CalendarPlus,
-  DollarSign,
-  UserCheck,
-  LogOut,
-  ChevronRight,
   ChevronLeft,
-  ChevronDown,
-  Delete,
-  Compass,
-  Plus,
-  Minus,
-  Check,
-  CheckCheck,
-  ShieldCheck,
-  ShieldAlert,
-  ExternalLink,
-  Copy,
-  QrCode,
-  Link2,
-  TableProperties,
-  ArrowLeft,
-  ArrowRight,
-  Info,
-  Sliders,
-  Maximize2,
-  Minimize2,
-  Building2,
-  AlertTriangle,
-  AlertCircle,
-  ZoomIn,
-  Lock,
-  Users,
-  Eye,
-  EyeOff,
-  Mail,
-  UserPlus,
-  MapPin,
-  MapPinOff,
-  GraduationCap,
-  Search,
-  Camera,
-  Upload,
-  Download,
-  Mars,
-  Venus,
-  Loader2,
-  Bell,
-  Clock,
-  Activity,
-  CloudSun,
-  Target,
-  Send,
-  KeyRound,
-  X,
-  Menu,
-  Shield,
-  Home,
-  CalendarCheck,
-  Star,
-  Flame,
   Share2,
-  Bookmark,
-  Heart,
-  Banknote,
-  Phone,
+  Flag,
   RefreshCw,
-  BookUser,
-  Contact,
-  Bot,
-  Lightbulb,
-  SlidersHorizontal,
-  UserMinus,
-  Ban,
-  MoreHorizontal,
-  Trash2,
-  Database,
-  Crown,
-  User,
-  Play,
-  MessageSquare,
-  Layers,
-  Mic,
-  MoreVertical,
-  Tag,
+  MessageCircle,
+  BarChart3,
 } from "lucide-react";
-import {
-  UserPlusIcon as SolidUserPlus,
-  BellIcon as SolidBell,
-  ChatBubbleLeftIcon as SolidChatBubble,
-  Bars3Icon as SolidBars3,
-  QrCodeIcon as SolidQrCode,
-  ExclamationTriangleIcon as SolidExclamationTriangle,
-  LockClosedIcon as SolidLockClosed,
-} from "@heroicons/react/24/solid";
-import { formatNumber, formatTitleCase, subscribeAdminEvents, broadcastAdminEvent, getCurrencySymbol, formatTournamentFee, formatWithOrdinal, formatShortDate, formatDateRange } from "@/lib/utils";
-import { forfeitTournamentRound } from "@/lib/api/scores";
-import { getGroupings, type GroupingData } from "@/lib/api/tournaments";
-import { COURSE_BANNER_URLS, COURSE_BANNER_PERMUTATION, resolveTournamentBanner, formatFeaturedTournamentTitle } from "@/lib/tournament-banners";
-import { getNigerianStates, getNigerianLGAs, NIGERIAN_STATES_LGAS } from "@/lib/nigerian-states-lgas";
-import { Country, State, City } from "country-state-city";
-import { io } from "socket.io-client";
-import jsQR from "jsqr";
-import QRCode from "qrcode";
-import { toast } from "sonner";
+import { formatHandicap, formatPlayerName } from "@/lib/utils";
+import { SmartImage } from "@/components/ui/smart-image";
+import { useTournamentLiveSocket } from "@/hooks/use-tournament-live-socket";
 
-// Extracted modules (phase 1 split)
-import type {
-  RealTournament,
-  CourseHole,
-  HoleScore,
-  LeaderboardPlayer,
-  AuthenticatedPlayer,
-  ScreenId,
-  DeviceModelId,
-  DeviceColorId,
-  ViewMode,
-  DeviceModelSpec,
-  ChassisColorSpec,
-  GroupPlayer,
-  DummyKeyboardConfig,
-} from "../../_lib/types";
-import { DEVICE_MODELS, CHASSIS_COLORS } from "../../_lib/constants";
-import {
-  getTwoInitials,
-  addMinutesToTimeString,
-  parseTeeTimeStatus,
-  generateUniqueQrMatrix,
-  getAppOrigin,
-  getAppHostname,
-  getUserInviteCode,
-  getUserNameSlug,
-  formatCompactFee,
-  formatTournamentDuration,
-} from "../../_lib/helpers";
-import { DART_CODE_MAP } from "../../_lib/dart-snippets";
-import { GroupPlayerAvatarItem } from "../GroupPlayerAvatarItem";
-import { LuxuryClubCrest } from "../LuxuryClubCrest";
-import { SplashScreen } from "../SplashScreen";
-import { ScoringScreen } from "../ScoringScreen";
+interface ScorecardHole {
+  hole: number;
+  par: number;
+  yards?: number;
+  strokes: number | null;
+}
 
+function getScoreLabel(strokes: number | null, par: number): { label: string; detail: string } {
+  if (strokes === null) {
+    return { label: "Not scored", detail: "Playing now · not scored yet" };
+  }
+  const diff = strokes - par;
+  if (strokes === 1) return { label: "Hole-in-One", detail: `Hole-in-One · ${diff} under par` };
+  if (diff <= -2) return { label: "Eagle", detail: `Eagle · ${diff} under par` };
+  if (diff === -1) return { label: "Birdie", detail: "Birdie · -1 under par" };
+  if (diff === 0) return { label: "Par", detail: "Par · Even" };
+  if (diff === 1) return { label: "Bogey", detail: "Bogey · +1 over par" };
+  if (diff === 2) return { label: "Double Bogey", detail: "Double Bogey · +2 over par" };
+  return { label: `+${diff}`, detail: `+${diff} over par` };
+}
 
+function formatToParValue(raw: unknown, playedCount: number, diffSum: number): string {
+  if (playedCount === 0) {
+    if (typeof raw === "string" && raw.trim() && raw !== "--") return raw;
+    return "E";
+  }
+  if (diffSum === 0) return "E";
+  return diffSum > 0 ? `+${diffSum}` : `${diffSum}`;
+}
+
+function formatRelativeTime(updatedAt: Date, nowTick: number): string {
+  const diffSec = Math.max(0, Math.floor((nowTick - updatedAt.getTime()) / 1000));
+  if (diffSec < 15) return "just now";
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ago`;
+}
 
 export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
     goBack,
+    showToast,
     setShowActivePlayersModal,
     selectedPlayerForScorecard,
     scorecardViewSection,
     setScorecardViewSection,
-    activeRound,
-    activeCompetitorsData
+    activeCompetitorsData = [],
+    activeTournament,
+    setActiveChatFriend,
+    refreshLiveLeaderboard,
   } = ctx;
 
-  return (
-    <>
-        {targetScreen === "player-scorecard" && (() => {
-          const competitor = selectedPlayerForScorecard || activeCompetitorsData[0];
-          if (!competitor) {
-            return (
-              <div className="p-8 text-center text-slate-400">
-                <p className="text-sm font-bold text-slate-700">No Competitor Selected</p>
-                <p className="text-xs text-slate-400 mt-1">Select an active player from the leaderboard or carousel.</p>
-              </div>
-            );
+  const [liveSessionOverride, setLiveSessionOverride] = useState<any | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date>(() => new Date());
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [selectedHoleNum, setSelectedHoleNum] = useState<number | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  // Always prefer the freshest live competitor object from activeCompetitorsData if matched
+  const baseCompetitor = useMemo(() => {
+    const picked = selectedPlayerForScorecard || activeCompetitorsData[0] || null;
+    if (!picked) return null;
+    const matchedLive = activeCompetitorsData.find(
+      (c: any) =>
+        (picked.id && c.id === picked.id) ||
+        (picked.name && c.name?.toLowerCase() === picked.name?.toLowerCase()),
+    );
+    return matchedLive ? { ...picked, ...matchedLive } : picked;
+  }, [selectedPlayerForScorecard, activeCompetitorsData]);
+
+  const competitor = useMemo(() => {
+    if (!baseCompetitor) return null;
+    if (!liveSessionOverride) return baseCompetitor;
+    return { ...baseCompetitor, ...liveSessionOverride };
+  }, [baseCompetitor, liveSessionOverride]);
+
+  const tournamentId = competitor?.tournamentId || activeTournament?.id || null;
+  const sessionId = competitor?.sessionId || null;
+
+  // Reset overrides when switching to a different player
+  useEffect(() => {
+    setLiveSessionOverride(null);
+    setSelectedHoleNum(null);
+    setLastUpdatedAt(new Date());
+  }, [selectedPlayerForScorecard?.id, selectedPlayerForScorecard?.name]);
+
+  // Relative timestamp ticker (pauses when tab is hidden)
+  useEffect(() => {
+    if (targetScreen !== "player-scorecard") return;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      setNowTick(Date.now());
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [targetScreen]);
+
+  // Live Play Golf / Mini-Tournament session refresh
+  const fetchPlayGolfLive = useCallback(
+    async (silent = true) => {
+      if (!sessionId || !competitor?.id) return;
+      if (!silent) setIsSyncing(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${backendBase}/play-golf/sessions/${sessionId}`, {
+          credentials: "include",
+          headers,
+          cache: "no-store",
+        }).catch(() => null);
+        if (res && res.ok) {
+          const data = await res.json().catch(() => null);
+          const participants = Array.isArray(data?.participants) ? data.participants : [];
+          const match = participants.find(
+            (p: any) => p.userId === competitor.id || p.id === competitor.id,
+          );
+          if (match) {
+            const rawScores = Array.isArray(match.scores) ? match.scores : [];
+            const courseHoles = Array.isArray(data?.course?.holes) ? data.course.holes : [];
+            const nextHoles: ScorecardHole[] = Array.from({ length: 18 }, (_, i) => {
+              const holeNum = i + 1;
+              const ch = courseHoles.find((h: any) => Number(h.number ?? h.holeNumber) === holeNum);
+              const sc = rawScores.find((s: any) => Number(s.holeNumber ?? s.hole) === holeNum);
+              return {
+                hole: holeNum,
+                par: Number(ch?.par ?? sc?.par ?? 4),
+                yards: Number(ch?.yardage ?? ch?.yards ?? 380),
+                strokes: sc?.strokes != null ? Number(sc.strokes) : null,
+              };
+            });
+            setLiveSessionOverride({
+              holes: nextHoles,
+              scoringFormat: data?.scoringFormat || competitor.scoringFormat,
+              stablefordPoints: match.stablefordPoints ?? competitor.stablefordPoints,
+              courseName: data?.course?.name || competitor.club,
+            });
+            setLastUpdatedAt(new Date());
+            setNowTick(Date.now());
           }
-          const holes: Array<{ hole: number; par: number; yards: number; strokes: number | null }> = competitor.holes || [];
-          const front9Holes = holes.slice(0, 9);
-          const back9Holes = holes.slice(9, 18);
+        }
+      } finally {
+        if (!silent) setIsSyncing(false);
+      }
+    },
+    [sessionId, competitor?.id, competitor?.scoringFormat, competitor?.stablefordPoints, competitor?.club],
+  );
 
-          const displayedHoles =
-            scorecardViewSection === "out"
-              ? front9Holes
-              : scorecardViewSection === "in"
-                ? back9Holes
-                : holes;
+  // Real-time Socket.IO auto-updates for official tournament rounds
+  useTournamentLiveSocket({
+    tournamentId,
+    enabled: targetScreen === "player-scorecard" && Boolean(tournamentId),
+    onUpdate: () => {
+      if (typeof refreshLiveLeaderboard === "function") {
+        void refreshLiveLeaderboard();
+      }
+      setLastUpdatedAt(new Date());
+      setNowTick(Date.now());
+    },
+  });
 
-          // Compute Out / In / Total stats
-          const calcSubtotal = (slice: typeof holes) => {
-            const parTotal = slice.reduce((sum: number, h: { par: number }) => sum + h.par, 0);
-            const yardsTotal = slice.reduce((sum: number, h: { yards: number }) => sum + h.yards, 0);
-            const played = slice.filter((h: { strokes: number | null }) => h.strokes !== null);
-            const grossTotal = played.reduce((sum: number, h: { strokes: number | null }) => sum + (h.strokes || 0), 0);
-            const parOfPlayed = played.reduce((sum: number, h: { par: number }) => sum + h.par, 0);
-            const diffTotal = played.length > 0 ? grossTotal - parOfPlayed : 0;
-            return { parTotal, yardsTotal, grossTotal, diffTotal, playedCount: played.length };
-          };
+  // Foreground-only fallback sync for Play Golf / casual friend rounds (15s, pauses when backgrounded)
+  useEffect(() => {
+    if (targetScreen !== "player-scorecard" || !sessionId) return;
+    void fetchPlayGolfLive(true);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchPlayGolfLive(true);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [targetScreen, sessionId, fetchPlayGolfLive]);
 
-          const outStats = calcSubtotal(front9Holes);
-          const inStats = calcSubtotal(back9Holes);
-          const totalStats = calcSubtotal(holes);
+  if (targetScreen !== "player-scorecard") return null;
 
-          const formatDiff = (diff: number, count: number) => {
-            if (count === 0) return "-";
-            if (diff === 0) return "E";
-            return diff > 0 ? `+${diff}` : `${diff}`;
-          };
+  if (!competitor) {
+    return (
+      <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col items-center justify-center p-8 text-center">
+        <p className="text-[16px] font-bold text-[#0f3d2e] font-serif">No Live Scorecard Selected</p>
+        <p className="text-[13px] text-[#0f3d2e]/60 mt-1">
+          Tap a friend currently playing on the course to view their live round.
+        </p>
+        <button
+          type="button"
+          onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
+          className="mt-4 px-5 py-2.5 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13px] font-semibold cursor-pointer"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
 
-          const getStrokeBadge = (strokes: number | null, par: number) => {
-            if (strokes === null) {
-              return <span className="text-slate-300 font-medium">-</span>;
-            }
-            const diff = strokes - par;
-            if (diff <= -2) {
-              return (
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100/80 border-2 border-amber-500 text-amber-700 font-bold text-[11px] shadow-xs">
-                  {strokes}
-                </span>
-              );
-            }
-            if (diff === -1) {
-              return (
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 border border-[#1f6b4f] text-[#1f6b4f] font-bold text-[11px] shadow-2xs">
-                  {strokes}
-                </span>
-              );
-            }
-            if (diff === 0) {
-              return <span className="text-slate-800 font-bold text-xs">{strokes}</span>;
-            }
-            if (diff === 1) {
-              return (
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">
-                  {strokes}
-                </span>
-              );
-            }
+  // Normalize 18 holes cleanly
+  const holes: ScorecardHole[] = Array.from({ length: 18 }, (_, i) => {
+    const holeNum = i + 1;
+    const found = Array.isArray(competitor.holes)
+      ? competitor.holes.find((h: any) => Number(h.hole ?? h.holeNumber) === holeNum)
+      : null;
+    return {
+      hole: holeNum,
+      par: Number(found?.par ?? 4),
+      yards: Number(found?.yards ?? found?.yardage ?? 380),
+      strokes: found?.strokes != null && !Number.isNaN(Number(found.strokes)) ? Number(found.strokes) : null,
+    };
+  });
+
+  const front9 = holes.slice(0, 9);
+  const back9 = holes.slice(9, 18);
+
+  const calcSplit = (slice: ScorecardHole[]) => {
+    const parTotal = slice.reduce((acc, h) => acc + h.par, 0);
+    const played = slice.filter((h) => h.strokes !== null);
+    const gross = played.reduce((acc, h) => acc + (h.strokes || 0), 0);
+    const parPlayed = played.reduce((acc, h) => acc + h.par, 0);
+    const diff = played.length > 0 ? gross - parPlayed : 0;
+    return { parTotal, playedCount: played.length, gross, diff };
+  };
+
+  const outStats = calcSplit(front9);
+  const inStats = calcSplit(back9);
+  const totalStats = calcSplit(holes);
+
+  const thruCount = totalStats.playedCount > 0 ? totalStats.playedCount : Number(competitor.thru) || 0;
+  const isFinished = thruCount >= 18;
+  const activePlayingHole = isFinished
+    ? 18
+    : holes.find((h) => h.strokes === null)?.hole ?? Math.min(18, thruCount + 1);
+
+  const focusedHoleNum = selectedHoleNum ?? activePlayingHole;
+  const focusedHole = holes.find((h) => h.hole === focusedHoleNum) || holes[0];
+  const focusedHoleMeta = getScoreLabel(focusedHole.strokes, focusedHole.par);
+
+  const hcpNum = Number(competitor.hcp ?? 0);
+  const displayGross = totalStats.playedCount > 0 ? totalStats.gross : (competitor.gross ?? "—");
+  const computedNet =
+    totalStats.playedCount > 0
+      ? Math.max(0, totalStats.gross - Math.round((hcpNum * totalStats.playedCount) / 18))
+      : competitor.net ?? "—";
+  const toParDisplay = formatToParValue(competitor.toPar, totalStats.playedCount, totalStats.diff);
+
+  const rawFormat = String(competitor.scoringFormat || activeTournament?.format || "STROKE_PLAY")
+    .replace(/_/g, " ")
+    .toLowerCase();
+  const formatDisplay = rawFormat.includes("stableford")
+    ? "Stableford"
+    : rawFormat.includes("match")
+      ? "Match Play"
+      : "Stroke Play";
+  const stablefordPts =
+    competitor.stablefordPoints != null
+      ? competitor.stablefordPoints
+      : rawFormat.includes("stableford")
+        ? holes.reduce((pts, h) => {
+            if (h.strokes === null) return pts;
+            const d = h.strokes - h.par;
+            return pts + Math.max(0, 2 - d);
+          }, 0)
+        : null;
+
+  const displayName = formatPlayerName(competitor.name || "Golfer", competitor);
+  const firstName = (competitor.name || "Friend").trim().split(/\s+/)[0];
+  const courseSubtitle = competitor.club || competitor.courseName || competitor.tournament || "Golf Course";
+
+  const handleShare = async () => {
+    const shareText = `${displayName} is ${toParDisplay} (Gross ${displayGross}, Thru ${thruCount}/18) at ${courseSubtitle} on OpenClubOS.`;
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: `${displayName} · Live Scorecard`, text: shareText });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText);
+        showToast?.("Live scorecard summary copied", "success", "SHARED");
+      }
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
+  const handleMessageFriend = () => {
+    if (typeof setActiveChatFriend === "function") {
+      setActiveChatFriend({
+        id: competitor.id,
+        name: competitor.name || displayName,
+        initials: competitor.initials || firstName.slice(0, 2).toUpperCase(),
+        avatar: competitor.avatar || competitor.profilePhoto || null,
+        club: courseSubtitle,
+      });
+      switchScreen("chat");
+    } else {
+      switchScreen("add-friends");
+    }
+  };
+
+  const handleViewLeaderboard = () => {
+    if (tournamentId) {
+      switchScreen("leaderboard");
+    } else if (typeof setShowActivePlayersModal === "function") {
+      setShowActivePlayersModal(true);
+    } else {
+      switchScreen("leaderboard");
+    }
+  };
+
+  const getHoleCellStyle = (h: ScorecardHole, isSelected: boolean) => {
+    const ring = isSelected ? "ring-2 ring-[#0f3d2e] ring-offset-1 ring-offset-[#fffdf7]" : "";
+    if (h.strokes === null) {
+      return `rounded-xl border border-dashed border-[#0f3d2e]/25 bg-transparent text-[#0f3d2e]/40 ${ring}`;
+    }
+    const diff = h.strokes - h.par;
+    if (diff <= -2) {
+      return `rounded-full bg-[#c9f26b] text-[#0f3d2e] font-bold border-2 border-[#0f3d2e] ${ring}`;
+    }
+    if (diff === -1) {
+      return `rounded-full bg-[#c9f26b] text-[#0f3d2e] font-bold ${ring}`;
+    }
+    if (diff === 0) {
+      return `rounded-xl bg-[#f5f1e6] text-[#0f3d2e] font-semibold ${ring}`;
+    }
+    if (diff === 1) {
+      return `rounded-xl bg-[#fde9c9] text-[#92400e] font-semibold ${ring}`;
+    }
+    return `rounded-xl bg-[#fee2e2] text-[#b91c1c] font-semibold ${ring}`;
+  };
+
+  const renderNineCard = (
+    title: string,
+    slice: ScorecardHole[],
+    stats: ReturnType<typeof calcSplit>,
+    isBackNine: boolean,
+  ) => {
+    const diffStr =
+      stats.playedCount === 0
+        ? "—"
+        : stats.diff === 0
+          ? "E"
+          : stats.diff > 0
+            ? `+${stats.diff}`
+            : `${stats.diff}`;
+    const summaryText =
+      isBackNine && stats.playedCount < 9
+        ? `Thru ${stats.playedCount} · Gross ${stats.playedCount > 0 ? stats.gross : "—"} (${diffStr})`
+        : `Par ${stats.parTotal} · Gross ${stats.playedCount > 0 ? stats.gross : "—"} (${diffStr})`;
+
+    return (
+      <div className="rounded-[22px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-4 shadow-[0_2px_10px_rgba(15,61,46,0.04)]">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+            {title}
+          </span>
+          <span className="text-[12px] font-semibold text-[#0f3d2e] tabular-nums">
+            {summaryText}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-9 gap-1 text-center">
+          {/* Hole Numbers */}
+          {slice.map((h) => (
+            <span key={`hn-${h.hole}`} className="text-[11px] font-medium text-[#0f3d2e]/50 tabular-nums pb-0.5">
+              {h.hole}
+            </span>
+          ))}
+
+          {/* Pars */}
+          {slice.map((h) => (
+            <span key={`hp-${h.hole}`} className="text-[11px] font-semibold text-[#0f3d2e]/75 tabular-nums pb-2">
+              {h.par}
+            </span>
+          ))}
+
+          {/* Score Pills */}
+          {slice.map((h) => {
+            const isSelected = h.hole === focusedHoleNum;
             return (
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-rose-50 border border-rose-200 text-rose-600 font-bold text-[11px]">
-                {strokes}
-              </span>
+              <button
+                key={`hs-${h.hole}`}
+                type="button"
+                onClick={() => setSelectedHoleNum(h.hole)}
+                className={`h-8 w-8 mx-auto flex items-center justify-center text-[13px] tabular-nums transition-all cursor-pointer active:scale-95 ${getHoleCellStyle(
+                  h,
+                  isSelected,
+                )}`}
+                aria-label={`Hole ${h.hole}, Par ${h.par}, Score ${h.strokes ?? "not scored"}`}
+              >
+                {h.strokes ?? "–"}
+              </button>
             );
-          };
+          })}
+        </div>
+      </div>
+    );
+  };
 
-          return (
-            <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
-              {/* Top Navigation Header (Unified Mobile System: 16px top, 24px gutter, 48px height) */}
-              <div className="px-6 pt-4 pb-3 bg-white border-b border-slate-200/80 shrink-0 z-10">
-                <div className="w-full flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-                    className="h-10 w-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-[#0f3d2e] hover:bg-slate-50 active:scale-95 transition-colors shadow-2xs cursor-pointer shrink-0"
-                    title="Back to Tournament Hub"
-                  >
-                    <ChevronLeft className="h-5 w-5 text-[#0f3d2e] stroke-[2.2]" />
-                  </button>
+  return (
+    <div className="h-full bg-[#f5f1e6] text-[#0f3d2e] flex flex-col overflow-hidden relative">
+      {/* Top Header */}
+      <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-2 shrink-0 bg-[#f5f1e6] z-10">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
+            className="h-9 w-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer shrink-0"
+            aria-label="Back"
+          >
+            <ChevronLeft className="h-4.5 w-4.5 stroke-[2.2]" />
+          </button>
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f] block leading-tight">
+              LIVE SCORECARD
+            </span>
+            <p className="text-[12.5px] font-medium text-[#0f3d2e]/75 truncate leading-tight mt-0.5">
+              {courseSubtitle}
+            </p>
+          </div>
+        </div>
 
-                  <div className="text-center">
-                    <h2 className="text-sm font-bold text-[#0f3d2e] leading-tight">Player Scorecard</h2>
-                    <p className="text-[10.5px] text-[#64748B] font-medium leading-none mt-0.5">
-                      {competitor.tournament}
-                    </p>
-                  </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#c9f26b] text-[#0f3d2e] text-[10.5px] font-bold uppercase tracking-wide">
+            <span className={`w-1.5 h-1.5 rounded-full bg-[#0f3d2e] ${!isFinished ? "animate-pulse" : ""}`} />
+            {isFinished ? "FINAL · 18" : `LIVE · THRU ${thruCount}`}
+          </span>
+          <button
+            type="button"
+            onClick={handleShare}
+            className="h-9 w-9 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/12 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-transform cursor-pointer"
+            aria-label="Share live scorecard"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowActivePlayersModal(true)}
-                    className="h-8 px-2.5 rounded-full bg-[#f5f1e6] text-[#1f6b4f] hover:bg-emerald-100 transition-colors text-[11px] font-bold flex items-center gap-1 cursor-pointer border border-[#0f3d2e]/15"
-                    title="Switch Player"
-                  >
-                    <Users className="h-3 w-3" />
-                    <span>All</span>
-                  </button>
-                </div>
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto px-4 pb-5 space-y-3.5 scrollbar-hide">
+        {/* 1. Deep Forest Editorial Hero Card */}
+        <div className="rounded-[24px] bg-[#0f3d2e] text-[#fffdf7] p-4 shadow-[0_10px_24px_rgba(15,61,46,0.16)]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-14 h-14 rounded-full ring-2 ring-[#c9f26b] overflow-hidden bg-[#1f6b4f] flex items-center justify-center shrink-0">
+                {competitor.avatar || competitor.profilePhoto ? (
+                  <SmartImage
+                    src={competitor.avatar || competitor.profilePhoto}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-[16px] font-bold text-[#c9f26b]">
+                    {competitor.initials || firstName.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
               </div>
-
-              {/* Scrollable Body */}
-              <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 scrollbar-hide">
-                <div className="w-full space-y-3">
-                  {/* 1. On-Course Telemetry Hero Card */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs relative overflow-hidden group">
-                    {/* Fitted Background Pattern: On-Course Telemetry Radar Arcs & Tournament Distance Fairway Grid */}
-                    <svg
-                      className="absolute inset-0 w-full h-full pointer-events-none opacity-35 transition-opacity duration-300 group-hover:opacity-50"
-                      viewBox="0 0 360 140"
-                      fill="none"
-                      preserveAspectRatio="none"
-                    >
-                      <defs>
-                        <radialGradient id="telemetryRadarGlow" cx="90%" cy="25%" r="60%">
-                          <stop offset="0%" stopColor="#009A60" stopOpacity="0.12" />
-                          <stop offset="100%" stopColor="#009A60" stopOpacity="0" />
-                        </radialGradient>
-                        <pattern id="telemetryGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                          <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#009A60" strokeWidth="0.6" strokeOpacity="0.06" />
-                        </pattern>
-                      </defs>
-                      <rect width="100%" height="100%" fill="url(#telemetryGrid)" />
-                      <rect width="100%" height="100%" fill="url(#telemetryRadarGlow)" />
-                      {/* Telemetry yardage range arcs radiating from To Par Score badge */}
-                      <circle cx="310" cy="36" r="38" stroke="#009A60" strokeWidth="0.9" strokeDasharray="3 3" opacity="0.18" fill="none" />
-                      <circle cx="310" cy="36" r="68" stroke="#009A60" strokeWidth="0.7" opacity="0.12" fill="none" />
-                      <circle cx="310" cy="36" r="102" stroke="#009A60" strokeWidth="0.6" strokeDasharray="4 4" opacity="0.08" fill="none" />
-                      {/* Shot track arc */}
-                      <path d="M 30 110 Q 150 70, 310 36" stroke="#009A60" strokeWidth="0.8" strokeDasharray="2 3" opacity="0.15" fill="none" />
-                    </svg>
-
-                    <div className="relative z-10 flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          <div className="w-12 h-12 rounded-full bg-gradient-to-b from-slate-200 to-slate-300 text-slate-700 font-bold text-sm flex items-center justify-center border-2 border-white shadow-xs">
-                            {competitor.initials}
-                          </div>
-                          <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h3 className="text-[15px] font-bold text-[#0f3d2e] truncate">
-                              {formatPlayerName(competitor.name, competitor)}
-                            </h3>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#1f6b4f] border border-[#0f3d2e]/15">
-                              HCP {formatHandicap(competitor.hcp, "0.0")}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                            {competitor.club} • {competitor.flight}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span
-                          className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold tracking-tight border ${competitor.toPar < 0
-                            ? "bg-emerald-50 text-[#1f6b4f] border-emerald-200"
-                            : competitor.toPar === 0
-                              ? "bg-slate-50 text-slate-700 border-slate-200"
-                              : "bg-rose-50 text-rose-600 border-rose-200"
-                            }`}
-                        >
-                          {competitor.toPar < 0 ? `${competitor.toPar}` : competitor.toPar === 0 ? "Even" : `+${competitor.toPar}`}
-                        </span>
-                        <span className="block text-[9.5px] font-bold text-slate-400 uppercase tracking-wider mt-1">
-                          TO PAR
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* On-Course Telemetry Metrics 4-Box Grid */}
-                    <div className="relative z-10 grid grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-slate-100">
-                      <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">HOLE</span>
-                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">#{competitor.currentHole}</span>
-                      </div>
-                      <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">THRU</span>
-                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">{competitor.thru}</span>
-                      </div>
-                      <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">GROSS</span>
-                        <span className="text-sm font-bold text-[#0f3d2e] block mt-0.5">{competitor.gross}</span>
-                      </div>
-                      <div className="bg-[#F8FAFC] rounded-xl p-2 text-center border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">NET</span>
-                        <span className="text-sm font-bold text-[#1f6b4f] block mt-0.5">{competitor.net}</span>
-                      </div>
-                    </div>
-
-                    {/* Telemetry Details Pills */}
-                    <div className="relative z-10 mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                        Tee: {competitor.teeTime}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                        Ball: {competitor.ball}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#1f6b4f] border border-[#0f3d2e]/15">
-                        Pace: {competitor.pace}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                        Marker: {competitor.marker}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 2. Official Scorecard Card (Matching Reference Design Pattern) */}
-                  <div className="bg-white rounded-2xl sm:rounded-3xl p-4 border border-slate-100 shadow-xs">
-                    {/* Header: FINAL SCORECARD • ROUND 1   and   Total: 71 (-1) */}
-                    <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#8CA0BA]">
-                          FINAL SCORECARD • {activeRound?.dayText || "ROUND 1"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[14px]">
-                        <span className="font-bold text-[#0f3d2e]">Total:</span>
-                        <span className="font-bold text-[#0f3d2e]">
-                          {totalStats.playedCount > 0 ? totalStats.grossTotal : totalStats.parTotal}
-                        </span>
-                        <span
-                          className={`font-bold text-[13.5px] ${totalStats.diffTotal < 0
-                            ? "text-[#1f6b4f]"
-                            : totalStats.diffTotal === 0
-                              ? "text-slate-500"
-                              : "text-[#D97706]"
-                            }`}
-                        >
-                          ({formatDiff(totalStats.diffTotal, totalStats.playedCount)})
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Filter Tabs Row (All 18 / Out (1-9) / In (10-18)) */}
-                    <div className="flex items-center justify-between pt-2.5 pb-1">
-                      <div className="flex items-center gap-2 text-[10px] text-[#8CA0BA]">
-                        <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-[#f5f1e6] border border-[#86EFAC] inline-block" /> Birdie
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-white border border-slate-200 inline-block" /> Par
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-sm bg-[#FFFBEB] border border-[#FDE68A] inline-block" /> Bogey
-                        </span>
-                      </div>
-                      <div className="flex items-center bg-[#F1F5F9] p-0.5 rounded-lg">
-                        <button
-                          type="button"
-                          onClick={() => setScorecardViewSection("all")}
-                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "all"
-                            ? "bg-white text-[#0f3d2e] shadow-xs"
-                            : "text-slate-500 hover:text-[#0f3d2e]"
-                            }`}
-                        >
-                          All 18
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setScorecardViewSection("out")}
-                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "out"
-                            ? "bg-white text-[#0f3d2e] shadow-xs"
-                            : "text-slate-500 hover:text-[#0f3d2e]"
-                            }`}
-                        >
-                          Out
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setScorecardViewSection("in")}
-                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${scorecardViewSection === "in"
-                            ? "bg-white text-[#0f3d2e] shadow-xs"
-                            : "text-slate-500 hover:text-[#0f3d2e]"
-                            }`}
-                        >
-                          In
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Front 9 (OUT: 1-9) */}
-                    {(scorecardViewSection === "all" || scorecardViewSection === "out") && (
-                      <div className="pt-2">
-                        <div className="space-y-1.5">
-                          {/* Hole Numbers (H) */}
-                          <div className="flex items-center">
-                            <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">H</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {front9Holes.map((h) => (
-                                <span key={`h-${h.hole}`} className="text-[11px] font-semibold text-[#8CA0BA]">
-                                  {h.hole}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Pars (P) */}
-                          <div className="flex items-center">
-                            <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">P</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {front9Holes.map((h) => (
-                                <span key={`p-${h.hole}`} className="text-[11px] font-semibold text-[#64748B]">
-                                  {h.par}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Scores (S) */}
-                          <div className="flex items-center pt-0.5">
-                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {front9Holes.map((h) => {
-                                const strokes = h.strokes;
-                                const par = h.par;
-                                const isPlayed = strokes !== null;
-                                const diff = isPlayed ? strokes - par : null;
-                                let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                                if (isPlayed) {
-                                  if (diff! < 0) {
-                                    badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
-                                  } else if (diff! > 0) {
-                                    badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
-                                  } else {
-                                    badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                                  }
-                                } else {
-                                  badgeStyle = "bg-slate-50/40 border-slate-200/60 border-dashed text-slate-300";
-                                }
-
-                                return (
-                                  <div
-                                    key={`s-${h.hole}`}
-                                    className={`h-9 flex items-center justify-center rounded-xl border text-[13px] font-bold transition-all shadow-2xs ${badgeStyle}`}
-                                  >
-                                    {strokes !== null ? strokes : "-"}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Subtotal OUT */}
-                        <div className="text-right pt-2 pb-0.5">
-                          <span className="text-[11px] font-bold text-[#8CA0BA] tracking-wider">
-                            OUT: {outStats.playedCount > 0 ? outStats.grossTotal : outStats.parTotal}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Back 9 (IN: 10-18) */}
-                    {(scorecardViewSection === "all" || scorecardViewSection === "in") && (
-                      <div className={scorecardViewSection === "all" ? "pt-3.5 mt-2 border-t border-slate-100/80" : "pt-2"}>
-                        <div className="space-y-1.5">
-                          {/* Hole Numbers (H) */}
-                          <div className="flex items-center">
-                            <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">H</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {back9Holes.map((h) => (
-                                <span key={`h-${h.hole}`} className="text-[11px] font-semibold text-[#8CA0BA]">
-                                  {h.hole}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Pars (P) */}
-                          <div className="flex items-center">
-                            <span className="w-4 shrink-0 text-left text-[11px] font-bold text-[#8CA0BA]">P</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {back9Holes.map((h) => (
-                                <span key={`p-${h.hole}`} className="text-[11px] font-semibold text-[#64748B]">
-                                  {h.par}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Scores (S) */}
-                          <div className="flex items-center pt-0.5">
-                            <span className="w-4 shrink-0 text-left text-[13px] font-bold text-[#0f3d2e]">S</span>
-                            <div className="flex-1 grid grid-cols-9 gap-1 text-center">
-                              {back9Holes.map((h) => {
-                                const strokes = h.strokes;
-                                const par = h.par;
-                                const isPlayed = strokes !== null;
-                                const diff = isPlayed ? strokes - par : null;
-                                let badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                                if (isPlayed) {
-                                  if (diff! < 0) {
-                                    badgeStyle = "bg-[#f5f1e6] border-[#86EFAC] text-[#1f6b4f]";
-                                  } else if (diff! > 0) {
-                                    badgeStyle = "bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]";
-                                  } else {
-                                    badgeStyle = "bg-white border-slate-200/90 text-[#0f3d2e]";
-                                  }
-                                } else {
-                                  badgeStyle = "bg-slate-50/40 border-slate-200/60 border-dashed text-slate-300";
-                                }
-
-                                return (
-                                  <div
-                                    key={`s-${h.hole}`}
-                                    className={`h-9 flex items-center justify-center rounded-xl border text-[13px] font-bold transition-all shadow-2xs ${badgeStyle}`}
-                                  >
-                                    {strokes !== null ? strokes : "-"}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Subtotal IN */}
-                        <div className="text-right pt-2 pb-0.5">
-                          <span className="text-[11px] font-bold text-[#8CA0BA] tracking-wider">
-                            IN: {inStats.playedCount > 0 ? inStats.grossTotal : inStats.parTotal}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 3. Attestation & Marker Verification Card */}
-                  <div className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex items-start gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-[#c9f26b] border border-[#0f3d2e]/15 flex items-center justify-center shrink-0 mt-0.5 text-[#0f3d2e]">
-                      <ShieldCheck className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-xs font-bold text-[#0f3d2e] block">
-                        USGA Rule 3.3b Peer Attestation
-                      </span>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                        Scores actively recorded and certified by marker{" "}
-                        <strong className="text-slate-800 font-bold">{competitor.marker}</strong> for {competitor.round}.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Action Button: Return to Hub */}
-                  <button
-                    type="button"
-                    onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-                    className="w-full h-12 rounded-xl bg-[#0f3d2e] hover:bg-[#1f6b4f] active:scale-[0.98] text-white text-xs font-bold transition-all shadow-md shadow-emerald-900/20 flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Return to Tournament Hub</span>
-                  </button>
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-[21px] font-bold text-[#fffdf7] leading-tight truncate font-serif">
+                  {displayName}
+                </h2>
+                <p className="text-[12px] text-[#fffdf7]/70 truncate mt-0.5">
+                  {courseSubtitle} · HCP {formatHandicap(competitor.hcp, "0.0")}
+                </p>
               </div>
             </div>
-          );
-        })()}
-    </>
+
+            <div className="text-right shrink-0 pl-1">
+              <span className="text-[30px] font-bold text-[#c9f26b] leading-none block font-serif tabular-nums">
+                {toParDisplay}
+              </span>
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#fffdf7]/60 block mt-1">
+                TO PAR
+              </span>
+            </div>
+          </div>
+
+          {/* 4-Column Metric Strip */}
+          <div className="grid grid-cols-4 gap-2 mt-4 pt-3.5 border-t border-white/10">
+            <div>
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
+                GROSS
+              </span>
+              <span className="text-[20px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-0.5">
+                {displayGross}
+              </span>
+            </div>
+            <div className="border-l border-white/10 pl-2.5">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
+                NET
+              </span>
+              <span className="text-[20px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-0.5">
+                {computedNet}
+              </span>
+            </div>
+            <div className="border-l border-white/10 pl-2.5">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
+                THRU
+              </span>
+              <span className="text-[17px] font-bold text-[#fffdf7] font-serif tabular-nums block mt-1">
+                {thruCount} / 18
+              </span>
+            </div>
+            <div className="border-l border-white/10 pl-2.5">
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#fffdf7]/55 block">
+                FORMAT
+              </span>
+              <span className="text-[12.5px] font-bold text-[#c9f26b] block mt-1 leading-tight truncate">
+                {formatDisplay}
+              </span>
+              {stablefordPts !== null && (
+                <span className="text-[11px] text-[#fffdf7]/70 block tabular-nums">
+                  {stablefordPts} pts
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Live Status Bar */}
+          <div className="mt-3.5 rounded-xl bg-white/[0.08] px-3 py-2 flex items-center justify-between gap-2 text-[11.5px]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Flag className="w-3.5 h-3.5 text-[#c9f26b] shrink-0" />
+              <span className="text-[#fffdf7] font-medium truncate">
+                {isFinished
+                  ? "Round Complete · 18 Holes"
+                  : `Playing Hole ${activePlayingHole} · Par ${holes[activePlayingHole - 1]?.par ?? 4}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (sessionId) void fetchPlayGolfLive(false);
+                else if (typeof refreshLiveLeaderboard === "function") void refreshLiveLeaderboard();
+                setLastUpdatedAt(new Date());
+                setNowTick(Date.now());
+              }}
+              className="flex items-center gap-1 text-[#fffdf7]/70 hover:text-[#c9f26b] shrink-0 cursor-pointer"
+            >
+              <RefreshCw className={`w-3 h-3 ${isSyncing ? "animate-spin" : ""}`} />
+              <span>Updated {formatRelativeTime(lastUpdatedAt, nowTick)}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2. View Switcher: All 18 | Front 9 (OUT) | Back 9 (IN) */}
+        <div className="rounded-full bg-[#fffdf7] border border-[#0f3d2e]/10 p-1 grid grid-cols-3 gap-1">
+          {[
+            { id: "all", label: "All 18" },
+            { id: "out", label: "Front 9 (OUT)" },
+            { id: "in", label: "Back 9 (IN)" },
+          ].map((tab) => {
+            const active = (scorecardViewSection || "all") === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setScorecardViewSection(tab.id)}
+                className={`py-2 px-2 rounded-full text-[12px] font-semibold transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#0f3d2e] text-[#fffdf7] shadow-xs"
+                    : "text-[#0f3d2e]/65 hover:text-[#0f3d2e]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 3. Helper Caption + Tapped Hole Callout Card */}
+        <div className="space-y-2">
+          <p className="text-[12px] text-[#0f3d2e]/55 px-1">Tap any hole to see its result</p>
+          <div className="rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/10 p-3.5 flex items-center gap-3.5 shadow-[0_2px_8px_rgba(15,61,46,0.03)]">
+            <div
+              className={`w-12 h-12 shrink-0 flex items-center justify-center text-[18px] font-serif tabular-nums ${getHoleCellStyle(
+                focusedHole,
+                false,
+              )}`}
+            >
+              {focusedHole.strokes ?? "–"}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[17px] font-bold text-[#0f3d2e] font-serif leading-tight">
+                Hole {focusedHole.hole} · Par {focusedHole.par}
+              </h3>
+              <p className="text-[12.5px] text-[#0f3d2e]/65 mt-0.5 truncate">
+                {focusedHoleMeta.detail}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Front 9 & Back 9 Interactive Hole Grids */}
+        {(scorecardViewSection === "all" || scorecardViewSection === "out" || !scorecardViewSection) &&
+          renderNineCard("FRONT 9 · OUT", front9, outStats, false)}
+
+        {(scorecardViewSection === "all" || scorecardViewSection === "in" || !scorecardViewSection) &&
+          renderNineCard("BACK 9 · IN", back9, inStats, true)}
+      </div>
+
+      {/* 5. Sticky Bottom Action Bar */}
+      <div className="px-4 py-3 bg-[#f5f1e6]/95 backdrop-blur-md border-t border-[#0f3d2e]/10 grid grid-cols-2 gap-3 shrink-0">
+        <button
+          type="button"
+          onClick={handleMessageFriend}
+          className="h-11 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <MessageCircle className="w-4 h-4 text-[#1f6b4f]" />
+          <span className="truncate">Message {firstName}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleViewLeaderboard}
+          className="h-11 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer shadow-sm"
+        >
+          <BarChart3 className="w-4 h-4 text-[#c9f26b]" />
+          <span className="truncate">View full leaderboard</span>
+        </button>
+      </div>
+    </div>
   );
 }

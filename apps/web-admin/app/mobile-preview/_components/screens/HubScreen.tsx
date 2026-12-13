@@ -762,6 +762,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                             if (pg) {
                               setSelectedPlayerForScorecard({
                                 id: pg.id,
+                                sessionId: pg.sessionId || friend.sessionId || null,
+                                tournamentId: pg.tournamentId || null,
                                 name: pg.name,
                                 initials: pg.initials,
                                 avatar: pg.avatar,
@@ -770,6 +772,9 @@ export function HubScreen({ ctx }: { ctx: any }) {
                                 club: pg.courseName || "Golf Course",
                                 tournament: pg.tournamentLabel || pg.courseName || "Live Round",
                                 flight: pg.mode === "mini" ? `Code ${pg.joinCode || ""}`.trim() : "Normal Round",
+                                scoringFormat: pg.scoringFormat || "STROKE_PLAY",
+                                stablefordPoints: pg.stablefordPoints ?? null,
+                                mode: pg.mode || "casual",
                                 position: "LIVE",
                                 toPar: pg.toPar || "E",
                                 thru: pg.holesCompleted || 0,
