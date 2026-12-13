@@ -599,14 +599,18 @@ export function HubScreen({ ctx }: { ctx: any }) {
                           PRO.
                         </span>
                       )}
-                      <h2
-                        className="font-bold text-white tracking-tight leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate min-w-0"
-                        style={{
-                          fontSize: "clamp(18px, 5.5vw, 25px)",
-                        }}
-                      >
-                        {currentFirstName}
-                      </h2>
+                      {currentFirstName ? (
+                        <h2
+                          className="font-bold text-white tracking-tight leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate min-w-0"
+                          style={{
+                            fontSize: "clamp(18px, 5.5vw, 25px)",
+                          }}
+                        >
+                          {currentFirstName}
+                        </h2>
+                      ) : (
+                        <span className="inline-block h-6 w-28 rounded-lg bg-white/25 animate-pulse" />
+                      )}
 
                       {/* Compact Faded White QR Code Action Button: Player card radius (rounded-2xl), icon-only display with extra left padding/spacing */}
                       <button

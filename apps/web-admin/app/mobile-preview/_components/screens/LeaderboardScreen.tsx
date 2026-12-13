@@ -14,13 +14,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import {
-  formatHandicap,
-  formatTitleCase,
-  getGolfCategory,
-  normalizeTournamentDivisions,
-  matchesTournamentDivision,
-} from "@/lib/utils";
+import { formatHandicap, formatTitleCase } from "@/lib/utils";
 import { getTwoInitials } from "../../_lib/helpers";
 import { CountryFlag, resolvePlayerCountryIso } from "../CountryFlag";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -66,12 +60,6 @@ interface StandingEntry {
   club: string;
   countryIso: string | null;
   handicap: number;
-  division: string | null;
-  categoryGroup: string;
-  gender?: string | null;
-  dob?: string | null;
-  isPro?: boolean;
-  classification?: string | null;
   isCurrentUser: boolean;
   madeCut: boolean | null;
   rounds: Record<number, PlayerRoundStats>;
@@ -151,103 +139,6 @@ function computeTournamentDays(tournament: any, scores: RawLeaderboardScore[]): 
   return Math.min(4, Math.max(1, maxScoreDay));
 }
 
-const CATEGORY_BRACKET_META: Record<string, string> = {
-  "Category 1": "HCP 0–5",
-  "Category 2": "HCP 6–12",
-  "Category 3": "HCP 13–20",
-  "Category 4": "HCP 21–28",
-  "Category 5/6": "HCP 29+",
-};
-
-const DIVISION_GROUP_ORDER = [
-  "Pro",
-  "Category 1",
-  "Category 2",
-  "Category 3",
-  "Category 4",
-  "Category 5/6",
-  "Amateur",
-  "Ladies",
-  "Seniors",
-  "Veterans",
-  "Super Seniors",
-  "Junior",
-  "Guest",
-];
-
-function resolveStandingGroup(entry: {
-  division?: string | null;
-  handicap: number;
-  isPro?: boolean;
-  classification?: string | null;
-}): string {
-  const rawDiv = String(entry.division || "").trim();
-  if (rawDiv) {
-    if (/^category\s*[1-4]/i.test(rawDiv)) {
-      const num = rawDiv.match(/[1-4]/)?.[0];
-      return `Category ${num}`;
-    }
-    const norm = normalizeTournamentDivisions([rawDiv])[0];
-    if (norm && norm !== "Amateur") return norm;
-  }
-  if (entry.isPro || String(entry.classification || "").toUpperCase() === "PROFESSIONAL") {
-    return "Pro";
-  }
-  return getGolfCategory(entry.handicap, {
-    isPro: entry.isPro,
-    classification: entry.classification,
-  });
-}
-
-function assignGroupRanks(list: StandingEntry[]): StandingEntry[] {
-  const cloned = list.map((item) => ({ ...item }));
-  cloned.sort((a, b) => {
-    const aMissed = a.madeCut === false ? 1 : 0;
-    const bMissed = b.madeCut === false ? 1 : 0;
-    if (aMissed !== bMissed) return aMissed - bMissed;
-    if (a.displayToPar === null && b.displayToPar === null) return a.name.localeCompare(b.name);
-    if (a.displayToPar === null) return 1;
-    if (b.displayToPar === null) return -1;
-    if (a.displayToPar !== b.displayToPar) return a.displayToPar - b.displayToPar;
-    if (b.displayThru !== a.displayThru) return b.displayThru - a.displayThru;
-    return a.name.localeCompare(b.name);
-  });
-
-  const scoreCounts = new Map<number, number>();
-  for (const e of cloned) {
-    if (e.madeCut !== false && e.displayToPar !== null) {
-      scoreCounts.set(e.displayToPar, (scoreCounts.get(e.displayToPar) || 0) + 1);
-    }
-  }
-  let currentRank = 1;
-  cloned.forEach((e, idx) => {
-    if (e.madeCut === false) {
-      e.rankLabel = "MC";
-      e.numericRank = 998;
-      return;
-    }
-    if (e.displayToPar === null) {
-      e.rankLabel = "—";
-      e.numericRank = 999;
-      return;
-    }
-    if (
-      idx > 0 &&
-      cloned[idx - 1].madeCut !== false &&
-      cloned[idx - 1].displayToPar === e.displayToPar
-    ) {
-      e.numericRank = cloned[idx - 1].numericRank;
-    } else {
-      currentRank = idx + 1;
-      e.numericRank = currentRank;
-    }
-    const isTied = (scoreCounts.get(e.displayToPar) || 0) > 1;
-    e.rankLabel = isTied ? `T${e.numericRank}` : `${e.numericRank}`;
-  });
-
-  return cloned;
-}
-
 // Module-level stale-while-revalidate cache so revisiting a Leaderboard renders immediately
 const cachedLeaderboardByTournamentId = new Map<
   string,
@@ -274,7 +165,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const [hasLoadedFromApi, setHasLoadedFromApi] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [selectedTab, setSelectedTab] = useState<"total" | number>("total");
-  const [selectedDivision, setSelectedDivision] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [expandedRoundByPlayer, setExpandedRoundByPlayer] = useState<Record<string, number>>({});
@@ -318,7 +208,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   useEffect(() => {
     if (targetScreen !== "leaderboard" || !tournamentId) return;
     setSelectedTab("total");
-    setSelectedDivision("ALL");
     setExpandedPlayerId(null);
     setExpandedRoundByPlayer({});
     const cached = cachedLeaderboardByTournamentId.get(tournamentId);
@@ -398,12 +287,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
       club: string;
       countryIso: string | null;
       handicap: number;
-      division: string | null;
-      categoryGroup: string;
-      gender?: string | null;
-      dob?: string | null;
-      isPro?: boolean;
-      classification?: string | null;
       madeCut: boolean | null;
     }> = [];
 
@@ -417,10 +300,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         const fullName = reg.user
           ? `${reg.user.firstName || ""} ${reg.user.lastName || ""}`.trim() || `Player ${idx + 1}`
           : `Player ${idx + 1}`;
-        const hcp = Number(reg.user?.handicap ?? reg.extraStrokes ?? 0);
-        const division = reg.division || reg.playerType || null;
-        const isPro = Boolean(reg.user?.isPro || String(reg.user?.classification || "").toUpperCase() === "PROFESSIONAL");
-        const classification = reg.user?.classification || null;
         sourcePlayers.push({
           id: uid,
           name: fullName,
@@ -428,13 +307,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           avatar: reg.user?.profilePhoto || reg.user?.avatar || undefined,
           club: reg.user?.club?.name || "",
           countryIso: resolvePlayerCountryIso(reg.user),
-          handicap: hcp,
-          division,
-          categoryGroup: resolveStandingGroup({ division, handicap: hcp, isPro, classification }),
-          gender: reg.user?.gender || null,
-          dob: reg.user?.dob || null,
-          isPro,
-          classification,
+          handicap: Number(reg.user?.handicap ?? reg.extraStrokes ?? 0),
           madeCut: typeof reg.madeCut === "boolean" ? reg.madeCut : null,
         });
       });
@@ -444,10 +317,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
         if (seen.has(uid)) return;
         seen.add(uid);
         const fullName = p.name || `Player ${idx + 1}`;
-        const hcp = Number(p.handicap ?? 0);
-        const division = p.division || p.playerType || null;
-        const isPro = Boolean(p.isPro || String(p.classification || "").toUpperCase() === "PROFESSIONAL");
-        const classification = p.classification || null;
         sourcePlayers.push({
           id: uid,
           name: fullName,
@@ -455,13 +324,7 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           avatar: p.profilePhoto || p.avatar || undefined,
           club: p.clubName || p.club || "",
           countryIso: resolvePlayerCountryIso(p),
-          handicap: hcp,
-          division,
-          categoryGroup: resolveStandingGroup({ division, handicap: hcp, isPro, classification }),
-          gender: p.gender || null,
-          dob: p.dob || null,
-          isPro,
-          classification,
+          handicap: Number(p.handicap ?? 0),
           madeCut: typeof p.madeCut === "boolean" ? p.madeCut : null,
         });
       });
@@ -623,60 +486,14 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
   const isSelectedRoundUnstarted =
     typeof selectedTab === "number" && !activeRoundsSet.has(selectedTab) && rawScores.length > 0;
 
-  // Build ordered division / sub-category filter pills (Category 1-4, Ladies, Seniors, Pro, etc.)
-  const divisionGroups = useMemo(() => {
-    const map = new Map<string, StandingEntry[]>();
-    for (const entry of standings) {
-      const grp = entry.categoryGroup || "Amateur";
-      if (!map.has(grp)) map.set(grp, []);
-      map.get(grp)!.push(entry);
-    }
-    const orderedKeys = Array.from(map.keys()).sort((a, b) => {
-      const ia = DIVISION_GROUP_ORDER.indexOf(a);
-      const ib = DIVISION_GROUP_ORDER.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b);
-    });
-    return orderedKeys.map((key) => ({
-      key,
-      label: key,
-      subtitle: CATEGORY_BRACKET_META[key] || null,
-      entries: assignGroupRanks(map.get(key) || []),
-    }));
-  }, [standings]);
-
-  const activeStandings = useMemo(() => {
-    if (selectedDivision === "ALL") return standings;
-    const grp = divisionGroups.find((g) => g.key === selectedDivision);
-    if (grp) return grp.entries;
-    // Fallback matcher if a tournament division pill was selected
-    const matched = standings.filter((p) =>
-      matchesTournamentDivision(
-        {
-          division: p.division,
-          user: {
-            handicap: p.handicap,
-            dob: p.dob,
-            isPro: p.isPro,
-            classification: p.classification,
-          },
-        },
-        selectedDivision,
-      ),
-    );
-    return assignGroupRanks(matched);
-  }, [standings, selectedDivision, divisionGroups]);
-
   const leader = useMemo(
-    () => activeStandings.find((s) => s.displayToPar !== null) || activeStandings[0] || null,
-    [activeStandings]
+    () => standings.find((s) => s.displayToPar !== null) || standings[0] || null,
+    [standings]
   );
 
   const currentUserEntry = useMemo(
-    () => activeStandings.find((s) => s.isCurrentUser) || standings.find((s) => s.isCurrentUser) || null,
-    [activeStandings, standings]
+    () => standings.find((s) => s.isCurrentUser) || null,
+    [standings]
   );
 
   const tournamentSponsors: Array<{ name: string; tier?: string; url?: string; logoUrl?: string }> =
@@ -718,35 +535,14 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
 
   const filteredStandings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return activeStandings;
-    return activeStandings.filter(
+    if (!q) return standings;
+    return standings.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.club.toLowerCase().includes(q) ||
-        p.rankLabel.toLowerCase().includes(q) ||
-        p.categoryGroup.toLowerCase().includes(q)
+        p.rankLabel.toLowerCase().includes(q)
     );
-  }, [activeStandings, searchQuery]);
-
-  // Grouped view when viewing ALL and there are multiple categories/divisions
-  const groupedFilteredSections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (selectedDivision !== "ALL" || divisionGroups.length <= 1) return null;
-    return divisionGroups
-      .map((grp) => {
-        const items = q
-          ? grp.entries.filter(
-              (p) =>
-                p.name.toLowerCase().includes(q) ||
-                p.club.toLowerCase().includes(q) ||
-                p.rankLabel.toLowerCase().includes(q) ||
-                p.categoryGroup.toLowerCase().includes(q),
-            )
-          : grp.entries;
-        return { ...grp, entries: items };
-      })
-      .filter((grp) => grp.entries.length > 0);
-  }, [selectedDivision, divisionGroups, searchQuery]);
+  }, [standings, searchQuery]);
 
   const hasMissedCutPlayers = useMemo(
     () => filteredStandings.some((p) => p.madeCut === false),
@@ -987,73 +783,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
           })}
         </div>
         <p className="text-[12px] text-[#0f3d2e]/60 mt-2 px-1 leading-snug">{tabHintText}</p>
-
-        {/* 3b. Division & Handicap Sub-Category Filter Pills (Category 1-4, Ladies, Seniors, Pro, etc.) */}
-        {divisionGroups.length > 0 && (
-          <div className="mt-3 -mx-4 px-4 overflow-x-auto scrollbar-hide">
-            <div className="flex items-center gap-2 w-max pb-0.5">
-              {divisionGroups.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDivision("ALL")}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer border flex items-center gap-1.5 ${
-                    selectedDivision === "ALL"
-                      ? "bg-[#0f3d2e] text-[#c9f26b] border-[#0f3d2e] shadow-xs"
-                      : "bg-[#fffdf7] text-[#0f3d2e]/75 border-[#0f3d2e]/12 hover:border-[#0f3d2e]/30"
-                  }`}
-                >
-                  <span>All Categories</span>
-                  <span
-                    className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
-                      selectedDivision === "ALL"
-                        ? "bg-white/15 text-[#c9f26b]"
-                        : "bg-[#0f3d2e]/[0.07] text-[#0f3d2e]/70"
-                    }`}
-                  >
-                    {standings.length}
-                  </span>
-                </button>
-              )}
-              {divisionGroups.map((grp) => {
-                const isActive =
-                  selectedDivision === grp.key ||
-                  (divisionGroups.length === 1 && selectedDivision === "ALL");
-                return (
-                  <button
-                    key={grp.key}
-                    type="button"
-                    onClick={() => setSelectedDivision(grp.key)}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer border flex items-center gap-1.5 ${
-                      isActive
-                        ? "bg-[#0f3d2e] text-[#c9f26b] border-[#0f3d2e] shadow-xs"
-                        : "bg-[#fffdf7] text-[#0f3d2e]/75 border-[#0f3d2e]/12 hover:border-[#0f3d2e]/30"
-                    }`}
-                  >
-                    <span>{grp.label}</span>
-                    {grp.subtitle && (
-                      <span
-                        className={`text-[10px] font-medium ${
-                          isActive ? "text-[#f5f1e6]/75" : "text-[#0f3d2e]/45"
-                        }`}
-                      >
-                        {grp.subtitle}
-                      </span>
-                    )}
-                    <span
-                      className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
-                        isActive
-                          ? "bg-white/15 text-[#c9f26b]"
-                          : "bg-[#0f3d2e]/[0.07] text-[#0f3d2e]/70"
-                      }`}
-                    >
-                      {grp.entries.length}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 4. Dark Hero CURRENT LEADER Card */}
@@ -1064,7 +793,6 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
             <div className="relative flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <span className="text-[10px] font-bold tracking-[0.16em] text-[#c9f26b] uppercase block">
-                  {selectedDivision !== "ALL" ? `${selectedDivision.toUpperCase()} · ` : ""}
                   {selectedTab === "total"
                     ? isTournamentCompleted
                       ? "WINNER"
@@ -1225,26 +953,21 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
             </button>
           </div>
         ) : (
-          /* Standings Rows — grouped by Division / Category 1-4 when viewing All, or single category when filtered */
-          (() => {
-            const renderStandingsList = (rows: StandingEntry[]) => {
-              const listHasMissedCut = rows.some((p) => p.madeCut === false);
-              const listFirstMissedCutIndex = rows.findIndex((p) => p.madeCut === false);
-              return (
-                <div className="space-y-2.5">
-                  {rows.map((player, idx) => {
-                    const isExpanded = expandedPlayerId === player.id;
-                    const isMissedCut = player.madeCut === false;
-                    const showCutLineBefore =
-                      listHasMissedCut && listFirstMissedCutIndex === idx && idx > 0;
+          /* Standings Rows */
+          <div className="space-y-2.5">
+            {filteredStandings.map((player, idx) => {
+              const isExpanded = expandedPlayerId === player.id;
+              const isMissedCut = player.madeCut === false;
+              const showCutLineBefore =
+                hasMissedCutPlayers && firstMissedCutIndex === idx && idx > 0;
 
-                    // Determine which round (R1..Rx) 18-hole scorecard to show in the expanded player dropdown
-                    const defaultRoundForTotal = (() => {
-                      for (let d = 1; d <= totalDays; d++) {
-                        if (player.rounds[d]?.holesPlayed > 0) return d;
-                      }
-                      return 1;
-                    })();
+              // Determine which round (R1..Rx) 18-hole scorecard to show in the expanded player dropdown
+              const defaultRoundForTotal = (() => {
+                for (let d = 1; d <= totalDays; d++) {
+                  if (player.rounds[d]?.holesPlayed > 0) return d;
+                }
+                return 1;
+              })();
 
               const activeDropdownDay =
                 expandedRoundByPlayer[player.id] ??
@@ -1428,41 +1151,8 @@ export function LeaderboardScreen({ ctx }: { ctx: any }) {
                   </div>
                 </React.Fragment>
               );
-                  })}
-                </div>
-              );
-            };
-
-            if (groupedFilteredSections && groupedFilteredSections.length > 0) {
-              return (
-                <div className="space-y-5">
-                  {groupedFilteredSections.map((section) => (
-                    <div key={section.key} className="space-y-2.5">
-                      <div className="flex items-center justify-between px-1 pt-1">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[#c9f26b] ring-2 ring-[#0f3d2e]/20 shrink-0" />
-                          <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#0f3d2e]">
-                            {section.label}
-                          </span>
-                          {section.subtitle && (
-                            <span className="text-[11px] font-medium text-[#1f6b4f]">
-                              · {section.subtitle}
-                            </span>
-                          )}
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#0f3d2e]/[0.07] text-[#0f3d2e] text-[11px] font-bold tabular-nums">
-                          {section.entries.length} {section.entries.length === 1 ? "player" : "players"}
-                        </span>
-                      </div>
-                      {renderStandingsList(section.entries)}
-                    </div>
-                  ))}
-                </div>
-              );
-            }
-
-            return renderStandingsList(filteredStandings);
-          })()
+            })}
+          </div>
         )}
       </section>
 

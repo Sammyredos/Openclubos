@@ -1518,6 +1518,49 @@ export default function MobilePreviewPage() {
   const [isHydratingAuth, setIsHydratingAuth] = useState<boolean>(true);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Instant local profile hydration on mobile launch so user name never flickers while /auth/me settles
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("openclub_cached_player_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.id && parsed.name) {
+          setAuthenticatedPlayer((prev) => prev || parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (authenticatedPlayer && authenticatedPlayer.id) {
+        localStorage.setItem(
+          "openclub_cached_player_v1",
+          JSON.stringify({
+            id: authenticatedPlayer.id,
+            name: authenticatedPlayer.name,
+            firstName: authenticatedPlayer.firstName,
+            email: authenticatedPlayer.email,
+            avatar: authenticatedPlayer.avatar,
+            handicap: authenticatedPlayer.handicap,
+            club: authenticatedPlayer.club,
+            isPro: authenticatedPlayer.isPro,
+            classification: authenticatedPlayer.classification,
+            city: authenticatedPlayer.city,
+            state: authenticatedPlayer.state,
+            country: (authenticatedPlayer as any).country,
+          }),
+        );
+      } else if (!isHydratingAuth) {
+        localStorage.removeItem("openclub_cached_player_v1");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [authenticatedPlayer, isHydratingAuth]);
+
   const fetchHandicapProfile = useCallback(async (silent = false) => {
     const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
     const token = getInMemoryMobileToken();
@@ -8986,18 +9029,18 @@ export default function MobilePreviewPage() {
 
   // Reusable Screen Content Renderer for any phone slot
   const renderScreenContent = (targetScreen: ScreenId, phoneIdx: number) => {
-    const rawDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "Tournament Player");
+    const rawDisplayName = authenticatedPlayer?.name || (regFirstName ? `${regFirstName} ${regLastName}`.trim() : "");
     const currentIsPro = authenticatedPlayer
       ? Boolean(authenticatedPlayer.isPro || authenticatedPlayer.classification === "PROFESSIONAL")
       : regClassification === "PROFESSIONAL";
-    const currentDisplayName = formatPlayerName(rawDisplayName, { isPro: currentIsPro });
+    const currentDisplayName = rawDisplayName ? formatPlayerName(rawDisplayName, { isPro: currentIsPro }) : "";
     const currentFirstName = (() => {
       if (authenticatedPlayer?.firstName?.trim()) return authenticatedPlayer.firstName.trim();
       if (regFirstName?.trim()) return regFirstName.trim();
       if (rawDisplayName.trim()) return rawDisplayName.trim().split(" ")[0];
-      return "Player";
+      return "";
     })();
-    const currentInitials = (rawDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "TP");
+    const currentInitials = (rawDisplayName.split(" ").filter(Boolean).map((n: string) => n[0]).slice(0, 2).join("").toUpperCase() || "OC");
     const currentClub = (authenticatedPlayer?.club && !authenticatedPlayer.club.toLowerCase().includes("openclub") && !authenticatedPlayer.club.toLowerCase().includes("open club")
       ? authenticatedPlayer.club
       : (regHomeClub.trim() ? regHomeClub.trim() : "Home Golf Club")).trim();

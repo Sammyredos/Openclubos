@@ -7,7 +7,6 @@ import {
   Flag,
   RefreshCw,
   MessageCircle,
-  BarChart3,
 } from "lucide-react";
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -59,7 +58,6 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
     switchScreen,
     goBack,
     showToast,
-    setShowActivePlayersModal,
     selectedPlayerForScorecard,
     scorecardViewSection,
     setScorecardViewSection,
@@ -308,16 +306,6 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
       switchScreen("chat");
     } else {
       switchScreen("add-friends");
-    }
-  };
-
-  const handleViewLeaderboard = () => {
-    if (tournamentId) {
-      switchScreen("leaderboard");
-    } else if (typeof setShowActivePlayersModal === "function") {
-      setShowActivePlayersModal(true);
-    } else {
-      switchScreen("leaderboard");
     }
   };
 
@@ -612,22 +600,14 @@ export function PlayerScorecardScreen({ ctx }: { ctx: any }) {
       </div>
 
       {/* 5. Sticky Bottom Action Bar */}
-      <div className="px-4 py-3 bg-[#f5f1e6]/95 backdrop-blur-md border-t border-[#0f3d2e]/10 grid grid-cols-2 gap-3 shrink-0">
+      <div className="px-4 py-3 bg-[#f5f1e6]/95 backdrop-blur-md border-t border-[#0f3d2e]/10 shrink-0">
         <button
           type="button"
           onClick={handleMessageFriend}
-          className="h-11 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/15 text-[#0f3d2e] text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
+          className="w-full h-11 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13.5px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer shadow-sm"
         >
-          <MessageCircle className="w-4 h-4 text-[#1f6b4f]" />
+          <MessageCircle className="w-4 h-4 text-[#c9f26b]" />
           <span className="truncate">Message {firstName}</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleViewLeaderboard}
-          className="h-11 rounded-full bg-[#0f3d2e] text-[#fffdf7] text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer shadow-sm"
-        >
-          <BarChart3 className="w-4 h-4 text-[#c9f26b]" />
-          <span className="truncate">View full leaderboard</span>
         </button>
       </div>
     </div>
