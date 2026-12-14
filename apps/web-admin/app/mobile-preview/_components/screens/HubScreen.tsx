@@ -478,15 +478,15 @@ export function HubScreen({ ctx }: { ctx: any }) {
     <>
         {targetScreen === "hub" && (
           <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f5f1e6] relative overflow-x-hidden">
-            {/* Static Pinned Top-Right 4 Action Icons (Always visible & larger while scrolling Home) */}
+            {/* Static Pinned Top-Right 3 Action Icons (Clean floating circles, no green pill, no redundant menu icon) */}
             <div className="sticky top-0 z-30 h-0 overflow-visible pointer-events-none">
               <div className="px-4 pt-3 flex items-center justify-end">
-                <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5 p-1 rounded-full bg-[#0f3d2e]/45 backdrop-blur-md border border-white/15 shadow-md">
+                <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5">
                   {/* User Plus (Add Friends) */}
                   <button
                     type="button"
                     onClick={() => switchScreen("add-friends")}
-                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title="Add Friends"
                     aria-label="Add Friends"
                   >
@@ -497,7 +497,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("notifications")}
-                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title="Notifications"
                     aria-label="Notifications"
                   >
@@ -515,7 +515,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   <button
                     type="button"
                     onClick={() => switchScreen("my-friends")}
-                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    className="w-11 h-11 rounded-full bg-black/30 hover:bg-black/45 active:scale-95 border border-white/25 shadow-sm backdrop-blur-md flex items-center justify-center text-white transition-all cursor-pointer relative"
                     title="Direct Messages"
                     aria-label="Direct Messages"
                   >
@@ -525,17 +525,6 @@ export function HubScreen({ ctx }: { ctx: any }) {
                         {unreadMessagesCount}
                       </span>
                     )}
-                  </button>
-
-                  {/* Account & Settings Hub */}
-                  <button
-                    type="button"
-                    onClick={() => switchScreen("profile-hub")}
-                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Profile & Settings"
-                    aria-label="Profile & Settings"
-                  >
-                    <SolidBars3 className="h-[23px] w-[23px] text-white" />
                   </button>
                 </div>
               </div>
