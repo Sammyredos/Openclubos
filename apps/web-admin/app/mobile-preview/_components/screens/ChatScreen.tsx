@@ -175,8 +175,15 @@ export function ChatScreen({ ctx }: { ctx: any }) {
     chatScrollRef,
     handleSendMessage,
     handleSendPreset,
-    isPlayerOnline
+    isPlayerOnline,
+    setFriendActionUser,
+    authenticatedPlayer,
+    recentRounds = [],
+    currentHandicap,
   } = ctx;
+
+  const [showChatOptionsSheet, setShowChatOptionsSheet] = useState(false);
+  const [showChatAttachSheet, setShowChatAttachSheet] = useState(false);
 
   return (
     <>
@@ -268,7 +275,7 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                       title={`View ${activeFriend.name}'s Profile`}
                     >
                       <div className="relative shrink-0">
-                        <div className="w-10 h-10 rounded-full overflow-hidden bg-[#c9f26b] border border-slate-200 shadow-2xs flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full overflow-hidden bg-[#0f3d2e] border border-slate-200 shadow-2xs flex items-center justify-center">
                           {activeFriend.avatar ? (
                             <img
                               src={activeFriend.avatar}
@@ -313,14 +320,17 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                     </button>
                   </div>
 
-                  {/* Right: More Options Button (Call Button Removed) */}
+                  {/* Right: More Options Button (Opens Real Conversation Options Sheet) */}
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => showToast(`Options for conversation with ${activeFriend.name}`, "alert", "CONVERSATION")}
+                      onClick={() => {
+                        setShowChatAttachSheet(false);
+                        setShowChatOptionsSheet((v) => !v);
+                      }}
                       className="h-10 w-10 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[#0f3d2e] active:scale-95 transition-all cursor-pointer shadow-2xs shrink-0"
-                      title="More Options"
-                      aria-label="More Options"
+                      title="Conversation Options"
+                      aria-label="Conversation Options"
                     >
                       <MoreVertical className="w-4 h-4 text-[#0f3d2e] stroke-[2]" />
                     </button>
@@ -456,17 +466,95 @@ export function ChatScreen({ ctx }: { ctx: any }) {
               </div>
 
               {/* 3. PINNED BOTTOM COMPOSER BAR */}
-              <div className="w-full shrink-0 bg-white border-t border-slate-200/80 px-4 py-3 shadow-sm">
+              <div className="w-full shrink-0 bg-white border-t border-slate-200/80 px-4 py-3 shadow-sm relative">
+                {/* Real Golf Attachment Sheet (+ Button) */}
+                {showChatAttachSheet && (
+                  <div className="mb-3 rounded-[20px] bg-[#fffdf7] border border-[#0f3d2e]/12 p-3 shadow-lg space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+                        QUICK SHARE &amp; GOLF ACTIONS
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowChatAttachSheet(false)}
+                        className="w-6 h-6 rounded-full bg-[#f5f1e6] text-[#0f3d2e] flex items-center justify-center cursor-pointer"
+                        aria-label="Close attachments"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const myHcp = currentHandicap ?? authenticatedPlayer?.handicap ?? "0.0";
+                          const myClub = authenticatedPlayer?.club || "OpenClubOS";
+                          handleSendPreset(`⛳ My Golf Card: ${myClub} · WHS HCP ${myHcp}`);
+                          setShowChatAttachSheet(false);
+                        }}
+                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                      >
+                        <p className="text-[12px] font-bold text-[#0f3d2e]">Share Handicap</p>
+                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Send WHS index &amp; club</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const latest = Array.isArray(recentRounds) && recentRounds.length > 0 ? recentRounds[0] : null;
+                          const text = latest
+                            ? `🏌️ Latest Round at ${latest.clubName || "Golf Club"}: Gross ${latest.grossScore || "—"} (Net ${latest.netScore || "—"})`
+                            : "🏌️ Ready to tee off! Let's log a round together on Play Golf.";
+                          handleSendPreset(text);
+                          setShowChatAttachSheet(false);
+                        }}
+                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                      >
+                        <p className="text-[12px] font-bold text-[#0f3d2e]">Latest Scorecard</p>
+                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Share recent score</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSendPreset("🏆 Want to join a Mini Tournament on Play Golf? Let's tee off!");
+                          setShowChatAttachSheet(false);
+                        }}
+                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                      >
+                        <p className="text-[12px] font-bold text-[#0f3d2e]">Play Golf Invite</p>
+                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Invite to a round</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSendPreset("⏰ What's our tee time? See you at the 1st tee!");
+                          setShowChatAttachSheet(false);
+                        }}
+                        className="p-2.5 rounded-xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 text-left cursor-pointer active:scale-[0.98] transition-all"
+                      >
+                        <p className="text-[12px] font-bold text-[#0f3d2e]">Check Tee Time</p>
+                        <p className="text-[10.5px] text-[#64748B] truncate mt-0.5">Quick tee-off ping</p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2">
                   {/* Attachment Plus Button */}
                   <button
                     type="button"
-                    onClick={() => showToast("Attachment sheet: photos, golf rounds & scorecard", "alert", "ATTACH")}
-                    className="h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center active:scale-95 transition-all cursor-pointer shrink-0"
-                    title="Attach Image or Hole Info"
+                    onClick={() => {
+                      setShowChatOptionsSheet(false);
+                      setShowChatAttachSheet((v) => !v);
+                    }}
+                    className={`h-10 w-10 rounded-full flex items-center justify-center active:scale-95 transition-all cursor-pointer shrink-0 ${
+                      showChatAttachSheet
+                        ? "bg-[#0f3d2e] text-white"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                    }`}
+                    title="Share Golf Card, Scorecard or Invite"
                     aria-label="Attach"
                   >
-                    <Plus className="w-5 h-5 text-slate-600 stroke-[2.2]" />
+                    <Plus className={`w-5 h-5 stroke-[2.2] transition-transform ${showChatAttachSheet ? "rotate-45 text-white" : "text-slate-600"}`} />
                   </button>
 
                   {/* Text Input Field */}
@@ -496,6 +584,81 @@ export function ChatScreen({ ctx }: { ctx: any }) {
                   </button>
                 </div>
               </div>
+
+              {/* Real Conversation Options Bottom Sheet (3-Dot Button) */}
+              {showChatOptionsSheet && (
+                <div
+                  className="absolute inset-0 z-40 bg-black/40 backdrop-blur-[1px] flex items-end justify-center"
+                  onClick={() => setShowChatOptionsSheet(false)}
+                >
+                  <div
+                    className="w-full bg-[#fffdf7] rounded-t-[26px] border-t border-[#0f3d2e]/12 p-5 pb-7 space-y-2.5 shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-[#0f3d2e]/10">
+                      <div className="min-w-0">
+                        <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#1f6b4f]">
+                          CONVERSATION OPTIONS
+                        </p>
+                        <p className="font-serif text-[18px] font-bold text-[#0f3d2e] truncate">
+                          {activeFriend.name}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowChatOptionsSheet(false)}
+                        className="w-8 h-8 rounded-full bg-[#f5f1e6] text-[#0f3d2e] flex items-center justify-center cursor-pointer"
+                        aria-label="Close options"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowChatOptionsSheet(false);
+                        openPlayerProfile?.(activeFriend);
+                      }}
+                      className="w-full px-4 py-3.5 rounded-2xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 flex items-center justify-between text-left cursor-pointer active:scale-[0.99] transition-all"
+                    >
+                      <span className="text-[14px] font-semibold text-[#0f3d2e]">View Public Profile</span>
+                      <ChevronRight className="w-4 h-4 text-[#0f3d2e]/45" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowChatOptionsSheet(false);
+                        setShowE2eeModal?.(true);
+                      }}
+                      className="w-full px-4 py-3.5 rounded-2xl bg-white border border-[#0f3d2e]/10 hover:border-[#1f6b4f]/30 flex items-center justify-between text-left cursor-pointer active:scale-[0.99] transition-all"
+                    >
+                      <span className="text-[14px] font-semibold text-[#0f3d2e]">Verify Encryption &amp; Identity</span>
+                      <ChevronRight className="w-4 h-4 text-[#0f3d2e]/45" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowChatOptionsSheet(false);
+                        setFriendActionUser?.({
+                          id: activeFriend.id,
+                          name: activeFriend.name,
+                          club: activeFriend.club,
+                          hcp: activeFriend.hcp,
+                          avatar: activeFriend.avatar,
+                          profilePhoto: activeFriend.avatar,
+                        });
+                      }}
+                      className="w-full px-4 py-3.5 rounded-2xl bg-rose-50/70 border border-rose-200/80 hover:bg-rose-50 flex items-center justify-between text-left cursor-pointer active:scale-[0.99] transition-all"
+                    >
+                      <span className="text-[14px] font-semibold text-rose-700">Unfriend, Block or Report</span>
+                      <ChevronRight className="w-4 h-4 text-rose-500" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}

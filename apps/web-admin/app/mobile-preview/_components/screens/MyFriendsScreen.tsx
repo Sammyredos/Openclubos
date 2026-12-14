@@ -617,7 +617,7 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               {/* Squircle Avatar with Bottom-Right Online Status */}
                               <div className="relative shrink-0">
-                                <div className="w-12 h-12 rounded-2xl bg-[#c9f26b] border border-[#0f3d2e]/15 overflow-hidden flex items-center justify-center">
+                                <div className="w-12 h-12 rounded-2xl bg-[#0f3d2e] border border-[#0f3d2e]/15 overflow-hidden flex items-center justify-center">
                                   {friend.avatar || friend.profilePhoto ? (
                                     <img
                                       src={friend.avatar || friend.profilePhoto}
@@ -631,10 +631,10 @@ export function MyFriendsScreen({ ctx }: { ctx: any }) {
                                     />
                                   ) : null}
                                   <div
-                                    className={`w-full h-full items-center justify-center avatar-initials-fallback ${friend.avatar || friend.profilePhoto ? "hidden" : "flex"
+                                    className={`w-full h-full items-center justify-center avatar-initials-fallback bg-[#0f3d2e] ${friend.avatar || friend.profilePhoto ? "hidden" : "flex"
                                       }`}
                                   >
-                                    <span className="text-sm font-bold text-[#1f6b4f]">
+                                    <span className="text-sm font-bold text-white uppercase">
                                       {friend.initial || getTwoInitials(friend.name)}
                                     </span>
                                   </div>

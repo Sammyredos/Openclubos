@@ -1081,9 +1081,35 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
 
   const handleFinishRound = async () => {
     if (!currentHole) return;
+    const entry = getCurrentHoleEntry();
+    const isStrokePlay =
+      (scorecardMode === "mini"
+        ? String(activeMini?.format || "STROKE_PLAY").toUpperCase()
+        : "STROKE_PLAY") !== "STABLEFORD";
+
+    // Strict Stroke Play Rule 3.3c gate: block finishing if any hole is left unscored
+    if (isStrokePlay && Array.isArray(activeHoles) && activeHoles.length > 0) {
+      const firstMissingIdx = activeHoles.findIndex((h) => {
+        if (h.holeNumber === currentHole.holeNumber) {
+          return !(typeof entry?.strokes === "number" && entry.strokes > 0);
+        }
+        const saved = holeScoresMap[String(h.holeNumber)];
+        return !(saved && typeof saved.strokes === "number" && saved.strokes > 0);
+      });
+      if (firstMissingIdx >= 0) {
+        const missingHole = activeHoles[firstMissingIdx];
+        setActiveHoleIdx(firstMissingIdx);
+        showToast?.(
+          `Hole ${missingHole.holeNumber} has no score yet. In Stroke Play, all holes must be scored before finishing.`,
+          "error",
+          "UNSCORED HOLE",
+        );
+        return;
+      }
+    }
+
     setFinishingRound(true);
     try {
-      const entry = getCurrentHoleEntry();
       await persistHoleEntry(currentHole.holeNumber, entry);
       if (scorecardMode === "mini" && activeMini) {
         const finalMini = activeMini.isHost
@@ -1528,7 +1554,25 @@ export function PlayGolfScreen({ ctx }: { ctx: any }) {
                 <button
                   key={h.holeNumber}
                   type="button"
-                  onClick={() => setActiveHoleIdx(i)}
+                  onClick={() => {
+                    // Shotgun-safe soft guard: warn (don't trap) if jumping ahead over an unscored hole
+                    if (i > activeHoleIdx) {
+                      const skippedHole = activeHoles
+                        .slice(0, i)
+                        .find((prevH) => {
+                          const saved = holeScoresMap[String(prevH.holeNumber)];
+                          return !(saved && typeof saved.strokes === "number" && saved.strokes > 0);
+                        });
+                      if (skippedHole) {
+                        showToast?.(
+                          `Hole ${skippedHole.holeNumber} isn't scored yet — remember to score it before finishing.`,
+                          "alert",
+                          "HOLE UNSCORED",
+                        );
+                      }
+                    }
+                    setActiveHoleIdx(i);
+                  }}
                   className={`min-w-[40px] py-1.5 px-2 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer shrink-0 ${
                     isActive
                       ? "bg-[#c9f26b] text-[#0f3d2e] font-bold"

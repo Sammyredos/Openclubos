@@ -478,6 +478,69 @@ export function HubScreen({ ctx }: { ctx: any }) {
     <>
         {targetScreen === "hub" && (
           <div className="flex-1 min-h-full flex flex-col pb-0 bg-[#f5f1e6] relative overflow-x-hidden">
+            {/* Static Pinned Top-Right 4 Action Icons (Always visible & larger while scrolling Home) */}
+            <div className="sticky top-0 z-30 h-0 overflow-visible pointer-events-none">
+              <div className="px-4 pt-3 flex items-center justify-end">
+                <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5 p-1 rounded-full bg-[#0f3d2e]/45 backdrop-blur-md border border-white/15 shadow-md">
+                  {/* User Plus (Add Friends) */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("add-friends")}
+                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Add Friends"
+                    aria-label="Add Friends"
+                  >
+                    <SolidUserPlus className="h-[22px] w-[22px] text-white" />
+                  </button>
+
+                  {/* Notification Bell with Badge */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("notifications")}
+                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Notifications"
+                    aria-label="Notifications"
+                  >
+                    <SolidBell className="h-[22px] w-[22px] text-white" />
+                    {incomingFriendRequests.length > 0 ? (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] border-2 border-white text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                        {incomingFriendRequests.length}
+                      </span>
+                    ) : unreadNotificationsCount > 0 ? (
+                      <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-xs" />
+                    ) : null}
+                  </button>
+
+                  {/* Direct Messages Icon with Live Database Unread Notification Badge */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("my-friends")}
+                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Direct Messages"
+                    aria-label="Direct Messages"
+                  >
+                    <SolidChatBubble className="h-[22px] w-[22px] text-white" />
+                    {unreadMessagesCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] rounded-full bg-[#0f3d2e] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
+                        {unreadMessagesCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Account & Settings Hub */}
+                  <button
+                    type="button"
+                    onClick={() => switchScreen("profile-hub")}
+                    className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
+                    title="Profile & Settings"
+                    aria-label="Profile & Settings"
+                  >
+                    <SolidBars3 className="h-[23px] w-[23px] text-white" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
             {/* --- 1. TOP SCENIC SUNSET GOLF HERO (SAGAMU GOLF COURSE, AFRICA) --- */}
             <div className="relative w-full h-[325px] shrink-0 overflow-hidden">
               {/* Course Landscape Photo: Sagamu Golf Club, Ogun State, Africa */}
@@ -490,65 +553,7 @@ export function HubScreen({ ctx }: { ctx: any }) {
               <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/30 to-black/55 pointer-events-none" />
 
               {/* Header Content */}
-              <div className="relative z-10 px-4 pt-3 pb-8 flex flex-col justify-between h-full w-full">
-                {/* Top Action Bar: 4 ICONS WITH CIRCULAR FADED WHITE CARD BACKGROUNDS */}
-                <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0 pt-0.5">
-                  {/* User Plus (Add Friends) - Opens New Screen */}
-                  <button
-                    type="button"
-                    onClick={() => switchScreen("add-friends")}
-                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Add Friends"
-                    aria-label="Add Friends"
-                  >
-                    <SolidUserPlus className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
-                  </button>
-
-                  {/* Notification Bell with Badge */}
-                  <button
-                    type="button"
-                    onClick={() => switchScreen("notifications")}
-                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Notifications"
-                    aria-label="Notifications"
-                  >
-                    <SolidBell className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
-                    {incomingFriendRequests.length > 0 ? (
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#EF4444] border-2 border-white text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
-                        {incomingFriendRequests.length}
-                      </span>
-                    ) : unreadNotificationsCount > 0 ? (
-                      <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-xs" />
-                    ) : null}
-                  </button>
-
-                  {/* Direct Messages Icon with Live Database Unread Notification Badge (Opens Friends/Chats List like WhatsApp) */}
-                  <button
-                    type="button"
-                    onClick={() => switchScreen("my-friends")}
-                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Direct Messages"
-                    aria-label="Direct Messages"
-                  >
-                    <SolidChatBubble className="h-[19px] w-[19px] sm:h-5 sm:w-5 text-white" />
-                    {unreadMessagesCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] rounded-full bg-[#0f3d2e] border-2 border-white text-white text-[9.5px] font-bold flex items-center justify-center px-1 shadow-xs leading-none">
-                        {unreadMessagesCount}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Account & Settings Hub */}
-                  <button
-                    type="button"
-                    onClick={() => switchScreen("profile-hub")}
-                    className="w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/25 shadow-xs backdrop-blur-xs flex items-center justify-center text-white transition-all cursor-pointer relative"
-                    title="Profile & Settings"
-                    aria-label="Profile & Settings"
-                  >
-                    <SolidBars3 className="h-5 w-5 sm:h-[22px] sm:w-[22px] text-white" />
-                  </button>
-                </div>
+              <div className="relative z-10 px-4 pt-16 pb-8 flex flex-col justify-end h-full w-full">
 
                 {/* Competitor Profile Block: Avatar positioned directly at the top of the welcome text */}
                 <div className="flex flex-col items-start min-w-0 pb-1">
