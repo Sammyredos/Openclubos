@@ -1278,7 +1278,7 @@ export class MembersService {
    * Safe public golf profile for any authenticated player viewing themselves or another golfer.
    * Deliberately omits private PII (email, phone, address, auth tokens).
    */
-  async getPublicGolfProfile(id: string) {
+  async getPublicGolfProfile(id: string, viewerId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
       select: {
@@ -1302,7 +1302,18 @@ export class MembersService {
     if (!user) {
       throw new NotFoundException('Player profile not found');
     }
-    return user;
+    const isSelf = Boolean(viewerId && viewerId === user.id);
+    if (user.showHandicapOnProfile === false && !isSelf) {
+      return {
+        ...user,
+        handicap: null,
+        handicapHidden: true,
+      };
+    }
+    return {
+      ...user,
+      handicapHidden: false,
+    };
   }
 
   /**
@@ -1323,6 +1334,7 @@ export class MembersService {
       address?: string;
       profilePhoto?: string | null;
       clubName?: string;
+      handicap?: number;
       preferredTees?: string;
       favouriteFormat?: string;
       defaultHolesMode?: string;
@@ -1337,13 +1349,29 @@ export class MembersService {
   ) {
     const existing = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, clubId: true },
+      select: { id: true, clubId: true, handicap: true, updatedAt: true },
     });
     if (!existing) {
       throw new NotFoundException('User not found');
     }
 
-    const data: any = {};
+    const data: any = {
+      // Preserve updatedAt so non-security profile/preference updates never revoke the user's active JWT
+      updatedAt: existing.updatedAt,
+    };
+    if (body.handicap !== undefined && body.handicap !== null && String(body.handicap).trim() !== '') {
+      const requestedHcp = Number(body.handicap);
+      if (!Number.isFinite(requestedHcp) || requestedHcp < 0 || requestedHcp > 54) {
+        throw new BadRequestException('Handicap index must be a valid number between 0.0 and 54.0.');
+      }
+      const currentHcp = existing.handicap ?? 0;
+      if (requestedHcp > currentHcp + 0.0001) {
+        throw new BadRequestException(
+          'You can only reduce your handicap. Increasing handicap requires attested rounds or a club administrator.',
+        );
+      }
+      data.handicap = Math.round(requestedHcp * 10) / 10;
+    }
     if (body.firstName !== undefined && String(body.firstName).trim()) {
       data.firstName = String(body.firstName).trim();
     }

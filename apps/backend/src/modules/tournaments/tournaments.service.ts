@@ -3784,4 +3784,39 @@ Please arrive at least 30 minutes before your tee time. Best of luck on the cour
     await this.cacheService.set(cacheKey, result, 15);
     return result;
   }
+
+  async getMyBookmarks(userId: string) {
+    const rows = await (this.prisma as any).tournamentBookmark.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { tournamentId: true, createdAt: true },
+    });
+    return {
+      tournamentIds: rows.map((r: any) => r.tournamentId),
+      items: rows,
+    };
+  }
+
+  async addBookmark(userId: string, tournamentId: string) {
+    const exists = await this.prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true },
+    });
+    if (!exists) {
+      throw new NotFoundException('Tournament not found');
+    }
+    await (this.prisma as any).tournamentBookmark.upsert({
+      where: { userId_tournamentId: { userId, tournamentId } },
+      create: { userId, tournamentId },
+      update: {},
+    });
+    return { bookmarked: true, tournamentId };
+  }
+
+  async removeBookmark(userId: string, tournamentId: string) {
+    await (this.prisma as any).tournamentBookmark.deleteMany({
+      where: { userId, tournamentId },
+    });
+    return { bookmarked: false, tournamentId };
+  }
 }

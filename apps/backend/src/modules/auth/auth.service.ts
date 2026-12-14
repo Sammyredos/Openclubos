@@ -1065,14 +1065,62 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async login(user: any) {
+  private parseDeviceName(userAgent?: string, platform?: string): string {
+    const ua = String(userAgent || '');
+    const plat = String(platform || '').toLowerCase();
+    if (/android/i.test(ua)) {
+      return plat === 'mobile' ? 'Android · OpenClubOS Mobile' : 'Android Browser';
+    }
+    if (/iphone|ipad|ios/i.test(ua)) {
+      return plat === 'mobile' ? 'iPhone · OpenClubOS Mobile' : 'iOS Safari';
+    }
+    if (/mac os x|macintosh/i.test(ua)) {
+      if (/chrome/i.test(ua)) return 'Chrome on macOS';
+      if (/safari/i.test(ua)) return 'Safari on macOS';
+      return 'macOS Browser';
+    }
+    if (/windows/i.test(ua)) {
+      if (/edg/i.test(ua)) return 'Edge on Windows';
+      if (/chrome/i.test(ua)) return 'Chrome on Windows';
+      if (/firefox/i.test(ua)) return 'Firefox on Windows';
+      return 'Windows Browser';
+    }
+    return plat === 'mobile' ? 'OpenClubOS Mobile' : 'OpenClubOS Web';
+  }
+
+  async login(
+    user: any,
+    meta?: { userAgent?: string; ipAddress?: string; platform?: string },
+  ) {
     const effectiveRole =
       user.role === UserRole.STAFF ? UserRole.PLAYER : user.role;
+
+    let sessionId: string | undefined;
+    if ((this.prisma as any).userSession?.create) {
+      try {
+        const createdSession = await (this.prisma as any).userSession.create({
+          data: {
+            userId: user.id,
+            deviceName: this.parseDeviceName(meta?.userAgent, meta?.platform),
+            platform: (meta?.platform || 'WEB').toUpperCase(),
+            userAgent: meta?.userAgent ? String(meta.userAgent).slice(0, 250) : null,
+            ipAddress: meta?.ipAddress ? String(meta.ipAddress).slice(0, 64) : null,
+            location: [user.city, user.state].filter(Boolean).join(', ') || null,
+          },
+          select: { id: true },
+        });
+        sessionId = createdSession?.id;
+      } catch {
+        // Non-blocking if session table unavailable in isolated unit tests
+      }
+    }
+
     const payload = {
       email: user.email,
       sub: user.id,
       role: effectiveRole,
       clubId: user.clubId,
+      sid: sessionId,
       uat: user.updatedAt ? new Date(user.updatedAt).getTime() : undefined,
     };
 
@@ -1715,6 +1763,7 @@ export class AuthService implements OnModuleInit {
     userId: string,
     currentPassword: string,
     newPassword: string,
+    currentSessionId?: string,
   ) {
     if (!currentPassword || !newPassword) {
       throw new BadRequestException(
@@ -1726,9 +1775,19 @@ export class AuthService implements OnModuleInit {
         'New password must be at least 8 characters long.',
       );
     }
+    if (
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
+      throw new BadRequestException(
+        'Password must include uppercase, lowercase, a number, and a special character.',
+      );
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, password: true },
+      include: { club: true },
     });
     if (!user) {
       throw new NotFoundException('User not found.');
@@ -1737,18 +1796,111 @@ export class AuthService implements OnModuleInit {
     if (!valid) {
       throw new BadRequestException('Current password is incorrect.');
     }
+    const isSame = await bcrypt.compare(newPassword, user.password);
+    if (isSame) {
+      throw new BadRequestException(
+        'New password must be different from your current password.',
+      );
+    }
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await this.prisma.user.update({
+    const updatedUser = await this.prisma.user.update({
       where: { id: userId },
       data: { password: hashedPassword },
+      include: { club: true },
     });
-    return { success: true, message: 'Password updated successfully.' };
+
+    // Standard security protocol: revoke all other device sessions & rotate current session token
+    await this.logoutAllDevices(userId, currentSessionId).catch(() => {});
+
+    const effectiveRole =
+      updatedUser.role === UserRole.STAFF ? UserRole.PLAYER : updatedUser.role;
+    const freshAccessToken = this.jwtService.sign({
+      email: updatedUser.email,
+      sub: updatedUser.id,
+      role: effectiveRole,
+      clubId: updatedUser.clubId,
+      sid: currentSessionId,
+      uat: updatedUser.updatedAt
+        ? new Date(updatedUser.updatedAt).getTime()
+        : undefined,
+    });
+
+    return {
+      success: true,
+      accessToken: freshAccessToken,
+      message: 'Password updated successfully. Other devices have been signed out.',
+    };
   }
 
-  async logoutAllDevices(userId: string) {
+  async listActiveSessions(userId: string, currentSessionId?: string) {
+    const sessions = await (this.prisma as any).userSession.findMany({
+      where: { userId, revokedAt: null },
+      orderBy: { lastActiveAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        deviceName: true,
+        platform: true,
+        ipAddress: true,
+        location: true,
+        lastActiveAt: true,
+        createdAt: true,
+      },
+    });
+    return sessions.map((s: any) => ({
+      ...s,
+      isCurrent: Boolean(currentSessionId && s.id === currentSessionId),
+    }));
+  }
+
+  async revokeSession(userId: string, sessionId: string) {
+    const existing = await (this.prisma as any).userSession.findFirst({
+      where: { id: sessionId, userId, revokedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException('Active session not found.');
+    }
+    await (this.prisma as any).userSession.update({
+      where: { id: sessionId },
+      data: { revokedAt: new Date() },
+    });
+    await this.cacheService
+      .set(`auth:session:revoked:${sessionId}`, '1', 604800)
+      .catch(() => {});
+    return { success: true, message: 'Device session revoked.' };
+  }
+
+  async logoutAllDevices(userId: string, currentSessionId?: string) {
+    const otherSessions = await (this.prisma as any).userSession
+      .findMany({
+        where: {
+          userId,
+          revokedAt: null,
+          ...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+        },
+        select: { id: true },
+      })
+      .catch(() => []);
+
+    if (otherSessions.length > 0) {
+      const ids = otherSessions.map((s: any) => s.id);
+      await (this.prisma as any).userSession.updateMany({
+        where: { id: { in: ids } },
+        data: { revokedAt: new Date() },
+      });
+      await Promise.all(
+        ids.map((id: string) =>
+          this.cacheService
+            .set(`auth:session:revoked:${id}`, '1', 604800)
+            .catch(() => {}),
+        ),
+      );
+    }
+
     await this.prisma.deviceToken.deleteMany({ where: { userId } });
     return {
       success: true,
+      revokedCount: otherSessions.length,
       message: 'Signed out of all other devices.',
     };
   }

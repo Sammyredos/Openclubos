@@ -161,6 +161,27 @@ export class TournamentsController {
     });
   }
 
+  @Get('bookmarks/my')
+  @UseGuards(JwtAuthGuard)
+  @SkipClubGuard()
+  async getMyBookmarks(@Request() req: any) {
+    return this.tournamentsService.getMyBookmarks(req.user.id);
+  }
+
+  @Post(':id/bookmark')
+  @UseGuards(JwtAuthGuard)
+  @SkipClubGuard()
+  async addBookmark(@Request() req: any, @Param('id') id: string) {
+    return this.tournamentsService.addBookmark(req.user.id, id);
+  }
+
+  @Delete(':id/bookmark')
+  @UseGuards(JwtAuthGuard)
+  @SkipClubGuard()
+  async removeBookmark(@Request() req: any, @Param('id') id: string) {
+    return this.tournamentsService.removeBookmark(req.user.id, id);
+  }
+
   @Get(':id')
   @SkipClubGuard()
   async findOne(@Request() req: any, @Param('id') id: string) {

@@ -4487,40 +4487,57 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
   // ── SCREEN 1: BOOK A PRO — SELECT GOLF CLUB (DEFAULT) ──
   return (
     <div className="flex-1 flex flex-col bg-[#f5f1e6] text-[#0f3d2e] h-full min-h-0 overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pb-8">
-      <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
-        <button
-          type="button"
-          onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
-          className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer shrink-0"
-          aria-label="Back to Home"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <div className="text-center min-w-0">
-          <h1
-            className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
-            style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+      {/* Static Pinned Header + Search Bar (stays fixed while clubs scroll underneath) */}
+      <div className="shrink-0 bg-[#f5f1e6] z-10 pb-3 border-b border-[#0f3d2e]/6">
+        <header className="flex items-center justify-between px-4 pt-5 pb-3 gap-2">
+          <button
+            type="button"
+            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
+            className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 grid place-items-center text-[#0f3d2e] cursor-pointer shrink-0"
+            aria-label="Back"
           >
-            Book a Pro
-          </h1>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] mt-0.5">
-            SELECT GOLF CLUB
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openMyLessons}
-          className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
-        >
-          <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
-            <CalendarDaysIcon className="w-3 h-3 text-[#0f3d2e]" />
-          </span>
-          <span>My Lessons</span>
-        </button>
-      </header>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="text-center min-w-0">
+            <h1
+              className="font-serif text-[19px] font-bold text-[#0f3d2e] leading-tight"
+              style={{ fontFamily: "'Fraunces', Georgia, Cambria, serif" }}
+            >
+              Book a Pro
+            </h1>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1f6b4f] mt-0.5">
+              SELECT GOLF CLUB
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openMyLessons}
+            className="inline-flex items-center gap-1.5 h-9 bg-[#0f3d2e] hover:bg-[#1f6b4f] text-white text-[12px] font-medium pl-2 pr-3 rounded-full cursor-pointer active:scale-95 transition-all shrink-0"
+          >
+            <span className="w-[18px] h-[18px] rounded-full bg-[#c9f26b] grid place-items-center shrink-0">
+              <CalendarDaysIcon className="w-3 h-3 text-[#0f3d2e]" />
+            </span>
+            <span>My Lessons</span>
+          </button>
+        </header>
 
-      <div className="px-4 mt-2 space-y-5">
+        {/* Pinned Search Input */}
+        <div className="px-4 pt-1">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={clubSearch}
+              onChange={(e) => setClubSearch(e.target.value)}
+              placeholder="Search golf clubs or cities..."
+              className="w-full h-12 pl-11 pr-4 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pb-8">
+      <div className="px-4 mt-4 space-y-5">
         {/* Verified Pro Studio Shortcut (ONLY shown to Verified Club Pros) */}
         {isVerifiedPro && (
           <button
@@ -4547,18 +4564,6 @@ export function ProCoachingScreen({ ctx }: { ctx: any }) {
             </span>
           </button>
         )}
-
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#0f3d2e]/40 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={clubSearch}
-            onChange={(e) => setClubSearch(e.target.value)}
-            placeholder="Search golf clubs or cities..."
-            className="w-full h-12 pl-11 pr-4 rounded-full bg-white border border-[#0f3d2e]/10 text-[13.5px] text-[#0f3d2e] placeholder:text-[#0f3d2e]/40 focus:outline-none focus:border-[#1f6b4f]"
-          />
-        </div>
 
         {/* Home Club Highlighted Card */}
         {homeClub && (

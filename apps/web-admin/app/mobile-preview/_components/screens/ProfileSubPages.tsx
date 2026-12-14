@@ -3,34 +3,36 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   ChevronLeft,
-  Camera,
-  User,
-  MapPin,
-  Lock,
   Check,
   Search,
   X,
-  Flag,
-  Star,
-  Info,
-  Shield,
   Eye,
   EyeOff,
-  Smartphone,
-  Trophy,
-  Users,
-  Bell,
   Headphones,
-  Mail,
   ChevronDown,
   ChevronUp,
-  FileText,
-  Trash2,
   UserX,
   Award,
-  CheckCircle2,
   Calendar,
 } from "lucide-react";
+import {
+  CameraIcon,
+  UserIcon,
+  MapPinIcon,
+  LockClosedIcon,
+  FlagIcon,
+  StarIcon,
+  InformationCircleIcon,
+  ShieldCheckIcon,
+  DevicePhoneMobileIcon,
+  TrophyIcon,
+  UsersIcon,
+  BellIcon,
+  EnvelopeIcon,
+  DocumentTextIcon,
+  TrashIcon,
+  CheckCircleIcon,
+} from "@heroicons/react/24/solid";
 import { Country, State } from "country-state-city";
 import { getNigerianStates, getNigerianLGAs } from "@/lib/nigerian-states-lgas";
 import { formatHandicap } from "@/lib/utils";
@@ -130,6 +132,7 @@ export function ProfileSubPages({
   const [stateVal, setStateVal] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
+  const [handicapInput, setHandicapInput] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -152,6 +155,18 @@ export function ProfileSubPages({
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [updatingPw, setUpdatingPw] = useState(false);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
+  const [activeSessions, setActiveSessions] = useState<
+    Array<{
+      id: string;
+      deviceName: string;
+      platform?: string;
+      location?: string | null;
+      lastActiveAt?: string;
+      isCurrent?: boolean;
+    }>
+  >([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
 
   // Screen 5: Blocked Golfers state
   const [blockedUsers, setBlockedUsers] = useState<Array<{ id: string; name: string; hcp?: number; avatar?: string }>>([]);
@@ -169,16 +184,38 @@ export function ProfileSubPages({
     if (activeSubPage === "edit-profile") {
       const fullName = String(authenticatedPlayer?.name || "").trim();
       const parts = fullName.split(/\s+/).filter(Boolean);
+      const rawCountry = String((authenticatedPlayer as any)?.country || "NG").toUpperCase();
+      const resolvedCountry = rawCountry.length === 2 ? rawCountry : "NG";
+      const dial = (Country.getCountryByCode(resolvedCountry)?.phonecode || "234").replace(/^\+/, "");
+      const rawPhone = String(authenticatedPlayer?.phone || "").trim();
+      let displayPhone = rawPhone;
+      if (rawPhone) {
+        const stripped = rawPhone.replace(/[\s()-]/g, "");
+        if (stripped.startsWith(`+${dial}`)) {
+          displayPhone = stripped.slice(dial.length + 1);
+        } else if (stripped.startsWith(dial) && stripped.length > 10) {
+          displayPhone = stripped.slice(dial.length);
+        }
+      }
       setFirstName(authenticatedPlayer?.firstName || parts[0] || "");
       setLastName(authenticatedPlayer?.lastName || parts.slice(1).join(" ") || "");
-      setPhone(authenticatedPlayer?.phone || "");
+      setPhone(displayPhone);
       setDob(authenticatedPlayer?.dob ? String(authenticatedPlayer.dob).slice(0, 10) : "");
       setGender(String(authenticatedPlayer?.gender || "").toUpperCase() === "FEMALE" ? "FEMALE" : "MALE");
-      setCountry((authenticatedPlayer as any)?.country || "NG");
+      setCountry(resolvedCountry);
       setStateVal(authenticatedPlayer?.state || "");
       setCity(authenticatedPlayer?.city || "");
       setAddress((authenticatedPlayer as any)?.address || "");
-      setPhoto(authenticatedPlayer?.avatar || authenticatedPlayer?.profilePhoto || null);
+      setHandicapInput(
+        authenticatedPlayer?.handicap !== undefined && authenticatedPlayer?.handicap !== null
+          ? Number(authenticatedPlayer.handicap).toFixed(1)
+          : "0.0",
+      );
+      const rawPhoto = authenticatedPlayer?.profilePhoto || authenticatedPlayer?.avatar || null;
+      const isUrlPhoto =
+        typeof rawPhoto === "string" &&
+        (rawPhoto.startsWith("/") || rawPhoto.startsWith("http") || rawPhoto.startsWith("data:"));
+      setPhoto(isUrlPhoto ? rawPhoto : null);
     } else if (activeSubPage === "home-club") {
       const cur = authenticatedPlayer?.club || "";
       setSelectedClub(/^independent/i.test(cur) ? "" : cur);
@@ -196,6 +233,40 @@ export function ProfileSubPages({
       setDeleteConfirmText("");
     }
   }, [activeSubPage, authenticatedPlayer, prefs]);
+
+  // Fetch real active device sessions when opening Password & Security screen
+  useEffect(() => {
+    if (activeSubPage !== "password-security") return;
+    let active = true;
+    const loadSessions = async () => {
+      setLoadingSessions(true);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${backendBase}/auth/sessions`, {
+          credentials: "include",
+          headers,
+          cache: "no-store",
+        }).catch(() => null);
+        if (res && res.ok && active) {
+          const data = await res.json().catch(() => []);
+          if (Array.isArray(data)) setActiveSessions(data);
+        }
+      } catch {
+        // fallback handled gracefully in UI
+      } finally {
+        if (active) setLoadingSessions(false);
+      }
+    };
+    void loadSessions();
+    return () => {
+      active = false;
+    };
+  }, [activeSubPage, getInMemoryMobileToken]);
 
   // Fetch blocked users when opening Privacy screen
   useEffect(() => {
@@ -350,7 +421,7 @@ export function ProfileSubPages({
                 )}
               </div>
               <span className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#C3F452] border-2 border-white flex items-center justify-center text-[#0F3D27] shadow-xs">
-                <Camera className="w-4 h-4" />
+                <CameraIcon className="w-4 h-4" />
               </span>
             </button>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
@@ -361,7 +432,7 @@ export function ProfileSubPages({
           <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-                <User className="w-4.5 h-4.5" />
+                <UserIcon className="w-4.5 h-4.5" />
               </div>
               <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1B6B46]">
                 IDENTITY
@@ -396,7 +467,7 @@ export function ProfileSubPages({
                 EMAIL ADDRESS
               </label>
               <div className="h-11 rounded-[16px] bg-[#F2EFE9] border border-[#E6E2D8] px-3.5 flex items-center justify-between gap-2">
-                <span className="text-[14px] text-[#6E756F] truncate">
+                <span className="text-[14px] text-[#6E756F] truncate lowercase">
                   {authenticatedPlayer?.email || "—"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#C3F452] text-[#0F3D27] text-[10px] font-bold uppercase tracking-wider shrink-0">
@@ -462,7 +533,7 @@ export function ProfileSubPages({
           <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-                <MapPin className="w-4.5 h-4.5" />
+                <MapPinIcon className="w-4.5 h-4.5" />
               </div>
               <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[#1B6B46]">
                 LOCATION
@@ -554,38 +625,75 @@ export function ProfileSubPages({
           </section>
 
           {/* Card 3: OFFICIAL GOLF STATUS (Soft Sage Card) */}
-          <section className="rounded-[24px] bg-[#E7F2D7] border border-[#D3E6B8] p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
-                OFFICIAL GOLF STATUS
-              </span>
-              <Lock className="w-4 h-4 text-[#1B6B46]" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-[16px] bg-white p-3.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
-                  CLASSIFICATION
-                </span>
-                <div className="flex items-center gap-1.5 mt-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#1B6B46] shrink-0" />
-                  <span className="text-[15px] font-bold text-[#0F3D27]">
-                    {isPro ? "Verified Pro" : "Amateur"}
+          {(() => {
+            const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
+            const parsedHcp = Number(handicapInput);
+            const hcpTooHigh =
+              handicapInput.trim() !== "" &&
+              Number.isFinite(parsedHcp) &&
+              parsedHcp > currentHcpNum + 0.0001;
+            const hcpInvalid =
+              handicapInput.trim() !== "" &&
+              (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54);
+            return (
+              <section className="rounded-[24px] bg-[#E7F2D7] border border-[#D3E6B8] p-5 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
+                    OFFICIAL GOLF STATUS
                   </span>
+                  <LockClosedIcon className="w-4 h-4 text-[#1B6B46]" />
                 </div>
-              </div>
-              <div className="rounded-[16px] bg-white p-3.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
-                  WHS INDEX
-                </span>
-                <span className="font-serif text-[22px] font-bold text-[#0F3D27] leading-none block mt-1.5 tabular-nums">
-                  {hcpDisplay}
-                </span>
-              </div>
-            </div>
-            <p className="text-[12px] text-[#2A6B4F] leading-snug">
-              Handicap index updates automatically from attested tournament &amp; WHS rounds.
-            </p>
-          </section>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-[16px] bg-white p-3.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block">
+                      CLASSIFICATION
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <CheckCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0" />
+                      <span className="text-[15px] font-bold text-[#0F3D27]">
+                        {isPro ? "Verified Pro" : "Amateur"}
+                      </span>
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-[16px] bg-white p-3.5 border ${
+                      hcpTooHigh || hcpInvalid ? "border-[#C62828]" : "border-transparent"
+                    }`}
+                  >
+                    <label
+                      htmlFor="edit-profile-whs-index"
+                      className="text-[10px] font-semibold uppercase tracking-wider text-[#6E756F] block"
+                    >
+                      WHS INDEX (REDUCE ONLY)
+                    </label>
+                    <input
+                      id="edit-profile-whs-index"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max={currentHcpNum}
+                      value={handicapInput}
+                      onChange={(e) => setHandicapInput(e.target.value)}
+                      className="w-full font-serif text-[22px] font-bold text-[#0F3D27] leading-none mt-1 tabular-nums bg-transparent focus:outline-none"
+                    />
+                  </div>
+                </div>
+                {hcpTooHigh ? (
+                  <p className="text-[12px] font-semibold text-[#C62828] leading-snug">
+                    You can only lower your handicap (max {hcpDisplay}). Increases require attested rounds or a club admin.
+                  </p>
+                ) : hcpInvalid ? (
+                  <p className="text-[12px] font-semibold text-[#C62828] leading-snug">
+                    Enter a valid handicap between 0.0 and {hcpDisplay}.
+                  </p>
+                ) : (
+                  <p className="text-[12px] text-[#2A6B4F] leading-snug">
+                    You may lower your handicap index anytime. Increases require attested tournament rounds or a club admin.
+                  </p>
+                )}
+              </section>
+            );
+          })()}
         </div>
 
         {/* Sticky Footer */}
@@ -598,11 +706,33 @@ export function ProfileSubPages({
                 showToast?.("First name is required.", "error", "REQUIRED");
                 return;
               }
+              const currentHcpNum = Number(authenticatedPlayer?.handicap ?? 0);
+              const parsedHcp = Number(handicapInput);
+              if (handicapInput.trim() !== "") {
+                if (!Number.isFinite(parsedHcp) || parsedHcp < 0 || parsedHcp > 54) {
+                  showToast?.("Please enter a valid handicap index.", "error", "INVALID HANDICAP");
+                  return;
+                }
+                if (parsedHcp > currentHcpNum + 0.0001) {
+                  showToast?.(
+                    "You can only reduce your handicap. Increasing requires attested rounds or a club admin.",
+                    "error",
+                    "REDUCE ONLY",
+                  );
+                  return;
+                }
+              }
+              const rawLocalPhone = phone.trim().replace(/[\s()-]/g, "");
+              const normalizedPhone = rawLocalPhone
+                ? rawLocalPhone.startsWith("+")
+                  ? rawLocalPhone
+                  : `+${phoneDialCode}${rawLocalPhone.replace(/^0+/, "")}`
+                : "";
               const ok = await onPersistProfile(
                 {
                   firstName: firstName.trim(),
                   lastName: lastName.trim(),
-                  phone: phone.trim(),
+                  phone: normalizedPhone,
                   dob: dob.trim() || undefined,
                   gender,
                   country,
@@ -610,6 +740,9 @@ export function ProfileSubPages({
                   city: city.trim(),
                   address: address.trim(),
                   profilePhoto: photo,
+                  ...(handicapInput.trim() !== "" && Number.isFinite(parsedHcp)
+                    ? { handicap: Math.round(parsedHcp * 10) / 10 }
+                    : {}),
                 },
                 "Profile saved and synced across OpenClubOS.",
               );
@@ -727,7 +860,7 @@ export function ProfileSubPages({
             }`}
           >
             <div className="w-11 h-11 rounded-full bg-white text-[#0F3D27] flex items-center justify-center shrink-0">
-              <Flag className="w-4.5 h-4.5" />
+              <FlagIcon className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[14.5px] font-bold text-[#103725]">Independent Golfer</p>
@@ -815,8 +948,8 @@ export function ProfileSubPages({
             <div className="grid grid-cols-2 gap-3">
               {(
                 [
-                  { key: "Stroke Play", sub: "Total strokes", icon: Flag },
-                  { key: "Stableford", sub: "Points per hole", icon: Star },
+                  { key: "Stroke Play", sub: "Total strokes", icon: FlagIcon },
+                  { key: "Stableford", sub: "Points per hole", icon: StarIcon },
                 ] as const
               ).map((fmt) => {
                 const active = draftFormat === fmt.key;
@@ -905,7 +1038,7 @@ export function ProfileSubPages({
             </div>
 
             <div className="flex items-start gap-2 pt-1 text-[12px] text-[#6E756F]">
-              <Info className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
+              <InformationCircleIcon className="w-4 h-4 text-[#1B6B46] shrink-0 mt-0.5" />
               <span>Used to pre-fill Play Golf rounds and displayed on your Public Player Profile.</span>
             </div>
           </section>
@@ -940,15 +1073,32 @@ export function ProfileSubPages({
   // ── SCREEN 4: PASSWORD & SECURITY ──
   if (activeSubPage === "password-security") {
     const strength = computePasswordStrength(newPassword);
+    const pwChecks = {
+      length: newPassword.length >= 8,
+      upper: /[A-Z]/.test(newPassword),
+      lower: /[a-z]/.test(newPassword),
+      number: /\d/.test(newPassword),
+      symbol: /[^A-Za-z0-9]/.test(newPassword),
+    };
+    const allPwRulesPass =
+      pwChecks.length && pwChecks.upper && pwChecks.lower && pwChecks.number && pwChecks.symbol;
     const passwordsMatch = Boolean(newPassword && confirmPassword && newPassword === confirmPassword);
+    const passwordsMismatch = Boolean(confirmPassword && newPassword !== confirmPassword);
+    const canSubmitPassword = Boolean(
+      currentPassword && allPwRulesPass && passwordsMatch && !updatingPw,
+    );
 
     const handleChangePassword = async () => {
       if (!currentPassword || !newPassword) {
         showToast?.("Please fill in your current and new password.", "error", "REQUIRED");
         return;
       }
-      if (newPassword.length < 8) {
-        showToast?.("New password must be at least 8 characters.", "error", "TOO SHORT");
+      if (!allPwRulesPass) {
+        showToast?.(
+          "Password must be 8+ chars with uppercase, lowercase, a number, and a special character.",
+          "error",
+          "WEAK PASSWORD",
+        );
         return;
       }
       if (newPassword !== confirmPassword) {
@@ -971,14 +1121,51 @@ export function ProfileSubPages({
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.message || "Could not update password");
+        if (data?.accessToken && typeof window !== "undefined") {
+          try {
+            localStorage.setItem("token", data.accessToken);
+            ctx?.setInMemoryMobileToken?.(data.accessToken);
+          } catch {
+            // ignore storage errors
+          }
+        }
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        showToast?.("Password updated successfully.", "success", "SECURITY");
+        setActiveSessions((prev) => prev.filter((s) => s.isCurrent));
+        showToast?.(
+          "Password updated. Other devices have been signed out.",
+          "success",
+          "SECURITY UPDATED",
+        );
       } catch (err: any) {
         showToast?.(err?.message || "Password update failed", "error", "ERROR");
       } finally {
         setUpdatingPw(false);
+      }
+    };
+
+    const handleRevokeSession = async (sessionId: string) => {
+      setRevokingSessionId(sessionId);
+      try {
+        const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+        const token =
+          (typeof getInMemoryMobileToken === "function" ? getInMemoryMobileToken() : null) ||
+          (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${backendBase}/auth/sessions/${encodeURIComponent(sessionId)}`, {
+          method: "DELETE",
+          credentials: "include",
+          headers,
+        });
+        if (!res.ok) throw new Error("Failed to revoke session");
+        setActiveSessions((prev) => prev.filter((s) => s.id !== sessionId));
+        showToast?.("Device signed out immediately.", "success", "SESSION REVOKED");
+      } catch {
+        showToast?.("Could not revoke that device right now.", "error", "ERROR");
+      } finally {
+        setRevokingSessionId(null);
       }
     };
 
@@ -991,11 +1178,13 @@ export function ProfileSubPages({
           (typeof window !== "undefined" ? localStorage.getItem("token") : null);
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;
-        await fetch(`${backendBase}/auth/logout-all`, {
+        const res = await fetch(`${backendBase}/auth/logout-all`, {
           method: "POST",
           credentials: "include",
           headers,
         });
+        if (!res.ok) throw new Error("Failed");
+        setActiveSessions((prev) => prev.filter((s) => s.isCurrent));
         showToast?.("Signed out of all other devices.", "success", "SESSIONS CLEARED");
       } catch {
         showToast?.("Could not clear sessions right now.", "error", "ERROR");
@@ -1012,11 +1201,11 @@ export function ProfileSubPages({
           {/* Card 1: Email Verified Status */}
           <div className="rounded-[24px] bg-white border border-[#EAE6DF] p-4 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
             <div className="w-11 h-11 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-              <Shield className="w-5 h-5" />
+              <ShieldCheckIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[14.5px] font-bold text-[#103725]">Email Verified</p>
-              <p className="text-[12px] text-[#6E756F] truncate mt-0.5">
+              <p className="text-[12px] text-[#6E756F] truncate mt-0.5 lowercase">
                 {authenticatedPlayer?.email || "—"}
               </p>
             </div>
@@ -1038,6 +1227,7 @@ export function ProfileSubPages({
               <div className="relative">
                 <input
                   type={showCurrentPw ? "text" : "password"}
+                  autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter current password"
@@ -1047,6 +1237,7 @@ export function ProfileSubPages({
                   type="button"
                   onClick={() => setShowCurrentPw((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                  aria-label={showCurrentPw ? "Hide current password" : "Show current password"}
                 >
                   {showCurrentPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -1060,6 +1251,7 @@ export function ProfileSubPages({
               <div className="relative">
                 <input
                   type={showNewPw ? "text" : "password"}
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min. 8 characters"
@@ -1069,25 +1261,51 @@ export function ProfileSubPages({
                   type="button"
                   onClick={() => setShowNewPw((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                  aria-label={showNewPw ? "Hide new password" : "Show new password"}
                 >
                   {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {newPassword && (
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="flex-1 grid grid-cols-4 gap-1.5">
-                    {[1, 2, 3, 4].map((b) => (
+                <div className="space-y-2 mt-2">
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 grid grid-cols-4 gap-1.5">
+                      {[1, 2, 3, 4].map((b) => (
+                        <div
+                          key={b}
+                          className={`h-1.5 rounded-full ${
+                            b <= strength.bars ? "bg-[#1B6B46]" : "bg-[#E6E2D8]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className={`text-[11px] font-semibold ${strength.color}`}>
+                      {strength.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 pt-0.5">
+                    {[
+                      { ok: pwChecks.length, label: "8+ characters" },
+                      { ok: pwChecks.upper, label: "Uppercase (A-Z)" },
+                      { ok: pwChecks.lower, label: "Lowercase (a-z)" },
+                      { ok: pwChecks.number, label: "Number (0-9)" },
+                      { ok: pwChecks.symbol, label: "Special (!@#$)" },
+                    ].map((rule) => (
                       <div
-                        key={b}
-                        className={`h-1.5 rounded-full ${
-                          b <= strength.bars ? "bg-[#1B6B46]" : "bg-[#E6E2D8]"
+                        key={rule.label}
+                        className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                          rule.ok ? "text-[#1B6B46]" : "text-[#6E756F]"
                         }`}
-                      />
+                      >
+                        <CheckCircleIcon
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            rule.ok ? "text-[#1B6B46]" : "text-[#D1CDC4]"
+                          }`}
+                        />
+                        <span>{rule.label}</span>
+                      </div>
                     ))}
                   </div>
-                  <span className={`text-[11px] font-semibold ${strength.color}`}>
-                    {strength.label}
-                  </span>
                 </div>
               )}
             </div>
@@ -1099,6 +1317,7 @@ export function ProfileSubPages({
               <div className="relative">
                 <input
                   type={showConfirmPw ? "text" : "password"}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
@@ -1108,23 +1327,29 @@ export function ProfileSubPages({
                   type="button"
                   onClick={() => setShowConfirmPw((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E756F] cursor-pointer"
+                  aria-label={showConfirmPw ? "Hide confirm password" : "Show confirm password"}
                 >
                   {showConfirmPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {passwordsMatch && (
                 <div className="flex items-center gap-1.5 mt-2 text-[12px] font-semibold text-[#1B6B46]">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircleIcon className="w-3.5 h-3.5" />
                   <span>Passwords match</span>
                 </div>
+              )}
+              {passwordsMismatch && (
+                <p className="mt-2 text-[12px] font-semibold text-[#C62828]">
+                  Passwords do not match.
+                </p>
               )}
             </div>
 
             <button
               type="button"
-              disabled={updatingPw}
+              disabled={!canSubmitPassword}
               onClick={handleChangePassword}
-              className="w-full h-12 rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[14.5px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-60"
+              className="w-full h-12 rounded-full bg-[#0F3D27] hover:bg-[#164830] text-white text-[14.5px] font-bold cursor-pointer active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {updatingPw ? "Updating..." : "Update Password"}
             </button>
@@ -1132,22 +1357,77 @@ export function ProfileSubPages({
 
           {/* Card 3: ACTIVE SESSIONS */}
           <section className="rounded-[24px] bg-white border border-[#EAE6DF] p-5 space-y-4 shadow-[0_2px_10px_rgba(15,61,39,0.03)]">
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46] block">
-              ACTIVE SESSIONS
-            </span>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-                <Smartphone className="w-4.5 h-4.5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-[#103725]">OpenClubOS Mobile</p>
-                <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
-                  <span className="w-2 h-2 rounded-full bg-[#009A60]" />
-                  <span>Active now · {authenticatedPlayer?.city || "Lagos"}</span>
-                </div>
-              </div>
-              <span className="text-[11.5px] font-medium text-[#6E756F] shrink-0">This device</span>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1B6B46]">
+                ACTIVE SESSIONS
+              </span>
+              <span className="text-[11px] font-semibold text-[#6E756F]">
+                {activeSessions.length || 1} active
+              </span>
             </div>
+
+            {loadingSessions ? (
+              <div className="space-y-2.5 animate-pulse">
+                <div className="h-12 rounded-[14px] bg-[#F2EFE9]" />
+              </div>
+            ) : activeSessions.length > 0 ? (
+              <div className="divide-y divide-[#F0EDE6]">
+                {activeSessions.map((sess) => (
+                  <div key={sess.id} className="py-3 first:pt-0 last:pb-0 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                      <DevicePhoneMobileIcon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-bold text-[#103725] truncate">
+                        {sess.deviceName || "OpenClubOS Mobile"}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            sess.isCurrent ? "bg-[#009A60]" : "bg-[#94A3B8]"
+                          }`}
+                        />
+                        <span className="truncate">
+                          {sess.isCurrent ? "Active now" : "Signed in"}
+                          {sess.location ? ` · ${sess.location}` : ""}
+                        </span>
+                      </div>
+                    </div>
+                    {sess.isCurrent ? (
+                      <span className="text-[11px] font-semibold text-[#1B6B46] bg-[#E7F2D7] px-2.5 py-1 rounded-full shrink-0">
+                        This device
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={revokingSessionId === sess.id}
+                        onClick={() => void handleRevokeSession(sess.id)}
+                        className="px-3 py-1 rounded-full border border-[#C62828]/40 text-[#C62828] text-[11.5px] font-semibold cursor-pointer hover:bg-[#FBE7E7]/50 shrink-0 disabled:opacity-50"
+                      >
+                        {revokingSessionId === sess.id ? "..." : "Revoke"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
+                  <DevicePhoneMobileIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-bold text-[#103725]">OpenClubOS Mobile</p>
+                  <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#6E756F]">
+                    <span className="w-2 h-2 rounded-full bg-[#009A60]" />
+                    <span>Active now · {authenticatedPlayer?.city || "Lagos"}</span>
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-[#1B6B46] bg-[#E7F2D7] px-2.5 py-1 rounded-full shrink-0">
+                  This device
+                </span>
+              </div>
+            )}
+
             <div className="pt-2 border-t border-[#F0EDE6]">
               <button
                 type="button"
@@ -1270,21 +1550,21 @@ export function ProfileSubPages({
               {[
                 {
                   key: "notifyTournaments" as const,
-                  icon: Trophy,
+                  icon: TrophyIcon,
                   title: "Tournament & Tee-Time Alerts",
                   sub: "Starts, pairings, results",
                   val: prefs.notifyTournaments ?? true,
                 },
                 {
                   key: "notifySocial" as const,
-                  icon: Users,
+                  icon: UsersIcon,
                   title: "Friend Requests & Messages",
                   sub: "Social activity",
                   val: prefs.notifySocial ?? true,
                 },
                 {
                   key: "notifyMiniTours" as const,
-                  icon: Bell,
+                  icon: BellIcon,
                   title: "Mini-Tournament Lobby Updates",
                   sub: "Join codes & lobby changes",
                   val: prefs.notifyMiniTours ?? true,
@@ -1411,14 +1691,14 @@ export function ProfileSubPages({
                     href="mailto:support@openclubos.com?subject=OpenClubOS%20Mobile%20Support"
                     className="h-11 rounded-full bg-[#C3F452] text-[#0F3D27] text-[13px] font-bold flex items-center justify-center gap-1.5 no-underline"
                   >
-                    <Mail className="w-4 h-4" />
+                    <EnvelopeIcon className="w-4 h-4" />
                     <span>Email Support</span>
                   </a>
                   <a
                     href="mailto:support@openclubos.com?subject=Issue%20Report%20-%20OpenClubOS"
                     className="h-11 rounded-full bg-white/10 border border-white/20 text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 no-underline"
                   >
-                    <Flag className="w-4 h-4" />
+                    <FlagIcon className="w-4 h-4" />
                     <span>Report an Issue</span>
                   </a>
                 </div>
@@ -1467,7 +1747,7 @@ export function ProfileSubPages({
                   className="w-full px-4 py-4 flex items-center gap-3.5 text-left cursor-pointer hover:bg-[#F4F2EC]/50"
                 >
                   <div className="w-10 h-10 rounded-[14px] bg-[#C3F452] flex items-center justify-center text-[#0F3D27] shrink-0">
-                    <FileText className="w-4.5 h-4.5" />
+                    <DocumentTextIcon className="w-4.5 h-4.5" />
                   </div>
                   <span className="flex-1 text-[14.5px] font-bold text-[#103725]">
                     Terms &amp; Privacy Policy
@@ -1480,7 +1760,7 @@ export function ProfileSubPages({
                   className="w-full px-4 py-4 flex items-center gap-3.5 text-left cursor-pointer hover:bg-[#FBE7E7]/40"
                 >
                   <div className="w-10 h-10 rounded-[14px] bg-[#FBE7E7] flex items-center justify-center text-[#C62828] shrink-0">
-                    <Trash2 className="w-4.5 h-4.5" />
+                    <TrashIcon className="w-4.5 h-4.5" />
                   </div>
                   <span className="flex-1 text-[14.5px] font-bold text-[#C62828]">
                     Delete Account
@@ -1548,7 +1828,7 @@ export function ProfileSubPages({
           {/* Centered Hero Warning */}
           <div className="flex flex-col items-center text-center pt-2">
             <div className="w-[72px] h-[72px] rounded-[22px] bg-[#FBE7E7] flex items-center justify-center text-[#C62828] mb-3.5">
-              <Trash2 className="w-8 h-8" />
+              <TrashIcon className="w-8 h-8" />
             </div>
             <h2 className="font-serif text-[24px] font-bold text-[#0F3D27] leading-tight">
               Delete Your Account?
@@ -1565,7 +1845,7 @@ export function ProfileSubPages({
             </span>
             <div className="divide-y divide-[#F0EDE6] text-[13.5px] text-[#103725]">
               <div className="py-3 first:pt-1 flex items-start gap-3">
-                <Lock className="w-4 h-4 text-[#C62828] shrink-0 mt-0.5" />
+                <LockClosedIcon className="w-4 h-4 text-[#C62828] shrink-0 mt-0.5" />
                 <span>
                   Your login is <strong className="font-bold">disabled immediately</strong>.
                 </span>

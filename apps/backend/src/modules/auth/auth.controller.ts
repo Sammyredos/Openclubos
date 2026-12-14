@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   UnauthorizedException,
   ForbiddenException,
@@ -154,7 +155,17 @@ export class AuthController {
       }
     }
 
-    const result = await this.authService.login(user);
+    const clientIp =
+      String(req?.headers?.['x-forwarded-for'] || '')
+        .split(',')[0]
+        .trim() ||
+      req?.ip ||
+      undefined;
+    const result = await this.authService.login(user, {
+      userAgent: req?.headers?.['user-agent'],
+      ipAddress: clientIp,
+      platform: platform || 'web',
+    });
     const cookieOpts = this.getAuthCookieOptions(req);
 
     // Clear any stale cookie variant before issuing the fresh session cookie
@@ -383,19 +394,44 @@ export class AuthController {
   async changePassword(
     @Request() req: any,
     @Body() body: { currentPassword: string; newPassword: string },
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.authService.changePassword(
+    const result = await this.authService.changePassword(
       req.user.id,
       body.currentPassword,
       body.newPassword,
+      req.user.sessionId,
     );
+    if (result?.accessToken) {
+      const cookieOpts = this.getAuthCookieOptions(req);
+      res.cookie('accessToken', result.accessToken, {
+        ...cookieOpts,
+        maxAge: 30 * 24 * 60 * 60 * 1000,
+      });
+    }
+    return result;
+  }
+
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  async listActiveSessions(@Request() req: any) {
+    return this.authService.listActiveSessions(req.user.id, req.user.sessionId);
+  }
+
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard)
+  async revokeSession(
+    @Request() req: any,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.authService.revokeSession(req.user.id, sessionId);
   }
 
   @Post('logout-all')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async logoutAllDevices(@Request() req: any) {
-    return this.authService.logoutAllDevices(req.user.id);
+    return this.authService.logoutAllDevices(req.user.id, req.user.sessionId);
   }
 
   @Post('accept-invite')

@@ -183,6 +183,8 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
     tournamentReturnScreen,
     isTournamentBookmarked,
     setIsTournamentBookmarked,
+    bookmarkedTournaments,
+    toggleTournamentBookmark,
     handicapProfile,
     registeredPlayers,
     authenticatedPlayer,
@@ -362,18 +364,18 @@ export function TournamentDetailsScreen({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => {
-                    setIsTournamentBookmarked((prev: any) => !prev);
-                    showToast(
-                      isTournamentBookmarked ? "Removed from saved events" : "Saved to your bookmarks",
-                      "success",
-                      "TOURNAMENT SAVED"
-                    );
+                    const tid = selectedTournamentInfo?.id;
+                    if (tid && typeof toggleTournamentBookmark === "function") {
+                      void toggleTournamentBookmark(tid, selectedTournamentInfo?.name);
+                    } else {
+                      setIsTournamentBookmarked((prev: any) => !prev);
+                    }
                   }}
                   className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#0f3d2e]/20 shadow-xs hover:bg-white hover:border-[#0f3d2e]/30 active:scale-95 flex items-center justify-center text-[#0f3d2e] cursor-pointer transition-all"
                   title="Bookmark tournament"
                 >
                   <SolidBookmark
-                    className={`w-4 h-4 transition-colors ${isTournamentBookmarked ? "text-[#1f6b4f]" : "text-[#0f3d2e]/80"}`}
+                    className={`w-4 h-4 transition-colors ${(selectedTournamentInfo?.id ? bookmarkedTournaments?.[selectedTournamentInfo.id] : isTournamentBookmarked) ? "text-[#1f6b4f]" : "text-[#0f3d2e]/80"}`}
                   />
                 </button>
               </div>

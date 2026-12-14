@@ -275,6 +275,37 @@ export class NotificationsService {
       return { success: false, message: 'Recipient user not found' };
     }
 
+    // Enforce user notification channel preferences (Privacy & Notifications settings)
+    const rawTypeUpper = String(dto.type || dto.data?.type || '').toUpperCase();
+    const isMiniTourNotif =
+      rawTypeUpper.includes('MINI_TOURNAMENT') ||
+      rawTypeUpper.includes('LOBBY') ||
+      Boolean(dto.data?.miniTournamentId);
+    const isSocialNotif =
+      rawTypeUpper.includes('FRIEND') ||
+      rawTypeUpper.includes('MESSAGE') ||
+      rawTypeUpper.includes('CHAT') ||
+      rawTypeUpper.includes('SOCIAL');
+    const isTournamentNotif =
+      !isMiniTourNotif &&
+      !isSocialNotif &&
+      (rawTypeUpper.includes('TOURNAMENT') ||
+        rawTypeUpper.includes('TEE_TIME') ||
+        rawTypeUpper.includes('GROUPING') ||
+        rawTypeUpper.includes('LEADERBOARD') ||
+        rawTypeUpper.includes('SCORE') ||
+        rawTypeUpper.includes('REGISTRATION'));
+
+    if (isMiniTourNotif && (resolvedUser as any).notifyMiniTours === false) {
+      return { success: true, skipped: true, reason: 'notifyMiniTours disabled' };
+    }
+    if (isSocialNotif && (resolvedUser as any).notifySocial === false) {
+      return { success: true, skipped: true, reason: 'notifySocial disabled' };
+    }
+    if (isTournamentNotif && (resolvedUser as any).notifyTournaments === false) {
+      return { success: true, skipped: true, reason: 'notifyTournaments disabled' };
+    }
+
     let notifType: NotificationType = NotificationType.SYSTEM;
     if (
       dto.type &&

@@ -1,28 +1,27 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { QrCode, Share2, ChevronRight } from "lucide-react";
 import {
-  QrCode,
-  Share2,
-  Camera,
-  Pencil,
-  Eye,
-  UserPen,
-  Flag,
-  TrendingUp,
-  SlidersHorizontal,
-  Users,
-  CalendarDays,
-  GraduationCap,
-  Bell,
-  Shield,
-  Lock,
-  HelpCircle,
-  FileText,
-  Trash2,
-  LogOut,
-  ChevronRight,
-} from "lucide-react";
+  CameraIcon,
+  PencilIcon,
+  EyeIcon,
+  UserIcon,
+  FlagIcon,
+  ArrowTrendingUpIcon,
+  AdjustmentsHorizontalIcon,
+  UsersIcon,
+  CalendarDaysIcon,
+  BookmarkIcon,
+  AcademicCapIcon,
+  BellIcon,
+  ShieldCheckIcon,
+  LockClosedIcon,
+  QuestionMarkCircleIcon,
+  DocumentTextIcon,
+  TrashIcon,
+  ArrowRightOnRectangleIcon,
+} from "@heroicons/react/24/solid";
 import { formatHandicap, formatPlayerName } from "@/lib/utils";
 import { SmartImage } from "@/components/ui/smart-image";
 import {
@@ -96,6 +95,8 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
     currentHandicap,
     currentInitials,
     incomingFriendRequests = [],
+    bookmarkedTournaments = {},
+    setTournamentFilter,
     setQrModalTab,
     setShowQrCodeModal,
     openPlayerProfile,
@@ -176,6 +177,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   const pendingFriendCount = Array.isArray(incomingFriendRequests)
     ? incomingFriendRequests.length
     : 0;
+  const savedTournamentsCount = Object.values(bookmarkedTournaments || {}).filter(Boolean).length;
 
   const persistProfilePatch = async (
     payload: Record<string, any>,
@@ -215,6 +217,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
   };
 
   const updatePrefs = async (patch: Partial<PlayerPreferences>, persistToDb = false) => {
+    const prevSnapshot = prefs;
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
       savePlayerPreferences(next);
@@ -244,7 +247,11 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
       if (patch.notifySocial !== undefined) dbPayload.notifySocial = patch.notifySocial;
       if (patch.notifyMiniTours !== undefined) dbPayload.notifyMiniTours = patch.notifyMiniTours;
       if (Object.keys(dbPayload).length > 0) {
-        await persistProfilePatch(dbPayload);
+        const ok = await persistProfilePatch(dbPayload);
+        if (!ok) {
+          setPrefs(prevSnapshot);
+          savePlayerPreferences(prevSnapshot);
+        }
       }
     }
   };
@@ -369,7 +376,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                   )}
                 </div>
                 <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#C4F255] border-2 border-[#12412A] flex items-center justify-center text-[#12412A]">
-                  <Camera className="w-3 h-3" />
+                  <CameraIcon className="w-3 h-3" />
                 </span>
               </button>
 
@@ -379,7 +386,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 </h2>
                 <p className="text-[12.5px] text-white/80 truncate mt-1">{homeClub}</p>
                 {email && (
-                  <p className="text-[11.5px] text-white/55 truncate mt-0.5">{email}</p>
+                  <p className="text-[11.5px] text-white/55 truncate mt-0.5 lowercase">{email}</p>
                 )}
               </div>
             </div>
@@ -395,7 +402,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
               onClick={() => setActiveSubPage("edit-profile")}
               className="h-11 rounded-full bg-[#C4F255] hover:brightness-95 text-[#12412A] text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <PencilIcon className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
             </button>
             <button
@@ -403,7 +410,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
               onClick={() => openPlayerProfile?.(authenticatedPlayer)}
               className="h-11 rounded-full bg-white/12 hover:bg-white/18 border border-white/15 text-white text-[13px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
             >
-              <Eye className="w-3.5 h-3.5" />
+              <EyeIcon className="w-3.5 h-3.5" />
               <span>Public Profile</span>
             </button>
           </div>
@@ -416,25 +423,25 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           </h3>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <UserPen className="w-[18px] h-[18px]" />,
+              icon: <UserIcon className="w-[18px] h-[18px]" />,
               title: "Personal & Golf Details",
               subtitle: "Name, photo, DOB, phone, gender & location",
               onClick: () => setActiveSubPage("edit-profile"),
             })}
             {renderSettingRow({
-              icon: <Flag className="w-[18px] h-[18px]" />,
+              icon: <FlagIcon className="w-[18px] h-[18px]" />,
               title: "Home Golf Club",
               subtitle: homeClub,
               onClick: () => setActiveSubPage("home-club"),
             })}
             {renderSettingRow({
-              icon: <TrendingUp className="w-[18px] h-[18px]" />,
+              icon: <ArrowTrendingUpIcon className="w-[18px] h-[18px]" />,
               title: "Handicap & Rounds",
               subtitle: "Verified WHS index, scoring history & trend",
               onClick: () => switchScreen("handicap-tracker"),
             })}
             {renderSettingRow({
-              icon: <SlidersHorizontal className="w-[18px] h-[18px]" />,
+              icon: <AdjustmentsHorizontalIcon className="w-[18px] h-[18px]" />,
               title: "Playing Preferences",
               subtitle: `${prefs.preferredTees} tees · ${prefs.favouriteFormat} default`,
               onClick: () => setActiveSubPage("playing-prefs"),
@@ -449,20 +456,33 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           </h3>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <Users className="w-[18px] h-[18px]" />,
+              icon: <UsersIcon className="w-[18px] h-[18px]" />,
               title: "My Friends & Requests",
               subtitle: "Golf companions & pending invites",
               badgeCount: pendingFriendCount,
               onClick: () => switchScreen("my-friends"),
             })}
             {renderSettingRow({
-              icon: <CalendarDays className="w-[18px] h-[18px]" />,
+              icon: <CalendarDaysIcon className="w-[18px] h-[18px]" />,
               title: "My Rounds & Bookings",
               subtitle: "Tournaments, mini-tours & pro lessons",
               onClick: () => switchScreen("my-rounds"),
             })}
             {renderSettingRow({
-              icon: <GraduationCap className="w-[18px] h-[18px]" />,
+              icon: <BookmarkIcon className="w-[18px] h-[18px]" />,
+              title: "Saved Tournaments",
+              subtitle:
+                savedTournamentsCount > 0
+                  ? `${savedTournamentsCount} bookmarked event${savedTournamentsCount === 1 ? "" : "s"}`
+                  : "View your bookmarked tournaments",
+              badgeCount: savedTournamentsCount,
+              onClick: () => {
+                setTournamentFilter?.("Saved");
+                switchScreen("tournaments");
+              },
+            })}
+            {renderSettingRow({
+              icon: <AcademicCapIcon className="w-[18px] h-[18px]" />,
               title: "Pro Coaching Mode",
               subtitle: isVerifiedPro
                 ? "Manage coaching services, availability & payouts"
@@ -479,7 +499,7 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           </h3>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <Bell className="w-[18px] h-[18px]" />,
+              icon: <BellIcon className="w-[18px] h-[18px]" />,
               title: "Notifications",
               subtitle: "Tournament alerts, friend requests & lobby updates",
               onClick: () => {
@@ -516,13 +536,13 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
               ),
             })}
             {renderSettingRow({
-              icon: <Shield className="w-[18px] h-[18px]" />,
+              icon: <ShieldCheckIcon className="w-[18px] h-[18px]" />,
               title: "Password & Security",
               subtitle: "Change password & active sessions",
               onClick: () => setActiveSubPage("password-security"),
             })}
             {renderSettingRow({
-              icon: <Lock className="w-[18px] h-[18px]" />,
+              icon: <LockClosedIcon className="w-[18px] h-[18px]" />,
               title: "Privacy & Visibility",
               subtitle: "Who can see your live scorecard & add you",
               onClick: () => setActiveSubPage("privacy"),
@@ -537,19 +557,19 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
           </h3>
           <div className="rounded-[22px] bg-white border border-[#E8E4DC] overflow-hidden divide-y divide-[#F0EDE6] shadow-[0_2px_10px_rgba(18,65,42,0.03)]">
             {renderSettingRow({
-              icon: <HelpCircle className="w-[18px] h-[18px]" />,
+              icon: <QuestionMarkCircleIcon className="w-[18px] h-[18px]" />,
               title: "Help & Support",
               subtitle: "FAQs, clubhouse support & report an issue",
               onClick: () => setActiveSubPage("help"),
             })}
             {renderSettingRow({
-              icon: <FileText className="w-[18px] h-[18px]" />,
+              icon: <DocumentTextIcon className="w-[18px] h-[18px]" />,
               title: "Terms & Privacy Policy",
               subtitle: "Legal agreements",
               onClick: () => setActiveSubPage("legal"),
             })}
             {renderSettingRow({
-              icon: <Trash2 className="w-[18px] h-[18px]" />,
+              icon: <TrashIcon className="w-[18px] h-[18px]" />,
               title: "Delete Account",
               subtitle: "Permanently remove account & data",
               danger: true,
@@ -569,9 +589,9 @@ export function ProfileHubScreen({ ctx }: { ctx: any }) {
                 switchScreen("login");
               }
             }}
-            className="w-full h-[52px] rounded-full bg-[#F8E2E2] hover:bg-[#F5D0D0] text-[#C82828] text-[14.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+            className="w-full h-[52px] rounded-full bg-[#F8E2E2] hover:bg-[#F5D0D0] border-[1.5px] border-[#C82828]/75 text-[#C82828] text-[14.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
           >
-            <LogOut className="w-4 h-4" />
+            <ArrowRightOnRectangleIcon className="w-4.5 h-4.5" />
             <span>Sign Out</span>
           </button>
           <p className="text-center text-[12px] text-[#8A8E88] pb-2">

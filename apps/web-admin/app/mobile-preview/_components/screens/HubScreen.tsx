@@ -677,8 +677,8 @@ export function HubScreen({ ctx }: { ctx: any }) {
                   onClick={() => switchScreen("handicap-tracker")}
                   className="min-h-[68px] bg-[#fffdf7] rounded-[20px] px-3 py-3 shadow-[0_6px_18px_rgba(15,61,46,0.06)] border border-[#0f3d2e]/10 flex items-center gap-2.5 hover:border-[#1f6b4f]/30 transition-all cursor-pointer group active:scale-[0.98] min-w-0 overflow-hidden"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-[#c9f26b] border border-[#0f3d2e]/10 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                    <SolidTrophy className="h-[18px] w-[18px] text-[#0f3d2e]" />
+                  <div className="w-9 h-9 rounded-xl bg-[#0f3d2e] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                    <SolidTrophy className="h-[18px] w-[18px] text-white" />
                   </div>
                   <div className="flex flex-col text-left min-w-0 flex-1 justify-center overflow-hidden">
                     <span className="font-serif text-[16px] font-bold text-[#0f3d2e] truncate tracking-tight leading-tight">

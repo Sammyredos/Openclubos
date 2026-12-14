@@ -108,10 +108,28 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (tokenIatMs < currentUat)
         throw new UnauthorizedException('TOKEN_REVOKED');
     }
+    if (payload?.sid && (this.prisma as any).userSession?.findUnique) {
+      const revokedKey = `auth:session:revoked:${payload.sid}`;
+      const cachedRevoked = await this.cacheService.get<string>(revokedKey);
+      if (cachedRevoked) {
+        throw new UnauthorizedException('TOKEN_REVOKED');
+      }
+      const session = await (this.prisma as any).userSession
+        .findUnique({
+          where: { id: payload.sid },
+          select: { revokedAt: true },
+        })
+        .catch(() => null);
+      if (session?.revokedAt) {
+        await this.cacheService.set(revokedKey, '1', 3600).catch(() => {});
+        throw new UnauthorizedException('TOKEN_REVOKED');
+      }
+    }
     return {
       id: payload.sub,
       email: payload.email,
       role: payload.role === UserRole.STAFF ? UserRole.PLAYER : payload.role,
+      sessionId: payload.sid || undefined,
       clubId: user.clubId || payload.clubId,
       club: user.club
         ? {

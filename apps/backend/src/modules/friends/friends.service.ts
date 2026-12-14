@@ -237,6 +237,12 @@ export class FriendsService {
       throw new BadRequestException('Cannot send a friend request to yourself');
     }
 
+    if ((target as any).allowFriendRequests === false) {
+      throw new BadRequestException(
+        'This golfer is not accepting friend requests right now.',
+      );
+    }
+
     // Check if friendship already exists
     const existing = await this.prisma.friendship.findFirst({
       where: {

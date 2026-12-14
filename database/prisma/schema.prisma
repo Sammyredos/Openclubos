@@ -106,6 +106,8 @@ model User {
   casualRounds              CasualRound[]
   hostedMiniTournaments     MiniTournament[]            @relation("HostedMiniTournaments")
   miniTournamentEntries     MiniTournamentParticipant[]
+  sessions                  UserSession[]
+  tournamentBookmarks       TournamentBookmark[]
 
   @@index([deletedAt])
   @@index([updatedAt])
@@ -374,6 +376,7 @@ model Tournament {
   registrations Registration[]
   groups        Group[]
   spotlightAds  SpotlightAd[]
+  bookmarks     TournamentBookmark[]
 
   @@unique([clubId, name])
   @@index([clubId])
@@ -790,6 +793,35 @@ model DeviceToken {
 
   @@unique([userId, token])
   @@index([userId, isActive])
+}
+
+model UserSession {
+  id           String    @id @default(uuid(7))
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName   String
+  platform     String    @default("WEB")
+  userAgent    String?
+  ipAddress    String?
+  location     String?
+  lastActiveAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+
+  @@index([userId, revokedAt, lastActiveAt])
+}
+
+model TournamentBookmark {
+  id           String     @id @default(uuid(7))
+  userId       String
+  tournamentId String
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tournamentId])
+  @@index([userId, createdAt])
+  @@index([tournamentId])
 }
 
 enum FriendshipStatus {

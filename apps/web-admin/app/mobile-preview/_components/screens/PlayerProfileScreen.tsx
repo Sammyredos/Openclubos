@@ -200,14 +200,17 @@ export function PlayerProfileScreen({ ctx }: { ctx: any }) {
   );
 
   const activeHcpSource = fetchedProfile || (isSelf ? handicapProfile : null);
-  const rawHandicap =
-    activeHcpSource?.handicapIndex ??
-    fetchedMember?.handicap ??
-    profileTarget?.handicap ??
-    profileTarget?.hcp ??
-    null;
-  const hcpDisplay =
-    rawHandicap !== null && rawHandicap !== undefined && !Number.isNaN(Number(rawHandicap))
+  const isHandicapPrivate = Boolean(!isSelf && fetchedMember?.handicapHidden);
+  const rawHandicap = isHandicapPrivate
+    ? null
+    : (activeHcpSource?.handicapIndex ??
+      fetchedMember?.handicap ??
+      profileTarget?.handicap ??
+      profileTarget?.hcp ??
+      null);
+  const hcpDisplay = isHandicapPrivate
+    ? "Private"
+    : rawHandicap !== null && rawHandicap !== undefined && !Number.isNaN(Number(rawHandicap))
       ? formatHandicap(rawHandicap, "0.0")
       : "—";
 

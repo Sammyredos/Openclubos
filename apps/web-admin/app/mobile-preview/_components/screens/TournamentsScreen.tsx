@@ -203,6 +203,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
     openTournamentDetails,
     bookmarkedTournaments,
     setBookmarkedTournaments,
+    toggleTournamentBookmark,
     liveTournaments,
     isLoadingTournaments,
     isHydratingAuth = false,
@@ -320,6 +321,8 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
               if (isCompletedTournament) return false;
             } else if (tournamentFilter === "Completed") {
               if (!isCompletedTournament) return false;
+            } else if (tournamentFilter === "Saved") {
+              if (!bookmarkedTournaments?.[t.id]) return false;
             }
 
             // 3. Format Filter
@@ -515,8 +518,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                   style={{ scrollbarWidth: "none", msOverflowStyle: "none", WebkitOverflowScrolling: "touch" }}
                 >
                   <div className="flex items-center gap-2 w-max min-w-max mx-auto pe-4">
-                    {(["All", "Ongoing", "Upcoming", "Completed"] as const).map((cat) => {
+                    {(["All", "Ongoing", "Upcoming", "Saved", "Completed"] as const).map((cat) => {
                       const isActive = tournamentFilter === cat;
+                      const savedCount = cat === "Saved"
+                        ? Object.values(bookmarkedTournaments || {}).filter(Boolean).length
+                        : 0;
                       return (
                         <button
                           key={cat}
@@ -534,12 +540,17 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                               block: "nearest",
                             });
                           }}
-                          className={`rounded-full px-4 py-1.5 text-[12px] transition-all cursor-pointer shrink-0 ${isActive
+                          className={`rounded-full px-4 py-1.5 text-[12px] transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${isActive
                             ? "bg-[#0f3d2e] text-white border border-[#0f3d2e] font-semibold shadow-xs"
                             : "bg-[#fffdf7] text-[#0f3d2e]/70 border border-[#0f3d2e]/10 font-medium hover:border-[#0f3d2e]/30 hover:text-[#0f3d2e]"
                             }`}
                         >
-                          {cat}
+                          <span>{cat}</span>
+                          {cat === "Saved" && savedCount > 0 && (
+                            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${isActive ? "bg-[#c9f26b] text-[#0f3d2e]" : "bg-[#0f3d2e]/10 text-[#0f3d2e]"}`}>
+                              {savedCount}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -1158,15 +1169,11 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        setBookmarkedTournaments((prev: any) => {
-                                          const next = !prev[tournament.id];
-                                          showToast(
-                                            next ? `${tournament.name} saved to bookmarks` : `${tournament.name} removed from bookmarks`,
-                                            "success",
-                                            next ? "BOOKMARKED" : "REMOVED"
-                                          );
-                                          return { ...prev, [tournament.id]: next };
-                                        });
+                                        if (typeof toggleTournamentBookmark === "function") {
+                                          void toggleTournamentBookmark(tournament.id, tournament.name);
+                                        } else {
+                                          setBookmarkedTournaments((prev: any) => ({ ...prev, [tournament.id]: !prev[tournament.id] }));
+                                        }
                                       }}
                                       className="w-9 h-9 rounded-full bg-white/25 hover:bg-white/35 active:scale-95 border border-white/25 backdrop-blur-md flex items-center justify-center cursor-pointer transition-all"
                                       title="Bookmark Tournament"
@@ -1393,7 +1400,7 @@ export function TournamentsScreen({ ctx }: { ctx: any }) {
                         </span>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        {(["All", "Ongoing", "Upcoming", "Completed"] as const).map((cat) => {
+                        {(["All", "Ongoing", "Upcoming", "Saved", "Completed"] as const).map((cat) => {
                           const active = tournamentFilter === cat;
                           return (
                             <button

@@ -78,6 +78,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
   const {
     targetScreen,
     switchScreen,
+    goBack,
     liveTournaments = [],
     registeredTournamentIds = [],
     myRegistrationsMap = {},
@@ -959,7 +960,7 @@ export function MyRoundsScreen({ ctx }: { ctx: any }) {
         <header className="flex items-center justify-between px-4 pt-5 pb-3">
           <button
             type="button"
-            onClick={() => switchScreen("hub")}
+            onClick={() => (typeof goBack === "function" ? goBack("hub") : switchScreen("hub"))}
             className="w-10 h-10 rounded-full bg-[#fffdf7] border border-[#132247]/20 shadow-xs grid place-items-center text-[#132247] hover:bg-white hover:border-[#132247]/30 active:scale-95 transition-all cursor-pointer shrink-0"
             aria-label="Go back"
           >

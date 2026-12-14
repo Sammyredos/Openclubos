@@ -819,7 +819,7 @@ export default function MobilePreviewPage() {
     if (urlScreen === "pro-coaching") return "booking";
     return "home";
   });
-  const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed">("All");
+  const [tournamentFilter, setTournamentFilter] = useState<"All" | "Ongoing" | "Upcoming" | "Completed" | "Saved">("All");
   const [tournamentSearchQuery, setTournamentSearchQuery] = useState("");
   const [showTournamentFilterModal, setShowTournamentFilterModal] = useState(false);
   const [tournamentFormatFilter, setTournamentFormatFilter] = useState<string>("All");
@@ -1120,6 +1120,45 @@ export default function MobilePreviewPage() {
 
   const [isTournamentBookmarked, setIsTournamentBookmarked] = useState(false);
   const [bookmarkedTournaments, setBookmarkedTournaments] = useState<Record<string, boolean>>({});
+
+  const toggleTournamentBookmark = async (tournamentId: string, tournamentName?: string) => {
+    if (!tournamentId) return;
+    const prevVal = Boolean(bookmarkedTournaments[tournamentId]);
+    const nextVal = !prevVal;
+    setBookmarkedTournaments((prev) => ({ ...prev, [tournamentId]: nextVal }));
+    if (selectedTournamentInfo?.id === tournamentId) {
+      setIsTournamentBookmarked(nextVal);
+    }
+    showToast(
+      nextVal
+        ? `${tournamentName || "Tournament"} saved to bookmarks`
+        : `${tournamentName || "Tournament"} removed from bookmarks`,
+      "success",
+      nextVal ? "BOOKMARKED" : "REMOVED",
+    );
+    try {
+      const backendBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      const token = getInMemoryMobileToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(
+        `${backendBase}/tournaments/${encodeURIComponent(tournamentId)}/bookmark`,
+        {
+          method: nextVal ? "POST" : "DELETE",
+          credentials: "include",
+          headers,
+        },
+      );
+      if (!res.ok) throw new Error("Bookmark sync failed");
+    } catch {
+      // Roll back optimistic state on network/auth failure
+      setBookmarkedTournaments((prev) => ({ ...prev, [tournamentId]: prevVal }));
+      if (selectedTournamentInfo?.id === tournamentId) {
+        setIsTournamentBookmarked(prevVal);
+      }
+      showToast("Could not save bookmark right now.", "error", "BOOKMARK ERROR");
+    }
+  };
   const [friendsSearchQuery, setFriendsSearchQuery] = useState("");
   const [friendsDisplayLimit, setFriendsDisplayLimit] = useState(4);
   const [sentFriendRequests, setSentFriendRequests] = useState<string[]>([]);
@@ -1713,21 +1752,51 @@ export default function MobilePreviewPage() {
           firstName: me.firstName,
           lastName: me.lastName,
           email: me.email || "",
+          phone: me.phone || undefined,
           handicap: me.handicap ?? 0,
           gender: me.gender || undefined,
           role: me.role || "PLAYER",
           dob: me.dob || undefined,
           club: clubName,
           clubId: me.clubId || me.club?.id || undefined,
+          country: me.country || undefined,
           city: me.city || "",
           state: me.state || "",
-          avatar: initials,
+          address: me.address || undefined,
+          avatar: me.profilePhoto || initials,
           profilePhoto: me.profilePhoto || undefined,
           status: me.status || "ACTIVE",
           isPro: Boolean(me.isPro),
           isVerifiedPro: Boolean(me.isVerifiedPro),
           classification: me.classification || undefined,
-        });
+          preferredTees: me.preferredTees || undefined,
+          favouriteFormat: me.favouriteFormat || undefined,
+          defaultHolesMode: me.defaultHolesMode || undefined,
+          distanceUnit: me.distanceUnit || undefined,
+          liveScorecardVisibility: me.liveScorecardVisibility || undefined,
+          allowFriendRequests: me.allowFriendRequests,
+          showHandicapOnProfile: me.showHandicapOnProfile,
+          notifyTournaments: me.notifyTournaments,
+          notifySocial: me.notifySocial,
+          notifyMiniTours: me.notifyMiniTours,
+        } as any);
+        // Hydrate persisted tournament bookmarks from PostgreSQL
+        fetch(`${apiBase}/tournaments/bookmarks/my`, {
+          credentials: "include",
+          headers,
+          cache: "no-store",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((bk) => {
+            if (!cancelled && Array.isArray(bk?.tournamentIds)) {
+              const map: Record<string, boolean> = {};
+              for (const tid of bk.tournamentIds) {
+                if (tid) map[String(tid)] = true;
+              }
+              setBookmarkedTournaments(map);
+            }
+          })
+          .catch(() => {});
       })
       .catch(() => { })
       .finally(() => {
@@ -9263,6 +9332,7 @@ export default function MobilePreviewPage() {
       setIsTournamentBookmarked,
       bookmarkedTournaments,
       setBookmarkedTournaments,
+      toggleTournamentBookmark,
       friendsSearchQuery,
       setFriendsSearchQuery,
       friendsDisplayLimit,

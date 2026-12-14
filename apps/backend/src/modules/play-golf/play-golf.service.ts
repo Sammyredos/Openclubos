@@ -1480,13 +1480,35 @@ export class PlayGolfService {
     );
     if (friendIds.length === 0) return [];
 
+    const viewer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { clubId: true },
+    });
+    const viewerClubId = viewer?.clubId || null;
+
+    const friendUsers = await this.prisma.user.findMany({
+      where: { id: { in: friendIds } },
+      select: { id: true, clubId: true, liveScorecardVisibility: true },
+    });
+    const visibleFriendIds = friendUsers
+      .filter((fu) => {
+        const vis = String(fu.liveScorecardVisibility || 'FRIENDS').toUpperCase();
+        if (vis === 'PRIVATE') return false;
+        if (vis === 'CLUB') {
+          return Boolean(viewerClubId && fu.clubId && viewerClubId === fu.clubId);
+        }
+        return true;
+      })
+      .map((fu) => fu.id);
+    if (visibleFriendIds.length === 0) return [];
+
     // Batched stale (>2h inactive) cleanup for all friends in 2 queries total (zero N+1)
-    await this.cleanupStaleOngoingSessions(friendIds).catch(() => {});
+    await this.cleanupStaleOngoingSessions(visibleFriendIds).catch(() => {});
 
     const [activeMinis, activeCasuals] = await Promise.all([
       this.prisma.miniTournamentParticipant.findMany({
         where: {
-          userId: { in: friendIds },
+          userId: { in: visibleFriendIds },
           withdrawnAt: null,
           miniTournament: { status: MiniTournamentStatus.IN_PROGRESS },
         },
@@ -1517,7 +1539,7 @@ export class PlayGolfService {
       }),
       this.prisma.casualRound.findMany({
         where: {
-          userId: { in: friendIds },
+          userId: { in: visibleFriendIds },
           status: PlayGolfRoundStatus.IN_PROGRESS,
         },
         include: {

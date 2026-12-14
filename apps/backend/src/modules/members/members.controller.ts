@@ -135,8 +135,8 @@ export class MembersController {
 
   @Get('profile/:id')
   @UseGuards(JwtAuthGuard)
-  async getPublicGolfProfile(@Param('id') id: string) {
-    return this.membersService.getPublicGolfProfile(id);
+  async getPublicGolfProfile(@Request() req: any, @Param('id') id: string) {
+    return this.membersService.getPublicGolfProfile(id, req.user?.id);
   }
 
   @Get(':id')
